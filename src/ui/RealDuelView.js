@@ -979,6 +979,11 @@ export class RealDuelView {
   }
 
   playAnimation(event) {
+    // A single resolved effect owns the old slots, even if a Set card was
+    // destroyed. Acknowledge them without inspecting the card, animating a
+    // replacement in the slot, or launching the DOM explosion underneath.
+    if (event?.type === 'destroy' && event.nativeMassDestruction === true && event.private !== true
+      && this.active && !this.disposed && this.scene3D?.active && this.scene3D.webglAvailable) return true;
     if (!this.active || this.disposed || !event || typeof event !== 'object'
       || event.hidden === true || event.faceDown === true || event.private === true || this._animationEvents.has(event)) return false;
     let publicId = null;
@@ -997,6 +1002,8 @@ export class RealDuelView {
     } else if (['activate', 'activate-monster-effect'].includes(event.type) && event.nativeChain === true
       && Number.isInteger(event.linkNumber) && event.linkNumber >= 1 && event.linkNumber <= 256) {
       publicId = `native-public-chain:${this._animationChainSequence}:${event.linkNumber}`;
+    } else if (event.type === 'native-mass-destruction' && Number.isInteger(event.linkNumber)) {
+      publicId = `native-public-destruction:${this._animationChainSequence}:${event.linkNumber}`;
     }
     if (publicId && this._animationPublicIds.has(publicId)) return false;
     const remember = () => {

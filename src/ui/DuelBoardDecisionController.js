@@ -1,3 +1,4 @@
+import { boardSequenceRequest, createSequenceEditor } from './BoardSequenceEditor.js';
 import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 
 const PILE_NAMES = new Map([
@@ -21,7 +22,7 @@ const OPTIONAL_EFFECT_TYPES = new Set(['activate-monster-effect', 'activate-hand
   'activate-field-effect', 'activate-graveyard-effect', 'activate-trap']);
 const BOARD_CONTROLS = '.card-zone, .card-entity, .monster-hologram-entity, #duel-board, .duel-board-shadow-box, .board-decision-target, #player-hand, #btn-next-phase, #btn-native-actions, #btn-end-turn';
 const TARGET_ATTRIBUTES = ['tabindex', 'role', 'aria-label', 'aria-pressed', 'aria-disabled',
-  'aria-describedby', 'aria-expanded', 'aria-haspopup', 'data-board-decision-label'];
+  'aria-describedby', 'aria-expanded', 'data-decision-order', 'aria-haspopup', 'data-board-decision-label'];
 const selectionKey = values => JSON.stringify(values.map(String).sort());
 
 function bounds(request) {
@@ -70,11 +71,13 @@ export class DuelBoardDecisionController {
   show(request, selected = []) {
     this.clear({ restoreFocus: false });
     if (!this.host || request?.side !== 'player' || request.searchable || request.sequence) return false;
+    request = boardSequenceRequest(request);
     const plan = this._plan(request);
     if (!plan) return false;
     this._request = request;
     this._previousFocus = this.documentRef.activeElement;
     this._previousFocusUid = this._previousFocus?.dataset?.uid;
+    this._sequenceSelection = request.boardSequence ? selected.slice() : [];
     const allowed = new Set(request.candidates?.map(item => String(item.uid)));
     this._selected = new Set(request.multiple ? selected.map(String).filter(value => allowed.has(value)) : []);
     this._groupValue = undefined;
@@ -124,7 +127,8 @@ export class DuelBoardDecisionController {
       for (const target of this._targets) this._decorate(target.element, target.label, target.pile);
       if (plan.anchor) this._decorate(plan.anchor,
         this._request.card?.label || this._request.card?.name || 'Carte concernée');
-      if (this._request.multiple) this._updateSelection();
+      if (this._editor) this._editor.refresh();
+      else if (this._request.multiple) this._updateSelection();
     }
     if (focusedTarget?.element.isConnected === false) {
       this._targets.find(target => target.value === focusedTarget.value)?.element.focus?.({ preventScroll: true });
@@ -134,7 +138,7 @@ export class DuelBoardDecisionController {
 
   _fallback() {
     const request = this._request;
-    const selection = [...this._selected];
+    const selection = this._editor?.values() ?? [...this._selected];
     this.clear({ restoreFocus: false });
     this.onFallback?.(request, selection);
   }
@@ -147,6 +151,8 @@ export class DuelBoardDecisionController {
     this._listeners = [];
     this._targets = [];
     this._selected.clear();
+    this._sequenceSelection = [];
+    this._editor = null;
     this._groupValue = undefined;
     this._planSnapshot = this._statusElement = this._actions = this._confirm = null;
     this._pileButtons = [];
@@ -212,7 +218,9 @@ export class DuelBoardDecisionController {
       const element = this._elementFor(option, request);
       if (element) {
         const ref = option.boardRef;
-        const pile = PILE_NAMES.get(ref?.zoneType);
+        const pile = ref?.material
+          ? `Matériels Xyz · ${ref.zoneType === 'extra-monster' ? 'Extra' : 'Zone'} ${ref.zoneIndex + 1}`
+          : PILE_NAMES.get(ref?.zoneType);
         targets.push({ value, label, element, pile: pile && (ref.side === 'player' ? pile : pile + ' · Adversaire'),
           artId: pile ? option.artId : undefined });
       }
@@ -220,7 +228,10 @@ export class DuelBoardDecisionController {
       else unresolved = true;
     }
     const distinct = new Set(targets.map(target => target.element));
-    if (!unresolved && (targets.length || request.multiple)) {
+    // A card-specific menu already has its target, even with a single action.
+    const anchored = request.type === 'native-available-actions' && request.anchorUid != null
+      && hasChoices && choices.length <= 8 && distinct.size === 1;
+    if (!anchored && !unresolved && (targets.length || request.multiple)) {
       const groups = new Map();
       for (const target of targets) {
         const group = groups.get(target.element);
@@ -229,7 +240,10 @@ export class DuelBoardDecisionController {
         } else {
           // Shared Monster Zones can represent either controller in a place
           // mask. Never infer a controller from two identical physical slots.
-          if (!target.pile && (!hasChoices || request.multiple)) return null;
+          if (!target.pile && !group.pile && (!hasChoices || request.multiple)) return null;
+          if (Boolean(target.pile) !== Boolean(group.pile)) {
+            group.pile = 'Monstre et Matériels Xyz';
+          }
           group.choices.push(target);
         }
       }
@@ -238,6 +252,7 @@ export class DuelBoardDecisionController {
         if (group.pile) group.label = this._pileLabel(group);
         else if (group.choices.length > 1) group.label = group.choices.map(choice => choice.label).join(' / ');
       }
+      if (request.boardSequence === 'counters' && grouped.some(target => target.pile)) return null;
       if (grouped.some(target => target.pile) || (distinct.size > 1 && distinct.size < targets.length)) {
         return { mode: 'grouped', targets: grouped, auxiliary };
       }
@@ -309,7 +324,13 @@ export class DuelBoardDecisionController {
       this._button('RETOUR AUX CARTES', 'board-decision-back', () => this._closeGroup());
     }
     for (const choice of plan.auxiliary) this._button(choice.label, 'board-decision-option', () => this._finish(choice.value));
-    if (this._request.multiple) {
+    if (this._request.boardSequence) {
+      this._editor = createSequenceEditor({
+        parent: this._actions, request: this._request, selection: this._sequenceSelection,
+        onChange: state => this._showSequence(state),
+        onAnswer: (_, value) => this._finish(value)
+      });
+    } else if (this._request.multiple) {
       this._confirm = this._button('CONFIRMER', 'board-decision-confirm', () => {
         if (isBoardDecisionSelectionValid(this._request, [...this._selected])) this._finish([...this._selected]);
       });
@@ -321,6 +342,33 @@ export class DuelBoardDecisionController {
       this._button(this._request.type === 'chain-response' ? 'PASSER LA PRIORITÉ' : 'ANNULER',
         'board-decision-cancel', () => this._finish(null));
     }
+  }
+
+  _showSequence({ values, status, amountFor }) {
+    this._sequenceSelection = values;
+    const mark = (element, amount, label) => {
+      this._setState(element, 'aria-pressed', String(amount > 0));
+      if (amount) this._setState(element, 'data-decision-order', String(amount));
+      else {
+        element.removeAttribute('data-decision-order');
+        this._decorated.find(entry => entry.element === element)?.applied.set('data-decision-order', null);
+      }
+      const detail = this._request.boardSequence === 'order' ? 'position' : 'retrait';
+      this._setState(element, 'aria-label', amount ? `${label} · ${detail} ${amount}` : label);
+    };
+    for (const target of this._targets) {
+      if (target.pile) {
+        const count = target.choices.filter(choice => amountFor(choice.value) > 0).length;
+        target.element.classList.toggle('board-decision-selected', count > 0);
+        this._setState(target.element, 'aria-pressed', String(count > 0));
+      } else {
+        const amount = amountFor(target.value);
+        target.element.classList.toggle('board-decision-selected', amount > 0);
+        mark(target.element, amount, target.label);
+      }
+    }
+    for (const { button, value, label } of this._pileButtons) mark(button, amountFor(value), label);
+    this._status(status);
   }
 
   _pileLabel(group) {
@@ -512,6 +560,7 @@ export class DuelBoardDecisionController {
   }
 
   _toggle(raw) {
+    if (this._editor) { this._editor.pick(raw); return; }
     const value = String(raw);
     if (this._selected.has(value)) this._selected.delete(value);
     else if (this._selected.size < bounds(this._request).maximum) this._selected.add(value);

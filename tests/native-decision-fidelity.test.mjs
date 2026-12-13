@@ -24,7 +24,7 @@ async function session(t, cards) {
   }
   duel.start();
   const messages = [];
-  const untilIdle = async (choose = () => undefined) => {
+  const untilIdle = async (choose = () => undefined, command = M.SELECT_IDLECMD) => {
     for (let i = 0; i < 4096; i += 1) {
       const batch = duel.advance({ maxSteps: 1 });
       messages.push(...batch.messages);
@@ -33,7 +33,7 @@ async function session(t, cards) {
       assert.notEqual(batch.status, C.OcgProcessResult.END);
       const prompt = batch.prompt;
       if (!prompt) continue;
-      if (prompt.type === M.SELECT_IDLECMD) return prompt;
+      if (prompt.type === command) return prompt;
       const response = await resolveNativeDuelPrompt({ prompt, runtime: duel, metadata: resources.metadata,
         side: 'player', onDecision(request) {
           const choice = choose(request, prompt);
@@ -251,7 +251,7 @@ test('sparse arrays and coerced place values never encode an unintended zero or 
     [{ type: 18, count: 1, field_mask: 0 }, { type: 10, places: [{ player: '0', location: 4, sequence: 0 }] }],
     [{ type: 24, count: 1, field_mask: 0 }, { type: 9, places: [{ player: 0, location: [4], sequence: 0 }] }],
     [{ type: 25, cards: [card] }, { type: 15, order: sparse }],
-    [{ type: 22, count: 2, cards: [card, card] }, { type: 13, counters: [, 2] }],
+    [{ type: 22, count: 2, counter_type: 1, cards: [card, card] }, { type: 13, counters: [, 2] }],
     [{ type: 140, count: 1, available: 1n }, { type: 16, races: sparse }],
     [{ type: 141, count: 1, available: 1 }, { type: 17, attributes: sparse }]
   ]) assert.equal(validateNativeDuelResponse({ player: 0, ...prompt }, response), false);
@@ -371,4 +371,211 @@ test('an unknown effect card never uses its encoded string or an inferred illust
   const { request } = translateNativePrompt(prompt, { resolveCard() { throw Error('No identity lookup'); } });
   assert.equal(request.description, 'Confirmer cet effet.');
   assert.equal('artId' in request.card, false);
+});
+
+for (const amounts of [[1, 1], [0, 2], [2, 0]]) {
+  test(`Miracle Restoring removes exactly ${amounts} Spell Counters from two real Power Stones in one answer`, async t => {
+    const s = await session(t, [[34029630, 0, 8, 1, 8], [34029630, 0, 8, 3, 8],
+      [68334074, 0, 8, 2, 8], [46986414, 0, 16], [89631139, 0, 1], [46986414, 1, 1]]);
+    const decline = (request, prompt) => prompt.type === M.SELECT_EFFECTYN ? false : undefined;
+    const counters = () => s.duel.queryLocation({ controller: 0, location: 8,
+      flags: C.OcgQueryFlags.CODE | C.OcgQueryFlags.COUNTERS })
+      .filter(card => card?.code === 34029630).map(card => card.counters[1]);
+    await s.activate(34029630, decline);
+    await s.activate(34029630, decline);
+    let calls = 0;
+    await s.activate(68334074, (request, prompt) => {
+      if (prompt.type === M.SELECT_COUNTER) {
+        calls++;
+        assert.deepEqual(counters(), [3, 3]);
+        const { sources, ...limits } = request.counter;
+        assert.equal(request.required, true);
+        assert.deepEqual(limits, { type: 1, total: 2, remaining: 2, index: 0, minimum: 0, maximum: 2 });
+        assert.deepEqual(sources.map(source => [source.uid, source.boardRef.zoneType, source.boardRef.zoneIndex,
+          source.count]), [['0', 'spell', 1, 3], ['1', 'spell', 3, 3]]);
+        assert.ok(sources.every(source => !('code' in source) && !('artId' in source)));
+        return amounts;
+      }
+      if (prompt.type === M.SELECT_CARD) {
+        assert.deepEqual(counters(), amounts.map(n => 3 - n));
+        return ['0'];
+      }
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(counters(), amounts.map(n => 3 - n));
+    assert.deepEqual(s.zone(0, 4), [46986414]);
+  });
+}
+
+for (const order of [null, [4, 3, 1, 5, 0, 2]]) {
+  test(`Materiactor Meltthrough ${order ? 'reorders' : 'keeps'} the real top six in one decision`, async t => {
+    const deck = [89631139, 46986414, 83011277, 17444133, 70781052, 97590747, 76812113];
+    const s = await session(t, [[66059345, 0, 2], ...deck.map(code => [code, 0, 1]), [46986414, 1, 1]]);
+    let calls = 0;
+    const initial = s.zone(0, 1).reverse();
+    await s.activate(66059345, (request, prompt) => {
+      if (prompt.type !== M.SORT_CARD) return;
+      calls++;
+      assert.equal(request.required, true);
+      assert.deepEqual(request.sort, { index: 0, total: 6, chosen: [], canKeepOrder: true });
+      assert.deepEqual(request.choices.map(item => Number(item.artId)), initial.slice(0, 6));
+      return order;
+    });
+    assert.equal(calls, 1);
+    assert.deepEqual(s.zone(0, 1).reverse(), order ? [...order.map(i => initial[i]), initial[6]] : initial);
+  });
+}
+
+for (const keep of [false, true]) {
+  test(`Dark Elf and Toll ${keep ? 'keep' : 'swap'} their real attack costs before a direct attack`, async t => {
+    const s = await session(t, [[21417692, 1, 4], [82003859, 1, 8], [89631139, 0, 1], [46986414, 1, 1]]);
+    await s.untilIdle();
+    s.duel.respond({ type: R.SELECT_IDLECMD, action: I.TO_EP, index: null });
+    assert.equal((await s.untilIdle()).player, 1);
+    s.duel.respond({ type: R.SELECT_IDLECMD, action: I.TO_BP, index: null });
+    const battle = await s.untilIdle(undefined, M.SELECT_BATTLECMD);
+    const index = battle.attacks.findIndex(option => option.code === 21417692);
+    assert.ok(index >= 0);
+    s.duel.respond({ type: R.SELECT_BATTLECMD, action: C.SelectBattleCMDAction.SELECT_BATTLE, index });
+    let costs;
+    await s.untilIdle((request, prompt) => {
+      if (prompt.type !== M.SORT_CHAIN) return;
+      assert.equal(request.required, true);
+      assert.deepEqual(request.sort, { index: 0, total: 2, chosen: [], canKeepOrder: true });
+      assert.match(request.title, /COÛTS D’ATTAQUE/);
+      assert.ok(!request.description.includes('Maillon'));
+      costs = prompt.cards.map(card => card.code === 21417692 ? 1000 : 500);
+      assert.deepEqual([...costs].sort((a, b) => a - b), [500, 1000]);
+      return keep ? null : [1, 0];
+    }, M.SELECT_BATTLECMD);
+    assert.ok(costs);
+    assert.deepEqual(s.messages.filter(message => message.type === M.PAY_LPCOST).map(message => message.amount),
+      keep ? costs : costs.reverse());
+    assert.deepEqual(s.duel.queryField().players.map(player => player.lp), [6000, 6500]);
+  });
+}
+
+for (const detach of [97590747, 14898066]) {
+  test(`Gagaga Cowboy detaches the selected illustration ${detach} and inflicts 800 damage in Defense Position`, async t => {
+    const s = await session(t, [[97590747, 0, 4], [14898066, 0, 4, 1],
+      [12014404, 0, 64], [89631139, 0, 1], [46986414, 1, 1]]);
+    const index = (await s.untilIdle()).special_summons.findIndex(card => card.code === 12014404);
+    assert.ok(index >= 0);
+    s.duel.respond({ type: R.SELECT_IDLECMD, action: I.SELECT_SPECIAL_SUMMON, index });
+    await s.untilIdle((request, prompt) => {
+      if (prompt.type === M.SELECT_UNSELECT_CARD) return prompt.can_finish ? null : 0;
+      if (prompt.type === M.SELECT_CARD) return request.candidates.map(option => option.uid);
+      if (prompt.type === M.SELECT_POSITION) return 4;
+    });
+    let offered = false;
+    await s.activate(12014404, (request, prompt) => {
+      if (prompt.type !== M.SELECT_CARD) return;
+      offered = true;
+      assert.deepEqual(prompt.selects.map(card => card.overlay_sequence).sort(), [0, 1]);
+      assert.deepEqual(request.candidates.map(card => card.artId), prompt.selects.map(card => String(card.code)));
+      assert.ok(request.candidates.every(option => option.source === 'overlay'));
+      return [request.candidates.find(option => option.artId === String(detach)).uid];
+    });
+    assert.ok(offered);
+    assert.deepEqual(s.zone(0, 16), [detach]);
+    assert.deepEqual(s.zone(0, 4), [12014404]);
+    assert.equal(s.duel.queryField().players[1].lp, 7200);
+  });
+}
+
+test('only a known material in a Monster Zone supplies an illustration, never its host or a hidden reference', () => {
+  const own = { controller: 0, location: 4, sequence: 2, position: 1, code: 97590747, overlay_sequence: 0 };
+  const hidden = [undefined, 8].map(position => ({
+    controller: 1, location: 4, sequence: 2, position, overlay_sequence: 0,
+    get code() { throw Error('Unknown material'); }
+  }));
+  const { request } = translateNativePrompt({ type: M.SELECT_CARD, min: 1, max: 1, player: 0,
+    selects: [own, { ...own, controller: 1 }, { ...own, code: 0 }, { ...own, overlay_sequence: -1 },
+      { ...own, overlay_sequence: 0.5 }, { ...own, location: 8 }, ...hidden]
+  }, {
+    isPublicCard() { throw Error('Host visibility does not identify a material'); },
+    resolveCard() { return { name: 'Jinn', code: 12014404 }; }
+  });
+  assert.deepEqual(request.candidates.slice(0, 2).map(card => card.artId), ['97590747', '97590747']);
+  assert.ok(request.candidates.slice(2).every(card => !('artId' in card)));
+  assert.ok(request.candidates.slice(-2).every(card => card.name === 'Carte face verso'));
+});
+
+test('counter payments stay attainable at every source, even after a zero or full payment', async () => {
+  const cards = [3, 2, 1].map((count, sequence) => ({ count, sequence, controller: 0, location: 4, code: 70791313 }));
+  const prompt = { type: M.SELECT_COUNTER, player: 0, count: 3, counter_type: 1, cards };
+  for (const expected of [[3, 0, 0], [0, 2, 1], [1, 1, 1]]) {
+    const calls = [];
+    const result = await resolveNativeDuelPrompt({ prompt, onDecision(request) {
+      const { counter } = request;
+      const index = calls.length;
+      assert.equal(counter.index, index);
+      assert.equal(counter.remaining, 3 - calls.reduce((total, n) => total + n, 0));
+      const available = cards.slice(index + 1).reduce((total, card) => total + card.count, 0);
+      assert.equal(counter.minimum, Math.max(0, counter.remaining - available));
+      assert.equal(counter.maximum, Math.min(counter.remaining, cards[index].count));
+      assert.equal(request.choices[0].value, counter.minimum);
+      assert.equal(request.choices.at(-1).value, counter.maximum);
+      assert.equal(counter.sources[index].boardRef.zoneIndex, index);
+      calls.push(expected[index]); return expected[index];
+    } });
+    assert.deepEqual(result, { type: R.SELECT_COUNTER, counters: expected });
+    assert.deepEqual(calls, expected);
+  }
+  for (const answer of [undefined, null, [1, 1, 0], [1, 1, 2], [1, 0, 2], [2, 1], [3, 0, ,],
+    [3, -1, 1], [1, '1', 1], [0.5, 1.5, 1], [2, 1, 0, 0]]) {
+    assert.equal(await resolveNativeDuelPrompt({ prompt, onDecision: () => answer }), null);
+  }
+  assert.equal(await resolveNativeDuelPrompt({ prompt, onDecision: request =>
+    request.counter.index === 0 ? 2 : [1, 1, 1] }), null);
+  const runtime = { pendingPrompt: prompt, generation: 1 };
+  assert.equal(await resolveNativeDuelPrompt({ prompt, runtime, onDecision() {
+    runtime.generation++; return [1, 1, 1];
+  } }), null);
+});
+
+test('only a complete permutation or explicit keep-order reaches the sort response', async () => {
+  for (const type of [M.SORT_CARD, M.SORT_CHAIN]) {
+    const cards = [83011277, 97590747, 83011277].map((code, sequence) => ({ code, controller: 0, location: 1, sequence }));
+    const prompt = { type, player: 0, cards };
+    const clicks = [2, 0, 1];
+    const wire = { type: R.SORT_CARD, order: [1, 2, 0] };
+    assert.deepEqual(await resolveNativeDuelPrompt({ prompt, onDecision: () => clicks }), wire);
+    assert.deepEqual(await resolveNativeDuelPrompt({ prompt, onDecision(request) {
+      const { index, chosen } = request.sort;
+      assert.deepEqual(chosen.map(item => item.value), clicks.slice(0, index));
+      assert.deepEqual(chosen.map(item => item.artId), clicks.slice(0, index).map(i => String(cards[i].code)));
+      return clicks[index];
+    } }), wire);
+    assert.deepEqual(await resolveNativeDuelPrompt({ prompt, onDecision: () => null }), { type: R.SORT_CARD, order: null });
+    for (const answer of [undefined, -1, [0, 1], [1, 1, 0], [2, 0, 3], ['0', 1, 2], [0, , 2], [0, 2, 1, 0]]) {
+      assert.equal(await resolveNativeDuelPrompt({ prompt, onDecision: () => answer }), null);
+    }
+    assert.equal(await resolveNativeDuelPrompt({ prompt, onDecision: request => request.sort.index ? clicks : 0 }), null);
+    for (const answer of [null, clicks]) {
+      const runtime = { pendingPrompt: prompt, promptGeneration: 10 };
+      assert.equal(await resolveNativeDuelPrompt({ prompt, runtime, onDecision() {
+        runtime.promptGeneration++; return answer;
+      } }), null);
+    }
+  }
+});
+
+test('signed wire slots do not overflow to negative counters or negative ranks', () => {
+  const prompt = { type: M.SELECT_COUNTER, player: 0, counter_type: 1, count: 32770,
+    cards: [{ count: 65535 }, { count: 3 }] };
+  const translated = translateNativePrompt(prompt);
+  assert.equal(translated.request.counter.sources[0].count, 32767);
+  assert.equal(translated.request.counter.sources[0].available, 65535);
+  assert.equal(translated.toResponse([32768, 2]), null);
+  assert.deepEqual(chooseNativeAIResponse(prompt), { type: R.SELECT_COUNTER, counters: [32767, 3] });
+  assert.equal(translateNativePrompt({ ...prompt, count: 32771 }), null);
+  for (const count of [0, -1, 1.5, 0x10000, '3']) assert.equal(translateNativePrompt({ ...prompt, count }), null);
+  for (const type of [-1, 0x10000, '1']) assert.equal(translateNativePrompt({ ...prompt, counter_type: type }), null);
+  for (const size of [128, 129]) {
+    const sort = { type: M.SORT_CARD, player: 0, cards: Array.from({ length: size }, () => ({})) };
+    const order = sort.cards.map((_, index) => index);
+    assert.equal(validateNativeDuelResponse(sort, { type: R.SORT_CARD, order }), size === 128);
+    assert.deepEqual(chooseNativeAIResponse(sort), { type: R.SORT_CARD, order: size === 128 ? order : null });
+  }
 });

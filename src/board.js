@@ -155,6 +155,20 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   return cardEl;
 }
 
+// Keep the labels and the live numbers separate. In a narrow projection
+// the values can use the full width without dropping ATK/DEF from the DOM.
+export function updateHologramStats(holo, atk, def) {
+  if (holo.dataset.concealed === 'true') return;
+  for (const [stat, value] of [['atk', atk], ['def', def]]) {
+    const number = holo.querySelector(`.stat-badge.${stat} .holo-value`);
+    if (!number) continue;
+    const text = String(value ?? '—');
+    if (number.textContent === text) continue;
+    number.textContent = text;
+    number.classList.toggle('wide-value', text.length > 4);
+  }
+}
+
 /**
  * Creates a 2.5D monster hologram DOM element
  */
@@ -223,12 +237,13 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     <div class="holo-stats">
       <div class="holo-stat-name">${cardName}</div>
       <div class="holo-stat-atkdef">
-        <span class="stat-badge atk">ATK ${atk}</span>
-        <span class="stat-badge def">DEF ${def !== null ? def : '—'}</span>
+        <span class="stat-badge atk"><span class="holo-label">ATK </span><span class="holo-value"></span></span>
+        <span class="stat-badge def"><span class="holo-label">DEF </span><span class="holo-value"></span></span>
       </div>
     </div>
   `;
 
+  updateHologramStats(holo, atk, def);
   return holo;
 }
 

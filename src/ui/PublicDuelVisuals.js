@@ -1,4 +1,11 @@
 const SIDES = ['player', 'opponent'];
+const MASS_PROFILES = Object.freeze({
+  12580477: 'raigeki', 12580478: 'raigeki', 53129443: 'dark-hole',
+  18144506: 'feather-duster', 18144507: 'feather-duster', 18144508: 'feather-duster',
+  14532163: 'lightning-storm', 14532164: 'lightning-storm', 19613556: 'heavy-storm',
+  44095762: 'mirror-force', 53582587: 'torrential-tribute'
+});
+const BOARD_SLOT_COUNTS = Object.freeze({ main: 5, spell: 5, extra: 2, field: 1 });
 const SUMMON_VISUAL_PROFILES = Object.freeze({
   fusion: 'fusion-summon', synchro: 'synchro-summon', xyz: 'xyz-summon',
   link: 'link-summon', ritual: 'ritual-summon', pendulum: 'pendulum-summon',
@@ -41,6 +48,23 @@ function publicCard(card) {
       field, String(card[field] ?? '').slice(0, field === 'id' ? 12 : 120)
     ])
   ));
+}
+
+function publicDestructionSlots(slots) {
+  // Two rows of five per side, two Field Zones and two shared Extra Zones.
+  if (!Array.isArray(slots) || !slots.length || slots.length > 24) return null;
+  const refs = [];
+  const seen = new Set();
+  for (const slot of slots) {
+    const { owner, zoneType, zoneIndex } = slot ?? {};
+    if (!SIDES.includes(owner) || !Object.hasOwn(BOARD_SLOT_COUNTS, zoneType)
+      || !Number.isInteger(zoneIndex) || zoneIndex < 0 || zoneIndex >= BOARD_SLOT_COUNTS[zoneType]) return null;
+    const key = publicMonsterVisualKey(zoneType === 'extra' ? 'shared' : owner, zoneType, zoneIndex);
+    if (seen.has(key)) return null;
+    seen.add(key);
+    refs.push(Object.freeze({ owner, zoneType, zoneIndex }));
+  }
+  return refs;
 }
 
 function monsterEntries(game, side) {
@@ -91,6 +115,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   let targetCard = null;
   let profile;
   let targetPoseKind;
+  let destructionSlots = null;
   let ruleChange = null;
   const zoneRef = (side, zoneType, zoneIndex) => ({ owner: side, zoneType: zoneType || 'main', zoneIndex });
   const impact = type === 'attack-impact';
@@ -111,6 +136,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     target = direct ? { owner: opponent, direct: true } : zoneRef(opponent, event.defZoneType, event.defZoneIndex);
     kind = 'attack';
   } else if (['summon', 'flip-summon', 'destroy', 'reborn-cinematic'].includes(type)) {
+    if (type === 'destroy' && event.nativeMassDestruction === true) return null;
     source = zoneRef(owner, event.zoneType, event.zoneIndex);
     kind = type === 'destroy' ? 'destroy' : 'summon';
     card = publicCard(event.card);
@@ -162,6 +188,18 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     ({ kind, profile, poseKind: targetPoseKind } = fieldVisual);
     ruleChange = publicFieldRuleChange(event, fieldVisual.changeKind);
     if (fieldVisual.changeKind && !ruleChange) return null;
+  } else if (type === 'native-mass-destruction') {
+    if (event.resolved !== true || event.negated === true || !SIDES.includes(event.sourceSide)
+      || !Number.isInteger(event.sourceZoneIndex) || event.sourceZoneIndex < 0 || event.sourceZoneIndex >= 5
+      || !Number.isInteger(event.linkNumber) || event.linkNumber < 1 || event.linkNumber > 256) return null;
+    card = publicCard(event.card);
+    profile = MASS_PROFILES[Number(card?.id)];
+    if (!profile) return null;
+    destructionSlots = publicDestructionSlots(event.slots);
+    if (!destructionSlots) return null;
+    kind = 'activate';
+    owner = event.sourceSide;
+    source = zoneRef(owner, 'spell', event.sourceZoneIndex);
   } else if (type === 'native-spell-result') {
     if (event.resolved !== true || event.negated === true || !SIDES.includes(event.target)) return null;
     card = publicCard(event.card);
@@ -193,6 +231,9 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     // the subsequent successful field-source-change, after resolution.
     if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
       || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
+    if (type === 'activate' && event.nativeChain === true && MASS_PROFILES[Number(card?.id)]) {
+      profile = [44095762, 53582587].includes(Number(card.id)) ? 'trap-rune' : 'spell-rune';
+    }
     // Cinematic callbacks follow actual effect resolution, not text heuristics.
     if (type === 'raigeki-cinematic') card = Object.freeze({ id: '12580477', race: 'Normal', type: 'Spell Card' });
   } else {
@@ -226,6 +267,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     && Number.isInteger(target.zoneIndex)
       ? Object.freeze({ ...target }) : undefined;
   return Object.freeze({ kind, source: locate(source), ...(sourceRef ? { sourceRef } : {}),
+    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(locate)) } : {}),
     ...(target ? { target: locate(target) } : {}), ...(targetRef ? { targetRef } : {}),
     ...(card ? { card } : {}), ...(profile ? { profile } : {}),
     ...(targetCard ? { targetCard } : {}),

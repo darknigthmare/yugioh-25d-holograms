@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { boardSequenceRequest, createSequenceEditor } from '../src/ui/BoardSequenceEditor.js';
 import { isBoardDecisionSelectionValid, orderBoardOptions } from '../src/ui/DuelBoardDecisionController.js';
 import { DuelGame } from '../src/game.js';
 import { CardState } from '../src/core/CardState.js';
@@ -380,6 +381,8 @@ function decisionUiFixture({ spatial = false } = {}) {
     const attributes = new Map(), classes = new Set(), listeners = new Map();
     return {
       tagName, dataset: {}, children: [], disabled: false,
+      get ownerDocument() { return { createElement: element }; },
+      removeAttribute: name => attributes.delete(name),
       classList: {
         add: name => classes.add(name), remove: name => classes.delete(name),
         contains: name => classes.has(name),
@@ -416,7 +419,7 @@ function decisionUiFixture({ spatial = false } = {}) {
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
   const context = vm.createContext({ game, boardDecision: board, pendingDecisionResolver: null,
-    isBoardDecisionSelectionValid, orderBoardOptions,
+    isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
     decisionOptions: element(), decisionCancelBtn: element('button'),
     document: { body, getElementById: id => buttons.get(id), createElement: element },
@@ -550,4 +553,63 @@ test('the complete picker returns both selections to the board without allowing 
   assert.equal(context.pendingDecisionResolver, pending);
   context.finishDecision(selected);
   assert.deepEqual(await choice, ['1', '2']);
+});
+
+test('the order picker round-trips numeric ranks through the board and ignores detached controls', async () => {
+  const { context, board, buttons } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', title: 'Ordre des coûts', nativeKind: 'SORT_CHAIN',
+    sort: { index: 0, total: 2, canKeepOrder: true },
+    choices: [{ label: 'X', value: 0 }, { label: 'Y', value: 1 }] };
+  const choice = context.requestUiDecision(request);
+  const control = name => context.decisionOptions.children.find(child => child.className?.includes(name));
+  const migrate = selection => context.requestUiDecision(request, { forceModal: true, fromBoard: true,
+    reuseResolver: true, selection });
+  migrate([1]);
+  assert.equal(context.decisionModal.dataset.dismissible, 'false');
+  assert.equal(context.decisionCancelBtn.classList.contains('hidden'), true);
+  const stale = control('board-decision-confirm');
+  assert.equal(stale.disabled, true);
+  control('board-order-list').children[0].click();
+  assert.equal(stale.disabled, false);
+  let saved;
+  board.show = (_, values) => { saved = values; return true; };
+  control('decision-return-board').click();
+  assert.deepEqual([...saved], [1, 0]);
+  migrate(saved);
+  stale.click();
+  assert.ok(context.pendingDecisionResolver);
+  assert.equal(buttons.get('btn-end-turn').disabled, true);
+  control('board-decision-confirm').click();
+  assert.deepEqual([...(await choice)], [1, 0]);
+  assert.equal(context.pendingDecisionResolver, null);
+});
+
+test('a counter payment with no visible source is editable and validated in the complete picker', async () => {
+  const { context } = decisionUiFixture();
+  const request = { side: 'player', title: 'Compteurs', nativeKind: 'SELECT_COUNTER',
+    counter: { index: 0, total: 2, type: 1, sources: [
+      { uid: '0', label: 'A', count: 1 }, { uid: '1', label: 'B', count: 2 }
+    ] } };
+  const choice = context.requestUiDecision(request);
+  const rows = context.decisionOptions.children.find(child => child.className === 'board-counter-grid').children;
+  const confirm = context.decisionOptions.children.find(child => child.className?.includes('board-decision-confirm'));
+  const plus = i => rows[i].children.find(child => child.className?.includes('board-counter-plus'));
+  plus(0).click();
+  assert.equal(plus(0).disabled, true);
+  assert.equal(confirm.disabled, true);
+  plus(1).click();
+  assert.equal(confirm.disabled, false);
+  confirm.click();
+  assert.deepEqual([...(await choice)], [1, 1]);
+});
+
+test('interrupting a mandatory sort is distinct from choosing to keep the original order', async () => {
+  const { context } = decisionUiFixture();
+  const request = { side: 'player', nativeKind: 'SORT_CARD', title: 'Classer',
+    sort: { index: 0, total: 1, canKeepOrder: true }, choices: [{ value: 0, label: 'X' }] };
+  const interrupted = context.requestUiDecision(request);
+  const keep = context.requestUiDecision(request);
+  assert.equal(await interrupted, undefined);
+  context.decisionOptions.children.find(child => child.className?.includes('board-order-keep')).click();
+  assert.equal(await keep, null);
 });

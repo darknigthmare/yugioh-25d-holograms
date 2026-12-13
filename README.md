@@ -18,6 +18,8 @@ La [continuation des compositions du 15 octobre](docs/audits/illustration-compos
 
 Quand une pile s’éclaire, touchez le Deck, l’Extra Deck, le Cimetière ou les cartes bannies pour consulter les choix autorisés. Vous pouvez filtrer les grandes piles, sélectionner plusieurs exemplaires, passer en liste et revenir au terrain en conservant vos choix. En fin de tour, jouez une réponse depuis la main ou le terrain, ou passez la priorité. Le moteur confirme l’impact des attaques et le remplacement des décors.
 
+Pour détacher un Matériel Xyz, touchez le monstre éclairé. Pour retirer des compteurs, touchez chaque source et ajustez les quantités avant de confirmer. Pour classer des cartes, touchez-les dans l’ordre souhaité. Les numéros sur les vignettes indiquent leur rang. Le [guide des choix sur le terrain](docs/audits/duel-board-advanced-2026-12-13.md) détaille ces gestes, les corrections en Défense et les sept effets de destruction de la Vue Réelle.
+
 La [vérification du 13 décembre 2026](docs/audits/duel-fidelity-2026-12-13.md) décrit les contrôles de règles, le cadrage des cinq caméras, les effets des 339 Terrains et la reprise du Match entre deux duels.
 
 ## Modes et bibliothèque

@@ -447,3 +447,108 @@ test('an empty projection wrapper can forward an unambiguous hit, another physic
   f.document.dispatch('click', wrapper, pointer);
   assert.deepEqual(f.results, [0]);
 });
+
+const counterPayment = () => ({
+  nativeKind: 'SELECT_COUNTER', side: 'player',
+  counter: { type: 1, total: 2, index: 0, sources: [
+    { uid: '0', label: 'A', count: 3, boardRef: boardRef(0) },
+    { uid: '1', label: 'B', count: 1, boardRef: boardRef(1) }
+  ] }
+});
+
+test('a split payment is tentative, bounded and rebound after rendering the board', () => {
+  const f = fixture(), first = f.zone(0), second = f.zone(1);
+  assert.ok(f.controller.show(counterPayment()));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const inputs = f.host.querySelectorAll('.board-counter-input');
+  first.click();
+  f.document.dispatch('keydown', second, { key: 'Enter' });
+  assert.deepEqual(inputs.map(input => input.value), ['1', '1']);
+  assert.equal(confirm.disabled, false);
+  assert.equal(first.getAttribute('data-decision-order'), '1');
+  assert.equal(second.getAttribute('aria-label'), 'B · retrait 1');
+  inputs[0].value = '3';
+  f.document.dispatch('input', inputs[0]);
+  assert.equal(inputs[0].getAttribute('aria-invalid'), 'true');
+  assert.equal(confirm.disabled, true);
+  confirm.click();
+  f.document.dispatch('blur', inputs[0]);
+  assert.equal(inputs[0].value, '1');
+  f.host.querySelectorAll('.board-counter-minus')[1].click();
+  assert.equal(confirm.disabled, true);
+  assert.equal(second.getAttribute('data-decision-order'), null);
+  f.board.replaceChildren();
+  const fresh = f.zone(0);
+  f.zone(1);
+  assert.ok(f.controller.refresh());
+  assert.equal(first.getAttribute('data-decision-order'), null);
+  assert.equal(fresh.getAttribute('data-decision-order'), '1');
+  f.host.querySelector('.board-counter-plus').click();
+  assert.equal(fresh.getAttribute('data-decision-order'), '2');
+  f.document.dispatch('keydown', fresh, { key: 'Escape' });
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(f.results, [[2, 0]]);
+  assert.equal(fresh.getAttribute('data-decision-order'), null);
+  assert.equal(fresh.getAttribute('aria-label'), 'Zone initiale');
+
+  // An enabled button from a detached prompt cannot settle the next one.
+  assert.ok(f.controller.show(counterPayment(), [1, 1]));
+  confirm.click();
+  assert.ok(f.controller.active);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [[2, 0], [1, 1]]);
+});
+
+test('sorting duplicate cards preserves wire identities across undo, pile navigation and list fallback', () => {
+  const f = fixture(), deck = makePile(f, 'deck');
+  const request = { side: 'player', nativeKind: 'SORT_CARD', sort: { total: 3, index: 0, canKeepOrder: true },
+    choices: ['Z', 'A', 'A'].map((label, value) => ({ label, value, boardRef: pileRef('deck') })) };
+  let saved;
+  f.controller.onFallback = (request, selection) => { saved = [request, selection]; };
+  const options = () => f.host.querySelectorAll('.board-pile-option');
+  assert.ok(f.controller.show(request));
+  deck.click();
+  options()[1].click();
+  options()[0].click();
+  f.host.querySelector('.board-order-undo').click();
+  assert.deepEqual(options().map(el => el.getAttribute('data-decision-order')), [null, '1', null]);
+  f.document.dispatch('keydown', deck, { key: 'Escape' });
+  assert.equal(options().length, 0);
+  assert.ok(f.host.querySelector('.board-order-keep').disabled);
+  deck.click();
+  options()[2].click();
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.deepEqual(saved[1], [2, 0]);
+  assert.deepEqual(f.results, []);
+  assert.ok(f.controller.show(...saved));
+  deck.click();
+  options()[1].click();
+  assert.equal(options()[2].getAttribute('data-decision-order'), '1');
+  options()[0].click();
+  options()[1].click();
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, false);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [[0, 1, 2]]);
+  assert.equal(deck.getAttribute('aria-expanded'), null);
+  assert.ok(f.controller.show(request));
+  f.document.dispatch('keydown', deck, { key: 'Escape' });
+  assert.equal(f.results.length, 1);
+  f.host.querySelector('.board-order-keep').click();
+  assert.deepEqual(f.results, [[0, 1, 2], null]);
+});
+
+test('an action requested for a specific card is offered immediately, global actions retain their targets', () => {
+  const f = fixture(), card = f.card('my-card');
+  const request = { side: 'player', type: 'native-available-actions',
+    choices: [{ cardUid: 'my-card', label: 'Activer', value: 'effect' }] };
+  assert.ok(f.controller.show({ ...request, anchorUid: 'my-card' }));
+  const button = f.host.querySelector('.board-decision-option');
+  assert.equal(button.textContent, 'Activer');
+  button.click();
+  assert.deepEqual(f.results, ['effect']);
+  assert.ok(f.controller.show(request));
+  assert.equal(f.host.querySelector('.board-decision-option'), null);
+  card.click();
+  assert.deepEqual(f.results, ['effect', 'effect']);
+});

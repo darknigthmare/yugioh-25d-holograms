@@ -53,6 +53,22 @@ const dense = values => Array.isArray(values) && !values.includes(undefined);
 function validIndices(values, size) {
   return dense(values) && unique(values) && values.every(value => integer(value, 0, size - 1));
 }
+// The prompt uses u16 for amounts. The bridge writes i16 and operations.cpp
+// removes only positive i16 values. Higher amounts must be split if possible.
+const counterCapacity = card => Math.min(0x7fff, card.count);
+function validCounterPrompt(prompt) {
+  return integer(prompt.counter_type, 0, 0xffff) && integer(prompt.count, 1, 0xffff) && dense(prompt.cards)
+    && prompt.cards.every(card => integer(card?.count, 1, 0xffff))
+    && prompt.cards.reduce((sum, card) => sum + counterCapacity(card), 0) >= prompt.count;
+}
+// Both sort prompts read one signed byte per original index. -1 in byte 0
+// means no reordering. It is distinct from an unanswered decision.
+function validSortPrompt(prompt) {
+  return dense(prompt.cards) && prompt.cards.length > 0 && prompt.cards.every(Boolean);
+}
+function validRanks(values, size) {
+  return size <= 128 && validIndices(values, size) && values.length === size;
+}
 function readMetadata(metadata, code) {
   if (!metadata) return null;
   if (metadata instanceof Map) return metadata.get(code) ?? metadata.get(String(code)) ?? null;
@@ -83,6 +99,8 @@ function mayLabelReference(ref, prompt, options) {
   if (ref.location & (1 | 2)) return false;
   if (!(ref.location & (64 | 32 | 4 | 8))) return true;
   if (ref.position != null) return (ref.position & 5) !== 0 && (ref.position & 10) === 0;
+  // A visible Xyz host cannot establish a missing material's identity.
+  if (ref.overlay_sequence != null) return false;
   // Tribute / counter messages can omit position on the field. Never consult
   // a mirrored pile to infer a missing face or a private card's illustration.
   return (ref.location === 4 || ref.location === 8) && typeof options.isPublicCard === 'function'
@@ -94,7 +112,8 @@ function cardCandidate(ref, index, prompt, options, known = mayLabelReference(re
   const name = known ? card?.name ?? `Carte ${ref.code}` : 'Carte face verso';
   const effectText = known && ref.description != null ? descriptionLabel(ref.description, options, ref.code, '') : '';
   return { uid: String(index), name, label: nativeCandidateLabel(name, effectText, ref, prompt.player),
-    ...(known && [1, 16, 32, 64].includes(ref.location) ? { artId: String(ref.code) } : {}),
+    ...(known && ([1, 16, 32, 64].includes(ref.location)
+      || (ref.location === 4 && integer(ref.overlay_sequence))) ? { artId: String(ref.code) } : {}),
     source: nativeCandidateSource(ref), boardRef: nativeBoardReference(ref, {
       choosingPlayer: prompt.player, side: options.side, sideForPlayer: options.sideForPlayer
     }) };
@@ -308,11 +327,12 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
           && [4, 8].includes(place.location) && integer(place.sequence, 0, 7) && allowed.has(placeKey(place)))
         && unique(response.places.map(placeKey));
     }
-    case 'SELECT_COUNTER': return dense(response.counters) && response.counters.length === prompt.cards.length
-      && response.counters.every((value, index) => integer(value, 0, Math.min(0xffff, prompt.cards[index].count)))
+    case 'SELECT_COUNTER': return validCounterPrompt(prompt) && dense(response.counters)
+      && response.counters.length === prompt.cards.length
+      && response.counters.every((value, index) => integer(value, 0, counterCapacity(prompt.cards[index])))
       && response.counters.reduce((a, b) => a + b, 0) === prompt.count;
-    case 'SORT_CHAIN': case 'SORT_CARD': return response.order === null
-      || (validIndices(response.order, prompt.cards.length) && response.order.length === prompt.cards.length);
+    case 'SORT_CHAIN': case 'SORT_CARD': return validSortPrompt(prompt)
+      && (response.order === null || validRanks(response.order, prompt.cards.length));
     case 'ANNOUNCE_RACE': case 'ANNOUNCE_ATTRIB': {
       const values = response[kind === 'ANNOUNCE_RACE' ? 'races' : 'attributes'];
       const allowed = kind === 'ANNOUNCE_RACE' ? raceValues(prompt.available) : maskValues(prompt.available, 7);
@@ -503,12 +523,30 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       choices([1, 2, 3], (value, index) => ({ value, label: ['CISEAUX', 'PIERRE', 'FEUILLE'][index] }), 'PIERRE, FEUILLE, CISEAUX');
       convert = value => ({ type, value });
       break;
-    case 'SELECT_COUNTER': case 'SORT_CARD': case 'SORT_CHAIN':
-      // Rich one-shot consumers can render these. The async bridge below uses
-      // successive ordinary choices so the existing modal needs no new widgets.
-      request.sequence = kind === 'SELECT_COUNTER' ? 'counters' : 'order';
+    case 'SELECT_COUNTER': {
+      if (!validCounterPrompt(prompt)) return null;
+      request.sequence = 'counters';
+      request.title = prompt.counter_type === 1 ? 'RETIRER LES COMPTEURS MAGIE' : 'RETIRER LES COMPTEURS';
       request.candidates = prompt.cards.map((ref, index) => cardCandidate(ref, index, prompt, options));
-      convert = choice => ({ type, [kind === 'SELECT_COUNTER' ? 'counters' : 'order']: choice });
+      const sources = request.candidates.map(({ uid, label, boardRef }, index) => {
+        const ref = prompt.cards[index], count = counterCapacity(ref);
+        return { uid, label, boardRef, count, ...(ref.count > count ? { available: ref.count } : {}) };
+      });
+      request.counter = counterStep(prompt, sources, 0, prompt.count);
+      convert = counters => ({ type, counters });
+      break;
+    }
+    case 'SORT_CARD': case 'SORT_CHAIN':
+      if (!validSortPrompt(prompt)) return null;
+      request.sequence = 'order';
+      // In the bundled processor.cpp, Processors::SortChain orders multiple
+      // EFFECT_ATTACK_COST operations. Trigger links use SELECT_CHAIN instead.
+      request.title = kind === 'SORT_CHAIN' ? 'ORDRE DES COÛTS D’ATTAQUE' : 'ORDONNER LES CARTES';
+      request.candidates = prompt.cards.map((ref, index) => cardCandidate(ref, index, prompt, options));
+      request.sort = { index: 0, total: prompt.cards.length, chosen: [], canKeepOrder: true };
+      // Direct adapter clients (including typed AI policies) supply wire ranks.
+      // The human bridge below takes click order and inverts it exactly once.
+      convert = order => ({ type, order });
       break;
     default: return null;
   }
@@ -623,10 +661,11 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': response = { type, places: nativeSelectablePlaces(prompt).slice(0, prompt.count) }; break;
     case 'SELECT_COUNTER': {
       let remaining = prompt.count;
-      const counters = prompt.cards.map(card => { const take = Math.min(card.count, remaining); remaining -= take; return take; });
+      const counters = prompt.cards.map(card => { const take = Math.min(counterCapacity(card), remaining); remaining -= take; return take; });
       response = { type, counters }; break;
     }
-    case 'SORT_CARD': case 'SORT_CHAIN': response = { type, order: prompt.cards.map((_, index) => index) }; break;
+    case 'SORT_CARD': case 'SORT_CHAIN': response = { type,
+      order: prompt.cards.length <= 128 ? prompt.cards.map((_, index) => index) : null }; break;
     case 'ANNOUNCE_RACE': response = { type, races: raceValues(prompt.available).slice(0, prompt.count) }; break;
     case 'ANNOUNCE_ATTRIB': response = { type, attributes: maskValues(prompt.available, 7).slice(0, prompt.count) }; break;
     case 'ANNOUNCE_CARD': response = { type, card: translated.request.choices[0]?.value }; break;
@@ -634,6 +673,13 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     default: return null;
   }
   return validateNativeDuelResponse(prompt, response, options) ? response : null;
+}
+
+function counterStep(prompt, sources, index, remaining) {
+  const capacityAfter = sources.slice(index + 1).reduce((sum, source) => sum + source.count, 0);
+  const minimum = Math.max(0, remaining - capacityAfter);
+  const maximum = Math.min(sources[index].count, remaining);
+  return { type: prompt.counter_type, total: prompt.count, remaining, index, minimum, maximum, sources };
 }
 
 /** Await explicit human choices; cancellation and stale answers never advance. */
@@ -678,36 +724,47 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
   const kind = kindOf(prompt, options.constants);
   if (kind === 'SELECT_COUNTER') {
     const counts = [];
+    const { sources } = translated.request.counter;
     let remaining = prompt.count;
     for (let index = 0; index < prompt.cards.length; index += 1) {
-      const capacityAfter = prompt.cards.slice(index + 1).reduce((sum, card) => sum + card.count, 0);
-      const minimum = Math.max(0, remaining - capacityAfter);
-      const maximum = Math.min(prompt.cards[index].count, remaining);
+      const counter = counterStep(prompt, sources, index, remaining);
+      const { minimum, maximum } = counter;
       if (minimum > maximum) return null;
       const answer = await ask({ ...translated.request, sequence: undefined, candidates: undefined,
-        boardRef: translated.request.candidates[index].boardRef,
-        title: 'RETIRER LES COMPTEURS', description: `${translated.request.candidates[index].label} — ${remaining} compteur(s) restant(s).`,
+        counter, boardRef: sources[index].boardRef,
+        description: `${sources[index].label} — ${remaining} ${remaining === 1 ? 'compteur restant' : 'compteurs restants'}.`,
         choices: Array.from({ length: maximum - minimum + 1 }, (_, offset) => ({ value: minimum + offset, label: String(minimum + offset) })) });
+      if (index === 0 && dense(answer)) return current() ? translated.toResponse([...answer]) : null;
       if (!integer(answer, minimum, maximum)) return null;
       counts.push(answer); remaining -= answer;
     }
     return current() ? translated.toResponse(counts) : null;
   }
   if (kind === 'SORT_CARD' || kind === 'SORT_CHAIN') {
-    const available = prompt.cards.map((_, index) => index);
+    const { candidates, sort } = translated.request;
+    const available = candidates.map((_, index) => index);
+    const option = index => candidateChoice(candidates[index], index);
     const chosen = [];
     while (available.length) {
+      const position = chosen.length + 1;
       const answer = await ask({ ...translated.request, sequence: undefined, candidates: undefined,
-        title: kind === 'SORT_CHAIN' ? 'ORDONNER LES EFFETS DÉCLENCHÉS' : 'ORDONNER LES CARTES',
+        sort: { ...sort, index: chosen.length, chosen: chosen.map(option) },
         description: kind === 'SORT_CHAIN'
-          ? `Choisissez l’effet pour le Maillon ${chosen.length + 1}. Le dernier Maillon sera résolu en premier.`
-          : `Choisissez la carte en position ${chosen.length + 1}.`, required: true,
-        choices: available.map(index => candidateChoice(translated.request.candidates[index], index)) });
-      if (!available.includes(answer)) return null;
-      chosen.push(answer); available.splice(available.indexOf(answer), 1);
+          ? `Choisissez le coût à payer en position ${position} sur ${sort.total} avant de déclarer l’attaque.`
+          : `Choisissez la carte en position ${position} sur ${sort.total}.`,
+        choices: available.map(option) });
+      if (answer === null && sort.canKeepOrder && current()) return translated.toResponse(null);
+      if (chosen.length === 0 && validRanks(answer, sort.total)) {
+        chosen.push(...answer);
+        break;
+      }
+      const index = available.indexOf(answer);
+      if (index < 0) return null;
+      chosen.push(answer); available.splice(index, 1);
     }
     // Wire order maps each original card to its destination rank.
-    const order = prompt.cards.map((_, index) => chosen.indexOf(index));
+    const order = [];
+    chosen.forEach((index, rank) => { order[index] = rank; });
     return current() ? translated.toResponse(order) : null;
   }
   const answer = await ask(translated.request);

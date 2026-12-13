@@ -5,6 +5,10 @@ import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
 import { DuelViewController } from './src/ui/DuelViewController.js';
+import {
+  publicCardAttachments, publicAttachmentDetails, publicAttachmentSummary,
+  isPublicBoardCard, findPublicBoardCard, syncPublicCardBadges
+} from './src/ui/PublicCardAttachments.js';
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { getMission, buildMissionDecks } from './src/content/SoloCampaign.js';
@@ -20,6 +24,7 @@ import {
   initBoardTilt,
   createCardDOM,
   createMonsterHologramDOM,
+  updateHologramStats,
   spawnHologram,
   animateAttack,
   createExplosion,
@@ -53,6 +58,7 @@ import {
 } from './src/cards.js';
 import { escapeHtml, safeImageUrl } from './src/security.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
+import { boardSequenceRequest, createSequenceEditor } from './src/ui/BoardSequenceEditor.js';
 import { DuelBoardDecisionController, isBoardDecisionSelectionValid, orderBoardOptions } from './src/ui/DuelBoardDecisionController.js';
 import { nativeBoardReference } from './src/ui/NativeDuelBoardInteractionModel.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from './src/content/DuelistAvatarCatalog.js';
@@ -1004,9 +1010,10 @@ function requestUiDecision(request, options = {}) {
   }
   if (!request || request.side !== 'player' || !decisionModal) return undefined;
 
+  request = boardSequenceRequest(request);
   const renderDecision = resolve => {
     if (!reuseResolver) {
-      if (pendingDecisionResolver) finishDecision(null);
+      if (pendingDecisionResolver) finishDecision(undefined);
       pendingDecisionResolver = resolve;
     }
     boardDecision.clear({ restoreFocus: false });
@@ -1036,7 +1043,22 @@ function requestUiDecision(request, options = {}) {
       decisionOptions.appendChild(back);
     }
 
-    if ([
+    if (request.boardSequence) {
+      decisionTitle.textContent = request.title;
+      decisionDescription.textContent = request.description;
+      const summary = document.createElement('p');
+      summary.className = 'decision-selection-summary';
+      summary.setAttribute('role', 'status');
+      decisionOptions.appendChild(summary);
+      const editor = createSequenceEditor({
+        parent: decisionOptions, request, selection,
+        listOptions: orderBoardOptions(request.candidates),
+        onChange: ({ status }) => { summary.textContent = status; },
+        onAnswer: answer
+      });
+      currentSelection = editor.values;
+      decisionCancelBtn.classList.add('hidden');
+    } else if ([
       'activate-monster-effect',
       'activate-hand-effect',
       'activate-field-effect',
@@ -1293,7 +1315,9 @@ function requestUiDecision(request, options = {}) {
   return new Promise(renderDecision);
 }
 
-decisionCancelBtn?.addEventListener('click', () => finishDecision(null));
+decisionCancelBtn?.addEventListener('click', () => {
+  if (activeDialog === decisionModal && decisionModal.dataset.dismissible === 'true') finishDecision(null);
+});
 
 // A placement choice must finish before another board command is started.
 function blockPendingPlacementCommand(event) {
@@ -1477,34 +1501,28 @@ endTurnBtn?.addEventListener('click', () => {
   game.changePhase('end');
 });
 
+let inspectorRequest = 0;
+
+// Only board cards available to the human, their own hand / Extra Deck,
+// public piles and cards they can inspect in their own banished pile.
 function findLiveCardByUid(uid) {
   if (!game || !uid) return null;
-  const collections = [
-    game.playerHand,
-    game.opponentHand,
-    game.playerDeck,
-    game.opponentDeck,
-    game.playerMonsters,
-    game.opponentMonsters,
-    game.playerSpells,
-    game.opponentSpells,
-    game.playerGraveyard,
-    game.opponentGraveyard,
-    game.playerBanished,
-    game.opponentBanished,
-    game.playerExtraDeck,
-    game.opponentExtraDeck,
-    game.playerFaceUpExtraDeck,
-    game.opponentFaceUpExtraDeck,
-    (game.extraMonsterZones || []).map(entry => entry?.card),
-    [game.playerFieldSpell, game.opponentFieldSpell]
+  const boardCard = findPublicBoardCard(game, uid);
+  if (boardCard) return boardCard;
+  const local = [
+    game.playerHand, game.playerMonsters, game.playerSpells, [game.playerFieldSpell],
+    (game.extraMonsterZones || []).filter(entry => entry?.controllerId === 'player').map(entry => entry.card),
+    game.playerBanished, game.playerExtraDeck
   ];
-  return collections
-    .flat()
-    .find(card => card && String(card.uid) === String(uid)) || null;
+  const visiblePiles = [
+    game.playerGraveyard, game.opponentGraveyard, game.opponentBanished,
+    game.playerFaceUpExtraDeck, game.opponentFaceUpExtraDeck
+  ];
+  return local.flat().find(card => card && String(card.uid) === uid)
+    ?? visiblePiles.flat().find(card => card && !card.isSetFaceDown && String(card.uid) === uid)
+    ?? null;
 }
 
-// Inspector works with mouse, touch, and keyboard, but only for public cards.
 async function inspectVisibleCard(target) {
   const closestInspectable = target.closest?.(
     '.card-entity[data-card-visible="true"], .monster-hologram-entity[data-card-visible="true"]'
@@ -1518,14 +1536,18 @@ async function inspectVisibleCard(target) {
   );
   if (!inspectable?.dataset.id) return;
 
-  const liveCard = findLiveCardByUid(inspectable.dataset.uid);
-  if (liveCard) {
-    updateInspector(liveCard);
+  const { uid, id } = inspectable.dataset;
+  if (uid) {
+    // Never request a network fallback for a departed or now concealed instance.
+    const liveCard = findLiveCardByUid(uid);
+    updateInspector(liveCard && String(liveCard.id) === id ? liveCard : null);
     return;
   }
 
-  const card = await getCardById(inspectable.dataset.id);
-  if (card) updateInspector(card);
+  const request = ++inspectorRequest;
+  const card = await getCardById(id);
+  if (card && request === inspectorRequest && inspectable.isConnected
+    && inspectable.dataset.cardVisible === 'true' && inspectable.dataset.id === id) updateInspector(card);
 }
 
 document.addEventListener('mouseover', event => inspectVisibleCard(event.target));
@@ -2363,7 +2385,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   else game?.cancelPendingAsyncWork?.();
 
   if (pendingDecisionResolver) {
-    finishDecision(null);
+    finishDecision(undefined);
   }
 
   // Clear any old UI elements on board
@@ -3687,9 +3709,15 @@ function addLogEntry(message, type = 'system') {
 /**
  * Card Inspector Display Updates
  */
+let inspectedBoardCard = null;
 function updateInspector(card) {
+  inspectorRequest += 1;
   const display = document.getElementById('inspector-display');
-  if (!card) {
+  // A delayed pointer event may arrive just after a move or a concealment.
+  if (!card || card.hidden || card.private || card.isHidden || card.location === 'deck'
+    || (card.controllerId !== 'player' && (card.isSetFaceDown || card.location === 'hand'
+      || (card.location === 'extra_deck' && !card.isFaceUpInExtraDeck)))) {
+    inspectedBoardCard = null;
     display.innerHTML = `<div class="inspector-no-card">Survolez une carte ou un hologramme pour afficher ses détails.</div>`;
     return;
   }
@@ -3718,23 +3746,26 @@ function updateInspector(card) {
 
   const statsHTML = isMonster
     ? `<div class="inspector-stats">
-         <span class="inspector-stat-atk">ATK ${atk}</span>
-         <span class="inspector-stat-def">DEF ${def !== null ? def : '—'}</span>
+         <span class="inspector-stat-atk">ATK ${escapeHtml(atk)}</span>
+         <span class="inspector-stat-def">DEF ${escapeHtml(def ?? '—')}</span>
          <span class="inspector-stat-lvl">${levelStars}</span>
        </div>`
     : `<div class="inspector-stats">
          <span class="inspector-stat-lvl" style="color:var(--neon-cyan)">${safeAttribute}</span>
        </div>`;
 
-  display.innerHTML = `
+  const markup = `
     <div class="inspector-image-wrapper">
-      <img src="${imgUrl}" alt="${safeName}">
+      <img src="${escapeHtml(imgUrl)}" alt="${safeName}">
     </div>
     <div class="inspector-title">${safeName}</div>
     <div class="inspector-type">${safeType}</div>
     ${statsHTML}
+    ${publicAttachmentDetails(publicCardAttachments(card))}
     <div class="inspector-desc">${safeDescription}</div>
   `;
+  if (inspectedBoardCard?.markup !== markup) display.innerHTML = markup;
+  inspectedBoardCard = isPublicBoardCard(card) && card.uid ? { game, uid: card.uid, markup } : null;
 }
 
 const sideDeckModal = document.getElementById('side-deck-modal');
@@ -3874,7 +3905,7 @@ function finishMatchAtTime() {
   window.speechSynthesis?.cancel?.();
   cancelUiAnimations();
   cancelBoardAnimations(document.getElementById('duel-board'));
-  if (pendingDecisionResolver) finishDecision(null);
+  if (pendingDecisionResolver) finishDecision(undefined);
   if (activeDialog) closeDialog(activeDialog, { restoreFocus: false });
   document.getElementById('gameover-title').textContent = 'TEMPS ÉCOULÉ · DOUBLE DÉFAITE';
   document.getElementById('gameover-text').textContent = `Le Match n’est pas terminé après 50 minutes. La politique Swiss KDE-E attribue une défaite aux deux joueurs. Duels terminés : Vous ${result.scores.player} — ${result.scores.opponent} Adversaire.`;
@@ -4429,7 +4460,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
   window.speechSynthesis?.cancel?.();
   cancelUiAnimations();
   cancelBoardAnimations(document.getElementById('duel-board'));
-  if (pendingDecisionResolver) finishDecision(null);
+  if (pendingDecisionResolver) finishDecision(undefined);
   const gameoverTitle = document.getElementById('gameover-title');
   const gameoverText = document.getElementById('gameover-text');
   let matchView = matchController?.getViewModel() || null;
@@ -5109,6 +5140,11 @@ function syncBoardZones(gameState) {
   // Sync Opponent Field Spell
   const opponentFieldZone = document.getElementById('opponent-field-zone');
   syncZoneCard(opponentFieldZone, gameState.opponentFieldSpell, 'opponent');
+
+  if (inspectedBoardCard) {
+    updateInspector(inspectedBoardCard.game === gameState
+      ? findPublicBoardCard(gameState, inspectedBoardCard.uid) : null);
+  }
 }
 
 function syncZoneCard(zoneEl, card, side) {
@@ -5141,9 +5177,11 @@ function syncZoneCard(zoneEl, card, side) {
     const zoneNumber = zoneEl.dataset.zoneType === 'field' || zoneEl.dataset.index === undefined
       ? ''
       : ` ${Number(zoneEl.dataset.index) + 1}`;
+    const attachments = publicCardAttachments(card);
+    const attachmentLabel = attachments ? ', ' + publicAttachmentSummary(attachments) : '';
     const baseAriaLabel = concealIdentity
       ? `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, carte face cachée`
-      : `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, ${card.name}${faceDown ? ', face cachée' : ''}${side === 'player' ? '. Ouvrir les actions' : ''}`;
+      : `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, ${card.name}${faceDown ? ', face cachée' : ''}${attachmentLabel}${side === 'player' ? '. Ouvrir les actions' : ''}`;
     zoneEl.dataset.baseAriaLabel = baseAriaLabel;
     zoneEl.setAttribute('aria-label', baseAriaLabel);
 
@@ -5194,10 +5232,7 @@ function syncZoneCard(zoneEl, card, side) {
           holo.dataset.uid = card.uid;
           holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
           holo.classList.toggle('power-aura', atk >= 2500);
-          const atkBadge = holo.querySelector('.stat-badge.atk');
-          const defBadge = holo.querySelector('.stat-badge.def');
-          if (atkBadge) atkBadge.textContent = `ATK ${atk}`;
-          if (defBadge) defBadge.textContent = `DEF ${def !== null ? def : '—'}`;
+          updateHologramStats(holo, atk, def);
         }
       }
 
@@ -5222,6 +5257,7 @@ function syncZoneCard(zoneEl, card, side) {
     } else {
       scaleBadge?.remove();
     }
+    syncPublicCardBadges(zoneEl, attachments);
   } else {
     zoneEl.innerHTML = '';
     zoneEl.classList.remove('defense-position');

@@ -25,6 +25,13 @@ const LOCATION = Object.freeze({ DECK: 1, HAND: 2, MZONE: 4, SZONE: 8,
 const FACEUP = 5;
 const FACEDOWN = 10;
 const DESTROY_REASON = 1;
+const EFFECT_REASON = 0x40;
+const REDIRECT_REASON = 0x4000000;
+// Public source codes whose simultaneous destruction is shown in a single
+// animation. The list selects presentation only, never eligibility or targets.
+// Include alternate prints carried by CHAINING with their own physical code.
+const MASS_DESTRUCTION_SOURCES = new Set([12580477, 12580478, 53129443, 18144506, 18144507,
+  18144508, 14532163, 14532164, 19613556, 44095762, 53582587]);
 const TOKEN_TYPE = 0x4000;
 const MATERIAL_REASON = 8;
 const NORMAL_SUMMON_REASON = 16;
@@ -314,6 +321,22 @@ function observeSpellResult(link, ref, code) {
   link.appliedSpellTarget = target;
 }
 
+function observeMassDestruction(link, from, reason) {
+  // A rule cleanup (such as a lost Equip target), payment, replacement or
+  // battle does not belong to the visual. A redirected destruction still does.
+  if (!link?.card || link.negated || link.source.zoneType !== 'spell'
+    || !MASS_DESTRUCTION_SOURCES.has(link.loc.code)
+    || (reason !== (DESTROY_REASON | EFFECT_REASON)
+      && reason !== (DESTROY_REASON | EFFECT_REASON | REDIRECT_REASON))) return false;
+  const slot = from.zoneType === 'pendulum' ? Object.freeze({ owner: from.owner, zoneType: 'spell',
+    zoneIndex: from.zoneIndex === 0 ? 0 : 4 }) : from;
+  // Only public coordinates survive. Even a Set card can leave a visible
+  // empty slot, without carrying its identity into the resolved animation.
+  const key = [slot.zoneType === 'extra' ? 'shared' : slot.owner, slot.zoneType, slot.zoneIndex].join(':');
+  (link.destroyedSlots ??= new Map()).set(key, slot);
+  return true;
+}
+
 /**
  * @param {import('./vendor/ocgcore/index.js').OcgMessage} message Decoded API 11 message.
  * @param {object} context Metadata/native readers and per-duel public state.
@@ -461,10 +484,11 @@ export function translateNativeVisualEvents(message, context = {}) {
       const destroyed = publicReason ? Boolean(publicReason & DESTROY_REASON) : markedForBattle;
       if (from && fieldZone(from) && (!to || !fieldZone(to)) && destroyed) {
         if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);
+        const grouped = publicReason && observeMassDestruction(context.resolvingLink, from, msg.reason);
         // A hidden monster's destruction identifies only its former public zone.
         const oldCard = faceUp(msg.from?.position) ? previous ?? card : null;
         add({ type: 'destroy', ...refFields(from), card: oldCard, hidden: !oldCard,
-          faceDown: !oldCard });
+          faceDown: !oldCard, ...(grouped ? { nativeMassDestruction: true } : {}) });
       }
       if (from && ['spell', 'field', 'pendulum'].includes(from.zoneType)
         && (!to || to.owner !== from.owner || to.zoneType !== from.zoneType || to.zoneIndex !== from.zoneIndex)) {
@@ -593,6 +617,13 @@ export function translateNativeVisualEvents(message, context = {}) {
         stage: msg.type === MESSAGE.CHAIN_SOLVING ? 'solving' : msg.type === MESSAGE.CHAIN_SOLVED ? 'resolved' : 'negated',
         negated: negated || link?.negated === true });
       if (msg.type === MESSAGE.CHAIN_SOLVED) {
+        if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
+          const slots = Object.freeze([...link.destroyedSlots.values()]);
+          add({ type: 'native-mass-destruction', resolved: true, card: link.card, linkNumber: msg.chain_size,
+            sourceSide: link.source.owner, sourceZoneIndex: link.source.zoneIndex, slots });
+          log(`${safeName(link.card).trim() || 'Effet'} détruit ${slots.length} carte${slots.length > 1 ? 's' : ''}.`, link.source.owner);
+          link.destroyedSlots.clear();
+        }
         if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {
           add({ type: 'native-spell-result', resolved: true, card: link.card, linkNumber: msg.chain_size,
             sourceSide: link.source.owner, sourceZoneIndex: link.source.zoneIndex, ...refFields(link.appliedSpellTarget) });

@@ -679,6 +679,15 @@ body.modal-open {
   flex-direction: column;
 }
 
+/* Transparent 3D planes can otherwise win hit-testing over the visible
+   zones. Keep the field itself available for panning and pointer tilt. */
+.field-container:not(.real-duel-view-active) :is(.duel-board-shadow-box, .duel-board, .zones-row) {
+  pointer-events: none;
+}
+.field-container:not(.real-duel-view-active) .duel-board :is(.card-zone, .graveyard-zone, .banished-zone, .extra-deck-zone, .deck-zone) {
+  pointer-events: auto;
+}
+
 /* Board split halves */
 .board-half {
   width: 100%;
@@ -1087,6 +1096,16 @@ body.modal-open {
   margin: 0 !important;
   transform: translateZ(2px);
   pointer-events: auto;
+}
+
+/* Rotate the printed card independently of its local flip and placement. */
+.card-zone[data-zone-type$="monster"].defense-position > .card-flat-on-board {
+  rotate: -90deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-zone[data-zone-type$="monster"] > .card-flat-on-board {
+    transition: rotate .24s ease-out, transform .25s ease, box-shadow .25s ease;
+  }
 }
 
 .card-entity {
@@ -4710,6 +4729,7 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
 .board-decision-actions input::placeholder { color: #acc2d9; }
 .board-pile-cards {
   display: grid;
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
   flex: 1 0 100%;
   min-width: 0;
@@ -4737,7 +4757,8 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   box-shadow: none;
   transform: none;
 }
-.board-pile-option img { width: 38px; height: 55px; object-fit: contain; border-radius: 3px; }
+.board-pile-option span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.board-pile-option img { flex: none; width: 38px; height: 55px; object-fit: contain; border-radius: 3px; }
 .board-pile-option[hidden] { display: none; }
 .board-pile-option:hover { background: #1a394e; border-color: #65dce9; }
 .board-pile-option[aria-pressed="true"] { color: #ffe79b; background: #382f20; border-color: #ffda62; }
@@ -4769,6 +4790,7 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   }
   .board-decision-actions .board-pile-option {
     flex: 0 0 170px;
+    min-height: max-content;
     scroll-snap-align: start;
     font-size: .7rem;
   }
@@ -5004,4 +5026,309 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
     mask-image: radial-gradient(circle 10.5cqmin, #000 155%, #0006 210%, transparent 315%);
     transform: translate(-50%, -50%) scale(4);
   }
+}
+
+/* Public counters and Xyz Materials stay anchored to the playable zone even
+   when a card is turned sideways or the hologram is rendered in WebGL. */
+.public-card-badges {
+  position: absolute;
+  z-index: 12;
+  top: 2px;
+  left: -3px;
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  max-width: calc(100% + 6px);
+  transform: translateZ(5px);
+  user-select: none;
+  pointer-events: none;
+}
+.public-card-badges * { pointer-events: none; }
+.extra-m-zone .public-card-badges { top: 18px; }
+.board-decision-selected .public-card-badges { max-width: calc(100% - 14px); }
+.public-xyz-badge, .public-counter-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: #090f20;
+  box-shadow: 0 2px 5px #030613ad;
+  font: 800 12px/1.15 var(--font-body, sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  white-space: nowrap;
+}
+.public-xyz-badge { color: #ffe189; }
+.public-counter-badge { color: #74f5ef; }
+.public-counter-badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1px solid;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff, #32d6d1 45%, #06678f);
+}
+.public-card-attachments {
+  flex: none;
+  background: #0c182b;
+  border: 1px solid #416080;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: .8rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.public-card-attachments strong { color: #ffe189; }
+.public-material-list {
+  margin: 2px 0;
+  padding-left: 1.5em;
+  color: #edf2ff;
+}
+.public-material-list li::marker { color: #ffe189; }
+.public-counter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: #74f5ef;
+  font-weight: 700;
+}
+
+/* In Real Duel the mesh stands on the card. The DOM ring and stat plate
+   use that same origin. Extra Monster Zones must not flatten the vertical
+   plate to a zero-height line. */
+.real-duel-css3d-root .extra-monster-zones {
+  transform-style: preserve-3d;
+}
+
+.real-duel-css3d-root .real-mode .card-zone .monster-hologram-entity.active-hologram {
+  transform: translateX(-50%) rotateX(-90deg) !important;
+  filter: none;
+  bottom: 50%;
+}
+
+.real-duel-css3d-root .monster-hologram-entity .holo-base-ring {
+  bottom: -45px;
+}
+
+.real-duel-css3d-root .monster-hologram-entity .holo-stats {
+  /* Each zone is 110px deep and columns are spaced 129px apart. Stay within one
+     column and put the top of the plate just past the near edge. */
+  transform: translateX(-50%) translateZ(59px) rotateX(27deg);
+  transform-origin: center top;
+  top: 100%;
+  width: 121px;
+  padding: 2px;
+  border: 1.5px solid #88eef5;
+  border-radius: 6px;
+  font: 750 12px/1.1 var(--font-ui);
+  background: #070f21fa;
+  box-shadow: 0 2px 4px #00101f;
+  pointer-events: none;
+}
+
+.real-duel-css3d-root .opponent-holo .holo-stats {
+  border-color: #ff89cd;
+}
+
+.real-duel-css3d-root .holo-stat-name {
+  font-size: 12px;
+  max-width: none;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  margin-bottom: 2px;
+}
+
+.real-duel-css3d-root .holo-stat-atkdef {
+  gap: 2px;
+}
+
+.real-duel-css3d-root .stat-badge {
+  flex: 1 1 0;
+  padding: 2px 0;
+  color: #8cf9ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.real-duel-css3d-root .stat-badge.def { color: #ffa3e5; }
+.real-duel-css3d-root .holo-label { font-size: .75em; }
+.real-duel-css3d-root .wide-value { font-size: .69em; }
+
+.real-duel-css3d-root .card-zone:is(:focus-within, :hover) .holo-stat-name {
+  display: block;
+}
+
+/* Expand a public label on inspection. Leave actions, the hand, and
+   neighboring cards in the hit-test order of the original board. */
+.real-duel-css3d-root .card-zone:is(:focus-within, :hover) .holo-stats {
+  transform: translateX(-50%) translateY(-140px) rotateX(27deg) translateY(-100%) scale(1.42);
+  transform-origin: bottom;
+}
+
+/* In the console camera cards in the hand project through the back
+   ranks. Keep the plate inside the gap above the next row. */
+.real-duel-view-active:has(.real-duel-camera-controls[data-camera-preset="console"]) .real-duel-css3d-root .holo-stats {
+  line-height: 1;
+  padding-block: 1px;
+}
+
+@media (max-width: 1050px), (pointer: coarse) {
+  /* Extend only live central zones within the existing column and row
+     gutters, retaining the shared Extra Zone text and normal hit targets. */
+  .real-duel-css3d-root :is(.zones-row, .extra-monster-zones) .card-zone:is(.active-zone, .can-target, .board-decision-target, [aria-disabled="false"])::before {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset: -36px -16px;
+  }
+  .real-duel-css3d-root .zones-row .card-zone:is(.active-zone, .can-target, .board-decision-target, [aria-disabled="false"])::before {
+    content: "";
+  }
+  .real-duel-css3d-root .card-zone:not(:focus-within, :hover) .holo-label,
+  .real-duel-css3d-root .card-zone:not(:focus-within, :hover) .holo-stat-name {
+    display: none;
+  }
+  .real-duel-css3d-root .card-zone:not(:focus-within, :hover) .holo-value {
+    font-size: 21px;
+    font-weight: 850;
+  }
+  .real-duel-css3d-root .card-zone:not(:focus-within, :hover) .wide-value {
+    font-size: 14px;
+  }
+  .real-duel-css3d-root .card-zone:is(:focus-within, :hover) .holo-stats {
+    transform: translateX(-50%) translateY(-140px) rotateX(27deg) translateY(-100%) scale(2.25);
+  }
+}
+
+/* Reversible payments and order, shared by the playmat and full picker. */
+.board-counter-grid, .board-order-list {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 6px;
+  min-width: 0;
+  max-height: min(38dvh, 342px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #407785 #081425;
+}
+.board-counter-row {
+  display: grid;
+  grid-template-columns: 44px minmax(40px, 1fr) 44px;
+  gap: 4px;
+  padding: 5px;
+  background: #0e2237;
+  border: 1px solid #315567;
+  border-radius: 8px;
+}
+.board-counter-source {
+  grid-column: 1 / -1;
+  color: #e4f5ff;
+  font: 550 .73rem/1.3 var(--font-ui);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.board-counter-input {
+  width: 100%;
+  min-width: 0;
+  font: 650 1rem/1.1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  background: #05131f;
+  border: 1px solid #496379;
+  border-radius: 6px;
+  text-align: center;
+  appearance: textfield;
+}
+.board-counter-input::-webkit-inner-spin-button { appearance: none; }
+.board-counter-input[aria-invalid="true"] { border-color: #ff7082; }
+.board-counter-grid .board-counter-row .btn {
+  padding: 0;
+  margin: 0;
+  min-height: 44px;
+  min-width: 44px;
+  font: 650 1.25rem/1 var(--font-ui);
+}
+.board-counter-grid .btn:disabled { opacity: .42; }
+.board-order-preview {
+  flex: 1 0 100%;
+  padding: 0 6px 0 28px;
+  margin: 0;
+  color: #e5f3ff;
+  text-align: left;
+  font: 550 .72rem/1.45 var(--font-ui);
+  max-height: 13dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+/* Keep validation in view as the order preview grows. */
+.board-decision-actions:has(.board-order-undo) .board-decision-confirm {
+  order: -2;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.board-decision-actions:has(.board-order-undo) .board-decision-confirm:disabled {
+  opacity: 1;
+  background-color: #102234;
+  color: #91acbd;
+  border-color: #365969;
+}
+.board-decision-actions .board-order-undo:enabled,
+.board-decision-actions .board-order-keep:enabled { order: -1; }
+.board-decision-actions .board-order-undo:disabled,
+.board-decision-actions .board-order-keep:disabled { display: none; }
+.board-order-entry::marker { color: var(--neon-gold); font-weight: bold; }
+.board-decision-selected[data-decision-order]::after,
+.board-pile-option[aria-pressed="true"][data-decision-order]::after {
+  content: attr(data-decision-order);
+  width: auto;
+  min-width: 26px;
+  padding: 0 5px;
+}
+/* A rank on the thumbnail must not narrow or reflow a long card name. */
+.board-pile-option[aria-pressed="true"]:has(img:not([hidden]))::after {
+  position: absolute;
+  inset: 3px auto auto 3px;
+  display: grid;
+  place-items: center;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 11px;
+  padding: 0 4px;
+  background: var(--neon-gold);
+  color: #081321;
+  font-weight: 800;
+  box-shadow: 0 1px 4px #000a;
+}
+.board-order-list .decision-card-option {
+  position: relative;
+  text-transform: none;
+  font: 500 .85rem/1.4 var(--font-ui);
+}
+.board-order-list [data-decision-order]::before {
+  content: attr(data-decision-order);
+  margin-right: 7px;
+  color: var(--neon-gold);
+}
+@media (max-width: 1050px) {
+  .app-container .sidebar-left .board-decision-prompt:has(.board-counter-grid, .board-order-undo) {
+    max-height: min(46dvh, 365px);
+  }
+  .board-decision-actions .board-counter-grid {
+    display: flex;
+    scroll-snap-type: x proximity;
+  }
+  .board-decision-actions .board-counter-row {
+    flex: 0 0 167px;
+    scroll-snap-align: start;
+    grid-template-rows: 1fr 44px;
+  }
+  .board-decision-actions .board-order-preview { max-height: 3.2rem; }
 }

@@ -86,7 +86,14 @@ def check_geometry(page, out, view):
                         return r.left < field.left - .5 || r.right > field.right + .5 ||
                             r.top < field.top - .5 || r.bottom > field.bottom + .5 || !r.width || !r.height;
                     }).map(e => e.id || e.className);
-                    return {zoneCount:zones.length, clipped, overflow:document.body.scrollWidth > innerWidth,
+                    // A projected zone can fit yet still be behind an inert
+                    // ancestor in Chromium's 3D hit test.
+                    const blocked = [...zones].filter(e => {
+                        const r = e.getBoundingClientRect();
+                        const hit = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+                        return !e.contains(hit);
+                    }).map(e => e.id || e.className);
+                    return {zoneCount:zones.length, clipped, blocked, overflow:document.body.scrollWidth > innerWidth,
                         transform:getComputedStyle(document.querySelector('#duel-board')).transform};
                 }""")
                 looks.append(dict(mode=mode, width=width, height=height, x=x, y=y, **measure))
@@ -96,7 +103,7 @@ def check_geometry(page, out, view):
         page.set_viewport_size({'width': view['width'], 'height': view['height']})
         page.wait_for_timeout(500)
     assert len(looks) == 90
-    assert all(s['zoneCount'] == 32 and not s['clipped'] and not s['overflow'] for s in looks)
+    assert all(s['zoneCount'] == 32 and not s['clipped'] and not s['blocked'] and not s['overflow'] for s in looks)
     assert all(len({s['transform'] for s in looks[start:start + 5]}) == 5 for start in range(0, len(looks), 5))
 
 

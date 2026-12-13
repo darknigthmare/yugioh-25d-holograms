@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { populateFieldActivation } from './FieldActivationEffects.js';
+import { populateMassDestruction } from './MassDestructionEffects.js';
 import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
 import { resolveCardSpecificVisualProfile, populateCardSpecificVisualEffect } from './CardSpecificVisualEffects.js';
 
@@ -8,8 +9,10 @@ export function createCombatVisualEffect(options = {}) {
   // Reject concealed payloads before any identity getter or allocation of GPU
   // resources. The scene already suppresses reduced motion; direct callers do
   // so too, rather than creating a hidden transient render loop.
-  if (options.hidden === true || options.faceDown === true || options.reducedMotion === true
-    || options.card?.isSetFaceDown === true) {
+  if (options.hidden === true || options.faceDown === true || options.private === true || options.reducedMotion === true
+    || options.card?.isSetFaceDown === true || (options.destructionSlots
+      && (!Array.isArray(options.destructionSlots) || !options.destructionSlots.length || options.destructionSlots.length > 24
+        || options.destructionSlots.some(p => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))))) {
     const group = new THREE.Group();
     group.name = 'combat-suppressed'; group.visible = false;
     let disposed = false;
@@ -26,6 +29,7 @@ export function createCombatVisualEffect(options = {}) {
     ? Object.freeze({ ...resolved, id: 'attack-charge', shape: 'charge', duration: 1000 })
     : resolved;
   const source = new THREE.Vector3(...(options.source || [0, 2, 0]));
+  const slots = options.destructionSlots?.map(p => new THREE.Vector3(...p).sub(source));
   const target = new THREE.Vector3(...(options.target || options.source || [0, 2, 0]));
   const travel = target.clone().sub(source);
   const distance = Math.max(0.01, travel.length());
@@ -56,7 +60,9 @@ export function createCombatVisualEffect(options = {}) {
     return value;
   }
   const zero = new THREE.Vector3();
-  if (charging) {
+  if (slots) {
+    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated });
+  } else if (charging) {
     // A finite pulse gathers at the source. No projectile or remote burst
     // can reach the target, however long the response window remains open.
     const axis = travel.clone().normalize();
@@ -643,13 +649,12 @@ export function createCombatVisualEffect(options = {}) {
     });
   }
 
-  const sparkCount = profile.shape === 'shatter' ? 44 : 24;
+  const sparkCount = slots ? slots.length * 14 : profile.shape === 'shatter' ? 44 : 24;
   const sparkPositions = new Float32Array(sparkCount * 3);
   const sparkGeometry = new THREE.BufferGeometry();
   sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
   const sparkMaterial = new THREE.PointsMaterial({ color: profile.secondary, size: profile.shape === 'shatter' ? 0.12 : 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
-  const sparkOrigin = charging ? zero : travel;
   sparks.name = 'energy-sparks';
   sparks.frustumCulled = false;
   group.add(sparks);
@@ -657,8 +662,9 @@ export function createCombatVisualEffect(options = {}) {
     const burst = charging ? 1 - progress : Math.max(0, (progress - 0.48) / 0.52);
     sparks.visible = burst > 0;
     for (let i = 0; i < sparkCount; i += 1) {
+      const sparkOrigin = slots ? slots[Math.floor(i / 14)] : charging ? zero : travel;
       const angle = i * 2.399963;
-      const elevation = 1 - (i + 0.5) / sparkCount * 2;
+      const elevation = slots ? (i % 14 + .5) / 14 : 1 - (i + 0.5) / sparkCount * 2;
       const radius = Math.sqrt(1 - elevation * elevation) * burst * (0.8 + i % 5 * 0.12);
       sparkPositions[i * 3] = sparkOrigin.x + Math.cos(angle) * radius;
       sparkPositions[i * 3 + 1] = sparkOrigin.y + elevation * burst * 1.4 - burst * burst * 0.5;

@@ -1358,6 +1358,21 @@ export class RealDuelScene3D {
     return [(zoneIndex - (zoneType === 'extra' ? 0.5 : 2)) * (zoneType === 'extra' ? 4.5 : 2.25), 2.2, zoneType === 'extra' ? 0 : owner === 'player' ? 3.4 : -3.4];
   }
 
+  // Empty slots use the board plane, never a new hologram at the same index.
+  // The live DOM supplies world coordinates. The reference fallback preserves
+  // mirrored rows and shared Extra Monster Zones until the DOM is mounted.
+  _destructionEndpoint(slot) {
+    const world = this._validatedWorldPosition(slot);
+    if (world) return world;
+    if (!['player', 'opponent'].includes(slot?.owner) || !Number.isInteger(slot.zoneIndex)) return null;
+    const sign = slot.owner === 'player' ? 1 : -1;
+    const y = RealDuelScene3D.ARENA_TOP_Y;
+    if (slot.zoneType === 'field' && slot.zoneIndex === 0) return [-6.8 * sign, y, 3.4 * sign];
+    if (slot.zoneType === 'extra' && [0, 1].includes(slot.zoneIndex)) return [(slot.zoneIndex - .5) * 4.5, y, 0];
+    if (!['main', 'spell'].includes(slot.zoneType) || slot.zoneIndex < 0 || slot.zoneIndex > 4) return null;
+    return [(slot.zoneIndex - 2) * 2.25 * sign, y, (slot.zoneType === 'spell' ? 6.8 : 3.4) * sign];
+  }
+
   playCombatEffect(event = {}, duelistReaction = null) {
     if (this.disposed || !this.active || !this.scene?.add || !this.webglAvailable
       || this.publicSummary?.duelEnded || event.hidden === true) return false;
@@ -1377,14 +1392,22 @@ export class RealDuelScene3D {
     }
     const owner = (event.sourceRef?.owner || event.source?.owner) === 'opponent' ? 'opponent' : 'player';
     const aimAtMonster = event.kind === 'attack';
-    const source = this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
+    let destructionSlots;
+    if (event.destructionSlots) {
+      if (!Array.isArray(event.destructionSlots) || !event.destructionSlots.length || event.destructionSlots.length > 24) return false;
+      destructionSlots = event.destructionSlots.map(slot => this._destructionEndpoint(slot));
+      if (destructionSlots.includes(null)) return false;
+    }
+    const source = destructionSlots ? this._destructionEndpoint(event.source)
+      : this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
+    if (!source) return false;
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
       const retired = this._combatEffects.shift();
       this._retireCombatEffect(retired);
     }
-    const effect = createCombatVisualEffect({ ...event, source, target });
+    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
     if (event.kind === 'attack' && this._isPublicAttackId(duelistReaction?.attackId)) effect.publicAttackId = duelistReaction.attackId;
     effect.startedAt = this._now();
