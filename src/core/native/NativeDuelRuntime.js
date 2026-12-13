@@ -106,6 +106,8 @@ export class NativeDuelRuntime {
     this.closed = false;
     this.ended = false;
     this.pendingPrompt = null;
+    this.promptGeneration = 0;
+    this.selectionHint = null;
     this.errors = [];
   }
 
@@ -191,14 +193,29 @@ export class NativeDuelRuntime {
       const status = this.core.duelProcess(this.handle);
       const batch = this.core.duelGetMessage(this.handle);
       messages.push(...batch);
+      // A SELECTMSG may arrive before a processing-budget yield. Keep only
+      // the last hint until the next prompt, never across a response. The
+      // caller still receives the untouched protocol stream and prompt.
+      for (const message of batch) {
+        if (message.type === this.constants.OcgMessageType?.NEW_TURN
+          || message.type === this.constants.OcgMessageType?.NEW_PHASE) this.selectionHint = null;
+        if (message.type === this.constants.OcgMessageType?.HINT
+          && message.hint_type === this.constants.OcgHintType?.SELECTMSG) {
+          this.selectionHint = message.hint === 0n || message.hint === 0
+            ? null : { player: message.player, id: message.hint };
+        }
+      }
       this.options.onMessages?.(batch);
       if (status === OcgProcessResult.END) {
+        this.selectionHint = null;
         this.ended = true;
         return { status, prompt: null, messages };
       }
       if (status === OcgProcessResult.WAITING) {
         this.pendingPrompt = batch.at(-1);
         if (!this.pendingPrompt) throw new Error('Native core waited without a decision prompt');
+        this.promptGeneration += 1;
+        if (this.selectionHint?.player !== this.pendingPrompt.player) this.selectionHint = null;
         return { status, prompt: this.pendingPrompt, messages };
       }
       if (status !== OcgProcessResult.CONTINUE) throw new Error(`Unknown native process status: ${status}`);
@@ -213,6 +230,7 @@ export class NativeDuelRuntime {
     if (!response || !Number.isInteger(response.type)) throw new TypeError('Expected typed native response');
     this.core.duelSetResponse(this.handle, response);
     this.pendingPrompt = null;
+    this.selectionHint = null;
     return this;
   }
 
@@ -223,7 +241,9 @@ export class NativeDuelRuntime {
 
   isCardDeclarable(code, opcodes) {
     this.assertOpen();
-    return nativeCardMatchesAnnounceOpcode(this.options.cardReader(Number(code)), opcodes, this.constants);
+    const data = this.options.cardReader(Number(code));
+    return Number(data?.code ?? data?.id) === Number(code)
+      && nativeCardMatchesAnnounceOpcode(data, opcodes, this.constants);
   }
 
   queryLocation(query) {
@@ -245,6 +265,7 @@ export class NativeDuelRuntime {
     if (this.handle && !this.closed) this.core.destroyDuel(this.handle);
     this.handle = null;
     this.pendingPrompt = null;
+    this.selectionHint = null;
     this.closed = true;
   }
 }

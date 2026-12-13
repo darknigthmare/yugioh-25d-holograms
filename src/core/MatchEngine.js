@@ -64,17 +64,25 @@ export class MatchEngine {
     this.resetMatch();
   }
 
+  hasFormat(id) {
+    return typeof id === 'string' && Object.hasOwn(this.formats, id);
+  }
+
+  hasBanlist(id) {
+    return typeof id === 'string' && Object.hasOwn(this.banlists, id);
+  }
+
   /**
    * Validate Main (40-60), Extra (0-15), Side (0-15), section eligibility,
    * and the combined Main + Extra + Side copy/banlist limits.
    */
   validateDeck(deck, formatId = DEFAULT_FORMAT_ID, banlistId = DEFAULT_BANLIST_ID) {
     const normalizedDeck = this._normalizeDeck(deck);
-    const format = this.formats[formatId] || this.formats[DEFAULT_FORMAT_ID];
+    const format = this.hasFormat(formatId) ? this.formats[formatId] : this.formats[DEFAULT_FORMAT_ID];
     const issues = [];
 
-    if (!this.formats[formatId]) issues.push({ code: 'UNKNOWN_FORMAT', message: `Unknown match format: ${formatId}` });
-    if (!this.banlists[banlistId] && banlistId !== 'BUILDER_SANDBOX_UNLIMITED') {
+    if (!this.hasFormat(formatId)) issues.push({ code: 'UNKNOWN_FORMAT', message: `Unknown match format: ${formatId}` });
+    if (!this.hasBanlist(banlistId) && banlistId !== 'BUILDER_SANDBOX_UNLIMITED') {
       issues.push({ code: 'UNKNOWN_BANLIST', message: `Unknown banlist: ${banlistId}` });
     }
 
@@ -211,8 +219,8 @@ export class MatchEngine {
       ? this._validationOptions.getCardRestriction?.(card, banlistId) : null;
     if (Number.isInteger(datedLimit) && datedLimit >= 0 && datedLimit <= 3) return datedLimit;
     const id = getTcgSnapshotCopyIdentity(card);
-    const format = this.formats[formatId] || this.formats[DEFAULT_FORMAT_ID];
-    const list = this.banlists[banlistId];
+    const format = this.hasFormat(formatId) ? this.formats[formatId] : this.formats[DEFAULT_FORMAT_ID];
+    const list = this.hasBanlist(banlistId) ? this.banlists[banlistId] : null;
     if (!list) return format.baseCopyLimit;
     if (this._banlistContains(list.forbidden, id)) return 0;
     if (this._banlistContains(list.limited, id)) return 1;
@@ -289,7 +297,9 @@ export class MatchEngine {
       }
     }
 
-    const deckValidation = this.validateDeck(candidate, formatId, banlistId);
+    // Normalizing a non-array section to [] would hide invalid Side drafts
+    // whenever the registered section was empty.
+    const deckValidation = this.validateDeck(sidedDeck, formatId, banlistId);
     issues.push(...deckValidation.issues);
 
     return {
@@ -354,10 +364,10 @@ export class MatchEngine {
     if (!playerIds.includes(firstPlayerId)) {
       throw new RangeError('firstPlayerId must identify one of the two match players.');
     }
-    if (!this.formats[formatId]) {
+    if (!this.hasFormat(formatId)) {
       throw new RangeError(`Unknown match format: ${formatId}`);
     }
-    if (!this.banlists[banlistId]) {
+    if (!this.hasBanlist(banlistId)) {
       throw new RangeError(`Unknown banlist: ${banlistId}`);
     }
 
@@ -425,10 +435,10 @@ export class MatchEngine {
     if (!this._state.playerIds.includes(playerId)) {
       throw new RangeError('Unknown player id.');
     }
-    if (!this.formats[formatId]) {
+    if (!this.hasFormat(formatId)) {
       throw new RangeError(`Unknown match format: ${formatId}`);
     }
-    if (!this.banlists[banlistId]) {
+    if (!this.hasBanlist(banlistId)) {
       throw new RangeError(`Unknown banlist: ${banlistId}`);
     }
 
@@ -715,7 +725,7 @@ export class MatchEngine {
     if (!['active', 'between_games', 'complete'].includes(raw.status)) {
       throw new RangeError('Serialized match status is invalid.');
     }
-    if (!this.formats[raw.formatId] || !this.banlists[raw.banlistId]) {
+    if (!this.hasFormat(raw.formatId) || !this.hasBanlist(raw.banlistId)) {
       throw new RangeError('Serialized match format or banlist is unknown.');
     }
 
@@ -750,6 +760,9 @@ export class MatchEngine {
       }
       if (winnerId !== null && !playerIds.includes(winnerId)) {
         throw new RangeError('Serialized game winner is invalid.');
+      }
+      if (game.draw !== undefined && game.draw !== (winnerId === null)) {
+        throw new RangeError('Serialized draw flag disagrees with the Duel result.');
       }
       if (matchEndedAt !== null) {
         throw new RangeError('Serialized history contains games after the match ended.');
@@ -874,7 +887,7 @@ export class MatchEngine {
     ) {
       throw new RangeError('Serialized idle match contains active progress.');
     }
-    if (!this.formats[raw.formatId] || !this.banlists[raw.banlistId]) {
+    if (!this.hasFormat(raw.formatId) || !this.hasBanlist(raw.banlistId)) {
       throw new RangeError('Serialized idle format or banlist is unknown.');
     }
     if (

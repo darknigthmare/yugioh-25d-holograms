@@ -190,7 +190,7 @@ export class MatchController {
       };
     }
 
-    this._stagedDecks[playerId] = clonePlain(sidedDeck);
+    this._stagedDecks[playerId] = cloneSideDraft(sidedDeck);
     return {
       valid: true,
       issues: [],
@@ -379,7 +379,7 @@ export class MatchController {
         gameNumber: currentDecision.gameNumber,
         firstPlayerId: currentDecision.firstPlayerId,
         decisionPlayerId: currentDecision.decisionPlayerId,
-        completed: state.status !== 'active',
+        completed: state.status !== 'active' && !state.timedOutDuringDuel,
         ...(state.timedOutDuringDuel ? { interrupted: true } : {})
       } : null,
       nextDuel: state.status === 'between_games' ? {
@@ -522,11 +522,11 @@ export class MatchController {
         throw new RangeError('A completed Duel first-player decision is inconsistent.');
       }
       if (
-        state.status === 'active'
+        (state.status === 'active' || state.timedOutDuringDuel)
         && index === state.gameNumber - 1
         && decision.firstPlayerId !== state.currentFirstPlayerId
       ) {
-        throw new RangeError('The active Duel first-player decision is inconsistent.');
+        throw new RangeError('The current Duel first-player decision is inconsistent.');
       }
 
       if (index > 0) {
@@ -617,7 +617,7 @@ export class MatchController {
       if (!validation.valid) {
         throw new RangeError(`Serialized Side Deck draft for ${playerId} is illegal.`);
       }
-      stagedDecks[playerId] = clonePlain(deck);
+      stagedDecks[playerId] = cloneSideDraft(deck);
     }
 
     return {
@@ -665,6 +665,12 @@ export class MatchController {
       sideDeck: Array.isArray(deck.sideDeck) ? deck.sideDeck.length : 0
     };
   }
+}
+
+// A missing optional section is a legal empty section. The editor and
+// launch always receive all three arrays, including for older saves.
+function cloneSideDraft(deck) {
+  return clonePlain({ mainDeck: deck.mainDeck, extraDeck: deck.extraDeck ?? [], sideDeck: deck.sideDeck ?? [] });
 }
 
 function clonePlain(value, seen = new WeakSet(), depth = 0) {

@@ -1365,6 +1365,9 @@ export class RealDuelScene3D {
     // confirmed public attack result may retire that attack's travel/impact.
     const cancelledAttack = event.kind === 'negate' && event.nativeAttackNegated === true
       && this._cancelAttackEffects(event.sourceRef || event.source, duelistReaction?.attackId);
+    if (event.kind === 'attack' && event.attackStage === 'impact') {
+      this._cancelAttackEffects(null, duelistReaction?.attackId, { preserveGesture: true });
+    }
     // The accessible DOM already shows action feedback with reduced motion.
     // Avoid flashes, camera motion and a hidden animation loop in this mode.
     if (this.documentRef?.hidden === true
@@ -1379,8 +1382,7 @@ export class RealDuelScene3D {
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
       const retired = this._combatEffects.shift();
-      this._clearDuelistGestures(retired);
-      retired.dispose();
+      this._retireCombatEffect(retired);
     }
     const effect = createCombatVisualEffect({ ...event, source, target });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
@@ -1390,14 +1392,15 @@ export class RealDuelScene3D {
     this.scene.add(effect.group);
     const sourceRef = event.sourceRef || event.source;
     const targetRef = event.targetRef || event.target;
-    const defaultPoseKind = event.kind === 'attack' ? 'attack'
+    const charging = event.kind === 'attack' && event.attackStage === 'charge';
+    const defaultPoseKind = charging ? 'casting' : event.kind === 'attack' ? 'attack'
       : event.kind === 'summon' ? 'summon'
         : event.kind === 'destroy' ? 'recoil' : 'casting';
     const poseKind = ['attack', 'summon', 'recoil', 'casting'].includes(event.poseKind)
       ? event.poseKind : defaultPoseKind;
     const poseRef = event.poseTarget === 'target' ? targetRef : sourceRef;
     this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
-    if (event.kind === 'attack') {
+    if (event.kind === 'attack' && !charging) {
       this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * 0.55, 360, effect);
     }
     if (duelistReaction && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
@@ -1434,7 +1437,17 @@ export class RealDuelScene3D {
     return cancelled;
   }
 
-  _cancelAttackEffects(reference, attackId) {
+  _retireCombatEffect(effect, preserveGesture = false) {
+    // A later effect may already own the pose on this monster. Retire
+    // only this effect's poses, including a recoil that has not begun yet.
+    for (const [object, pose] of this._monsterPoses) {
+      if (pose.combatEffect === effect) this._cancelMonsterPose(object);
+    }
+    if (!preserveGesture) this._clearDuelistGestures(effect);
+    effect.dispose();
+  }
+
+  _cancelAttackEffects(reference, attackId, { preserveGesture = false } = {}) {
     const source = this._combatSourceReference(reference);
     const hasPublicId = this._isPublicAttackId(attackId);
     if (!source && !hasPublicId) return false;
@@ -1443,16 +1456,19 @@ export class RealDuelScene3D {
       const attack = effect.attackSourceRef;
       if (!attack || (source && (attack.owner !== source.owner || attack.zoneType !== source.zoneType
         || attack.zoneIndex !== source.zoneIndex)) || (hasPublicId && effect.publicAttackId !== attackId)) return true;
-      // A later effect may already own a pose on the same monster. Restore
-      // only this attack's poses, including a recoil that has not begun yet.
-      for (const [object, pose] of this._monsterPoses) {
-        if (pose.combatEffect === effect) this._cancelMonsterPose(object);
-      }
-      this._clearDuelistGestures(effect);
-      effect.dispose();
+      this._retireCombatEffect(effect, preserveGesture);
       cancelled = true;
       return false;
     });
+    // Gesture time is capped per frame. A slow device can still be playing
+    // the avatar's gesture after the charge mesh has reached its lifetime.
+    if (hasPublicId && !preserveGesture) {
+      for (const { combatEffect } of this._duelistGestures.values()) {
+        if (combatEffect?.publicAttackId === attackId) {
+          cancelled = this._clearDuelistGestures(combatEffect) || cancelled;
+        }
+      }
+    }
     if (cancelled && !this._requiresAnimationFrame()) this._stopFrameLoop();
     return cancelled;
   }

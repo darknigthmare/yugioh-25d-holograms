@@ -61,7 +61,7 @@ export function canAddDeckBuilderCard(deck, card, section, mode = 'strict', opti
   const cataloguePredicate = (mode === 'native' || (native && typeof options.getCardEligibility === 'function')) && typeof options.isSupportedCard === 'function'
     ? options.isSupportedCard : null;
   if (!sections.includes(section)) return { allowed: false, message: 'Choisissez une section du Deck.' };
-  if (mode === 'strict' && options.banlistId && !validator.banlists[options.banlistId]) {
+  if (mode === 'strict' && options.banlistId != null && !validator.hasBanlist(options.banlistId)) {
     return { allowed: false, code: 'UNKNOWN_BANLIST', message: 'La liste Advanced sélectionnée est inconnue.' };
   }
   if (!card || (mode !== 'sandbox' && !isSupportedInSection(card, section, native, cataloguePredicate))) {
@@ -139,7 +139,7 @@ function validateNativeCustomDeck(deck, mode, options) {
   // below using the native field snapshot and existing non-field Advanced list.
   const validation = validator.validateDeck(deck, 'TCG_ADVANCED', 'BUILDER_SANDBOX_UNLIMITED');
   const issues = validation.issues.filter(issue => issue.code !== 'COPY_LIMIT_EXCEEDED');
-  if (mode === 'strict' && options.banlistId && !validator.banlists[options.banlistId]) {
+  if (mode === 'strict' && options.banlistId != null && !validator.hasBanlist(options.banlistId)) {
     issues.push({ code: 'UNKNOWN_BANLIST', message: 'La liste Advanced sélectionnée est inconnue.' });
   }
   const counts = new Map();

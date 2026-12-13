@@ -33,6 +33,21 @@ for (const controller of [0, 1]) for (const family of families) {
     assert.equal(row.retryCount, 0); assert.equal(row.luaErrorCount, 0);
     assert.ok(row.messages.length); assert.ok(row.loadedScripts.some(script => script.filename === 'utility.lua'));
     assert.equal(row.threeCopyBound, true);
+    const contacts = row.messages.filter(message => message.type === 111);
+    const impacts = row.visualEvents.filter(event => event.type === 'attack-impact');
+    assert.equal(impacts.length, contacts.length, 'only MSG_BATTLE can launch the final strike');
+    for (const [index, impact] of impacts.entries()) {
+      const { card, target } = contacts[index];
+      assert.equal(impact.nativeBattleConfirmed, true);
+      assert.equal(impact.attackerSide, card.controller === controller ? 'player' : 'opponent');
+      assert.equal(impact.atkZoneIndex, card.sequence);
+      assert.equal(impact.direct, target.location === 0);
+      assert.equal(impact.defZoneIndex, impact.direct ? undefined : target.sequence);
+      const declaration = row.visualEvents.findLast(event => ['attack-direct', 'attack-monster'].includes(event.type)
+        && event.nativeAttackId === impact.nativeAttackId);
+      assert.equal(impact.replayCount, declaration.replayCount);
+      assert.equal(impact.card.id, declaration.card.id);
+    }
   });
 }
 

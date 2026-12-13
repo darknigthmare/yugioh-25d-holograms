@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Check a compiled Swiss Match with real buttons, a reload and elapsed time.
+
+After npm run build, run python scripts/audit-match-resume.py --output PATH.
+Requires Python Playwright with Chromium. Only the isolated local browser uses
+a fixed opening seed, a one-request failure and a simulated 50-minute cutoff.
+"""
+import argparse
+import functools
+import hashlib
+import importlib.util
+import json
+import shutil
+import tempfile
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('native_ui', ROOT / 'scripts/audit-native-duel-ui.py')
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+MAIN = '.side-deck-card[data-section="mainDeck"][data-index="0"]'
+SIDE = '.side-deck-card[data-section="sideDeck"][data-index="0"]'
+STARTER = 'input[name="next-first-player"][value="player"]'
+SAVED = 'localStorage.getItem("ygo_active_match_v1")'
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def fingerprints(dist):
+    paths = [dist / 'index.html', dist / 'native/ocgcore.sync.wasm']
+    for pattern in ('index-*.js', 'index-*.css', 'NativeDuelGame-*.js'):
+        paths.extend(sorted((dist / 'assets').glob(pattern)))
+    return {path.relative_to(dist).as_posix(): digest(path) for path in paths}
+
+
+def run_case(page, url, output, case, captures):
+    mobile = case['width'] < 600
+    cutoff = case['name'] == 'cutoff'
+
+    def click(selector):
+        button = page.locator(selector).first
+        if mobile:
+            button.tap()
+        else:
+            button.click()
+
+    def capture(stage):
+        path = output / f"{case['name']}-{stage}.png"
+        page.screenshot(path=str(path), animations='disabled')
+        captures[path.name] = digest(path)
+
+    def ready():
+        page.wait_for_selector('#player-hand .card-entity')
+        ui.wait_until(page, '() => !document.querySelector("#btn-end-turn").disabled')
+
+    def verify_side():
+        assert page.locator(MAIN).inner_text() == case['sidedIn']
+        assert page.locator(SIDE).inner_text() == case['sidedOut']
+        assert page.locator(STARTER).is_checked()
+        assert page.locator('#side-deck-score').inner_text() == case['sideScore']
+        assert page.locator('#side-deck-clock').is_visible()
+
+    page.set_default_timeout(45000)
+    page.on('dialog', lambda dialog: dialog.accept())
+    page.on('pageerror', lambda error: case['errors'].append(str(error)))
+    page.add_init_script(ui.RNG_FIXTURE)
+    if cutoff:
+        page.clock.install()
+
+    response = page.goto(url, wait_until='domcontentloaded')
+    assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
+    assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
+    page.locator('input[name="duel-series"][value="match"]').check()
+    page.locator('#match-time-limit').check()
+    click('#btn-start-duel')
+    page.get_by_role('button', name='JE COMMENCE', exact=True).click()
+    ready()
+    case['duel1'] = page.locator('#match-status').inner_text()
+    case['initialClock'] = page.locator('#match-clock').inner_text()
+    click('#btn-reset')
+    page.locator('#gameover-modal').wait_for(state='visible')
+    click('#btn-restart-duel')
+    page.locator('#side-deck-modal').wait_for(state='visible')
+    case['sideClock'] = page.locator('#side-deck-clock').inner_text()
+    case['sideScore'] = page.locator('#side-deck-score').inner_text()
+    assert 'SWISS TCG' in case['sideClock']
+    case['sidedIn'] = page.locator(SIDE).inner_text()
+    case['sidedOut'] = page.locator(MAIN).inner_text()
+    assert case['sidedIn'] != case['sidedOut']
+    click(MAIN)
+    click(SIDE)
+    page.locator(STARTER).check()
+    verify_side()
+    before = page.evaluate(f'() => JSON.parse({SAVED}).clock')
+    case['csp'] = page.evaluate('() => window.__auditCspViolations || []')
+    page.reload(wait_until='domcontentloaded')
+    page.locator('#side-deck-modal').wait_for(state='visible')
+    verify_side()
+    case['resumeClock'] = page.locator('#side-deck-clock').inner_text()
+    case['resumeMsg'] = page.locator('#side-deck-feedback').inner_text()
+    assert 'Match restauré avant le Duel 2' in case['resumeMsg']
+    case['overflow'] = page.evaluate("""() => {
+      const modal = document.querySelector('.side-deck-content');
+      return document.body.scrollWidth > innerWidth || modal.scrollWidth > modal.clientWidth ||
+        [...modal.querySelectorAll('.side-deck-card')].some(el => el.scrollWidth > el.clientWidth + 1);
+    }""")
+    assert not case['overflow']
+    after = page.evaluate(f'() => JSON.parse({SAVED}).clock')
+    case['elapsedMs'] = before['remainingMs'] - after['remainingMs']
+    assert case['elapsedMs'] > 0
+    assert after['deadlineEpochMs'] <= before['deadlineEpochMs']
+    capture('reload')
+
+    if cutoff:
+        page.clock.fast_forward(50 * 60 * 1000)
+        page.locator('#gameover-modal').wait_for(state='visible')
+        case['final'] = page.locator('#gameover-title').inner_text()
+        case['detail'] = page.locator('#gameover-text').inner_text()
+        assert 'DOUBLE DÉFAITE' in case['final']
+        assert 'Vous 0 — 1 Adversaire' in case['detail']
+        capture('expired')
+    else:
+        if not mobile:
+            # Intercept only the first import of the native engine after reload.
+            page.route('**/assets/NativeDuelGame-*.js', lambda route: route.abort('failed'), times=1)
+            click('#btn-start-next-duel')
+            ui.wait_until(page, """() => document.querySelector('#side-deck-modal').checkVisibility()
+                && document.querySelector('#side-deck-feedback').textContent.includes('Réessayez')""")
+            verify_side()
+            assert page.evaluate(f'() => JSON.parse(JSON.parse({SAVED}).controller).engine.state.status') == 'between_games'
+            case['errorRecovery'] = page.locator('#side-deck-feedback').inner_text()
+            capture('recovered')
+        click('#btn-start-next-duel')
+        ready()
+        assert page.evaluate(SAVED) is None
+        case['duel2'] = page.locator('#match-status').inner_text()
+        assert 'DUEL 2' in case['duel2'] and '0-1' in case['duel2']
+        case['hand2'] = page.locator('#player-hand .card-entity').count()
+        case['clock2'] = page.locator('#match-clock').inner_text()
+        assert case['hand2'] == 5
+        capture('duel2')
+        click('#btn-reset')
+        page.locator('#gameover-modal').wait_for(state='visible')
+        case['final'] = page.locator('#gameover-title').inner_text()
+        assert 'MATCH PERDU' in case['final']
+
+    assert not page.locator('#match-clock').is_visible()
+    assert page.evaluate(SAVED) is None
+    case['csp'].extend(page.evaluate('() => window.__auditCspViolations || []'))
+    assert not case['errors'] and not case['csp'], case
+    case['passed'] = True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--chromium', default=shutil.which('chromium') or shutil.which('chromium-browser'))
+    args = parser.parse_args()
+    output = args.output or Path(tempfile.mkdtemp(prefix='match-resume-'))
+    output.mkdir(parents=True, exist_ok=True)
+    report = {'ok': False, 'assets': fingerprints(args.dist), 'cases': [], 'captures': {}}
+    ui.AuditServer.headers_to_add = ui.production_headers()
+    handler = functools.partial(ui.AuditServer, directory=str(args.dist))
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f'http://127.0.0.1:{server.server_port}/'
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(executable_path=args.chromium, headless=True)
+                for name, width, height in [('desktop', 1366, 900), ('mobile', 390, 844), ('cutoff', 1366, 900)]:
+                    case = {'name': name, 'width': width, 'height': height, 'errors': []}
+                    report['cases'].append(case)
+                    context = browser.new_context(viewport={'width': width, 'height': height},
+                                                  is_mobile=width < 600, has_touch=width < 600, reduced_motion='reduce')
+                    page = context.new_page()
+                    try:
+                        run_case(page, url, output, case, report['captures'])
+                    except Exception as error:
+                        case['failure'] = repr(error)
+                        page.screenshot(path=str(output / f'{name}-failure.png'), animations='disabled')
+                        raise
+                    finally:
+                        context.close()
+                browser.close()
+            assert report['assets'] == fingerprints(args.dist)
+            report['ok'] = True
+        finally:
+            server.shutdown()
+            path = output / 'report.json'
+            path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            print(path)
+
+
+if __name__ == '__main__':
+    main()

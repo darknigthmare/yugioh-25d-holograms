@@ -97,3 +97,35 @@ test('invalid or DOM-only cameras retain the unprojected fallback', () => {
   assert.throws(() => resolveRealDuelBackdropPlane(0, 800), RangeError);
   assert.throws(() => resolveRealDuelBackdropPlane(1440, NaN), RangeError);
 });
+
+test('the wide landscape covers all four screen corners in every preset after a resize', () => {
+  for (const [width, height] of [
+    [320, 560], [390, 560], [600, 560], [601, 620], [910, 620], [1000, 920],
+    [1050, 620], [1051, 800], [1440, 800], [1920, 920], [2560, 1000], [390, 560]
+  ]) {
+    const landscape = resolveRealDuelBackdropPlane(width, height, 'cover');
+    for (const preset of REAL_DUEL_CAMERA_PRESET_IDS) {
+      const camera = cameraFor(preset, width, height);
+      const { worldMatrix, matrix } = createRealDuelBackdropProjection(camera, width, height, 'cover');
+      assert.deepEqual(worldMatrix.elements, landscape.worldMatrix.elements);
+      const inverse = matrix.clone().invert();
+      for (const x of [0, width]) {
+        for (const y of [0, height]) {
+          const pixel = new Vector4(x, y, 0, 1).applyMatrix4(inverse);
+          const u = pixel.x / pixel.w;
+          const v = pixel.y / pixel.w;
+          assert.ok(pixel.w > 0 && u >= 0 && v >= 0 && u <= width && v <= height,
+            `${preset} ${width}×${height}: corner (${x}, ${y}) outside image at (${u}, ${v})`);
+        }
+      }
+    }
+  }
+});
+
+test('square field paintings share the edge extension proportions without resampling the source', async () => {
+  const { FIELD_SPELL_REFERENCE_ART_SNAPSHOT } = await import('../src/ui/FieldSpellReferenceArtSnapshot.js');
+  assert.ok(FIELD_SPELL_REFERENCE_ART_SNAPSHOT.entries.length > 0);
+  for (const { cardId, width, height } of FIELD_SPELL_REFERENCE_ART_SNAPSHOT.entries) {
+    assert.equal(width, height, `Field ${cardId}: the projected edge extension expects square art`);
+  }
+});

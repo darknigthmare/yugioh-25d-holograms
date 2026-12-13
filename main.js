@@ -1,7 +1,6 @@
 import { DuelGame } from './src/game.js';
 import { NATIVE_CARDS } from './src/core/native/NativeCardRegistry.js';
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
-import { createNativeCardPresentationTemplate } from './src/core/native/NativeCardCatalogue.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
@@ -54,7 +53,7 @@ import {
 } from './src/cards.js';
 import { escapeHtml, safeImageUrl } from './src/security.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
-import { DuelBoardDecisionController } from './src/ui/DuelBoardDecisionController.js';
+import { DuelBoardDecisionController, isBoardDecisionSelectionValid, orderBoardOptions } from './src/ui/DuelBoardDecisionController.js';
 import { nativeBoardReference } from './src/ui/NativeDuelBoardInteractionModel.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from './src/content/DuelistAvatarCatalog.js';
 import {
@@ -77,13 +76,13 @@ let currentOpponentAvatarId = 'kaiba';
 const privateCardInspection = new PrivateCardInspection({
   documentRef: document,
   cardDetails: (card, gameState) => gameState?.resources
-    ? createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
+    ? nativeCatalogueToolkit?.createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
   imageUrl: card => safeImageUrl(card.image_url, getCardImageUrl(card.id))
 });
 const publicCardConfirmation = new PublicCardConfirmation({
   documentRef: document,
   cardDetails: (card, gameState) => gameState?.resources
-    ? createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
+    ? nativeCatalogueToolkit?.createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
   imageUrl: card => safeImageUrl(card.image_url, getCardImageUrl(card.id))
 });
 let pendingMatchLaunch = null;
@@ -365,14 +364,14 @@ function updateResponsiveBoardScale() {
   if (window.innerWidth <= 600) {
     field.classList.add('board-pan-mode');
     boardWrapper.style.removeProperty('--responsive-board-scale');
-  } else if (window.innerWidth <= 1050) {
-    field.classList.remove('board-pan-mode');
-    const availableWidth = Math.max(280, field.clientWidth - 16);
-    const scale = Math.min(1, availableWidth / 960);
-    boardWrapper.style.setProperty('--responsive-board-scale', String(scale));
   } else {
     field.classList.remove('board-pan-mode');
-    boardWrapper.style.removeProperty('--responsive-board-scale');
+    // Fit the projected perimeter, including side piles and the maximum
+    // parallax tilt. The central strip expands in the arena presentation.
+    const arena = field.dataset.duelView === 'arena';
+    const scale = Math.min(1, (field.clientWidth - 28) / (arena ? 1160 : 1110),
+      (field.clientHeight - 24) / (arena ? 850 : 700));
+    boardWrapper.style.setProperty('--responsive-board-scale', String(Math.max(0.1, scale)));
   }
 }
 
@@ -514,6 +513,7 @@ const campaignController = new SoloCampaignController({
     selectedAiDifficulty = mission.aiDifficulty;
     selectedDuelSeries = 'single';
     activeCampaignMissionId = mission.id;
+    stopMatchClock();
     clearPersistedMatch();
     matchController = null;
     pendingMatchLaunch = null;
@@ -539,6 +539,7 @@ function leaveCampaign() {
 }
 startBtn.addEventListener('click', async () => {
   leaveCampaign();
+  stopMatchClock();
   clearPersistedMatch();
   matchController = null;
   pendingMatchLaunch = null;
@@ -948,9 +949,11 @@ let pendingDecisionResolver = null;
 const boardDecision = new DuelBoardDecisionController({
   documentRef: document,
   hostElement: document.getElementById('board-decision-prompt'),
-  getGameState: () => game,
+  cardImage: getCardImageUrl,
   onFinish: value => finishDecision(value),
-  onFallback: request => requestUiDecision(request, { forceModal: true, reuseResolver: true }),
+  onFallback: (request, selection) => requestUiDecision(request, {
+    forceModal: true, reuseResolver: true, selection, fromBoard: true
+  }),
   announce: announceStatus
 });
 
@@ -993,7 +996,8 @@ function syncPendingDecisionControls() {
   }
 }
 
-function requestUiDecision(request, { forceModal = false, reuseResolver = false } = {}) {
+function requestUiDecision(request, options = {}) {
+  const { forceModal = false, reuseResolver = false, selection = [], fromBoard = false } = options;
   if (request?.side === 'opponent') {
     const choice = chooseAIResponseTarget(game, request);
     if (choice !== undefined) return choice;
@@ -1006,12 +1010,31 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
       pendingDecisionResolver = resolve;
     }
     boardDecision.clear({ restoreFocus: false });
-    if (!forceModal && game && request.type !== 'select-first-player' && boardDecision.show(request)) {
+    decisionOptions.replaceChildren();
+    if (!forceModal && game && request.type !== 'select-first-player' && boardDecision.show(request, selection)) {
       closeDialog(decisionModal, { restoreFocus: false });
       syncPendingDecisionControls();
       return;
     }
-    decisionOptions.innerHTML = '';
+    const pending = pendingDecisionResolver;
+    const answer = (control, value) => {
+      // Only an option still attached to this pending window may resolve it.
+      if (pending && pending === pendingDecisionResolver && decisionOptions.contains(control)) finishDecision(value);
+    };
+    let currentSelection = () => selection;
+    if (fromBoard) {
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'btn decision-return-board';
+      back.textContent = 'RETOUR AU TERRAIN';
+      back.addEventListener('click', () => {
+        if (!pending || pending !== pendingDecisionResolver || !decisionOptions.contains(back)) return;
+        const selected = currentSelection();
+        closeDialog(decisionModal, { restoreFocus: false });
+        requestUiDecision(request, { reuseResolver: true, selection: selected });
+      });
+      decisionOptions.appendChild(back);
+    }
 
     if ([
       'activate-monster-effect',
@@ -1034,7 +1057,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         button.type = 'button';
         button.className = option.className;
         button.textContent = option.label;
-        button.addEventListener('click', () => finishDecision(option.value));
+        button.addEventListener('click', () => answer(button, option.value));
         decisionOptions.appendChild(button);
       });
       decisionCancelBtn.classList.add('hidden');
@@ -1054,7 +1077,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         const needle = searchText(query.trim());
         const matches = request.searchable
           ? request.choices.filter(choice => searchText(`${choice.label ?? choice} ${choice.value ?? ''}`).includes(needle))
-          : request.choices;
+          : orderBoardOptions(request.choices);
         const choices = request.searchable
           ? matches.slice(0, 100) : matches;
         searchStatus.textContent = matches.length === 0 ? 'Aucune carte autorisée ne correspond à cette recherche.'
@@ -1069,7 +1092,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         button.type = 'button';
         button.className = 'btn';
         button.textContent = label;
-        button.addEventListener('click', () => finishDecision(value));
+        button.addEventListener('click', () => answer(button, value));
         choicesContainer.appendChild(button);
         });
       };
@@ -1157,7 +1180,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         });
         decisionOptions.appendChild(group);
       });
-      confirmButton.addEventListener('click', () => finishDecision(
+      confirmButton.addEventListener('click', () => answer(confirmButton,
         request.items.map(item => ({
           cardUid: String(item.card.uid),
           ...selectedByCard.get(String(item.card.uid))
@@ -1173,14 +1196,9 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
     ) {
       decisionTitle.textContent = request.title || 'CHOISIR PLUSIEURS CARTES';
       decisionDescription.textContent = request.description || 'Sélectionnez les cartes, puis confirmez.';
-      const selected = new Set();
-      const minimum = Math.max(0, Number(request.minimum) || 0);
-      const maximum = Math.max(minimum, Number(request.maximum) || request.candidates.length);
-      const validSelections = Array.isArray(request.validSelections)
-        ? new Set(request.validSelections.map(selection => (
-          selection.map(String).sort().join('|')
-        )))
-        : null;
+      const selected = new Set(selection);
+      currentSelection = () => [...selected];
+      const maximum = request.maximum ?? request.candidates.length;
       const confirmButton = document.createElement('button');
       confirmButton.type = 'button';
       confirmButton.className = 'btn btn-magenta decision-confirm-button';
@@ -1198,13 +1216,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
       }
 
       const updateMultipleSelection = () => {
-        const selectedKey = [...selected].sort().join('|');
-        confirmButton.disabled = (
-          selected.size < minimum
-          || selected.size > maximum
-          || (validSelections && !validSelections.has(selectedKey))
-          || (typeof request.validateSelection === 'function' && !request.validateSelection([...selected]))
-        );
+        confirmButton.disabled = !isBoardDecisionSelectionValid(request, [...selected]);
         confirmButton.textContent = `CONFIRMER (${selected.size}/${maximum})`;
         selectionSummary.textContent = typeof request.selectionSummary === 'function'
           ? request.selectionSummary([...selected]) : '';
@@ -1213,18 +1225,19 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         );
       };
 
-      request.candidates.forEach(candidate => {
+      orderBoardOptions(request.candidates).forEach(candidate => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'decision-card-option';
-        button.setAttribute('aria-pressed', 'false');
+        const uid = String(candidate.uid);
+        button.classList.toggle('selected', selected.has(uid));
+        button.setAttribute('aria-pressed', String(selected.has(uid)));
         const source = candidate.source === 'extra'
           ? 'Extra Deck face recto'
           : (candidate.source === 'field' ? 'Terrain' : 'Main');
         button.textContent = candidate.label
           || `${candidate.name} — ${candidate.meta || `Niv. ${candidate.level ?? '—'} — ${source}`}`;
         button.addEventListener('click', () => {
-          const uid = String(candidate.uid);
           if (selected.has(uid)) {
             selected.delete(uid);
           } else if (selected.size < maximum) {
@@ -1239,7 +1252,9 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
         decisionOptions.appendChild(button);
       });
       if (typeof request.selectionSummary === 'function') decisionOptions.appendChild(selectionSummary);
-      confirmButton.addEventListener('click', () => finishDecision([...selected]));
+      confirmButton.addEventListener('click', () => {
+        if (isBoardDecisionSelectionValid(request, [...selected])) answer(confirmButton, [...selected]);
+      });
       decisionOptions.appendChild(confirmButton);
       updateMultipleSelection();
       decisionCancelBtn.textContent = 'ANNULER';
@@ -1247,7 +1262,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
     } else if (Array.isArray(request.candidates) && request.candidates.length > 0) {
       decisionTitle.textContent = request.title || 'CHOISIR UNE CARTE';
       decisionDescription.textContent = request.description || 'Sélectionnez la cible de l’effet.';
-      request.candidates.forEach(candidate => {
+      orderBoardOptions(request.candidates).forEach(candidate => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'decision-card-option';
@@ -1255,7 +1270,7 @@ function requestUiDecision(request, { forceModal = false, reuseResolver = false 
           ? ''
           : ` — ATK ${candidate.atk} / DEF ${candidate.def ?? '—'}`;
         button.textContent = candidate.label || `${candidate.name}${stats}`;
-        button.addEventListener('click', () => finishDecision(candidate.uid));
+        button.addEventListener('click', () => answer(button, candidate.uid));
         decisionOptions.appendChild(button);
       });
       decisionCancelBtn.textContent = request.type === 'chain-response'
@@ -1401,6 +1416,7 @@ duelViewController = new DuelViewController({
   environmentOptions: { baseEnvironmentId: realBaseEnvironmentId },
   onModeChange: mode => {
     updateResponsiveBoardScale();
+    boardDecision.refresh();
     playSummon();
     const messages = {
       compact: 'Vue Compacte activée.',
@@ -2319,7 +2335,7 @@ async function resolveOpeningFirstPlayer(sessionLabel = 'Duel') {
 /**
  * Initializes the game core
  */
-async function initGameInstance(matchLaunch = null) {
+async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   privateCardInspection.clear();
   publicCardConfirmation.clear();
   const launchGeneration = ++duelLaunchGeneration;
@@ -2522,6 +2538,7 @@ async function initGameInstance(matchLaunch = null) {
     }
   }
   game = new GameClass({
+    onDuelStarted: () => { if (onDuelStarted && currentLaunch()) onDuelStarted(); },
     onStateChange: state => { if (currentLaunch()) updateUI(state); },
     onLog: (msg, type) => {
       if (!currentLaunch()) return;
@@ -2593,6 +2610,9 @@ async function openNativeActionMenu(cardUid = null) {
       : 'Sélectionnez une carte sur le terrain ou dans votre Main pour choisir son action.',
     choices: actions.map(action => ({ value: action.id, label: action.label,
       cardUid: action.cardUid,
+      artId: action.nativeRef?.controller === actionGame.controllerForSide?.('player')
+        && [1, 16, 32, 64].includes(action.nativeRef?.location) && action.nativeRef.code
+        ? String(action.nativeRef.code) : undefined,
       boardRef: nativeBoardReference(action.nativeRef, {
         choosingPlayer: actionGame.controllerForSide?.('player'), side: 'player',
         sideForPlayer: player => actionGame.sideForPlayer?.(player)
@@ -3368,6 +3388,16 @@ document.querySelectorAll('.card-zone').forEach(zone => {
       return;
     }
 
+    // Battle commands may include activations on a Continuous Spell, Trap
+    // or Field. Show that card's commands only if the core offers one.
+    if (side === 'player' && ['spell', 'field'].includes(zoneType)
+      && game.currentTurn === 'player' && game.currentPhase === 'battle'
+      && typeof game.activateNativeAction === 'function') {
+      const card = zoneType === 'field' ? game.playerFieldSpell : game.playerSpells[index];
+      if (card && game.canActivateSpell(card, 'player')) await openNativeActionMenu(card.uid);
+      return;
+    }
+
     // Intercept click to activate a face-down Spell/Trap card during Main Phase
     if (
       side === 'player'
@@ -3496,7 +3526,7 @@ document.querySelectorAll('.card-zone').forEach(zone => {
 // Listen on the field: a flattened click on the wrapper never reaches its child
 // board, and the immersive view moves the same board into its CSS3D layer.
 document.getElementById('parallax-container')?.addEventListener('click', event => {
-  if (event.target.closest?.('.card-zone')) return;
+  if (event.target.closest?.('.card-zone') || pendingDecisionResolver || activeDialog) return;
   if (event.target.closest?.('button, input, select, textarea, a, [role="dialog"], #board-decision-prompt')) return;
   if (!Number.isFinite(event.clientX) || !Number.isFinite(event.clientY)
     || (event.clientX === 0 && event.clientY === 0)) return;
@@ -3800,6 +3830,7 @@ function stopMatchClock() {
   matchClockInterval = null;
   matchClock = null;
   document.getElementById('match-clock')?.classList.add('hidden');
+  document.getElementById('side-deck-clock')?.classList.add('hidden');
 }
 
 function syncMatchClock(snapshot = null) {
@@ -3809,14 +3840,18 @@ function syncMatchClock(snapshot = null) {
     return;
   }
   if (matchClockInterval !== null) clearInterval(matchClockInterval);
-  matchClock = new TCGMatchClock({ snapshot });
+  const clock = new TCGMatchClock({ snapshot });
+  matchClock = clock;
   const tick = () => {
-    const label = document.getElementById('match-clock');
-    if (label) {
-      label.textContent = `SWISS TCG · ${matchClock.label()}`;
+    if (matchClock !== clock) return;
+    const text = `SWISS TCG · ${clock.label()}`;
+    for (const id of ['match-clock', 'side-deck-clock']) {
+      const label = document.getElementById(id);
+      if (!label) continue;
+      label.textContent = text;
       label.classList.remove('hidden');
     }
-    if (matchClock.expired) finishMatchAtTime();
+    if (clock.expired) finishMatchAtTime();
   };
   tick();
   if (matchClock) matchClockInterval = setInterval(tick, 1000);
@@ -3864,7 +3899,10 @@ function restorePersistedMatchBetweenDuels() {
   try {
     const restored = MatchController.deserialize(payload.controller, { engineOptions: nativeBuilderOptions('strict') });
     const view = restored.getViewModel();
-    if (view.status !== 'between_games') {
+    // The generic Match API also supports other formats and deckless score
+    // tracking. The solo TCG editor needs a registered deck for both seats.
+    if (view.status !== 'between_games' || view.formatId !== 'TCG_ADVANCED'
+      || !['player', 'opponent'].every(id => view.players.some(player => player.id === id && player.hasRegisteredDeck))) {
       clearPersistedMatch();
       return false;
     }
@@ -3895,7 +3933,7 @@ function restorePersistedMatchBetweenDuels() {
     openSideDeckEditor();
     if (sideDeckFeedback) {
       sideDeckFeedback.textContent =
-        `Match restauré. ${sideDeckFeedback.textContent}`;
+        `Match restauré avant le Duel ${view.nextDuel.gameNumber}. ${sideDeckFeedback.textContent}`;
     }
     announceStatus('Match restauré entre deux Duels.');
     return true;
@@ -3979,6 +4017,7 @@ window.addEventListener('pagehide', () => {
 
 function renderSideDeckEditor() {
   if (!sideDeckEditor || !sideDeckDraft) return;
+  const draft = sideDeckDraft;
   const previousFocus = document.activeElement?.classList?.contains('side-deck-card')
     ? {
       section: document.activeElement.dataset.section,
@@ -4011,6 +4050,10 @@ function renderSideDeckEditor() {
         : 'false'
     );
     button.addEventListener('click', () => {
+      // A detached button may still receive a queued click after a swap.
+      if (!sideDeckEditor.contains(button) || sideDeckDraft !== draft
+        || !matchController?.getViewModel().actions.canEditSideDeck) return;
+      if (matchClock?.expired) { finishMatchAtTime(); return; }
       const current = { section, index };
       if (
         selectedSideDeckCard?.section === current.section
@@ -4066,9 +4109,10 @@ function renderSideDeckEditor() {
         renderSideDeckEditor();
         return;
       }
-      persistMatchBetweenDuels();
+      const saved = persistMatchBetweenDuels();
       selectedSideDeckCard = null;
       sideDeckFeedback.textContent = `${deckCard.name} et ${sideCard.name} ont été échangées.`;
+      if (!saved) sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
       renderSideDeckEditor();
     });
     return button;
@@ -4119,6 +4163,7 @@ function updateNextDuelButtonState() {
 function openSideDeckEditor() {
   let view = matchController?.getViewModel();
   if (!view || view.status !== 'between_games') return;
+  if (matchClock?.expired) { finishMatchAtTime(); return; }
 
   let randomMethodFeedback = '';
   if (view.nextDuel.randomDecisionRequired) {
@@ -4137,23 +4182,27 @@ function openSideDeckEditor() {
     sideDeckScore.textContent =
       `Score du Match : Vous ${view.scores.player} — ${view.scores.opponent} Adversaire`;
   }
-  if (sideDeckFeedback) {
-    sideDeckFeedback.textContent = editorModel.draftDeck.sideDeck.length > 0
-      ? 'Sélectionnez deux cartes compatibles pour les échanger, ou conservez votre configuration.'
-      : 'Votre Side Deck est vide : choisissez seulement qui commencera le prochain Duel.';
-    sideDeckFeedback.textContent += randomMethodFeedback;
-  }
-
   const chooserIsPlayer = view.nextDuel.chooserPlayerId === 'player';
+  if (!chooserIsPlayer && view.nextDuel.firstPlayerDecisionRequired) {
+    view = matchController.chooseFirstPlayer('opponent', 'opponent');
+  }
+  if (sideDeckFeedback) {
+    const deckInstructions = editorModel.draftDeck.sideDeck.length
+      ? 'Échangez deux cartes compatibles ou conservez votre Deck.'
+      : 'Votre Side Deck est vide.';
+    const firstPlayer = view.nextDuel.firstPlayerId;
+    const startingOrder = !firstPlayer ? 'Choisissez qui commence.'
+      : firstPlayer === 'player' ? 'Vous commencerez.' : 'L’adversaire commencera.';
+    sideDeckFeedback.textContent = [deckInstructions, randomMethodFeedback.trim(), startingOrder].filter(Boolean).join(' ');
+  }
   firstPlayerChoice?.classList.toggle('hidden', !chooserIsPlayer);
   nextFirstPlayerInputs.forEach(input => {
     input.checked = view.nextDuel.firstPlayerId === input.value;
+    input.disabled = !chooserIsPlayer;
   });
-  if (!chooserIsPlayer && view.nextDuel.firstPlayerDecisionRequired) {
-    matchController.chooseFirstPlayer('opponent', 'opponent');
-    sideDeckFeedback.textContent += ' L’IA a choisi de commencer le prochain Duel.';
+  if (!persistMatchBetweenDuels() && sideDeckFeedback) {
+    sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
   }
-  persistMatchBetweenDuels();
 
   renderSideDeckEditor();
   updateNextDuelButtonState();
@@ -4169,12 +4218,15 @@ function openSideDeckEditor() {
 nextFirstPlayerInputs.forEach(input => {
   input.addEventListener('change', () => {
     if (!input.checked || !matchController) return;
+    if (matchClock?.expired) { finishMatchAtTime(); return; }
     try {
       matchController.chooseFirstPlayer('player', input.value);
       sideDeckFeedback.textContent = input.value === 'player'
         ? 'Vous avez choisi de commencer le prochain Duel.'
         : 'Vous avez choisi de laisser l’adversaire commencer.';
-      persistMatchBetweenDuels();
+      if (!persistMatchBetweenDuels()) {
+        sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
+      }
       updateNextDuelButtonState();
     } catch (error) {
       sideDeckFeedback.textContent = error.message;
@@ -4194,8 +4246,9 @@ abandonMatchBtn?.addEventListener('click', () => {
   }
 });
 
-startNextDuelBtn?.addEventListener('click', async () => {
-  if (!matchController || !sideDeckDraft) return;
+async function startNextDuel() {
+  if (!matchController?.getViewModel().actions.canStartNextDuel || !sideDeckDraft) return;
+  if (matchClock?.expired) { finishMatchAtTime(); return; }
   const staged = matchController.stageSideDeck('player', sideDeckDraft);
   if (!staged.valid) {
     sideDeckFeedback.textContent = staged.issues.map(issue => issue.message).join(' ');
@@ -4214,21 +4267,50 @@ startNextDuelBtn?.addEventListener('click', async () => {
         return;
       }
     }
-    const prepared = matchController.prepareNextDuel();
+    // Keep the last legal Side Deck and choice until the core actually
+    // starts. A failed import, deck load or reload must not lose the Match.
+    const controller = matchController;
+    const checkpoint = controller.toJSON();
+    persistMatchBetweenDuels();
+    const prepared = controller.prepareNextDuel();
     if (!prepared.valid) {
       sideDeckFeedback.textContent = prepared.issues.map(issue => issue.message).join(' ');
       return;
     }
     pendingMatchLaunch = prepared.launch;
-    clearPersistedMatch();
     closeDialog(sideDeckModal, { restoreFocus: false });
     document.body.classList.remove('duel-ended');
     startHologramHum();
-    await initGameInstance(prepared.launch);
+    let started = false;
+    const loading = initGameInstance(prepared.launch, () => {
+      // This fires before the first draw, even when the opening turn
+      // waits on a player decision or immediately ends the Duel.
+      started = true;
+      clearPersistedMatch();
+    });
+    const launchGeneration = duelLaunchGeneration;
+    try {
+      await loading;
+    } finally {
+      if (!started && controller === matchController && pendingMatchLaunch === prepared.launch
+        && duelLaunchGeneration === launchGeneration && controller.getViewModel().status === 'active') {
+        if (matchClock?.expired) { finishMatchAtTime(); return; }
+        duelLaunchGeneration += 1;
+        game?.dispose?.();
+        game = null;
+        pendingMatchLaunch = null;
+        stopHologramHum();
+        controller.restore(checkpoint);
+        openSideDeckEditor();
+        sideDeckFeedback.textContent = 'Le Duel n’a pas pu démarrer. Vos échanges et votre choix sont conservés. Réessayez.';
+      }
+    }
   } catch (error) {
     sideDeckFeedback.textContent = error.message;
   }
-});
+}
+
+startNextDuelBtn?.addEventListener('click', startNextDuel);
 
 /**
  * Handles GameOver overlays
@@ -4583,8 +4665,37 @@ function handleGameAnimations(event) {
   if (event?.private === true) return;
   if (publicCardConfirmation.handle(event, game)) privateCardInspection.clear();
   campaignTracker?.recordAnimation(event);
-  duelViewController?.playAnimation?.(event);
+  const rendered3D = duelViewController?.playAnimation?.(event) === true;
+  // A native declaration can still be negated or replayed. Only the
+  // calculation launches a projectile. Sandbox already emits at contact.
+  if (event.nativeAttackId && ['attack-direct', 'attack-monster'].includes(event.type)) return;
+  if (event.type === 'attack-impact') {
+    if (!event.nativeAttackId || event.nativeBattleConfirmed !== true || typeof event.direct !== 'boolean') return;
+    event = { ...event, type: event.direct ? 'attack-direct' : 'attack-monster' };
+  }
   const boardEl = document.getElementById('duel-board');
+
+  // Native stateChanged has already rendered the complete batch. Do not
+  // overwrite it with a transient public copy (no UID), a hidden summon
+  // (no card), or a hand/GY effect whose index is not a Spell/Trap slot.
+  const native = typeof game?.activateNativeAction === 'function';
+  if (event.type === 'summon' && event.nativeSummonConfirmed === true) {
+    if (event.hidden || event.faceDown || !event.card) return;
+    playSummon(getZonePan(event.target, event.zoneIndex));
+    if (rendered3D || !getMotionDuration(800)) return;
+    const zone = findMonsterZoneElement(boardEl, event.target, event);
+    const holo = zone?.querySelector('.monster-hologram-entity[data-card-visible="true"]');
+    if (holo && !holo.classList.contains('face-down') && holo.dataset.id === String(event.card.id)) {
+      holo.classList.add('spawning');
+      scheduleUiAnimation(() => holo.classList.remove('spawning'), 800);
+    }
+    return;
+  }
+  if (event.type === 'activate' && (event.nativeChain === true || event.nativeAction === 'set')) {
+    if (!event.hidden && !event.faceDown) playClick(['spell', 'field'].includes(event.zoneType)
+      ? getZonePan(event.target, event.zoneIndex) : 0);
+    return;
+  }
 
   // A Chain may continue after a card changes visibility. Refresh that public
   // zone at resolution instead of leaving its old artwork until the Chain ends.
@@ -4674,64 +4785,42 @@ function handleGameAnimations(event) {
       renderHand(game?.playerHand || []);
     }
   }
-  else if (event.type === 'clear-spell') {
+  else if (event.type === 'clear-spell' || event.type === 'destroy') {
     const side = event.target;
     const idx = event.zoneIndex;
-
-    const zoneQuery = `.card-zone.${side}-s-zone[data-index="${idx}"]`;
-    const zoneEl = boardEl.querySelector(zoneQuery);
-
-    if (zoneEl) {
-      const cardEl = zoneEl.querySelector('.card-entity');
-      if (cardEl) {
-        const duelAtAnimation = game;
-        cardEl.style.transition = 'opacity 0.5s';
-        cardEl.style.opacity = '0';
-        scheduleUiAnimation(() => {
-          if (game !== duelAtAnimation || !zoneEl.contains(cardEl)) return;
-          zoneEl.innerHTML = '';
-        }, 500);
+    const destroyed = event.type === 'destroy';
+    const zoneType = event.zoneType || (destroyed ? 'main' : 'spell');
+    if (native && !destroyed) return;
+    const zoneEl = zoneType === 'field' ? document.getElementById(`${side}-field-zone`)
+      : zoneType === 'spell' ? boardEl.querySelector(`.card-zone.${side}-s-zone[data-index="${idx}"]`)
+        : ['main', 'extra', 'extra_monster'].includes(zoneType)
+          ? findMonsterZoneElement(boardEl, side, { zoneType, zoneIndex: idx }) : null;
+    if (!zoneEl) return;
+    if (destroyed) {
+      playExplosion(getZonePan(side, idx));
+      if (!rendered3D && getMotionDuration(500)) {
+        const { x, y } = getLocalCoords(zoneEl, boardEl);
+        createExplosion(boardEl, x, y, side === 'player' ? '#ff3300' : '#ff00cc');
       }
     }
-  }
-  else if (event.type === 'destroy') {
-    const side = event.target;
-    const idx = event.zoneIndex;
-
-    const zoneEl = findMonsterZoneElement(boardEl, side, {
-      zoneType: event.zoneType || 'main',
-      zoneIndex: idx
-    });
-
-    if (zoneEl) {
-      const holo = zoneEl.querySelector('.monster-hologram-entity');
-      const flatCard = zoneEl.querySelector('.card-entity');
-
-      const coords = getLocalCoords(zoneEl, boardEl);
-      const x = coords.x;
-      const y = coords.y;
-
-      const pan = getZonePan(side, idx);
-      playExplosion(pan);
-      createExplosion(boardEl, x, y, side === 'player' ? '#ff3300' : '#ff00cc');
-
-      if (holo) {
-        holo.classList.add('holo-dissolve');
-      }
-      if (flatCard) {
-        flatCard.style.transition = 'opacity 0.4s';
-        flatCard.style.opacity = '0';
-      }
-
-      const duelAtAnimation = game;
-      scheduleUiAnimation(() => {
-        if (game !== duelAtAnimation) return;
-        if ((holo && zoneEl.contains(holo)) || (flatCard && zoneEl.contains(flatCard))) {
-          zoneEl.innerHTML = '';
-          zoneEl.classList.remove('defense-position');
-        }
-      }, 500);
+    // A replacement in the same public slot already belongs to the next
+    // state. Native events may add light at that location, never erase it.
+    if (native) return;
+    const holo = zoneEl.querySelector('.monster-hologram-entity');
+    const flatCard = zoneEl.querySelector('.card-entity');
+    if (!flatCard && !holo) return;
+    holo?.classList.add('holo-dissolve');
+    if (flatCard) {
+      flatCard.style.transition = 'opacity 0.4s';
+      flatCard.style.opacity = '0';
     }
+    const duelAtAnimation = game;
+    scheduleUiAnimation(() => {
+      if (game !== duelAtAnimation) return;
+      if (holo && zoneEl.contains(holo)) holo.remove();
+      if (flatCard && zoneEl.contains(flatCard)) flatCard.remove();
+      if (!zoneEl.querySelector('.card-entity')) zoneEl.classList.remove('defense-position');
+    }, 500);
   }
   else if (event.type === 'attack-direct') {
     const target = event.target;
@@ -4748,6 +4837,7 @@ function handleGameAnimations(event) {
       const srcPan = getZonePan(side, atkIdx);
       const destPan = target === 'player' ? 0.6 : -0.6;
       playAttack(srcPan, destPan);
+      if (rendered3D || !getMotionDuration(500)) return;
 
       // Attacker physical lunge movement!
       const holo = zoneEl.querySelector('.monster-hologram-entity');
@@ -4802,11 +4892,12 @@ function handleGameAnimations(event) {
     const destZone = findMonsterZoneElement(boardEl, oppSide, destReference);
 
     if (srcZone && destZone) {
-      const attackerCard = game.getMonsterEntry?.(side, srcReference)?.card;
+      const attackerCard = event.card || game.getMonsterEntry?.(side, srcReference)?.card;
       const srcPan = getZonePan(side, atkIdx);
       const destPan = getZonePan(oppSide, defIdx);
 
       playAttack(srcPan, destPan);
+      if (rendered3D || !getMotionDuration(500)) return;
 
       // 1. Attacker physical lunge movement!
       const attackerHolo = srcZone.querySelector('.monster-hologram-entity');
@@ -4820,30 +4911,28 @@ function handleGameAnimations(event) {
         scheduleUiAnimation(() => attackerHolo.classList.remove('combat-lunge'), 500);
       }
 
-      // 2. Recoil defender after attack projectile hits (approx 350ms delay)
+      // Recoil only if the original defender is still present at contact.
       const defenderHolo = destZone.querySelector('.monster-hologram-entity');
-      scheduleUiAnimation(() => {
-        if (defenderHolo) {
-          const recoilY = oppSide === 'player' ? 30 : -30;
-          defenderHolo.style.setProperty('--recoil-y', `${recoilY}px`);
-          defenderHolo.style.setProperty('--recoil-z', `-15px`);
-          defenderHolo.classList.remove('combat-recoil');
-          void defenderHolo.offsetWidth; // trigger reflow
-          defenderHolo.classList.add('combat-recoil');
-          scheduleUiAnimation(() => defenderHolo.classList.remove('combat-recoil'), 500);
-        }
-      }, 350);
-
       const color = getAttributeColor(attackerCard ? attackerCard.attribute : 'light');
       const projType = getAttackProjType(attackerCard);
-
-      animateAttack(boardEl, srcZone, destZone, color, projType);
+      const duelAtAnimation = game;
+      animateAttack(boardEl, srcZone, destZone, color, projType).then(() => {
+        if (game !== duelAtAnimation || !defenderHolo || !destZone.contains(defenderHolo)) return;
+        const recoilY = oppSide === 'player' ? 30 : -30;
+        defenderHolo.style.setProperty('--recoil-y', `${recoilY}px`);
+        defenderHolo.style.setProperty('--recoil-z', '-15px');
+        defenderHolo.classList.remove('combat-recoil');
+        void defenderHolo.offsetWidth;
+        defenderHolo.classList.add('combat-recoil');
+        scheduleUiAnimation(() => defenderHolo.classList.remove('combat-recoil'), 500);
+      });
     }
   }
   else if (event.type === 'draw') {
     playDrawCard(0);
   }
   else if (event.type === 'lp-loss') {
+    if (event.cost === true || !(event.damage > 0)) return;
     const pan = event.target === 'player' ? 0.5 : -0.5;
     playLpLoss(pan);
     triggerLPLossAnimation(event.target, event.damage);

@@ -14,6 +14,12 @@ La [reprise avec références croisées du 13 octobre](docs/audits/multireferenc
 
 La [continuation des compositions du 15 octobre](docs/audits/illustration-compositions-wave-2026-10-15.md) conserve les différents sujets et leur disposition sur les cartes : poses et vêtements propres à chaque édition, cadrage frontal réinitialisable, halos et charges attachées aux bouches des dragons. Les Jetons Farce-Gamins et Cristal reprennent leurs groupes visibles, dont les sept gemmes distinctes. Les volumes restent stylisés ; les éléments cachés et les petits personnages partiellement visibles sont interprétés.
 
+## Jouer depuis le plateau
+
+Quand une pile s’éclaire, touchez le Deck, l’Extra Deck, le Cimetière ou les cartes bannies pour consulter les choix autorisés. Vous pouvez filtrer les grandes piles, sélectionner plusieurs exemplaires, passer en liste et revenir au terrain en conservant vos choix. En fin de tour, jouez une réponse depuis la main ou le terrain, ou passez la priorité. Le moteur confirme l’impact des attaques et le remplacement des décors.
+
+La [vérification du 13 décembre 2026](docs/audits/duel-fidelity-2026-12-13.md) décrit les contrôles de règles, le cadrage des cinq caméras, les effets des 339 Terrains et la reprise du Match entre deux duels.
+
 ## Modes et bibliothèque
 
 | Mode | Moteur et cartes | Validation du Deck |

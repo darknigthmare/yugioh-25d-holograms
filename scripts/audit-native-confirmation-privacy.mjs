@@ -101,9 +101,14 @@ export async function auditNativeConfirmationPrivacy() {
     const codes=confirmation.cards.map(card=>String(card.code));
     for(const viewer of [0,1]) {
       assert.ok(get('after',viewer).events.some(event=>event.type==='reveal'&&event.publicReveal===true&&codes.includes(event.card?.id)));
-      assert.deepEqual(get('after',viewer).events.filter(event=>event.type==='reveal'),get('before',viewer).events.filter(event=>event.type==='reveal'));
+      // The reveal is public. Its numeric offset into the hidden Deck was
+      // present in the archived translator and must no longer leave the core.
+      const reveals=get('after',viewer).events.filter(event=>event.type==='reveal');
+      const archived=get('before',viewer).events.filter(event=>event.type==='reveal');
+      assert.ok(reveals.every(event=>event.zoneType==='deck' && !Object.hasOwn(event,'zoneIndex')));
+      assert.deepEqual(reveals,archived.map(({zoneIndex,...publicEvent})=>publicEvent));
     }
-    s.location(caster,L.DECK);return {bothViewersKeepActualPublicExcavation:true,confirmDecktopUnchanged:true,nativeDiceUnmodified:true};
+    s.location(caster,L.DECK);return {bothViewersKeepActualPublicExcavation:true,publicDecktopCardsUnchanged:true,deckOrdinalOmitted:true,nativeDiceUnmodified:true};
   });
 
   for(const caster of [0,1]) await run(`official-gaia-reveal-and-search-recipient-controller-${caster}`,[2106266],(s,get)=>{
@@ -142,7 +147,7 @@ export async function auditNativeConfirmationPrivacy() {
   for(const [artifact,path]of[['cards','public/native/card-data.json'],['scripts','public/native/scripts.json']])assert.equal(dependencies.find(entry=>entry.path===path).sha256,inputs.resources.manifest.artifacts[artifact].sha256);
   assert.equal(dependencies.find(entry=>entry.path.endsWith('.wasm')).sha256,inputs.coreBuild.wasmSha256);
   const fixtureScripts=new Map();for(const c of cases)for(const card of c.fixtureCards){const filename=`c${card.sourceCode}.lua`,original=inputs.resources.scripts.get(filename);if(typeof original!=='string')continue;const effective=source(filename);assert.equal(card.scriptSha256,sha256(original));assert.equal(card.effectiveScriptSha256,sha256(effective));fixtureScripts.set(filename,{filename,originalSha256:sha256(original),effectiveSha256:sha256(effective),corrected:original!==effective});}
-  return {date:'2026-10-08',executedAtUtc:new Date().toISOString(),nativeApi:core.getVersion(),scope:'Ten authentic native cases, each projected for both viewers, reproduce the original confirmation leak and prove recipient privacy and explicitly authorized public reveals.',contract:{confirmCardsDefault:'Only the native recipient receives a private inspect event; no public reveal, named log, public cache or stat query.',explicitPublic:'Only isPublicReveal(message,location) === true authorizes a public reveal.',confirmDecktopAndExtratop:'Existing public-confirmation behavior unchanged.',visibilityNeverChangesDuelResults:true},upstreamArchiveBytesModified:false,postStartInjection:false,debugApi:false,before:before.provenance,provenance:{dependencies,cardTextAndScriptPins:pins,fixtureScripts:[...fixtureScripts.values()],explicitPublicSourcePolicy:trustedPublicSources,explicitPolicyScope:'Audit-only trusted source policy for known official public reveal texts. Production defaults remain recipient-only.'},summary:{scenarios:cases.length,passed:cases.length,viewersPerScenario:2,privacyCases:4,publicExcavationCases:2,officialRevealCases:4},cases};
+  return {date:'2026-10-08',executedAtUtc:new Date().toISOString(),nativeApi:core.getVersion(),scope:'Ten authentic native cases, each projected for both viewers, reproduce the original confirmation leak and prove recipient privacy and explicitly authorized public reveals.',contract:{confirmCardsDefault:'Only the native recipient receives a private inspect event; no public reveal, named log, public cache or stat query.',explicitPublic:'Only isPublicReveal(message,location) === true authorizes a public reveal.',confirmDecktopAndExtratop:'Public confirmations preserve card identities and omit private Deck offsets.',visibilityNeverChangesDuelResults:true},upstreamArchiveBytesModified:false,postStartInjection:false,debugApi:false,before:before.provenance,provenance:{dependencies,cardTextAndScriptPins:pins,fixtureScripts:[...fixtureScripts.values()],explicitPublicSourcePolicy:trustedPublicSources,explicitPolicyScope:'Audit-only trusted source policy for known official public reveal texts. Production defaults remain recipient-only.'},summary:{scenarios:cases.length,passed:cases.length,viewersPerScenario:2,privacyCases:4,publicExcavationCases:2,officialRevealCases:4},cases};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){

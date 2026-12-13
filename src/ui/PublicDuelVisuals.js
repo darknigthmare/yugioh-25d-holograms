@@ -81,7 +81,7 @@ export function createPublicFieldHolograms(game, positionResolver = () => undefi
 
 /** Animation payloads are reconstructed, never forwarded with live card state. */
 export function createPublicCombatVisual(event, game, positionResolver = () => undefined) {
-  if (!event || event.faceDown === true) return null;
+  if (!event || event.faceDown === true || event.hidden === true || event.private === true) return null;
   const type = event.type;
   let owner = event.attackerSide || event.target;
   let kind;
@@ -93,14 +93,22 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   let targetPoseKind;
   let ruleChange = null;
   const zoneRef = (side, zoneType, zoneIndex) => ({ owner: side, zoneType: zoneType || 'main', zoneIndex });
-  if (type === 'attack-direct' || type === 'attack-monster') {
-    owner = type === 'attack-direct' ? (event.target === 'player' ? 'opponent' : 'player') : event.attackerSide;
+  const impact = type === 'attack-impact';
+  const declaration = (type === 'attack-direct' || type === 'attack-monster') && Boolean(event.nativeAttackId);
+  if (type === 'attack-direct' || type === 'attack-monster' || impact) {
+    if (impact && (event.nativeBattleConfirmed !== true || !event.nativeAttackId
+      || typeof event.direct !== 'boolean')) return null;
+    const direct = impact ? event.direct : type === 'attack-direct';
+    owner = direct ? (event.target === 'player' ? 'opponent' : 'player') : event.attackerSide;
     source = zoneRef(owner, event.atkZoneType, event.atkZoneIndex);
-    const entry = monsterEntries(game, owner).find(item => item.zoneType === source.zoneType && item.zoneIndex === source.zoneIndex);
+    // A native batch may already have replaced the attacker in this slot.
+    // Its public declaration is the authority for this attack's palette.
+    const entry = !declaration && !impact && monsterEntries(game, owner)
+      .find(item => item.zoneType === source.zoneType && item.zoneIndex === source.zoneIndex);
     card = publicCard(entry?.card || event.card);
     if (!card) return null;
     const opponent = owner === 'player' ? 'opponent' : 'player';
-    target = type === 'attack-direct' ? { owner: opponent, direct: true } : zoneRef(opponent, event.defZoneType, event.defZoneIndex);
+    target = direct ? { owner: opponent, direct: true } : zoneRef(opponent, event.defZoneType, event.defZoneIndex);
     kind = 'attack';
   } else if (['summon', 'flip-summon', 'destroy', 'reborn-cinematic'].includes(type)) {
     source = zoneRef(owner, event.zoneType, event.zoneIndex);
@@ -154,6 +162,17 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     ({ kind, profile, poseKind: targetPoseKind } = fieldVisual);
     ruleChange = publicFieldRuleChange(event, fieldVisual.changeKind);
     if (fieldVisual.changeKind && !ruleChange) return null;
+  } else if (type === 'native-spell-result') {
+    if (event.resolved !== true || event.negated === true || !SIDES.includes(event.target)) return null;
+    card = publicCard(event.card);
+    if (!card) return null;
+    if (Number(card.id) === 5318639 && ['spell', 'field'].includes(event.zoneType)) profile = 'typhoon';
+    else if (Number(card.id) === 14087893 && ['main', 'extra'].includes(event.zoneType)) profile = 'moon';
+    else return null;
+    kind = 'activate';
+    owner = event.sourceSide;
+    source = zoneRef(owner, 'spell', event.sourceZoneIndex);
+    target = zoneRef(event.target, event.zoneType, event.zoneIndex);
   } else if (['mystical-space-typhoon-cinematic', 'book-of-moon-cinematic'].includes(type)) {
     kind = 'activate';
     source = zoneRef(owner, event.zoneType, event.zoneIndex);
@@ -172,7 +191,8 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     card = publicCard(event.card);
     // A native declaration starts a Chain. Its larger Field motif belongs to
     // the subsequent successful field-source-change, after resolution.
-    if (type === 'activate' && event.nativeChain === true && source.zoneType === 'field') profile = 'spell-rune';
+    if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
+      || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
     // Cinematic callbacks follow actual effect resolution, not text heuristics.
     if (type === 'raigeki-cinematic') card = Object.freeze({ id: '12580477', race: 'Normal', type: 'Spell Card' });
   } else {
@@ -180,7 +200,15 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   }
   if (!SIDES.includes(owner)) return null;
   const locate = ref => {
-    if (!ref || ref.direct || !Number.isInteger(ref.zoneIndex)) return ref;
+    if (!ref || ref.direct) return ref;
+    // A pile has one visible anchor, irrespective of the card's ordinal.
+    // Hand effects originate at the controller's console, even if a hand
+    // index happened to coincide with an occupied Monster Zone.
+    if (ref.zoneType === 'hand') return { owner: ref.owner, direct: true };
+    if (['deck', 'graveyard', 'banished', 'extra-deck'].includes(ref.zoneType)) {
+      return positionResolver({ owner: ref.owner, zoneType: ref.zoneType }) || { owner: ref.owner, direct: true };
+    }
+    if (!Number.isInteger(ref.zoneIndex)) return ref;
     const position = positionResolver(ref);
     return Array.isArray(position) && kind === 'attack'
       ? [position[0], position[1] + 1.5, position[2]] : position || ref;
@@ -201,6 +229,8 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     ...(target ? { target: locate(target) } : {}), ...(targetRef ? { targetRef } : {}),
     ...(card ? { card } : {}), ...(profile ? { profile } : {}),
     ...(targetCard ? { targetCard } : {}),
+    ...(declaration ? { attackStage: 'charge' } : {}),
+    ...(impact ? { attackStage: 'impact' } : {}),
     ...(type === 'attack-negated' && event.nativeAttackNegated === true ? { nativeAttackNegated: true } : {}),
     ...(ruleChange ? { ruleChange } : {}),
     ...(targetPoseKind ? { poseTarget: 'target', poseKind: targetPoseKind } : {}) });

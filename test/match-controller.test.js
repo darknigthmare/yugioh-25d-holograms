@@ -287,3 +287,54 @@ test('first-player choice is required before advancing to the next Duel', () => 
   );
   assert.equal(controller.getViewModel().status, 'between_games');
 });
+
+test('a Swiss interruption is not a completed Duel and its starter must agree with the engine on reload', () => {
+  const controller = new MatchController();
+  controller.startMatch({ tournamentPolicy: 'TCG_EU_SWISS' });
+  controller.recordDuelResult('opponent');
+  controller.chooseFirstPlayer('player', 'opponent');
+  controller.prepareNextDuel();
+  const result = controller.endMatchAtTime();
+  assert.equal(result.currentDuel.interrupted, true);
+  assert.equal(result.currentDuel.completed, false);
+  assert.equal(result.games.length, 1);
+  const saved = controller.serialize();
+  assert.deepEqual(MatchController.deserialize(saved).getViewModel(), result);
+  const invalid = JSON.parse(saved);
+  invalid.controller.duelDecisions[1].firstPlayerId = 'player';
+  assert.throws(() => controller.restore(invalid), /first-player/);
+  assert.equal(controller.serialize(), saved);
+});
+
+test('missing empty Side sections normalize to arrays, malformed drafts cannot replace valid choices', () => {
+  const controller = new MatchController();
+  const deck = { mainDeck: legalDeck('3').mainDeck };
+  controller.startMatch({ decks: { player: deck } });
+  controller.recordDuelResult('opponent');
+  controller.chooseFirstPlayer('player', 'player');
+  assert.equal(controller.stageSideDeck('player', deck).valid, true);
+  const before = controller.serialize();
+  for (const section of ['extraDeck', 'sideDeck']) {
+    const badDraft = { ...deck, [section]: 'empty' };
+    const result = controller.stageSideDeck('player', badDraft);
+    assert.equal(result.valid, false);
+    assert.ok(result.issues.some(issue => issue.code === 'INVALID_DECK_SECTION' && issue.section === section));
+    const invalid = JSON.parse(before);
+    invalid.controller.stagedDecks.player = badDraft;
+    assert.throws(() => controller.restore(invalid), /draft/);
+    assert.equal(controller.serialize(), before);
+  }
+  const legacy = JSON.parse(before);
+  legacy.controller.stagedDecks.player = deck;
+  const restored = MatchController.deserialize(legacy);
+  assert.deepEqual(restored.getSideDeckEditorModel('player').draftDeck, { ...deck, extraDeck: [], sideDeck: [] });
+  assert.equal(restored.prepareNextDuel().launch.firstPlayerId, 'player');
+});
+
+test('a Duel cannot be a draw and award a win in one saved Match', () => {
+  const { controller } = startRegisteredMatch();
+  controller.recordDuelResult('yugi');
+  const save = controller.toJSON();
+  save.engine.state.games[0].draw = true;
+  assert.throws(() => MatchController.deserialize(save), /draw flag/);
+});

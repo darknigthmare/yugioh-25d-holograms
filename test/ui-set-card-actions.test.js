@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { isBoardDecisionSelectionValid, orderBoardOptions } from '../src/ui/DuelBoardDecisionController.js';
 import { DuelGame } from '../src/game.js';
 import { CardState } from '../src/core/CardState.js';
 import { STARTER_CARDS } from '../src/cards.js';
@@ -389,6 +390,7 @@ function decisionUiFixture({ spatial = false } = {}) {
       set innerHTML(value) { this.children = []; },
       appendChild(child) { this.children.push(child); return child; },
       replaceChildren(...children) { this.children = children; },
+      contains(node) { return this === node || this.children.some(child => child.contains(node)); },
       querySelector() {
         for (const child of this.children) {
           if (child.tagName === 'button' || child.tagName === 'input') return child;
@@ -414,6 +416,7 @@ function decisionUiFixture({ spatial = false } = {}) {
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
   const context = vm.createContext({ game, boardDecision: board, pendingDecisionResolver: null,
+    isBoardDecisionSelectionValid, orderBoardOptions,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
     decisionOptions: element(), decisionCancelBtn: element('button'),
     document: { body, getElementById: id => buttons.get(id), createElement: element },
@@ -524,4 +527,27 @@ test('nonmodal card placement blocks pointer, drag and position shortcuts until 
   const ordinaryCommand = event('contextmenu');
   context.blockPendingPlacementCommand(ordinaryCommand);
   assert.equal(ordinaryCommand.prevented, false);
+});
+
+test('the complete picker returns both selections to the board without allowing detached controls to resolve them', async () => {
+  const { context, board } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', required: true, type: 'select-required-target', multiple: true,
+    minimum: 1, maximum: 2, candidates: ['Zinc', 'Écho', 'Aube'].map((label, uid) => ({
+      label, uid, boardRef: { zoneType: 'deck', side: 'player' }
+    })) };
+  let selected;
+  board.show = (_, values) => { selected = [...values]; return true; };
+  const choice = context.requestUiDecision(request);
+  const pending = context.pendingDecisionResolver;
+  context.requestUiDecision(request, { forceModal: true, reuseResolver: true, selection: ['1'], fromBoard: true });
+  const [back, first, second, third, confirm] = context.decisionOptions.children;
+  assert.deepEqual([first.textContent, second.textContent, third.textContent], ['Aube', 'Écho', 'Zinc']);
+  assert.equal(second.getAttribute('aria-pressed'), 'true');
+  first.click();
+  back.click();
+  assert.deepEqual(selected, ['1', '2']);
+  confirm.click();
+  assert.equal(context.pendingDecisionResolver, pending);
+  context.finishDecision(selected);
+  assert.deepEqual(await choice, ['1', '2']);
 });

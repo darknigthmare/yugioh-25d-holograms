@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchEngine } from '../src/core/MatchEngine.js';
+import { canAddDeckBuilderCard, validateCustomDeck } from '../src/ui/DeckBuilderRules.js';
 import { getDeckCopyIdentity } from '../src/core/CardNameRules.js';
 import { STARTER_CARDS, EXTRA_DECK_CARDS } from '../src/cards.js';
 
@@ -76,3 +77,24 @@ for (const listId of [CURRENT_LIST, PREVIOUS_LIST]) {
     }
   });
 }
+
+test('the strict builder, registration and reload reject inherited or coerced format and list keys', () => {
+  const match = new MatchEngine();
+  match.startMatch({ decks: { player: deck() } });
+  const forbidden = { id: 55144522, name: 'Pot of Greed', type: 'Spell Card' };
+  for (const banlistId of ['constructor', '__proto__', 'toString', [CURRENT_LIST]]) {
+    const options = { native: true, banlistId };
+    assert.equal(canAddDeckBuilderCard(deck(), forbidden, 'sideDeck', 'strict', options).code, 'UNKNOWN_BANLIST');
+    assert.ok(validateCustomDeck(deck([forbidden]), 'strict', options).issues.some(issue => issue.code === 'UNKNOWN_BANLIST'));
+    assert.throws(() => match.startMatch({ banlistId }), /banlist/);
+    const invalid = match.toJSON();
+    invalid.state.banlistId = banlistId;
+    assert.throws(() => MatchEngine.deserialize(invalid), /banlist/);
+  }
+  for (const formatId of ['constructor', '__proto__', 'toString', ['TCG_ADVANCED']]) {
+    assert.throws(() => match.startMatch({ formatId }), /format/);
+    const invalid = match.toJSON();
+    invalid.state.formatId = formatId;
+    assert.throws(() => MatchEngine.deserialize(invalid), /format/);
+  }
+});

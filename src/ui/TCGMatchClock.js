@@ -7,11 +7,17 @@ export class TCGMatchClock {
     this.monotonicNow = monotonicNow;
     const now = wallNow();
     if (!Number.isFinite(now)) throw new TypeError('Invalid wall clock.');
-    if (snapshot && (snapshot.version !== 1 || !Number.isFinite(snapshot.deadlineEpochMs))) {
+    this.durationMs = 50 * 60 * 1000;
+    if (snapshot !== null && (snapshot.version !== 1 || !Number.isFinite(snapshot.deadlineEpochMs)
+      || (snapshot.remainingMs !== undefined && (!Number.isFinite(snapshot.remainingMs)
+        || snapshot.remainingMs < 0 || snapshot.remainingMs > this.durationMs)))) {
       throw new TypeError('Invalid saved Swiss Match clock.');
     }
-    this.durationMs = 50 * 60 * 1000;
-    this.deadlineEpochMs = snapshot?.deadlineEpochMs ?? now + this.durationMs;
+    // Earlier v1 saves have only a wall deadline. New ones also bound the
+    // remaining budget across a clock rollback while the page was closed.
+    const deadline = snapshot?.deadlineEpochMs ?? now + this.durationMs;
+    this.deadlineEpochMs = snapshot?.remainingMs === undefined
+      ? deadline : Math.min(deadline, now + snapshot.remainingMs);
     if (this.deadlineEpochMs > now + this.durationMs) throw new RangeError('Saved round exceeds 50 minutes.');
     this.initialRemainingMs = Math.max(0, Math.min(this.durationMs, this.deadlineEpochMs - now));
     this.monotonicStart = monotonicNow();
@@ -36,7 +42,11 @@ export class TCGMatchClock {
   }
 
   serialize() {
-    return { version: 1, deadlineEpochMs: Math.min(this.deadlineEpochMs,
-      this.wallNow() + this.remainingMs()) };
+    const remainingMs = this.remainingMs();
+    // An additional pagehide save may follow a Side edit within a single
+    // millisecond. The different precisions of Date.now and performance.now
+    // must never move a previously saved deadline forward.
+    this.deadlineEpochMs = Math.min(this.deadlineEpochMs, this.wallNow() + remainingMs);
+    return { version: 1, deadlineEpochMs: this.deadlineEpochMs, remainingMs };
   }
 }

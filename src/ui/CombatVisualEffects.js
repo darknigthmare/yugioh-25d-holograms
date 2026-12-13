@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { populateFieldActivation } from './FieldActivationEffects.js';
 import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
 import { resolveCardSpecificVisualProfile, populateCardSpecificVisualEffect } from './CardSpecificVisualEffects.js';
 
@@ -19,7 +20,11 @@ export function createCombatVisualEffect(options = {}) {
       } };
   }
   const baseProfile = resolveCombatVisualProfile(options);
-  const profile = resolveCardSpecificVisualProfile(options, baseProfile) || baseProfile;
+  const resolved = resolveCardSpecificVisualProfile(options, baseProfile) || baseProfile;
+  const charging = options.kind === 'attack' && options.attackStage === 'charge';
+  const profile = charging
+    ? Object.freeze({ ...resolved, id: 'attack-charge', shape: 'charge', duration: 1000 })
+    : resolved;
   const source = new THREE.Vector3(...(options.source || [0, 2, 0]));
   const target = new THREE.Vector3(...(options.target || options.source || [0, 2, 0]));
   const travel = target.clone().sub(source);
@@ -51,13 +56,36 @@ export function createCombatVisualEffect(options = {}) {
     return value;
   }
   const zero = new THREE.Vector3();
-  const hitRing = circle('impact-wave', 0.6, travel, true, brightMaterial);
-  hitRing.visible = false;
-  animated.push(progress => {
-    const hit = THREE.MathUtils.clamp((progress - 0.56) / 0.44, 0, 1);
-    hitRing.visible = progress >= 0.56;
-    hitRing.scale.setScalar(0.3 + hit * 2.7);
-  });
+  if (charging) {
+    // A finite pulse gathers at the source. No projectile or remote burst
+    // can reach the target, however long the response window remains open.
+    const axis = travel.clone().normalize();
+    if (!axis.lengthSq()) axis.set(0, 1, 0);
+    const aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+    const core = mesh('charge-core', new THREE.IcosahedronGeometry(.22, 1), brightMaterial);
+    core.position.copy(axis).multiplyScalar(.38);
+    animated.push(progress => {
+      core.scale.setScalar(.22 + Math.sin(progress * Math.PI) * .9);
+      core.rotation.y = progress * Math.PI;
+    });
+    for (const direction of [-1, 1]) {
+      const arc = circle(`charge-arc-${direction}`, .63, zero, false, material, Math.PI * 1.5);
+      animated.push(progress => {
+        arc.quaternion.copy(aim);
+        arc.rotateZ(direction * (progress * Math.PI * 1.6 + Math.PI / 2));
+        arc.rotateX(direction * .38);
+        arc.position.copy(axis).multiplyScalar(.38 + direction * (1 - progress) * .26);
+        arc.scale.setScalar(1.24 - progress * .9);
+      });
+    }
+  } else {
+    const hitRing = circle('impact-wave', 0.6, travel, true, brightMaterial);
+    animated.push(progress => {
+      const hit = THREE.MathUtils.clamp((progress - 0.56) / 0.44, 0, 1);
+      hitRing.visible = progress >= 0.56;
+      hitRing.scale.setScalar(0.3 + hit * 2.7);
+    });
+  }
   const rune = circle('source-rune', 0.64, zero, true, dimMaterial);
   animated.push(progress => {
     rune.scale.setScalar(0.55 + Math.sin(progress * Math.PI) * 0.7);
@@ -65,7 +93,8 @@ export function createCombatVisualEffect(options = {}) {
   });
 
   const specialized = populateCardSpecificVisualEffect({ options, profile, group, travel, distance,
-    material, brightMaterial, dimMaterial, animated, mesh, circle });
+    material, brightMaterial, dimMaterial, animated, mesh, circle })
+    || populateFieldActivation(profile, { material, brightMaterial, dimMaterial, animated, mesh, circle });
   if (specialized) {
     // The specialized builder shares this effect's update/disposal ownership.
   } else if (profile.shape === 'field-water') {
@@ -620,22 +649,23 @@ export function createCombatVisualEffect(options = {}) {
   sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
   const sparkMaterial = new THREE.PointsMaterial({ color: profile.secondary, size: profile.shape === 'shatter' ? 0.12 : 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
   const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
+  const sparkOrigin = charging ? zero : travel;
   sparks.name = 'energy-sparks';
   sparks.frustumCulled = false;
   group.add(sparks);
   animated.push(progress => {
-    const burst = Math.max(0, (progress - 0.48) / 0.52);
+    const burst = charging ? 1 - progress : Math.max(0, (progress - 0.48) / 0.52);
     sparks.visible = burst > 0;
     for (let i = 0; i < sparkCount; i += 1) {
       const angle = i * 2.399963;
       const elevation = 1 - (i + 0.5) / sparkCount * 2;
       const radius = Math.sqrt(1 - elevation * elevation) * burst * (0.8 + i % 5 * 0.12);
-      sparkPositions[i * 3] = travel.x + Math.cos(angle) * radius;
-      sparkPositions[i * 3 + 1] = travel.y + elevation * burst * 1.4 - burst * burst * 0.5;
-      sparkPositions[i * 3 + 2] = travel.z + Math.sin(angle) * radius;
+      sparkPositions[i * 3] = sparkOrigin.x + Math.cos(angle) * radius;
+      sparkPositions[i * 3 + 1] = sparkOrigin.y + elevation * burst * 1.4 - burst * burst * 0.5;
+      sparkPositions[i * 3 + 2] = sparkOrigin.z + Math.sin(angle) * radius;
     }
     sparkGeometry.attributes.position.needsUpdate = true;
-    sparkMaterial.opacity = 0.85 * (1 - burst);
+    sparkMaterial.opacity = 0.85 * (charging ? Math.sin(progress * Math.PI) : 1 - burst);
   });
   let disposed = false;
   function update(progress) {

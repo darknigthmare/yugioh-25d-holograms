@@ -41,7 +41,11 @@ function publicAttackId(value) {
 /** Identity and location have already passed createPublicCombatVisual. */
 function publicDuelistReaction(event, visual) {
   const attackId = publicAttackId(event.nativeAttackId);
-  if (visual.kind === 'negate') return attackId ? Object.freeze({ attackId }) : null;
+  if (visual.kind === 'negate' || visual.attackStage === 'impact') {
+    // The declaration already animated this duelist. The monster alone
+    // finishes the attack when the core publishes its calculation.
+    return attackId ? Object.freeze({ attackId }) : null;
+  }
   if (!visual.card) return null;
   let kind = null;
   if (visual.kind === 'attack') kind = 'attack';
@@ -521,7 +525,10 @@ export class RealDuelView {
 
   _syncBackdropProjection(width, height) {
     if (!this.enable3D || !this.layerElement || !this.scene3D) return false;
-    const bounds = this.fieldElement?.getBoundingClientRect?.();
+    // Camera animation follows CSS3D writes. Use the renderer's last measured
+    // viewport on those frames, avoiding a synchronous layout for each one.
+    const bounds = !this._backdropViewport && !(width && height)
+      ? this.fieldElement?.getBoundingClientRect?.() : null;
     const viewportWidth = Math.max(1, Math.round(Number(width)
       || this._backdropViewport?.width || Number(bounds?.width)
       || this.fieldElement?.clientWidth || 1));
@@ -530,19 +537,30 @@ export class RealDuelView {
       || this.fieldElement?.clientHeight || 1));
     this._backdropViewport = { width: viewportWidth, height: viewportHeight };
     const camera = this.scene3D.getCamera?.();
-    let projected = false;
+    const projections = new Map();
     for (const backdropLayer of this.backdropLayers) {
-      const projection = createRealDuelBackdropProjection(
-        camera, viewportWidth, viewportHeight, backdropLayer.dataset.backdropFit
-      );
-      if (!projection) continue;
+      const fit = backdropLayer.dataset.backdropFit || 'cover';
+      if (!projections.has(fit)) {
+        projections.set(fit, createRealDuelBackdropProjection(
+          camera, viewportWidth, viewportHeight, fit
+        ));
+      }
+      const projection = projections.get(fit);
+      if (!projection) {
+        delete backdropLayer.dataset.projected;
+        backdropLayer.style.width = '';
+        backdropLayer.style.height = '';
+        backdropLayer.style.transform = '';
+        continue;
+      }
       backdropLayer.dataset.projected = 'true';
       backdropLayer.style.width = `${projection.width}px`;
       backdropLayer.style.height = `${projection.height}px`;
       backdropLayer.style.transform = projection.transform;
-      projected = true;
     }
+    const projected = [...projections.values()].some(Boolean);
     if (projected) this.layerElement.dataset.backdropProjection = 'world';
+    else delete this.layerElement.dataset.backdropProjection;
     return projected;
   }
 
@@ -612,6 +630,7 @@ export class RealDuelView {
     this._cancelBackdropPreload();
     this._backdropRequestToken += 1;
     this.backdropLayers = [];
+    this._backdropViewport = null;
     this._activeBackdropLayerIndex = -1;
     this._backdropVisualKey = null;
     this._backdropTargetVisualKey = null;
@@ -638,6 +657,7 @@ export class RealDuelView {
       backdropLayer.inert = true;
       if (backdropLayer.style) {
         backdropLayer.style.backgroundImage = '';
+        backdropLayer.style.removeProperty?.('--real-painting-edges');
         backdropLayer.style.filter = 'none';
         backdropLayer.style.width = '';
         backdropLayer.style.height = '';
@@ -675,6 +695,10 @@ export class RealDuelView {
     if (!nextLayer) return false;
 
     nextLayer.style.backgroundImage = backgroundImage;
+    // Keep the decoded image local to its fade slot. The other layer may
+    // still show an older painting or a temporary landscape during loading.
+    if (backdropFit === 'contain') setStyleProperty(nextLayer, '--real-painting-edges', backgroundImage);
+    else nextLayer.style.removeProperty?.('--real-painting-edges');
     nextLayer.style.filter = backdropFilter;
     nextLayer.style.backgroundSize = backdropFit === 'contain' ? 'contain' : 'cover, cover';
     nextLayer.dataset.backdropFit = backdropFit;
@@ -903,6 +927,12 @@ export class RealDuelView {
   }
 
   _monsterZoneElement({ owner, zoneType, zoneIndex }) {
+    if (!['player', 'opponent'].includes(owner)) return null;
+    if (['deck', 'graveyard', 'banished', 'extra-deck'].includes(zoneType)) {
+      const pile = zoneType === 'extra-deck' ? 'extra' : zoneType;
+      return this.boardElement?.querySelector?.(`#${owner}-${pile}-zone`) || null;
+    }
+    if (!['field', 'extra', 'spell', 'main'].includes(zoneType)) return null;
     const selector = zoneType === 'field' ? `#${owner}-field-zone`
       : zoneType === 'extra' ? `.extra-m-zone[data-index="${zoneIndex}"]`
         : zoneType === 'spell' ? `.${owner}-s-zone[data-index="${zoneIndex}"]`
@@ -953,7 +983,10 @@ export class RealDuelView {
       || event.hidden === true || event.faceDown === true || event.private === true || this._animationEvents.has(event)) return false;
     let publicId = null;
     const attackId = publicAttackId(event.nativeAttackId);
-    if (['attack-direct', 'attack-monster'].includes(event.type) && attackId) {
+    if (event.type === 'attack-impact') {
+      if (!attackId || event.nativeBattleConfirmed !== true) return false;
+      publicId = `${attackId}:impact`;
+    } else if (['attack-direct', 'attack-monster'].includes(event.type) && attackId) {
       const replayCount = Number.isInteger(event.replayCount) && event.replayCount >= 0 && event.replayCount <= 1000000
         ? event.replayCount : 0;
       publicId = `${attackId}:${replayCount}`;
@@ -987,9 +1020,19 @@ export class RealDuelView {
       remember();
       return this.scene3D?.cancelPublicAttack?.(attackId) === true;
     }
+    // The previous charge is no longer current while choosing a new target.
+    // Retire it even if the tab has just been hidden, before the next frame.
+    if (event.type === 'attack-replay' && event.stage === 'offered' && event.nativeReplayConfirmed === true && attackId) {
+      remember();
+      return this.scene3D?.cancelPublicAttack?.(attackId) === true;
+    }
     if (this.documentRef?.hidden === true
       && !(event.type === 'attack-negated' && event.nativeAttackNegated === true)) {
       remember();
+      if (attackId && (event.type === 'attack-impact'
+        || (event.nativeReplayConfirmed === true && ['attack-monster', 'attack-direct'].includes(event.type)))) {
+        this.scene3D?.cancelPublicAttack?.(attackId);
+      }
       return false;
     }
     if (event.type === 'lp-loss') {

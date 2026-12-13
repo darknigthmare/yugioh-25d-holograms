@@ -50,9 +50,17 @@ const publicLocation = loc => loc && !(loc.position & FACEDOWN) && (loc.location
 
 /** Extra Monster Zones use shared board indexes, mirrored for the other team. */
 export function nativeLocationToCardRef(loc, playerController = 0) {
-  if (!loc || !isController(loc.controller) || !Number.isInteger(loc.sequence) || loc.sequence < 0) return null;
+  if (!loc || !isController(loc.controller)) return null;
   const owner = loc.controller === playerController ? 'player' : 'opponent';
+  // A public move or reveal can name a pile without disclosing where the
+  // card was in that pile. Keep wire ordinals exclusively in the core.
+  if (loc.location === LOCATION.DECK) return Object.freeze({ owner, zoneType: 'deck' });
+  if (loc.location === LOCATION.HAND && owner === 'opponent') return Object.freeze({ owner, zoneType: 'hand' });
+  if ([LOCATION.EXTRA, LOCATION.REMOVED].includes(loc.location) && !faceUp(loc.position)) {
+    return Object.freeze({ owner, zoneType: loc.location === LOCATION.EXTRA ? 'extra-deck' : 'banished' });
+  }
   const sequence = loc.sequence;
+  if (!Number.isInteger(sequence) || sequence < 0) return null;
   if (Number.isInteger(loc.overlay_sequence) || (loc.location & LOCATION.OVERLAY)) {
     const hostLocation = loc.location & ~LOCATION.OVERLAY;
     const host = hostLocation ? nativeLocationToCardRef({ controller: loc.controller,
@@ -78,7 +86,7 @@ export function nativeLocationToCardRef(loc, playerController = 0) {
     if (sequence > 1) return null;
     zoneType = 'pendulum';
   } else {
-    zoneType = { 1: 'deck', 2: 'hand', 16: 'graveyard', 32: 'banished', 64: 'extra-deck', 128: 'overlay' }[loc.location];
+    zoneType = { 2: 'hand', 16: 'graveyard', 32: 'banished', 64: 'extra-deck', 128: 'overlay' }[loc.location];
   }
   if (!zoneType) return null;
   return Object.freeze({ owner, zoneType, zoneIndex,
@@ -259,8 +267,52 @@ function existingPublicCard(loc, context) {
   return publicCard(card.id, loc, { ...context, getCardMetadata: () => card });
 }
 
-const refFields = ref => ref ? { target: ref.owner, zoneType: ref.zoneType, zoneIndex: ref.zoneIndex } : {};
+const refFields = ref => ref ? { target: ref.owner, zoneType: ref.zoneType,
+  ...(Number.isInteger(ref.zoneIndex) ? { zoneIndex: ref.zoneIndex } : {}) } : {};
 const safeName = card => card?.name ? ` **${card.name.replace(/[<>\r\n]/g, '')}**` : '';
+
+// ATTACK is only a declaration. A Chain, an optional replay or a change of
+// target can still intervene. BATTLE is the actual contact, even when no LP
+// are lost. API 11 encodes direct contact with an all-zero target location.
+function confirmedAttackImpact(message, context, ref) {
+  const attack = context.activeAttack;
+  if (!attack || attack.nativeAttackId !== context.battleLifecycle.activeAttackId) return null;
+  const source = ref(message.card);
+  if (!source || !publicLocation(message.card) || source.owner !== attack.attackerSide
+    || source.zoneType !== attack.atkZoneType || source.zoneIndex !== attack.atkZoneIndex) return null;
+  const target = message.target;
+  const direct = target === null || (target?.location === 0 && target.controller === 0
+    && target.sequence === 0 && target.position === 0 && target.overlay_sequence == null);
+  const destination = direct ? null : ref(target);
+  if (!direct && (!['main', 'extra'].includes(destination?.zoneType) || destination.owner === source.owner)) return null;
+  // Do not copy targetCard/targetFaceDown from the old declaration or query
+  // the new defender. Only the final public coordinates are needed.
+  return { type: 'attack-impact', nativeBattleConfirmed: true, nativeAttackId: attack.nativeAttackId,
+    replayCount: attack.replayCount, card: attack.card, attackerSide: source.owner,
+    atkZoneType: source.zoneType, atkZoneIndex: source.zoneIndex, direct,
+    target: destination?.owner ?? (source.owner === 'player' ? 'opponent' : 'player'),
+    ...(destination ? { defZoneType: destination.zoneType, defZoneIndex: destination.zoneIndex } : {}) };
+}
+
+function resolvedFieldEvent({ source, loc, card }, negated, context) {
+  // The pointer distinguishes the original card from a replacement, even
+  // another copy in the same zone. A batch can also have moved on already.
+  const present = Boolean(card) && context.publicCards.get(locKey(loc)) === card;
+  const active = present && !negated && context.isActiveField?.(loc) !== false;
+  // Refresh a changed public name (e.g. Pseudo Space), never the physical ID.
+  const current = active ? publicCard(context.publicCodes.get(locKey(loc)), loc, context) : null;
+  return { type: 'field-source-change', ...refFields(source), card: current ?? card,
+    resolved: true, negated, active };
+}
+
+// These single-target effects are illustrated only when the selected public
+// slot actually changes during that link. Never retain the target's identity.
+function observeSpellResult(link, ref, code) {
+  const target = link?.spellTarget;
+  if (!target || link.negated || link.loc.code !== code || link.source.zoneType !== 'spell'
+    || target.owner !== ref.owner || target.zoneType !== ref.zoneType || target.zoneIndex !== ref.zoneIndex) return;
+  link.appliedSpellTarget = target;
+}
 
 /**
  * @param {import('./vendor/ocgcore/index.js').OcgMessage} message Decoded API 11 message.
@@ -283,11 +335,13 @@ export function translateNativeVisualEvents(message, context = {}) {
   if (battle.attackStopped) {
     add({ type: 'attack-stopped', nativeAttackId: battle.attackId,
       nativeReplayOffered: battle.replayOffered, reason: 'native-control-returned' });
+    log(battle.replayOffered ? 'Replay refusé. Le combat s’arrête.' : 'Attaque interrompue avant le calcul des dommages.');
     context.activeAttack = null;
   }
   switch (msg.type) {
     case 40: // NEW_TURN is public and supplies the campaign turn boundary.
       context.nativeTurnCount += 1;
+      context.battleDestroyed.clear();
       clearMaterialEvidence(context);
       context.activeAttack = null;
       break;
@@ -303,6 +357,8 @@ export function translateNativeVisualEvents(message, context = {}) {
     }
     case 10: // SELECT_BATTLECMD and SELECT_IDLECMD begin new public actions.
     case 11:
+      context.battleDestroyed.clear();
+      context.activeAttack = null;
       clearMaterialEvidence(context);
       break;
     case MESSAGE.DRAW: {
@@ -399,8 +455,12 @@ export function translateNativeVisualEvents(message, context = {}) {
       }
       add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
         card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN) });
-      const destroyed = context.battleDestroyed.delete(locKey(msg.from)) || Boolean(publicReason & DESTROY_REASON);
+      const markedForBattle = context.battleDestroyed.delete(locKey(msg.from));
+      // Replacement effects can send a marked monster elsewhere without
+      // destroying it. An explicit native MOVE reason takes precedence.
+      const destroyed = publicReason ? Boolean(publicReason & DESTROY_REASON) : markedForBattle;
       if (from && fieldZone(from) && (!to || !fieldZone(to)) && destroyed) {
+        if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);
         // A hidden monster's destruction identifies only its former public zone.
         const oldCard = faceUp(msg.from?.position) ? previous ?? card : null;
         add({ type: 'destroy', ...refFields(from), card: oldCard, hidden: !oldCard,
@@ -413,6 +473,13 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (from?.zoneType === 'field' || to?.zoneType === 'field') {
         add({ type: 'field-source-change', ...(to?.zoneType === 'field' ? refFields(to) : refFields(from)),
           card: to?.zoneType === 'field' ? card : null, from, to, hidden: !card });
+        // Metaverse and similar effects place public Fields as part of an
+        // existing link. They have no separate Field CHAINING message.
+        if (to?.zoneType === 'field' && card && context.resolvingLink) {
+          (context.resolvingLink.placedFields ??= []).push({
+            source: to, loc: { ...msg.to, code: msg.card }, card
+          });
+        }
       }
       break;
     }
@@ -424,6 +491,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (card) remember(msg, card, context, msg.code);
       const becameVisible = !faceUp(msg.prev_position) && faceUp(msg.position);
       const becameHidden = !faceUp(msg.position);
+      if (faceUp(msg.prev_position) && msg.position === 8 && ['main', 'extra'].includes(destination.zoneType)) {
+        observeSpellResult(context.resolvingLink, destination, 14087893);
+      }
       add({ type: becameHidden && ['main', 'extra'].includes(destination.zoneType) ? 'set-monster'
         : 'toggle-position',
         ...refFields(destination), card, position: pose(msg.position), faceDown: becameHidden,
@@ -511,6 +581,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       const link = context.chains.get(msg.chain_size);
       if (msg.type === MESSAGE.CHAIN_SOLVING) {
         clearMaterialEvidence(context);
+        context.resolvingLink = link;
         context.confirmSourceLink = link && !link.negated ? msg.chain_size : null;
       }
       const negated = msg.type === MESSAGE.CHAIN_NEGATED || msg.type === MESSAGE.CHAIN_DISABLED;
@@ -521,27 +592,31 @@ export function translateNativeVisualEvents(message, context = {}) {
         ...(link?.card ? { card: link.card } : {}), linkNumber: msg.chain_size,
         stage: msg.type === MESSAGE.CHAIN_SOLVING ? 'solving' : msg.type === MESSAGE.CHAIN_SOLVED ? 'resolved' : 'negated',
         negated: negated || link?.negated === true });
-      if (msg.type === MESSAGE.CHAIN_SOLVED && link?.source.zoneType === 'field') {
-        const stillPresent = context.publicCards.get(locKey(link.loc)) === link.card;
-        // A resolving effect can change the public name of this physical card.
-        // Refresh only the event payload: the retained pointer tracks whether
-        // this chain source has been removed or replaced in the meantime.
-        const card = !link.negated && stillPresent
-          ? publicCard(context.publicCodes.get(locKey(link.loc)), link.loc, context) ?? link.card
-          : link.card;
-        add({ type: 'field-source-change', ...refFields(link.source), card,
-          resolved: true, negated: link.negated, active: !link.negated && stillPresent });
+      if (msg.type === MESSAGE.CHAIN_SOLVED) {
+        if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {
+          add({ type: 'native-spell-result', resolved: true, card: link.card, linkNumber: msg.chain_size,
+            sourceSide: link.source.owner, sourceZoneIndex: link.source.zoneIndex, ...refFields(link.appliedSpellTarget) });
+        }
+        if (link?.source.zoneType === 'field') add(resolvedFieldEvent(link, link.negated, context));
+        for (const placement of link?.placedFields ?? []) {
+          add(resolvedFieldEvent(placement, link.negated, context));
+        }
+        context.resolvingLink = null;
+        clearMaterialEvidence(context);
       }
-      if (msg.type === MESSAGE.CHAIN_SOLVED) clearMaterialEvidence(context);
       break;
     }
     case MESSAGE.CHAIN_END:
       add({ type: 'chain-end' }); context.chains.clear(); context.confirmSourceLink = null;
+      context.resolvingLink = null;
       clearMaterialEvidence(context); break;
     case MESSAGE.ATTACK: {
+      context.activeAttack = null;
+      context.battleDestroyed.clear();
       const source = ref(msg.card);
       const destination = msg.target ? ref(msg.target) : null;
-      if (!source || !['main', 'extra'].includes(source.zoneType)) break;
+      if (!battle.attackId || !['main', 'extra'].includes(source?.zoneType)
+        || (msg.target && (!['main', 'extra'].includes(destination?.zoneType) || source.owner === destination.owner))) break;
       const card = existingPublicCard(msg.card, context);
       if (!card) break;
       const targetCard = msg.target ? existingPublicCard(msg.target, context) : null;
@@ -554,9 +629,18 @@ export function translateNativeVisualEvents(message, context = {}) {
           targetCard, targetFaceDown: !targetCard } : {}) };
       context.activeAttack = event;
       add(event);
+      const objective = destination
+        ? `la zone Monstre${destination.zoneType === 'extra' ? ' Extra' : ''} ${destination.zoneIndex + 1}`
+        : 'directement';
+      log(`${battle.replayed ? 'Replay. ' : ''}${safeName(card).trim() || 'Le monstre'} attaque ${objective}.`, source.owner);
       break;
     }
     case MESSAGE.BATTLE: {
+      if (battle.evidence === 'BATTLE') {
+        const impact = confirmedAttackImpact(msg, context, ref);
+        context.activeAttack = null;
+        if (impact) add(impact);
+      }
       // Damage Step stats are authoritative calculation-local values, not boosts
       // inferred from a visible Field Spell or the difference between two stats.
       for (const [participant, loc] of [['attacker', msg.card], ['defender', msg.target]]) {
@@ -573,11 +657,15 @@ export function translateNativeVisualEvents(message, context = {}) {
     }
     case MESSAGE.ATTACK_DISABLED:
       add({ ...(context.activeAttack ?? {}), type: 'attack-negated', nativeAttackNegated: true });
+      if (context.activeAttack) log('Attaque annulée.');
       context.activeAttack = null; break;
     case MESSAGE.DAMAGE_STEP_START:
     case MESSAGE.DAMAGE_STEP_END:
       add({ type: 'damage-step', stage: msg.type === MESSAGE.DAMAGE_STEP_START ? 'start' : 'end' });
-      if (msg.type === MESSAGE.DAMAGE_STEP_END) context.activeAttack = null;
+      if (msg.type === MESSAGE.DAMAGE_STEP_END) {
+        context.activeAttack = null;
+        context.battleDestroyed.clear();
+      }
       break;
     case MESSAGE.DAMAGE:
     case MESSAGE.RECOVER:
@@ -594,6 +682,10 @@ export function translateNativeVisualEvents(message, context = {}) {
       add({ type: msg.type === MESSAGE.RECOVER ? 'lp-gain' : msg.type === MESSAGE.LPUPDATE ? 'lp-update' : 'lp-loss',
         target: side, damage: before > lp ? before - lp : 0,
         amount, lp, previousLP: before, cost: msg.type === MESSAGE.PAY_LPCOST });
+      const who = side === 'player' ? 'Le joueur' : "L'adversaire";
+      if (msg.type === MESSAGE.DAMAGE && before > lp) log(`${who} subit **${before - lp}** points de dégâts.`, 'danger');
+      if (msg.type === MESSAGE.PAY_LPCOST && before > lp) log(`${who} paie **${before - lp}** LP.`, side);
+      if (msg.type === MESSAGE.RECOVER && lp > before) log(`${who} récupère **${lp - before}** LP.`, side);
       break;
     }
     case MESSAGE.ADD_COUNTER:
@@ -610,6 +702,9 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.BECOME_TARGET:
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
+        const link = context.chains.get(context.confirmSourceLink);
+        if (!context.resolvingLink && msg.cards.length === 1 && [5318639, 14087893].includes(link?.loc.code)
+          && fieldZone(destination)) link.spellTarget = destination;
         if (destination) add({ type: 'target', ...refFields(destination) });
       }
       break;

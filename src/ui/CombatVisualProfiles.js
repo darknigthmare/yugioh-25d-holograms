@@ -103,13 +103,53 @@ export function resolveHologramMonsterProfile(card = {}) {
   return Object.freeze({ id: `generic-${digital ? 'link-' : ''}${family}-${attribute.toLowerCase() || 'neutral'}`, family, digital, body: digital ? '#35518e' : accent, accent, eye: '#efffff', attack });
 }
 
-// Explicit presentation motifs for inspected illustrations. These mappings
-// describe source scenery, never a card effect, target, bonus or damage result.
+// Scenery families are already assigned in the visual catalogue. Never
+// interpret the card's name, effect text, current stats or controller here.
+const FIELD_FAMILY_MOTIFS = Object.freeze({
+  umi: 'field-water', swamp: 'field-water',
+  forest: 'field-growth', sogen: 'field-growth',
+  yami: 'field-gloom', graveyard: 'field-gloom',
+  'celestial-light': 'field-radiance', 'temple-sanctuary': 'field-radiance',
+  mountain: 'field-ridges', wasteland: 'field-ridges',
+  cave: 'field-crystal', ice: 'field-crystal',
+  volcanic: 'field-eruption',
+  'city-modern': 'field-skyline',
+  'city-fantasy': 'field-arches', 'castle-palace': 'field-arches',
+  'arena-stadium': 'field-stage', 'theater-amusement': 'field-stage',
+  'industrial-lab': 'field-turbine', 'mechanical-fortress': 'field-turbine',
+  'digital-cyber': 'field-grid',
+  'cosmic-dimensional': 'field-orbits',
+  'toon-world': 'field-story',
+  generic: 'field-seal'
+});
+
+// The inspected landmarks in FieldEnvironment*References take precedence
+// over the family (e.g. Gaia Power's oak, Salamangreat Sanctuary's craters).
+// Keep these exceptions local to avoid bundling the entire 3D scenery here.
 const FIELD_ACTIVATION_MOTIFS = Object.freeze(Object.fromEntries([
-  ['field-water', ['22702055', '82999629', '2084239', '34103656', '26534688', '91027843', '2819435', '77103950']],
-  ['field-growth', ['56594520', '87430998', '87624166', '71645242', '5050644', '76869711', '10080320', '17228908']],
-  ['field-gloom', ['47355498', '59160188', '76871889', '33017655', '84171830', '81788994', '59197169', '93729896']],
-  ['field-radiance', ['56433456', '24382602', '95658967', '80921533', '92107604', '58406094', '675319', '27813661']]
+  ['field-water', ['23213239', '79698395', '94317736', '35546670', '39210885']],
+  ['field-growth', ['56594520', '67616300', '82460246', '5414777', '60514625', '20212491']],
+  ['field-gloom', ['84171830', '63883999', '70122149', '67831115', '86809440', '78082039', '33814281']],
+  ['field-radiance', ['92107604', '13035077', '54250060', '69039982', '26493435', '22829942']],
+  ['field-ridges', ['39730727', '56787189', '5697558', '3129133']],
+  ['field-crystal', ['69408987', '64230128', '12397569', '30761649', '33900648', '66059345', '20720928']],
+  ['field-eruption', ['1295111', '3055018', '3576031', '44352516', '71817640', '72043279', '79555535',
+    '84792926', '28388296', '33700664', '6909330', '25163979', '43338320', '53639887', '69299029']],
+  ['field-skyline', ['26232916', '32353566', '67237709', '77584012', '44139064', '37654623', '17621695']],
+  ['field-arches', ['15388353', '16269385', '67331360', '7617062', '49568943', '34771947', '66750703',
+    '2906939', '39513225', '52518793', '32391631', '26984177', '63017368', '4215636', '46273941']],
+  ['field-stage', ['3875465', '59054773', '36742774', '78710386', '18890039']],
+  ['field-turbine', ['75041269', '4663194', '45383307', '72772445', '32999573', '1127737']],
+  ['field-grid', ['17000165', '11808215', '44710391', '59687381', '18114794', '48015771', '3113667',
+    '12215894', '53039326', '50005218', '91880660', '71832012', '9989792', '27564031', '54631665',
+    '34822850', '1061200', '32354768', '75952542', '13764602']],
+  ['field-orbits', ['8794055', '19162134', '38053381', '22198672', '43912676', '62314831', '15306543',
+    '23377425', '18161786', '71650854']],
+  ['field-story', ['24793135', '56074358', '35550352']],
+  ['field-seal', ['12644061', '48179391', '69296555', '70422863', '55276522', '38057522', '95477924',
+    '53819808', '41371602', '9547962']],
+  ['field-current', ['15854426', '7917970', '92223430', '64213017', '76473843', '59048135', '81777047',
+    '45778932', '50433147', '91002901', '39838559', '1003840', '41128647', '1801154', '40005099']]
 ].flatMap(([shape, ids]) => ids.map(id => [id, shape]))));
 
 /** One source-art palette per published Field Spell; no rule is inferred. */
@@ -124,7 +164,7 @@ export function resolveFieldSourceVisualProfile(kind, card = {}) {
     color: palette[1], secondary: palette[3], accent: palette[4] ?? palette[0],
     duration: kind === 'destroy' ? 700 : 900,
     shape: kind === 'destroy' ? 'shatter' : kind === 'negate' ? 'shield'
-      : FIELD_ACTIVATION_MOTIFS[entry.cardId] || 'rune' });
+      : FIELD_ACTIVATION_MOTIFS[entry.cardId] ?? FIELD_FAMILY_MOTIFS[entry.environmentId] ?? 'rune' });
 }
 
 /** Select effects from public identity/rules identifiers, never card prose. */

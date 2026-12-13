@@ -1,7 +1,46 @@
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three';
-import { resolveRealDuelCameraPose } from './RealDuelCameraPresets.js';
+import {
+  REAL_DUEL_CAMERA_PRESET_IDS,
+  resolveRealDuelCameraPose
+} from './RealDuelCameraPresets.js';
 
 const BACKDROP_DISTANCE_BEHIND_BOARD = 16;
+let lastCover;
+
+// Fit a single stationary landscape to the union of the five camera frusta.
+// A fixed zoom leaves uncovered corners in diagonals and cuts off the ground
+// in overview. Re-fitting each frame would move the scenery with the camera.
+function coverFraming(width, height, referenceCamera, distance, halfHeight) {
+  if (lastCover?.width === width && lastCover.height === height) return lastCover.framing;
+  const aspect = width / height;
+  const origin = new Vector3();
+  const ray = new Vector3();
+  const camera = new PerspectiveCamera();
+  let framing = 1;
+  for (const preset of REAL_DUEL_CAMERA_PRESET_IDS) {
+    const pose = resolveRealDuelCameraPose(preset, width);
+    camera.position.set(...pose.position);
+    camera.lookAt(...pose.target);
+    origin.copy(camera.position).applyMatrix4(referenceCamera.matrixWorldInverse);
+    const tangent = Math.tan(pose.fov * Math.PI / 360);
+    for (const x of [-1, 1]) {
+      for (const y of [-1, 1]) {
+        ray.set(x * tangent * aspect, y * tangent, -1)
+          .applyQuaternion(camera.quaternion)
+          .transformDirection(referenceCamera.matrixWorldInverse);
+        // Intersect the corner ray in player space with Z = -distance.
+        if (ray.z >= 0) continue;
+        ray.multiplyScalar((-distance - origin.z) / ray.z).add(origin);
+        framing = Math.max(framing,
+          Math.abs(ray.x) / (halfHeight * aspect), Math.abs(ray.y) / halfHeight);
+      }
+    }
+  }
+  // Pad for raster rounding. Keep GPU surfaces bounded on extreme aspect
+  // ratios where rays can approach parallelism with the painted plane.
+  lastCover = { width, height, framing: Math.min(3, framing * 1.01) };
+  return lastCover.framing;
+}
 
 /**
  * A distant scenic image, separate from the arena's horizontal ground.
@@ -25,8 +64,10 @@ export function resolveRealDuelBackdropPlane(width, height, fit = 'cover') {
     + BACKDROP_DISTANCE_BEHIND_BOARD;
   // Full reference illustrations retain their original aspect and complete
   // composition. Scenic wide backdrops overscan to fill diagonal views too.
-  const framing = fit === 'contain' ? 0.94 : 1.8;
-  const worldHeight = 2 * distance * Math.tan(pose.fov * Math.PI / 360) * framing;
+  const halfHeight = distance * Math.tan(pose.fov * Math.PI / 360);
+  const framing = fit === 'contain'
+    ? 0.94 : coverFraming(width, height, referenceCamera, distance, halfHeight);
+  const worldHeight = 2 * halfHeight * framing;
   const scale = worldHeight / height;
   const worldMatrix = referenceCamera.matrixWorld.clone()
     .multiply(new Matrix4().makeTranslation(0, 0, -distance))

@@ -117,6 +117,15 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
     cardFront.style.backgroundImage = `url("${frontImage}")`;
   }
 
+  // Some catalogue entries have rules and no local scan. Keep their front
+  // legible without ever printing the face or name of a hidden card.
+  if (!faceDown && !concealIdentity && /\/(?:native-unknown|custom-card-back)\.png$/.test(frontImage)) {
+    const title = document.createElement('span');
+    title.className = 'card-print-title';
+    title.textContent = card.name;
+    cardFront.appendChild(title);
+  }
+
   const glow = document.createElement('div');
   glow.className = 'card-glow-effect';
   cardFront.appendChild(glow);

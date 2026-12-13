@@ -1,6 +1,7 @@
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { nativeChainDecisionInfo } from './NativeChainDecisionInfo.js';
+import { nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
 import { nativeBoardReference } from '../../ui/NativeDuelBoardInteractionModel.js';
 
 /**
@@ -30,9 +31,6 @@ const POSITION_LABELS = new Map([
   [4, 'DÉFENSE FACE RECTO'], [8, 'DÉFENSE FACE VERSO']
 ]);
 const ATTRIBUTE_LABELS = ['TERRE', 'EAU', 'FEU', 'VENT', 'LUMIÈRE', 'TÉNÈBRES', 'DIVIN'];
-// Official scripts pass these system descriptions to SelectOption for card
-// kind declarations; they are not encoded card string IDs.
-const CARD_KIND_DESCRIPTIONS = new Map([[70n, 'MONSTRE'], [71n, 'MAGIE'], [72n, 'PIÈGE']]);
 const RACE_LABELS = ['Guerrier', 'Magicien', 'Elfe', 'Démon', 'Zombie', 'Machine', 'Aqua',
   'Pyro', 'Rocher', 'Bête Ailée', 'Plante', 'Insecte', 'Tonnerre', 'Dragon', 'Bête',
   'Bête-Guerrier', 'Dinosaure', 'Poisson', 'Serpent de Mer', 'Reptile', 'Psychique',
@@ -49,8 +47,11 @@ function responseType(kind, constants) {
 const integer = (value, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(value)
   && value >= min && value <= max;
 const unique = values => new Set(values).size === values.length;
+// Array#every skips holes. The response encoder iterates every slot, so a
+// missing index would otherwise reach the native core as an unintended zero.
+const dense = values => Array.isArray(values) && !values.includes(undefined);
 function validIndices(values, size) {
-  return Array.isArray(values) && unique(values) && values.every(value => integer(value, 0, size - 1));
+  return dense(values) && unique(values) && values.every(value => integer(value, 0, size - 1));
 }
 function readMetadata(metadata, code) {
   if (!metadata) return null;
@@ -78,37 +79,40 @@ function mayLabelReference(ref, prompt, options) {
   // An explicit facedown position or any opposing hand/deck stays private.
   // Check zones and face position before reading code/description. In addition
   // to hiding labels, this prevents private getters and resolvers being called.
-  const publicPositionOmitted = ref.controller !== prompt.player && ref.position == null
-    && (ref.location & (1 | 2)) === 0 && (ref.location & (64 | 32 | 4 | 8)) !== 0
-    && integer(ref.code, 1)
-    && options.isPublicCard?.(ref) === true;
-  const hiddenOther = ref.controller !== prompt.player && ((ref.location & (1 | 2)) !== 0
-    || ((ref.location & (64 | 32 | 4 | 8)) !== 0 && ((ref.position ?? 8) & 10) !== 0 && !publicPositionOmitted));
-  return !hiddenOther;
+  if (ref.controller === prompt.player) return true;
+  if (ref.location & (1 | 2)) return false;
+  if (!(ref.location & (64 | 32 | 4 | 8))) return true;
+  if (ref.position != null) return (ref.position & 5) !== 0 && (ref.position & 10) === 0;
+  // Tribute / counter messages can omit position on the field. Never consult
+  // a mirrored pile to infer a missing face or a private card's illustration.
+  return (ref.location === 4 || ref.location === 8) && typeof options.isPublicCard === 'function'
+    && integer(ref.code, 1) && options.isPublicCard(ref) === true;
 }
-function cardCandidate(ref, index, prompt, options) {
-  const known = mayLabelReference(ref, prompt, options) && integer(ref.code, 1);
+function cardCandidate(ref, index, prompt, options, known = mayLabelReference(ref, prompt, options) && integer(ref.code, 1)) {
   // In particular, never resolve code=0 against a mirror containing its real code.
   const card = known ? options.resolveCard?.(ref) ?? readMetadata(options.metadata, ref.code) : null;
   const name = known ? card?.name ?? `Carte ${ref.code}` : 'Carte face verso';
-  const effectText = known && ref.description != null ? descriptionLabel(ref.description, options, ref.code) : '';
+  const effectText = known && ref.description != null ? descriptionLabel(ref.description, options, ref.code, '') : '';
   return { uid: String(index), name, label: nativeCandidateLabel(name, effectText, ref, prompt.player),
+    ...(known && [1, 16, 32, 64].includes(ref.location) ? { artId: String(ref.code) } : {}),
     source: nativeCandidateSource(ref), boardRef: nativeBoardReference(ref, {
       choosingPlayer: prompt.player, side: options.side, sideForPlayer: options.sideForPlayer
     }) };
 }
-function descriptionLabel(description, options, code) {
+function candidateChoice(candidate, value, label = candidate.label) {
+  return { value, label, boardRef: candidate.boardRef, ...(candidate.artId ? { artId: candidate.artId } : {}) };
+}
+function descriptionLabel(description, options, code, fallback = 'Choix de l’effet') {
   const text = options.resolveDescription?.(description, code);
   if (typeof text === 'string' && text) return text;
   try {
     const value = BigInt(description);
-    if (CARD_KIND_DESCRIPTIONS.has(value)) return CARD_KIND_DESCRIPTIONS.get(value);
     const reference = nativeEffectStringReference(value);
     const card = reference && readMetadata(options.metadata, reference.code);
     const label = card?.strings?.[reference.index] ?? card?.effects?.[reference.index];
     if (typeof label === 'string' && label) return label;
   } catch { /* Invalid descriptions cannot supply a private label. */ }
-  return 'Choix de l’effet';
+  return fallback;
 }
 function selectionToIndices(choice, size) {
   if (!Array.isArray(choice)) return null;
@@ -121,6 +125,16 @@ function maskValues(mask, count, bigint = false) {
     return Array.from({ length: count }, (_, index) => 1n << BigInt(index))
       .filter(value => (bits & value) !== 0n).map(value => bigint ? value : Number(value));
   } catch { return []; }
+}
+
+// ocgapi_constants.h allows the 32 low bits plus RACE_YOKAI (bit 62).
+// The legacy wrapper enum does not list the latter. Keep all choices gated
+// by the actual mask, including the much narrower TCG RACE_ALL.
+const YOKAI = 1n << 62n;
+function raceValues(mask) {
+  const values = maskValues(mask, 32, true);
+  if (typeof mask === 'bigint' && (mask & YOKAI)) values.push(YOKAI);
+  return values;
 }
 
 /** Zero bits are selectable; mask halves are relative to the prompt's player. */
@@ -244,14 +258,29 @@ export function nativeCardMatchesAnnounceOpcode(card, opcodes, constants = {}) {
         && (tokens || ((Number(card.type) & 0x4001) !== 0x4001))));
   } catch { return false; }
 }
-function declarationCards(prompt, options) {
-  const cards = metadataCards(options.metadata ?? options.cards);
-  return cards.filter(card => isDeclarableCard(Number(card.code ?? card.id), prompt, options));
+function declarationChoices(prompt, options) {
+  // Four catalogue entries point at prerelease rows in the pinned CDB. The
+  // public search should find their printed passcodes only once. Scripts like
+  // Crossout compare the announced integer to the code actually in the duel.
+  const names = new Map();
+  for (const card of metadataCards(options.metadata ?? options.cards)) {
+    const binding = card.canonicalBinding;
+    const code = Number(binding?.sourceCode ?? card.code ?? card.id);
+    if (binding || !names.has(code)) names.set(code, binding
+      ? `${binding.name} · ${binding.canonicalCode}` : card.name ?? `Carte ${code}`);
+  }
+  const choices = [];
+  for (const [value, label] of names) {
+    if (isDeclarableCard(value, prompt, options)) choices.push({ value, label });
+  }
+  return choices;
 }
 function isDeclarableCard(code, prompt, options) {
   if (typeof options.isCardDeclarable === 'function') return options.isCardDeclarable(code, prompt.opcodes) === true;
   const data = options.cardReader?.(code) ?? readMetadata(options.cards ?? options.metadata, code);
-  return nativeCardMatchesAnnounceOpcode(data, prompt.opcodes, options.constants);
+  const row = data?.nativeData ?? data?.data ?? data;
+  return Number(data?.canonicalBinding?.sourceCode ?? row?.code ?? row?.id) === code
+    && nativeCardMatchesAnnounceOpcode(data, prompt.opcodes, options.constants);
 }
 
 /** Validate both UI decisions and custom AI responses before the core sees them. */
@@ -274,18 +303,20 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
     case 'SELECT_POSITION': return POSITION_LABELS.has(response.position) && (prompt.positions & response.position) !== 0;
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': {
       const allowed = new Set(nativeSelectablePlaces(prompt).map(placeKey));
-      return Array.isArray(response.places) && response.places.length === prompt.count
-        && unique(response.places.map(placeKey)) && response.places.every(place => allowed.has(placeKey(place)));
+      return dense(response.places) && response.places.length === prompt.count
+        && response.places.every(place => integer(place?.player, 0, 1)
+          && [4, 8].includes(place.location) && integer(place.sequence, 0, 7) && allowed.has(placeKey(place)))
+        && unique(response.places.map(placeKey));
     }
-    case 'SELECT_COUNTER': return Array.isArray(response.counters) && response.counters.length === prompt.cards.length
+    case 'SELECT_COUNTER': return dense(response.counters) && response.counters.length === prompt.cards.length
       && response.counters.every((value, index) => integer(value, 0, Math.min(0xffff, prompt.cards[index].count)))
       && response.counters.reduce((a, b) => a + b, 0) === prompt.count;
     case 'SORT_CHAIN': case 'SORT_CARD': return response.order === null
       || (validIndices(response.order, prompt.cards.length) && response.order.length === prompt.cards.length);
     case 'ANNOUNCE_RACE': case 'ANNOUNCE_ATTRIB': {
       const values = response[kind === 'ANNOUNCE_RACE' ? 'races' : 'attributes'];
-      const allowed = maskValues(prompt.available, kind === 'ANNOUNCE_RACE' ? 32 : 7, kind === 'ANNOUNCE_RACE');
-      return Array.isArray(values) && unique(values) && values.length === prompt.count
+      const allowed = kind === 'ANNOUNCE_RACE' ? raceValues(prompt.available) : maskValues(prompt.available, 7);
+      return dense(values) && unique(values) && values.length === prompt.count
         && values.every(value => allowed.includes(value));
     }
     case 'ANNOUNCE_CARD': return integer(response.card, 1, 0x7fffffff)
@@ -303,24 +334,34 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
   const kind = kindOf(prompt, options.constants);
   if (!kind) return null;
   const type = responseType(kind, options.constants);
+  const hint = nativeSelectionHint(options.selectionHint, kind);
   const request = { type: 'native-duel-decision', nativeKind: kind, side: options.side,
-    title: 'CHOISIR POUR LE DUEL', description: 'Sélectionnez une option autorisée.', required: true };
+    title: 'CHOISIR POUR LE DUEL', description: hint ?? 'Sélectionnez une option autorisée.', required: true };
   let convert;
   const choices = (items, mapper, title) => {
     request.choices = items.map(mapper);
     if (title) request.title = title;
   };
   switch (kind) {
-    case 'SELECT_EFFECTYN': case 'SELECT_YESNO':
+    case 'SELECT_EFFECTYN': case 'SELECT_YESNO': {
       choices([true, false], value => ({ value, label: value ? 'OUI' : 'NON' }), 'ACTIVER OU CONFIRMER ?');
-      request.description = kind === 'SELECT_EFFECTYN' && !mayLabelReference(prompt, prompt, options)
-        ? 'Confirmer cet effet.' : descriptionLabel(prompt.description, options, prompt.code);
-      if (kind === 'SELECT_EFFECTYN') request.card = cardCandidate(prompt, 0, prompt, options);
+      const visible = kind === 'SELECT_YESNO' || (mayLabelReference(prompt, prompt, options) && integer(prompt.code, 1));
+      if (kind === 'SELECT_EFFECTYN') request.card = cardCandidate(prompt, 0, prompt, options, visible);
+      if (!visible) {
+        request.description = 'Confirmer cet effet.';
+      } else {
+        const question = nativeSystemQuestion(prompt.description);
+        request.description = question && request.card
+          ? `${request.card.name} — ${question}`
+          : question ?? descriptionLabel(prompt.description, options, prompt.code, 'Confirmer cet effet ?');
+      }
       convert = yes => typeof yes === 'boolean' ? { type, yes } : null;
       break;
+    }
     case 'SELECT_OPTION': case 'ANNOUNCE_NUMBER':
       choices(prompt.options ?? [], (value, index) => ({ value: index, label: kind === 'ANNOUNCE_NUMBER'
-        ? String(value) : descriptionLabel(value, options) }), kind === 'ANNOUNCE_NUMBER' ? 'ANNONCER UN NOMBRE' : 'CHOISIR UN EFFET');
+        ? String(value) : nativeSystemOption(value) ?? descriptionLabel(value, options, undefined, `Option ${index + 1}`) }),
+        kind === 'ANNOUNCE_NUMBER' ? 'ANNONCER UN NOMBRE' : 'CHOISIR UN EFFET');
       convert = index => ({ type, [kind === 'ANNOUNCE_NUMBER' ? 'value' : 'index']: index });
       break;
     case 'SELECT_CHAIN': {
@@ -329,7 +370,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       request.description = info.description;
       choices(prompt.selects ?? [], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
-        return { value: index, label: candidate.label, boardRef: candidate.boardRef };
+        return candidateChoice(candidate, index);
       }, info.title);
       if (!prompt.forced) request.choices.push({ value: null, label: 'PASSER LA PRIORITÉ' });
       convert = index => ({ type, index });
@@ -362,7 +403,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       request.candidates = refs.map(weightedCandidate);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
-        request.description = `${must.length} carte(s) obligatoire(s) déjà incluse(s). Sélectionnez les cartes supplémentaires.`;
+        request.description = `${hint ? hint + ' ' : ''}${must.length} carte(s) obligatoire(s) déjà incluse(s). Sélectionnez les cartes supplémentaires.`;
       }
       if (kind === 'SELECT_SUM' || kind === 'SELECT_TRIBUTE') {
         const target = kind === 'SELECT_SUM' ? prompt.amount : prompt.min;
@@ -377,7 +418,13 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
           const weights = selected.map(ref => kind === 'SELECT_SUM' ? sumAmounts(ref) : [ref.release_param]);
           const low = weights.reduce((total, values) => total + Math.min(...values), 0);
           const high = weights.reduce((total, values) => total + Math.max(...values), 0);
-          return `${low === high ? `Valeur totale : ${low}` : `Valeur minimale : ${low} · maximale : ${high}`} · Objectif : ${requirement} ${target}.`;
+          const summary = `${low === high ? `Valeur totale : ${low}` : `Valeur minimale : ${low} · maximale : ${high}`} · Objectif : ${requirement} ${target}.`;
+          if (kind !== 'SELECT_SUM' || !selected.length || high < target) return summary;
+          if (prompt.select_max && !validSumSelection(prompt, indices)) return `${summary} Retirez une carte en trop.`;
+          if (!prompt.select_max && !exactSumPossible(selected, target)) {
+            return `${summary} Cette combinaison ne donne pas le total exact.`;
+          }
+          return summary;
         };
       }
       convert = choice => {
@@ -391,23 +438,33 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       };
       break;
     }
-    case 'SELECT_UNSELECT_CARD':
-      request.required = !prompt.can_finish && !prompt.can_cancel;
+    case 'SELECT_UNSELECT_CARD': {
+      // Null is an explicit confirmation when finishable. A generic Escape /
+      // Cancel action must never commit the currently selected materials.
+      request.required = Boolean(prompt.can_finish || !prompt.can_cancel);
+      if (!hint) request.description = 'Ajoutez ou retirez une carte pour ajuster votre sélection.';
+      const materials = !hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint));
       choices([...(prompt.select_cards ?? []), ...(prompt.unselect_cards ?? [])], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
-        return { value: index, boardRef: candidate.boardRef,
-          label: `${index < prompt.select_cards.length ? 'AJOUTER' : 'RETIRER'} — ${candidate.label}` };
-      }, 'CHOISIR LES MATÉRIELS');
-      if (prompt.can_finish || prompt.can_cancel) request.choices.push({ value: null, label: prompt.can_finish ? 'CONFIRMER LES MATÉRIELS' : 'ANNULER' });
+        return candidateChoice(candidate, index, `${index < prompt.select_cards.length ? 'AJOUTER' : 'RETIRER'} — ${candidate.label}`);
+      }, materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
+      if (prompt.can_finish || prompt.can_cancel) {
+        const confirm = materials ? 'CONFIRMER LES MATÉRIELS' : 'CONFIRMER LA SÉLECTION';
+        request.choices.push({ value: null, label: prompt.can_finish ? confirm : 'ANNULER' });
+      }
       convert = index => ({ type, index });
       break;
+    }
     case 'SELECT_POSITION':
       choices([...POSITION_LABELS].filter(([value]) => (prompt.positions & value) !== 0), ([value, label]) => ({ value, label }), 'CHOISIR LA POSITION');
       convert = position => ({ type, position });
       break;
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': {
       const places = nativeSelectablePlaces(prompt);
-      request.title = kind === 'SELECT_DISFIELD' ? 'CHOISIR LES ZONES À CONDAMNER' : 'CHOISIR LA ZONE';
+      request.title = kind === 'SELECT_DISFIELD' && Number(options.selectionHint) === 570
+        ? 'CHOISIR LES ZONES À CONDAMNER' : 'CHOISIR LA ZONE';
+      if (!hint) request.description = prompt.count === 1 ? 'Choisissez une zone disponible.'
+        : `Choisissez ${prompt.count} zones disponibles.`;
       request.multiple = true;
       request.minimum = prompt.count;
       request.maximum = prompt.count;
@@ -423,11 +480,11 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
     }
     case 'ANNOUNCE_RACE': case 'ANNOUNCE_ATTRIB': {
       const race = kind === 'ANNOUNCE_RACE';
-      const values = maskValues(prompt.available, race ? 32 : 7, race);
+      const values = race ? raceValues(prompt.available) : maskValues(prompt.available, 7);
       request.multiple = true; request.minimum = prompt.count; request.maximum = prompt.count;
       request.title = race ? 'ANNONCER UN TYPE' : 'ANNONCER UN ATTRIBUT';
       request.candidates = values.map((value, index) => {
-        const name = (race ? RACE_LABELS : ATTRIBUTE_LABELS)[Math.log2(Number(value))];
+        const name = value === YOKAI ? 'Yōkai' : (race ? RACE_LABELS : ATTRIBUTE_LABELS)[Math.log2(Number(value))];
         return { uid: String(index), name, label: name };
       });
       convert = choice => {
@@ -437,9 +494,10 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       break;
     }
     case 'ANNOUNCE_CARD':
-      choices(declarationCards(prompt, options), card => ({ value: Number(card.code ?? card.id), label: card.name ?? `Carte ${card.code ?? card.id}` }), 'ANNONCER UNE CARTE');
+      request.choices = declarationChoices(prompt, options);
+      request.title = 'ANNONCER UNE CARTE';
       request.searchable = true;
-      convert = card => ({ type, card });
+      convert = card => request.choices.some(choice => choice.value === card) ? { type, card } : null;
       break;
     case 'ROCK_PAPER_SCISSORS':
       choices([1, 2, 3], (value, index) => ({ value, label: ['CISEAUX', 'PIERRE', 'FEUILLE'][index] }), 'PIERRE, FEUILLE, CISEAUX');
@@ -461,6 +519,39 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
     } };
 }
 
+// In "at least" mode the core rejects a redundant material, including a
+// mandatory one. A greedy choice of 12 for a target of 8 with 1 required
+// fails this check even if another available card weighs exactly 7.
+function findMinimalOverage(prompt) {
+  const must = (prompt.selects_must ?? []).map(sumAmounts);
+  const minimum = Math.min(...must.map(values => Math.min(...values)));
+  const low = must.reduce((total, values) => total + Math.min(...values), 0);
+  const high = must.reduce((total, values) => total + Math.max(...values), 0);
+  if (high >= prompt.amount) return validSumSelection(prompt, []) ? [] : null;
+
+  // Process optional cards by decreasing lower weight. At every extension
+  // the smallest weight is min(required minimum, new weight), independent
+  // of the preceding path. At equal lower totals only the greatest upper
+  // total can improve a future choice. Keep at most target distinct states.
+  const ordered = prompt.selects.map((card, index) => {
+    const values = sumAmounts(card);
+    return { index, low: Math.min(...values), high: Math.max(...values) };
+  }).sort((a, b) => b.low - a.low);
+  const states = new Map([[low, { high, path: [] }]]);
+  for (const material of ordered) {
+    for (const [total, state] of [...states]) {
+      const lower = total + material.low;
+      if (lower - Math.min(minimum, material.low) >= prompt.amount) continue;
+      const upper = state.high + material.high;
+      if (states.get(lower)?.high >= upper) continue;
+      const path = [...state.path, material.index];
+      if (upper >= prompt.amount) return path.sort((a, b) => a - b);
+      states.set(lower, { high: upper, path });
+    }
+  }
+  return null;
+}
+
 function findLegalSubset(prompt, kind) {
   const optional = prompt.selects ?? [];
   if (kind === 'SELECT_SUM' && prompt.select_max) {
@@ -469,14 +560,13 @@ function findLegalSubset(prompt, kind) {
       let upper = [...(prompt.selects_must ?? []), ...optional]
         .reduce((sum, card) => sum + Math.max(...sumAmounts(card)), 0);
       if (upper < prompt.amount) return null;
-      // Remove optional cards while preserving the upper bound. The resulting
-      // group is minimal; its lower bound cannot exceed the required bound.
+      // Fast path. Remove optional cards while preserving the upper bound.
       for (let index = indices.length - 1; index >= 0; index -= 1) {
         const weight = Math.max(...sumAmounts(optional[indices[index]]));
         if (upper - weight >= prompt.amount) { upper -= weight; indices.splice(index, 1); }
       }
     }
-    return validSumSelection(prompt, indices) ? indices : null;
+    return validSumSelection(prompt, indices) ? indices : findMinimalOverage(prompt);
   }
   const maximum = Math.min(prompt.max, optional.length);
   const minimum = kind === 'SELECT_SUM' ? prompt.min : 0;
@@ -537,9 +627,9 @@ export function chooseNativeAIResponse(prompt, options = {}) {
       response = { type, counters }; break;
     }
     case 'SORT_CARD': case 'SORT_CHAIN': response = { type, order: prompt.cards.map((_, index) => index) }; break;
-    case 'ANNOUNCE_RACE': response = { type, races: maskValues(prompt.available, 32, true).slice(0, prompt.count) }; break;
+    case 'ANNOUNCE_RACE': response = { type, races: raceValues(prompt.available).slice(0, prompt.count) }; break;
     case 'ANNOUNCE_ATTRIB': response = { type, attributes: maskValues(prompt.available, 7).slice(0, prompt.count) }; break;
-    case 'ANNOUNCE_CARD': response = { type, card: Number(declarationCards(prompt, options)[0]?.code ?? declarationCards(prompt, options)[0]?.id) }; break;
+    case 'ANNOUNCE_CARD': response = { type, card: translated.request.choices[0]?.value }; break;
     case 'ROCK_PAPER_SCISSORS': response = { type, value: 2 }; break;
     default: return null;
   }
@@ -550,6 +640,9 @@ export function chooseNativeAIResponse(prompt, options = {}) {
 export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata, resolveCard,
   onDecision, legalAI, generation, isCurrent, ...otherOptions } = {}) {
   const options = { ...otherOptions, side, metadata, resolveCard, constants: runtime?.constants ?? otherOptions.constants };
+  if (prompt && runtime?.pendingPrompt === prompt && runtime?.selectionHint?.player === prompt.player) {
+    options.selectionHint = runtime.selectionHint.id;
+  }
   options.cardReader ??= runtime?.options?.cardReader;
   options.isCardDeclarable ??= typeof runtime?.isCardDeclarable === 'function'
     ? runtime.isCardDeclarable.bind(runtime) : undefined;
@@ -609,8 +702,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
         description: kind === 'SORT_CHAIN'
           ? `Choisissez l’effet pour le Maillon ${chosen.length + 1}. Le dernier Maillon sera résolu en premier.`
           : `Choisissez la carte en position ${chosen.length + 1}.`, required: true,
-        choices: available.map(index => ({ value: index, label: translated.request.candidates[index].label,
-          boardRef: translated.request.candidates[index].boardRef })) });
+        choices: available.map(index => candidateChoice(translated.request.candidates[index], index)) });
       if (!available.includes(answer)) return null;
       chosen.push(answer); available.splice(available.indexOf(answer), 1);
     }

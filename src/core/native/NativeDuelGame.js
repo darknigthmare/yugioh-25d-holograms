@@ -118,7 +118,7 @@ export class NativeDuelGame {
     this._fieldActivations = new Map();
     this._fieldActivationSequence = 0;
     this._statusFlags = new Map();
-    this._chainRecords = new Map();
+    this._resolvingLink = null;
     this._intent = null;
     this._summonProcedure = null;
     this._prompt = null;
@@ -281,6 +281,10 @@ export class NativeDuelGame {
         lifePoints: this.playerController === 0 ? [this.playerLP, this.opponentLP] : [this.opponentLP, this.playerLP],
         getCardMetadata: code => this._getMetadata(code),
         getCardAt: reference => this._resolveCard(reference),
+        isActiveField: reference => {
+          const card = this._resolveCard(reference);
+          return card?.active === true && card.nativeCode === Number(reference.code);
+        },
         getPublicSummonType: reference => this._annotations.get(slotKey(reference))?.summonType,
         queryCard: reference => runtime.queryCard({ ...reference,
           location: reference.overlay_sequence == null ? reference.location : reference.location | L.OVERLAY,
@@ -299,12 +303,20 @@ export class NativeDuelGame {
 
   async startDuel(...args) { return await this.initDecks(...args) && await this.start(); }
   async start() {
-    if (!this.runtime || this.runtime.started || !this.isDuelGenerationCurrent(this._duelGeneration)) return false;
+    const generation = this._duelGeneration;
+    const runtime = this.runtime;
+    if (!runtime || runtime.started || !this.isDuelGenerationCurrent(generation)) return false;
     try {
-      await this.runtime.start();
+      await runtime.start();
+      if (!this.isDuelGenerationCurrent(generation) || runtime !== this.runtime || runtime.closed) return false;
+      this.callbacks.onDuelStarted?.();
+      if (!this.isDuelGenerationCurrent(generation)) return false;
       this.log('Le duel commence !', 'duel-start');
       return await this._pump();
-    } catch (error) { this._fail(error); return false; }
+    } catch (error) {
+      if (this.isDuelGenerationCurrent(generation)) this._fail(error);
+      return false;
+    }
   }
 
   _invalidDeck(issues) {
@@ -436,11 +448,20 @@ export class NativeDuelGame {
     card.wasProperlySpecialSummoned = Boolean(card.nativeStatus & this._statusFlag('PROC_COMPLETE'));
     card.nativeQuery = freezeNested({ ...query, counters: card.counters, overlayCards: frozen([...(query.overlayCards || [])]) });
     Object.assign(card, this._annotations.get(key) || {});
-    const activation = this._fieldActivations.get(key);
+    const activation = fieldSpell && !faceDown && card.isFieldSpell
+      ? this._fieldActivations.get(key) : null;
+    // Some continuous effects return a card without creating a Chain. Only
+    // an observed arrival AND a subsequent native enablement are sufficient.
+    if (activation?.state === 'pending' && activation.link == null
+      && (card.nativeStatus & this._statusFlag('EFFECT_ENABLED'))) this._resolveField(activation);
     card.fieldActivationState = fieldSpell ? faceDown ? 'set' : activation?.state || null : null;
     card.fieldActivationSequence = activation?.sequence || 0;
     card.fieldActivationRuntimeInstanceId = card.fieldActivationState ? card.runtimeInstanceId : null;
     card.resolvedSuccessfully = activation?.state === 'resolved';
+    // An effect can be disabled temporarily without negating the activation.
+    // The original ordering becomes visible again when the core lifts it.
+    if (fieldSpell) card.active = card.resolvedSuccessfully && !card.effectNegated
+      && !(card.nativeStatus & this._statusFlag('FORBIDDEN'));
     card.activeModifiers = frozen([]);
     card.effectUsage = frozen({});
     return freezeNested(card);
@@ -510,7 +531,25 @@ export class NativeDuelGame {
       && !(card.nativePosition & (P.FACEDOWN_ATTACK | P.FACEDOWN_DEFENSE)));
   }
   _matchesCard(reference, card) {
-    return Boolean(card?.nativeRef && slotKey(reference) === slotKey(card.nativeRef));
+    // A new copy can occupy the very same zone while an old projection is
+    // still referenced by an open detail panel.
+    return Boolean(card?.nativeRef && slotKey(reference) === slotKey(card.nativeRef)
+      && this._resolveCard(reference)?.uid === card.uid);
+  }
+  _observeFieldArrival(destination) {
+    const { OcgLocation: L, OcgPosition: P } = this.runtime.constants;
+    if (destination.location !== L.SZONE || destination.sequence !== 5) return;
+    const key = slotKey(destination);
+    this._fieldActivations.delete(key);
+    if (!(destination.position & P.FACEUP) || (destination.position & P.FACEDOWN)) return;
+    // A normal activation moves first and declares its Chain link next.
+    // A placement by an effect belongs to the link already being resolved.
+    this._fieldActivations.set(key, { state: 'pending', sequence: 0, link: this._resolvingLink });
+  }
+  _resolveField(activation) {
+    activation.state = 'resolved';
+    activation.sequence = ++this._fieldActivationSequence;
+    activation.link = null;
   }
   _processMessages(messages) {
     const { OcgMessageType: M, OcgPhase: P, OcgLocation: L } = this.runtime.constants;
@@ -539,10 +578,10 @@ export class NativeDuelGame {
         this._annotations.delete(from);
         this._fieldActivations.delete(from);
         if (identity) this._slotIds.set(to, identity);
-        if (message.to.location === L.SZONE && message.to.sequence === 5
-          && (message.to.position & 5)) {
-          this._fieldActivations.set(to, { state: 'resolved', source: 'move',
-            sequence: ++this._fieldActivationSequence });
+        this._observeFieldArrival(message.to);
+      } else if (message.type === M.SET || message.type === M.REMOVE_CARDS) {
+        for (const location of message.type === M.SET ? [message] : message.cards ?? []) {
+          this._fieldActivations.delete(slotKey(location));
         }
       } else if (message.type === M.SHUFFLE_SET_CARD) {
         // A masked destination deliberately conceals the permutation. Forget
@@ -579,6 +618,7 @@ export class NativeDuelGame {
       } else if (message.type === M.SPSUMMONED) {
         this._summonProcedure = null;
       } else if (message.type === M.POS_CHANGE) {
+        this._observeFieldArrival(message);
         this._annotations.set(slotKey(message), { ...this._annotations.get(slotKey(message)), hasChangedPositionThisTurn: true });
       } else if (message.type === M.ATTACK) {
         // The native declaration has consumed the requested attack target.
@@ -589,26 +629,30 @@ export class NativeDuelGame {
         this._annotations.set(key, { ...annotation, hasAttacked: true,
           attacksDeclaredThisTurn: (annotation.attacksDeclaredThisTurn || 0) + (battle.replayed ? 0 : 1) });
       } else if (message.type === M.CHAINING) {
-        const record = { ...message, negated: false };
-        this._chainRecords.set(message.chain_size, record);
-        if (message.location === L.SZONE && message.sequence === 5
-          && (this._fieldActivations.get(slotKey(message))?.state !== 'resolved'
-            || this._fieldActivations.get(slotKey(message))?.source === 'move')) {
-          this._fieldActivations.set(slotKey(message), { state: 'pending', sequence: 0 });
+        if (message.location === L.SZONE && message.sequence === 5) {
+          const activation = this._fieldActivations.get(slotKey(message));
+          // Ignitions and triggered effects of an active Field do not give
+          // that Field a new activation or displace the other player's art.
+          if (activation?.state === 'pending' && activation.link == null) activation.link = message.chain_size;
         }
-      } else if ([M.CHAIN_NEGATED, M.CHAIN_DISABLED].includes(message.type)) {
-        const record = this._chainRecords.get(message.chain_size);
-        if (record) record.negated = true;
+      } else if (message.type === M.CHAIN_SOLVING) {
+        this._resolvingLink = message.chain_size;
+      } else if (message.type === M.CHAIN_NEGATED) {
+        // CHAIN_DISABLED only suppresses the effect. CHAIN_NEGATED prevents
+        // the card activation itself from ever becoming a resolved Field.
+        for (const [key, activation] of this._fieldActivations) {
+          if (activation.link === message.chain_size) this._fieldActivations.delete(key);
+        }
       } else if (message.type === M.CHAIN_SOLVED) {
-        const record = this._chainRecords.get(message.chain_size);
-        if (record?.location === L.SZONE && record.sequence === 5) {
-          const existing = this._fieldActivations.get(slotKey(record));
-          if (existing?.state === 'pending') this._fieldActivations.set(slotKey(record), record.negated
-            ? { state: null, sequence: 0 }
-            : { state: 'resolved', sequence: ++this._fieldActivationSequence });
+        for (const activation of this._fieldActivations.values()) {
+          if (activation.link === message.chain_size) this._resolveField(activation);
         }
+        this._resolvingLink = null;
       } else if (message.type === M.CHAIN_END) {
-        this._chainRecords.clear();
+        this._resolvingLink = null;
+        for (const [key, activation] of this._fieldActivations) {
+          if (activation.link != null) this._fieldActivations.delete(key);
+        }
       } else if ([M.DAMAGE, M.RECOVER, M.PAY_LPCOST, M.LPUPDATE].includes(message.type)) {
         const key = `${this.sideForPlayer(message.player)}LP`;
         this[key] = message.type === M.LPUPDATE ? message.lp
@@ -948,11 +992,15 @@ export class NativeDuelGame {
       place: this._placement('player', this.runtime.constants.OcgLocation.SZONE, Number(zoneIndex)) });
   }
   async activateFieldSpellFromHand(uid, side = 'player') {
-    return this._submitCommand('SELECT_ACTIVATE', 'activates', this._handCard(uid, side), side, {
+    const card = SIDES.includes(side) && this._handCard(uid, side);
+    if (!card?.isFieldSpell) return false;
+    return this._submitCommand('SELECT_ACTIVATE', 'activates', card, side, {
       place: this._placement(side, this.runtime.constants.OcgLocation.SZONE, 5) });
   }
   async setFieldSpellFaceDownFromHand(uid, side = 'player') {
-    return this._submitCommand('SELECT_SPELL_SET', 'spell_sets', this._handCard(uid, side), side, {
+    const card = SIDES.includes(side) && this._handCard(uid, side);
+    if (!card?.isFieldSpell) return false;
+    return this._submitCommand('SELECT_SPELL_SET', 'spell_sets', card, side, {
       place: this._placement(side, this.runtime.constants.OcgLocation.SZONE, 5) });
   }
   async activateSetFieldSpell(side = 'player') {
@@ -1060,8 +1108,9 @@ export class NativeDuelGame {
     return Object.values(actions).some(value => Array.isArray(value) ? value.length : value === true);
   }
   canStartFieldSpellAction(side) {
-    return !this.isResolvingAction && this._prompt?.type === this.runtime?.constants.OcgMessageType.SELECT_IDLECMD
-      && this.sideForPlayer(this._prompt.player) === side;
+    return Boolean(this._prompt && !this.isResolvingAction && !this.nativeError && !this._duelEnded
+      && this._prompt.type === this.runtime?.constants.OcgMessageType.SELECT_IDLECMD
+      && this.sideForPlayer(this._prompt.player) === side);
   }
   getFieldSpellForSide(side) { return this[`${side}FieldSpell`]; }
   getOpponentSide(side) { return side === 'player' ? 'opponent' : 'player'; }

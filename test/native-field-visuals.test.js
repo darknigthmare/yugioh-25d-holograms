@@ -52,17 +52,34 @@ test('a native position reveal has no Flip Summon confirmation and ordinary turn
   assert.equal(visual(hidden), null);
 });
 
-test('four field motifs use finite bounded geometry and release shared resources once', () => {
+test('all 16 field motifs use finite bounded geometry and release shared resources once', () => {
   const cases = [
     ['22702055', 'field-water', 'field-water-ripple-0'],
     ['56594520', 'field-growth', 'field-growth-leaf-0'],
     ['47355498', 'field-gloom', 'field-gloom-dim-aperture'],
-    ['56433456', 'field-radiance', 'field-radiance-shaft-0']
+    ['56433456', 'field-radiance', 'field-radiance-shaft-0'],
+    ['28120197', 'field-ridges', 'field-ridges-butte-0'],
+    ['46552140', 'field-crystal', 'field-crystal-facet-0'],
+    ['1295111', 'field-eruption', 'field-eruption-cinder-0'],
+    ['63035430', 'field-skyline', 'field-skyline-tower-0'],
+    ['72283691', 'field-arches', 'field-arches-vault-0'],
+    ['35371948', 'field-stage', 'field-stage-spotlight-0'],
+    ['37694547', 'field-turbine', 'field-turbine-vane-0'],
+    ['86643777', 'field-grid', 'field-grid-trace-0'],
+    ['94243005', 'field-orbits', 'field-orbits-track-0'],
+    ['43175858', 'field-story', 'field-story-page-0'],
+    ['48179391', 'field-seal', 'field-seal-inscription-0'],
+    ['45778932', 'field-current', 'field-current-ribbon-0']
   ];
   for (const [id, shape, motif] of cases) {
     const effect = createCombatVisualEffect(visual(fieldEvent(id)));
     assert.equal(effect.profile.shape, shape);
-    assert.ok(effect.group.getObjectByName(motif));
+    const object = effect.group.getObjectByName(motif);
+    assert.ok(object);
+    effect.update(.24); object.updateMatrix();
+    const before = object.matrix.clone();
+    effect.update(.58); object.updateMatrix();
+    assert.equal(object.matrix.equals(before), false, motif);
     assert.ok(effect.group.children.length <= 14, `${shape}: transient draw budget`);
     const resources = new Set();
     effect.group.traverse(object => {
