@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { populateFieldActivation } from './FieldActivationEffects.js';
 import { populateMassDestruction } from './MassDestructionEffects.js';
+import { populateSummonProcedure } from './SummonProcedureEffects.js';
 import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
 import { resolveCardSpecificVisualProfile, populateCardSpecificVisualEffect } from './CardSpecificVisualEffects.js';
 
@@ -98,7 +99,8 @@ export function createCombatVisualEffect(options = {}) {
     rune.rotation.z = progress * Math.PI;
   });
 
-  const specialized = populateCardSpecificVisualEffect({ options, profile, group, travel, distance,
+  const specialized = populateSummonProcedure({ options, profile, group, animated, mesh, circle, material, brightMaterial, dimMaterial })
+    || populateCardSpecificVisualEffect({ options, profile, group, travel, distance,
     material, brightMaterial, dimMaterial, animated, mesh, circle })
     || populateFieldActivation(profile, { material, brightMaterial, dimMaterial, animated, mesh, circle });
   if (specialized) {

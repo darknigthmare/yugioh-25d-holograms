@@ -1398,7 +1398,7 @@ export class RealDuelScene3D {
       destructionSlots = event.destructionSlots.map(slot => this._destructionEndpoint(slot));
       if (destructionSlots.includes(null)) return false;
     }
-    const source = destructionSlots ? this._destructionEndpoint(event.source)
+    const source = destructionSlots || event.nativeSummonConfirmed === true ? this._destructionEndpoint(event.source)
       : this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
     if (!source) return false;
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
@@ -1410,7 +1410,17 @@ export class RealDuelScene3D {
     const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
     if (event.kind === 'attack' && this._isPublicAttackId(duelistReaction?.attackId)) effect.publicAttackId = duelistReaction.attackId;
-    effect.startedAt = this._now();
+    // Multiple Pendulum placements are delivered individually from a single
+    // SPSUMMONED. Phase-lock the first swing and gesture to that one success.
+    const pendulum = event.nativeSummonConfirmed === true && event.profile === 'pendulum-summon'
+      && Number.isInteger(event.summonDetail?.group) && event.summonDetail.group > 0;
+    const sibling = pendulum && this._combatEffects.find(other => other.pendulumGroup === event.summonDetail.group
+      && other.pendulumOwner === owner);
+    if (pendulum) {
+      effect.pendulumGroup = event.summonDetail.group;
+      effect.pendulumOwner = owner;
+    }
+    effect.startedAt = sibling ? sibling.startedAt : this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     const sourceRef = event.sourceRef || event.source;
@@ -1426,7 +1436,7 @@ export class RealDuelScene3D {
     if (event.kind === 'attack' && !charging) {
       this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * 0.55, 360, effect);
     }
-    if (duelistReaction && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
+    if (duelistReaction && !sibling && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
       const expected = event.kind === 'attack' ? 'attack' : event.kind === 'summon' ? 'summon'
         : ['activate', 'shield'].includes(event.kind) ? 'casting' : null;
       if (duelistReaction.kind === expected && expected) {

@@ -552,3 +552,120 @@ test('an action requested for a specific card is offered immediately, global act
   card.click();
   assert.deepEqual(f.results, ['effect', 'effect']);
 });
+
+test('a declaration searches only offered names and clears a stale choice before sending the native code', () => {
+  const f = fixture();
+  const request = { side: 'player', nativeKind: 'ANNOUNCE_CARD', required: true, searchable: true, choices: [
+    { value: 51, name: 'Océan', label: 'Ocean', name_en: 'Ocean', passcode: '7123', aliases: ['Une mer oubliée'] },
+    { value: 71, name: 'Ciel', label: 'Sky', name_en: 'Sky', passcode: '7711' }
+  ] };
+  assert.ok(f.controller.show(request));
+  const options = () => f.host.querySelectorAll('.board-announce-option');
+  const search = f.host.querySelector('input');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const type = text => { search.value = text; f.document.dispatch('input', search); };
+  assert.equal(f.document.activeElement, search);
+  assert.equal(confirm.disabled, true);
+  type('mer OUBLIEE');
+  assert.equal(options().length, 1);
+  const old = options()[0];
+  old.click();
+  assert.equal(old.dataset.code, '7123');
+  assert.equal(confirm.disabled, false);
+  type('inconnue');
+  old.click();
+  confirm.click();
+  assert.equal(options().length, 0);
+  assert.deepEqual(f.results, []);
+  type('oceAn');
+  assert.equal(options().length, 1);
+  type('00007123');
+  options()[0].click();
+  f.controller.refresh();
+  assert.equal(options()[0].getAttribute('aria-pressed'), 'true');
+  f.document.dispatch('keydown', search, { key: 'Escape' });
+  assert.ok(f.controller.active);
+  confirm.click();
+  assert.deepEqual(f.results, [51]);
+});
+
+test('large declaration catalogues page through every allowed choice without changing their native response', () => {
+  const f = fixture();
+  const request = { side: 'player', required: true, nativeKind: 'ANNOUNCE_CARD', searchable: true,
+    choices: Array.from({ length: 51 }, (_, i) => ({ label: 'Carte ' + (51 - i), value: 8100 + i })) };
+  assert.ok(f.controller.show(request));
+  const rows = () => f.host.querySelectorAll('.board-announce-option');
+  const next = () => f.host.querySelector('.board-announce-next');
+  const first = rows()[0];
+  const codes = new Set(rows().map(row => row.dataset.code));
+  assert.equal(codes.size, 24);
+  next().click();
+  rows().forEach(row => codes.add(row.dataset.code));
+  next().click();
+  rows().forEach(row => codes.add(row.dataset.code));
+  assert.equal(codes.size, 51);
+  assert.ok(next().disabled);
+  first.click();
+  assert.ok(f.host.querySelector('.board-decision-confirm').disabled);
+  rows().at(-1).click();
+  let saved;
+  f.controller.onFallback = (_, state) => { saved = state; };
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.deepEqual(saved, { page: 2, query: '', chosen: [8100] });
+  assert.ok(f.controller.show(request, saved));
+  assert.equal(rows().length, 3);
+  assert.equal(rows().at(-1).getAttribute('aria-pressed'), 'true');
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [8100]);
+});
+
+test('announcing two distinct attributes or a number requires explicit confirmation, including index zero', () => {
+  const f = fixture();
+  const choices = ['TERRE', 'FEU', 'EAU'].map((label, i) => ({ label, uid: String(i) }));
+  assert.ok(f.controller.show({ side: 'player', nativeKind: 'ANNOUNCE_ATTRIB', multiple: true, required: true,
+    minimum: 2, maximum: 2, candidates: choices }));
+  const [earth, fire, water] = f.host.querySelectorAll('.board-announce-option');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  earth.click();
+  assert.ok(confirm.disabled);
+  fire.click();
+  assert.ok(water.disabled);
+  water.click();
+  earth.click();
+  assert.equal(water.disabled, false);
+  water.click();
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(f.results, [['1', '2']]);
+  assert.ok(f.controller.show({ side: 'player', nativeKind: 'ANNOUNCE_NUMBER', required: true,
+    choices: [{ value: 0, label: '500' }, { value: 1, label: '1000' }] }));
+  const [five, ten] = f.host.querySelectorAll('.board-announce-option');
+  ten.click();
+  five.click();
+  assert.equal(ten.getAttribute('aria-pressed'), 'false');
+  confirm.click();
+  assert.equal(f.results.length, 1);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['1', '2'], 0]);
+});
+
+test('clicking a playable pile opens it once and Escape cancels the entire shortcut', () => {
+  const f = fixture(), extra = makePile(f, 'extra');
+  const request = { type: 'native-pile-actions', side: 'player',
+    choices: [{ value: 'turn:1', label: 'Invoquer', boardRef: pileRef('extra') }] };
+  assert.ok(f.controller.show(request));
+  const option = f.host.querySelector('.board-pile-option');
+  assert.equal(f.document.activeElement, option);
+  assert.equal(extra.getAttribute('aria-expanded'), 'true');
+  f.document.dispatch('keydown', option, { key: 'Escape' });
+  assert.deepEqual(f.results, [null]);
+  assert.equal(extra.getAttribute('aria-expanded'), null);
+  assert.ok(f.controller.show(request));
+  option.click();
+  assert.equal(f.results.length, 1);
+  f.host.querySelector('.board-pile-view-all').click();
+  assert.deepEqual(f.results, [null, 'browse-current-pile']);
+  assert.ok(f.controller.show(request));
+  f.host.querySelector('.board-pile-option').click();
+  assert.deepEqual(f.results, [null, 'browse-current-pile', 'turn:1']);
+});

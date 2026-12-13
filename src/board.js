@@ -1,6 +1,7 @@
 import { playClick } from './audio.js';
 import { getCardCroppedImageUrl, getCardImageUrl } from './cards.js';
 import { escapeHtml, safeImageUrl } from './security.js';
+import { createCardPrint } from './ui/CardPrint.js';
 
 const boardAnimationTimeouts = new Map();
 let boardAnimationGeneration = 0;
@@ -119,11 +120,9 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
 
   // Some catalogue entries have rules and no local scan. Keep their front
   // legible without ever printing the face or name of a hidden card.
-  if (!faceDown && !concealIdentity && /\/(?:native-unknown|custom-card-back)\.png$/.test(frontImage)) {
-    const title = document.createElement('span');
-    title.className = 'card-print-title';
-    title.textContent = card.name;
-    cardFront.appendChild(title);
+  if (!faceDown && !concealIdentity) {
+    const print = createCardPrint(card, frontImage);
+    if (print) cardFront.appendChild(print);
   }
 
   const glow = document.createElement('div');

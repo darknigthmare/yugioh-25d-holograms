@@ -108,6 +108,7 @@ export function createNativeVisualContext(options = {}) {
     pendingSummonOrigins: new Map(),
     battleDestroyed: new Set(), lifePoints: [...(options.lifePoints ?? [8000, 8000])],
     activeAttack: null, battleLifecycle: createNativeBattleLifecycle(), confirmSourceLink: null, materialKinds: new Set(), tributeMaterialCount: 0,
+    fusionMaterialCount: 0,
     publicSummonSequence: 0, publicSetSequence: 0, nativeTurnCount: 0 };
 }
 
@@ -120,6 +121,7 @@ function ensureContext(context) {
   context.battleDestroyed ??= new Set();
   context.lifePoints ??= [8000, 8000];
   context.materialKinds ??= new Set();
+  context.fusionMaterialCount ??= 0;
   context.tributeMaterialCount ??= 0;
   context.publicSummonSequence ??= 0;
   context.publicSetSequence ??= 0;
@@ -147,6 +149,8 @@ function exactStats(query) {
     if (Number.isInteger(query[key])) result[key] = query[key];
   }
   if (query.link && Number.isInteger(query.link.rating)) result.linkRating = query.link.rating;
+  if (result.linkRating > 0 && Number.isInteger(query.link.marker) && query.link.marker > 0
+    && query.link.marker <= 0x1ef && !(query.link.marker & 0x10)) result.linkMarkers = query.link.marker;
   if (query.counters && typeof query.counters === 'object') {
     result.counters = Object.freeze(Object.fromEntries(Object.entries(query.counters)
       .filter(([type, count]) => /^\d+$/.test(type) && Number.isInteger(count) && count >= 0)));
@@ -156,6 +160,7 @@ function exactStats(query) {
 
 function clearMaterialEvidence(context) {
   context.materialKinds.clear();
+  context.fusionMaterialCount = 0;
   context.tributeMaterialCount = 0;
   context.pendingSummonOrigins.clear();
 }
@@ -185,6 +190,7 @@ function recordMaterialEvidence(query, context) {
   for (const [kind, flag] of Object.entries(MATERIAL_SUMMON_REASONS)) {
     if (reason & flag) context.materialKinds.add(kind);
   }
+  if (reason & MATERIAL_SUMMON_REASONS.fusion) context.fusionMaterialCount += 1;
   if (reason & NORMAL_SUMMON_REASON) context.tributeMaterialCount += 1;
 }
 
@@ -192,6 +198,7 @@ function specialSummonType(summon, context, completion) {
   // The ABI exposes material REASON_* flags, but not the monster's summon_type.
   // Printed Fusion/Link type alone cannot distinguish a proper Summon from a
   // revival. Require recent native material evidence as well as a matching card.
+  if (!summon.card || summon.revivalFrom) return 'special';
   const procedure = context.getPublicSummonType?.(summon.loc, completion);
   if (procedure === 'pendulum') return 'pendulum';
   if (summon.card?.isToken || context.materialKinds.size !== 1) return 'special';
@@ -382,6 +389,7 @@ export function translateNativeVisualEvents(message, context = {}) {
     case 11:
       context.battleDestroyed.clear();
       context.activeAttack = null;
+      context.pendingSummons.clear();
       clearMaterialEvidence(context);
       break;
     case MESSAGE.DRAW: {
@@ -415,7 +423,10 @@ export function translateNativeVisualEvents(message, context = {}) {
       context.pendingSummonOrigins.delete(locKey(msg));
       const nativeRevival = msg.type === MESSAGE.SPSUMMONING && Boolean(card)
         && origin?.code === Number(msg.code) && origin.from?.zoneType === 'graveyard';
-      context.pendingSummons.set(locKey(msg), { loc: { ...msg }, destination, card, summonType,
+      // Retain a location, never the raw packet. A Set summon can carry an
+      // inaccessible passcode even though it has a public destination.
+      const loc = { controller: msg.controller, location: msg.location, sequence: msg.sequence, position: msg.position };
+      context.pendingSummons.set(locKey(msg), { loc, destination, card, summonType,
         ...(nativeRevival ? { revivalFrom: origin.from } : {}) });
       break;
     }
@@ -423,6 +434,8 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.SPSUMMONED:
     case MESSAGE.FLIPSUMMONED: {
       const kind = msg.type === MESSAGE.SPSUMMONED ? 'special' : msg.type === MESSAGE.FLIPSUMMONED ? 'flip' : 'normal';
+      const pendulumGroups = new Map();
+      const singleSummon = context.pendingSummons.size === 1;
       for (const [key, summon] of context.pendingSummons) {
         if (summon.summonType !== kind) continue;
         const tributeCount = kind === 'normal' ? context.tributeMaterialCount : 0;
@@ -433,10 +446,18 @@ export function translateNativeVisualEvents(message, context = {}) {
           // the native card pointer, hidden instance state or deck identity.
           runtimeInstanceId: `native-public-summon-${++context.publicSummonSequence}`,
           turnSummoned: context.nativeTurnCount, summonType }) : null;
+        // One SPSUMMONED can finish several Pendulum Summons simultaneously.
+        // Group by visible successes only. No material or hand identities.
+        if (summonType === 'pendulum' && !pendulumGroups.has(summon.destination.owner)) {
+          pendulumGroups.set(summon.destination.owner, context.publicSummonSequence);
+        }
         add({ type: kind === 'flip' ? 'flip-summon' : 'summon', ...refFields(summon.destination),
           card, faceDown: !card, hidden: !card,
           position: pose(summon.loc.position), summonType, tributeCount,
           nativeSummonConfirmed: true,
+          ...(summonType === 'fusion' && singleSummon && context.fusionMaterialCount
+            ? { fusionMaterialCount: context.fusionMaterialCount } : {}),
+          ...(summonType === 'pendulum' ? { pendulumGroup: pendulumGroups.get(summon.destination.owner) } : {}),
           ...(kind === 'special' && summon.revivalFrom && card
             ? { nativeRevivalConfirmed: true, revivalFrom: summon.revivalFrom } : {}) });
         log(`${summon.destination.owner === 'player' ? 'Vous invoquez' : "L’adversaire invoque"}${safeName(summon.card)}.`, summon.destination.owner);

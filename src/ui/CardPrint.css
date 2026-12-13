@@ -1,0 +1,192 @@
+/* Local type designs for visible cards without a scan. The face is sized by
+   its host, so neither the hand nor the projected board changes geometry. */
+.card-print {
+  --foil: #cbd8ef;
+  --ink: #263856;
+  --facet: polygon(50% 0, 97% 25%, 97% 75%, 50% 100%, 3% 75%, 3% 25%);
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: inherit;
+  border: 1px solid var(--foil);
+  background: linear-gradient(160deg, #ffffff42, transparent 20% 80%, #0006), var(--ink);
+  box-shadow: inset 0 0 0 1px #020915aa, inset 0 -8px 12px #0004;
+  color: #fff;
+  font-family: var(--font-ui);
+  font-weight: 760;
+  line-height: 1.08;
+  text-align: center;
+  text-transform: none;
+  pointer-events: none;
+}
+.card-print[data-family="spell"] {
+  --foil: #75ffdc;
+  --ink: #035655;
+  --facet: polygon(50% 0, 81% 34%, 71% 75%, 50% 100%, 29% 75%, 19% 34%);
+}
+.card-print[data-family="trap"] {
+  --foil: #ff9fc8;
+  --ink: #811846;
+  --facet: polygon(0 10%, 37% 27%, 50% 0, 63% 27%, 100% 10%, 50% 100%);
+}
+.card-print[data-family="fusion"] {
+  --foil: #e8baff;
+  --ink: #622796;
+  --facet: polygon(32% 0, 65% 28%, 94% 21%, 78% 57%, 86% 91%, 49% 74%, 13% 91%, 24% 55%, 4% 22%, 36% 28%);
+}
+.card-print[data-family="synchro"] {
+  --foil: #f7ffff;
+  --ink: #436380;
+  --facet: polygon(50% 0, 58% 35%, 95% 23%, 68% 50%, 95% 77%, 58% 65%, 50% 100%, 42% 65%, 5% 77%, 32% 50%, 5% 23%, 42% 35%);
+}
+.card-print[data-family="xyz"] {
+  --foil: #ffdc7c;
+  --ink: #242041;
+  --facet: polygon(50% 0, 62% 34%, 100% 50%, 62% 65%, 50% 100%, 38% 65%, 0 50%, 38% 34%);
+}
+.card-print[data-family="link"] {
+  --foil: #83e8ff;
+  --ink: #1146a6;
+  --facet: polygon(50% 0, 100% 50%, 50% 100%, 0 50%, 50% 0, 50% 28%, 27% 50%, 50% 72%, 73% 50%, 50% 28%);
+}
+.card-print[data-family="ritual"] { --foil: #a2c7ff; --ink: #2f368e; }
+.card-print[data-family="pendulum"] { --foil: #b7ffbc; --ink: #12654f; }
+.card-print[data-family="normal"] { --foil: #ffdd90; --ink: #84521f; }
+.card-print[data-family="effect"] { --foil: #ffc088; --ink: #893a1d; }
+.card-print[data-family="token"] { --foil: #d9e9ec; --ink: #4d5d67; }
+
+.card-print-family,
+.card-print-details {
+  margin: 3cqw;
+  padding: 3cqw 2cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  border-radius: 2cqw;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.card-print-family {
+  color: #091327;
+  background: linear-gradient(105deg, #fff7, transparent 45%, #ffffff70 74%, transparent), var(--foil);
+  font-size: 11cqw;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.card-print[data-family="monster"] .card-print-family,
+.card-print[data-family="synchro"] .card-print-family,
+.card-print[data-family="pendulum"] .card-print-family { font-size: 9.2cqw; }
+.card-print-rating {
+  padding-inline-start: 4cqw;
+  border-left: 1px solid #08122d66;
+  font-size: .94em;
+  text-transform: none;
+}
+.card-print-gem {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 3cqw;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 22%, #fff 0 .8cqw, transparent 1.3cqw),
+    radial-gradient(circle at 78% 75%, #fff 0 .7cqw, transparent 1.3cqw),
+    radial-gradient(ellipse, var(--foil) -40%, transparent 63%),
+    repeating-conic-gradient(from 4deg, #ffffff18, transparent 1deg 9deg),
+    linear-gradient(152deg, #01041be6, #09152738 52%, #030614ed);
+  border-block: 1px solid #fff4;
+  border-radius: 3cqw;
+}
+.card-print-gem::before,
+.card-print-gem::after {
+  content: "";
+  position: absolute;
+  place-self: center;
+  height: min(88%, 68cqw);
+  aspect-ratio: 1;
+}
+.card-print-gem::before {
+  border: 1px solid var(--foil);
+  border-radius: 50%;
+  outline: 1px dashed #ffffff9c;
+  outline-offset: 2.5cqw;
+  box-shadow: inset 0 0 4cqw var(--ink), 0 0 5cqw #fff4;
+  transform: rotate(-22deg) scale(1.54, .57);
+}
+.card-print-gem::after {
+  clip-path: var(--facet);
+  background:
+    repeating-conic-gradient(from 12deg, #fff9, transparent 35deg, #10193888 36deg 49deg, transparent 50deg 60deg),
+    linear-gradient(140deg, #fff 10%, var(--foil) 45%, var(--ink) 72%, #fff 95%);
+}
+.card-print .card-print-title {
+  display: block;
+  flex: none;
+  padding: 3cqw 4cqw 1cqw;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 14cqw;
+  letter-spacing: -.018em;
+  text-shadow: 0 1px 2px #000b;
+}
+.card-print .card-print-title[data-fit="long"] { font-size: 12cqw; }
+.card-print .card-print-title[data-fit="compact"] { font-size: 10cqw; }
+.card-print .card-print-title[data-fit="extended"] { font-size: 8cqw; }
+.card-print-details {
+  background: #060919dc;
+  color: var(--foil);
+  font-size: 11cqw;
+  padding-inline: 0;
+  gap: 2cqw;
+}
+.card-print-details:empty { visibility: hidden; }
+.card-print-details:has(.card-print-defense) { font-size: 9cqw; }
+.card-print-attack { color: #a6f9ff; }
+.card-print-defense { color: #ffafe0; }
+.card-print + .card-glow-effect { opacity: .25; }
+
+/* The action shortcut shares the top edge of a card. Reserve that space
+   inside the printed face without shifting the shortcut or the whole hand. */
+body:not(.board-decision-active) .hand-card-wrapper:has(.hand-card-actions) .card-print {
+  padding-top: 17px;
+}
+.hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print {
+  /* The right edge disappears under the next card in the fan. */
+  padding-right: 13px;
+}
+@media (max-width: 600px) {
+  .hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print { padding-right: 6px; }
+}
+.real-duel-css3d-root .hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print { padding-right: 6px; }
+.hand-card-wrapper:focus-within:has(.card-print) { z-index: 50; }
+
+/* A pile button already shows the complete action and name alongside its
+   miniature. Use that small area for the family and symbol. */
+.board-pile-print .card-print-title,
+.board-pile-print .card-print-details { display: none; }
+.board-pile-print .card-print-gem { margin-bottom: 3cqw; }
+
+/* Count, status and ownership are live overlays. Leave room for them
+   without covering either the name or the printed combat values. */
+.builder-card-item:has(.builder-card-count) .card-print { padding-bottom: 17px; }
+.builder-card-item:has(.card-print) .builder-card-count { z-index: 1; }
+.extra-deck-list .extra-card-unavailable .card-print { padding-bottom: 18px; }
+.extra-deck-list .extra-card-unavailable:has(.card-print) {
+  opacity: .88;
+  filter: saturate(.7);
+}
+.extra-deck-list .extra-card-unavailable.face-up-extra-card .card-print { padding-bottom: 27px; }
+.extra-deck-list .extra-card-unavailable.face-up-extra-card:has(.card-print) .extra-card-reason { bottom: 11px; }
+.inspector-image-wrapper:has(.card-print) {
+  flex-shrink: 0;
+  border-style: solid;
+}

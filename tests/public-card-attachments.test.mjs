@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { createCardPrint } from '../src/ui/CardPrint.js';
 import * as attachments from '../src/ui/PublicCardAttachments.js';
 import { escapeHtml, safeImageUrl } from '../src/security.js';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS } from '../src/core/native/NativeDuelGame.js';
@@ -25,7 +26,7 @@ function inspector(game, getCardById = hidden) {
   const display = { innerHTML: '' };
   const document = { querySelector: () => null, getElementById: id => id === 'inspector-display' ? display : null };
   const section = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
-  const context = { ...attachments, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
+  const context = { ...attachments, createCardPrint, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
     game, getCardById, document };
   vm.runInNewContext([
     section('let inspectorRequest =', "document.addEventListener('mouseover'"),

@@ -268,3 +268,47 @@ test('CSS 3D forwarding preserves native zone events and refuses coordinate-free
     assert.equal(f.game.opponentLP, 8000);
   } finally { f.game.dispose(); }
 });
+
+test('a Battle Phase monster menu keeps the effect command and target selection independent', async () => {
+  const f = await fixture({ defender: {} });
+  try {
+    const attacker = f.getZone('player', 'monster', 0);
+    const available = f.game.getAvailableActions.bind(f.game);
+    const uid = f.game.playerMonsters[0].uid;
+    const effect = { kind: 'SELECT_ACTIVATE', id: 'offered', label: 'Effet rapide', cardUid: uid };
+    f.game.getAvailableActions = side => ({ ...available(side), nativeActions: [effect] });
+    const requests = [], answers = [], calls = [];
+    f.context.requestUiDecision = async request => { requests.push(request); return answers.shift(); };
+    f.game.activateNativeAction = async id => { calls.push(id); };
+    answers.push(null, effect.id, 'attack');
+    await attacker.click();
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(Array.from(requests[0].choices, choice => choice.value), ['attack', effect.id]);
+    await attacker.click();
+    assert.deepEqual(calls, [effect.id]);
+    assert.equal(f.context.selectedAttackerIndex, null);
+    await attacker.click();
+    assert.equal(f.context.selectedAttackerIndex, 0);
+    assert.equal(f.getZone('opponent', 'monster', 3).classList.contains('can-target'), true);
+    await attacker.click();
+    assert.equal(requests.length, 3, 'deselecting the attacker does not open another effect menu');
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.deepEqual(f.submissions, []);
+  } finally { f.game.dispose(); }
+});
+
+test('a vanished defender cannot silently turn into a direct attack', async () => {
+  const f = await fixture({ defender: {} });
+  try {
+    await f.getZone('player', 'monster', 0).click();
+    const defender = f.getZone('opponent', 'monster', 3);
+    const get = f.game.getMonsterEntry.bind(f.game);
+    f.game.getMonsterEntry = (side, reference) => side === 'opponent' ? null : get(side, reference);
+    await defender.click();
+    assert.deepEqual(f.submissions, []);
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.equal(defender.classList.contains('can-target'), false);
+    assert.equal(f.game.opponentLP, 8000);
+  } finally { f.game.dispose(); }
+});

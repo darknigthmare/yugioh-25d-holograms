@@ -1,3 +1,4 @@
+@import './src/ui/CardPrint.css';
 /* Style system for Yu-Gi-Oh 2.5D Hologram Duel Simulator */
 @font-face {
   font-family: 'Inter';
@@ -1998,6 +1999,16 @@ body.modal-open {
   padding-right: 5px;
 }
 
+/* Reserve at least one full row even below the wrapped catalogue controls. */
+.builder-panel:has(#library-cards-list) {
+  height: auto;
+  min-height: 350px;
+}
+#library-cards-list {
+  flex: 1 0 186px;
+  padding-block: 5px;
+  align-content: start;
+}
 .builder-card-item {
   position: relative;
   aspect-ratio: 2/3;
@@ -2677,23 +2688,6 @@ body.modal-open {
 }
 .field-container.board-pan-mode .duel-board-shadow-box { min-height: 600px; }
 .field-container.board-pan-mode .duel-board-shadow-box:has(.arena-mode) { min-height: 740px; }
-.card-print-title {
-  display: grid;
-  place-items: center;
-  position: absolute;
-  inset: 0;
-  padding: 6px;
-  background: linear-gradient(150deg, #163652, #0a1024);
-  border: 2px solid #647ba0;
-  color: #effaff;
-  font: 700 .69rem/1.4 var(--font-ui);
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-.card-entity.spell .card-print-title { background: linear-gradient(150deg, #13524f, #071c28); border-color: #35b5a0; }
-.card-entity.trap .card-print-title { background: linear-gradient(150deg, #671749, #250d2c); border-color: #c4578e; }
-.card-entity.monster .card-print-title { background: linear-gradient(150deg, #75421e, #261528); border-color: #cd9963; }
-
 /* ---------------------------------------------------- */
 /* FACE-DOWN MONSTERS VISUAL LAYOUT                     */
 /* ---------------------------------------------------- */
@@ -4526,8 +4520,6 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   }
 }
 
-/* Search results use public names when an original card image is unavailable. */
-.builder-card-name { display: block; position: absolute; inset: 15% 4% auto; padding: .35rem; color: #f0f5ff; background: #081426e8; font-size: .72rem; text-align: center; overflow-wrap: anywhere; }
 .decision-choice-list { display: flex; flex-wrap: wrap; gap: .65rem; }
 
 /* Duel decisions stay beside the cards instead of covering the playmat. */
@@ -4757,7 +4749,7 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   box-shadow: none;
   transform: none;
 }
-.board-pile-option span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.board-pile-option > span { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .board-pile-option img { flex: none; width: 38px; height: 55px; object-fit: contain; border-radius: 3px; }
 .board-pile-option[hidden] { display: none; }
 .board-pile-option:hover { background: #1a394e; border-color: #65dce9; }
@@ -5331,4 +5323,168 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
     grid-template-rows: 1fr 44px;
   }
   .board-decision-actions .board-order-preview { max-height: 3.2rem; }
+}
+
+.board-pile-print {
+  position: relative;
+  display: block;
+  flex: 0 0 38px;
+  height: 55px;
+  overflow: hidden;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.board-decision-actions .board-pile-view-all { color: #8ff1ff; border-color: #48788b; }
+
+/* Native declarations use the same core-filtered choices in both views. */
+.board-announce-grid {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 85px), 1fr));
+  grid-auto-rows: max-content;
+  gap: 5px;
+  max-height: min(30dvh, 300px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  scrollbar-color: #407785 #081425;
+}
+.board-announce-grid.board-announce-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 173px), 1fr)); }
+.board-decision-actions .board-announce-grid .btn.board-announce-option,
+.decision-options .board-announce-grid .btn.board-announce-option {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  column-gap: 8px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 5px;
+  margin: 0;
+  color: #e2f1fe;
+  background: #112337;
+  border: 1px solid #36536b;
+  border-radius: 6px;
+  font: 600 .76rem/1.35 var(--font-ui);
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: none;
+  transform: none;
+}
+.board-announce-grid .board-announce-name { flex: 1; min-width: 0; text-align: left; }
+.board-announce-code { display: block; font: 500 .7rem/1.4 var(--font-ui); color: #a1bdd3; font-variant-numeric: tabular-nums; }
+.board-announce-image { width: 36px; flex: none; height: 52px; object-fit: contain; border-radius: 3px; }
+:is(.board-decision-actions, .decision-options) .board-announce-grid .btn.board-announce-option:is(:hover, :focus-visible) {
+  border-color: #6dfffc; background: #17334b;
+}
+:is(.board-decision-actions, .decision-options) .board-announce-grid .btn.board-announce-option[aria-pressed="true"] {
+  background: #332a1d;
+  color: #ffe998;
+  border-color: #ffda62;
+  box-shadow: inset 0 -3px #ffda62;
+}
+.board-announce-pages:not([hidden]) {
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font: 550 .78rem/1.1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+:is(.board-decision-actions, .decision-options) .board-announce-pages .btn {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 4px;
+  font: 500 1.45rem/1 var(--font-ui);
+}
+.board-decision-actions input.board-announce-search[type=search] {
+  flex: 1 0 100%;
+  min-height: 44px;
+  font-size: .84rem;
+}
+.decision-options .board-announce-search { width: 100%; }
+.decision-options:has(.board-announce-grid) .board-decision-confirm:enabled {
+  background: #66ece6;
+  color: #071e29;
+}
+.board-decision-prompt:has(.board-announce-grid) .board-decision-description { display: none; }
+@media (max-width: 1050px) {
+  .app-container .sidebar-left .board-decision-prompt:has(.board-announce-grid) {
+    max-height: min(47dvh, 370px);
+  }
+  .board-decision-actions .board-announce-grid { max-height: min(17dvh, 150px); }
+  .board-decision-actions .board-announce-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board-decision-actions input.board-announce-search[type=search] { font-size: 1rem; }
+  .board-decision-actions .board-announce-pages:not([hidden]) { flex: 0 1 145px; }
+  .board-decision-actions:has(.board-announce-pages:not([hidden])) .board-decision-fallback { margin-right: auto; }
+}
+.board-pile-swipe { display: none; }
+@media (max-width: 1050px) {
+  .board-pile-swipe {
+    display: block;
+    align-self: center;
+    margin-left: auto;
+    font: 550 .71rem/1.35 var(--font-ui);
+    color: #aed4df;
+  }
+}
+.player-score.opponent { position: relative; }
+#btn-attack-direct:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  inset: -4px -6px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 7px;
+  border: 2px solid #ff6989;
+  border-radius: 8px;
+  box-shadow: 0 0 14px #ff4a8470;
+  background: #fe27531a;
+  color: #ffdde3;
+  font: 750 .68rem/1.2 var(--font-ui);
+  letter-spacing: .04em;
+  cursor: pointer;
+}
+#btn-attack-direct:is(:hover, :focus-visible) { background: #ff436342; outline: 2px solid white; }
+#btn-attack-direct:not([hidden]) + .player-label { visibility: hidden; min-width: 118px; }
+.extra-m-zone.can-target { outline: 2px solid var(--neon-red); box-shadow: 0 0 18px #ff335555; }
+@media (max-width: 600px) {
+  #btn-attack-direct:not([hidden]) {
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 3px;
+    inset: -3px -2px;
+    font-size: .61rem;
+  }
+}
+@media (min-width: 1051px) {
+  .header-bar:has(#btn-attack-direct:not([hidden])) { column-gap: 15px; }
+}
+@media (min-width: 1051px) and (max-width: 1499px) {
+  .header-bar:has(#btn-attack-direct:not([hidden])) .scoreboard { gap: 12px; }
+}
+body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-actions {
+  border: 2px solid #48ded3;
+  color: #cbfffc;
+  background: #082c36;
+  box-shadow: 0 0 12px #29dbdc58, inset 0 0 12px #13858a57;
+  cursor: pointer;
+}
+body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-actions::after {
+  content: attr(data-actions);
+  position: absolute;
+  inset: auto 2px 5px;
+  padding: 3px 0;
+  border-radius: 4px;
+  background: #71f5ea;
+  color: #05212a;
+  text-align: center;
+  font: 770 .61rem/1 var(--font-ui);
+  pointer-events: none;
 }

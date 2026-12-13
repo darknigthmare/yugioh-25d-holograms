@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { createBoardAnnouncement, isBoardAnnouncement } from '../src/ui/BoardAnnouncement.js';
 import { boardSequenceRequest, createSequenceEditor } from '../src/ui/BoardSequenceEditor.js';
 import { isBoardDecisionSelectionValid, orderBoardOptions } from '../src/ui/DuelBoardDecisionController.js';
 import { DuelGame } from '../src/game.js';
@@ -191,7 +192,7 @@ test('opposing Set monster stays keyboard reachable when it is a legal battle ta
   vm.runInContext(productionFunction('updateBoardZoneAccessibility'), context);
   context.updateBoardZoneAccessibility();
   assert.equal(target.tabIndex, 0);
-  assert.match(target.attributes.get('aria-label'), /cible d’attaque légale/);
+  assert.match(target.attributes.get('aria-label'), /cible d’attaque, vérification par le moteur/);
 });
 
 function monsterMenuFixture(overrides = {}, onDecision) {
@@ -419,6 +420,7 @@ function decisionUiFixture({ spatial = false } = {}) {
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
   const context = vm.createContext({ game, boardDecision: board, pendingDecisionResolver: null,
+    isBoardAnnouncement, createBoardAnnouncement, getCardImageUrl: () => null,
     isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
     decisionOptions: element(), decisionCancelBtn: element('button'),
@@ -612,4 +614,28 @@ test('interrupting a mandatory sort is distinct from choosing to keep the origin
   assert.equal(await interrupted, undefined);
   context.decisionOptions.children.find(child => child.className?.includes('board-order-keep')).click();
   assert.equal(await keep, null);
+});
+
+test('declaration list and board share a pending request, search and typed value until explicit confirmation', async () => {
+  const { context, board } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', nativeKind: 'ANNOUNCE_CARD', title: 'Nom', searchable: true, required: true,
+    choices: [{ value: 21, name: 'Océan', label: 'Ocean', passcode: '24' }] };
+  const control = name => context.decisionOptions.children.find(child => child.className?.includes(name));
+  const pending = context.requestUiDecision(request);
+  const selection = { query: 'Océan', page: 0, chosen: [21] };
+  const migrate = () => context.requestUiDecision(request, { forceModal: true, fromBoard: true,
+    reuseResolver: true, selection });
+  migrate();
+  assert.equal(control('board-announce-search').value, selection.query);
+  const stale = control('board-decision-confirm');
+  assert.equal(stale.disabled, false);
+  let saved;
+  board.show = (_, values) => { saved = values; return true; };
+  control('decision-return-board').click();
+  assert.deepEqual(saved, selection);
+  migrate();
+  stale.click();
+  assert.ok(context.pendingDecisionResolver);
+  control('board-decision-confirm').click();
+  assert.equal(await pending, 21);
 });

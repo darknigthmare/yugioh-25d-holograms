@@ -1,5 +1,6 @@
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
+import { getNativeCardTemplate } from './NativeCardRegistry.js';
 import { nativeChainDecisionInfo } from './NativeChainDecisionInfo.js';
 import { nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
 import { nativeBoardReference } from '../../ui/NativeDuelBoardInteractionModel.js';
@@ -78,12 +79,18 @@ function readMetadata(metadata, code) {
   return readMetadata(metadata.cards ?? metadata.byCode ?? metadata.catalogue, code)
     ?? metadata[code] ?? null;
 }
-function metadataCards(metadata) {
-  if (metadata instanceof Map) return [...metadata.entries()].map(([key, card]) => ({ code: Number(key), ...card }));
-  if (Array.isArray(metadata)) return metadata;
-  if (!metadata) return [];
-  return metadataCards(metadata.cards ?? metadata.byCode ?? metadata.catalogue
-    ?? Object.values(metadata).filter(card => card && typeof card === 'object' && (card.code || card.id)));
+function* metadataCards(metadata) {
+  if (!metadata) return;
+  if (metadata instanceof Map) { yield* metadata; return; }
+  if (Array.isArray(metadata)) {
+    for (const card of metadata) if (card) yield [card.code ?? card.id, card];
+    return;
+  }
+  const catalogue = metadata.cards ?? metadata.byCode ?? metadata.catalogue;
+  if (catalogue) yield* metadataCards(catalogue);
+  else for (const [key, card] of Object.entries(metadata)) {
+    if (card && typeof card === 'object') yield [card.code ?? card.id ?? key, card];
+  }
 }
 function optionsFor(prompt, options = {}) {
   return { ...options, side: options.side ?? options.sideForPlayer?.(prompt.player)
@@ -156,6 +163,23 @@ function raceValues(mask) {
   return values;
 }
 
+function announcementValues(kind, { player, count, available }) {
+  if (!integer(player, 0, 1)) return null;
+  const race = kind === 'ANNOUNCE_RACE';
+  if (race) {
+    if (typeof available === 'bigint' ? (available & ~(YOKAI | 0xffffffffn)) !== 0n
+      : !integer(available, 1, 0xffffffff)) return null;
+  } else if (!integer(available, 1, 0x7f)) return null;
+  const values = race ? raceValues(available) : maskValues(available, 7);
+  return integer(count, 1, values.length) ? values : null;
+}
+// Both AnnounceNumber and AnnounceCard send a u8 count followed by u64s.
+// Do not round an opcode, passcode or number that came in as an unsafe double.
+function validAnnouncementList(player, values) {
+  return integer(player, 0, 1) && dense(values) && integer(values.length, 1, 255)
+    && values.every(value => typeof value === 'bigint' ? value >= 0n && value <= 0xffffffffffffffffn : integer(value));
+}
+
 /** Zero bits are selectable; mask halves are relative to the prompt's player. */
 export function nativeSelectablePlaces(prompt) {
   if (![0, 1].includes(prompt?.player) || !integer(prompt?.field_mask, -0x80000000, 0xffffffff)) return [];
@@ -217,17 +241,19 @@ function validTributeSelection(prompt, indices) {
     && indices.reduce((total, index) => total + prompt.selects[index].release_param, 0) >= prompt.min;
 }
 
+const ANNOUNCE_OPCODE = Object.fromEntries([
+  ['ADD', 0], ['SUB', 1], ['MUL', 2], ['DIV', 3], ['AND', 4], ['OR', 5], ['NEG', 6], ['NOT', 7],
+  ['BAND', 8], ['BOR', 9], ['BNOT', 16], ['BXOR', 17], ['LSHIFT', 18], ['RSHIFT', 19],
+  ['ALLOW_ALIASES', 20], ['ALLOW_TOKENS', 21], ['ISCODE', 256], ['ISSETCARD', 257], ['ISTYPE', 258],
+  ['ISRACE', 259], ['ISATTRIBUTE', 260], ['GETCODE', 261], ['GETSETCARD', 262], ['GETTYPE', 263],
+  ['GETRACE', 264], ['GETATTRIBUTE', 265]
+].map(([key, value]) => [key, 0x4000000000000000n + (BigInt(value) << 32n)]));
+
 /** Card declarations use public database records, never either player's deck. */
 export function nativeCardMatchesAnnounceOpcode(card, opcodes, constants = {}) {
   card = card?.nativeData ?? card?.data ?? card;
   if (!card || !integer(Number(card.code ?? card.id), 1) || !Array.isArray(opcodes)) return false;
-  const opcode = constants.OcgOpCode ?? Object.fromEntries([
-    ['ADD', 0], ['SUB', 1], ['MUL', 2], ['DIV', 3], ['AND', 4], ['OR', 5], ['NEG', 6], ['NOT', 7],
-    ['BAND', 8], ['BOR', 9], ['BNOT', 16], ['BXOR', 17], ['LSHIFT', 18], ['RSHIFT', 19],
-    ['ALLOW_ALIASES', 20], ['ALLOW_TOKENS', 21], ['ISCODE', 256], ['ISSETCARD', 257], ['ISTYPE', 258],
-    ['ISRACE', 259], ['ISATTRIBUTE', 260], ['GETCODE', 261], ['GETSETCARD', 262], ['GETTYPE', 263],
-    ['GETRACE', 264], ['GETATTRIBUTE', 265]
-  ].map(([key, value]) => [key, 0x4000000000000000n + (BigInt(value) << 32n)]));
+  const opcode = constants.OcgOpCode ?? ANNOUNCE_OPCODE;
   const stack = [];
   let aliases = false, tokens = false;
   const pop = () => { if (!stack.length) throw new Error('Opcode stack underflow'); return stack.pop(); };
@@ -257,7 +283,7 @@ export function nativeCardMatchesAnnounceOpcode(card, opcodes, constants = {}) {
         case opcode.ISCODE: unary(value => BigInt(code) === BigInt.asUintN(32, value) ? 1n : 0n); break;
         case opcode.ISSETCARD: {
           if (!stack.length) break;
-          const setcode = Number(pop());
+          const setcode = Number(BigInt.asUintN(16, pop()));
           stack.push((card.setcodes ?? []).some(set => (set & 0xfff) === (setcode & 0xfff)
             && (set & setcode & 0xf000) === (setcode & 0xf000)) ? 1n : 0n);
           break;
@@ -277,22 +303,69 @@ export function nativeCardMatchesAnnounceOpcode(card, opcodes, constants = {}) {
         && (tokens || ((Number(card.type) & 0x4001) !== 0x4001))));
   } catch { return false; }
 }
+// Crossout Designator emits a pure disjunction of ISCODE tests. Restrict the
+// scan only for this exact postfix shape. The core predicate still checks each
+// candidate, including the ordinary restrictions on aliases and Tokens.
+function declaredCodeFilter(opcodes, opcode = ANNOUNCE_OPCODE) {
+  if (opcodes.length % 3 !== 2) return null;
+  const codes = new Set();
+  // [code, ISCODE, code, ISCODE, OR, code, ISCODE, OR, ...]
+  for (let i = 0; i < opcodes.length; i += i === 0 ? 2 : 3) {
+    const code = Number(opcodes[i]);
+    if (!integer(code, 1, 0x7fffffff) || opcodes[i + 1] !== opcode.ISCODE) return null;
+    if (i > 0 && opcodes[i + 2] !== opcode.OR) return null;
+    codes.add(code);
+  }
+  return codes;
+}
+
+const publicName = value => typeof value === 'string' && value.trim() ? value.trim() : undefined;
+function declarationChoice(value, card) {
+  const binding = card.canonicalBinding;
+  const passcode = String(binding?.canonicalCode ?? value);
+  const template = getNativeCardTemplate(passcode);
+  const name_en = publicName(card.name_en) ?? publicName(binding?.name) ?? publicName(card.name) ?? template?.name_en;
+  const name_fr = publicName(card.name_fr)
+    ?? (card.name_en && card.name !== name_en ? publicName(card.name) : undefined)
+    ?? (template?.name_en === name_en && template?.name !== name_en ? template?.name : undefined);
+  const name = name_fr ?? name_en ?? `Carte ${passcode}`;
+  const label = binding ? `${binding.name} · ${passcode}` : publicName(card.name) ?? name;
+  return { value, label, name, name_en, name_fr, artId: passcode, passcode, aliases: [] };
+}
+
 function declarationChoices(prompt, options) {
   // Four catalogue entries point at prerelease rows in the pinned CDB. The
   // public search should find their printed passcodes only once. Scripts like
   // Crossout compare the announced integer to the code actually in the duel.
-  const names = new Map();
-  for (const card of metadataCards(options.metadata ?? options.cards)) {
-    const binding = card.canonicalBinding;
-    const code = Number(binding?.sourceCode ?? card.code ?? card.id);
-    if (binding || !names.has(code)) names.set(code, binding
-      ? `${binding.name} · ${binding.canonicalCode}` : card.name ?? `Carte ${code}`);
+  const filter = declaredCodeFilter(prompt.opcodes, options.constants?.OcgOpCode);
+  const records = new Map();
+  for (const [key, card] of metadataCards(options.metadata ?? options.cards)) {
+    if (!card) continue;
+    const code = Number(card.canonicalBinding?.sourceCode ?? key);
+    if (!integer(code, 1, 0x7fffffff)) continue;
+    if (card.canonicalBinding || !records.has(code)) records.set(code, card);
   }
-  const choices = [];
-  for (const [value, label] of names) {
-    if (isDeclarableCard(value, prompt, options)) choices.push({ value, label });
+  const eligible = new Map();
+  for (const [code, card] of records) {
+    if (filter && !filter.has(code)) continue;
+    if (isDeclarableCard(code, prompt, options)) eligible.set(code, declarationChoice(code, card));
   }
-  return choices;
+  // Cards always treated as another name (e.g. A Legendary Ocean → Umi)
+  // are searchable synonyms only. Never turn one into a separate legal
+  // response unless the script itself permits it. No duel mirror is queried.
+  for (const [code, card] of records) {
+    // Do not index internal placeholder names in unscoped database rows.
+    if (eligible.has(code) || card.ot === 0) continue;
+    const data = options.cardReader?.(code) ?? card.nativeData ?? card.data ?? card;
+    const target = eligible.get(data.alias);
+    if (!target) continue;
+    const { name_en, name_fr } = declarationChoice(code, card);
+    for (const alias of [name_en, name_fr]) {
+      if (alias && alias !== target.name_en && alias !== target.name_fr
+        && !target.aliases.includes(alias)) target.aliases.push(alias);
+    }
+  }
+  return [...eligible.values()];
 }
 function isDeclarableCard(code, prompt, options) {
   if (typeof options.isCardDeclarable === 'function') return options.isCardDeclarable(code, prompt.opcodes) === true;
@@ -335,14 +408,15 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
       && (response.order === null || validRanks(response.order, prompt.cards.length));
     case 'ANNOUNCE_RACE': case 'ANNOUNCE_ATTRIB': {
       const values = response[kind === 'ANNOUNCE_RACE' ? 'races' : 'attributes'];
-      const allowed = kind === 'ANNOUNCE_RACE' ? raceValues(prompt.available) : maskValues(prompt.available, 7);
-      return dense(values) && unique(values) && values.length === prompt.count
+      const allowed = announcementValues(kind, prompt);
+      return allowed !== null && dense(values) && unique(values) && values.length === prompt.count
         && values.every(value => allowed.includes(value));
     }
-    case 'ANNOUNCE_CARD': return integer(response.card, 1, 0x7fffffff)
+    case 'ANNOUNCE_CARD': return validAnnouncementList(prompt.player, prompt.opcodes) && integer(response.card, 1, 0x7fffffff)
       && isDeclarableCard(response.card, prompt, options);
     // The core asks for an option INDEX, not the announced number itself.
-    case 'ANNOUNCE_NUMBER': return integer(response.value, 0, (prompt.options?.length ?? 0) - 1);
+    case 'ANNOUNCE_NUMBER': return validAnnouncementList(prompt.player, prompt.options)
+      && integer(response.value, 0, prompt.options.length - 1);
     case 'ROCK_PAPER_SCISSORS': return [1, 2, 3].includes(response.value);
     default: return false;
   }
@@ -379,6 +453,10 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       break;
     }
     case 'SELECT_OPTION': case 'ANNOUNCE_NUMBER':
+      if (kind === 'ANNOUNCE_NUMBER') {
+        if (!validAnnouncementList(prompt.player, prompt.options)) return null;
+        request.description = hint ?? 'Annoncez un nombre parmi les valeurs proposées.';
+      }
       choices(prompt.options ?? [], (value, index) => ({ value: index, label: kind === 'ANNOUNCE_NUMBER'
         ? String(value) : nativeSystemOption(value) ?? descriptionLabel(value, options, undefined, `Option ${index + 1}`) }),
         kind === 'ANNOUNCE_NUMBER' ? 'ANNONCER UN NOMBRE' : 'CHOISIR UN EFFET');
@@ -500,9 +578,15 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
     }
     case 'ANNOUNCE_RACE': case 'ANNOUNCE_ATTRIB': {
       const race = kind === 'ANNOUNCE_RACE';
-      const values = race ? raceValues(prompt.available) : maskValues(prompt.available, 7);
+      const values = announcementValues(kind, prompt);
+      if (!values) return null;
       request.multiple = true; request.minimum = prompt.count; request.maximum = prompt.count;
-      request.title = race ? 'ANNONCER UN TYPE' : 'ANNONCER UN ATTRIBUT';
+      const plural = prompt.count > 1;
+      request.title = plural ? `ANNONCER ${prompt.count} ${race ? 'TYPES' : 'ATTRIBUTS'}`
+        : race ? 'ANNONCER UN TYPE' : 'ANNONCER UN ATTRIBUT';
+      request.description = plural ? `Choisissez ${prompt.count} ${race ? 'Types de monstre' : 'Attributs'} différents.`
+        : hint ?? (race ? 'Déclarez un Type de monstre.' : 'Déclarez un Attribut.');
+      request.validateSelection = choice => selectionToIndices(choice, values.length)?.length === prompt.count;
       request.candidates = values.map((value, index) => {
         const name = value === YOKAI ? 'Yōkai' : (race ? RACE_LABELS : ATTRIBUTE_LABELS)[Math.log2(Number(value))];
         return { uid: String(index), name, label: name };
@@ -513,12 +597,16 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       };
       break;
     }
-    case 'ANNOUNCE_CARD':
+    case 'ANNOUNCE_CARD': {
+      if (!validAnnouncementList(prompt.player, prompt.opcodes)) return null;
       request.choices = declarationChoices(prompt, options);
+      request.description = hint ?? 'Annoncez un nom de carte.';
+      const offered = new Set(request.choices.map(choice => choice.value));
       request.title = 'ANNONCER UNE CARTE';
       request.searchable = true;
-      convert = card => request.choices.some(choice => choice.value === card) ? { type, card } : null;
+      convert = card => offered.has(card) ? { type, card } : null;
       break;
+    }
     case 'ROCK_PAPER_SCISSORS':
       choices([1, 2, 3], (value, index) => ({ value, label: ['CISEAUX', 'PIERRE', 'FEUILLE'][index] }), 'PIERRE, FEUILLE, CISEAUX');
       convert = value => ({ type, value });
@@ -692,8 +780,6 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
   options.cardReader ??= runtime?.options?.cardReader;
   options.isCardDeclarable ??= typeof runtime?.isCardDeclarable === 'function'
     ? runtime.isCardDeclarable.bind(runtime) : undefined;
-  const translated = translateNativePrompt(prompt, options);
-  if (!translated) return null;
   const initialGeneration = runtime?.generation;
   const initialPromptGeneration = runtime?.promptGeneration;
   const tracked = runtime && 'pendingPrompt' in runtime;
@@ -701,7 +787,13 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     && runtime?.generation === initialGeneration && runtime?.promptGeneration === initialPromptGeneration
     && (typeof isCurrent !== 'function' || isCurrent(generation));
   if (!current()) return null;
+  const translated = translateNativePrompt(prompt, options);
+  if (!translated || !current()) return null;
   if (translated.request.side === 'opponent') {
+    // Capture the first legal code before handing the descriptor to a custom
+    // policy. Reuse it after validation instead of rebuilding a 14k-card list.
+    const declaration = translated.request.nativeKind === 'ANNOUNCE_CARD';
+    const firstCode = declaration ? translated.request.choices[0]?.value : undefined;
     if (typeof legalAI === 'function') {
       // Custom AI gets a private decision descriptor, never a runtime or a hand
       // mirror. Unknown cards remain generic in that descriptor.
@@ -713,7 +805,8 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       const converted = translated.toResponse(suggested);
       if (converted) return converted;
     }
-    return current() ? chooseNativeAIResponse(prompt, options) : null;
+    if (!current()) return null;
+    return declaration ? translated.toResponse(firstCode) : chooseNativeAIResponse(prompt, options);
   }
   if (typeof onDecision !== 'function') return null;
   const ask = async request => {

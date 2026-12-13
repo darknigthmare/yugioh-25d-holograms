@@ -785,9 +785,29 @@ export class NativeDuelGame {
     } else if (prompt.type === M.SELECT_POSITION && intent.position) {
       const position = intent.position === 'defense' ? P.FACEUP_DEFENSE : P.FACEUP_ATTACK;
       if (prompt.positions & position) response = { type: R.SELECT_POSITION, position };
-    } else if (prompt.type === M.SELECT_CARD && intent.attackTarget) {
-      const index = prompt.selects.findIndex(card => slotKey(card) === slotKey(intent.attackTarget));
-      if (index >= 0 && prompt.min <= 1 && prompt.max >= 1) response = { type: R.SELECT_CARD, indicies: [index] };
+    } else if (Object.hasOwn(intent, 'attackTarget') && prompt === this.runtime.pendingPrompt
+      && prompt.player === this.playerController) {
+      // BattleCommand pays attack costs first. A cost can itself ask for a
+      // card or a yes/no decision. Only the core's direct-attack question
+      // (31) and subsequent HINTMSG_ATTACKTARGET (549) belong to this click.
+      const target = intent.attackTarget;
+      const hint = this.runtime.selectionHint;
+      if (prompt.type === M.SELECT_YESNO && [31, 31n].includes(prompt.description)) {
+        if (target === null) this._intent = null;
+        else if (!this._matchesCard(target.nativeRef, target)) {
+          this._intent = null;
+          return null;
+        }
+        response = { type: R.SELECT_YESNO, yes: target === null };
+      } else if (prompt.type === M.SELECT_CARD && hint?.player === prompt.player && [549, 549n].includes(hint.id)) {
+        // The core can exclude a protected defender or have replaced it
+        // during costs. Ask for a legal choice and never reuse the click.
+        this._intent = null;
+        if (target && prompt.min === 1 && prompt.max === 1) {
+          const index = prompt.selects.findIndex(card => this._matchesCard(card, target));
+          if (index >= 0) response = { type: R.SELECT_CARD, indicies: [index] };
+        }
+      }
     } else if (prompt.type === M.SELECT_CARD && intent.pendulumCards?.length) {
       const indicies = prompt.selects.map((card, index) => intent.pendulumCards.includes(this._resolveCard(card)?.uid) ? index : -1).filter(index => index >= 0);
       if (indicies.length === intent.pendulumCards.length) response = { type: R.SELECT_CARD, indicies };
@@ -852,7 +872,7 @@ export class NativeDuelGame {
     const available = { normalSummonCardUids: [], monsterSetCardUids: [], spellSetCardUids: [],
       spellActivationCardUids: [], specialSummonCardUids: [], positionChangeCardUids: [],
       normalSetCardUids: [], nativeActions: [], monsterEffects: [], fusionExtraUids: [], synchroExtraUids: [], xyzExtraUids: [], linkExtraUids: [],
-      attackCardUids: [], canPendulumSummon: false, canBattlePhase: false, canMainPhase2: false, canEndPhase: false };
+      attackCardUids: [], directAttackCardUids: [], canPendulumSummon: false, canBattlePhase: false, canMainPhase2: false, canEndPhase: false };
     const prompt = this._prompt;
     const M = this.runtime?.constants.OcgMessageType;
     if (!prompt || !M || this.nativeError || this._duelEnded || this.isResolvingAction
@@ -874,6 +894,7 @@ export class NativeDuelGame {
       }
     } else if (prompt.type === M.SELECT_BATTLECMD) {
       available.attackCardUids = uids(prompt.attacks);
+      available.directAttackCardUids = uids(prompt.attacks.filter(attack => attack.can_direct === true));
       available.canMainPhase2 = prompt.to_m2;
       available.canEndPhase = prompt.to_ep;
     }
@@ -1028,11 +1049,35 @@ export class NativeDuelGame {
     return this._submitCommand('SELECT_SPECIAL_SUMMON', 'special_summons', this._resolveCard(reference), side,
       { pendulumCards: requestedUids });
   }
-  async executeAttack(attackerReference, defenderReference = null) {
-    const attacker = this.getMonsterEntry('player', attackerReference)?.card;
-    const defender = defenderReference == null ? null : this.getMonsterEntry('opponent', defenderReference)?.card;
-    if (defenderReference != null && !defender) return false;
-    return this._submitCommand('SELECT_BATTLE', 'attacks', attacker, 'player', { attackTarget: defender?.nativeRef });
+  _attackMonster(side, reference) {
+    // Reject malformed clicks before any non-refundable cost. Normalizing
+    // e.g. false or an empty string with Number() would pick zone zero.
+    if (reference && typeof reference === 'object') {
+      if (reference.zoneType != null && !['main', 'extra', 'extra_monster'].includes(reference.zoneType)) return null;
+      const index = reference.zoneIndex ?? reference.index;
+      if (!Number.isInteger(index) && !(typeof index === 'string' && /^\d+$/.test(index))) return null;
+    } else if (!Number.isInteger(reference)
+      && !(typeof reference === 'string' && /^(?:(?:main|extra|extra_monster):)?\d+$/.test(reference))) return null;
+    const card = this.getMonsterEntry(side, reference)?.card;
+    const uid = reference.card?.uid ?? reference.cardUid ?? reference.uid;
+    return uid == null || uid === card?.uid ? card : null;
+  }
+  async executeAttack(attackerReference, defenderReference) {
+    const attacker = this._attackMonster('player', attackerReference);
+    if (!attacker) return false;
+    // Omission lets the core ask for a target. An explicit null requests a
+    // direct attack, which only SELECT_BATTLECMD can authorize for this card.
+    let intent = null;
+    if (defenderReference === null) {
+      if (!this.getAvailableActions().directAttackCardUids.includes(attacker.uid)) return false;
+      intent = { attackTarget: null };
+    } else if (defenderReference !== undefined) {
+      const defender = this._attackMonster('opponent', defenderReference);
+      if (!defender) return false;
+      const { controller, location, sequence } = defender.nativeRef;
+      intent = { attackTarget: { uid: defender.uid, nativeRef: { controller, location, sequence } } };
+    }
+    return this._submitCommand('SELECT_BATTLE', 'attacks', attacker, 'player', intent);
   }
   async changePhase(phase) {
     if (!this.isDuelGenerationCurrent(this._duelGeneration)) return false;

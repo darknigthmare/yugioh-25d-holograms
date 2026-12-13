@@ -57,7 +57,10 @@ import {
   getCardImageUrl
 } from './src/cards.js';
 import { escapeHtml, safeImageUrl } from './src/security.js';
+import { BROWSE_PILE, nativePileActions } from './src/ui/NativePileActions.js';
+import { createCardPrint } from './src/ui/CardPrint.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
+import { createBoardAnnouncement, isBoardAnnouncement } from './src/ui/BoardAnnouncement.js';
 import { boardSequenceRequest, createSequenceEditor } from './src/ui/BoardSequenceEditor.js';
 import { DuelBoardDecisionController, isBoardDecisionSelectionValid, orderBoardOptions } from './src/ui/DuelBoardDecisionController.js';
 import { nativeBoardReference } from './src/ui/NativeDuelBoardInteractionModel.js';
@@ -607,6 +610,24 @@ resetBtn.addEventListener('click', () => {
     abandonCurrentDuel();
   }
 });
+// A direct click on a playable pile opens the same commands that the core
+// currently offers. Browsing the complete pile remains a separate operation.
+async function openPlayablePile(zoneType, cards, browse) {
+  const current = game;
+  if (!current || activeDialog) return;
+  if (pendingDecisionResolver) {
+    if (zoneType !== 'extra') browse();
+    return;
+  }
+  const request = nativePileActions(current, zoneType, cards, current.getAvailableActions?.('player'));
+  if (!request) { browse(); return; }
+  if (selectedHandUid) clearSelectedHandCard();
+  const answer = await requestUiDecision(request);
+  if (game !== current || pendingDecisionResolver || activeDialog || answer == null) return;
+  if (answer === BROWSE_PILE) browse();
+  else if (request.choices.some(choice => choice.value === answer)) await current.activateNativeAction(answer);
+}
+
 // Setup Extra Deck Modal listeners
 const extraZone = document.getElementById('player-extra-zone');
 const extraModal = document.getElementById('extra-deck-modal');
@@ -615,7 +636,8 @@ const closeExtraBtn = document.getElementById('close-extra-modal');
 
 if (extraZone && extraModal && extraList && closeExtraBtn) {
   const openExtraDeck = () => {
-    if (!game || game.currentTurn !== 'player' || !game.currentPhase.startsWith('main') || game.isResolvingAction || game.pendingSummon || game.pendingExtraSummon) return;
+    if (!game || game.currentTurn !== 'player' || (!game.currentPhase.startsWith('main') && !extraZone.classList.contains('pile-has-actions'))
+      || game.isResolvingAction || game.pendingSummon || game.pendingExtraSummon) return;
 
     extraList.innerHTML = '';
     const availableActions = game.getAvailableActions?.('player') || {};
@@ -716,11 +738,13 @@ if (extraZone && extraModal && extraList && closeExtraBtn) {
       || extraList.querySelector('[role="button"]') || closeExtraBtn);
   };
 
-  extraZone.addEventListener('click', openExtraDeck);
+  const activate = () => openPlayablePile('extra',
+    [...(game?.playerExtraDeck || []), ...(game?.playerFaceUpExtraDeck || [])], openExtraDeck);
+  extraZone.addEventListener('click', activate);
   extraZone.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      openExtraDeck();
+      activate();
     }
   });
 
@@ -806,7 +830,11 @@ publicPileDefinitions.forEach(definition => {
   zone.setAttribute('role', 'button');
   zone.tabIndex = 0;
   zone.setAttribute('aria-haspopup', 'dialog');
-  const activate = () => openPublicPile(definition);
+  const zoneType = definition.elementId === 'player-graveyard-zone' ? 'graveyard'
+    : definition.elementId === 'player-banished-zone' ? 'banished' : null;
+  const activate = () => zoneType
+    ? openPlayablePile(zoneType, definition.collection(), () => openPublicPile(definition))
+    : openPublicPile(definition);
   zone.addEventListener('click', activate);
   zone.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -1043,7 +1071,18 @@ function requestUiDecision(request, options = {}) {
       decisionOptions.appendChild(back);
     }
 
-    if (request.boardSequence) {
+    if (isBoardAnnouncement(request)) {
+      decisionTitle.textContent = request.title;
+      decisionDescription.textContent = request.description;
+      const status = document.createElement('p');
+      status.className = 'decision-search-status';
+      status.setAttribute('role', 'status');
+      decisionOptions.appendChild(status);
+      const editor = createBoardAnnouncement({ parent: decisionOptions, request, selection,
+        cardImage: getCardImageUrl, onStatus: message => { status.textContent = message; }, onAnswer: answer });
+      currentSelection = editor.values;
+      decisionCancelBtn.classList.add('hidden');
+    } else if (request.boardSequence) {
       decisionTitle.textContent = request.title;
       decisionDescription.textContent = request.description;
       const summary = document.createElement('p');
@@ -2193,6 +2232,13 @@ document.getElementById('builder-card-search')?.addEventListener('input', () => 
 });
 document.getElementById('builder-card-filter')?.addEventListener('change', filterDeckBuilderLibrary);
 
+function renderBuilderCardFace(cardItem, template) {
+  const image = template.image_url_cropped || getCardCroppedImageUrl(template.id);
+  cardItem.style.backgroundImage = `url("${image}")`;
+  const print = createCardPrint(template, image);
+  if (print) cardItem.appendChild(print);
+}
+
 function initDeckBuilderUI() {
   const libraryContainer = document.getElementById('library-cards-list');
   libraryContainer.innerHTML = '';
@@ -2207,13 +2253,7 @@ function initDeckBuilderUI() {
     cardItem.type = 'button';
     cardItem.className = 'builder-card-item';
     cardItem.dataset.cardId = String(template.id);
-    cardItem.style.backgroundImage = `url("${template.image_url_cropped || getCardCroppedImageUrl(template.id)}")`;
-    if (template.nativeCatalogueOnly) {
-      const label = document.createElement('span');
-      label.className = 'builder-card-name';
-      label.textContent = template.name;
-      cardItem.appendChild(label);
-    }
+    renderBuilderCardFace(cardItem, template);
     const count = document.createElement('span');
     count.className = 'builder-card-count';
     cardItem.appendChild(count);
@@ -2276,13 +2316,7 @@ function updateDeckBuilderList() {
       const cardItem = document.createElement('button');
       cardItem.type = 'button';
       cardItem.className = 'builder-card-item';
-      cardItem.style.backgroundImage = `url("${template.image_url_cropped || getCardCroppedImageUrl(template.id)}")`;
-      if (template.nativeCatalogueOnly) {
-        const cardName = document.createElement('span');
-        cardName.className = 'builder-card-name';
-        cardName.textContent = template.name;
-        cardItem.appendChild(cardName);
-      }
+      renderBuilderCardFace(cardItem, template);
       cardItem.title = `${template.name} (Cliquez pour retirer)`;
       cardItem.setAttribute('aria-label', `Retirer ${template.name} du ${label}`);
       cardItem.addEventListener('click', () => {
@@ -2646,7 +2680,8 @@ async function openNativeActionMenu(cardUid = null) {
 document.getElementById('btn-native-actions')?.addEventListener('click', () => openNativeActionMenu());
 
 function updateUI(gameState) {
-  const nativeActions = gameState.getAvailableActions?.('player')?.nativeActions || [];
+  const phaseActions = gameState.getAvailableActions?.('player') || {};
+  const nativeActions = phaseActions.nativeActions || [];
   const nativeButton = document.getElementById('btn-native-actions');
   nativeButton?.classList.toggle('hidden', !nativeActions.length);
   if (nativeButton) {
@@ -2732,7 +2767,6 @@ function updateUI(gameState) {
     && !gameState.isResolvingAction
     && !gameState.pendingSummon
     && !gameState.pendingExtraSummon;
-  const phaseActions = gameState.getAvailableActions?.('player') || {};
   const nativePhases = typeof gameState.activateNativeAction === 'function';
   const hasSequentialPhase = nativePhases
     ? canChoosePlayerPhase && (phaseActions.canBattlePhase || phaseActions.canMainPhase2 || (gameState.currentPhase === 'main2' && phaseActions.canEndPhase))
@@ -2833,8 +2867,29 @@ function updateUI(gameState) {
     discardStatus?.classList.add('hidden');
   }
 
+  // Mark only actions offered for the human's own piles. A hidden pile
+  // or the opponent's cards never serve as a source of an indicator.
+  for (const [zoneType, cards] of [
+    ['extra', [...gameState.playerExtraDeck, ...(gameState.playerFaceUpExtraDeck || [])]],
+    ['graveyard', gameState.playerGraveyard], ['banished', gameState.playerBanished]
+  ]) {
+    const pile = document.getElementById('player-' + zoneType + '-zone');
+    if (!pile) continue;
+    const request = nativePileActions(gameState, zoneType, cards, phaseActions);
+    pile.classList.toggle('pile-has-actions', Boolean(request));
+    if (request) {
+      const count = request.choices.length;
+      const actionLabel = count === 1 ? '1 action disponible' : count + ' actions disponibles';
+      pile.setAttribute('aria-label', pile.getAttribute('aria-label') + '. ' + actionLabel);
+      pile.dataset.actions = count === 1 ? '1 action' : count + ' actions';
+      pile.removeAttribute('aria-haspopup');
+    } else {
+      delete pile.dataset.actions;
+      pile.setAttribute('aria-haspopup', 'dialog');
+    }
+  }
   const canOpenExtraDeck = gameState.currentTurn === 'player'
-    && String(gameState.currentPhase).startsWith('main')
+    && (String(gameState.currentPhase).startsWith('main') || extraZone?.classList.contains('pile-has-actions'))
     && !gameState.isResolvingAction
     && !gameState.pendingSummon
     && !gameState.pendingExtraSummon
@@ -3002,8 +3057,10 @@ function renderHand(handCards) {
     wrapper.style.transform = `rotateZ(${angle}deg)`;
 
     const cardEl = createCardDOM(card, false);
+    const battleEffect = game?.currentPhase === 'battle' && game.currentTurn === 'player'
+      && !game.isResolvingAction && handEffectActions.has(String(card.uid));
     const isActionable = Boolean(
-      game?.isDiscarding
+      game?.isDiscarding || battleEffect
       || (
         canUseHand
         && (
@@ -3033,7 +3090,7 @@ function renderHand(handCards) {
     cardEl.classList.toggle('selected-hand-card', selectedHandUid === card.uid);
     cardEl.classList.toggle('discard-candidate', Boolean(game?.isDiscarding));
     cardEl.setAttribute('aria-pressed', selectedHandUid === card.uid ? 'true' : 'false');
-    cardEl.draggable = isActionable && !game?.isDiscarding;
+    cardEl.draggable = isActionable && !game?.isDiscarding && !battleEffect;
 
     // Bind Drag & Drop Events
     cardEl.addEventListener('dragstart', (e) => {
@@ -3064,6 +3121,11 @@ function renderHand(handCards) {
         return;
       }
 
+      if (battleEffect && game?.currentPhase === 'battle' && game.currentTurn === 'player'
+        && !game.isResolvingAction && !pendingDecisionResolver && !activeDialog) {
+        openNativeActionMenu(card.uid);
+        return;
+      }
       if (!game || game.currentTurn !== 'player' || !game.currentPhase.startsWith('main') || game.isResolvingAction) {
         announceStatus(`${card.name} ne peut pas être joué actuellement.`);
         return;
@@ -3102,7 +3164,7 @@ function renderHand(handCards) {
     });
 
     wrapper.appendChild(cardEl);
-    if (canUseHand && handEffectActions.has(String(card.uid))) {
+    if ((canUseHand || battleEffect) && handEffectActions.has(String(card.uid))) {
       const actionButton = document.createElement('button');
       actionButton.type = 'button';
       actionButton.className = 'hand-card-actions';
@@ -3343,7 +3405,8 @@ document.querySelectorAll('.card-zone').forEach(zone => {
 
   // Card zone click handler (handles Battle attacks, Tribute selections, and Synchro selections)
   zone.addEventListener('click', async () => {
-    if (!game) return;
+    if (!game || pendingDecisionResolver || activeDialog
+      || (game.isResolvingAction && !game.pendingSummon && !game.pendingExtraSummon)) return;
 
     const zoneType = zone.dataset.zoneType;
     const side = zone.dataset.side;
@@ -3459,9 +3522,31 @@ document.querySelectorAll('.card-zone').forEach(zone => {
       && ['monster', 'extra-monster'].includes(zoneType)
       && game.getMonsterEntry?.('player', monsterReference)
     ) {
-      // Select Attacker
+      // A quick effect may be available even if this monster cannot attack.
+      const card = game.getMonsterEntry('player', monsterReference).card;
+      const effects = game.getAvailableActions?.('player')?.nativeActions?.filter(action =>
+        action.cardUid === card.uid && action.kind === 'SELECT_ACTIVATE') || [];
+      if (effects.length && (selectedAttackerIndex === null
+        || game.getMonsterZoneKey(selectedAttackerIndex) !== game.getMonsterZoneKey(monsterReference))) {
+        const canAttack = !game.hasMonsterAttacked?.(monsterReference);
+        const current = game;
+        selectedAttackerIndex = null;
+        updateBattleHighlights();
+        const action = await requestUiDecision({
+          side: 'player', type: 'battle-card-action', title: card.name, anchorUid: card.uid,
+          description: 'Choisissez une action de combat.',
+          choices: [...(canAttack ? [{ value: 'attack', label: 'CHOISIR UNE CIBLE D’ATTAQUE' }] : []),
+            ...effects.map(effect => ({ value: effect.id, label: effect.label }))]
+        });
+        if (current !== game || game.currentTurn !== 'player' || game.currentPhase !== 'battle'
+          || game.isResolvingAction || game.getMonsterEntry('player', monsterReference)?.card.uid !== card.uid) return;
+        if (action !== 'attack' || !canAttack) {
+          if (effects.some(effect => effect.id === action)) await game.activateNativeAction(action);
+          return;
+        }
+      }
       if (game.hasMonsterAttacked?.(monsterReference)) {
-        addLogEntry("Ce monstre a déjà attaqué ce tour-ci !", 'danger');
+        addLogEntry('Ce monstre ne peut pas attaquer actuellement.', 'danger');
         return;
       }
 
@@ -3492,10 +3577,12 @@ document.querySelectorAll('.card-zone').forEach(zone => {
       // An empty highlighted zone represents a direct attack, not a missing
       // defender. The native core still decides whether that attack is legal.
       const defender = game.getMonsterEntry?.('opponent', monsterReference);
-      game.executeAttack(selectedAttackerIndex, defender ? monsterReference : null);
+      const attacker = selectedAttackerIndex;
+      const direct = zone.dataset.directTarget === 'true';
       selectedAttackerIndex = null;
-      document.querySelectorAll('.player-m-zone, .extra-m-zone.player-controlled')
-        .forEach(z => z.classList.remove('attacker-active'));
+      updateBattleHighlights();
+      if (direct && !defender) await game.executeAttack(attacker, null);
+      else if (!direct && defender) await game.executeAttack(attacker, monsterReference);
     }
   });
 
@@ -3633,7 +3720,8 @@ function updateBoardZoneAccessibility() {
     if (isTributeCandidate) {
       states.push(isTributeSelected ? 'matériel ou sacrifice sélectionné' : 'matériel ou sacrifice disponible');
     }
-    if (isAttackTarget) states.push('cible d’attaque légale');
+    if (isAttackTarget) states.push(zone.dataset.directTarget === 'true'
+      ? 'attaque directe' : 'choisir comme cible d’attaque, vérification par le moteur');
     if (isAttacker) states.push('attaquant sélectionné');
     zone.tabIndex = interactive ? 0 : -1;
     zone.setAttribute('aria-disabled', interactive ? 'false' : 'true');
@@ -3651,32 +3739,72 @@ function updateBoardZoneAccessibility() {
 }
 
 function updateBattleHighlights() {
-  document.querySelectorAll('.opponent-m-zone, .extra-m-zone')
-    .forEach(z => z.classList.remove('can-target'));
-
-  if (!game || game.currentTurn !== 'player' || game.currentPhase !== 'battle' || selectedAttackerIndex === null) {
+  const directButton = document.getElementById('btn-attack-direct');
+  if (directButton) {
+    directButton.hidden = true;
+    directButton.disabled = true;
+    delete directButton.dataset.attacker;
+  }
+  document.querySelectorAll('.opponent-m-zone, .extra-m-zone').forEach(zone => {
+    zone.classList.remove('can-target');
+    delete zone.dataset.directTarget;
+  });
+  const choosing = game?.currentTurn === 'player' && game.currentPhase === 'battle'
+    && !game.isResolvingAction && selectedAttackerIndex !== null && !pendingDecisionResolver;
+  const attacker = choosing && game.getMonsterEntry?.('player', selectedAttackerIndex)?.card;
+  if (!attacker || game.hasMonsterAttacked?.(selectedAttackerIndex)) {
+    selectedAttackerIndex = null;
+    document.querySelectorAll('.player-m-zone, .extra-m-zone.player-controlled')
+      .forEach(zone => zone.classList.remove('attacker-active'));
     updateBoardZoneAccessibility();
     return;
   }
 
-  const opponentEntries = game.getMonsterEntries?.('opponent') || [];
-  const hasOpponentMonsters = opponentEntries.length > 0;
-
-  if (hasOpponentMonsters) {
-    opponentEntries.forEach(entry => {
+  // Battle commands report direct permission per attacker. The core may
+  // narrow occupied targets later, after the attack costs have resolved.
+  const opponents = game.getMonsterEntries?.('opponent') || [];
+  const direct = game.getAvailableActions?.('player')?.directAttackCardUids;
+  const canDirect = Array.isArray(direct) ? direct.includes(attacker.uid) : !opponents.length;
+  if (directButton && canDirect) {
+    directButton.hidden = false;
+    directButton.disabled = false;
+    directButton.dataset.attacker = attacker.uid;
+    directButton.setAttribute('aria-label', 'Attaquer directement avec ' + attacker.name);
+  }
+  if (opponents.length) {
+    for (const entry of opponents) {
       const zone = entry.zoneType === 'extra'
         ? document.querySelector(`.extra-m-zone[data-index="${entry.zoneIndex}"]`)
         : document.querySelector(`.opponent-m-zone[data-index="${entry.zoneIndex}"]`);
       zone?.classList.add('can-target');
-    });
-  } else {
-    // Direct attack triggers by clicking ANY opponent monster zone to launch attack
+    }
+  } else if (canDirect) {
     document.querySelectorAll('.opponent-m-zone').forEach(zone => {
+      zone.dataset.directTarget = 'true';
       zone.classList.add('can-target');
     });
   }
   updateBoardZoneAccessibility();
 }
+
+document.getElementById('btn-attack-direct')?.addEventListener('click', async event => {
+  const button = event.currentTarget;
+  if (button.hidden || button.disabled || selectedAttackerIndex === null || activeDialog
+    || pendingDecisionResolver || !game || game.isResolvingAction || game.currentTurn !== 'player'
+    || game.currentPhase !== 'battle') return;
+  const attacker = selectedAttackerIndex;
+  const card = game.getMonsterEntry?.('player', attacker)?.card;
+  const legal = game.getAvailableActions?.('player')?.directAttackCardUids;
+  if (!card || String(card.uid) !== button.dataset.attacker
+    || (Array.isArray(legal) ? !legal.includes(card.uid) : game.getMonsterEntries('opponent').length)) {
+    selectedAttackerIndex = null;
+    updateBattleHighlights();
+    return;
+  }
+  selectedAttackerIndex = null;
+  updateBattleHighlights();
+  await game.executeAttack(attacker, null);
+});
 
 /**
  * Adds an entry to the glass log sidebar
@@ -3764,7 +3892,11 @@ function updateInspector(card) {
     ${publicAttachmentDetails(publicCardAttachments(card))}
     <div class="inspector-desc">${safeDescription}</div>
   `;
-  if (inspectedBoardCard?.markup !== markup) display.innerHTML = markup;
+  if (inspectedBoardCard?.markup !== markup) {
+    display.innerHTML = markup;
+    const print = createCardPrint(card, imgUrl);
+    if (print) display.querySelector('.inspector-image-wrapper').replaceChildren(print);
+  }
   inspectedBoardCard = isPublicBoardCard(card) && card.uid ? { game, uid: card.uid, markup } : null;
 }
 
@@ -5163,7 +5295,7 @@ function syncZoneCard(zoneEl, card, side) {
   }
 
   if (card) {
-    const faceDown = card.isSetFaceDown || (side === 'opponent' && card.location === 'hand');
+    const faceDown = Boolean(card.isSetFaceDown || (side === 'opponent' && card.location === 'hand'));
     const concealIdentity = faceDown && side === 'opponent';
     // Concealed cards intentionally have no data-id, so locate them by their
     // non-sensitive state marker instead.
@@ -5185,7 +5317,8 @@ function syncZoneCard(zoneEl, card, side) {
     zoneEl.dataset.baseAriaLabel = baseAriaLabel;
     zoneEl.setAttribute('aria-label', baseAriaLabel);
 
-    if (!existingCardEl) {
+    // The front of a Set card has no printed details until the card is revealed.
+    if (!existingCardEl || existingCardEl.querySelector('.card-inner')?.classList.contains('face-down') !== faceDown) {
       zoneEl.innerHTML = '';
 
       if (card.position === 'defense') {
