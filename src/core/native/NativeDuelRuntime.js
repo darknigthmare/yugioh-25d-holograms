@@ -5,6 +5,7 @@
  */
 import { loadNativeCoreWasm } from './NativeCoreAssets.js';
 import { applyNativeCardScriptCorrections, getNativeCardScriptCorrection } from './NativeCardScriptCorrections.js';
+import { RED_EYES_METAL, nativeRedEyesMetalScript } from './NativeRedEyesMetalScript.js';
 import { nativeCardMatchesAnnounceOpcode } from './NativeDuelDecisions.js';
 import { NATIVE_LUA_COMPATIBILITY_NAME, NATIVE_LUA_COMPATIBILITY_SOURCE } from './NativeLuaCompatibility.js';
 import { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
@@ -45,6 +46,7 @@ export function createNativeScriptReader(scripts) {
     const source = scripts.get(name)
       ?? (/^c\d+\.lua$/.test(name) ? scripts.get(`official/${name}`) : null)
       ?? null;
+    if (source === null && name === RED_EYES_METAL.filename) return nativeRedEyesMetalScript(scripts);
     if (source === null) return null;
     const correction = getNativeCardScriptCorrection(name);
     if (!correction) return source;

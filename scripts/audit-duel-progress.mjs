@@ -12,6 +12,8 @@ import { getTcgAdvancedRestriction } from '../src/core/tcg/TcgAdvancedFormat.js'
 import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
 import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
 import { getCardImageUrl } from '../src/cards.js';
+import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
+import portraits from '../src/ui/ProxyPortraits.json' with { type: 'json' };
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
 import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
 import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
@@ -56,7 +58,12 @@ for (const race of types) shapes.add(geometry({ race, type: 'Effect Monster', at
 const coded = monsters.filter(individual);
 for (const card of coded) geometry(card);
 const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES).map(id => ({ id, type: 'Token' }));
-const tokenModels = tokens.filter(card => profile(card).tokenCode === card.id && geometry(card));
+const tokenShapes = new Set();
+const tokenModels = tokens.filter(card => {
+  if (profile(card).tokenCode !== card.id) return false;
+  tokenShapes.add(geometry(card));
+  return true;
+});
 const avatars = DUELIST_AVATARS.filter(avatar => {
   const model = createDuelistAvatarModel(avatar.id);
   try { return model.avatarId === avatar.id && model.group.userData.triangles > 0; }
@@ -77,6 +84,10 @@ const reference = card => {
   const url = getCardImageUrl(card.id);
   return url !== '/custom-card-back.png' && local(url);
 };
+const missingScan = coded.filter(c => !reference(c));
+const withPortrait = missingScan.filter(c => local(proxyPortrait(c.id)?.path));
+assert.equal(withPortrait.length, portraits.sheets.flatMap(sheet => sheet.ids).length,
+  'Every portrait must map to a distinct native model without a reference image');
 const sealedCards = new Set(SEALED_CARD_IDS);
 const sealedMonsters = monsters.filter(c => sealedCards.has(Number(c.id)));
 const sealedProducts = PRODUCTS.filter(p => {
@@ -116,9 +127,12 @@ const data = {
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
     ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],
     ['tokens', 'Jetons du catalogue avec une géométrie 3D', tokenModels.length, tokens.length],
+    ['tokenShapes', 'Formes 3D distinctes parmi les Jetons', tokenShapes.size, tokens.length],
     ['tokenArt', 'Jetons avec une illustration de référence locale', tokens.filter(c => local(profile(c).referenceArt)).length, tokens.length],
     ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
     ['art', 'Cartes avec une image locale dédiée', cards.filter(reference).length, cards.length],
+    ['portraits', 'Modèles individuels sans image de carte avec portrait 3D', withPortrait.length, missingScan.length],
+    ['illustrated', 'Cartes avec image locale ou portrait 3D', cards.filter(reference).length + withPortrait.length, cards.length],
     ['vfx', 'Effets de zone du HUD aussi construits en 3D', vfx.length, DUEL_BOARD_EFFECTS.length]
   ]
 };

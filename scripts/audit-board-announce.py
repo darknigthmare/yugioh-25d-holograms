@@ -157,6 +157,8 @@ def run(page, url, out, case, baseline):
                 search.fill('a legendary ocean')
                 assert page.locator(OPTION).count() == 1
                 assert page.locator(OPTION).get_attribute('data-code') == UMI
+                search.fill(LEGENDARY_OCEAN.zfill(8))
+                assert page.locator(OPTION).get_attribute('data-code') == UMI
             search.fill(MAGICIAN)
             assert not page.locator(choices).count()
             search.fill('blue-eyes white dragon')
@@ -191,6 +193,14 @@ def run(page, url, out, case, baseline):
             # the printed name must lead to the legal announcement code.
             search.fill('a legendary ocean')
             assert codes() == [UMI], codes()
+            search.fill(LEGENDARY_OCEAN.zfill(8))
+            assert codes() == [UMI], codes()
+            for number in ['10000110', '10000120', '00064865']:
+                search.fill(number)
+                assert not codes(), (number, codes())
+            for number in ['55144522', '88264978']:
+                search.fill(number)
+                assert codes() == [number], (number, codes())
             search.fill('dark hole')
             assert page.locator(f'{OPTION}[data-code="{code}"]').count() == 1
         if not baseline:

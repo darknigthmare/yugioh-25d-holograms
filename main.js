@@ -310,6 +310,10 @@ function dismissActiveDialog() {
     sealedRoom?.dismiss();
     return;
   }
+  if (activeDialog.id === 'monster-gallery-modal') {
+    closeMonsterGallery();
+    return;
+  }
 
   if (activeDialog.id === 'campaign-modal') {
     closeDialog(activeDialog, { restoreFocus: false });
@@ -490,6 +494,35 @@ sealedTrigger.addEventListener('click', async () => {
   } catch {
     sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
   } finally { sealedTrigger.disabled = false; }
+});
+const galleryDialog = document.getElementById('monster-gallery-modal');
+const galleryTrigger = document.getElementById('btn-open-gallery');
+let gallery = null;
+function closeMonsterGallery() {
+  gallery?.close();
+  openDialog(startModal, galleryTrigger);
+  requestAnimationFrame(() => galleryTrigger.scrollIntoView({block: 'center'}));
+}
+galleryTrigger.addEventListener('click', async () => {
+  const revision = dialogNavigationRevision;
+  galleryTrigger.disabled = true;
+  try {
+    const [{ MonsterGallery, galleryCatalogue }, resources] = await Promise.all([
+      import('./src/ui/MonsterGallery.js'), ensureNativeCatalogue()
+    ]);
+    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    gallery ??= new MonsterGallery(galleryDialog, galleryCatalogue(resources, nativeCatalogueToolkit), {
+      close: closeMonsterGallery, addCard: addSealedCard,
+      muted: () => uiMuted, toggle: () => muteBtn.click(),
+      attack: () => playAttack(-.35, .35), summon: () => playSummon(0)
+    });
+    gallery.open();
+    openDialog(galleryDialog, galleryDialog.querySelector('#mg-close'));
+  } catch {
+    gallery?.close();
+    gallery = null;
+    galleryTrigger.previousElementSibling.querySelector('p').textContent = 'Galerie indisponible. Réessayez pour charger le catalogue.';
+  } finally { galleryTrigger.disabled = false; }
 });
 const fieldAtlasDialog = document.getElementById('field-atlas-modal');
 let fieldAtlas = null;

@@ -1,3 +1,4 @@
+import { tokenCostume, buildTokenRaiment } from './HologramTokenRaiment.js';
 import * as THREE from 'three';
 import { createTokenGeometryTools } from './HologramTokenGeometry.js';
 
@@ -7,7 +8,8 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   const { solid, roundedSolid, curvedSheet, curve, taperedCurve, taperedPath, eyes } = createTokenGeometryTools(helpers);
   const anatomy = profile.tokenAnatomy, code = String(profile.tokenCode || '');
   const variant = profile.tokenVisual?.variant || '';
-  const body = profile.body, accent = profile.accent, eye = profile.eye;
+  const costume = tokenCostume(profile);
+  const [body,accent,eye] = costume || [profile.body, profile.accent, profile.eye];
   const dark = profile.hair || '#2d2937', ivory = '#e7dfcb', sides = [-1, 1];
 
   function skull(prefix, position, scale = 1, tint = ivory) {
@@ -384,7 +386,8 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     sphere('token-humanoid-nose','body',[0,y(2.98),.282],[.055,y(.073),.064],0,skin);
     curve('token-humanoid-mouth','dark',[[-.087,y(2.87),.248],[0,y(2.855),.271],[.087,y(2.87),.248]],.009,'#6d4f5a',5);
   }
-  if(female&&!['einherjar','moon-spirit'].includes(variant))longHair(variant==='world-legacy-spirit'?'#b1a5d0':dark,variant==='gorz-emissary'?1.62:1.15);
+  if (costume) buildTokenRaiment(costume, helpers);
+  else if(female&&!['einherjar','moon-spirit'].includes(variant))longHair(variant==='world-legacy-spirit'?'#b1a5d0':dark,variant==='gorz-emissary'?1.62:1.15);
   else if(!soldierHat&&variant!=='moon-spirit'){
     solid('token-humanoid-helmet-faceplate','accent',[[-.29,.29],[-.19,.06],[-.29,-.16],[0,-.02],[.29,-.16],[.19,.06],[.29,.29]],.06,[0,y(3.05),.23],undefined,accent);
     for(const side of sides)cone(`token-humanoid-crown-prong-${side}`,'accent',[side*.24,y(3.41),-.03],[.1,y(.4),.09],[0,0,side*-.3],accent);
@@ -414,7 +417,7 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     if(variant==='waltz-seraph'){sphere(`token-waltz-hand-orb-${side}-${arm}`,'eye',[endX,handY+.19,.18],[.14,.14,.14],1,'#cca759');}
     if(broad)for(let claw=0;claw<3;claw++)cone(`hand-${side}-token-fiend-claw-${claw}`,'accent',[endX+(claw-1)*.1,handY-.23,.27],[.044,.27,.045],[Math.PI,0,0],accent);
   }
-  if(angel||bat){for(const side of sides){wing(side,angel,angel&&variant!=='eva-angel'?'#343039':accent,variant==='eva-angel'?.8:1);if(variant==='eva-angel')wing(side,true,accent,.73,1);}}
+  if(angel||bat){for(const side of sides){wing(side,angel,costume ? accent : angel&&variant!=='eva-angel'?'#343039':accent,variant==='eva-angel'?.8:1);if(variant==='eva-angel')wing(side,true,accent,.73,1);}}
   if(angel||['waltz-seraph','world-legacy-spirit'].includes(variant))ring('token-spirit-halo','accent',[0,y(3.62),-.05],.35,undefined,.03,accent);
   if (['asmo-angel','deus-angel'].includes(variant)) {
     roundedSolid('token-angel-black-silver-breastplate','dark',[[-.43,.36],[-.2,.46],[0,.35],[.2,.46],[.43,.36],[.38,-.16],[.18,-.38],[0,-.46],[-.18,-.38],[-.38,-.16]],.105,[0,y(2.03),.271],undefined,'#202930',.019);
@@ -464,7 +467,7 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     rod('sword-token-doppel-gun-barrel','body',[.81,y(1.81),.31],[.81,y(1.82),.86],.057,.044,body);
   }else if(variant==='double-dude'){
     for(const side of sides){box(`sword-token-double-dude-crossed-weapon-${side}`,'accent',[side*.13,2.07,.33],[.13,1.2,.12],[0,0,side*.85],accent);curvedSheet(`token-double-dude-coat-tail-${side}`,'dark',[[0,0],[side*.35,-1.01],[side*.53,-1.17],[-side*.19,-1.04]],.033,[side*.21,1.56,-.17],undefined,dark);}
-  }else if(!floating&&!angel&&!bat&&!broad&&!zombie){
+  }else if(!costume&&!floating&&!angel&&!bat&&!broad&&!zombie){
     if(variant==='sky-striker'){
       roundedSolid('sword-token-sky-striker-blaster','dark',[[-.1,0],[-.17,.22],[-.12,.68],[.06,.77],[.12,.61],[.11,.12]],.14,[.84,1.43,.25],[-.12,0,.1],dark,.015);
       curvedSheet('sword-token-sky-striker-long-blade','body',[[-.105,0],[-.16,.56],[-.08,1.09],[.14,1.48],[.1,.75],[.08,.12]],.035,[.86,2.05,.25],[0,0,-.3],'#d3d9d8',{camber:.025,curl:.018});

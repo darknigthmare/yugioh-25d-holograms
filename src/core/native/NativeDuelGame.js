@@ -5,7 +5,7 @@ import { validateCustomDeck } from '../../ui/DeckBuilderRules.js';
 import { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
 import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
-  getNativeCardCopyIdentity } from './NativeCardCatalogue.js';
+  getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
 import { resolveNativeDuelPrompt, validateNativeDuelResponse } from './NativeDuelDecisions.js';
 import { createNativeVisualContext, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
@@ -748,6 +748,7 @@ export class NativeDuelGame {
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : null;
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
         resolveCard: reference => this._resolveCard(reference),
         isPublicCard: reference => this._isPublicCard(reference),
         sideForPlayer: player => this.sideForPlayer(player),
@@ -799,6 +800,7 @@ export class NativeDuelGame {
       constants: this.runtime.constants, metadata: this.resources.metadata,
       cardReader: this.runtime.options?.cardReader,
       isCardDeclarable: this.runtime.isCardDeclarable?.bind(this.runtime),
+      isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
       resolveCard: reference => this._resolveCard(reference),
       isPublicCard: reference => this._isPublicCard(reference)
     });

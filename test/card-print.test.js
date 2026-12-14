@@ -94,3 +94,31 @@ test('a Set card gains a printed face only upon reveal and loses it if Set again
     if (!isSet) assert.equal(faces[0].children[2].textContent, 'Supply Squad');
   }
 });
+
+test('portrait cells appear only on visible monster proxies and respect leading zeros', () => {
+  const card = { ...monster, id: '00102380' };
+  const gem = print(card).children[1];
+  assert.equal(gem.dataset.portrait, 'true');
+  const picture = gem.children[0];
+  assert.match(picture.style.backgroundImage, /^url\("\/portraits\/[0-9a-f]{16}\.webp"\)$/);
+  assert.deepEqual(print({ ...card, id: 102380 }).children[1].children[0].style, picture.style);
+  assert.equal(print({ ...card, card_type: 'spell' }).children[1].children.length, 0);
+  assert.equal(print({ ...card, id: '102380?name' }).children[1].children.length, 0);
+  assert.equal(print({ ...card, get id() { assert.fail(); }, hidden: true }), null);
+});
+
+test('Link markers match both native and public spellings, deduplicated and bounded', () => {
+  const gem = print({ ...monster, extra_type: 'link',
+    linkArrows: ['top', 'right', 'bottom_left', 'bottom-left', null, 'upside-down'] }).children[1];
+  assert.deepEqual(gem.children.map(c => c.dataset.direction), ['top', 'right', 'bottom-left']);
+  assert.deepEqual(gem.children.map(c => c.style.transform), ['rotate(0deg)', 'rotate(90deg)', 'rotate(225deg)']);
+  assert.equal(print({ ...monster, linkArrows: ['left'] }).children[1].children.length, 0);
+});
+
+test('a Pendulum proxy retains both scales even on an Xyz frame, including zero', () => {
+  const card = { ...monster, type: 'Xyz Pendulum Effect Monster', leftScale: 0, rscale: 13 };
+  const printed = print(card);
+  assert.equal(printed.dataset.family, 'xyz');
+  assert.deepEqual(printed.children[1].children.map(c => [c.dataset.side, c.textContent]), [['left','0'], ['right','13']]);
+  assert.equal(print({ ...card, leftScale: -1, rscale: NaN }).children[1].children.length, 0);
+});

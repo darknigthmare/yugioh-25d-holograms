@@ -1,4 +1,6 @@
-// Public, printed characteristics only. No script, image fetch or lookup of
+import { applyPortrait } from './ProxyPortraits.js';
+
+// Public, printed characteristics only. No script, remote image or lookup of
 // the duel instance. The caller decides whether a card is being shown.
 const labels = {
   normal: 'Normal', effect: 'Effet', ritual: 'Rituel', fusion: 'Fusion',
@@ -52,6 +54,35 @@ function points(value) {
   return Number.isInteger(value) && value >= 0 ? String(value) : '?';
 }
 
+const directions = ['top', 'top-right', 'right', 'bottom-right', 'bottom', 'bottom-left', 'left', 'top-left'];
+
+function monsterDetails(gem, card, family, span) {
+  const portrait = span('card-print-portrait');
+  if (applyPortrait(portrait, card.id)) {
+    gem.dataset.portrait = 'true';
+    gem.appendChild(portrait);
+  }
+  if (family === 'link' && Array.isArray(card.linkArrows)) {
+    const arrows = new Set(card.linkArrows.filter(v => typeof v === 'string')
+      .map(v => v.toLowerCase().replace('_', '-')));
+    for (const [index, direction] of directions.entries()) {
+      if (!arrows.has(direction)) continue;
+      const arrow = span('card-print-arrow');
+      arrow.dataset.direction = direction;
+      arrow.style.transform = 'rotate(' + index * 45 + 'deg)';
+      gem.appendChild(arrow);
+    }
+  }
+  if (card.isPendulumMonster || /Pendulum/i.test(card.type)) {
+    for (const [side, value] of [['left', card.leftScale ?? card.lscale], ['right', card.rightScale ?? card.rscale]]) {
+      if (!Number.isInteger(value) || value < 0 || value > 13) continue;
+      const scale = span('card-print-scale', String(value));
+      scale.dataset.side = side;
+      gem.appendChild(scale);
+    }
+  }
+}
+
 export function createCardPrint(card, imageUrl, documentRef = globalThis.document) {
   if (imageUrl && !/(?:^|\/)(?:native-unknown|custom-card-back)\.png(?:[?#].*)?$/i.test(imageUrl)) return null;
   if (!card || card.hidden || card.private || card.isHidden || card.location === 'deck') return null;
@@ -91,7 +122,9 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
     footer.textContent = subtype(card);
   }
   face.appendChild(header);
-  face.appendChild(span('card-print-gem'));
+  const gem = span('card-print-gem');
+  if (card.card_type === 'monster') monsterDetails(gem, card, family, span);
+  face.appendChild(gem);
   face.appendChild(title);
   face.appendChild(footer);
   return face;

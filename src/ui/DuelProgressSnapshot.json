@@ -2,9 +2,9 @@
   "format": "2026-09-21",
   "asOf": "2026-10-08",
   "catalogue": {
-    "native": 14355,
-    "tcg": 13847,
-    "tcgDeckEligible": 13726
+    "native": 14356,
+    "tcg": 13848,
+    "tcgDeckEligible": 13727
   },
   "soundSignatures": 32,
   "metrics": [
@@ -89,13 +89,19 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      385,
-      9374
+      1747,
+      9375
     ],
     [
       "tokens",
       "Jetons du catalogue avec une géométrie 3D",
       240,
+      240
+    ],
+    [
+      "tokenShapes",
+      "Formes 3D distinctes parmi les Jetons",
+      218,
       240
     ],
     [
@@ -114,7 +120,19 @@
       "art",
       "Cartes avec une image locale dédiée",
       406,
-      14355
+      14356
+    ],
+    [
+      "portraits",
+      "Modèles individuels sans image de carte avec portrait 3D",
+      1696,
+      1696
+    ],
+    [
+      "illustrated",
+      "Cartes avec image locale ou portrait 3D",
+      2102,
+      14356
     ],
     [
       "vfx",

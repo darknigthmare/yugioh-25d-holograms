@@ -12,8 +12,8 @@ const fixture = await loadTcgFormatFixture();
 const card = code => createNativeTcgCardTemplate(inputs.resources, code);
 
 test('full strict TCG search supplies eligible iconic cards and rejects OCG/prerelease cards', () => {
-  assert.equal(getNativeTcgCardCatalogueCount(inputs.resources), 13847);
-  for (const code of [10000000,10000010,10000020,70095154,89943723,84013237,72989439,14558127]) {
+  assert.equal(getNativeTcgCardCatalogueCount(inputs.resources), 13848);
+  for (const code of [10000000,10000010,10000020,70095154,89943723,84013237,72989439,14558127,88264978]) {
     const template = card(code);
     assert.ok(template, String(code));
     assert.equal(template.supportedInStrict, true);
@@ -39,6 +39,7 @@ test('forbidden cards remain inspectable and cannot be added to any strict deck 
 test('a full-catalogue strict forty-card deck starts in real WASM and ignores saved presentation forgeries', async () => {
   const deck = fixture.legalDeck();
   deck.mainDeck[0] = card(70095154);
+  deck.mainDeck[1] = card(88264978);
   deck.extraDeck = [card(84013237)];
   assert.equal(validateCustomDeck(deck, 'strict', fixture.options).valid, true);
   const forged = deck.mainDeck.map(template => ({ ...template, name: 'NOM FAUX DU SAVE',

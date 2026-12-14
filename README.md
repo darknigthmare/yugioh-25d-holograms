@@ -20,6 +20,14 @@ Depuis la préparation de partie, **Ouvrir les packs** propose 50 produits origi
 
 Le mode **Raretés répertoriées**, actif par défaut, associe chaque carte à une rareté documentée pour son numéro. La fiche du proxy indique les références connues. **Logo et tirages** permet aussi de choisir les finitions libres des anciens packs. Les 50 séries et leurs probabilités sont propres au jeu. Voir le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) et les [contrôles des cartes et des impressions](docs/audits/cartes-et-impressions-2026-12-14.md). Le catalogue libre comporte désormais 385 modèles individuels sur 9 374 monstres.
 
+## Galerie des monstres
+
+Depuis la préparation du duel, choisissez **Galerie 3D**. Le premier filtre affiche les 1 747 modèles individuels. **Tout le catalogue** étend la recherche aux 9 375 monstres, avec un indicateur de silhouette partagée. Cherchez par nom ou numéro, choisissez le Type et l’Attribut, puis faites tourner le modèle au doigt, à la souris ou au clavier. Les boutons latéraux passent d’un monstre à l’autre. Les animations utilisent les effets de combat du plateau et respectent le réglage de mouvement réduit. Un Lien ne peut pas prendre la position de Défense.
+
+**Ajouter au Deck** utilise les limites TCG et choisit la section Main ou Extra. Le jeu emploie 1 696 portraits issus des modèles 3D pour les proxies visibles sans image. Les [mesures et limites de la galerie](docs/audits/galerie-3d-2026-12-14.md) distinguent ces rendus des 406 images de cartes locales.
+
+Dans l’Atlas des Jetons, recherchez aussi les cartes génératrices. La comparaison distingue le visuel du Jeton de celui de sa génératrice.
+
 ## Couverture du jeu
 
 Depuis la préparation, ouvrez **Couverture du jeu · règles, cartes et modèles 3D** pour consulter les nombres et pourcentages par catégorie. Le [relevé détaillé du 14 décembre](docs/audits/duel-hud-et-couverture-2026-12-14.md) distingue modèles individuels, silhouettes partagées et effets testés. Vérifiez-le avec `npm run audit:progress`.
@@ -42,11 +50,11 @@ La [vérification du 13 décembre 2026](docs/audits/duel-fidelity-2026-12-13.md)
 
 | Mode | Moteur et cartes | Validation du Deck |
 | --- | --- | --- |
-| **TCG Advanced strict**, par défaut | Moteur natif ; recherche dans **13 847 cartes TCG** du catalogue local, dont les Terrains admissibles. | Main 40–60, Extra/Side 0–15, copies cumulées et liste Advanced complète du 21 septembre 2026 (dates particulières incluses). Les interdits restent consultables ; OCG et prépublications non confirmées sont exclus du catalogue strict. |
+| **TCG Advanced strict**, par défaut | Moteur natif ; recherche dans **13 848 cartes TCG** du catalogue local, dont les Terrains admissibles. | Main 40–60, Extra/Side 0–15, copies cumulées et liste Advanced complète du 21 septembre 2026 (dates particulières incluses). Les interdits restent consultables ; OCG et prépublications non confirmées sont exclus du catalogue strict. |
 | **Duel libre** | Même moteur natif ; les 339 Terrains, y compris OCG et annoncés, et recherche dans le catalogue CDB local après son chargement. | Même taille et sections ; trois copies combinées par nom, sans liste Forbidden/Limited. Les véritables alias de nom et d’illustration partagent cette limite. |
 | **Anime Sandbox** | Moteur JavaScript historique, 80 cartes de départ et recherche dans le catalogue local. L’API peut suggérer des numéros si une recherche par nom échoue. | Le jeu vérifie chaque numéro et récupère les caractéristiques locales. Certains effets restent simplifiés, avec **29 scripts de Terrain JavaScript**. |
 
-Le catalogue de Duel libre contient **14 355 identités de cartes** après normalisation des illustrations alternatives et des doublons provisoires. Il accepte les cartes ordinaires dont les données et scripts sont présents, ainsi que les monstres Normal sans script nécessaire. Les jetons restent créés par le moteur pendant le Duel. Cette présence technique ne certifie pas toutes leurs interactions. Dix cartes hors bibliothèque historique disposent de leurs références JPEG exactes locales, dont les trois Dieux égyptiens, Cyber Dragon, Néos, Utopie, Black Luster Soldier et Floraison de Cendres. Les partenaires sans référence locale utilisent le repli explicitement inconnu.
+Le catalogue de Duel libre contient **14 356 identités de cartes** après normalisation des illustrations alternatives et des doublons provisoires. Il accepte les cartes ordinaires dont les données et scripts sont présents, ainsi que les monstres Normal sans script nécessaire. Les jetons restent créés par le moteur pendant le Duel. Cette présence technique ne certifie pas toutes leurs interactions. Dix cartes hors bibliothèque historique disposent de leurs références JPEG exactes locales, dont les trois Dieux égyptiens, Cyber Dragon, Néos, Utopie, Black Luster Soldier et Floraison de Cendres. Les partenaires sans référence locale utilisent le repli explicitement inconnu.
 
 Le moteur natif décide des phases, Invocations, coûts, cibles, matériaux, zones, chaînes et résultats du combat. L’interface affiche ses décisions et les statistiques qu’il retourne. Les procédures particulières, dont Contact Fusion ou Invocations alternatives, appartiennent aux scripts amont ; leur présence dans le moteur ne vaut pas preuve d’un parcours UI complet pour chaque carte.
 

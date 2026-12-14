@@ -39,7 +39,7 @@ test('only canonical TCG monster passcodes have wildlife profiles', async () => 
 });
 
 test('each new sculpture has its own canonical key, vertex layout and public combat cue', () => {
-  assert.equal(entries.length, 351);
+  assert.equal(entries.length, 1713);
   assert.equal(new Set(entries.map(([, p]) => p.id)).size, entries.length);
   const seen = new Map();
   let references = 0;

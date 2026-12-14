@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
+import { createNativeTcgCardTemplate, isPublicNativeDeclaration } from '../src/core/native/NativeCardCatalogue.js';
+import { findAnnounceCards } from '../src/ui/BoardAnnouncement.js';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS } from '../src/core/native/NativeDuelGame.js';
 import { chooseNativeAIResponse, nativeCardMatchesAnnounceOpcode, resolveNativeDuelPrompt,
   translateNativePrompt, validateNativeDuelResponse } from '../src/core/native/NativeDuelDecisions.js';
@@ -113,7 +115,50 @@ test('a card alias is an independent declaration only when the engine allows it'
   assert.deepEqual(withAliases.request.choices.find(c => c.value === 22702055).aliases, []);
 });
 
-async function setup(t, startingPlayer, declare) {
+test('declaration passcodes resolve to the permitted name, never to a disallowed answer or source row', () => {
+  const options = { metadata: resources.metadata, cardReader: code => resources.cards.get(code),
+    isPublicDeclaration: code => isPublicNativeDeclaration(resources, 'strict', code) };
+  const select = opcodes => translateNativePrompt({ type: 142, player: 0, opcodes }, options);
+  const restricted = select([22702055n, opcode(256)]);
+  for (const query of ['A Legendary Ocean', 'Océan légendaire', '00295517', '2819435']) {
+    assert.deepEqual(findAnnounceCards(restricted.request.choices, query).map(c => c.value), [22702055]);
+  }
+  assert.deepEqual(findAnnounceCards(restricted.request.choices, 'Fusion Substitute'), []);
+  assert.deepEqual(restricted.toResponse(22702055), { type: 18, card: 22702055 });
+  assert.equal(restricted.toResponse(295517), null);
+  const tcg = select([1n]);
+  assert.equal(tcg.request.choices.length, 13830);
+  assert.equal(new Set(tcg.request.choices.map(c => c.name_en)).size, 13830);
+  const printed = new Set(tcg.request.choices.flatMap(c => [c.passcode, ...c.aliasPasscodes ?? []]));
+  const catalogue = new Set([...resources.cards.keys()].map(code => createNativeTcgCardTemplate(resources, code)?.id)
+    .filter(Boolean));
+  assert.deepEqual(printed, catalogue, 'all ordinary TCG passcodes map to exactly the available declared names');
+  const valid = code => tcg.validate({ type: 18, card: code });
+  for (const code of [64865, 10000110, 10000120, 71645243, 100458006, 12845564]) assert.equal(valid(code), false);
+  for (const code of [55144522, 88264978, 101402095, 78734254]) assert.equal(valid(code), true);
+  assert.deepEqual(findAnnounceCards(tcg.request.choices, '12845564').map(c => c.value), [101402095]);
+  assert.deepEqual(findAnnounceCards(tcg.request.choices, '101402095'), []);
+  const explicit = select([1n, opcode(20), opcode(21)]);
+  for (const code of [71645243, 295517]) assert.deepEqual(explicit.toResponse(code), { type: 18, card: code });
+  for (const code of [10000110, 10000120, 9995767]) assert.equal(explicit.toResponse(code), null);
+  assert.deepEqual(findAnnounceCards(explicit.request.choices, '00295517').map(c => c.value), [295517]);
+});
+
+test('an AI cannot expand a restricted declaration with an internal entry or an OCG-only code', async () => {
+  const codes = [64865, 10000110, 22702055];
+  const metadata = new Map(codes.map(code => [code, resources.metadata.get(code)]));
+  const prompt = { type: 142, player: 1, opcodes: [1n] };
+  const result = await resolveNativeDuelPrompt({ prompt, metadata,
+    cardReader: code => resources.cards.get(code),
+    isPublicDeclaration: code => isPublicNativeDeclaration(resources, 'strict', code),
+    legalAI({ request }) {
+      assert.deepEqual(request.choices.map(c => c.value), [22702055]);
+      return { type: 18, card: 64865 };
+    } });
+  assert.deepEqual(result, { type: 18, card: 22702055 });
+});
+
+async function setup(t, startingPlayer, declare, rulesMode = 'native') {
   const team = { startingLP: 8000, startingDrawCount: 0, drawCountPerTurn: 0 };
   const messages = [];
   const game = new NativeDuelGame({
@@ -123,7 +168,7 @@ async function setup(t, startingPlayer, declare) {
       if (request.multiple) return request.candidates.slice(0, request.minimum).map(card => card.uid);
       return request.choices[0].value;
     }
-  }, { rulesMode: 'native', nativeResources: resources, seed: [1n, 2n, 3n, 4n], aiDelay: 0,
+  }, { rulesMode, nativeResources: resources, seed: [1n, 2n, 3n, 4n], aiDelay: 0,
     teams: [team, team], validateDeck: () => ({ valid: true, issues: [] }),
     runtimeOptions: { onMessages: batch => messages.push(...batch) } });
   assert.equal(await game.initDecks([{ id: 46986414 }], [{ id: 46986414 }], [], [], { startingPlayer }), true);
@@ -139,6 +184,33 @@ async function setup(t, startingPlayer, declare) {
   const add = (code, location, side = 'player', sequence = 0, position = P.FACEUP_ATTACK) =>
     game.runtime.addCard({ code, controller: game.controllerForSide(side), location, sequence, position });
   return { game, L, P, M, add, messages };
+}
+
+for (const mode of ['strict', 'native']) {
+  test('Prohibition checks the same public names for the dock and raw replies in ' + mode, async t => {
+    const { game, L, add } = await setup(t, 'player', request => {
+      const offered = new Set(request.choices.map(c => c.value));
+      assert.equal(offered.size, mode === 'strict' ? 13830 : 14335);
+      assert.equal(offered.has(64865), mode === 'native');
+      assert.ok(offered.has(55144522), 'a Forbidden card can still be named');
+      assert.ok(!offered.has(10000110) && !offered.has(10000120));
+      return undefined; // leave the prompt pending for a typed answer
+    }, mode);
+    add(43711255, L.HAND);
+    add(97590747, L.HAND);
+    assert.ok(await game.start());
+    const hand = code => game.playerHand.find(c => c.id === code);
+    assert.ok(await game.playSpellTrap(hand(43711255).uid, 0));
+    const prompt = game.runtime.pendingPrompt;
+    assert.equal(prompt.type, 142);
+    const answer = card => game.respondNative({ type: 18, card });
+    for (const code of [10000110, 10000120, 295517, 71645243, ...(mode === 'strict' ? [64865] : [])]) {
+      assert.equal(await answer(code), false);
+      assert.equal(game.runtime.pendingPrompt, prompt);
+    }
+    assert.ok(await answer(97590747));
+    assert.ok(!game.getAvailableActions().normalSummonCardUids.includes(hand(97590747).uid));
+  });
 }
 
 for (const first of ['player', 'opponent']) {

@@ -1,0 +1,280 @@
+import './MonsterGallery.css';
+import { getCardCroppedImageUrl } from '../cards.js';
+import { applyPortrait } from './ProxyPortraits.js';
+import { galleryResults } from './MonsterGalleryCatalogue.js';
+import { MonsterGalleryPreview } from './MonsterGalleryPreview.js';
+
+export { galleryCatalogue } from './MonsterGalleryCatalogue.js';
+
+const attributes = { DARK: 'Ténèbres', EARTH: 'Terre', FIRE: 'Feu', LIGHT: 'Lumière',
+  WATER: 'Eau', WIND: 'Vent', DIVINE: 'Divin' };
+const ranks = value => Number.isInteger(value) && value >= 0 ? String(value) : '?';
+const label = card => card.extra_type === 'link' ? 'Lien ' + card.linkRating
+  : card.extra_type === 'xyz' ? 'Rang ' + card.rank : 'Niv. ' + card.level;
+const count = number => number.toLocaleString('fr-FR');
+const size = 12;
+
+function mountPortrait(node, card) {
+  if (applyPortrait(node, card.id)) return;
+  const src = getCardCroppedImageUrl(card.id);
+  if (src !== '/custom-card-back.png') {
+    const image = document.createElement('img');
+    image.src = src;
+    image.alt = '';
+    node.append(image);
+  } else {
+    node.dataset.attribute = card.attribute;
+    node.textContent = attributes[card.attribute] || card.attribute;
+  }
+}
+
+export class MonsterGallery {
+  constructor(root, catalogue, actions) {
+    this.root = root;
+    this.catalogue = catalogue;
+    this.actions = actions;
+    this.page = 0;
+    this.$ = id => root.querySelector('#mg-' + id);
+    const $ = this.$;
+    // Static shell only. All card metadata and feedback use textContent.
+    root.innerHTML = `
+      <div class="mg-layout">
+        <header><div><small>DUEL 2.5D &nbsp; / &nbsp; MODÈLES 3D</small><h2 id="mg-title">Galerie des monstres</h2></div>
+          <div class="mg-nav"><button id="mg-mute"></button><button id="mg-close">Fermer &nbsp; ×</button></div></header>
+        <section class="mg-browse" aria-label="Catalogue des monstres">
+          <div class="mg-filters">
+            <input type="search" id="mg-query" placeholder="Nom ou numéro" aria-label="Nom ou numéro de carte">
+            <select id="mg-mode" aria-label="Modèles et format">
+              <option value="individual">3D individuelle</option><option value="all">Tout le catalogue</option>
+              <option value="tcg">Jouables en TCG</option><option value="shared">3D partagée</option>
+            </select>
+            <select id="mg-race" aria-label="Type"><option value="">Tous les Types</option></select>
+            <select id="mg-attribute" aria-label="Attribut"><option value="">Tous les Attributs</option></select>
+          </div>
+          <div class="mg-pager"><output id="mg-count"></output>
+            <button id="mg-prev" aria-label="Page précédente">‹</button><span id="mg-page"></span>
+            <button id="mg-next" aria-label="Page suivante">›</button></div>
+          <div id="mg-grid"></div>
+          <button id="mg-reset" hidden>Effacer les filtres et voir tout le catalogue</button>
+        </section>
+        <section id="mg-view" aria-labelledby="mg-name">
+          <div class="mg-bar"><div><small id="mg-code"></small><h3 id="mg-name"></h3></div><span id="mg-attribute-tag"></span></div>
+          <div class="mg-stage">
+            <div id="mg-host" tabindex="0" aria-label="Rotation à la souris, au doigt ou avec les flèches du clavier"></div>
+            <small id="mg-model"></small>
+            <button id="mg-back" aria-label="Monstre précédent">‹</button>
+            <button id="mg-forward" aria-label="Monstre suivant">›</button>
+            <div class="mg-view-tools">
+              <button id="mg-left" aria-label="Tourner à gauche">↶</button>
+              <button id="mg-center" aria-label="Recentrer et réinitialiser le zoom">◎</button>
+              <button id="mg-right" aria-label="Tourner à droite">↷</button>
+              <input id="mg-zoom" aria-label="Zoom" type="range" value="1" min=".75" max="1.8" step=".05">
+            </div>
+          </div>
+          <div class="mg-stats"><span id="mg-type"></span><strong id="mg-atk"></strong><strong id="mg-def"></strong></div>
+          <div id="mg-controls"><button id="mg-pose">Défense</button><button id="mg-summon">Invocation</button><button id="mg-attack">Attaque</button></div>
+          <details id="mg-text"><summary>Texte de la carte</summary><p id="mg-description"></p></details>
+          <div class="mg-actions"><span id="mg-format"></span><button id="mg-add">+ Ajouter au Deck</button></div>
+          <div id="mg-note" role="status"></div>
+        </section>
+      </div>`;
+    if (!actions.close) $('close').hidden = true;
+    if (!actions.addCard) $('add').hidden = true;
+    $('close').onclick = actions.close;
+    $('mute').hidden = !actions.toggle;
+    $('mute').onclick = () => { actions.toggle(); this.soundLabel(); };
+    $('back').onclick = () => this.navigate(-1);
+    $('forward').onclick = () => this.navigate(1);
+    for (const key of ['race', 'attribute']) {
+      for (const name of [...new Set(catalogue.map(({ card }) => card[key]))].filter(Boolean).sort()) {
+        $(key).add(new Option(key === 'attribute' ? attributes[name] || name : name, name));
+      }
+    }
+    for (const key of ['query', 'mode', 'race', 'attribute']) {
+      $(key).oninput = () => {
+        if (key === 'query') {
+          clearTimeout(this.searchDelay);
+          this.searchDelay = setTimeout(() => this.filter(), 120);
+        } else this.filter();
+      };
+    }
+    $('reset').onclick = () => {
+      $('query').value = $('race').value = $('attribute').value = '';
+      $('mode').value = 'all';
+      this.filter();
+      $('query').focus();
+    };
+    $('next').onclick = () => this.draw(this.page + 1);
+    $('prev').onclick = () => this.draw(this.page - 1);
+    $('host').addEventListener('token-atlas-preview-unavailable', () => this.fallback());
+    $('left').onclick = () => this.preview?.rotateBy(-Math.PI / 6);
+    $('right').onclick = () => this.preview?.rotateBy(Math.PI / 6);
+    $('center').onclick = () => {
+      $('zoom').value = '1';
+      this.preview?.zoom(1);
+      this.preview?.recenter();
+    };
+    $('zoom').oninput = () => this.preview?.zoom(Number($('zoom').value));
+    $('pose').onclick = () => this.togglePose();
+    for (const kind of ['attack', 'summon']) {
+      $(kind).onclick = () => {
+        if (kind === 'attack' && this.preview?.defense) this.togglePose();
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.preview?.animate(kind);
+        else $('note').textContent = 'Animations désactivées par le réglage de mouvement réduit.';
+        actions[kind]?.();
+      };
+    }
+    $('add').onclick = async () => {
+      const selected = this.selection;
+      const current = () => selected === this.selection;
+      $('add').disabled = true;
+      try {
+        const feedback = await actions.addCard(selected.card.id, current);
+        if (current()) $('note').textContent = feedback || '';
+      } catch {
+        if (current()) $('note').textContent = 'Ajout impossible. Vérifiez le Deck.';
+      } finally {
+        if (current()) $('add').disabled = false;
+      }
+    };
+  }
+
+  open() {
+    this.root.scrollTop = 0;
+    this.soundLabel();
+    this.filter(this.page, this.lastId);
+  }
+
+  soundLabel() {
+    const muted = this.actions.muted?.() === true;
+    this.$('mute').textContent = muted ? 'Son coupé' : 'Son actif';
+    this.$('mute').setAttribute('aria-pressed', String(!muted));
+  }
+
+  navigate(delta) {
+    const index = this.results.findIndex(item => item.card.id === this.lastId) + delta;
+    const next = this.results[index];
+    if (!next) return;
+    if (Math.floor(index / size) !== this.page) this.draw(Math.floor(index / size), next.card.id);
+    else this.select(next);
+  }
+
+  filter(page = 0, initial) {
+    clearTimeout(this.searchDelay);
+    const $ = this.$;
+    this.results = galleryResults(this.catalogue, {
+      query: $('query').value, race: $('race').value, attribute: $('attribute').value, mode: $('mode').value
+    });
+    this.draw(page, initial);
+  }
+
+  draw(page, initial) {
+    const $ = this.$;
+    const pages = Math.ceil(this.results.length / size);
+    this.page = Math.max(0, Math.min(page, pages - 1));
+    const start = this.page * size;
+    const items = this.results.slice(start, start + size);
+    $('grid').replaceChildren();
+    $('count').textContent = count(this.results.length) + (this.results.length === 1 ? ' monstre' : ' monstres');
+    $('page').textContent = pages ? (this.page + 1) + ' / ' + pages : '0 / 0';
+    $('prev').disabled = !this.page;
+    $('next').disabled = this.page + 1 >= pages;
+    $('view').hidden = !items.length;
+    $('reset').hidden = !!items.length;
+    if (!items.length) {
+      this.preview?.stopAnimation();
+      this.preview?.setVisible(false);
+      this.selection = null;
+      return;
+    }
+    for (const item of items) {
+      const button = document.createElement('button');
+      const portrait = document.createElement('span');
+      const name = document.createElement('span');
+      portrait.className = 'mg-portrait';
+      portrait.setAttribute('aria-hidden', 'true');
+      mountPortrait(portrait, item.card);
+      name.textContent = item.card.name;
+      button.title = item.card.name;
+      button.dataset.id = item.card.id;
+      button.append(portrait, name);
+      button.onclick = () => this.select(item);
+      $('grid').append(button);
+    }
+    this.select(items.find(i => i.card.id === initial) || items[0]);
+  }
+
+  select(item) {
+    const $ = this.$;
+    const { card, individual, limit } = item;
+    this.selection = { card };
+    this.lastId = card.id;
+    $('back').disabled = this.results[0] === item;
+    $('forward').disabled = this.results.at(-1) === item;
+    const grid = $('grid');
+    for (const button of grid.children) {
+      const selected = button.dataset.id === card.id;
+      button.setAttribute('aria-pressed', String(selected));
+      if (selected && grid.scrollWidth > grid.clientWidth) {
+        grid.scrollLeft += button.getBoundingClientRect().left - grid.getBoundingClientRect().left
+          - (grid.clientWidth - button.clientWidth) / 2;
+      }
+    }
+    $('name').textContent = card.name;
+    $('code').textContent = 'Nº ' + card.id.padStart(8, '0') + '   /   ' + card.race;
+    $('attribute-tag').textContent = attributes[card.attribute] || card.attribute;
+    $('model').textContent = individual ? 'Modèle individuel' : 'Silhouette partagée';
+    $('atk').textContent = 'ATK ' + ranks(card.atk);
+    $('def').textContent = card.extra_type === 'link' ? '' : 'DEF ' + ranks(card.def);
+    $('type').textContent = label(card) + (card.isPendulumMonster ? ' · Échelles ' + card.lscale + ' / ' + card.rscale : '')
+      + (card.extra_type === 'link' ? '  ' + (card.linkArrows || []).map(key =>
+        ({ top: '↑', bottom: '↓', left: '←', right: '→', top_left: '↖', top_right: '↗', bottom_left: '↙', bottom_right: '↘' })[key.replace('-', '_')]).join(' ') : '');
+    $('description').textContent = card.desc || card.rulesText || '';
+    $('text').hidden = !$('description').textContent;
+    $('format').textContent = limit == null ? 'Hors TCG' : ['Interdite en TCG', 'TCG · Limitée', 'TCG · Semi-limitée', 'TCG · 3 exemplaires maximum'][limit];
+    $('add').disabled = !limit;
+    $('note').textContent = '';
+    $('zoom').value = '1';
+    $('pose').disabled = card.extra_type === 'link';
+    $('pose').textContent = 'Défense';
+    try {
+      if (!this.preview) {
+        $('host').replaceChildren();
+        this.preview = new MonsterGalleryPreview($('host'), card);
+      } else {
+        this.preview.defense = false;
+        this.preview.setAvatar(card);
+        this.preview.setVisible(true);
+      }
+      $('controls').hidden = $('zoom').parentElement.hidden = false;
+    } catch { this.fallback(); }
+  }
+
+  togglePose() {
+    const preview = this.preview;
+    if (!preview || this.selection.card.extra_type === 'link') return;
+    preview.setPose(preview.defense ? 'attack' : 'defense');
+    preview.zoom(Number(this.$('zoom').value));
+    this.$('pose').textContent = preview.defense ? 'Position ATK' : 'Défense';
+  }
+
+  fallback() {
+    const $ = this.$;
+    this.preview?.dispose();
+    this.preview = null;
+    if (!this.selection) return;
+    $('controls').hidden = $('zoom').parentElement.hidden = true;
+    $('host').replaceChildren();
+    const fallback = document.createElement('span');
+    fallback.className = 'mg-portrait';
+    mountPortrait(fallback, this.selection.card);
+    $('host').append(fallback);
+    $('model').textContent = 'Aperçu fixe · WebGL indisponible';
+  }
+
+  close() {
+    clearTimeout(this.searchDelay);
+    this.preview?.dispose();
+    this.preview = this.selection = null;
+  }
+}

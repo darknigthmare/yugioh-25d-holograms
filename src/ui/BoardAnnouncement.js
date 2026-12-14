@@ -19,7 +19,8 @@ function indexChoices(choices) {
     const code = String(choice.passcode ?? choice.value);
     const name = choice.name_fr || choice.name || choice.label;
     const terms = [name, choice.name_en, choice.label, ...(choice.aliases || [])];
-    return { name, code, value: choice.value, artId: choice.artId || code, text: normalize(terms.join(' ')) };
+    return { name, code, value: choice.value, artId: choice.artId || code, text: normalize(terms.join(' ')),
+      aliasPasscodes: choice.aliasPasscodes };
   });
   entries.sort((a, b) => compare(a.name, b.name) || compare(a.code, b.code));
   indexed.set(choices, entries);
@@ -32,7 +33,7 @@ export function findAnnounceCards(choices, query) {
   if (!needle) return rows;
   if (/^\d+$/.test(needle)) {
     const code = needle.replace(/^0+(?=\d)/, '');
-    const exact = rows.find(row => row.code === code);
+    const exact = rows.find(row => row.code === code) ?? rows.find(row => row.aliasPasscodes?.includes(code));
     if (exact) return [exact];
   }
   const terms = needle.split(' ');

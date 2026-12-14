@@ -1,4 +1,8 @@
 import { coastGroups } from './HologramWildlifeCoastProfiles.js';
+import { skyGroups } from './HologramWildlifeSkyProfiles.js';
+import { mechaGroups } from './HologramWildlifeMechaProfiles.js';
+import { groveGroups } from './HologramWildlifeGroveProfiles.js';
+import { reefGroups } from './HologramWildlifeReefProfiles.js';
 import { landGroups } from './HologramWildlifeLandProfiles.js';
 
 // Per-print sculpt selections. Identifiers are canonical public passcodes,
@@ -8,6 +12,9 @@ import { landGroups } from './HologramWildlifeLandProfiles.js';
 const illustrated = new Set(['vanguard', 'armor', 'magi', 'rider', 'goblin']);
 const groups = [
   ...coastGroups, ...landGroups,
+  ...skyGroups,
+  ...mechaGroups,
+  ...groveGroups, ...reefGroups,
   ['vanguard', 'warrior', 'blade', [
     [64428736, 'gator', '#77ac35', '#e93029'],
     [49791927, 'armored-tiger', '#e68d38', '#506eb5'],
@@ -155,11 +162,11 @@ const groups = [
 ];
 
 export const WILDLIFE_PROFILES = Object.freeze(Object.fromEntries(
-  groups.flatMap(([group, family, attack, models]) => models.map(([id, motif, body, accent, effect]) => [
+  groups.flatMap(([group, family, attack, models]) => models.map(([id, motif, body, accent, effect, digital]) => [
     id, Object.freeze({
       id: 'nature-' + motif, family, anatomy: motif, wildlifeGroup: group, body, accent, eye: '#ffe586',
       attack: effect || attack,
-      ...(id === 65170459 ? { digital: true } : {}),
+      ...(id === 65170459 || digital ? { digital: true } : {}),
       ...(id === 98978921 ? { referenceArt: '/tokens/duel-cropped/98978921.jpg', digital: true } : {}),
       ...(id === 67922702 ? { referenceArt: '/tokens/generators/67922702.jpg' } : {}),
       ...(illustrated.has(group) ? { referenceArt: '/cards/cropped/' + id + '.jpg' } : {})

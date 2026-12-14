@@ -459,8 +459,11 @@ function declarationChoices(prompt, options) {
     if (eligible.has(code) || card.ot === 0) continue;
     const data = options.cardReader?.(code) ?? card.nativeData ?? card.data ?? card;
     const target = eligible.get(data.alias);
-    if (!target) continue;
-    const { name_en, name_fr } = declarationChoice(code, card);
+    if (!target || (options.isPublicDeclaration && !options.isPublicDeclaration(code))) continue;
+    const { name_en, name_fr, passcode } = declarationChoice(code, card);
+    // Distinct printed cards treated as another name retain their own
+    // passcodes. Adjacent CDB codes are alternate illustrations, not prints.
+    if (passcode.length <= 8 && Math.abs(data.alias - code) >= 10) (target.aliasPasscodes ??= []).push(passcode);
     for (const alias of [name_en, name_fr]) {
       if (alias && alias !== target.name_en && alias !== target.name_fr
         && !target.aliases.includes(alias)) target.aliases.push(alias);
@@ -469,6 +472,7 @@ function declarationChoices(prompt, options) {
   return [...eligible.values()];
 }
 function isDeclarableCard(code, prompt, options) {
+  if (options.isPublicDeclaration && !options.isPublicDeclaration(code)) return false;
   if (typeof options.isCardDeclarable === 'function') return options.isCardDeclarable(code, prompt.opcodes) === true;
   const data = options.cardReader?.(code) ?? readMetadata(options.cards ?? options.metadata, code);
   const row = data?.nativeData ?? data?.data ?? data;

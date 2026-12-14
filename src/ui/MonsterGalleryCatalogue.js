@@ -1,0 +1,31 @@
+import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
+
+const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+export function galleryCatalogue(resources, toolkit) {
+  const seen = new Set();
+  const cards = [];
+  for (const id of resources.cards.keys()) {
+    const native = toolkit.createNativeCardTemplate(resources, id);
+    if (!native || native.card_type !== 'monster' || seen.has(native.id)) continue;
+    seen.add(native.id);
+    const strict = toolkit.createNativeTcgCardTemplate(resources, native);
+    const card = strict ?? native;
+    cards.push({
+      card, limit: strict?.tcgCopyLimit ?? null,
+      individual: !resolveHologramMonsterProfile(card).id.startsWith('generic-'),
+      search: fold([card.name, card.name_en, card.type, card.race, card.id.padStart(8, '0')].join(' '))
+    });
+  }
+  const sort = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+  return cards.sort(({ card: a }, { card: b }) => sort.compare(a.name, b.name) || a.id - b.id);
+}
+
+export function galleryResults(cards, { query, race, attribute, mode }) {
+  const terms = fold(query).split(/\s+/);
+  return cards.filter(entry =>
+    (mode !== 'individual' || entry.individual) && (mode !== 'shared' || !entry.individual)
+    && (mode !== 'tcg' || entry.limit > 0)
+    && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)
+    && terms.every(term => entry.search.includes(term)));
+}

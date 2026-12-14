@@ -27,14 +27,53 @@ export function formatTokenAtlasStat(value) {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? String(value) : '—';
 }
 
-export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all', attribute = 'all' } = {}) {
+export function tokenAtlasSource(profile) {
+  if (!localReferencePath(profile.referenceArtPath)) return 'none';
+  if (profile.referenceKind === 'generator') return 'generator';
+  return ['token', 'printed-token'].includes(profile.referenceKind) ? 'direct' : 'none';
+}
+
+function creatorName(profile) {
+  const index = profile.generatorCodes?.indexOf(profile.referenceSourceCardCode);
+  return index >= 0 ? profile.generatorNames?.[index] || '' : '';
+}
+
+function sourceIcon(profile) {
+  if (tokenAtlasSource(profile) !== 'direct') return '◇';
+  return `<img loading="lazy" decoding="async" alt="" src="${escapeHtml(localReferencePath(profile.referenceArtPath))}">`;
+}
+
+function sourceCaption(profile) {
+  if (profile.kind !== 'duel') return KIND_LABELS[profile.kind] || '';
+  const source = tokenAtlasSource(profile);
+  if (source === 'direct') return 'Jeton de Duel · Illustration du Jeton';
+  return `N° ${profile.cardId} · ${source === 'generator' ? 'Carte génératrice' : 'Sans illustration'}`;
+}
+
+function creatorDetails(profile) {
+  if (profile.kind !== 'duel') return '';
+  const names = profile.generatorNames || [];
+  const note = tokenAtlasSource(profile) === 'direct' ? ''
+    : '<p class="token-atlas-model-description">Création 3D originale sans illustration vérifiée de ce Jeton.</p>';
+  if (!names.length) return note;
+  const creators = names.map((name, i) => {
+    const code = profile.generatorCodes?.[i];
+    return escapeHtml(code ? `${name} (n° ${code})` : name);
+  });
+  if (creators.length === 1) return `${note}<p class="token-atlas-creators">Créé par ${creators[0]}</p>`;
+  return `${note}<details class="token-atlas-creators"><summary>${creators.length} cartes génératrices</summary><ul>${creators.map(text => `<li>${text}</li>`).join('')}</ul></details>`;
+}
+
+export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all', attribute = 'all', source = 'all' } = {}) {
   const terms = normalizeTokenAtlasSearch(query).split(/\s+/).filter(Boolean);
   return TOKEN_PRESENTATION_CATALOG.filter(profile => {
+    if (source !== 'all' && tokenAtlasSource(profile) !== source) return false;
     if (kind !== 'all' && profile.kind !== kind) return false;
     if (race !== 'all' && profile.race !== race) return false;
     if (attribute !== 'all' && profile.attribute !== attribute) return false;
     const text = normalizeTokenAtlasSearch([profile.name, ...(profile.aliases || []), profile.cardId, profile.presentationId,
       profile.race, RACE_LABELS[profile.race], profile.attribute, ATTRIBUTE_LABELS[profile.attribute], KIND_LABELS[profile.kind], ANATOMY_SEARCH_TERMS[profile.tokenAnatomy],
+      ...(profile.generatorNames || []), ...(profile.generatorCodes || []), profile.referenceSet, profile.physicalSetCode,
       ...(profile.illustratedCharacters || []), ...illustratedCharacterNames(profile)].join(' '));
     return terms.every(term => text.includes(term));
   });
@@ -68,6 +107,7 @@ export class TokenModelAtlas {
     this.kind = 'all';
     this.race = 'all';
     this.attribute = 'all';
+    this.source = 'all';
     this.page = 0;
     this.selectedId = null;
     this.pose = 'attack';
@@ -90,6 +130,10 @@ export class TokenModelAtlas {
       const card = event.target.closest?.('[data-token-presentation-id]');
       if (card?.tagName === 'BUTTON') { this.selectedId = card.dataset.tokenPresentationId; this.render(); return; }
       if (event.target.closest?.('#token-atlas-close')) this.close();
+      else if (event.target.closest?.('#token-atlas-compare')) {
+        this.comparing = !this.comparing;
+        this._compare();
+      }
       else if (event.target.closest?.('#token-atlas-prev')) { this.page--; this.render(); }
       else if (event.target.closest?.('#token-atlas-next')) { this.page++; this.render(); }
       else if (event.target.closest?.('#token-atlas-rotate-left')) this.previewLifecycle.rotateBy(-Math.PI / 8);
@@ -97,11 +141,12 @@ export class TokenModelAtlas {
       else if (event.target.closest?.('#token-atlas-recenter')) this.previewLifecycle.recenter();
       else if (event.target.closest?.('button[data-token-pose]')) this.setPose(event.target.closest('button[data-token-pose]').dataset.tokenPose);
       else if (event.target.closest?.('#token-atlas-retry')) this._showPreview();
-      else if (event.target.closest?.('#token-atlas-reset-filters')) { this.query = ''; this.kind = 'all'; this.race = 'all'; this.attribute = 'all'; this.page = 0; this.render(); this.searchElement.focus(); }
+      else if (event.target.closest?.('#token-atlas-reset-filters')) { this.query = ''; this.kind = 'all'; this.race = 'all'; this.attribute = 'all'; this.source = 'all'; this.page = 0; this.render(); this.searchElement.focus(); }
     };
     this._onInput = event => { if (event.target.id === 'token-atlas-search') { this.query = event.target.value.slice(0, 120); this.page = 0; this.render(); } };
     this._onChange = event => {
-      if (event.target.id === 'token-atlas-kind') this.kind = event.target.value;
+      if (event.target.id === 'token-atlas-source') this.source = event.target.value;
+      else if (event.target.id === 'token-atlas-kind') this.kind = event.target.value;
       else if (event.target.id === 'token-atlas-race') this.race = event.target.value;
       else if (event.target.id === 'token-atlas-attribute') this.attribute = event.target.value;
       else return;
@@ -135,7 +180,7 @@ export class TokenModelAtlas {
   _createContent() {
     const races = [...new Set(TOKEN_PRESENTATION_CATALOG.map(profile => profile.race).filter(Boolean))].sort();
     const attributes = [...new Set(TOKEN_PRESENTATION_CATALOG.map(profile => profile.attribute).filter(Boolean))].sort();
-    this.dialogElement.innerHTML = `<div class="modal-content token-atlas-dialog" tabindex="-1"><header class="token-atlas-heading"><div><p class="token-atlas-eyebrow">Créatures et hologrammes</p><h2 id="token-atlas-title">Atlas des Jetons</h2></div><button id="token-atlas-close" class="token-atlas-button" type="button">Fermer <span aria-hidden="true">×</span></button></header><p class="token-atlas-intro">Retrouvez les Jetons du Duel, examinez leurs modèles en trois dimensions et distinguez les cartes imprimées utilisées comme repères.</p><p id="token-atlas-summary" class="token-atlas-summary"></p><div class="token-atlas-tools"><label class="token-atlas-search-label">Rechercher un Jeton<input id="token-atlas-search" type="search" maxlength="120" placeholder="Mouton, Scapegoat, code de carte…" autocomplete="off"></label><label>Présentation<select id="token-atlas-kind"><option value="all">Toutes les présentations</option><option value="duel">Jetons de Duel</option><option value="decorative">Cartes imprimées</option><option value="placeholder">Repères natifs</option></select></label><label>Type de monstre<select id="token-atlas-race"><option value="all">Tous les types</option>${races.map(race => `<option value="${escapeHtml(race)}">${escapeHtml(RACE_LABELS[race] || race)}</option>`).join('')}</select></label><label>Attribut<select id="token-atlas-attribute"><option value="all">Tous les attributs</option>${attributes.map(attribute => `<option value="${escapeHtml(attribute)}">${escapeHtml(ATTRIBUTE_LABELS[attribute] || attribute)}</option>`).join('')}</select></label></div><div class="token-atlas-body"><section class="token-atlas-collection" aria-label="Liste des Jetons"><p id="token-atlas-results" class="token-atlas-results" role="status" aria-live="polite"></p><div id="token-atlas-list" class="token-atlas-list"></div><div id="token-atlas-empty" class="token-atlas-empty" hidden><p>Aucune présentation ne correspond à ces filtres.</p><button id="token-atlas-reset-filters" type="button" class="token-atlas-button">Effacer les filtres</button></div><nav class="token-atlas-pagination" aria-label="Pages de Jetons"><button id="token-atlas-prev" type="button" class="token-atlas-button">← Précédent</button><span id="token-atlas-page"></span><button id="token-atlas-next" type="button" class="token-atlas-button">Suivant →</button></nav></section><aside id="token-atlas-detail" class="token-atlas-detail" aria-label="Jeton sélectionné"><div class="token-atlas-stage-wrap"><div id="token-atlas-preview" class="token-atlas-preview" role="region" tabindex="0" aria-label="Faire tourner le modèle du Jeton" aria-describedby="token-atlas-rotation-help"></div><p id="token-atlas-no-model" class="token-atlas-no-model" hidden></p><span id="token-atlas-kind-label" class="token-atlas-kind-label"></span></div><p id="token-atlas-preview-status" class="token-atlas-preview-status" role="status" aria-live="polite"></p><button id="token-atlas-retry" type="button" class="token-atlas-button token-atlas-retry" hidden>Réessayer la vue 3D</button><div class="token-atlas-view-controls"><div class="token-atlas-rotation-buttons" role="group" aria-label="Rotation du Jeton"><button id="token-atlas-rotate-left" class="token-atlas-button" type="button">← Gauche</button><button id="token-atlas-recenter" class="token-atlas-button" type="button">Recentrer</button><button id="token-atlas-rotate-right" class="token-atlas-button" type="button">Droite →</button></div><div class="token-atlas-poses" role="group" aria-label="Position du Jeton"><button type="button" class="token-atlas-button" data-token-pose="attack" aria-pressed="true">Attaque</button><button type="button" class="token-atlas-button" data-token-pose="defense" aria-pressed="false">Défense</button></div><p id="token-atlas-rotation-help">Glissez horizontalement pour tourner. Au clavier : flèches gauche/droite ; Début pour recentrer.</p></div><div id="token-atlas-info" class="token-atlas-info"></div></aside></div><details class="token-atlas-help"><summary>Jetons de Duel, cartes imprimées et repères natifs</summary><p>Un effet de carte détermine les propriétés d’un Jeton lorsqu’il est créé. Les chiffres de cet Atlas décrivent l’entrée de référence ; un effet peut lui donner d’autres valeurs pendant le Duel.</p><p>Les cartes Jeton imprimées servent de repères visuels. Les repères natifs sont des entrées techniques distinctes des monstres officiels. Aucune présentation de cet Atlas n’est ajoutée à votre Deck.</p></details></div>`;
+    this.dialogElement.innerHTML = `<div class="modal-content token-atlas-dialog" tabindex="-1"><header class="token-atlas-heading"><div><p class="token-atlas-eyebrow">Créatures et hologrammes</p><h2 id="token-atlas-title">Atlas des Jetons</h2></div><button id="token-atlas-close" class="token-atlas-button" type="button">Fermer <span aria-hidden="true">×</span></button></header><p class="token-atlas-intro">Retrouvez les Jetons du Duel, examinez leurs modèles en trois dimensions et distinguez les cartes imprimées utilisées comme repères.</p><p id="token-atlas-summary" class="token-atlas-summary"></p><div class="token-atlas-tools"><label class="token-atlas-search-label">Jeton ou carte génératrice<input id="token-atlas-search" type="search" maxlength="120" placeholder="Nom, code, édition…" autocomplete="off"></label><label>Présentation<select id="token-atlas-kind"><option value="all">Toutes les présentations</option><option value="duel">Jetons de Duel</option><option value="decorative">Cartes imprimées</option><option value="placeholder">Repères natifs</option></select></label><label>Référence visuelle<select id="token-atlas-source"><option value="all">Toutes les sources</option><option value="direct">Illustration du Jeton</option><option value="generator">Carte génératrice</option><option value="none">Sans illustration</option></select></label><label>Type de monstre<select id="token-atlas-race"><option value="all">Tous les types</option>${races.map(race => `<option value="${escapeHtml(race)}">${escapeHtml(RACE_LABELS[race] || race)}</option>`).join('')}</select></label><label>Attribut<select id="token-atlas-attribute"><option value="all">Tous les attributs</option>${attributes.map(attribute => `<option value="${escapeHtml(attribute)}">${escapeHtml(ATTRIBUTE_LABELS[attribute] || attribute)}</option>`).join('')}</select></label></div><div class="token-atlas-body"><section class="token-atlas-collection" aria-label="Liste des Jetons"><p id="token-atlas-results" class="token-atlas-results" role="status" aria-live="polite"></p><div id="token-atlas-list" class="token-atlas-list"></div><div id="token-atlas-empty" class="token-atlas-empty" hidden><p>Aucune présentation ne correspond à ces filtres.</p><button id="token-atlas-reset-filters" type="button" class="token-atlas-button">Effacer les filtres</button></div><nav class="token-atlas-pagination" aria-label="Pages de Jetons"><button id="token-atlas-prev" type="button" class="token-atlas-button">← Précédent</button><span id="token-atlas-page"></span><button id="token-atlas-next" type="button" class="token-atlas-button">Suivant →</button></nav></section><aside id="token-atlas-detail" class="token-atlas-detail" aria-label="Jeton sélectionné"><div class="token-atlas-stage-wrap"><figure id="token-atlas-source-panel" hidden></figure><div id="token-atlas-preview" class="token-atlas-preview" role="region" tabindex="0" aria-label="Faire tourner le modèle du Jeton" aria-describedby="token-atlas-rotation-help"></div><p id="token-atlas-no-model" class="token-atlas-no-model" hidden></p><button id="token-atlas-compare" class="token-atlas-button" type="button" aria-controls="token-atlas-source-panel" aria-pressed="false" hidden>Comparer</button><span id="token-atlas-kind-label" class="token-atlas-kind-label"></span></div><p id="token-atlas-preview-status" class="token-atlas-preview-status" role="status" aria-live="polite"></p><button id="token-atlas-retry" type="button" class="token-atlas-button token-atlas-retry" hidden>Réessayer la vue 3D</button><div class="token-atlas-view-controls"><div class="token-atlas-rotation-buttons" role="group" aria-label="Rotation du Jeton"><button id="token-atlas-rotate-left" class="token-atlas-button" type="button">← Gauche</button><button id="token-atlas-recenter" class="token-atlas-button" type="button">Recentrer</button><button id="token-atlas-rotate-right" class="token-atlas-button" type="button">Droite →</button></div><div class="token-atlas-poses" role="group" aria-label="Position du Jeton"><button type="button" class="token-atlas-button" data-token-pose="attack" aria-pressed="true">Attaque</button><button type="button" class="token-atlas-button" data-token-pose="defense" aria-pressed="false">Défense</button></div><p id="token-atlas-rotation-help">Glissez horizontalement pour tourner. Au clavier : flèches gauche/droite ; Début pour recentrer.</p></div><div id="token-atlas-info" class="token-atlas-info"></div></aside></div><details class="token-atlas-help"><summary>Jetons de Duel, cartes imprimées et repères natifs</summary><p>Un effet de carte détermine les propriétés d’un Jeton lorsqu’il est créé. Les chiffres de cet Atlas décrivent l’entrée de référence ; un effet peut lui donner d’autres valeurs pendant le Duel.</p><p>Les cartes Jeton imprimées servent de repères visuels. Les repères natifs sont des entrées techniques distinctes des monstres officiels. Aucune présentation de cet Atlas n’est ajoutée à votre Deck.</p></details></div>`;
     this.dialogElement.setAttribute('aria-labelledby', 'token-atlas-title');
     this.searchElement = this.dialogElement.querySelector('#token-atlas-search');
     this.previewHost = this.dialogElement.querySelector('#token-atlas-preview');
@@ -148,23 +193,48 @@ export class TokenModelAtlas {
     const pages = Math.max(1, Math.ceil(profiles.length / TOKEN_ATLAS_PAGE_SIZE));
     this.page = Math.max(0, Math.min(pages - 1, this.page));
     const visible = profiles.slice(this.page * TOKEN_ATLAS_PAGE_SIZE, (this.page + 1) * TOKEN_ATLAS_PAGE_SIZE);
-    if (!profiles.some(profile => profile.presentationId === this.selectedId)) this.selectedId = visible[0]?.presentationId || null;
+    if (!visible.some(profile => profile.presentationId === this.selectedId)) this.selectedId = visible[0]?.presentationId || null;
     const counts = Object.fromEntries(['duel', 'decorative', 'placeholder'].map(kind => [kind, TOKEN_PRESENTATION_CATALOG.filter(profile => profile.kind === kind).length]));
     this.dialogElement.querySelector('#token-atlas-summary').textContent = `${counts.duel} Jetons de Duel · ${counts.decorative} présentations imprimées · ${counts.placeholder} repères natifs`;
     this.searchElement.value = this.query;
-    for (const key of ['kind', 'race', 'attribute']) this.dialogElement.querySelector(`#token-atlas-${key}`).value = this[key];
+    for (const key of ['kind', 'race', 'attribute', 'source']) this.dialogElement.querySelector(`#token-atlas-${key}`).value = this[key];
     this.dialogElement.querySelector('#token-atlas-results').textContent = `${profiles.length} présentation${profiles.length > 1 ? 's' : ''}`;
     this.dialogElement.querySelector('#token-atlas-page').textContent = `${this.page + 1} / ${pages}`;
     this.dialogElement.querySelector('#token-atlas-prev').disabled = this.page === 0;
     this.dialogElement.querySelector('#token-atlas-next').disabled = this.page === pages - 1;
     this.dialogElement.querySelector('#token-atlas-empty').hidden = profiles.length > 0;
-    this.dialogElement.querySelector('#token-atlas-list').innerHTML = visible.map(profile => `<button class="token-atlas-card" type="button" data-token-presentation-id="${escapeHtml(profile.presentationId)}" data-token-card-id="${escapeHtml(profile.cardId || '')}" aria-pressed="${this.selectedId === profile.presentationId}"><span class="token-atlas-card-icon" aria-hidden="true">◇</span><span class="token-atlas-card-copy"><strong>${escapeHtml(profile.name)}</strong><span>${escapeHtml(KIND_LABELS[profile.kind] || '')}</span><span>${escapeHtml([RACE_LABELS[profile.race] || profile.race, ATTRIBUTE_LABELS[profile.attribute] || profile.attribute].filter(Boolean).join(' · '))}</span></span><span class="token-atlas-card-model">${profile.modelAvailable ? profile.modelKind === 'duelist-avatar' ? 'Scène 3D' : '3D' : 'Repère'}</span></button>`).join('');
+    const list = this.dialogElement.querySelector('#token-atlas-list');
+    const previousFirst = list.firstElementChild?.dataset.tokenPresentationId;
+    list.innerHTML = visible.map(profile => `<button class="token-atlas-card" type="button" data-token-presentation-id="${escapeHtml(profile.presentationId)}" data-token-card-id="${escapeHtml(profile.cardId || '')}" aria-pressed="${this.selectedId === profile.presentationId}"><span class="token-atlas-card-icon" aria-hidden="true">${sourceIcon(profile)}</span><span class="token-atlas-card-copy"><strong>${escapeHtml(profile.name)}</strong><span>${escapeHtml(sourceCaption(profile))}</span><span>${escapeHtml([RACE_LABELS[profile.race] || profile.race, ATTRIBUTE_LABELS[profile.attribute] || profile.attribute].filter(Boolean).join(' · '))}</span></span><span class="token-atlas-card-model">${profile.modelAvailable ? profile.modelKind === 'duelist-avatar' ? 'Scène 3D' : '3D' : 'Repère'}</span></button>`).join('');
+    if (previousFirst !== visible[0]?.presentationId) list.scrollTop = 0;
     const detail = this.dialogElement.querySelector('#token-atlas-detail');
     const profile = getTokenPresentationProfile(this.selectedId);
     detail.hidden = !profile;
-    if (!profile) { this.previewRequest++; this.previewLifecycle.hide(); }
+    if (!profile) { delete detail.dataset.tokenPresentationId; this.previewRequest++; this.previewLifecycle.hide(); }
     else this._renderDetail(profile);
     if (focused) [...this.dialogElement.querySelectorAll('[data-token-presentation-id]')].find(element => element.tagName === 'BUTTON' && element.dataset.tokenPresentationId === focused)?.focus({ preventScroll: true });
+  }
+
+  _compare() {
+    const profile = getTokenPresentationProfile(this.selectedId);
+    const button = this.dialogElement.querySelector('#token-atlas-compare');
+    const panel = this.dialogElement.querySelector('#token-atlas-source-panel');
+    const art = localReferencePath(profile?.referenceArtPath);
+    button.hidden = !art || !profile?.modelAvailable;
+    panel.hidden = button.hidden || !this.comparing;
+    button.setAttribute('aria-pressed', String(!panel.hidden));
+    button.textContent = panel.hidden ? 'Comparer' : '3D seule';
+    const stage = panel.parentElement;
+    stage.classList.toggle('is-comparing', !panel.hidden);
+    if (panel.hidden) {
+      panel.replaceChildren();
+      delete panel.dataset.referencePath;
+    } else if (panel.dataset.referencePath !== art) {
+      const caption = tokenAtlasSource(profile) === 'generator'
+        ? ['Carte génératrice', creatorName(profile)].filter(Boolean).join(' · ') : 'Illustration du Jeton';
+      panel.dataset.referencePath = art;
+      panel.innerHTML = `<img src="${escapeHtml(art)}" alt="${escapeHtml(caption)}"><figcaption>${escapeHtml(caption)}</figcaption>`;
+    }
   }
 
   _renderDetail(profile) {
@@ -189,13 +259,14 @@ export class TokenModelAtlas {
     noModel.textContent = profile.kind === 'placeholder' ? 'Repère natif — aucun monstre officiel à représenter.' : 'Cette présentation ne possède pas de modèle de monstre.';
     const art = localReferencePath(profile.referenceArtPath);
     const link = referenceHref(profile.referenceArtUrl);
-    const referenceLabel = profile.referenceKind === 'generator' ? 'Carte génératrice — illustration du Jeton indisponible' : commemorative ? 'Carte Jeton commémorative imprimée' : profile.referenceSet ? `Carte Jeton imprimée — ${profile.referenceSet}` : 'Illustration de référence du Jeton';
-    this.dialogElement.querySelector('#token-atlas-info').innerHTML = `<p class="token-atlas-eyebrow">${escapeHtml(KIND_LABELS[profile.kind] || '')}</p><h3>${escapeHtml(profile.name)}</h3><p class="token-atlas-kind-description">${escapeHtml(kindDescription(profile))}</p>${commemorative ? `<p class="token-atlas-model-description">Scène 3D composée d’après cette édition.</p><p class="token-atlas-subjects"><span>Personnages de l’illustration</span><strong>${escapeHtml(illustratedCharacterNames(profile).join(' · '))}</strong></p>` : groupDescription ? `<p class="token-atlas-model-description">${escapeHtml(groupDescription)}</p>` : ''}${profile.kind !== 'placeholder' && !commemorative ? `<dl class="token-atlas-stats"><div><dt>Type</dt><dd>${escapeHtml(RACE_LABELS[profile.race] || profile.race || '—')}</dd></div><div><dt>Attribut</dt><dd>${escapeHtml(ATTRIBUTE_LABELS[profile.attribute] || profile.attribute || '—')}</dd></div><div><dt>Niveau</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.level))}</dd></div><div><dt>ATK</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.atk))}</dd></div><div><dt>DEF</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.def))}</dd></div></dl>` : ''}<p class="token-atlas-code">${profile.cardId ? `Code de référence : ${escapeHtml(profile.cardId)}` : profile.physicalSetCode ? `Référence imprimée : ${escapeHtml(profile.physicalSetCode)}` : 'Présentation imprimée sans entrée de monstre native.'}</p><div class="token-atlas-reference">${art ? `<figure><img id="token-atlas-reference-image" src="${escapeHtml(art)}" alt="${escapeHtml(referenceLabel + ' : ' + profile.name)}" loading="lazy"><figcaption>${escapeHtml(referenceLabel)}</figcaption></figure>` : '<p>Illustration de référence indisponible dans cette collection.</p>'}${link ? `<a id="token-atlas-reference-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Voir la référence de cette présentation ↗</a>` : ''}</div>`;
+    this._compare();
+    const referenceLabel = profile.referenceKind === 'generator' ? ['Carte génératrice', creatorName(profile), 'illustration du Jeton indisponible'].filter(Boolean).join(' · ') : commemorative ? 'Carte Jeton commémorative imprimée' : profile.referenceSet ? `Carte Jeton imprimée — ${profile.referenceSet}` : 'Illustration de référence du Jeton';
+    this.dialogElement.querySelector('#token-atlas-info').innerHTML = `<p class="token-atlas-eyebrow">${escapeHtml(KIND_LABELS[profile.kind] || '')}</p><h3>${escapeHtml(profile.name)}</h3><p class="token-atlas-kind-description">${escapeHtml(kindDescription(profile))}</p>${commemorative ? `<p class="token-atlas-model-description">Scène 3D composée d’après cette édition.</p><p class="token-atlas-subjects"><span>Personnages de l’illustration</span><strong>${escapeHtml(illustratedCharacterNames(profile).join(' · '))}</strong></p>` : groupDescription ? `<p class="token-atlas-model-description">${escapeHtml(groupDescription)}</p>` : ''}${profile.kind !== 'placeholder' && !commemorative ? `<dl class="token-atlas-stats"><div><dt>Type</dt><dd>${escapeHtml(RACE_LABELS[profile.race] || profile.race || '—')}</dd></div><div><dt>Attribut</dt><dd>${escapeHtml(ATTRIBUTE_LABELS[profile.attribute] || profile.attribute || '—')}</dd></div><div><dt>Niveau</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.level))}</dd></div><div><dt>ATK</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.atk))}</dd></div><div><dt>DEF</dt><dd>${escapeHtml(formatTokenAtlasStat(profile.def))}</dd></div></dl>` : ''}<p class="token-atlas-code">${profile.cardId ? `Code de référence : ${escapeHtml(profile.cardId)}` : profile.physicalSetCode ? `Référence imprimée : ${escapeHtml(profile.physicalSetCode)}` : 'Présentation imprimée sans entrée de monstre native.'}</p>${creatorDetails(profile)}<div class="token-atlas-reference">${art ? `<figure><img id="token-atlas-reference-image" src="${escapeHtml(art)}" alt="${escapeHtml(referenceLabel + ' : ' + profile.name)}" loading="lazy"><figcaption>${escapeHtml(referenceLabel)}</figcaption></figure>` : '<p>Illustration de référence indisponible dans cette collection.</p>'}${link ? `<a id="token-atlas-reference-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Voir la référence de cette présentation ↗</a>` : ''}</div>`;
     if (changed) this.dialogElement.querySelector('#token-atlas-retry').hidden = true;
     this.dialogElement.querySelector('.token-atlas-poses').hidden = commemorative;
     this.dialogElement.querySelectorAll('button[data-token-pose]').forEach(button => { button.setAttribute('aria-pressed', String(button.dataset.tokenPose === this.pose)); button.disabled = !profile.modelAvailable || commemorative; });
     if (!profile.modelAvailable) { this.previewRequest++; this.previewLifecycle.hide(); this.dialogElement.querySelector('#token-atlas-preview-status').textContent = ''; }
-    else if (this.visible) this._showPreview();
+    else if (this.visible && changed) this._showPreview();
   }
 
   _setPreviewState(state) {
@@ -249,14 +320,19 @@ export class TokenModelAtlas {
     this.kind = 'all';
     this.race = 'all';
     this.attribute = 'all';
+    this.source = 'all';
     const requested = getTokenPresentationProfile(presentationId) || TOKEN_PRESENTATION_CATALOG.find(profile => String(profile.cardId) === String(cardId) && profile.kind === 'duel');
     if (requested) this.selectedId = requested.presentationId;
     const index = TOKEN_PRESENTATION_CATALOG.findIndex(profile => profile.presentationId === this.selectedId);
     this.page = Math.max(0, Math.floor(index / TOKEN_ATLAS_PAGE_SIZE));
-    this.visible = true;
+    this.comparing = false;
     this.render();
+    this.visible = true;
     if (this.openDialog) this.openDialog(this.dialogElement, this.searchElement);
     else { this.dialogElement.classList.remove('hidden'); this.dialogElement.hidden = false; this.searchElement.focus(); }
+    const list = this.dialogElement.querySelector('#token-atlas-list');
+    const active = list.querySelector('[aria-pressed="true"]');
+    if (active) list.scrollTop = Math.max(0, active.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 6);
     this._showPreview();
   }
 

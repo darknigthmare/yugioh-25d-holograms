@@ -1,4 +1,8 @@
 import { coastBuilders } from './HologramWildlifeCoast.js';
+import { skyBuilders } from './HologramWildlifeSky.js';
+import { mechaBuilders } from './HologramWildlifeMecha.js';
+import { groveBuilders } from './HologramWildlifeGrove.js';
+import { reefBuilders } from './HologramWildlifeReef.js';
 import { landBuilders } from './HologramWildlifeLand.js';
 
 // Closed volumes use the creature loft's parallel-transported rings. Moving
@@ -1127,6 +1131,9 @@ function rider({ body, accent, oval, curve, twig, plume, eyes, bead }) {
 
 const builders = {
   ...coastBuilders, ...landBuilders,
+  ...skyBuilders,
+  ...mechaBuilders,
+  ...groveBuilders, ...reefBuilders,
   armor, magi, mechanical: flyingMachines, rider, goblin, vanguard, stone,
   predator: predators, mammal: mammals, bird: birds, fish, pond, insect: insects,
   flower: flowers, garden

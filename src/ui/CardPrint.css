@@ -190,3 +190,55 @@ body:not(.board-decision-active) .hand-card-wrapper:has(.hand-card-actions) .car
   flex-shrink: 0;
   border-style: solid;
 }
+
+.card-print-gem[data-portrait]::before,
+.card-print-gem[data-portrait]::after { display: none; }
+.card-print-gem[data-portrait] { background: radial-gradient(ellipse, var(--ink), #060b17 83%); }
+.card-print-portrait {
+  position: absolute;
+  place-self: center;
+  height: 100%;
+  aspect-ratio: 1;
+  background-repeat: no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 8% 92%, transparent);
+}
+.card-print-arrow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 13cqw;
+  aspect-ratio: 1;
+  z-index: 1;
+  clip-path: polygon(50% 0, 100% 83%, 50% 66%, 0 83%);
+  background: linear-gradient(#ffedaa 5%, #ff4934 50%, #ce1723);
+}
+.card-print-arrow[data-direction^="top"] { top: 16%; }
+.card-print-arrow[data-direction^="bottom"] { top: 84%; }
+.card-print-arrow[data-direction$="left"] { left: 10%; }
+.card-print-arrow[data-direction$="right"] { left: 90%; }
+.card-print-scale {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  padding: 4cqw 1cqw 1cqw;
+  min-width: 12cqw;
+  background: #fff9ec;
+  border-radius: 2cqw;
+  font: 900 10cqw/1 sans-serif;
+  color: #071030;
+  box-shadow: 0 0 2cqw #0009;
+  text-align: center;
+}
+.card-print-scale::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5cqw;
+  background: #0075ea;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.card-print-scale[data-side="left"] { left: 0; }
+.card-print-scale[data-side="right"] { right: 0; }
+.card-print-scale[data-side="right"]::before { background: #ed313c; }

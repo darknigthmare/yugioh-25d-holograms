@@ -1,3 +1,4 @@
+import { buildTokenFlight } from './HologramTokenFlight.js';
 import * as THREE from 'three';
 import { createTokenGeometryTools } from './HologramTokenGeometry.js';
 import { buildTokenMineralAnatomy } from './HologramTokenMineralModels.js';
@@ -24,6 +25,7 @@ export function buildTokenConstructAnatomy(profile, helpers) {
   const sides = [-1, 1];
 
   if (anatomy === 'aircraft') {
+    if (buildTokenFlight(profile, helpers)) return true;
     const stealth = code === '10389143';
     const fighter = code === '29491335';
     const option = code === '14089429' || variant === 'option-beam';
