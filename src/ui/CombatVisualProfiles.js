@@ -1,6 +1,7 @@
 import { FIELD_SPELL_REFERENCE_ART_PALETTES } from './FieldSpellReferenceArtPalettes.js';
 import { getFieldSpellEnvironmentCatalogEntry } from './FieldSpellEnvironmentCatalog.js';
 import { POPULAR_GOD_MODEL_PROFILES } from './HologramPopularGodModels.js';
+import { WILDLIFE_PROFILES } from './HologramWildlifeProfiles.js';
 import { POPULAR_STAPLE_PROFILES } from './HologramPopularStapleModels.js';
 import { getTokenMonsterModelProfile, TOKEN_MONSTER_MODEL_PROFILES } from './TokenMonsterModelProfiles.js';
 import { applyReviewedTokenVisualReference } from './ReviewedTokenVisualReferences.js';
@@ -52,6 +53,7 @@ const CARD_PROFILES = Object.freeze({
   '66602787': { id: 'saggi-dark-clown', family: 'magician', bodyMetalness: 0.05, bodyRoughness: 0.62, accentMetalness: 0.08, accentRoughness: 0.55, darkMetalness: 0.08, body: '#17799c', accent: '#dc3b4a', eye: '#e8e66b', attack: 'dark-magic', anatomy: 'asymmetric-jester', referenceArt: '/cards/cropped/66602787.jpg' },
   '28279543': { id: 'curse-of-dragon', family: 'dragon', bodyMetalness: 0.24, bodyRoughness: 0.5, darkMetalness: 0.15, body: '#879451', accent: '#d6d98b', eye: '#e04025', attack: 'dragon-burst', anatomy: 'olive-winged-serpent', referenceArt: '/cards/cropped/28279543.jpg' },
   '39552864': { id: 'mystical-shine-ball', family: 'orb', body: '#e3eef1', accent: '#c6eeff', eye: '#f8fffa', attack: 'faith-light', anatomy: 'shine-ball', referenceArt: '/cards/cropped/39552864.jpg' },
+  ...WILDLIFE_PROFILES,
   ...POPULAR_GOD_MODEL_PROFILES,
   ...POPULAR_STAPLE_PROFILES
 });

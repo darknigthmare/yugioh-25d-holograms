@@ -9,6 +9,30 @@
   "soundSignatures": 32,
   "metrics": [
     [
+      "sealed",
+      "Produits avec illustration et tirage complet",
+      50,
+      50
+    ],
+    [
+      "finishes",
+      "Finitions proposées par les produits",
+      20,
+      20
+    ],
+    [
+      "prints",
+      "Cartes des packs avec image locale",
+      394,
+      394
+    ],
+    [
+      "sealed3d",
+      "Monstres des packs avec modèle individuel",
+      51,
+      51
+    ],
+    [
       "banlist",
       "Limites de copies vérifiées dans la liste embarquée",
       231,
@@ -41,7 +65,7 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      34,
+      152,
       9374
     ],
     [

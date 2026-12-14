@@ -305,6 +305,11 @@ function closeDialog(dialog, { restoreFocus = true } = {}) {
 function dismissActiveDialog() {
   if (!activeDialog || activeDialog.dataset.dismissible !== 'true') return;
 
+  if (activeDialog.id === 'sealed-modal') {
+    sealedRoom?.dismiss();
+    return;
+  }
+
   if (activeDialog.id === 'campaign-modal') {
     closeDialog(activeDialog, { restoreFocus: false });
     openDialog(startModal, document.getElementById('btn-open-campaign'));
@@ -451,6 +456,40 @@ muteBtn.addEventListener('click', () => {
 
 // Setup Start game trigger (safeguard for Web Audio)
 const startModal = document.getElementById('start-modal');
+const sealedDialog = document.getElementById('sealed-modal');
+const sealedTrigger = document.getElementById('btn-open-sealed');
+let sealedRoom = null;
+let wearFinish = null;
+async function loadWornFinishes() {
+  const { restoreFinishes, wearFinish: wear } = await import('./src/sealed/WornFinish.js');
+  if (!sealedRoom) restoreFinishes(readStoredValue('ygo_sealed_collection_v1'));
+  wearFinish = wear;
+}
+if (readStoredValue('ygo_sealed_collection_v1')) loadWornFinishes().catch(() => {});
+sealedTrigger.addEventListener('click', async () => {
+  const revision = dialogNavigationRevision;
+  sealedTrigger.disabled = true;
+  try {
+    const [{ SealedRoom }] = await Promise.all([import('./src/sealed/SealedRoom.js'), loadWornFinishes()]);
+    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    sealedRoom ??= new SealedRoom(sealedDialog, {
+      read: readStoredValue, write: writeStoredValue,
+      muted: () => uiMuted, toggle: () => muteBtn.click(),
+      hasDeck: () => customDeckMainIds.length + customDeckExtraIds.length + customDeckSideIds.length > 0,
+      importDeck: importSealedDeck, addCard: addSealedCard,
+      refreshDeck: () => { if (currentSelectedDeckId === 'custom') updateDeckBuilderList(); },
+      close(imported) {
+        const target = imported ? document.querySelector('[data-deck-id="custom"]') : sealedTrigger;
+        openDialog(startModal, target);
+        requestAnimationFrame(() => target.scrollIntoView({block:'center'}));
+      }
+    });
+    sealedRoom.open();
+    openDialog(sealedDialog, document.getElementById('se-open'));
+  } catch {
+    sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
+  } finally { sealedTrigger.disabled = false; }
+});
 const fieldAtlasDialog = document.getElementById('field-atlas-modal');
 let fieldAtlas = null;
 let fieldAtlasLoader = null;
@@ -2223,6 +2262,42 @@ document.querySelectorAll('[data-builder-preset]').forEach(button => {
   });
 });
 
+function importSealedDeck(batch) {
+  const cards = batch.cards.map(({id}) => canonicalCardTemplates.get(normalizeStrictCardId(id)));
+  const deck = {mainDeck:cards.slice(0, batch.mainCount), extraDeck:cards.slice(batch.mainCount), sideDeck:[]};
+  if (!batch.deck || cards.some(c => !c)) return 'Ce Deck est indisponible.';
+  const validation = validateCustomDeck(deck, 'strict', nativeBuilderOptions('strict'));
+  if (!validation.valid) return validation.message;
+  selectedGameMode = 'strict';
+  writeStoredValue(STORAGE_KEYS.gameMode, selectedGameMode);
+  customDeckMainIds = deck.mainDeck.map(card => String(card.id));
+  customDeckExtraIds = deck.extraDeck.map(card => String(card.id));
+  customDeckSideIds = [];
+  document.getElementById('builder-add-to-side').checked = false;
+  saveCustomDeck();
+  updateModeControls();
+  selectDeckChoice(document.querySelector('[data-deck-id="custom"]'));
+  return null;
+}
+
+async function addSealedCard(id, isCurrent) {
+  await ensureNativeCatalogue();
+  if (!isCurrent()) return;
+  const card = nativeCatalogueToolkit.createNativeTcgCardTemplate(nativeCatalogueResources, id);
+  if (!card) return 'Cette carte est indisponible en TCG.';
+  const extra = isTemplateExtraDeckCard(card);
+  const permission = canAddDeckBuilderCard(getCustomDeckCards(), card, extra ? 'extraDeck' : 'mainDeck',
+    'strict', nativeBuilderOptions('strict'));
+  if (!permission.allowed) return permission.message;
+  knownCardTemplates.set(String(card.id), card);
+  canonicalCardTemplates.set(normalizeStrictCardId(card.id), card);
+  (extra ? customDeckExtraIds : customDeckMainIds).push(String(card.id));
+  const saved = saveCustomDeck();
+  if (currentSelectedDeckId === 'custom') initDeckBuilderUI();
+  return (extra ? 'Carte ajoutée à l’Extra Deck' : 'Carte ajoutée au Main Deck')
+    + (saved ? ' personnalisé.' : ' pour cette session uniquement.');
+}
+
 function getCustomDeckCards() {
   const resolve = ids => ids.map(id => knownCardTemplates.get(id) || { id, name: `Carte ${id} — chargement requis`, card_type: 'unknown' });
   return {
@@ -2360,6 +2435,7 @@ function updateDeckBuilderList() {
       cardItem.type = 'button';
       cardItem.className = 'builder-card-item';
       renderBuilderCardFace(cardItem, template);
+      wearFinish?.(cardItem, template.id);
       cardItem.title = `${template.name} (Cliquez pour retirer)`;
       cardItem.setAttribute('aria-label', `Retirer ${template.name} du ${label}`);
       cardItem.addEventListener('click', () => {
@@ -3130,6 +3206,7 @@ function renderHand(handCards) {
     wrapper.style.transform = `rotateZ(${angle}deg)`;
 
     const cardEl = createCardDOM(card, false);
+    wearFinish?.(cardEl.querySelector('.card-front'), card.id);
     const battleEffect = game?.currentPhase === 'battle' && game.currentTurn === 'player'
       && !game.isResolvingAction && handEffectActions.has(String(card.uid));
     const isActionable = Boolean(
@@ -5500,6 +5577,7 @@ function syncZoneCard(zoneEl, card, side) {
       }
     }
 
+    if (!faceDown && side === 'player') wearFinish?.(zoneEl.querySelector('.card-front'),card.id);
     let scaleBadge = zoneEl.querySelector('.pendulum-scale-badge');
     if (card.isPendulumScale) {
       if (!scaleBadge) {

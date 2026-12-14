@@ -1726,6 +1726,20 @@ body.modal-open {
   background: var(--panel-bg);
 }
 .campaign-entry p { margin: 6px 0 0; font-size: 0.85rem; }
+.campaign-entry.sealed-entry {
+  border-color: #b9985e;
+  color: #ffe7ab;
+  background: linear-gradient(97deg,#0b1429 4%,#071735d9 43%,#0a1a3b40 74%,#09092699),
+    url('/sealed/0.webp') right 35% / 75% auto no-repeat, #081129;
+}
+.sealed-entry p { max-width: 36ch; color: #e7eefa; text-shadow: 0 1px 4px #000; }
+#btn-open-sealed {
+  color: #281904;
+  background: linear-gradient(115deg, #ffecb5, #e3ae52);
+  border-color: #fff2cb;
+  box-shadow: 0 5px 20px #09091eaa;
+  flex-shrink: 0;
+}
 .coverage-disclosure { text-align: left; margin: 16px 0 24px; line-height: 1.6; }
 .coverage-disclosure summary, .campaign-mission summary { cursor: pointer; padding: 8px 0; }
 .free-duel-heading { text-align: left; margin: 12px 0; font-size: 1rem; }
@@ -5487,4 +5501,15 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
   text-align: center;
   font: 770 .61rem/1 var(--font-ui);
   pointer-events: none;
+}
+
+/* A collected finish is cosmetic and cannot intercept hand/zone input. */
+:is(.builder-card-item,.card-front) > .foil-card {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
 }

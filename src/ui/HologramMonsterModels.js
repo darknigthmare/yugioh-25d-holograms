@@ -193,7 +193,8 @@ export function createHologramMonsterModel(card = {}, { defense = false } = {}) 
   if (refined) {
     root.userData.referenceArt = profile.referenceArt;
   } else if (buildCreatureAnatomy(profile, helpers)) {
-    root.userData.visualBasis = 'public-race';
+    root.userData.visualBasis = profile.referenceArt ? 'card-reference' : profile.wildlifeGroup ? 'card-motif' : 'public-race';
+    if (profile.referenceArt) root.userData.referenceArt = profile.referenceArt;
   } else if (profile.family === 'dragon') {
     sphere('dragon-breast', 'body', [0, 1.67, 0], [0.55, 0.85, 0.55]);
     sphere('dragon-belly', 'accent', [0, 1.5, 0.42], [0.37, 0.59, 0.12]);

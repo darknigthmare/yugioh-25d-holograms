@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildWildlife } from './HologramWildlife.js';
 import { buildCreatureVariant } from './HologramCreatureVariants.js';
 
 // Closed elliptical sections on a transported frame. Curved limbs, quills,
@@ -65,7 +66,7 @@ const ink = '#17233e', ivory = '#fff1cf', amber = '#f5ae47', jade = '#297b73';
 
 export function buildCreatureAnatomy(profile, tools) {
   const { part, sphere, rod } = tools;
-  if (!profile.id.startsWith('generic-') || !profile.anatomy) return false;
+  if ((!profile.id.startsWith('generic-') && !profile.wildlifeGroup) || !profile.anatomy) return false;
   const accent = profile.accent;
   const sculpt = (name, rows, color, options, material = 'body') =>
     part(name, loft(rows, color, options), material, [0, 0, 0]);
@@ -85,6 +86,7 @@ export function buildCreatureAnatomy(profile, tools) {
     sphere('pupil-' + side, 'dark', at(.12, 0, .72), scale(.37, .65, .24), 0, '#080c21');
     sphere('catchlight-' + side, 'eye', at(-.08, .39, .91), scale(.21, .21, .12), 0, '#ffffff');
   }
+  if (profile.wildlifeGroup) return buildWildlife(profile, { ...tools, sculpt, plume, eye });
   function paws(reptile) {
     for (const s of sides) for (const front of [true, false]) {
       const key = (front ? 'fore-' : 'hind-') + s;

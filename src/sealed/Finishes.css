@@ -1,0 +1,348 @@
+/* Print registration in percent of the local 813x1185 and 268x391 scans.
+   The stationary outside box is the hit target, the inside surface tilts. */
+.foil-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  flex: none;
+  aspect-ratio: 59 / 86;
+  container-type: inline-size;
+  isolation: isolate;
+  line-height: 1;
+  --foil-x: 38%;
+  --foil-y: 46%;
+  --foil-art: 18.1% 11.8% 29.5%;
+  --foil-plate: 17.25% 10.45% 28.65%;
+  --foil-spectrum: #ff8767, #fff287, #75ffb0, #5be9ff, #8380ff, #ffa3ef, #ff8767;
+  --foil-colors: linear-gradient(114deg, var(--foil-spectrum), var(--foil-spectrum));
+  --foil-silver: #cad3ed, #fff 22%, #8297b6 30%, #f2f7ff 41%, #fff, #a4b7d7 72%, #fff;
+  --foil-gold: #fff3a6, #fffbe5 20%, #de8b12 26%, #ffe568 38%, #fffde5 54%, #fdb338 70%, #fff6bc 86%, #edb319;
+}
+.foil-card[data-pendulum] {
+  --foil-art: 18% 6.5% 37.8%;
+  --foil-plate: 17.25% 5.5% 37%;
+}
+.foil-card[data-photo] {
+  --foil-art: 17.2% 12.4% 30.2% 12.2%;
+  --foil-plate: 16.4% 11.2% 29.3% 11%;
+}
+.foil-card[data-photo] .foil-scan {
+  transform: translateX(-.55%) rotate(1.6deg) scale(1.066);
+}
+.foil-card[data-photo] .foil-stamp {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 7.14cqw 17.75% 0 6.75%;
+  transform: translateX(-.55%) rotate(1.6deg) scale(1.066);
+}
+.foil-card[data-photo] .foil-title { height: 8.3cqw; }
+.foil-card[data-photo] .foil-attribute { right: 4.5%; top: 4%; }
+.foil-card[data-photo] .foil-relief { transform: translateX(-.55%) rotate(1.6deg) scale(1.066); }
+.foil-card[data-concealed] {
+  background: center / cover url('/custom-card-back.png');
+  border-radius: 4% / 3%;
+}
+.foil-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  box-shadow: 0 1px 2px #0009, 0 1.5cqw 3cqw #0005;
+  border-radius: 3.5% / 2.5%;
+  background: #192032;
+  isolation: isolate;
+  pointer-events: none;
+  transition: transform .28s ease-out;
+}
+.foil-surface > span,
+.foil-surface > img.foil-scan {
+  position: absolute;
+  inset: 0;
+}
+.foil-surface > img.foil-scan {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.foil-card[data-lit] .foil-surface {
+  transform: perspective(280cqw) rotateY(var(--foil-yaw)) rotateX(var(--foil-pitch));
+  transition-duration: .09s;
+}
+
+/* Stamping follows the actual glyphs of the local image. The enlarged
+   fallback print uses live text so the name still scales and wraps. */
+.foil-card[data-ink="gold"] { --foil-ink: var(--foil-gold); }
+.foil-card[data-ink="silver"] { --foil-ink: var(--foil-silver); }
+.foil-card[data-ink="rainbow"] { --foil-ink: #c9adff, #fff, #97fff2, #faffa0, #ffb1dc, #fff, #aeeeff; }
+.foil-surface > .foil-stamp {
+  z-index: 1;
+  inset: 4.9% auto auto 6.75%;
+  width: 75.5%;
+  height: 5.7%;
+  filter: drop-shadow(0 .24cqw .14cqw #05010b) drop-shadow(0 0 .23cqw #080514);
+}
+.foil-title:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+.foil-card .foil-title,
+.foil-card[data-ink] .card-print-title {
+  background: linear-gradient(111deg, var(--foil-ink)) var(--foil-x) 50% / 210% 100%;
+}
+.foil-card[data-ink] .card-print-title {
+  color: transparent;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 .6cqw .45cqw #101120);
+}
+
+/* Diffraction colours travel opposite to the specular reflection. */
+.foil-film,
+.foil-attribute,
+.foil-stars {
+  background: var(--foil-colors) var(--foil-x) var(--foil-y) / 265% 195%;
+  mix-blend-mode: hard-light;
+}
+.foil-film {
+  overflow: hidden;
+  contain: paint;
+  background: transparent;
+  mix-blend-mode: screen;
+  mask-image: radial-gradient(ellipse at var(--foil-x) var(--foil-y), #000 6%, #000a 41%, #0003 80%, #0007);
+}
+.foil-film::before,
+.foil-film::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.foil-film::before {
+  background: var(--foil-colors) var(--foil-x) var(--foil-y) / 265% 195%;
+  opacity: var(--foil-strength, .43);
+  mask-image: var(--foil-pattern, none);
+  mask-size: var(--foil-tile, auto);
+}
+.foil-film::after {
+  background:
+    radial-gradient(ellipse at var(--foil-x) var(--foil-y), #fff5, transparent 30%),
+    linear-gradient(117deg, transparent 36%, #ffefa708, #c8fcff42 46%, #fff8 48%, #ffd1fc29 51%, transparent 59%) 43% 0 / 290% 100%;
+  opacity: var(--foil-shine, .43);
+}
+.foil-card[data-lit] .foil-film::after {
+  background-position: center, calc(100% - var(--foil-x)) 0;
+  opacity: .79;
+}
+.foil-card[data-coverage="art"] .foil-film {
+  inset: var(--foil-art);
+}
+.foil-card[data-print="local"] .foil-film {
+  inset: 17% 3% 49%;
+  border-radius: 3%;
+}
+.foil-card[data-print="local"][data-coverage="face"] .foil-film {
+  inset: 0;
+  opacity: .67;
+}
+.foil-card .foil-attribute {
+  inset: 4.3% 7% auto auto;
+  width: 9.55%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: .42;
+  box-shadow: inset 0 .33cqw .45cqw white;
+}
+.foil-card .foil-stars {
+  inset: 12.2% 9.9% auto auto;
+  height: 4.1%;
+  width: calc(var(--stars) * 6.4%);
+  mask: radial-gradient(circle closest-side, black 91%, transparent 99%) left / 6.4cqw 100% repeat-x;
+  opacity: .46;
+}
+.foil-card .foil-stars[data-rank] { left: 9.9%; right: auto; }
+.foil-card .foil-stars[data-centered] { right: calc(50% - var(--stars) * 3.2%); }
+
+/* Secret foil is cut into diagonal dashes, prismatic into squares. */
+.foil-card[data-pattern="diagonal"] {
+  --foil-strength: .9;
+  --foil-pattern:
+    repeating-linear-gradient(44deg, #0001 0 .9cqw, #0009 1cqw 1.25cqw, #000f 1.35cqw 1.6cqw, #0002 1.7cqw 2.12cqw),
+    repeating-linear-gradient(134deg, #0002 0 2.5cqw, #000d 2.6cqw 3.05cqw, #0005 3.15cqw 4.6cqw);
+}
+.foil-card[data-pattern="diagonal"] .foil-film::before {
+  mask-composite: intersect;
+  background-size: 107% 120%;
+}
+.foil-card[data-pattern="grid"],
+.foil-card[data-pattern="quarter"] {
+  --foil-strength: .78;
+  --foil-pattern:
+    repeating-linear-gradient(90deg, #0002 0 1.02cqw, #000b 1.05cqw 1.27cqw, transparent 1.37cqw 1.82cqw),
+    repeating-linear-gradient(0deg, transparent 0 1.39cqw, #0009 1.5cqw 1.74cqw, transparent 1.82cqw);
+}
+.foil-card[data-pattern="quarter"] {
+  --foil-spectrum: #ffb741, #ffe89f, #7affe8, #ffbded, #8fabff, #ffe769, #ffb741;
+}
+.foil-card[data-pattern="quarter"] .foil-film::before {
+  background-size: 155% 72%;
+}
+.foil-card .foil-anniversary {
+  inset: 78.5% auto auto 50%;
+  display: grid;
+  place-content: center;
+  transform: translateX(-50%);
+  width: 18%;
+  aspect-ratio: 1;
+  padding-right: 1.1cqw;
+  color: #b47800;
+  border-radius: 50%;
+  border: .46cqw solid;
+  outline: .18cqw solid;
+  outline-offset: .65cqw;
+  font: 700 italic 13cqw/1 Georgia, serif;
+  letter-spacing: -1.1cqw;
+  opacity: .33;
+  mix-blend-mode: multiply;
+}
+.foil-card[data-pattern="satin"] {
+  --foil-colors: linear-gradient(123deg, var(--foil-silver));
+  --foil-strength: .65;
+}
+.foil-card[data-pattern="satin"] .foil-scan { filter: saturate(.45) contrast(1.12); }
+.foil-card[data-pattern="parallel"] {
+  --foil-strength: .45;
+  --foil-colors: linear-gradient(130deg, #ff8cab, #ffaa6b, #7dffdc, #7d9cff, #d5a1ff, #ff9bdf, #c4ffb0);
+}
+.foil-card[data-coverage="face"] .foil-film {
+  --foil-shine: .32;
+  mask-image:
+    radial-gradient(ellipse at var(--foil-x) var(--foil-y), #000 6%, #000a 41%, #0003 80%, #0007),
+    linear-gradient(#0007 0% 10%, #000 20% 72%, #0006 75% 93%, #000c 97%);
+  mask-composite: intersect;
+}
+
+/* Battle Pack films. The paths are original seamless texture cells. */
+.foil-card[data-pattern="stars"] {
+  --foil-tile: 15cqw 15cqw;
+  --foil-strength: .87;
+  --foil-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M15 3L18 11L27 11L20 17L23 26L15 21L7 26L10 17L3 11L12 11Z'/%3E%3Cpath opacity='.6' d='M45 34L48 41L56 41L49 46L52 55L45 50L38 55L41 46L34 41L42 41Z'/%3E%3C/svg%3E");
+}
+.foil-card[data-pattern="shatter"] {
+  --foil-tile: 36cqw 36cqw;
+  --foil-strength: .9;
+  --foil-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath opacity='.84' d='M0 0L17 53L45 25ZM58 70L79 28L97 59ZM31 100L58 70L17 53Z'/%3E%3Cpath opacity='.27' d='M0 0L31 0L45 25ZM31 0L45 25L79 28ZM17 53L58 70L45 25ZM97 59L79 28L100 0ZM0 0L0 59L17 53ZM17 53L0 59L0 100ZM31 100L100 100L58 70Z'/%3E%3Cpath opacity='.45' d='M31 0L79 28L100 0ZM58 70L45 25L79 28ZM97 59L58 70L100 100Z'/%3E%3C/svg%3E");
+}
+.foil-card[data-pattern="mosaic"] {
+  --foil-tile: 13cqw 13cqw;
+  --foil-strength: .8;
+  --foil-pattern: url("data:image/svg+xml,%3Csvg viewBox='0 0 30 30' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h9v9H0zM10 20h9v9h-9z'/%3E%3Cpath opacity='.62' d='M20 0h9v9h-9zM0 10h9v9H0zM20 20h9v9h-9z'/%3E%3Cpath opacity='.34' d='M10 0h9v9h-9zM10 10h9v9h-9zM0 20h9v9H0z'/%3E%3C/svg%3E");
+}
+
+/* Two offset impressions extract edges from the local scan. */
+.foil-card .foil-relief {
+  background-size: 100% 100%;
+  background-position: .44cqw .36cqw, 0 0;
+  background-blend-mode: difference;
+  clip-path: inset(var(--foil-art));
+  filter: grayscale(1) contrast(1.35) sepia(.52);
+  mix-blend-mode: screen;
+  opacity: .84;
+}
+.foil-card[data-pattern="ghost"] {
+  --foil-spectrum: #8880ff, #fff, #50ffee, #bcc5ff, #ffc1fe, #fff, #8880ff;
+  --foil-strength: .28;
+}
+.foil-card[data-pattern="ghost"] .foil-relief {
+  filter: grayscale(1) invert(.83) contrast(1.32) brightness(1.18);
+  mix-blend-mode: normal;
+  opacity: .91;
+  background-blend-mode: normal;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+  mask-image: radial-gradient(ellipse at var(--foil-x) var(--foil-y), #000b, #000 56%);
+}
+.foil-card[data-pattern="ghost"][data-lit] .foil-relief {
+  mask-image: radial-gradient(ellipse at var(--foil-x) var(--foil-y), #0002, #000 49%);
+}
+.foil-card[data-pattern="engraved"] {
+  --foil-strength: .61;
+  --foil-pattern: repeating-radial-gradient(ellipse at 45% 73%, transparent 0 .9cqw, #000c 1cqw 1.23cqw);
+}
+.foil-card[data-pattern="etched"] {
+  --foil-strength: .74;
+  --foil-pattern:
+    repeating-radial-gradient(ellipse at 40% 60%, #0009 0 .29cqw, #0002 .39cqw 1.5cqw),
+    repeating-conic-gradient(from 140deg at 55% 90%, #0007 0 .18deg, transparent .24deg 6deg);
+}
+.foil-card[data-pattern="gilded"] .foil-relief {
+  filter: grayscale(1) contrast(1.5) sepia(1) saturate(6);
+  background-position: 1cqw .4cqw, 0 0;
+}
+
+/* Hollow metallic plates preserve the illustration and body text. */
+.foil-card[data-trim] {
+  --foil-metal: var(--foil-gold);
+  --foil-width: 1.15cqw;
+}
+.foil-card[data-trim="platinum"] { --foil-metal: var(--foil-silver); }
+.foil-card[data-trim="opal"] { --foil-metal: var(--foil-spectrum); --foil-width: .65cqw; }
+.foil-card[data-trim="bronze"] { --foil-metal: #3a2520, #ffc476, #564130, #ffd690, #664533; }
+.foil-card[data-pattern="gilded"] { --foil-width: 2.25cqw; }
+.foil-card .foil-border,
+.foil-card .foil-mat,
+.foil-card .foil-heading,
+.foil-card .foil-rules {
+  padding: var(--foil-width);
+  background: linear-gradient(115deg, var(--foil-metal)) var(--foil-x) var(--foil-y) / 175% 155%;
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+  box-shadow: inset 0 .28cqw .45cqw #fff, inset 0 -.34cqw .38cqw #321708ce;
+}
+.foil-card .foil-border {
+  inset: 1.25% 1.6%;
+  border-radius: 1.5%;
+}
+.foil-card .foil-mat {
+  inset: var(--foil-plate);
+  padding: calc(var(--foil-width) * .74);
+}
+.foil-card .foil-heading {
+  inset: 3.8% 5.25% 88.55%;
+  padding: calc(var(--foil-width) * .56);
+}
+.foil-card .foil-rules {
+  inset: 74.15% 5.25% 5.2%;
+  padding: calc(var(--foil-width) * .56);
+}
+.foil-card[data-pendulum] .foil-rules { top: 74.7%; }
+.foil-card[data-photo] .foil-rules { inset: 72.6% 3.6% 5.1% 5.5%; }
+.foil-card[data-photo] .foil-heading { inset: 3.3% 2.3% 88% 5.5%; }
+.foil-card[data-trim="gold"] .foil-stars {
+  background: linear-gradient(125deg, var(--foil-gold)) var(--foil-x) 50% / 180% 100%;
+  mix-blend-mode: hard-light;
+}
+@keyframes foil-light-sweep {
+  0%, 22% { background-position: center, 102% 0; }
+  78%, 100% { background-position: center, -2% 0; }
+}
+@container (min-width: 150px) {
+  .foil-card:not([data-lit]) .foil-film::after {
+    animation: foil-light-sweep 6s ease-in-out -2.5s infinite alternate;
+  }
+  .foil-card:not([data-lit]) .foil-title {
+    animation: foil-name-sweep 6s ease-in-out -2.5s infinite alternate;
+  }
+}
+@keyframes foil-name-sweep {
+  0%, 22% { background-position: 98% 50%; }
+  78%, 100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .foil-card[data-lit] .foil-surface,
+  .foil-card .foil-surface { transform: none; transition: none; }
+  .foil-card:not([data-lit]) .foil-film::after,
+  .foil-card:not([data-lit]) .foil-title { animation: none; }
+}

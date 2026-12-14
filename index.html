@@ -20,6 +20,10 @@
         Bienvenue dans l'arène holographique de KaibaCorp. Choisissez votre Deck de départ ou construisez-le sur mesure avant de commencer le duel.
       </p>
 
+      <div class="campaign-entry sealed-entry">
+        <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
+        <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
+      </div>
       <div class="campaign-entry">
         <div><strong>PARCOURS SOLO · 12 DÉFIS</strong><p id="campaign-summary">Découvrez les mécaniques, puis visez les médailles.</p></div>
         <button type="button" id="btn-open-campaign" class="btn btn-magenta">OUVRIR LE PARCOURS</button>
@@ -162,6 +166,7 @@
     </div>
   </div>
 
+  <div id="sealed-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="se-title" data-dismissible="true" tabindex="-1"></div>
   <div id="duelist-avatar-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="duelist-avatar-title" data-dismissible="true"></div>
   <div id="token-atlas-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="token-atlas-title" data-dismissible="true"></div>
 

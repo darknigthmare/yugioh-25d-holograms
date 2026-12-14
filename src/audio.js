@@ -162,6 +162,13 @@ function effectContext(key, priority = false) {
   return ctx;
 }
 
+// Keep opening sounds on the same device and mixer as the duel. Acquire
+// the bus for each gesture since mute and tab changes detach the old one.
+export function getPackSoundOutput(cue) {
+  const ctx = effectContext('pack:' + cue);
+  return ctx ? bus(ctx, 'sfx') : null;
+}
+
 /** Returns the motif scheduled, or null for a silent/unsupported event. */
 export function playDuelCue(event) {
   try {

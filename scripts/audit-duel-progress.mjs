@@ -20,6 +20,8 @@ import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
 import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
 import { DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
+import { PRODUCTS, SEALED_CARD_IDS, openProduct } from '../src/sealed/Products.js';
+import { FINISHES } from '../src/sealed/Finishes.js';
 
 const path = new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url);
 const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' + asset, import.meta.url));
@@ -74,11 +76,25 @@ const reference = card => {
   const url = getCardImageUrl(card.id);
   return url !== '/custom-card-back.png' && local(url);
 };
+const sealedCards = new Set(SEALED_CARD_IDS);
+const sealedMonsters = monsters.filter(c => sealedCards.has(Number(c.id)));
+const sealedProducts = PRODUCTS.filter(p => {
+  const batches = openProduct(p, () => .25);
+  const pulls = batches.flatMap(b => b.cards);
+  return batches.length === p.batches && pulls.length === p.count
+    && local('/sealed/' + p.theme + '.webp')
+    && pulls.every(c => sealedCards.has(c.id) && Object.hasOwn(FINISHES,c.rarity));
+});
+const finishes = new Set(PRODUCTS.flatMap(p => p.rarities));
 const data = {
   format: format.effectiveDate, asOf: format.asOf,
   catalogue: { native: cards.length, tcg: tcg.length, tcgDeckEligible: tcg.filter(c => c.tcgCopyLimit > 0).length },
   soundSignatures: new Set(DUEL_SOUND_IDS).size,
   metrics: [
+    ['sealed', 'Produits avec illustration et tirage complet', sealedProducts.length, PRODUCTS.length],
+    ['finishes', 'Finitions proposées par les produits', Object.keys(FINISHES).filter(f => finishes.has(f)).length, Object.keys(FINISHES).length],
+    ['prints', 'Cartes des packs avec image locale', cards.filter(c => sealedCards.has(Number(c.id)) && reference(c)).length, sealedCards.size],
+    ['sealed3d', 'Monstres des packs avec modèle individuel', sealedMonsters.filter(individual).length, sealedMonsters.length],
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
     ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],
     ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],

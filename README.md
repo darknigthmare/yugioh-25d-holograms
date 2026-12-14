@@ -14,6 +14,12 @@ La [reprise avec références croisées du 13 octobre](docs/audits/multireferenc
 
 La [continuation des compositions du 15 octobre](docs/audits/illustration-compositions-wave-2026-10-15.md) conserve les différents sujets et leur disposition sur les cartes : poses et vêtements propres à chaque édition, cadrage frontal réinitialisable, halos et charges attachées aux bouches des dragons. Les Jetons Farce-Gamins et Cristal reprennent leurs groupes visibles, dont les sept gemmes distinctes. Les volumes restent stylisés ; les éléments cachés et les petits personnages partiellement visibles sont interprétés.
 
+## Boosters et collection
+
+Depuis la préparation de partie, **Ouvrir les packs** propose 50 produits originaux. Déchirez le haut du sachet ou appuyez sur **Ouvrir**. Les ouvertures gratuites alimentent un classeur local. Examinez les cartes et leurs reflets, comparez 20 finitions et faites tourner les 51 modèles de monstres disponibles dans les packs. Les Decks se chargent dans le constructeur TCG après confirmation si vous avez déjà un Deck personnalisé.
+
+Le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) précise les compositions, les probabilités simulées, les commandes et les contrôles. Le catalogue libre comporte désormais 152 modèles individuels sur 9 374 monstres.
+
 ## Couverture du jeu
 
 Depuis la préparation, ouvrez **Couverture du jeu · règles, cartes et modèles 3D** pour consulter les nombres et pourcentages par catégorie. Le [relevé détaillé du 14 décembre](docs/audits/duel-hud-et-couverture-2026-12-14.md) distingue modèles individuels, silhouettes partagées et effets testés. Vérifiez-le avec `npm run audit:progress`.

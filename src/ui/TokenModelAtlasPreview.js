@@ -180,18 +180,7 @@ export class TokenModelAtlasPreview {
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) if (material) material.clippingPlanes = clippingPlanes;
       });
     }
-    this.scene.add(this.model);
-    this.model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(this.model);
-    const size = bounds.getSize(new THREE.Vector3());
-    this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
-    this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
-      size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
-    this.floor.position.y = bounds.min.y - .025;
-    this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
-    this.floor.visible = !this.illustrationFrame;
-    this.camera = this.illustrationFrame ? new THREE.OrthographicCamera(-2.2, 2.2, 4.3, -.1, .1, 100)
-      : new THREE.PerspectiveCamera(37, 1, .1, 80);
+    this.frameModel();
     this.renderer.domElement.setAttribute('aria-label', this.compositionModel
       ? `Composition 3D de l’illustration : ${this.compositionModel.subjects.map(subject => subject.name).join(' et ')}`
       : `Modèle 3D du Jeton : ${profile.name}`);
@@ -213,6 +202,21 @@ export class TokenModelAtlasPreview {
     this.host.dataset.tokenPose = avatarId ? 'illustration' : this.defense ? 'defense' : 'attack';
     this.recenter();
     return true;
+  }
+
+  frameModel() {
+    this.scene.add(this.model);
+    this.model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(this.model);
+    const size = bounds.getSize(new THREE.Vector3());
+    this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
+    this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
+      size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
+    this.floor.position.y = bounds.min.y - .025;
+    this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
+    this.floor.visible = !this.illustrationFrame;
+    this.camera = this.illustrationFrame ? new THREE.OrthographicCamera(-2.2, 2.2, 4.3, -.1, .1, 100)
+      : new THREE.PerspectiveCamera(37, 1, .1, 80);
   }
 
   setPose(pose) {
