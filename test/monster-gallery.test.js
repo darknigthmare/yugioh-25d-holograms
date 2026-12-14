@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { galleryCatalogue, galleryResults } from '../src/ui/MonsterGalleryCatalogue.js';
-import { getCardImageUrl } from '../src/cards.js';
+import { getCardImageUrl, getCardCroppedImageUrl } from '../src/cards.js';
+import { SEALED_CARD_IDS } from '../src/sealed/Products.js';
+import { referenceView } from '../src/ui/MonsterGalleryReferences.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
 import index from '../src/ui/ProxyPortraits.json' with { type: 'json' };
 
@@ -18,7 +20,32 @@ test('gallery enumerates canonical monsters, including every playable individual
   assert.ok(cards.every(({card}) => card.card_type === 'monster' && !card.isToken));
   const individual = galleryResults(cards, { mode: 'individual' });
   const shared = galleryResults(cards, { mode: 'shared' });
-  assert.equal(individual.length, 1747);
+  assert.equal(individual.length, 2277);
+  for (const [race, count] of [
+    ['Fish', 147],
+    ['Dinosaur', 151],
+    ['Insect', 275],
+    ['Plant', 258],
+    ['Sea Serpent', 107],
+    ['Wyrm', 100],
+    ['Reptile', 194],
+    ['Illusion', 62],
+    ['Divine-Beast', 6],
+    ['Creator God', 1]
+  ]) {
+    assert.equal(cards.filter(e => e.card.race === race).length, count);
+    assert.equal(galleryResults(cards, { race, mode: 'individual' }).length, count);
+  }
+  const compared = galleryResults(cards, { mode: 'reference' });
+  assert.equal(compared.length, 51);
+  assert.deepEqual(compared, cards.filter(({ card }) => SEALED_CARD_IDS.includes(Number(card.id))));
+  for (const {card} of compared) {
+    const view = referenceView(card.id);
+    assert.ok(Object.values(view).every(Number.isFinite));
+    assert.deepEqual(view, referenceView(card.id.padStart(8, '0')));
+    assert.ok(!proxyPortrait(card.id));
+    assert.notEqual(getCardCroppedImageUrl(card.id), '/custom-card-back.png');
+  }
   assert.equal(shared.length + individual.length, cards.length);
   const tcg = galleryResults(cards, { mode: 'tcg' });
   assert.ok(tcg.every(({ card }) => toolkit.createNativeTcgCardTemplate(resources, card)?.tcgCopyLimit > 0));
@@ -31,6 +58,14 @@ test('gallery enumerates canonical monsters, including every playable individual
   assert.equal(galleryResults([{ search: 'ete machine' }], { query: 'MâChInE été' }).length, 1);
 
   const needed = individual.filter(e => getCardImageUrl(e.card.id) === '/custom-card-back.png');
+  const extended = needed.filter(({ card }) => card.id.length === 9);
+  assert.equal(extended.length, 16);
+  for (const { card, limit } of extended) {
+    assert.equal(limit, null);
+    assert.ok(proxyPortrait(card.id));
+    assert.deepEqual(proxyPortrait(card.id), proxyPortrait(Number(card.id)));
+    assert.equal(proxyPortrait('x' + card.id), undefined);
+  }
   const ids = index.sheets.flatMap(s => s.ids);
   assert.equal(index.cols, 8);
   assert.equal(ids.length, needed.length);

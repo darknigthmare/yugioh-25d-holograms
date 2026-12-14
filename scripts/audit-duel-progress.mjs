@@ -13,6 +13,7 @@ import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
 import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
 import { getCardImageUrl } from '../src/cards.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
+import { referenceView } from '../src/ui/MonsterGalleryReferences.js';
 import portraits from '../src/ui/ProxyPortraits.json' with { type: 'json' };
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
 import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
@@ -56,7 +57,13 @@ function geometry(card) {
 }
 for (const race of types) shapes.add(geometry({ race, type: 'Effect Monster', attribute: 'DARK' }));
 const coded = monsters.filter(individual);
-for (const card of coded) geometry(card);
+const individualShapes = new Set(coded.map(geometry));
+assert.equal(individualShapes.size, coded.length, 'Individual meshes must have distinct positions');
+const coverage = new Map(types.map(type => [type, {
+  count: coded.filter(c => c.race === type).length,
+  total: monsters.filter(c => c.race === type).length
+}]));
+const tcgMonsters = tcg.filter(c => c.card_type === 'monster' && c.tcgCopyLimit > 0);
 const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES).map(id => ({ id, type: 'Token' }));
 const tokenShapes = new Set();
 const tokenModels = tokens.filter(card => {
@@ -120,12 +127,22 @@ const data = {
     ['documented', 'Produits garantissant des raretés répertoriées en mode standard', PRODUCTS.filter(p => p.documented).length, PRODUCTS.length],
     ['samples', 'Raretés avec exemple d’impression répertorié', Object.keys(FINISHES).filter(f => SEALED_CARD_IDS.some(id => hasPrintReference(id,f))).length, Object.keys(FINISHES).length],
     ['sealed3d', 'Monstres des packs avec modèle individuel', sealedMonsters.filter(individual).length, sealedMonsters.length],
+    ['referenceFrames', 'Monstres des packs comparables à leur illustration locale', sealedMonsters.filter(c => reference(c) && individual(c) && referenceView(c.id)).length, sealedMonsters.length],
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
     ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],
     ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
     ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],
+    ['tcgIndividual', 'Monstres jouables en TCG avec un modèle individuel', tcgMonsters.filter(individual).length, tcgMonsters.length],
+    ['completeTypes', 'Types où chaque monstre possède un modèle individuel', [...coverage.values()].filter(v => v.count === v.total).length, types.length],
+    ...[
+      ['fish', 'Fish', 'Poissons'], ['dinosaur', 'Dinosaur', 'Dinosaures'],
+      ['seaSerpent', 'Sea Serpent', 'Serpents de Mer'], ['wyrm', 'Wyrm', 'Wyrms'],
+      ['insect', 'Insect', 'Insectes'], ['plant', 'Plant', 'Plantes'],
+      ['reptile', 'Reptile', 'Reptiles'], ['illusion', 'Illusion', 'Illusions'],
+      ['divineBeast', 'Divine-Beast', 'Bêtes Divines'], ['creatorGod', 'Creator God', 'Dieux Créateurs']
+    ].map(([key, race, label]) => [key, label + ' avec un modèle individuel', coverage.get(race).count, coverage.get(race).total]),
     ['tokens', 'Jetons du catalogue avec une géométrie 3D', tokenModels.length, tokens.length],
     ['tokenShapes', 'Formes 3D distinctes parmi les Jetons', tokenShapes.size, tokens.length],
     ['tokenArt', 'Jetons avec une illustration de référence locale', tokens.filter(c => local(profile(c).referenceArt)).length, tokens.length],

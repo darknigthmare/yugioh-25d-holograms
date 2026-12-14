@@ -195,3 +195,45 @@
   #mg-back { left: 3px; }
   #mg-forward { right: 3px; }
 }
+
+#mg-comparison, #mg-split { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+#mg-comparison button { height: 36px; }
+#mg-comparison { flex-wrap: wrap; }
+#mg-compare { color: var(--mg-cyan); }
+#mg-overlay { color: var(--mg-gold); }
+#mg-split { font-size: 12px; font-weight: 700; color: var(--mg-muted); }
+#mg-reveal { flex: 1; padding: 0; height: 32px; border: none; accent-color: var(--mg-cyan); cursor: ew-resize; }
+.mg-frames { height: 100%; }
+.mg-stage.mg-pair { height: auto; padding: 0 0 54px; }
+.mg-pair .mg-frames { display: grid; position: relative; grid-template-columns: 1fr 1fr; height: auto; margin: auto; }
+.mg-pair :is(#mg-host, #mg-source) {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  aspect-ratio: 1;
+  position: relative;
+}
+.mg-pair #mg-host canvas, #mg-source img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mg-pair:not(.mg-overlay) :is(#mg-source, #mg-host)::after {
+  content: 'Carte';
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #061125d9;
+  border-radius: 6px;
+  color: var(--mg-gold);
+  pointer-events: none;
+}
+.mg-pair:not(.mg-overlay) #mg-host::after { content: 'Modèle 3D'; color: var(--mg-cyan); }
+.mg-overlay .mg-frames { grid-template-columns: 1fr; max-width: min(100%, 54svh); }
+.mg-overlay :is(#mg-source, #mg-host) { grid-area: 1 / 1; }
+.mg-overlay #mg-source { z-index: 1; background: #091221; clip-path: inset(0 calc(100% - var(--mg-edge)) 0 0); pointer-events: none; }
+#mg-divider { position: absolute; z-index: 1; inset: 0 auto 0 var(--mg-edge); width: 2px; background: #ebfbff; box-shadow: 0 0 5px #081827; pointer-events: none; }
+.mg-pair :is(#mg-back,#mg-forward) { z-index: 2; top: auto; bottom: 7px; transform: none; height: 40px; }
+@media (max-width: 400px) {
+  .mg-pair #mg-zoom { width: min(87px, 22vw); }
+  .mg-pair .mg-view-tools button { width: 32px; }
+}

@@ -1,6 +1,7 @@
 import { FIELD_SPELL_REFERENCE_ART_PALETTES } from './FieldSpellReferenceArtPalettes.js';
 import { getFieldSpellEnvironmentCatalogEntry } from './FieldSpellEnvironmentCatalog.js';
 import { POPULAR_GOD_MODEL_PROFILES } from './HologramPopularGodModels.js';
+import { SOLAR_MOTIFS } from './HologramSolarMotifs.js';
 import { WILDLIFE_PROFILES } from './HologramWildlifeProfiles.js';
 import { POPULAR_STAPLE_PROFILES } from './HologramPopularStapleModels.js';
 import { getTokenMonsterModelProfile, TOKEN_MONSTER_MODEL_PROFILES } from './TokenMonsterModelProfiles.js';
@@ -38,7 +39,7 @@ const CARD_PROFILES = Object.freeze({
   '13039848': { id: 'stone-soldier', family: 'rock', body: '#658181', accent: '#9bbbb4', eye: '#b8f3ff', attack: 'impact', anatomy: 'carved-stone-giant', referenceArt: '/cards/cropped/13039848.jpg' },
   '71625222': { id: 'time-wizard', family: 'clock', body: '#e87867', accent: '#f2d378', eye: '#82c9ff', attack: 'time-magic', anatomy: 'golden-geared-time-wizard', referenceArt: '/cards/cropped/71625222.jpg' },
   '44508094': { id: 'stardust-dragon', family: 'dragon', body: '#a8d6d9', accent: '#65f5ea', eye: '#68dbff', attack: 'stardust', anatomy: 'silver-feathered-stardust-dragon', referenceArt: '/cards/cropped/44508094.jpg' },
-  '54652250': { id: 'man-eater-bug', family: 'insect', body: '#547b3c', accent: '#a6b758', eye: '#ffcf73', attack: 'pincer' },
+  '54652250': { id: 'man-eater-bug', family: 'insect', body: '#547b3c', accent: '#a6b758', eye: '#ffcf73', attack: 'pincer', referenceArt: '/cards/cropped/54652250.jpg' },
   '31560081': { id: 'magician-of-faith', family: 'faith', body: '#ad343f', accent: '#665791', eye: '#7472bc', hair: '#a54186', skin: '#ebcfb5', attack: 'faith-light', anatomy: 'crimson-robed-faith-mage', referenceArt: '/cards/cropped/31560081.jpg' },
   '26202165': { id: 'sangan', family: 'sangan', body: '#976246', accent: '#c28d60', eye: '#f3d7f0', attack: 'impact', referenceArt: '/cards/cropped/26202165.jpg' },
   '77637979': { id: 'lanphorhynchus', family: 'dragon', digital: true, body: '#d7dee6', accent: '#8ba4b0', hair: '#353948', eye: '#b92537', attack: 'cyber-beam', anatomy: 'cyber-winged-serpent', referenceArt: '/cards/cropped/77637979.jpg' },
@@ -54,6 +55,7 @@ const CARD_PROFILES = Object.freeze({
   '28279543': { id: 'curse-of-dragon', family: 'dragon', bodyMetalness: 0.24, bodyRoughness: 0.5, darkMetalness: 0.15, body: '#879451', accent: '#d6d98b', eye: '#e04025', attack: 'dragon-burst', anatomy: 'olive-winged-serpent', referenceArt: '/cards/cropped/28279543.jpg' },
   '39552864': { id: 'mystical-shine-ball', family: 'orb', body: '#e3eef1', accent: '#c6eeff', eye: '#f8fffa', attack: 'faith-light', anatomy: 'shine-ball', referenceArt: '/cards/cropped/39552864.jpg' },
   ...WILDLIFE_PROFILES,
+  ...SOLAR_MOTIFS,
   ...POPULAR_GOD_MODEL_PROFILES,
   ...POPULAR_STAPLE_PROFILES
 });

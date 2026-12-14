@@ -301,18 +301,61 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     return true;
   }
   if(['25415053','52900001'].includes(code)||variant==='shinobird'){
-    // The printed illustration depicts a luminous seal with three plumes,
-    // not an anatomical peacock with a beak, breast or walking legs.
-    for(let feather=0;feather<3;feather++){
-      const x=(feather-1)*.55, y=feather===1?1.37:1.05;
-      curvedSheet(`token-shinobird-floating-plume-${feather}`,'body',[[-.14,0],[-.3,.54],[-.3,.89],[0,1.53],[.3,.89],[.3,.54],[.14,0]],.038,[x,y,0],undefined,body);
-      ring(`token-shinobird-plume-eye-${feather}`,'accent',[x,y+.77,.039],.18,[0,0,0],.024,accent);
-      curve(`token-shinobird-plume-inner-eye-${feather}`,'accent',[[x-.09,y+.78,.039],[x-.07,y+.87,.039],[x+.06,y+.87,.039],[x+.09,y+.77,.039],[x,y+.72,.039]],.013,accent,12);
-      rod(`token-shinobird-plume-spine-${feather}`,'accent',[x,y-.25,.044],[x,y+.58,.044],.018,.014,accent);
-      for(const side of sides)for(let vein=0;vein<5;vein++)rod(`token-shinobird-plume-vein-${feather}-${side}-${vein}`,'accent',[x,y+.25+vein*.15,.044],[x+side*(.13+Math.sin(vein/4*Math.PI)*.15),y+.35+vein*.16,.044],.014,.009,accent);
+    // The two prints show the same three-plume seal. Raise the eyes and
+    // ribs above the actual camber so the markings survive frontal viewing.
+    const ink = '#3388aa', shimmer = '#b4fffb';
+    for (let feather=0; feather<3; feather++) {
+      const s=feather-1, x=s*.71, y=s?1.64:1.92;
+      curvedSheet(`token-shinobird-floating-plume-${feather}`,'body',
+        [[0,-.346],[-.214,-.178],[-.279,.033],[-.24,.244],[0,.578],[.24,.244],[.279,.033],[.214,-.178]],
+        .04,[x,y,0],undefined,body,{camber:.033,curl:.009});
+      for (let level=0;level<3;level++) {
+        const r=.248-level*.068;
+        const path=Array.from({length:21},(_,j)=>{
+          const a=j*Math.PI*.1;
+          return [x+Math.sin(a)*r,y+Math.cos(a)*r+.158*Math.max(0,Math.cos(a))**6,.074];
+        });
+        taperedCurve(`token-shinobird-plume-eye-${feather}-${level}`,'accent',path,.015,.015,ink,24,6);
+      }
+      sphere(`token-shinobird-plume-pearl-${feather}`,'eye',[x,y,.084],[.078,.091,.038],1,shimmer);
+      const axis=t=>[x*(1-(1-t)**2),.475+(y-.723)*t,.048+.026*t];
+      const spine=Array.from({length:10},(_,j)=>axis(j/9));
+      taperedCurve(`token-shinobird-plume-spine-${feather}`,'accent',spine,.029,.021,ink,18,8);
+      for (const side of sides) for (let j=1;j<9;j++) {
+        const p=axis(j/10), len=.114+.074*j/8;
+        taperedCurve(`token-shinobird-plume-vein-${feather}-${side}-${j}`,'accent',
+          [p,[p[0]+side*len*.57,p[1]+.045,p[2]],[p[0]+side*len,p[1]+.119,p[2]]],
+          .019,.007,ink,6,5);
+      }
     }
-    curve('token-shinobird-seal-base','accent',[[-.93,.7,.01],[-.63,.48,.01],[0,.4,.01],[.63,.48,.01],[.93,.7,.01]],.026,accent,18);
-    ring('token-shinobird-central-seal','accent',[0,.58,.029],.12,[0,0,0],.022,accent);
+    for (const side of sides) {
+      taperedCurve(`token-shinobird-seal-base-${side}`,'glow',[[0,.423,0],[side*.835,.828,-.05],[side*1.073,1.593,-.012],[side*.68,2.649,-.105],[0,2.952,-.028]],.093,.022,shimmer,22,8);
+      for (let j=0;j<3;j++) {
+        curvedSheet(`token-shinobird-loose-feather-${side}-${j}`,'body',[[0,0],[-.11,.182],[0,.485],[.076,.188]],.024,
+          [side*(1.146-.086*j),.561+j*.89,-.064],[0,.19,side*(j-.82)],'#6265ca');
+      }
+    }
+    // Behind the bright crest, the feather train curls over the seal and
+    // the pale neck arcs into the lower right of both local prints.
+    taperedCurve('token-shinobird-swan-neck', 'body',
+      [[-.429,.791,-.219],[.126,.409,-.239],[.709,.357,-.232],[1.171,.547,-.219]],.211,.055,'#d9ffff',23,10);
+    sphere('token-shinobird-crown-light','body',[1.168,.567,-.214],[.114,.087,.082],1,'#f5ffff');
+    for (let j=0;j<7;j++) {
+      const y=.219+j*.105;
+      curvedSheet(`token-shinobird-train-tuft-${j}`,'body',
+        [[-.146,.519],[-.488,.251+y*.238],[-1.341,y],[-.763,.406+y*.344],[-.347,.712]],.026,
+        [0,0,-.259-j*.029],undefined,j%2?'#aed3fb':'#ceefff',{camber:.044,curl:-.082,subdivisions:1});
+    }
+    for (let j=0;j<4;j++) {
+      const r=1.186+j*.086;
+      const fan=t=>[-Math.cos(t)*r,1.686+Math.sin(t)*r,-.421-.029*j];
+      taperedCurve(`token-shinobird-fan-${j}`,'body',Array.from({length:21},(_,i)=>fan(-.969+i*.165)),.083,.029,j%2?'#a2ede5':'#c4f3f7',26,8);
+      for (let i=0;i<7;i++) {
+        const [x,y,z]=fan(.48+i*.203);
+        sphere(`token-shinobird-spot-${j}-${i}`,'accent',[x,y,z+.054],[.034,.03,.016],0,'#6774ce');
+      }
+    }
+    ring('token-shinobird-central-seal','accent',[0,.54,.127],.105,[0,0,0],.023,ink);
     return true;
   }
   if(code==='54537490'||variant==='mini-mare-mare'){
@@ -403,7 +446,6 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       curve('token-vague-shadow-aura','glow',[[-1.02,2.1,.08],[-.66,2.28,.08],[0,1.96,.08],[.66,2.28,.08],[1.02,2.1,.08]],.035,accent,16);
       return true;
     }
-    const shinobird = ['25415053','52900001'].includes(code) || variant === 'shinobird';
     if(code==='9925983'){
       part('token-blackwing-broken-eggshell',new THREE.LatheGeometry([new THREE.Vector2(.01,.19),new THREE.Vector2(.43,.26),new THREE.Vector2(.59,.51),new THREE.Vector2(.6,.82),new THREE.Vector2(.58,.95)],16),'accent',[0,0,0],undefined,undefined,'#e5cc99');
       for(let shard=0;shard<8;shard++){const a=shard/8*Math.PI*2;solid(`token-blackwing-jagged-shell-rim-${shard}`,'accent',[[-.12,0],[0,.25+(shard%3)*.05],[.12,0]],.07,[Math.cos(a)*.58,.89,Math.sin(a)*.58],[0,-a,0],'#e5cc99');}
@@ -411,7 +453,7 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     }
     sphere('token-bird-breast','body',[0,1.9,0],[.42,.64,.33],2,body);
     sphere('token-bird-head','body',[0,2.69,.12],[.29,.33,.3],1,body);
-    cone('token-bird-beak','accent',[0,2.61,.46],[.12,.35,.12],[Math.PI/2,0,0],shinobird?'#c7d6c0':'#b8a074');
+    cone('token-bird-beak','accent',[0,2.61,.46],[.12,.35,.12],[Math.PI/2,0,0],'#b8a074');
     eyes('token-bird',{y:2.79,z:.36,spread:.145,size:.055,tint:profile.eye});
     for(const side of sides){
       rod(`wing-${side}-token-bird-spar`,'body',[side*.28,2.25,-.2],[side*1.09,2.91,-.2],.08,.035,body);
@@ -419,12 +461,7 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       rod(`token-bird-leg-${side}`,'dark',[side*.17,1.44,0],[side*.22,.74,.08],.055,.043,'#b5ae82');
       for(let toe=0;toe<3;toe++)rod(`token-bird-talon-${side}-${toe}`,'accent',[side*.22,.73,.08],[side*.22+(toe-1)*.09,.65,.31],.027,.009,'#b8a074');
     }
-    if(shinobird)for(let feather=0;feather<3;feather++){
-      const x=(feather-1)*.65;
-      curvedSheet(`token-shinobird-peacock-tail-${feather}`,'body',[[-.22,0],[-.38,.86],[0,1.54],[.38,.86],[.22,0]],.045,[x,1.52,-.43],[0,0,-(feather-1)*.13],body);
-      ring(`token-shinobird-tail-eye-${feather}`,'accent',[x,2.54,-.396],.145,[0,0,0],.022,accent);
-      sphere(`token-shinobird-tail-eye-core-${feather}`,'eye',[x,2.54,-.38],[.059,.087,.02],1,accent);
-    }else for(let tuft=0;tuft<4;tuft++)cone(`token-blackwing-crown-${tuft}`,'body',[(tuft-1.5)*.12,3.04+tuft%2*.06,.035],[.08,.47,.07],[0,0,-(tuft-1.5)*.4],body);
+    for(let tuft=0;tuft<4;tuft++)cone(`token-blackwing-crown-${tuft}`,'body',[(tuft-1.5)*.12,3.04+tuft%2*.06,.035],[.08,.47,.07],[0,0,-(tuft-1.5)*.4],body);
     return true;
   }
 

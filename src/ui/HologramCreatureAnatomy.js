@@ -5,7 +5,7 @@ import { buildCreatureVariant } from './HologramCreatureVariants.js';
 // Closed elliptical sections on a transported frame. Curved limbs, quills,
 // leaves and fins share this topology. The radial seam uses the same indices
 // so normals stay smooth and neither side opens under the pose shader.
-function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1, 0, 0], tip = tint, ventral, ventralAxis } = {}) {
+export function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1, 0, 0], tip = tint, ventral, ventralAxis } = {}) {
   const curve = new THREE.CatmullRomCurve3(rows.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const positions = [], uv = [], indices = [], colors = [];
   const center = new THREE.Vector3(), tangent = new THREE.Vector3();

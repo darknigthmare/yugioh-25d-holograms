@@ -1,4 +1,5 @@
-import { CanvasTexture, SRGBColorSpace } from 'three';
+import { Box3, CanvasTexture, SRGBColorSpace, Vector3 } from 'three';
+import { referenceView } from './MonsterGalleryReferences.js';
 import { TokenModelAtlasPreview } from './TokenModelAtlasPreview.js';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
@@ -53,16 +54,68 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
     this._disposeCurrentModel();
     this.presentationId = card;
     if (card.extra_type === 'link') this.defense = false;
-    this.model = createHologramMonsterModel(card, { defense: this.defense });
+    const preset = this.comparing && referenceView(card.id);
+    this.model = createHologramMonsterModel(card, { defense: this.defense, projection: !preset });
     this.frameModel();
     this.floor.visible = false;
     this.baseRadius = this.radius;
     this.radius = this.baseRadius / 1.23;
     this.renderer.domElement.setAttribute('aria-label', 'Modèle 3D de ' + card.name);
     this.renderer.domElement.dataset.monster = card.id;
-    this.angle = -.25;
+    this.angle = preset ? preset.yaw : -.25;
+    this.referenceCamera = preset ? this.fitReference(preset) : null;
     this.render();
     return true;
+  }
+
+  compare(active) {
+    if (this.disposed || !!this.comparing === active) return;
+    this.comparing = active;
+    this.setAvatar(this.presentationId);
+  }
+
+  recenter() {
+    if (!this.referenceCamera) return super.recenter();
+    this.angle = referenceView(this.presentationId.id).yaw;
+    this.render();
+  }
+
+  fullView(active) {
+    this.whole = active;
+    this.render();
+  }
+
+  // Fit once per pose. Project real vertices along the selected optical axis
+  // so an asymmetric wing or a tail pointing at the viewer still fits. Keep
+  // that distance while dragging, otherwise the subject pulses on rotation.
+  fitReference({ yaw, pitch, roll, magnification, x, y }) {
+    this.model.rotation.y = yaw;
+    const center = new Box3().setFromObject(this.model, true).getCenter(new Vector3());
+    const direction = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
+    const camera = this.camera;
+    camera.position.copy(center).add(direction);
+    camera.lookAt(center);
+    camera.rotateZ(roll);
+    const inverse = camera.quaternion.clone().invert();
+    const tangent = Math.tan(camera.fov * Math.PI / 360);
+    const v = new Vector3();
+    let distance = .3;
+    this.model.traverse(mesh => {
+      const points = mesh.geometry?.attributes.position;
+      if (!points) return;
+      for (let i = 0; i < points.count; i++) {
+        v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).sub(center).applyQuaternion(inverse);
+        distance = Math.max(distance, v.z + Math.max(Math.abs(v.x), Math.abs(v.y)) * 1.075 / tangent);
+      }
+    });
+    const cropped = center.clone().add(new Vector3(x, y, 0)
+      .multiplyScalar(2 * distance * tangent).applyQuaternion(camera.quaternion));
+    return aspect => {
+      camera.aspect = aspect;
+      const close = !this.whole && magnification > 1;
+      camera.zoom = this.baseRadius / (1.23 * this.radius) * Math.min(1, aspect) * (close ? magnification : 1);
+      camera.position.copy(close ? cropped : center).addScaledVector(direction, distance);
+    };
   }
 
   zoom(value) {

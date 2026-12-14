@@ -1,4 +1,5 @@
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
+import { referenceView } from './MonsterGalleryReferences.js';
 
 const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
@@ -26,6 +27,7 @@ export function galleryResults(cards, { query, race, attribute, mode }) {
   return cards.filter(entry =>
     (mode !== 'individual' || entry.individual) && (mode !== 'shared' || !entry.individual)
     && (mode !== 'tcg' || entry.limit > 0)
+    && (mode !== 'reference' || entry.individual && referenceView(entry.card.id))
     && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)
     && terms.every(term => entry.search.includes(term)));
 }

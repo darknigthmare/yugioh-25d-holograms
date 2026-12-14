@@ -57,6 +57,12 @@
       51
     ],
     [
+      "referenceFrames",
+      "Monstres des packs comparables à leur illustration locale",
+      51,
+      51
+    ],
+    [
       "banlist",
       "Limites de copies vérifiées dans la liste embarquée",
       231,
@@ -89,8 +95,80 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      1747,
+      2277,
       9375
+    ],
+    [
+      "tcgIndividual",
+      "Monstres jouables en TCG avec un modèle individuel",
+      2199,
+      8894
+    ],
+    [
+      "completeTypes",
+      "Types où chaque monstre possède un modèle individuel",
+      10,
+      26
+    ],
+    [
+      "fish",
+      "Poissons avec un modèle individuel",
+      147,
+      147
+    ],
+    [
+      "dinosaur",
+      "Dinosaures avec un modèle individuel",
+      151,
+      151
+    ],
+    [
+      "seaSerpent",
+      "Serpents de Mer avec un modèle individuel",
+      107,
+      107
+    ],
+    [
+      "wyrm",
+      "Wyrms avec un modèle individuel",
+      100,
+      100
+    ],
+    [
+      "insect",
+      "Insectes avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "plant",
+      "Plantes avec un modèle individuel",
+      258,
+      258
+    ],
+    [
+      "reptile",
+      "Reptiles avec un modèle individuel",
+      194,
+      194
+    ],
+    [
+      "illusion",
+      "Illusions avec un modèle individuel",
+      62,
+      62
+    ],
+    [
+      "divineBeast",
+      "Bêtes Divines avec un modèle individuel",
+      6,
+      6
+    ],
+    [
+      "creatorGod",
+      "Dieux Créateurs avec un modèle individuel",
+      1,
+      1
     ],
     [
       "tokens",
@@ -101,7 +179,7 @@
     [
       "tokenShapes",
       "Formes 3D distinctes parmi les Jetons",
-      218,
+      229,
       240
     ],
     [
@@ -125,13 +203,13 @@
     [
       "portraits",
       "Modèles individuels sans image de carte avec portrait 3D",
-      1696,
-      1696
+      2226,
+      2226
     ],
     [
       "illustrated",
       "Cartes avec image locale ou portrait 3D",
-      2102,
+      2632,
       14356
     ],
     [

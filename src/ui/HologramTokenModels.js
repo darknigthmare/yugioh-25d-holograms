@@ -1,3 +1,4 @@
+import { buildIllustratedTokenStudy } from './HologramTokenStudies.js';
 import { buildTokenMotif, withTokenFinish } from './HologramTokenMotifs.js';
 import * as THREE from 'three';
 import { buildTokenBotanicalAnatomy } from './HologramTokenBotanicalModels.js';
@@ -32,6 +33,7 @@ export function buildTokenMonsterAnatomy(profile, helpers) {
 
 function buildAnatomy(profile, helpers) {
   if (buildTokenIllustratedGroups(profile, helpers)
+      || buildIllustratedTokenStudy(profile, helpers)
       || buildTokenBotanicalAnatomy(profile, helpers)
       || buildTokenCreatureAnatomy(profile, helpers)
       || buildTokenIllustratedExceptions(profile, helpers)

@@ -242,7 +242,9 @@ export class TokenModelAtlasPreview {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
     if (width !== this.lastWidth || height !== this.lastHeight) { this.renderer.setSize(width, height, false); this.lastWidth = width; this.lastHeight = height; }
-    if (this.illustrationFrame) {
+    if (this.referenceCamera) {
+      this.referenceCamera(width / height);
+    } else if (this.illustrationFrame) {
       const frame = this.illustrationFrame;
       const aspect = width / height;
       const halfHeight = Math.max((frame.top - frame.bottom) / 2, (frame.right - frame.left) / (2 * aspect)) * 1.05;

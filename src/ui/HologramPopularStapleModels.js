@@ -9,342 +9,684 @@ export const POPULAR_STAPLE_PROFILES = Object.freeze(Object.fromEntries(Object.e
   '14558127': { id: 'ash-blossom-joyous-spring', family: 'spirit', body: '#eeebf8', accent: '#eb8ca3', eye: '#ae7648', hair: '#c9b7a2', bodyMetalness: .02, bodyRoughness: .8, accentMetalness: .03, accentRoughness: .65, darkMetalness: .02, attack: 'impact', anatomy: 'spring-kimono-child', referenceArt: '/cards/cropped/14558127.jpg' }
 }).map(([id, profile]) => [id, Object.freeze(profile)])));
 
-/** Uses the existing batch/rig ownership; every new polygon is a closed solid. */
+// All coordinates are board-local. The principal contours are taken from the
+// five supplied crops. Hidden backs and cropped limbs are modelled in the round.
+const sides = [-1, 1];
+const { PI, sin, cos } = Math;
+const xAxis = [1, 0, 0], zAxis = [0, 0, 1];
+const front = [0, 0, 0];
+
+function sculptor({ part, sphere, rod }) {
+  function plate(name, material, tint, points, thickness, position = front, rotation = front) {
+    const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+    shape.closePath();
+    const mesh = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, steps: 1 });
+    mesh.translate(0, 0, -thickness / 2);
+    part(name, mesh, material, position, undefined, rotation, tint);
+  }
+
+  // Parallel transport keeps successive elliptical sections on the same side
+  // of a bend. A single shared ring closes the seam and the two end caps.
+  function loft(name, material, tint, sections, axis = xAxis, count = 10, finish = tint, pleats = 0, tangents) {
+    const path = new THREE.CatmullRomCurve3(sections.map(p => new THREE.Vector3(...p)));
+    const pos = [], uv = [], triangles = [], colors = [];
+    const width = new THREE.Vector3(...axis), depth = new THREE.Vector3(), point = new THREE.Vector3();
+    const base = new THREE.Color(tint), end = new THREE.Color(finish), color = new THREE.Color();
+    const steps = 2 * (sections.length - 1);
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps, mid = path.getPoint(t), dir = tangents ? tangents(t) : path.getTangent(t);
+      const a = sections[Math.floor(j / 2)], b = sections[Math.ceil(j / 2)];
+      const rx = (a[3] + b[3]) / 2, ry = ((a[4] ?? a[3]) + (b[4] ?? b[3])) / 2;
+      if (Math.abs(dir.dot(width)) > .99) width.set(...(Math.abs(dir.z) < .95 ? zAxis : xAxis));
+      depth.crossVectors(dir, width).normalize();
+      width.crossVectors(depth, dir).normalize();
+      for (let i = 0; i < count; i++) {
+        const theta = i * 2 * PI / count;
+        const fold = 1 + pleats * t * cos(theta * 6 + t);
+        point.copy(mid).addScaledVector(width, rx * cos(theta) * fold).addScaledVector(depth, ry * sin(theta) * fold);
+        pos.push(...point.toArray());
+        color.copy(base).lerp(end, t).multiplyScalar(.91 + .09 * cos(theta));
+        colors.push(...color.toArray());
+        uv.push(i / count, t);
+        if (j < steps) {
+          const k = j * count + i, next = j * count + (i + 1) % count;
+          triangles.push(k, next, k + count, next, next + count, k + count);
+        }
+      }
+    }
+    const last = steps * count;
+    for (let i = 1; i < count - 1; i++) triangles.push(0, i + 1, i, last, last + i, last + i + 1);
+    const mesh = new THREE.BufferGeometry();
+    mesh.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    mesh.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    mesh.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    mesh.setIndex(triangles);
+    mesh.computeVertexNormals();
+    part(name, mesh, material, front);
+  }
+
+  function arc(name, material, tint, at, radius, tube, rotation = front) {
+    part(name, new THREE.TorusGeometry(radius, tube, 5, 18), material, at, undefined, rotation, tint);
+  }
+  function oval(name, material, tint, position, scale, rotation = front) {
+    part(name, new THREE.SphereGeometry(1, 12, 8), material, position, scale, rotation, tint);
+  }
+  function gem(name, tint, at, r) {
+    sphere(name, 'eye', at, [r, r, r * .49], 0, tint);
+    sphere(name + '-glint', 'eye', [at[0] - r * .31, at[1] + r * .36, at[2] + r * .439],
+      [r * .19, r * .13, r * .075], 0, '#fffafa');
+  }
+  return { sphere, rod, plate, loft, arc, oval, gem };
+}
+
+function cyberDragon({ sphere, rod, loft, plate, oval }) {
+  const steel = '#a3b7ce', ivory = '#edf6ff', ink = '#162334', slate = '#536b88';
+  // The thin tail curls in the background. The broad foreground coil
+  // passes IN FRONT of the low loop and narrows toward the raised head.
+  const spine = [
+    [-1.373, 2.834, -.917, .016], [-.83, 2.646, -.879, .098], [.03, 2.764, -.932, .129],
+    [.998, 2.695, -.852, .166], [1.281, 2.343, -.793, .179], [.991, 2.016, -.735, .212],
+    [.086, 2.002, -.749, .236], [-.734, 1.888, -.511, .309], [-1.089, 1.4, -.195, .391],
+    [-1.033, .824, -.055, .437], [-.587, .543, .074, .449], [.067, .497, .257, .417],
+    [.733, .624, .519, .42], [.883, 1.126, .576, .409], [.527, 1.497, .536, .383],
+    [-.12, 1.713, .483, .351], [-.494, 2.014, .456, .324], [-.472, 2.472, .38, .298],
+    [-.17, 2.864, .217, .261], [.12, 3.067, .15, .226]
+  ];
+  const path = new THREE.CatmullRomCurve3(spine.map(row => new THREE.Vector3(...row)));
+  const along = (i, t, width) => [...path.getPoint((i + t) / (spine.length - 1)).toArray(), width];
+  for (let i = 0; i + 1 < spine.length; i++) {
+    const r = spine[i][3], end = spine[i + 1][3], mid = (r + end) / 2;
+    const start = 'cyber-segment-' + i;
+    // Every panel samples the same spine tangent, including at both lips.
+    // This avoids a wedge-shaped crack on the outside of a tight turn.
+    const frame = (lo, hi) => t => path.getTangent((i + lo + (hi - lo) * t) / (spine.length - 1));
+    loft(start + '-dark-connector', 'dark', ink, [along(i, 0, r * .955),
+      along(i, .51, mid * .951), along(i, 1, end * .955)], zAxis, 14, ink, 0, frame(0, 1));
+    loft(start + '-silver-shell', 'body', i < 6 ? slate : '#7a96ae', [
+      along(i, .012, r), along(i, .432, mid * 1.04), along(i, .931, end * 1.043)
+    ], zAxis, 14, i < 4 ? steel : ivory, 0, frame(.012, .931));
+    if (i > 5) {
+      loft(start + '-rolled-rim', 'accent', ivory, [along(i, .845, end * 1.057),
+        along(i, .937, end * 1.048)], zAxis, 14, steel, 0, frame(.845, .937));
+      const crown = t => {
+        const [x, y, z] = along(i, t, 0);
+        return [x, y, z + (1 - t) * r + t * end, .013];
+      };
+      loft(start + '-engraving', 'dark', slate, [crown(.09), crown(.19), crown(.47)], xAxis, 6);
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = -.749 + i * .156, y = 2.313 + i * .222;
+    plate('cyber-swept-dorsal-fin-' + i, 'body', ivory, [[0, -.115], [-.447, .328], [-.354, .356], [-.121, .213], [.215, .108]],
+      .071, [x, y, .273 - i * .058]);
+  }
+  plate('cyber-tail-vane', 'dark', slate, [[-1.505, 2.821], [-1.31, 2.922], [-.927, 2.71],
+    [-.494, 2.665], [-1.173, 2.467]], .101, [0, 0, -.914]);
+
+  // A right-facing head with the hinge near the installed animated jaw pivot.
+  // z is the length along the muzzle in these local coordinates.
+  const yaw = 1.045;
+  const head = (x, y, z, ...r) => [.046 + x * cos(yaw) + z * sin(yaw), 3.037 + y,
+    .293 + z * cos(yaw) - x * sin(yaw), ...r];
+  const across = [cos(yaw), 0, -sin(yaw)];
+  loft('cyber-sloped-armored-head', 'body', steel, [head(0, -.089, -.24, .22),
+    head(0, .154, -.046, .296), head(0, .283, .365, .233, .191)], across, 10, ivory);
+  loft('cyber-long-angular-upper-muzzle', 'body', ivory, [head(0, .22, -.099, .327, .184),
+    head(0, .35, .414, .264, .187), head(0, .493, .962, .223, .151),
+    head(0, .524, 1.194, .167, .123)], across, 8, steel);
+  loft('cyber-open-black-mouth', 'dark', ink, [head(0, .05, .094, .195, .154),
+    head(0, .166, .471, .226, .094), head(0, .348, 1.138, .134, .037)], across, 10);
+  loft('jaw-cyber-pointed-lower-plate', 'body', steel, [head(0, -.039, .063, .226, .12),
+    head(0, -.073, .396, .239, .099), head(0, -.301, .841, .156, .093),
+    head(0, -.246, .983, .138, .087)], across, 8, ivory);
+  loft('jaw-cyber-red-mouth-interior', 'accent', '#d2546a', [head(0, .037, .154, .152, .072),
+    head(0, .011, .408, .147, .069), head(0, -.178, .813, .102, .043)], across, 8, '#ffc5b3');
+  for (const s of sides) {
+    const key = 'cyber-cheek-cable-' + s;
+    loft('cyber-long-rear-swept-crown-spike-' + s, 'body', ivory, [
+      head(s * .133, .255, .226, .101, .148), head(s * .24, .319, -.252, .121, .104),
+      head(s * .328, .409, -.638, .036, .017)], across, 7, steel);
+    loft('cyber-dark-eye-socket-' + s, 'dark', ink, [head(s * .242, .392, .322, .056, .078),
+      head(s * .235, .45, .556, .044, .081), head(s * .196, .512, .796, .021, .018)], across, 7);
+    loft('cyber-narrow-yellow-eye-' + s, 'eye', '#ffc532', [head(s * .284, .419, .435, .028, .017),
+      head(s * .28, .45, .536, .023, .039), head(s * .247, .486, .647, .014, .011)], across, 6);
+    loft('cyber-upper-hooked-fang-' + s, 'accent', ivory, [head(s * .136, .446, 1.087, .062),
+      head(s * .152, .284, 1.064, .049), head(s * .143, .177, .967, .009)], across, 7);
+    rod('jaw-cyber-lower-fang-' + s, 'accent', head(s * .116, -.233, .878), head(s * .113, -.086, .825), .048, .006, ivory);
+    rod('cyber-forward-crest-' + s, 'body', head(s * .119, .541, 1.101), head(s * .129, .654, 1.434), .092, .009, ivory);
+    const cable = [head(s * .307, .112, .041), head(s * .459, .016, -.082),
+      head(s * .468, -.269, -.204), head(s * .371, -.462, -.41), head(s * .319, -.385, -.646)];
+    const hose = new THREE.CatmullRomCurve3(cable.map(v => new THREE.Vector3(...v)));
+    loft(key + '-0', 'dark', ink, cable.map(v => [...v, .056]), xAxis, 8);
+    for (let i = 0; i < 9; i++) {
+      rod(key + '-ferrule-' + i, 'accent', hose.getPointAt(i / 9).toArray(), hose.getPointAt((i + .69) / 9).toArray(), .071, .072, steel);
+    }
+    sphere(key + '-port', 'body', cable[0], [.119, .113, .107], 0, ivory);
+    oval(key + '-joint', 'accent', steel, cable[4], [.096, .091, .081]);
+  }
+  loft('cyber-long-raised-nasal-armor', 'body', ivory, [head(0, .381, .054, .117, .053),
+    head(0, .58, .746, .111, .042), head(0, .629, 1.135, .08, .029)], across, 8);
+}
+
+function neos({ sphere, rod, loft, plate, oval, gem, arc }) {
+  const silver = '#c7d6e7', ice = '#eff8ff', dark = '#282437', red = '#bd173c', blue = '#293671', gold = '#e6be64';
+  loft('neos-tapered-muscular-torso', 'body', silver, [[0, 1.166, 0, .203, .162], [0, 1.431, 0, .401, .235],
+    [0, 1.781, 0, .32, .254], [0, 2.129, 0, .502, .302], [0, 2.439, 0, .609, .282],
+    [0, 2.603, 0, .295, .197]], xAxis, 20, ice);
+  loft('neos-neck', 'body', silver, [[0, 2.462, -.034, .47, .22], [-.071, 2.72, -.012, .281, .245],
+    [-.155, 3.109, .023, .208, .186]], xAxis, 16);
+  const yaw = -.781;
+  const head = (x, y, z, ...r) => [-.171 + x * cos(yaw) + z * sin(yaw), 3.087 + y,
+    .038 + z * cos(yaw) - x * sin(yaw), ...r];
+  const across = [cos(yaw), 0, -sin(yaw)];
+  loft('neos-silver-helmet', 'body', silver, [head(0, -.26, .143, .091, .119), head(0, -.15, .079, .187, .224),
+    head(0, .061, .045, .223, .281), head(0, .274, -.024, .183, .196),
+    head(0, .373, -.077, .103, .117)], across, 16, ice);
+  loft('neos-facial-keel', 'body', ice, [head(0, .162, .272, .092, .044),
+    head(0, -.041, .32, .063, .059), head(0, -.192, .28, .047, .061),
+    head(0, -.239, .198, .072, .052)], across, 10);
+  const crest = [[-.125, .147], [.224, .113], [.258, .371], [.196, .559],
+    [.097, .698], [-.079, .833], [-.302, .951], [-.53, 1.025],
+    [-.817, 1.061], [-.621, .946], [-.533, .952], [-.36, .861],
+    [-.222, .727], [-.106, .544], [-.068, .392]];
+  plate('neos-swept-single-crown', 'body', silver, crest, .122, head(0, 0, 0), [0, yaw - PI / 2, 0]);
+  const crestTop = crest.slice(2, 10).map(([z, y]) => head(0, y, z, .023, .019));
+  loft('neos-crown-gold-edge', 'accent', gold, crestTop, across, 6);
+  loft('neos-crown-blue-inlay', 'dark', blue, [[.287, .162], [.249, .411], [.113, .632],
+    [-.136, .849], [-.456, .99], [-.755, 1.054]].map(([z, y], i) => head(0, y, z, .08, i === 5 ? .013 : .033)), across, 8);
+  for (const s of sides) {
+    loft('neos-temple-mask-' + s, 'body', silver, [head(s * .084, -.042, .27, .079),
+      head(s * .138, .029, .24, .081), head(s * .169, .098, .164, .071)], across, 8, ice);
+    loft('neos-dark-visor-' + s, 'dark', dark, [head(0, -.068, .322, .021),
+      head(s * .109, .019, .299, .058), head(s * .174, .11, .203, .033)], across, 8);
+    loft('neos-slanted-eye-' + s, 'eye', '#65f0f5', [head(s * .049, -.017, .339, .011),
+      head(s * .126, .031, .336, .033), head(s * .161, .081, .253, .007)], across, 8);
+    loft('neos-red-collar-' + s, 'accent', red, [head(s * .205, .043, .048, .052),
+      head(s * .211, -.134, .049, .062), [s * .152 - .095, 2.682, .177, .073],
+      [s * .193 - .012, 2.529, .195, .092]], xAxis, 10);
+    loft('neos-blue-collar-' + s, 'dark', blue, [head(s * .24, .039, .032, .046),
+      head(s * .236, -.113, .038, .053), [s * .148 - .079, 2.690, .22, .049],
+      [s * .178, 2.565, .249, .063]], xAxis, 8);
+    oval(s < 0 ? 'neos-pectoral-left' : 'neos-pectoral-right', 'body', ice,
+      [s * .209, 2.384, .218], [.346, .185, .176], [0, s * .125, s * .133]);
+    loft('neos-raised-pectoral-armor-rim-' + s, 'accent', red,
+      [[s * .074, 2.246, .324, .023], [s * .252, 2.199, .271, .026], [s * .446, 2.264, .244, .016]], zAxis, 8);
+    plate('neos-clavicle-' + s, 'accent', red, [[s * .125, 2.527], [s * .154, 2.412], [s * .288, 2.53]],
+      .025, [0, 0, .377], [0, s * .037, 0]);
+    const shoulder = [s * .646, 2.469, 0], elbow = [s * .983, 2.053, .086];
+    oval('neos-shoulder-muscle-' + s, 'body', silver, shoulder, [.294, .295, .282]);
+    const shell = [[.401, 2.48], [.442, 2.674], [.577, 2.784], [.719, 2.801],
+      [.831, 2.769], [1.024, 2.833], [.972, 2.646], [.902, 2.526], [.592, 2.472], [.468, 2.361]];
+    plate('neos-pointed-shoulder-plate-' + s, 'body', ice, shell.map(([x, y]) => [s * x, y]), .238, [0, 0, .132]);
+    const border = shell.slice(5).map(([x, y]) => [s * x, y, .262, .027]);
+    loft('neos-shoulder-red-bottom-' + s, 'accent', red, border, zAxis, 8);
+    plate('neos-shoulder-inlay-' + s, 'dark', blue, [[.48, 2.357], [.613, 2.372], [.861, 2.411],
+      [.974, 2.625], [.893, 2.519], [.578, 2.461]].map(([x, y]) => [s * x, y]), .141, [0, 0, .18]);
+    const arm = 'upper-arm-' + s + '-neos-', cuff = 'gauntlet-' + s + '-neos-';
+    rod(arm + 'muscle', 'body', [s * .658, 2.382, 0], elbow, .229, .172, silver);
+    oval(arm + 'sculpted-lateral-bicep', 'body', ice, [s * .831, 2.239, .143], [.171, .295, .176], [.058, 0, s * .613]);
+    sphere(arm + 'elbow', 'dark', elbow, [.206, .172, .196], 1, dark);
+    loft(cuff + 'silver', 'body', silver, [[s * .994, 2.038, .101, .217], [s * 1.086, 1.822, .148, .261],
+      [s * 1.112, 1.497, .233, .163], [s * 1.093, 1.418, .263, .194]], xAxis, 16, ice);
+    oval(cuff + 'long-forearm-muscle', 'body', silver, [s * 1.013, 1.792, .287], [.152, .268, .116], [.092, 0, s * .193]);
+    const fin = [[1.16, 1.647], [1.312, 1.901], [1.367, 2.137], [1.359, 2.406],
+      [1.287, 2.671], [1.234, 2.415], [1.281, 2.425], [1.257, 2.203], [1.074, 1.951]];
+    plate(cuff + 'long-fin', 'body', silver, fin.map(([x, y]) => [s * x, y]), .113, [0, 0, .028]);
+    loft(cuff + 'gold-fin-edge', 'accent', gold, fin.slice(0, 5).map(([x, y]) => [s * x, y, .083, .014]), zAxis, 6);
+    sphere('hand-' + s + '-neos-black-glove', 'dark', [s * 1.084, 1.292, .273], [.167, .183, .153], 1, dark);
+    for (let j = 0; j < 4; j++) {
+      const x = s * (1.081 + (j - 1.5) * .073);
+      loft('hand-' + s + '-neos-curled-finger-' + j, 'dark', dark, [[x, 1.317, .387, .043],
+        [x, 1.219, .423, .049], [x, 1.155 + j * .012, .361, .047], [x, 1.191, .298, .032]], xAxis, 7, '#524e61');
+    }
+    oval('hand-' + s + '-neos-thumb', 'dark', '#3d394d', [s * .971, 1.241, .423], [.066, .117, .064], [0, 0, s * .561]);
+    loft('neos-red-waist-line-' + s, 'accent', red, [[s * .241, 2.236, .28, .028], [s * .227, 2.029, .26, .023],
+      [s * .166, 1.738, .222, .019], [s * .181, 1.388, .211, .024]], xAxis, 8);
+    rod('neos-red-waist-flare-' + s, 'accent', [s * .181, 1.388, .214], [s * .329, 1.567, .144], .025, .019, red);
+    loft('neos-thigh-' + s, 'body', silver, [[s * .166, 1.429, 0, .197], [s * .267, 1.19, .035, .237],
+      [s * .371, .821, .021, .164]], xAxis, 16);
+    oval('neos-sculpted-quadriceps-' + s, 'body', ice, [s * .291, 1.141, .124], [.162, .318, .147], [0, 0, s * .264]);
+    oval('neos-knee-' + s, 'body', silver, [s * .366, .841, .048], [.181, .177, .166]);
+    loft('neos-shin-' + s, 'body', silver, [[s * .366, .873, 0, .163], [s * .41, .589, -.022, .194],
+      [s * .441, .196, .069, .116]], xAxis, 12);
+    loft('neos-leg-red-border-' + s, 'accent', red, [[s * .322, 1.571, .146, .021],
+      [s * .48, 1.061, .148, .023], [s * .492, .668, .147, .019], [s * .528, .249, .144, .016]], xAxis, 8);
+    oval('neos-boot-' + s, 'body', silver, [s * .462, .158, .224], [.161, .146, .314], [0, s * .22, 0]);
+    arc('neos-ankle-' + s, 'dark', blue, [s * .443, .266, .087], .141, .028, [PI / 2, 0, 0]);
+  }
+  gem('neos-forehead-diamond', gold, head(0, .167, .301), .048);
+  plate('neos-red-chest-chevron', 'accent', red, [[-.086, 2.257], [0, 1.938], [.086, 2.257]],
+    .035, [0, 0, .317]);
+  arc('neos-blue-chest-orb-rim', 'dark', blue, [0, 2.407, .403], .12, .026);
+  gem('neos-blue-chest-orb', '#4077e1', [0, 2.407, .417], .112);
+}
+
+function armoredHand(tools, key, center, color, seams, open = false) {
+  const { oval, loft } = tools;
+  const [x, y, z] = center;
+  oval(key + '-dark-glove', 'dark', color, center, [.19, .196, .145], [0, 0, -.231]);
+  for (let i = 0; i < 4; i++) {
+    const h = y + .132 - i * .079;
+    const spread = open ? (.13 - i * .098) : 0;
+    loft(key + '-finger-' + i, 'dark', color, [[x, h, z + .044, .052],
+      [x + .081, h, z + .123, .056], [x + .181, h + spread * .67, z + .106, .054],
+      [x + .205, h + spread, z + .027, .039]], [0, 1, 0], 8, seams);
+    oval(key + '-gold-grip-seam-' + i, 'accent', seams, [x + .101, h, z + .153],
+      [.053, .045, .037], [0, 0, -.187]);
+  }
+  oval(key + '-thumb', 'dark', color, [x - .042, y + .106, z + .116], [.081, .148, .083], [.17, 0, -.757]);
+}
+
+function utopia(tools) {
+  const { sphere, rod, loft, plate, oval, gem, arc } = tools;
+  const ice = '#edf6ff', pale = '#c6d7e5', gold = '#e1ae3e', brass = '#a2661b', dark = '#222b39';
+  const yellow = '#fff1a1', neon = '#dd1859';
+  // Tilt the shoulders into the near arm while the numbered opposite shoulder
+  // and the open gauntlet recede behind the head.
+  loft('utopia-white-chest-core', 'body', pale, [[.02, 1.332, -.121, .312, .256],
+    [.141, 1.82, .01, .357, .263], [.173, 2.184, .04, .536, .297],
+    [.101, 2.467, .014, .651, .332], [.216, 2.665, -.041, .336, .208]], xAxis, 18, ice);
+  for (let i = 0; i < 4; i++) {
+    loft('utopia-rib-' + i, 'accent', brass, [[.06 + i * .032, 1.388 + .154 * i, .008, .298 + i * .033, .288],
+      [.081 + i * .031, 1.525 + .154 * i, .03, .339 + i * .038, .328]], xAxis, 14, gold);
+    plate('utopia-abdominal-black-seam-' + i, 'dark', dark, [[-.237, .071], [0, -.023], [.224, .09], [0, .01]],
+      .027, [.115 + i * .025, 1.417 + .154 * i, .341]);
+  }
+  const chest = [[-.586, .121], [-.299, .158], [-.097, .31], [.025, .203], [.299, .363],
+    [.432, .28], [.269, -.01], [.023, -.166], [-.201, -.072], [-.207, .042], [-.536, -.005]];
+  plate('utopia-gold-breastplate', 'accent', gold, chest, .161, [.196, 2.096, .318]);
+  plate('utopia-gold-breastplate-facet', 'accent', yellow, [[-.215, .159], [.025, .203], [.272, .344], [.229, .202], [.043, .065]],
+    .03, [.196, 2.097, .412]);
+  arc('utopia-chest-bezel', 'accent', brass, [.222, 2.202, .461], .123, .035);
+  gem('utopia-green-chest-jewel', '#00af9a', [.222, 2.202, .488], .104);
+  oval('utopia-neck', 'body', pale, [.221, 2.62, .098], [.231, .293, .217]);
+  loft('utopia-white-helmet', 'body', pale, [[.297, 2.539, .331, .124, .117],
+    [.251, 2.738, .252, .253, .216], [.199, 2.97, .183, .276, .231],
+    [.163, 3.166, .142, .191, .193], [.141, 3.223, .115, .107, .098]], xAxis, 16, ice);
+  plate('utopia-dark-visor', 'dark', dark, [[-.224, .108], [.203, .101], [.156, -.07],
+    [.043, -.183], [-.127, -.073]], .064, [.281, 2.774, .446], [.084, .212, -.138]);
+  plate('utopia-faceted-mask', 'body', '#79899e', [[-.084, .082], [.106, .077], [.062, -.067], [.016, -.112], [-.055, -.07]],
+    .044, [.299, 2.692, .489], [0, .174, -.142]);
+  plate('utopia-mask-keel', 'body', '#c9d7dc', [[-.081, .082], [-.003, .081], [.016, -.112], [-.055, -.07]],
+    .017, [.299, 2.692, .519], [0, .174, -.142]);
+  for (const s of sides) {
+    oval('utopia-red-eye-' + s, 'eye', neon, [.278 + s * .109, 2.814 - s * .015, .49 - s * .025],
+      [.085, .027, .021], [.084, .212, .223 * s - .122]);
+    const cheek = [[.231, .241], [.298, .095], [.247, -.071], [.072, -.218], [.134, -.042], [.194, .031]];
+    plate('utopia-white-curved-cheek-guard-' + s, 'body', ice, cheek.map(([x, y]) => [s * x, y]), .124,
+      [.248, 2.79, .339], [0, .238, -.13]);
+    loft('utopia-gold-helmet-cheek-edge-' + s, 'accent', gold, [
+      [.268 + s * .177, 2.866 - .037 * s, .456 - s * .04, .043],
+      [.265 + s * .194, 2.734 - s * .03, .443 - s * .033, .038],
+      [.303 + s * .061, 2.586, .469, .028]], zAxis, 8);
+    loft('utopia-brow-' + s, 'accent', gold, [[.273, 2.857, .499, .045],
+      [.245 + s * .155, 2.892 - .027 * s, .461 - s * .034, .049],
+      [.211 + s * .223, 3.024, .354 - s * .03, .061]], zAxis, 8);
+    const horn = [[.145, -.039], [.232, -.049], [.361, .088], [.625, .663], [.393, .438], [.245, .241]];
+    plate('utopia-long-gold-crown-' + s, 'accent', gold, horn.map(([x, y]) => [s * x, y]), .091,
+      [.174, 2.941, s > 0 ? .338 : .104], [0, .115, s > 0 ? .103 : -.257]);
+    oval('utopia-temple-' + s, 'accent', brass, [.212 + s * .221, 2.973, .166], [.093, .116, .104]);
+    const x = s > 0 ? .741 : -.724, y = s > 0 ? 2.88 : 2.527;
+    const z = s > 0 ? -.281 : .025;
+    oval('utopia-shoulder-white-shell-' + s, 'body', ice, [x, y, z], [.361, .485, .341], [0, 0, -s * .331]);
+    oval('utopia-shoulder-shadow-' + s, 'dark', dark, [x, y - .157, z + .217], [.277, .285, .176]);
+    const shoulder = [[-.427, .021], [-.254, .161], [-.016, .134], [.472, .344],
+      [.348, .073], [.115, -.061], [-.089, -.092]];
+    plate('utopia-shoulder-flared-blade-' + s, 'accent', gold, shoulder.map(([a, b]) => [s * a, b]), .189, [x, y, z + .316]);
+    plate('utopia-shoulder-facet-' + s, 'accent', yellow, [[-.02, .127], [.472, .344], [.121, .09], [-.019, .021]]
+      .map(([a, b]) => [s * a, b]), .018, [x, y, z + .418]);
+    arc('utopia-shoulder-circular-recess-ring-' + s, 'accent', brass, [x, y, z + .407], .096, .026);
+    sphere('utopia-round-shoulder-gold-rivet-' + s, 'accent', [x, y, z + .416], [.081, .081, .054], 0, yellow);
+    const base = [x + s * .238, y + .086, z - .147];
+    plate('utopia-back-hanging-white-fin-' + s, 'body', pale, [[-.183, .119], [.071, .224], [.213, .115],
+      [.137, -1.463], [-.152, -1.581]].map(([a, b]) => [s * a, b]), .076, base, [0, 0, s * .222]);
+    for (let i = 0; i < 5; i++) {
+      const u = (i - 2) * .055;
+      rod('utopia-back-fin-groove-' + s + '-' + i, 'dark', [base[0] + u, base[1], base[2] + .041],
+        [base[0] + u + s * .328, base[1] - 1.413, base[2] + .041], .012, .007, '#799eae');
+    }
+    const hip = [.042 + s * .203, 1.431, -.088];
+    const knee = s < 0 ? [-.413, .881, .392] : [.541, .812, -.254];
+    const ankle = s < 0 ? [-.571, .236, .586] : [.713, .264, -.599];
+    rod('utopia-thigh-' + s, 'body', hip, knee, .257, .197, pale);
+    oval('utopia-knee-white-shell-' + s, 'body', pale, knee, [.217, .211, .241]);
+    rod('utopia-shin-' + s, 'accent', knee, ankle, .19, .135, gold);
+    const shin = [[-.193, .141], [.008, .268], [.163, .045], [.104, -.224], [-.104, -.296]];
+    plate('utopia-knee-guard-' + s, 'accent', gold, shin.map(([a, b]) => [s * a, b]), .079,
+      [knee[0], knee[1], knee[2] + .201], [.102, 0, s * .209]);
+    oval('utopia-pointed-gold-boot-' + s, 'accent', gold, [ankle[0], .168, ankle[2] + .141], [.203, .155, .341], [0, s * .288, 0]);
+    plate('utopia-thigh-armor-' + s, 'accent', gold, [[.02, .07], [.249, .225], [.331, -.034],
+      [.257, -.514], [.212, -.221], [.038, -.103]].map(([a, b]) => [s * a, b]), .116, [hip[0], 1.447, .144]);
+  }
+  // Gold and charcoal lapels continue down the curved white breastplate.
+  for (const s of sides) {
+    const line = [[.216 + s * .274, 2.69, .274, .039], [.225 + s * .331, 2.534, .328, .041],
+      [.205 + s * .197, 2.426, .398, .031], [.189 + s * .054, 2.311, .393, .023]];
+    loft('utopia-lapel-' + s, 'dark', dark, line, zAxis, 8);
+    loft('utopia-trim-' + s, 'accent', gold, line.map(([x, y, z, r]) => [x, y, z + .031, r * .553]), zAxis, 7);
+  }
+  oval('utopia-raised-right-number-shoulder-shell', 'body', ice, [.828, 3.313, -.112], [.401, .589, .331], [0, 0, -.299]);
+  const curls = [[[-.234, .12], [-.184, .197], [-.098, .166], [-.096, .091], [-.157, .015], [-.066, -.022], [-.09, -.133], [-.191, -.158]],
+    [[.078, .064], [.043, .177], [.114, .235], [.174, .222], [.212, .124], [.131, .05], [.078, .064], [.131, .007], [.165, -.069], [.09, -.179]]];
+  let stroke = 0;
+  for (const digit of curls) for (let i = 1; i < digit.length; i++) {
+    const coord = ([a, b]) => [.853 + a, 3.35 + b, .225 - .762 * a * a - .47 * b * b];
+    rod('utopia-pink-39-stroke-' + stroke++, 'accent', coord(digit[i - 1]), coord(digit[i]), .038, .038, neon);
+  }
+  // The broad foreground prop stays on the moving hand. The far hand is
+  // spread open in this crop. Its companion rests behind the far shoulder.
+  const near = [-.638, 1.706, .607], far = [1.099, 2.652, -.396];
+  rod('upper-arm-1-utopia-white', 'body', [-.638, 2.382, 0], near, .19, .187, pale);
+  oval('upper-arm-1-utopia-visible-dark-elbow-pivot', 'dark', dark, near, [.213, .204, .199]);
+  loft('gauntlet-1-utopia-white', 'body', ice, [[...near, .231], [-.382, 1.679, .738, .238],
+    [-.068, 1.611, .923, .162]], xAxis, 14);
+  oval('gauntlet-1-utopia-gold-cuff', 'accent', gold, [-.116, 1.622, .888], [.219, .272, .213]);
+  armoredHand(tools, 'hand-1-utopia', [.06, 1.489, 1.043], dark, '#748297');
+  rod('upper-arm--1-utopia-white', 'body', [.761, 2.738, -.214], far, .198, .148, pale);
+  rod('gauntlet--1-utopia-white', 'body', far, [1.294, 2.856, -.669], .193, .124, pale);
+  oval('gauntlet--1-utopia-gold-cuff', 'accent', gold, [1.27, 2.841, -.646], [.147, .171, .163]);
+  armoredHand(tools, 'hand--1-utopia', [1.329, 2.941, -.753], dark, '#586374', true);
+  oval('gauntlet-1-utopia-swept-plate', 'accent', gold, [-.803, 1.874, .671], [.182, .464, .174], [0, 0, .384]);
+  plate('gauntlet-1-utopia-cuff-ridge', 'accent', yellow, [[-.085, -.152], [-.166, .151], [-.205, .502], [-.008, .122], [.076, -.077]],
+    .061, [-.831, 1.869, .796]);
+  const prop = [.012, 1.355, 1.255], tilt = [.028, .018, .481];
+  const banner = [[-.176, .043], [-.226, 1.786], [-.159, 2.373], [.077, 2.677], [.215, 1.866], [.176, .262], [.102, .143], [.092, .047]];
+  plate('sword-utopia-right-broad-white-blade', 'body', ice, banner, .117, prop, tilt);
+  plate('sword-utopia-right-dark-blade-center', 'dark', '#343947', [[-.068, .079], [-.127, 1.765], [.073, 2.641],
+    [.209, 1.826], [.174, .264], [.094, .049]], .031, [prop[0], prop[1], 1.323], tilt);
+  plate('sword-utopia-right-gold-guard', 'accent', gold, [[-.137, .1], [-.348, .109], [-.523, .354],
+    [-.575, .673], [-.462, .513], [-.233, .363], [-.133, .313]], .122, prop, tilt);
+  arc('sword-utopia-gold-eyelet', 'accent', gold, [-.156, 1.687, 1.375], .071, .023);
+  plate('utopia-left-sword-white-blade', 'body', pale, [[-.078, .059], [-.11, 1.457], [.028, 1.913], [.12, 1.453], [.096, 0]],
+    .112, [.293, .653, -.586], [0, 0, -.238]);
+}
+
+function envoy(tools) {
+  const { sphere, rod, loft, plate, oval, gem, arc } = tools;
+  const blue = '#123b89', midnight = '#1f123b', ink = '#170931', cobalt = '#1965b4';
+  const gold = '#ebc45d', pale = '#fff0a6', copper = '#ac6728', ruby = '#fa2942';
+  loft('bls-blue-armored-torso', 'body', midnight, [[.041, 1.261, -.052, .293, .246],
+    [.107, 1.801, .042, .302, .212], [.071, 2.178, .016, .55, .341], [.024, 2.551, -.052, .492, .279],
+    [.043, 2.707, -.063, .257, .171]], xAxis, 18, cobalt);
+  loft('bls-neck', 'dark', midnight, [[.076, 2.409, .048, .243], [.072, 2.741, .027, .188],
+    [.091, 2.885, .033, .169]], xAxis, 10);
+  loft('bls-high-navy-helmet', 'body', blue, [[.109, 2.746, .073, .177, .166],
+    [.091, 3.029, .029, .3, .298], [.077, 3.319, .044, .263, .236],
+    [.064, 3.488, .008, .167, .176]], xAxis, 16, midnight);
+  loft('bls-green-visible-face', 'body', '#86a994', [[.131, 2.713, .253, .056, .047],
+    [.123, 2.799, .213, .146, .134], [.102, 2.949, .227, .174, .125],
+    [.078, 3.117, .197, .141, .106]], xAxis, 12, '#d8d4ad');
+  plate('bls-dark-visor', 'dark', ink, [[-.221, .117], [.232, .117], [.171, -.024], [.053, -.039],
+    [.003, -.109], [-.123, -.048]], .04, [.113, 2.982, .344], [.09, .094, -.083]);
+  loft('bls-mask-nose', 'body', '#c8cb9b', [[.132, 2.959, .338, .021], [.144, 2.857, .361, .025],
+    [.128, 2.838, .326, .03]], xAxis, 8);
+  rod('bls-mouth', 'dark', [.075, 2.792, .336], [.157, 2.79, .336], .009, .007, midnight);
+  for (let i = -1; i <= 1; i++) {
+    rod('bls-mask-flute-' + i, 'accent', [.109 + .055 * i, 3.231, .381], [.121 + .062 * i, 3.117, .381],
+      .014, .011, gold);
+  }
+  const crest = [[-.125, -.129], [-.166, .188], [-.026, .376], [-.08, .512],
+    [-.163, .778], [-.033, .694], [.124, .421], [.08, .434], [.156, .167], [.105, -.147]];
+  plate('bls-tall-center-navy-crown', 'body', blue, crest, .138, [.058, 3.351, -.009]);
+  loft('bls-crown-enamel', 'body', cobalt, [[.09, 3.386, .118, .089], [.077, 3.658, .094, .066],
+    [.021, 3.88, .076, .046], [-.09, 4.103, .014, .008]], xAxis, 8, '#719de1');
+  const crown = [[-.273, .325], [-.118, .224], [0, .426], [.126, .239], [.268, .32], [.193, .081],
+    [.172, .014], [0, -.205], [-.175, .023], [-.231, .073]];
+  plate('bls-gold-forehead-crown', 'accent', gold, crown, .074, [.097, 3.143, .307], [0, .114, -.072]);
+  plate('bls-crown-dark-inset', 'dark', midnight, [[-.217, .287], [0, .18], [.202, .287],
+    [.125, .107], [0, -.138], [-.156, .097]], .024, [.104, 3.155, .354], [0, .115, -.071]);
+  plate('bls-crown-nose-ridge', 'accent', pale, [[-.035, .251], [.042, .118], [0, -.205], [-.034, .041]],
+    .022, [.112, 3.178, .386]);
+  for (const s of sides) {
+    oval('bls-narrow-pale-eye-' + s, 'eye', '#eaf4c4', [.123 + s * .109, 2.958 - s * .011, .373 - s * .01],
+      [.069, .022, .016], [0, .096, s * .274 - .083]);
+    sphere('bls-pupil-' + s, 'dark', [.127 + s * .111, 2.959 - s * .011, .389 - s * .01], [.014, .02, .009], 0, midnight);
+    gem('bls-crown-ruby-' + s, ruby, [.109 + s * .111, 3.294, .387 - s * .014], .039);
+    const horn = [[.078, -.043], [.164, .202], [.259, .181], [.316, .298], [.562, .578],
+      [.488, .379], [.421, .094], [.367, .159], [.226, -.111]];
+    plate('bls-swept-blue-side-crown-' + s, 'body', blue, horn.map(([x, y]) => [s * x, y]), .119, [.068, 3.359, .016]);
+    loft('bls-side-crown-jade-edge-' + s, 'body', cobalt, [[.061 + s * .207, 3.387, .073, .038],
+      [.061 + s * .339, 3.552, .078, .056], [.061 + s * .472, 3.793, .077, .046],
+      [.061 + s * .552, 3.916, .015, .011]], zAxis, 8, '#62a4ed');
+    const cheek = [[.151, .108], [.23, .231], [.278, .174], [.233, -.226], [.177, -.321], [.145, -.089]];
+    plate('bls-layered-blue-cheek-guard-' + s, 'body', blue, cheek.map(([x, y]) => [s * x, y]), .181, [.084, 3.06, .181]);
+    loft('bls-layered-gold-cheek-guard-' + s, 'accent', gold, [[.094 + s * .209, 3.282, .272, .035],
+      [.094 + s * .268, 3.178, .258, .029], [.094 + s * .203, 2.831, .263, .019]], xAxis, 7);
+    oval('bls-neck-taper-' + s, 'accent', gold, [.071 + .255 * s, 2.474, .242], [.071, .214, .054], [0, .085, -.317 * s]);
+    loft('bls-gold-visor-ridge-' + s, 'accent', pale, [[.102, 2.965, .39, .016], [.114 + s * .197, 3.085, .34, .022],
+      [.08 + s * .242, 3.193, .284, .025]], zAxis, 7);
+    const collar = [[.025, .289], [.161, .197], [.339, .258], [.402, -.206], [.096, -.282]];
+    plate('bls-purple-high-collar-' + s, 'dark', midnight, collar.map(([x, y]) => [s * x, y]), .153, [.044, 2.591, .101]);
+    loft('bls-collar-gold-rim-' + s, 'accent', gold, collar.map(([x, y]) => [.044 + s * x, y + 2.591, .202, .026]), zAxis, 8, pale);
+    gem('bls-collar-stud-' + s, pale, [.053 + s * .255, 2.645, .194], .035);
+    const x = s * .654, y = 2.439 - s * .064, z = -s * .142;
+    oval('bls-bulbous-blue-shoulder-' + s, 'body', blue, [x, y, z], [.355, .428, .353], [0, 0, -.202 * s]);
+    const spur = [[-.198, -.193], [-.26, .322], [-.138, .669], [.01, .984], [.234, 1.554],
+      [.176, 1.048], [.134, .686], [.183, .471], [.365, .19], [.247, .152], [.307, -.002], [.098, -.235]];
+    plate('bls-tall-gold-shoulder-spike-' + s, 'accent', gold, spur.map(([u, v]) => [s * u, v]), .148, [x, y, z + .061]);
+    plate('bls-dark-shoulder-spike-inlay-' + s, 'dark', midnight, [[-.181, .247], [-.12, .521], [.197, 1.444],
+      [.042, .695], [.136, .423], [.213, .159], [.06, -.022]].map(([u, v]) => [s * u, v]), .035, [x, y, z + .161]);
+    loft('bls-shoulder-spine-' + s, 'accent', copper, [[x - s * .24, y + .233, z + .169, .047],
+      [x - s * .09, y + .785, z + .121, .036], [x + s * .23, y + 1.53, z + .084, .008]], zAxis, 7, pale);
+    oval('bls-enamel-epaulet-' + s, 'body', cobalt, [x + s * .038, y, z + .269], [.274, .352, .184]);
+    loft('bls-rolled-gold-shoulder-border-' + s, 'accent', gold, [[x - s * .231, y + .334, z + .23, .061],
+      [x + s * .039, y + .306, z + .394, .056], [x + s * .239, y + .073, z + .35, .053],
+      [x + s * .196, y - .177, z + .378, .052], [x - s * .046, y - .233, z + .427, .044],
+      [x - s * .181, y - .074, z + .414, .042], [x + s * .057, y + .048, z + .451, .063]], zAxis, 10, pale);
+    oval('bls-pectoral-' + s, 'body', blue, [.105 + s * .245, 2.159, .181], [.281, .216, .172], [0, .093, s * .245]);
+    plate('bls-gold-breastplate-facet-' + s, 'accent', gold, [[0, 2.421], [s * .079, 2.322], [s * .239, 2.437],
+      [s * .39, 2.205], [s * .209, 2.246], [s * .097, 1.984], [0, 1.938]], .091, [.167, 0, .342]);
+    plate('bls-dark-chest-inset-' + s, 'dark', midnight, [[s * .039, 2.326], [s * .134, 2.273], [s * .203, 2.14],
+      [s * .086, 2.045]], .021, [.167, 0, .401]);
+    gem('bls-ruby-chest-detail-' + s, ruby, [.17 + s * .15, 2.165, .419], .049);
+    const leg = s * .389;
+    loft('bls-blue-thigh-' + s, 'body', blue, [[s * .189, 1.438, 0, .23], [s * .299, 1.166, .044, .249],
+      [leg, .799, .086, .182]], xAxis, 14, cobalt);
+    loft('bls-blue-shin-' + s, 'body', midnight, [[leg, .802, .067, .187],
+      [s * .447, .594, .003, .196], [s * .469, .146, .102, .131]], xAxis, 12, blue);
+    oval('bls-blue-gold-boot-' + s, 'body', blue, [s * .49, .165, .243], [.191, .162, .33], [0, s * .246, 0]);
+    loft('bls-leg-gold-front-line-' + s, 'accent', gold, [[s * .312, 1.276, .271, .03], [leg, .881, .262, .067],
+      [s * .411, .643, .213, .032], [s * .467, .204, .247, .023]], xAxis, 8, pale);
+    const hip = [[.144, .115], [.334, .194], [.555, -.124], [.799, -.862], [.33, -.647]];
+    plate('bls-flared-purple-hip-armor-' + s, 'dark', midnight, hip.map(([a, b]) => [s * a, b]), .184, [0, 1.483, -.154]);
+    loft('bls-hip-armor-gold-edge-' + s, 'accent', gold, hip.slice(0, 4).map(([a, b]) => [s * a, 1.482 + b, -.044, .03]), zAxis, 8);
+    plate('bls-leg-gilt-chevron-' + s, 'accent', gold, [[0, .182], [.19, .089], [.011, -.275],
+      [.042, .024], [-.128, .081]].map(([a, b]) => [a * s, b]), .057, [leg, 1.055, .269]);
+  }
+  plate('bls-pointed-gold-waist-plate', 'accent', gold, [[-.307, .154], [-.142, .113], [0, .154], [.203, .067],
+    [.272, .131], [.169, -.243], [0, -.501], [-.17, -.212]], .107, [.071, 1.461, .261]);
+  plate('bls-black-waist-inlay', 'dark', midnight, [[-.197, .069], [0, .026], [.22, .054], [.11, -.202],
+    [0, -.381], [-.134, -.14]], .027, [.071, 1.461, .337]);
+  plate('bls-waist-emblem', 'accent', pale, [[-.176, .084], [-.041, .072], [0, .176], [.044, .071],
+    [.187, .088], [.061, .021], [0, -.212], [-.038, .016]], .029, [.071, 1.337, .371]);
+  for (let i = 0; i < 3; i++) oval('bls-abdominal-segment-' + i, 'accent', i % 2 ? copper : gold,
+    [.151, 1.599 + i * .155, .26], [.241, .141, .119], [0, 0, -.461]);
+  gem('bls-central-red-chest-jewel', ruby, [.197, 1.769, .391], .072);
+
+  // In the illustration the raised hand crosses the chest. Assign its arm,
+  // fingers and ornament to the same moving joint, even on the opposite side.
+  const elbow = [-.914, 1.619, .376], wrist = [-.35, 1.896, .731];
+  rod('upper-arm-1-bls-blue', 'body', [-.734, 2.314, .154], elbow, .216, .157, blue);
+  oval('upper-arm-1-bls-bicep', 'body', cobalt, [-.792, 2.007, .267], [.218, .282, .201]);
+  loft('gauntlet-1-bls-blue', 'body', blue, [[...elbow, .211], [-.704, 1.649, .557, .216],
+    [...wrist, .122]], xAxis, 14, cobalt);
+  oval('gauntlet-1-bls-gold-cuff', 'accent', gold, wrist, [.128, .213, .178], [0, -.584, .458]);
+  armoredHand(tools, 'hand-1-bls', [-.206, 1.951, .799], blue, gold);
+  rod('upper-arm--1-bls-blue', 'body', [.647, 2.154, -.107], [.738, 1.866, -.061], .193, .165, blue);
+  loft('gauntlet--1-bls-blue', 'body', cobalt, [[.721, 1.947, -.081, .17], [.847, 1.761, .02, .197],
+    [.92, 1.456, .106, .126]], xAxis, 12, blue);
+  arc('gauntlet--1-bls-cuff', 'accent', gold, [.91, 1.478, .113], .151, .047, [PI / 2, 0, .247]);
+  armoredHand(tools, 'hand--1-bls', [.957, 1.336, .139], blue, '#465eb7');
+  plate('gauntlet-1-bls-swept-border', 'accent', gold, [[-.17, .061], [-.036, .024], [.302, .155], [.163, -.114],
+    [-.207, -.247], [-.069, -.107], [-.249, -.099]], .11, [-.858, 1.464, .421]);
+  plate('gauntlet-1-bls-cuff-inlay', 'dark', midnight, [[-.116, .046], [.047, .052], [.227, .115],
+    [.095, -.056], [-.14, -.186], [-.034, -.053]], .044, [-.858, 1.467, .489]);
+  const near = [-.257, 2.218, .956];
+  const emblem = [[-.046, -.124], [-.121, .312], [-.432, .937], [-.752, 1.321],
+    [-1.128, 1.701], [-.784, 1.609], [-.485, 1.459], [-.403, 1.223],
+    [-.276, 1.247], [-.128, 1.028], [.094, .593], [.159, .211], [.252, .236], [.132, -.019]];
+  plate('sword-bls-broad-silver-blade', 'body', '#b1cedf', emblem, .102, near);
+  plate('sword-bls-blade-bright-edge', 'accent', '#effaff', [...emblem.slice(0, 5), [-.699, 1.331],
+    [-.357, .93], [-.047, .313]], .024, [near[0], near[1], 1.019]);
+  plate('sword-bls-blade-facet', 'dark', '#5971a0', [[-.846, 1.52], [-.438, 1.143],
+    [.119, .147], [.016, .201], [-.24, .728]], .021, [near[0], near[1], 1.019]);
+  plate('sword-bls-gold-winged-guard', 'accent', gold, [[-.194, -.245], [.084, .102], [.29, .298],
+    [.317, .231], [.161, .071], [-.142, -.26]], .138, near);
+  rod('sword-bls-long-gold-grip', 'accent', [-.282, 1.739, .684], [-.198, 2.283, .939], .056, .054, gold);
+  const crestAt = [1.166, 1.031, .329];
+  const badge = [[-.296, -.773], [-.137, .083], [-.026, .597], [.053, .439],
+    [.129, .794], [.326, .229], [.213, -.423], [-.094, -.703]];
+  plate('bls-long-black-gold-shield', 'accent', gold, badge, .133, crestAt);
+  plate('bls-long-shield-dark-inlay', 'dark', ink, badge.map(([x, y]) => [x * .793, y * .863]), .027, [1.166, 1.031, .41]);
+  plate('bls-long-shield-blue-inlay', 'body', cobalt, [[-.19, -.562], [-.047, -.019], [.123, .381], [.181, .036],
+    [.112, -.303]], .021, [1.166, 1.031, .441]);
+  for (let i = 0; i < 3; i++) rod('bls-shield-inlay-' + i, 'accent', [1.042 + .063 * i, .643 + .193 * i, .467],
+    [1.313 + .027 * i, .887 + .19 * i, .467], .029, .022, pale);
+}
+
+function blossom({ sphere, loft, plate, oval }) {
+  const cream = '#f3dacf', pink = '#e16a8f', plum = '#6f5e74', silk = '#fff9ff';
+  const lavender = '#cbc2e6', shade = '#ae8f85', hair = '#f4e3ca', amber = '#ef8147', cocoa = '#794333';
+  // The face is turned toward the viewer's right, the ear line tilted with it.
+  const head = (u, v, z, ...r) => [-.423 + .935 * u - .354 * v, 2.748 + .354 * u + .935 * v, z + .159, ...r];
+  loft('ash-rounded-bob-hair', 'dark', shade, [head(0, -.218, -.047, .376, .256),
+    head(0, .03, -.062, .548, .321), head(0, .298, -.104, .412, .269),
+    head(0, .424, -.074, .193, .144)], [.935, .354, 0], 16, hair);
+  loft('ash-visible-face', 'body', cream, [head(.079, -.329, .251, .054, .044),
+    head(.054, -.247, .144, .239, .181), head(.032, -.093, .136, .305, .252),
+    head(.027, .161, .131, .319, .249), head(0, .318, .084, .236, .183)],
+    [.935, .354, 0], 18, '#fff0df');
+  const pitch = [0, 0, .361];
+  for (const s of sides) {
+    const x = .052 + s * .146;
+    oval('ash-brown-eye-white-' + s, 'body', '#fff9eb', head(x, -.064, .349), [.103, .071, .027], pitch);
+    oval('ash-brown-eye-iris-' + s, 'eye', '#985434', head(x + .015, -.064, .368), [.059, .073, .026], pitch);
+    sphere('ash-eye-pupil-' + s, 'dark', head(x + .013, -.05, .391), [.033, .047, .012], 0, cocoa);
+    sphere('ash-eye-highlight-' + s, 'eye', head(x, -.031, .407), [.022, .025, .009], 0, '#ffffff');
+    sphere('ash-iris-lower-light-' + s, 'eye', head(x + .035, -.097, .387), [.019, .012, .01], 0, '#ffdca8');
+    loft('ash-almond-upper-eyelid-' + s, 'dark', cocoa, [head(x - s * .094, -.053, .377, .009),
+      head(x - s * .034, .006, .379, .013), head(x + s * .052, .013, .369, .016),
+      head(x + s * .116, -.022, .336, .007)], zAxis, 6);
+    loft('ash-soft-eyebrow-' + s, 'dark', shade, [head(x - s * .086, .07, .39, .007),
+      head(x + s * .02, .109, .363, .011), head(x + s * .082, .107, .33, .006)], zAxis, 6);
+    sphere('ash-warm-cheek-blush-' + s, 'accent', head(x + s * .045, -.159, .331), [.052, .014, .013], 0, '#e9a7a0');
+    const ear = [[.146, .301], [.283, .401], [.633, .484], [.554, .273], [.367, .124]];
+    const earWorld = (u, v) => head(s * u, v, 0).slice(0, 2);
+    plate('ash-pointed-animal-ear-' + s, 'body', hair, ear.map(([u, v]) => earWorld(u, v)), .095, [0, 0, .168]);
+    plate('ash-soft-pink-inner-ear-' + s, 'accent', '#eac1be',
+      [[.249, .302], [.558, .438], [.499, .293], [.359, .184]].map(([u, v]) => earWorld(u, v)), .027, [0, 0, .229]);
+    for (let i = 0; i < 4; i++) {
+      const h = .108 * i;
+      const braid = [head(s * (.094 + h * .35), .367, .077 - h * .37, .116, .107),
+        head(s * (.262 + h * .57), .254, .217 - h * .712, .147, .121),
+        head(s * (.327 + h * .592), .006, .266 - h * .894, .106, .125),
+        head(s * (.277 + h * .612) + .027, -.207 + h * .24, .289 - h * .917, .094, .085),
+        head(s * (.197 + h * .616) + .073, -.321 + h * .216, .314 - h * .871, .019, .037)];
+      loft('ash-individual-bob-lock-' + s + '-' + i, 'dark', i % 2 ? shade : '#d7beac', braid, zAxis, 9, hair);
+      loft('ash-hair-side-highlight-' + s + '-' + i, 'body', hair, braid.map(([x, y, z, r]) =>
+        [x, y, z + r * .923, .015]), zAxis, 6, '#fffaf0');
+    }
+    const leaf = [[.016, -.039], [.037, .125], [.219, .245], [.229, .128], [.144, .024]];
+    plate(s < 0 ? 'ash-orange-hair-bow-left' : 'ash-orange-hair-bow-right', 'accent', amber,
+      leaf.map(([u, v]) => [s * u, v]), .058, head(0, .422, .047), pitch);
+    loft('ash-bow-fold-' + s, 'accent', '#ffd08b', [head(0, .425, .083, .019),
+      head(.098 * s, .491, .083, .026), head(.211 * s, .628, .084, .011)], zAxis, 6);
+  }
+  for (let i = -2; i <= 2; i++) {
+    const u = i * .077;
+    loft('ash-swept-crown-lock-' + i, 'dark', shade, [head(u - .051, .41, .044, .072),
+      head(u - .049, .326, .242, .073), head(u + .016, .239, .328, .052),
+      head(u + .068, .194, .354, .009)], zAxis, 8, hair);
+  }
+  sphere('ash-orange-hair-bow-knot', 'accent', head(0, .442, .064), [.103, .076, .089], 0, amber);
+  sphere('ash-small-sculpted-nose', 'body', head(.078, -.148, .382), [.027, .019, .02], 0, cream);
+  oval('ash-open-smiling-mouth', 'dark', '#8d474d', head(.089, -.218, .345), [.062, .039, .013], pitch);
+  sphere('ash-small-pink-tongue', 'accent', head(.103, -.239, .357), [.033, .019, .008], 0, '#ffb9ba');
+  loft('ash-long-soft-rear-hair-tail', 'dark', hair, [[-.638, 2.79, -.057, .119],
+    [-.491, 2.348, -.318, .104], [-.063, 2.161, -.364, .073], [.318, 2.324, -.452, .024]], zAxis, 9);
+
+  oval('ash-neck', 'body', cream, [-.301, 2.417, .186], [.148, .216, .178], pitch);
+  loft('ash-dark-kimono-bodice', 'dark', plum, [[.021, 1.575, .04, .317, .217],
+    [-.079, 1.842, .011, .308, .201], [-.199, 2.167, .031, .368, .247],
+    [-.28, 2.388, .062, .239, .217]], xAxis, 16, '#ad9daf');
+  loft('ash-soft-pink-neck-scarf', 'accent', pink, [[-.207, 2.116, .253, .083, .054],
+    [-.271, 2.247, .155, .278, .197], [-.293, 2.418, .145, .241, .214]], xAxis, 12, '#ffd8e1');
+  loft('ash-scarf-light-fold', 'body', '#fff1ec', [[-.479, 2.332, .244, .024],
+    [-.281, 2.237, .349, .021], [-.043, 2.394, .283, .016]], zAxis, 7);
+  loft('ash-orange-obi-belt', 'accent', amber, [[.016, 1.62, .039, .344, .273],
+    [-.041, 1.774, .026, .376, .297], [-.066, 1.872, .027, .354, .229]], xAxis, 16, '#ffc082');
+  loft('ash-flared-white-kimono-skirt', 'body', silk, [[-.023, 1.721, .047, .286, .206],
+    [.092, 1.509, -.013, .442, .291], [.241, 1.233, -.064, .614, .388],
+    [.348, 1.076, -.081, .674, .449]], xAxis, 24, lavender, .106);
+  for (const s of sides) {
+    plate(s < 0 ? 'ash-charcoal-obi-bow-left' : 'ash-charcoal-obi-bow-right', 'dark', plum,
+      [[0, .075], [s * .347, .121], [s * .366, -.186], [s * .143, -.113], [0, -.038]],
+      .075, [-.037, 1.681, .291], pitch);
+    loft('ash-collar-' + s, 'dark', '#877388', [[-.312 + s * .248, 2.295, .162, .06],
+      [-.212 + s * .167, 2.061, .258, .041], [-.087 + s * .128, 1.827, .247, .023]], zAxis, 8);
+    const sleeve = s > 0 ? 'mage-glove-1-ash-' : 'ash-left-';
+    const cuff = s > 0 ? [1.122, 2.358, .179] : [-1.19, 1.574, .171];
+    const upper = s > 0 ? [.084, 2.276, .035] : [-.417, 2.105, 0];
+    const width = s > 0 ? .448 : .391;
+    // The openings flare at the far end. The hands stay recessed in the folds.
+    loft(sleeve + 'large-sleeve', 'body', silk, [[...upper, .168, .171],
+      [s > 0 ? .398 : -.716, s > 0 ? 2.204 : 1.986, -.026, .279, .237],
+      [s > 0 ? .773 : -.95, s > 0 ? 2.314 : 1.813, .057, width * .978, .314],
+      [...cuff, width, .337]], [0, 1, 0], 24, '#ede9ff', .133);
+    oval(sleeve + 'lining', 'dark', lavender, cuff, [.071, width * .844, .269], [0, 0, s > 0 ? .051 : .487]);
+    sphere(s > 0 ? 'mage-hand-1-ash-small-hand' : 'ash-left-small-hand', 'body',
+      [cuff[0] + s * .055, cuff[1] + .04, .173], [.076, .066, .069], 0, cream);
+    for (const h of [-1, 1]) loft(sleeve + 'hem-fold-' + h, 'body', lavender, [
+      [upper[0] + .117 * s, upper[1] + .084 * h, .133, .024],
+      [s > 0 ? .648 : -.911, (s > 0 ? 2.283 : 1.791) + .111 * h, .314, .033],
+      [cuff[0] - s * .096, cuff[1] + h * .164, .389, .017]], zAxis, 6, silk);
+    const knee = s > 0 ? [.396, .695, .077] : [.59, .779, -.238];
+    const foot = s > 0 ? [.91, .272, -.031] : [.849, .567, -.439];
+    loft('ash-bare-child-leg-' + s, 'body', cream, [[s * .156 + .207, 1.332, -.107, .147],
+      [.336 + s * .094, .942, -.066, .138], [...knee, .114]], zAxis, 10);
+    sphere('ash-rounded-knee-' + s, 'body', knee, [.115, .114, .114], 0, cream);
+    loft('ash-bare-tapered-shin-' + s, 'body', cream, [[...knee, .113],
+      [(knee[0] + foot[0]) / 2, (knee[1] + foot[1]) / 2, (knee[2] + foot[2]) / 2, .094],
+      [...foot, .068]], zAxis, 10);
+    oval('ash-small-bare-foot-' + s, 'body', cream, foot, [.085, .172, .085], [0, 0, .562]);
+    for (let i = 0; i < 5; i++) sphere('ash-rounded-toe-' + s + '-' + i, 'body',
+      [foot[0] + .082 + (i - 2) * .012, foot[1] - .137, foot[2] + (i - 2) * .028], [.022, .03, .022], 0, cream);
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = .471 * cos(i * PI / 4);
+    loft('ash-skirt-fold-' + i, 'body', '#d9d3e6', [[-.021 + x * .439, 1.677, .218, .027],
+      [.124 + x * .78, 1.379 + x * .43, .336 - x * x * .632, .041],
+      [.298 + x, 1.099 + x * .491, .375 - x * x * .731, .029]], xAxis, 8, '#faf3fd');
+  }
+  sphere('ash-obi-front-knot', 'dark', [-.039, 1.686, .339], [.094, .078, .043], 0, plum);
+  // Small, closed cups form the blossoms and scattered falling petals.
+  const flowers = [[.717, 3.188, -.197], [1.136, 3.451, -.33], [-.994, 1.063, -.033], [1.174, 1.298, -.42]];
+  flowers.forEach(([x, y, z], i) => {
+    for (let j = 0; j < 5; j++) {
+      const t = j * PI * .4 + i * .371;
+      plate('ash-blossom-' + i + '-petal-' + j, 'accent', j % 2 ? '#ffddea' : '#ffaac8',
+        [[0, 0], [.044, .041], [.052, .103], [.021, .131], [0, .115], [-.029, .135], [-.062, .079], [-.041, .031]],
+        .025, [x, y, z], [.214, -.191, t]);
+    }
+    sphere('ash-blossom-center-' + i, 'eye', [x, y, z + .013], [.034, .034, .027], 0, '#ffe187');
+  });
+  [[.13, 3.402, .125], [.643, 2.865, .331], [1.353, 2.913, .072], [1.337, 1.851, .387], [.628, 1.737, .534],
+    [.101, .609, .229], [-.654, .664, .154], [-1.29, 2.281, .417], [-1.199, 2.786, .074]].forEach(([x, y, z], i) =>
+    loft('ash-falling-petal-' + i, 'accent', pink, [[x, y, z, .013], [x + sin(i * 3.6) * .053, y + .077, z + .027, .047, .021],
+      [x + sin(i * 3.6) * .091, y + .119, z + .055, .018, .013]], xAxis, 6, silk));
+}
+
+
+const sculptors = {
+  'segmented-cyber-serpent': cyberDragon,
+  'silver-neos-hero': neos,
+  'gold-armored-utopia': utopia,
+  'blue-gold-chaos-knight': envoy,
+  'spring-kimono-child': blossom
+};
+
 export function buildPopularStapleAnatomy(profile, helpers) {
-  const { part, sphere, box, cone, rod } = helpers;
-  function solid(name, material, vertices, depth, position, rotation, tint) {
-    const outline = new THREE.Shape();
-    vertices.forEach(([x, y], i) => i ? outline.lineTo(x, y) : outline.moveTo(x, y));
-    outline.closePath();
-    const geometry = new THREE.ExtrudeGeometry(outline, { depth, bevelEnabled: false, steps: 1, curveSegments: 1 });
-    geometry.translate(0, 0, -depth / 2);
-    part(name, geometry, material, position, [1, 1, 1], rotation, tint);
-  }
-  // A closed curved tube keeps the mechanical body continuous between plates;
-  // caps share the exact tube boundary so there are no sphere-cap gaps.
-  function closedTube(name, material, points, radius, segments, tint) {
-    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-    const radial=12, stride=radial+1;
-    const geometry=new THREE.TubeGeometry(curve,segments,radius,radial,false);
-    for(const [label,row,sign] of [['start',0,-1],['end',segments,1]]) {
-      const t=row/segments,center=curve.getPointAt(t),normal=curve.getTangentAt(t).multiplyScalar(sign);
-      const positions=center.toArray(),normals=normal.toArray(),uv=[.5,.5],index=[];
-      for(let i=0;i<=radial;i++) {
-        positions.push(...geometry.attributes.position.array.slice((row*stride+i)*3,(row*stride+i+1)*3));
-        normals.push(...normal.toArray());uv.push(.5+.5*Math.cos(i*Math.PI*2/radial),.5+.5*Math.sin(i*Math.PI*2/radial));
-        if(i<radial) index.push(...(sign===-1?[0,i+1,i+2]:[0,i+2,i+1]));
-      }
-      const cap=new THREE.BufferGeometry();cap.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));cap.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));cap.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));cap.setIndex(index);
-      part(`${name}-${label}-closed-cap`,cap,material,[0,0,0],undefined,undefined,tint);
-    }
-    part(name,geometry,material,[0,0,0],undefined,undefined,tint);
-  }
-  function foldedBell(radiusTop,radiusBottom,height,folds=8) {
-    const geometry=new THREE.CylinderGeometry(radiusTop,radiusBottom,height,24,5,false);
-    const position=geometry.attributes.position;
-    for(let i=0;i<position.count;i++) {
-      const x=position.getX(i),z=position.getZ(i),t=(height/2-position.getY(i))/height;
-      if(Math.hypot(x,z)<1e-7) continue;
-      const angle=Math.atan2(z,x),pleat=1+.045*Math.cos(angle*folds)*(.25+.75*t);
-      const bell=1+.055*Math.sin(t*Math.PI);
-      position.setXYZ(i,x*pleat*bell,position.getY(i),z*pleat*bell);
-    }
-    geometry.computeVertexNormals();return geometry;
-  }
-  const sides = [-1, 1];
-  if (profile.anatomy === 'segmented-cyber-serpent') {
-    // No wings, feet or dragon chest: the source is an armored continuous snake.
-    const path = [[-.93,.35,-.12],[-1.05,.68,-.15],[-.85,1.02,-.15],[-.25,1.11,-.12],[.35,.84,.08],[.72,.5,.22],[.8,.29,.3],[.4,.22,.35],[-.16,.39,.42],[-.53,.77,.38],[-.57,1.18,.31],[-.27,1.58,.2],[.31,1.86,.13],[.73,2.13,.02],[.61,2.47,.03],[.1,2.62,.04],[-.28,2.83,.1],[-.26,3.15,.19]];
-    const bodyCurve=new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(...p)));
-    for (let i = 0; i < path.length - 1; i++) {
-      const radius = .17 + .13 * Math.sin((i + 2) / path.length * Math.PI);
-      const point=f=>bodyCurve.getPoint((i+f)/(path.length-1)).toArray();
-      closedTube(`cyber-segment-${i}-dark-connector`, 'dark', [point(0),point(.5),point(1)], radius, 3, '#263440');
-      closedTube(`cyber-segment-${i}-silver-shell`, 'body', [point(.035),point(.48),point(.91)], radius+.024, 4, i%3===0?'#d7e0e7':'#aebecb');
-      const seam=bodyCurve.getPoint((i+.935)/(path.length-1));
-      const tangent=bodyCurve.getTangent((i+.935)/(path.length-1));
-      const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),tangent);
-      const rotation=new THREE.Euler().setFromQuaternion(orientation).toArray().slice(0,3);
-      part(`cyber-segment-${i}-rounded-armor-lip`,new THREE.TorusGeometry(radius+.016,.011,4,16),'accent',seam.toArray(),undefined,rotation,'#d5e1e8');
-    }
-    for (let i = 0; i < 6; i++) {
-      const p = path[9 + i];
-      solid(`cyber-swept-dorsal-fin-${i}`, 'accent', [[0,0],[-.18,.32],[.17,.19],[.26,.02]], .07, [p[0],p[1],p[2]-.24], [0,Math.PI/2,-.4], '#c3d1dc');
-    }
-    sphere('cyber-head-neck-collar', 'body', [-.25,3.15,.2], [.25,.24,.29], 0);
-    sphere('cyber-sloped-armored-head', 'body', [-.2,3.36,.36], [.26,.2,.48], 1);
-    solid('cyber-long-angular-upper-muzzle', 'accent', [[-.24,-.12],[.24,-.12],[.2,.17],[0,.23],[-.2,.17]], .88, [-.2,3.44,.7], [.15,0,0], '#d5e1e8');
-    box('cyber-open-black-mouth', 'dark', [-.2,3.21,.79], [.35,.24,.51], [-.17,0,0], '#182735');
-    sphere('cyber-red-mouth-interior', 'accent', [-.2,3.12,.62], [.12,.07,.11], 0, '#ce5664');
-    solid('jaw-cyber-pointed-lower-plate', 'body', [[-.19,0],[.19,0],[.25,.13],[0,.26],[-.25,.13]], .43, [-.2,3.03,.66], [-.12,0,0], '#c6d5dd');
-    for (const side of sides) {
-      sphere(`cyber-dark-eye-socket-${side}`, 'dark', [-.2+side*.222,3.42,.65], [.04,.065,.13], 0, '#152630');
-      sphere(`cyber-narrow-yellow-eye-${side}`, 'eye', [-.2+side*.248,3.44,.67], [.025,.025,.086], 0);
-      cone(`cyber-upper-hooked-fang-${side}`, 'accent', [-.2+side*.145,3.18,.98], [.045,.26,.045], [Math.PI-.3,0,0]);
-      cone(`jaw-cyber-lower-fang-${side}`, 'accent', [-.2+side*.13,3.13,.79], [.035,.14,.035], [.2,0,0]);
-      solid(`cyber-head-swept-cheek-fin-${side}`, 'body', [[0,0],[.28,.13],[.53,.1],[.21,-.1]], .055, [-.2+side*.21,3.37,.35], [0,side*Math.PI/2,0], '#b1c7d4');
-      const hose = [[-.2+side*.23,3.4,.23],[-.2+side*.39,3.16,.14],[-.2+side*.36,2.91,.17],[-.2+side*.16,2.78,.22]];
-      for (let i=0;i<hose.length-1;i++) {
-        rod(`cyber-cheek-cable-${side}-${i}`, 'dark', hose[i], hose[i+1], .052, .052, '#344953');
-        const a=new THREE.Vector3(...hose[i]), b=new THREE.Vector3(...hose[i+1]);
-        for (const f of [.15,.6]) sphere(`cyber-cheek-cable-link-${side}-${i}-${f}`, 'accent', a.clone().lerp(b,f).toArray(), [.064,.064,.064], 0, '#b3c5ce');
-      }
-    }
-    solid('cyber-long-raised-nasal-armor', 'body', [[-.09,-.04],[.09,-.04],[.065,.085],[-.065,.085]], .73,[-.2,3.624,.672],[.15,0,0],'#eef3f7');
-    for(const side of sides) {
-      rod(`cyber-jaw-side-hydraulic-${side}`,'dark',[-.2+side*.21,3.32,.46],[-.2+side*.19,3.05,.62],.021,.025,'#607684');
-      rod(`cyber-angular-eye-brow-${side}`,'accent',[-.2+side*.243,3.508,.62],[-.2+side*.249,3.477,.802],.025,.015,'#edf3f6');
-      for(let tooth=0;tooth<4;tooth++) cone(`cyber-small-upper-tooth-${side}-${tooth}`,'accent',[-.2+side*.151,3.292,.54+tooth*.092],[.018,.086,.021],[Math.PI-.12,0,0],'#e3edf2');
-      solid(`cyber-long-rear-swept-crown-spike-${side}`,'body',[[0,0],[side*.015,.2],[side*.093,.57],[side*.135,.66],[side*.12,.09]],.055,[-.2+side*.16,3.39,.14],[0,side*.22,-side*.045],'#d9e4ea');
-      solid(`cyber-long-angular-lateral-skull-fin-${side}`,'body',[[0,.045],[side*.21,.17],[side*.45,.12],[side*.18,-.066],[side*.01,-.078]],.057,[-.2+side*.18,3.409,.335],[0,side*Math.PI/2,0],'#bdcbd6');
-      for(let panel=1;panel<path.length-2;panel+=2) {
-        const t=(panel+.53)/(path.length-1),center=bodyCurve.getPoint(t),tangent=bodyCurve.getTangent(t);
-        const orientation=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),tangent),rotation=new THREE.Euler().setFromQuaternion(orientation).toArray().slice(0,3);
-        solid(`cyber-flared-side-overlapping-armor-${side}-${panel}`,'body',[[side*.15,.075],[side*.38,.13],[side*.32,-.1],[side*.18,-.15]],.11,center.toArray(),rotation,panel%4===1?'#c4d2dd':'#b1c1cd');
-      }
-    }
-    return true;
-  }
-  if (profile.anatomy === 'silver-neos-hero') {
-    const silver = '#c8d4df', dark = '#252a3b', red = '#c42648';
-    sphere('neos-tapered-muscular-torso', 'body', [0,2.0,0], [.48,.7,.28], 1);
-    sphere('neos-pectoral-left', 'body', [-.22,2.36,.14], [.31,.24,.2], 1);
-    sphere('neos-pectoral-right', 'body', [.22,2.36,.14], [.31,.24,.2], 1);
-    sphere('neos-abdominal-core', 'body', [0,1.69,.09], [.29,.43,.24], 1);
-    sphere('neos-neck', 'body', [0,2.74,0], [.19,.23,.2], 1);
-    sphere('neos-silver-helmet', 'body', [0,3.1,.015], [.27,.35,.24], 1);
-    solid('neos-swept-single-crown', 'body', [[-.085,0],[.025,.65],[.32,.91],[.11,.65],[.095,0]], .1, [0,3.25,-.06], [0,Math.PI/2,0], silver);
-    rod('neos-crown-gold-edge', 'accent', [0,3.3,.02], [0,3.8,-.33], .019,.019,'#d0b357');
-    box('neos-dark-visor', 'dark', [0,3.12,.234], [.33,.065,.045], undefined, dark);
-    for (const side of sides) sphere(`neos-slanted-eye-${side}`, 'eye', [side*.115,3.135,.262], [.075,.035,.025], 0);
-    solid('neos-left-face-cheek', 'body', [[-.14,-.18],[.04,-.23],[.13,.18],[-.12,.2]], .055, [-.095,3.065,.22], undefined, '#dae2e9');
-    solid('neos-right-face-cheek', 'body', [[-.13,.18],[-.04,-.23],[.14,-.18],[.12,.2]], .055, [.095,3.065,.22], undefined, '#dae2e9');
-    rod('neos-throat-red-left', 'accent', [-.13,3.05,.15], [-.13,2.62,.2], .035,.035,red);
-    rod('neos-throat-red-right', 'accent', [.13,3.05,.15], [.13,2.62,.2], .035,.035,red);
-    sphere('neos-blue-chest-orb-rim', 'dark', [0,2.38,.338], [.145,.145,.055], 1, '#455b89');
-    sphere('neos-blue-chest-orb', 'eye', [0,2.38,.378], [.115,.12,.035], 1, '#467ed3');
-    solid('neos-red-chest-chevron', 'accent', [[-.34,.05],[-.16,-.08],[0,-.37],[.16,-.08],[.34,.05],[0,-.08]], .024,[0,2.32,.315],undefined,red);
-    for (const side of sides) {
-      const shoulder=[side*.65,2.49,0];
-      sphere(`neos-shoulder-muscle-${side}`, 'body', shoulder,[.31,.34,.28],1);
-      solid(`neos-pointed-shoulder-plate-${side}`, 'body', [[-.28,-.1],[-.32,.24],[.17,.32],[.43,.38],[.33,-.04],[0,-.2]], .18, shoulder, [0,0,side*.08], '#d9e3e9');
-      rod(`neos-shoulder-red-bottom-${side}`,'accent',[side*.48,2.39,.19],[side*.89,2.46,.19],.035,.035,red);
-      rod(`upper-arm-${side}-neos-muscle`,'body',[side*.69,2.39,0],[side*.92,2.04,.1],.21,.19);
-      sphere(`neos-elbow-${side}`,'dark',[side*.93,1.99,.13],[.18,.16,.17],0,dark);
-      rod(`gauntlet-${side}-neos-silver`,'body',[side*.95,1.98,.12],[side*1.03,1.49,.24],.22,.18);
-      solid(`gauntlet-${side}-neos-long-fin`,'body',[[-.1,0],[.1,.08],[.23,.7],[.08,.54]],.06,[side*1.03,1.85,.04],[0,side*Math.PI/2,0],silver);
-      rod(`gauntlet-${side}-neos-gold-fin-edge`,'accent',[side*1.07,1.96,.08],[side*1.09,2.5,-.12],.02,.012,'#d0b357');
-      sphere(`hand-${side}-neos-black-glove`,'dark',[side*1.035,1.36,.26],[.17,.21,.17],1,dark);
-      for(let f=0;f<4;f++) box(`hand-${side}-neos-curled-finger-${f}`,'dark',[side*1.035+(f-1.5)*.075,1.26,.38],[.07,.14,.07],[.1,0,0],dark);
-      rod(`neos-red-waist-line-${side}`,'accent',[side*.27,2.11,.25],[side*.18,1.43,.24],.034,.034,red);
-      rod(`neos-red-waist-flare-${side}`,'accent',[side*.18,1.43,.24],[side*.38,1.62,.14],.034,.034,red);
-      rod(`neos-thigh-${side}`,'body',[side*.22,1.34,0],[side*.34,.79,.03],.22,.18);
-      rod(`neos-shin-${side}`,'body',[side*.34,.77,.03],[side*.4,.2,.1],.18,.11);
-      sphere(`neos-boot-${side}`,'body',[side*.4,.18,.21],[.15,.18,.31],1);
-      rod(`neos-leg-red-border-${side}`,'accent',[side*.32,1.27,.16],[side*.39,.32,.2],.028,.028,red);
-    }
-    for(const side of sides) {
-      sphere(`upper-arm-${side}-neos-sculpted-lateral-bicep`,'body',[side*.831,2.225,.107],[.205,.285,.195],2,silver);
-      sphere(`gauntlet-${side}-neos-long-forearm-muscle`,'body',[side*.997,1.795,.243],[.179,.285,.128],2,'#dee7ed');
-      rod(`neos-raised-pectoral-armor-rim-${side}`,'accent',[side*.16,2.34,.341],[side*.421,2.397,.241],.019,.013,red);
-      rod(`neos-helmet-red-cheek-contour-${side}`,'accent',[side*.214,3.09,.182],[side*.125,2.865,.238],.018,.025,red);
-      sphere(`neos-sculpted-quadriceps-${side}`,'body',[side*.282,1.072,.098],[.205,.322,.17],2,silver);
-      solid(`neos-pointed-pelvic-red-inlay-${side}`,'accent',[[0,.19],[side*.11,-.23],[side*.035,-.43],[side*-.04,-.035]],.018,[side*.11,1.51,.257],undefined,red);
-      solid(`neos-deep-blue-knee-joint-inlay-${side}`,'dark',[[side*-.115,.07],[side*.08,.12],[side*.16,-.08],[side*.005,-.19],[side*-.14,-.07]],.037,[side*.337,.759,.157],undefined,'#1b3986');
-      solid(`neos-blue-pointed-ankle-cuff-${side}`,'dark',[[side*-.135,.07],[side*-.08,.19],[side*.11,.13],[side*.15,-.045],[side*.07,-.12],[side*-.11,-.12]],.08,[side*.398,.294,.131],undefined,'#173683');
-      rod(`neos-ankle-red-border-${side}`,'accent',[side*.285,.26,.193],[side*.514,.283,.197],.019,.021,red);
-      rod(`neos-rear-long-red-waist-line-${side}`,'accent',[side*.16,2.3,-.264],[side*.128,1.58,-.253],.023,.019,red);
-      solid(`neos-rear-deep-blue-collar-${side}`,'dark',[[side*-.03,-.04],[side*.11,.33],[side*.23,.23],[side*.18,-.12]],.04,[side*.13,2.72,-.162],undefined,'#263d84');
-      rod(`neos-neck-red-collar-edge-${side}`,'accent',[side*.181,2.929,-.204],[side*.279,2.644,-.201],.021,.017,red);
-    }
-    solid('neos-long-angular-silver-nose-plate','body',[[-.037,.14],[.037,.14],[.05,-.05],[0,-.14],[-.05,-.05]],.073,[0,3.058,.239],undefined,'#e0e9ef');
-    solid('neos-pointed-silver-chin-plate','body',[[-.113,.045],[.113,.045],[.049,-.094],[0,-.146],[-.049,-.094]],.048,[0,2.874,.172],undefined,silver);
-    return true;
-  }
-  if (profile.anatomy === 'gold-armored-utopia') {
-    const gold='#d3aa43', pale='#d6e2e9', dark='#223342';
-    sphere('utopia-white-chest-core','body',[0,2.11,0],[.46,.65,.28],1);
-    solid('utopia-gold-breastplate','accent',[[-.42,.18],[-.26,-.15],[0,-.31],[.26,-.15],[.42,.18],[.16,.29],[0,.07],[-.16,.29]],.12,[0,2.22,.28],undefined,gold);
-    sphere('utopia-green-chest-jewel','eye',[0,2.18,.4],[.11,.09,.035],1,'#2baf96');
-    sphere('utopia-waist-gold-armor','accent',[0,1.47,.05],[.32,.37,.24],1,gold);
-    for(let i=0;i<3;i++) box(`utopia-abdominal-black-seam-${i}`,'dark',[0,1.55+i*.145,.27],[.42,.027,.018],undefined,dark);
-    sphere('utopia-neck','body',[0,2.72,0],[.18,.16,.18],1);
-    sphere('utopia-white-helmet','body',[0,3.04,0],[.27,.35,.25],1);
-    box('utopia-dark-visor','dark',[0,3.08,.236],[.4,.09,.05],undefined,dark);
-    for(const side of sides) {
-      sphere(`utopia-red-eye-${side}`,'eye',[side*.13,3.09,.27],[.085,.032,.018],0,'#ca3453');
-      rod(`utopia-gold-helmet-center-${side}`,'accent',[side*.04,3.32,.25],[side*.06,2.88,.28],.026,.026,gold);
-      solid(`utopia-long-gold-crown-${side}`,'accent',[[0,0],[side*.1,.6],[side*.2,.78],[side*.2,.07]],.075,[side*.22,3.23,-.02],undefined,gold);
-      solid(`utopia-shoulder-flared-blade-${side}`,'accent',[[-.22,-.2],[-.34,.15],[.1,.23],[.56,.54],[.37,.03],[.06,-.18]],.16,[side*.57,2.47,.015],[0,0,side*.07],gold);
-      sphere(`utopia-shoulder-white-shell-${side}`,'body',[side*.65,2.52,-.05],[.3,.22,.27],1,pale);
-      sphere(`utopia-round-shoulder-gold-rivet-${side}`,'accent',[side*.59,2.5,.24],[.095,.095,.04],0,gold);
-      rod(`upper-arm-${side}-utopia-white`,'body',[side*.66,2.37,0],[side*.88,1.96,.12],.18,.16,pale);
-      rod(`gauntlet-${side}-utopia-white`,'body',[side*.89,1.96,.12],[side*.92,1.57,.38],.21,.17,pale);
-      sphere(`gauntlet-${side}-utopia-gold-cuff`,'accent',[side*.92,1.6,.36],[.23,.18,.21],1,gold);
-      sphere(`hand-${side}-utopia-dark-glove`,'dark',[side*.92,1.43,.44],[.17,.19,.18],1,dark);
-      rod(`utopia-thigh-${side}`,'accent',[side*.22,1.32,0],[side*.32,.76,.06],.23,.17,gold);
-      sphere(`utopia-knee-white-shell-${side}`,'body',[side*.33,.78,.19],[.18,.18,.1],1,pale);
-      rod(`utopia-shin-${side}`,'body',[side*.33,.7,.07],[side*.37,.21,.12],.16,.12,pale);
-      sphere(`utopia-pointed-gold-boot-${side}`,'accent',[side*.37,.18,.3],[.18,.16,.39],1,gold);
-      // The illustrated rear strips are rigid shoulder fins, not bird wings.
-      solid(`utopia-back-hanging-white-fin-${side}`,'body',[[-.16,0],[.18,0],[.19,-1.53],[-.13,-1.64]],.055,[side*.95,2.77,-.22],[0,side*.16,side*.18],pale);
-      for(let stripe=0;stripe<3;stripe++) rod(`utopia-back-fin-groove-${side}-${stripe}`,'dark',[side*.95+(stripe-1)*.065,2.65,-.18],[side*1.2+(stripe-1)*.065,1.21,-.18],.009,.009,'#7795a3');
-    }
-    // Two large broad swords replace the generic warrior's round shield.
-    rod('sword-utopia-right-grip','dark',[.92,1.18,.48],[.92,1.82,.48],.055,.055,dark);
-    solid('sword-utopia-right-gold-guard','accent',[[-.48,0],[-.32,.33],[-.2,.2],[0,.05],[.2,.2],[.32,.33],[.48,0],[.2,-.1],[-.2,-.1]],.1,[.92,1.8,.48],undefined,gold);
-    solid('sword-utopia-right-broad-white-blade','body',[[-.15,0],[-.18,1.7],[0,2.17],[.18,1.7],[.15,0]],.085,[.92,1.92,.48],[0,0,-.15],pale);
-    solid('sword-utopia-right-dark-blade-center','dark',[[-.065,0],[-.075,1.7],[0,2.07],[.075,1.7],[.065,0]],.025,[.92,1.93,.535],[0,0,-.15],'#56707e');
-    rod('utopia-left-sword-grip','dark',[-.93,1.15,.48],[-.93,1.76,.48],.055,.055,dark);
-    solid('utopia-left-sword-gold-guard','accent',[[-.38,0],[-.23,.22],[0,.1],[.23,.22],[.38,0],[0,-.14]],.1,[-.93,1.77,.48],undefined,gold);
-    solid('utopia-left-sword-white-blade','body',[[-.12,0],[-.14,1.4],[0,1.86],[.14,1.4],[.12,0]],.08,[-.93,1.86,.48],[0,0,.2],pale);
-    // Source's pink number 39 is built from short rounded strokes on the rear shell.
-    // Original and alternative art both place the number on the raised white
-    // shoulder shell. It is not an extra disc on the back of the helmet.
-    solid('utopia-raised-right-number-shoulder-shell','body',[[-.22,-.31],[-.255,.15],[-.13,.74],[.08,.88],[.24,.7],[.24,.06],[.12,-.31]],.095,[.69,2.99,-.035],[0,0,-.08],pale);
-    const strokes=[[-.19,3.19,-.12,3.26],[-.12,3.26,-.05,3.18],[-.05,3.18,-.12,3.1],[-.12,3.1,-.03,3.02],[-.03,3.02,-.13,2.96],[.13,3.19,.21,3.25],[.21,3.25,.27,3.14],[.27,3.14,.16,3.09],[.16,3.09,.13,3.19],[.27,3.14,.2,2.95]];
-    strokes.forEach(([x1,y1,x2,y2],i)=>rod(`utopia-pink-39-stroke-${i}`,'accent',[.69+x1*.82,y1+.28,.042],[.69+x2*.82,y2+.28,.042],.027,.027,'#d44b83'));
-    for(const side of sides) {
-      part(`utopia-shoulder-circular-recess-ring-${side}`,new THREE.TorusGeometry(.14,.027,6,24),'accent',[side*.623,2.525,.251],undefined,[0,0,0],gold);
-      solid(`utopia-white-curved-cheek-guard-${side}`,'body',[[side*-.075,.19],[side*.16,.06],[side*.1,-.17],[side*-.02,-.24]],.06,[side*.17,3.027,.184],undefined,pale);
-      solid(`utopia-gold-helmet-cheek-edge-${side}`,'accent',[[side*-.01,.16],[side*.04,.12],[side*-.06,-.22],[side*-.092,-.18]],.035,[side*.16,3.018,.259],undefined,gold);
-      sphere(`upper-arm-${side}-utopia-visible-dark-elbow-pivot`,'dark',[side*.87,1.982,.147],[.172,.147,.177],1,dark);
-      part(`gauntlet-${side}-utopia-brass-wrist-ring`,new THREE.TorusGeometry(.172,.023,6,20),'accent',[side*.917,1.642,.345],undefined,[Math.PI/2+.53,0,side*.05],gold);
-      rod(`utopia-thigh-curved-gold-border-${side}`,'accent',[side*.26,1.253,.196],[side*.34,.845,.201],.033,.022,'#f0d88a');
-      for(let i=0;i<4;i++) rod(`hand-${side}-utopia-gold-grip-seam-${i}`,'body',[side*.917+(i-1.5)*.066,1.394,.574],[side*.917+(i-1.5)*.066,1.337,.525],.012,.009,'#82969f');
-    }
-    return true;
-  }
-  if (profile.anatomy === 'blue-gold-chaos-knight') {
-    const blue='#17377c', gold='#ddcd74', dark='#190d29';
-    sphere('bls-blue-armored-torso','body',[0,2.02,0],[.46,.61,.29],1,blue);
-    solid('bls-gilded-pointed-breastplate','accent',[[-.32,.31],[-.39,.07],[-.19,-.28],[0,-.42],[.19,-.28],[.39,.07],[.32,.31],[0,.17]],.065,[0,2.08,.28],undefined,gold);
-    solid('bls-dark-breastplate-inlay','dark',[[-.18,.19],[-.24,.02],[0,-.26],[.24,.02],[.18,.19],[0,.07]],.021,[0,2.08,.321],undefined,dark);
-    sphere('bls-central-red-chest-jewel','eye',[0,2.11,.347],[.065,.095,.027],1,'#df2f3f');
-    sphere('bls-neck','dark',[0,2.65,0],[.19,.22,.19],1,dark);
-    sphere('bls-high-navy-helmet','body',[0,3.06,0],[.26,.38,.25],1,blue);
-    sphere('bls-green-visible-face','body',[0,2.99,.235],[.16,.2,.06],1,'#90b198');
-    box('bls-dark-visor','dark',[0,3.09,.25],[.31,.055,.022],undefined,dark);
-    for(const side of sides) sphere(`bls-narrow-pale-eye-${side}`,'eye',[side*.092,3.088,.274],[.059,.021,.016],0,'#c1e0b8');
-    solid('bls-gold-forehead-crown','accent',[[-.25,.23],[-.15,.06],[0,-.22],[.15,.06],[.25,.23],[.11,.17],[0,-.07],[-.11,.17]],.038,[0,3.16,.246],undefined,gold);
-    solid('bls-tall-center-navy-crown','body',[[-.09,0],[-.14,.28],[-.055,.47],[-.03,.77],[.12,.49],[.095,.12]],.1,[0,3.34,-.025],undefined,blue);
-    solid('bls-center-crown-dark-inlay','dark',[[-.045,.07],[-.07,.26],[.005,.42],[.055,.23],[.035,.07]],.025,[0,3.34,.04],undefined,dark);
-    sphere('bls-crown-ruby','eye',[0,3.32,.28],[.05,.058,.022],1,'#d6284a');
-    for(const side of sides) {
-      solid(`bls-swept-blue-side-crown-${side}`,'body',[[0,0],[side*.2,.13],[side*.31,.57],[side*.42,.78],[side*.36,.25],[side*.1,-.04]],.09,[side*.18,3.3,-.06],undefined,blue);
-      rod(`bls-side-crown-gold-edge-${side}`,'accent',[side*.26,3.31,.02],[side*.48,3.62,.02],.021,.021,gold);
-      solid(`bls-purple-high-collar-${side}`,'dark',[[-.19,-.25],[-.21,.26],[.07,.38],[.19,.15],[.17,-.31]],.09,[side*.34,2.57,.01],[0,side*.2,side*-.18],dark);
-      rod(`bls-collar-gold-rim-${side}`,'accent',[side*.2,2.28,.15],[side*.23,2.9,.15],.026,.026,gold);
-      sphere(`bls-bulbous-blue-shoulder-${side}`,'body',[side*.66,2.4,0],[.33,.38,.3],1,blue);
-      solid(`bls-tall-gold-shoulder-spike-${side}`,'accent',[[-.14,-.19],[-.33,.12],[-.15,.5],[.03,1.12],[.12,.53],[.25,.01]],.09,[side*.74,2.52,.02],[0,0,side*-.22],gold);
-      solid(`bls-dark-shoulder-spike-inlay-${side}`,'dark',[[-.05,.13],[-.09,.47],[.025,.93],[.045,.4],[.08,.13]],.02,[side*.74,2.52,.08],[0,0,side*-.22],dark);
-      sphere(`bls-gold-shoulder-rim-${side}`,'accent',[side*.66,2.41,.26],[.265,.265,.075],1,gold);
-      sphere(`bls-blue-shoulder-rim-center-${side}`,'body',[side*.66,2.41,.313],[.18,.18,.045],1,blue);
-      rod(`upper-arm-${side}-bls-blue`,'body',[side*.64,2.21,.02],[side*.83,1.97,.13],.19,.17,blue);
-      rod(`gauntlet-${side}-bls-blue`,'body',[side*.83,1.97,.13],[side*.8,1.58,.25],.19,.15,blue);
-      rod(`gauntlet-${side}-bls-gold-border`,'accent',[side*.92,2.02,.15],[side*.89,1.62,.25],.027,.027,gold);
-      sphere(`gauntlet-${side}-bls-gold-cuff`,'accent',[side*.8,1.59,.25],[.18,.115,.18],1,gold);
-      sphere(`hand-${side}-bls-blue-glove`,'body',[side*.79,1.43,.26],[.15,.18,.15],1,blue);
-      for(let f=0;f<3;f++) sphere(`hand-${side}-bls-gold-knuckle-${f}`,'accent',[side*.79+(f-1)*.075,1.49,.393],[.035,.043,.02],0,gold);
-      rod(`bls-blue-thigh-${side}`,'body',[side*.22,1.37,0],[side*.3,.82,.05],.2,.17,blue);
-      rod(`bls-blue-shin-${side}`,'body',[side*.3,.8,.05],[side*.35,.24,.1],.16,.12,blue);
-      rod(`bls-leg-gold-front-line-${side}`,'accent',[side*.31,.84,.23],[side*.35,.28,.22],.022,.022,gold);
-      sphere(`bls-blue-gold-boot-${side}`,'body',[side*.35,.18,.26],[.17,.18,.32],1,blue);
-      solid(`bls-flared-purple-hip-armor-${side}`,'dark',[[-.12,.19],[-.19,-.33],[.16,-.55],[.24,.19]],.075,[side*.34,1.5,-.025],[0,0,side*.15],dark);
-      rod(`bls-hip-armor-gold-edge-${side}`,'accent',[side*.43,1.65,.03],[side*.64,.99,.03],.025,.025,gold);
-    }
-    solid('bls-pointed-gold-waist-plate','accent',[[-.2,.15],[-.16,-.17],[0,-.51],[.16,-.17],[.2,.15],[0,.025]],.08,[0,1.4,.28],undefined,gold);
-    solid('bls-black-waist-inlay','dark',[[-.095,.06],[-.08,-.15],[0,-.33],[.08,-.15],[.095,.06],[0,-.01]],.022,[0,1.4,.332],undefined,dark);
-    sphere('bls-waist-red-gem','eye',[0,1.48,.351],[.047,.065,.02],1,'#d33a4a');
-    rod('sword-bls-long-gold-grip','accent',[.79,1.2,.3],[.79,1.95,.3],.055,.055,gold);
-    solid('sword-bls-gold-winged-guard','accent',[[-.35,0],[-.2,.2],[0,.065],[.2,.2],[.35,0],[0,-.12]],.09,[.79,1.91,.3],[0,0,.45],gold);
-    solid('sword-bls-broad-silver-blade','body',[[-.14,0],[-.2,1.45],[0,2.07],[.15,1.45],[.15,.18],[.06,.18],[.02,0]],.07,[.79,2.02,.3],[0,0,.45],'#b3ccdf');
-    solid('sword-bls-blade-bright-edge','accent',[[-.14,.08],[-.2,1.45],[0,2.07],[-.11,1.4]],.022,[.79,2.02,.349],[0,0,.45],'#e2e9ef');
-    solid('bls-long-black-gold-shield','accent',[[-.21,-.72],[-.34,.19],[-.09,.83],[0,.65],[.17,.96],[.28,.19],[.11,-.68]],.13,[-.98,1.01,.31],[0,0,-.13],gold);
-    solid('bls-long-shield-dark-inlay','dark',[[-.15,-.55],[-.25,.17],[-.07,.63],[0,.49],[.12,.74],[.18,.13],[.06,-.55]],.031,[-.98,1.01,.394],[0,0,-.13],dark);
-    solid('bls-long-shield-blue-inlay','body',[[-.11,-.28],[-.12,.1],[.01,.37],[.11,.08],[.05,-.28]],.02,[-.98,1.01,.42],[0,0,-.13],blue);
-    for(const side of sides) {
-      part(`bls-rounded-gold-shoulder-border-${side}`,new THREE.TorusGeometry(.25,.018,6,28),'accent',[side*.66,2.41,.31],undefined,[0,0,0],gold);
-      solid(`bls-layered-gold-cheek-guard-${side}`,'accent',[[side*-.06,.15],[side*.14,.08],[side*.09,-.15],[side*-.08,-.19],[side*-.035,-.1]],.032,[side*.163,3.01,.243],undefined,gold);
-      rod(`bls-gilded-breastplate-beveled-edge-${side}`,'accent',[side*.316,2.38,.321],[side*.159,1.799,.337],.018,.014,'#f3e6a6');
-      for(let i=0;i<3;i++) rod(`gauntlet-${side}-bls-segmented-gold-seam-${i}`,'accent',[side*.69,1.7+i*.087,.348],[side*.89,1.71+i*.087,.326],.009,.011,gold);
-      sphere(`bls-ruby-ear-guard-${side}`,'eye',[side*.255,3.127,.032],[.038,.052,.021],1,'#df2f3f');
-    }
-    return true;
-  }
-  if (profile.anatomy === 'spring-kimono-child') {
-    const cream='#f1dace', pale='#eeebf8', hair='#c9b7a2', dark='#6c646e';
-    sphere('ash-child-face','body',[0,2.62,.085],[.271,.339,.235],2,cream);
-    sphere('ash-rounded-bob-hair','dark',[0,2.71,-.005],[.43,.4,.3],1,hair);
-    // Put the face over the bob; locks frame its front instead of hiding the eyes.
-    const face=new THREE.SphereGeometry(1,20,12),vertices=face.attributes.position;
-    for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<0)vertices.setX(i,vertices.getX(i)*(.77+.23*(1+vertices.getY(i))));
-    face.computeVertexNormals();
-    const faceNormals=face.attributes.normal;for(let row=0;row<=12;row++) {
-      const first=row*21,last=first+20,n=new THREE.Vector3().fromBufferAttribute(faceNormals,first).add(new THREE.Vector3().fromBufferAttribute(faceNormals,last)).normalize();
-      faceNormals.setXYZ(first,n.x,n.y,n.z);faceNormals.setXYZ(last,n.x,n.y,n.z);
-    }
-    part('ash-visible-face',face,'body',[0,2.61,.238],[.263,.326,.15],undefined,cream);
-    for(const side of sides) {
-      sphere(`ash-brown-eye-white-${side}`,'body',[side*.115,2.635,.388],[.082,.045,.018],1,'#fff7e8');
-      sphere(`ash-brown-eye-iris-${side}`,'eye',[side*.115,2.63,.408],[.039,.047,.017],1,'#ae7648');
-      sphere(`ash-eye-highlight-${side}`,'eye',[side*.105,2.66,.427],[.013,.014,.007],0,'#ffffff');
-      sphere(`ash-side-bob-lock-${side}`,'dark',[side*.3,2.57,.18],[.13,.27,.18],1,hair);
-      for(let lock=0;lock<2;lock++) rod(`ash-hair-side-highlight-${side}-${lock}`,'body',[side*(.29+lock*.055),2.8,.21],[side*(.25+lock*.07),2.4,.23],.017,.008,'#e9d9bd');
-      closedTube(`ash-curled-pale-crown-lock-${side}`,'dark',[[side*.064,3.033,.14],[side*.147,3.146,.012],[side*.238,3.055,-.079],[side*.282,2.962,-.01]],.036,12,'#e7d8cf');
-    }
-    rod('ash-swept-center-fringe','dark',[-.24,2.95,.23],[.07,2.86,.36],.085,.025,hair);
-    sphere('ash-open-smiling-mouth','dark',[.015,2.48,.389],[.042,.028,.013],1,'#74474e');
-    sphere('ash-small-pink-tongue','accent',[.02,2.467,.402],[.024,.011,.006],0,'#eaa5a5');
-    solid('ash-orange-hair-bow-left','accent',[[0,0],[-.17,.096],[-.213,.025],[-.148,-.092],[-.032,-.045]],.037,[-.024,3.035,.12],undefined,'#df8753');
-    solid('ash-orange-hair-bow-right','accent',[[0,0],[.167,.104],[.206,.019],[.158,-.091],[.029,-.046]],.037,[-.016,3.041,.12],undefined,'#eea861');
-    sphere('ash-orange-hair-bow-knot','accent',[-.025,3.015,.125],[.085,.07,.075],1,'#efac65');
-    sphere('ash-dark-kimono-bodice','dark',[0,1.95,0],[.29,.43,.2],1,'#9b91a6');
-    solid('ash-crossed-kimono-collar','body',[[-.25,.15],[.09,-.22],[.22,-.13],[-.09,.23]],.03,[0,2.24,.175],undefined,pale);
-    solid('ash-soft-pink-neck-scarf','accent',[[-.26,.14],[.26,.14],[.2,-.13],[.05,-.27],[-.23,-.05]],.06,[0,2.28,.235],undefined,'#e993ad');
-    rod('ash-scarf-light-fold','body',[-.18,2.33,.28],[.17,2.27,.29],.022,.022,'#f4c6d6');
-    rod('ash-orange-obi-belt','accent',[-.26,1.79,.11],[.26,1.79,.11],.083,.083,'#dd8b50');
-    solid('ash-charcoal-obi-bow-left','dark',[[0,0],[-.35,.12],[-.3,-.21],[0,-.12]],.08,[-.03,1.75,.245],undefined,'#a39bb6');
-    solid('ash-charcoal-obi-bow-right','dark',[[0,0],[.35,.12],[.3,-.21],[0,-.12]],.08,[.03,1.75,.245],undefined,'#a39bb6');
-    sphere('ash-obi-front-knot','dark',[0,1.73,.32],[.095,.075,.055],1,'#a39bb6');
-    // Closed bell skirt and bell sleeves preserve the conspicuously loose kimono.
-    part('ash-flared-white-kimono-skirt',foldedBell(.25,.48,.64),'body',[0,1.35,0],[1,1,.68],undefined,pale);
-    for(let fold=0;fold<6;fold++) {
-      const a=(fold/6)*Math.PI*2;
-      rod(`ash-skirt-lavender-fold-${fold}`,'body',[Math.sin(a)*.24,1.65,Math.cos(a)*.17],[Math.sin(a)*.43,1.07,Math.cos(a)*.29],.021,.035,'#d4cce8');
-    }
-    for(const side of sides) {
-      const prefix=side===1?'mage-arm-1':'ash-left-arm';
-      rod(`${prefix}-kimono-upper`,'body',[side*.27,2.11,0],[side*.58,1.97,.08],.13,.16,pale);
-      const start=new THREE.Vector3(side*.48,2.02,.07),end=new THREE.Vector3(side*.94,1.84,.11),direction=end.clone().sub(start);
-      const quaternion=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.clone().normalize());
-      const rotation=new THREE.Euler().setFromQuaternion(quaternion);
-      part(side===1?'mage-glove-1-ash-large-sleeve':'ash-left-large-sleeve',foldedBell(.15,.33,direction.length(),6),'body',start.clone().add(end).multiplyScalar(.5).toArray(),[1,1,.67],rotation.toArray().slice(0,3),pale);
-      sphere(side===1?'mage-hand-1-ash-small-hand':'ash-left-small-hand','body',[side*.96,1.84,.12],[.12,.085,.1],1,cream);
-      rod(`ash-bare-child-leg-${side}`,'body',[side*.15,1.08,0],[side*.19,.64,.03],.105,.083,cream);
-      // Both original artworks and the licensed close-ups show bare feet.
-      rod(`ash-bare-tapered-shin-${side}`,'body',[side*.19,.64,.03],[side*.21,.24,.08],.087,.066,cream);
-      sphere(`ash-small-bare-foot-${side}`,'body',[side*.21,.196,.174],[.09,.065,.183],1,cream);
-      for(let toe=0;toe<4;toe++)sphere(`ash-bare-rounded-toe-${side}-${toe}`,'body',[side*.21+(toe-1.5)*.034,.183,.329-toe*.006],[.019,.024,.03],0,cream);
-    }
-    for(const side of sides) {
-      sphere(`ash-warm-cheek-blush-${side}`,'accent',[side*.18,2.542,.369],[.046,.015,.009],1,'#e8b1a9');
-      rod(`ash-soft-eyebrow-${side}`,'dark',[side*.065,2.744,.388],[side*.16,2.755,.362],.011,.006,'#9d8270');
-      for(let strand=0;strand<3;strand++) {
-        const x=side*(.16+.055*strand);
-        closedTube(`ash-individual-bob-lock-${side}-${strand}`,'dark',[[x,2.969,.186],[x+side*.055,2.735,.241],[x-side*.025,2.427,.231]],.027,8,'#d8c6ac');
-      }
-      const sleeve=side===1?'mage-glove-1':'ash-left';
-      rod(`${sleeve}-ash-sleeve-fold-ridge`,'body',[side*.51,2.008,.184],[side*.884,1.834,.273],.023,.034,'#f7f5ff');
-      rod(`${sleeve}-ash-sleeve-lavender-seam`,'body',[side*.5,2.009,-.052],[side*.913,1.849,-.044],.015,.022,'#d8d2eb');
-      solid(`ash-pointed-animal-ear-${side}`,'dark',[[side*-.055,-.09],[side*.1,.165],[side*.18,-.072]],.087,[side*.177,3.007,-.051],undefined,'#d6c2ad');
-      solid(`ash-soft-pink-inner-ear-${side}`,'accent',[[side*-.018,-.052],[side*.093,.108],[side*.128,-.048]],.02,[side*.177,3.007,.005],undefined,'#e4b8bb');
-      solid(`ash-upward-orange-bow-leaf-${side}`,'accent',[[side*-.025,-.031],[side*.03,.125],[side*.144,.225],[side*.122,.071],[side*.041,-.028]],.035,[side*.075,3.07,-.065],undefined,'#e59b5b');
-    }
-    closedTube('ash-long-soft-rear-hair-tail','dark',[[.07,2.73,-.113],[.18,2.4,-.289],[.15,2.09,-.353],[.053,1.87,-.269]],.071,16,'#d2bfaa');
-    sphere('ash-small-sculpted-nose','body',[0,2.56,.392],[.018,.02,.015],1,cream);
-    for(const side of sides) rod(`ash-almond-upper-eyelid-${side}`,'dark',[side*.059,2.666,.402],[side*.171,2.659,.378],.009,.006,'#927661');
-    return true;
-  }
-  return false;
+  if (!Object.hasOwn(sculptors, profile.anatomy)) return false;
+  sculptors[profile.anatomy](sculptor(helpers));
+  return true;
 }

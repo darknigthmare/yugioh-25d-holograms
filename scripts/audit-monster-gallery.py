@@ -50,6 +50,60 @@ def check(page, url, width, out):
     assert page.get_attribute(canvas, 'data-monster') != first
     click('#mg-prev')
     assert page.get_attribute(canvas, 'data-monster') == first
+    page.select_option('#mg-mode', value='reference')
+    assert page.inner_text('#mg-count').startswith('51 ')
+    assert page.locator('#mg-stage.mg-pair').count() == 1
+
+    def compare_source():
+        code = page.get_attribute(canvas, 'data-monster')
+        image = page.locator('#mg-source img')
+        assert image.get_attribute('src').endswith('/' + code + '.jpg'), code
+        image.evaluate('el => el.decode()')
+        assert image.evaluate('el => el.naturalWidth > 64')
+        assert page.locator('#mg-host canvas').count() == 1
+        return code
+
+    compared = [compare_source()]
+    if width == 1440:
+        for _ in range(50):
+            page.locator('#mg-forward').evaluate('button => button.click()')
+            compared.append(compare_source())
+        assert len(set(compared)) == 51 and page.is_disabled('#mg-forward')
+    field.fill('38033121')
+    page.wait_for_selector('[data-monster="38033121"]')
+    assert compare_source() == '38033121'
+    capture('cadrage')
+    click('#mg-whole')
+    assert page.get_attribute('#mg-whole', 'aria-pressed') == 'true'
+    capture('entier')
+    click('#mg-whole')
+    field.fill('88819587')
+    page.wait_for_selector('[data-monster="88819587"]')
+    assert compare_source() == '88819587'
+    assert not page.is_visible('#mg-whole')
+    capture('comparaison')
+    angle = page.get_attribute('#mg-host', 'data-token-atlas-angle')
+    click('#mg-right')
+    assert page.get_attribute('#mg-host', 'data-token-atlas-angle') != angle
+    click('#mg-center')
+    assert page.get_attribute('#mg-host', 'data-token-atlas-angle') == angle
+    click('#mg-overlay')
+    reveal = page.locator('#mg-reveal')
+    for key, value in [('Home', 0), ('End', 100), ('ArrowLeft', 99)]:
+        reveal.press(key)
+        assert int(reveal.input_value()) == value
+        assert page.is_visible('#mg-divider') == (0 < value < 100)
+        assert page.locator('#mg-stage').evaluate("el => el.style.getPropertyValue('--mg-edge')") == f'{100-value}%'
+    reveal.fill('50')
+    capture('superposition')
+    click('#mg-overlay')
+    click('#mg-compare')
+    assert not page.is_visible('#mg-source') and not page.is_visible('#mg-split')
+    click('#mg-compare')
+    assert compare_source() == '88819587'
+    field.fill('')
+    page.select_option('#mg-mode', value='individual')
+    assert not page.is_visible('#mg-source') and not page.locator('#mg-source img').count()
     page.select_option('#mg-attribute', label='Eau')
     assert page.inner_text('#mg-attribute-tag') == 'Eau'
     page.select_option('#mg-attribute', value='')
@@ -116,7 +170,7 @@ def check(page, url, width, out):
         }""")
         tile.screenshot(path=out / f'proxy-{code}-{width}.png')
     assert not errors and not failed and not page.evaluate('auditCsp'), (errors, failed)
-    return dict(width=width, individual=total, native=native, errors=errors, failed=failed)
+    return dict(width=width, individual=total, native=native, compared=compared, errors=errors, failed=failed)
 
 
 def main():

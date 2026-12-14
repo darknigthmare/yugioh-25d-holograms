@@ -8,7 +8,8 @@ for (const { file, ids } of catalogue.sheets) {
 }
 
 export function proxyPortrait(id) {
-  if (typeof id === 'string' && /^\d{1,8}$/.test(id)) id = Number(id);
+  // Some native-only cards are indexed with nine-digit database codes.
+  if (typeof id === 'string' && /^\d{1,9}$/.test(id)) id = Number(id);
   return cells.get(id);
 }
 

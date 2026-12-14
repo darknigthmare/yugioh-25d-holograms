@@ -609,7 +609,825 @@ function tidal(p) {
   }
 }
 
+// Reef 9. Floating tails and forelimbs are built around independent curves.
+// Appendage names follow the articulated wing and shoulder convention.
+function siren(p) {
+  const { anatomy, body, accent, bead, curve, eyes, grin, oval, plume, ring, sculpt, twig } = p;
+  const princess = anatomy === 'reef9-pearl-princess', herald = anatomy === 'reef9-lagoon-herald';
+  const rainbow = anatomy === 'reef9-rainbow', singer = anatomy === 'reef9-lullaby';
+  const spectrum = ['#ed5167', '#fe9838', '#ffe575', '#83ea92', '#48dbf6', '#3669c9', '#b257ba'];
+  const face = '#ffdac0', hair = herald ? '#38295d' : singer ? '#3a2945' : accent;
+  const y = princess ? 2.356 : herald ? 2.782 : singer ? 2.681 : 2.594;
+  const r = princess ? .491 : .367;
+  const waist = y - .966;
+  const caudal = herald || singer ? -1 : 1;
+  const fluke = [caudal * .897, .726, -.432];
+  sculpt('sea-tail', [[...fluke, .076], [caudal * .733, .351, -.18, .117],
+    [caudal * .214, .312, .269, .168], [-caudal * .309, .624, .286, .234],
+    [-caudal * .174, waist * .747, .16, .351], [0, waist, .011, .329, .27]],
+  body, { steps: 21, radial: 14, tip: accent, ventral: ice, ventralAxis: [0, .043, 1] });
+  const rays = princess ? 3 : rainbow ? 7 : singer ? 5 : 4;
+  repeat(rays, i => {
+    const t = i / (rays - 1), d = .546 * (2 * t - 1);
+    plume('fluke-' + i, fluke, [caudal * (.981 + d * .382), 1.077, -.536],
+      [caudal * (.94 + d), 1.34 + Math.abs(d) * .68, -.712 - .31 * t],
+      rainbow ? .094 : .157, body, rainbow ? spectrum[i] : accent);
+  });
+  repeat(4, i => {
+    const x = -caudal * (.07 + .077 * i), v = waist - .072 - .193 * i;
+    repeat(3, j => {
+      const at = [x + (j - 1) * .142, v + .052 * (j % 2), .312 + i * .059];
+      oval('scale-' + i + '-' + j, (j + i) % 2 ? body : accent, at, [.093, .121, .03], 0, 'accent');
+    });
+  });
+  sculpt('tunic', [[0, waist - .039, .024, .369, .301], [0, waist + .228, .035, .257, .195],
+    [0, y - .536, .061, .412, .261], [0, y - .384, .02, .337, .208], [0, y - .328, .082, .144]],
+  body, { radial: 12, tip: accent });
+  twig('neck', face, [0, y - .389, .09], [0, y - .241, .106], .123, .117);
+  oval('hair', hair, [0, y + .038, -.033], [r + .074, r * 1.191, r + .068], 2);
+  oval('face', face, [0, y, .158], [r, r * 1.041, r * .959], 2);
+  eyes(r * .433, y + .007, .158 + r * .863, princess ? .102 : .082, '#63d8ab');
+  if (singer) oval('song', ink, [0, y - .128, .489], [.059, .045, .024], 0);
+  else grin(.104, y - .127, .145 + r * .873, .023);
+  for (const s of sides) {
+    const hand = 'pincer-arm-' + s;
+    const raised = herald ? s > 0 : singer ? s < 0 : rainbow;
+    const wrist = [s * (raised ? .893 : princess ? .736 : .548), y - (raised ? .087 : .829), .588];
+    curve(hand, face, [[s * .287, y - .489, .03, .105], [s * .614, y - .632, .146, .082],
+      [...wrist, .061]], cream);
+    bead(hand + '-palm', face, wrist, .093, 'body');
+    oval(hand + '-sleeve', accent, [s * .393, y - .538, .077], [.167, .151, .182], 0, 'accent');
+    plume('fringe-' + s, [0, y + r * .938, .157],
+      [s * r * .458, y + r * .731, .38], [s * r * .956, y + .025, .354], .145, hair, hair);
+    repeat(singer ? 5 : 3, i => {
+      const length = singer ? 1.583 : herald ? .636 : .948;
+      curve('lock-' + s + '-' + i, hair, [[s * r * .584, y + .247, .046 - i * .087, .114],
+        [s * (r + .085 + .069 * i), y - .184, -.088 * i, .096],
+        [s * (.496 + .098 * i), y - length * .73, -.351, .068],
+        [s * (.783 + .088 * i), y - length + i * .093, -.426 + .143 * i, .014]], accent);
+    });
+    bead('earring-' + s, amber, [s * r, y - .145, .213], .064);
+    plume('ear-fin-' + s, [s * r * .691, y - .064, .15], [s * (r + .168), y, .036],
+      [s * (r + .341), y + .339, -.059], .125, body, accent);
+    if (herald && raised) {
+      curve(hand + '-shell', cream, [[s * .127, y - .094, .518, .044], [.581, y - .051, .663, .119],
+        [1.144, y + .139, .742, .302]], amber);
+      ring(hand + '-bell', 'accent', [1.145, y + .139, .742], .316, [0, 1.343, .25], .059, amber);
+    }
+    if (singer && raised) {
+      for (const d of sides) {
+        curve(hand + '-harp-' + d, amber, [[-.893, y - .137, .66, .051],
+          [-.893 + d * .291, y + .139, .66, .039], [-.893 + d * .254, y + .477, .68, .027]]);
+      }
+      twig(hand + '-yoke', amber, [-1.167, y + .441, .68], [-.611, y + .441, .68], .042);
+      repeat(5, i => twig(hand + '-string-' + i, cream,
+        [-1.057 + i * .083, y - .064, .665], [-1.057 + i * .083, y + .441, .677], .009));
+    }
+  }
+  repeat(5, i => bead('necklace-' + i, cream, [(i - 2) * .102, y - .544 + .028 * Math.abs(i - 2), .32 - .025 * Math.abs(i - 2)], .047));
+  if (princess || herald) diadem(p, y + r, -.02, princess ? .34 : .218);
+  if (princess) {
+    repeat(7, i => {
+      const a = (i - 3) * .394;
+      plume('shell-' + i, [0, .194, -.723], [.413 * sin(a), .434 + .217 * cos(a), -.777],
+        [1.399 * sin(a), .891 + .941 * cos(a), -.995], .249, body, accent);
+    });
+    bead('pearl', ice, [0, waist + .087, .457], .193);
+  } else if (rainbow) {
+    repeat(7, i => ring('spectrum-' + i, 'glow', [0, 2.09, -.93], 1.138 + i * .061, [0, 0, 0], .032, spectrum[i]));
+  } else if (!herald && !singer) {
+    repeat(7, (i, a) => plume('petal-' + i, [0, y + .219, .081],
+      [.283 * sin(a), y + .387, .081 + .283 * cos(a)], [.572 * sin(a), y + .624, .081 + .502 * cos(a)], .121, accent, cream));
+    bead('dew', aqua, [0, waist + .163, .793], .252, 'glow');
+    bead('dew-core', ice, [0, waist + .163, .793], .121, 'eye');
+  }
+}
+
+// Reef sentries have either a caudal trunk, a two-legged stride or a
+// low paired stance. The two wardens share a shell and key motif.
+function sentry(p) {
+  const { anatomy, body, accent, bead, curve, eyes, oval, plume, ring, sculpt, twig } = p;
+  const nose = anatomy === 'reef9-saw-nose', helm = anatomy === 'reef9-arena-fish';
+  const captain = anatomy === 'reef9-reef-commander', sturgeon = anatomy === 'reef9-sturgeon';
+  const sand = anatomy === 'reef9-sand-warden', trench = anatomy === 'reef9-trench-warden';
+  const spike = anatomy === 'reef9-spiny-fin', coral = anatomy === 'reef9-coral-guard';
+  const piranha = anatomy === 'reef9-biped-piranha', lung = anatomy === 'reef9-bellows';
+  const warden = sand || trench, biped = piranha || helm || coral || captain;
+  const w = lung ? .781 : piranha ? .846 : captain ? .692 : warden ? .572 : .536;
+  const y = piranha ? 1.783 : warden ? 2.434 : captain ? 2.738 : 2.271;
+  const z = nose ? .45 : .859;
+  if (biped) {
+    oval('trunk', body, [0, y - .723, -.119], [w * .822, .754, .451], 2);
+    for (const s of sides) {
+      const d = s * .157, x = s * (piranha ? .578 : .467);
+      curve('leg-' + s, body, [[s * w * .412, y - .832, -.049, .225],
+        [x, .696, d + .167, .196], [x * 1.161, .326, d - .056, .121], [x, .172, d + .239, .138]], accent);
+      oval('foot-' + s, body, [x, .162, d + .294], [.251, .145, .374]);
+      repeat(3, i => twig('spur-' + s + '-' + i, cream, [x + (i - 1) * .13, .176, d + .479],
+        [x + (i - 1) * .223, .074, d + .736], .083, .009));
+    }
+    plume('tail', [0, y - .743, -.083], [-.74, y - 1.102, -.691],
+      [-1.319, y - .452, -1.131], .218, body, accent);
+  } else {
+    const hand = sand || spike ? -1 : 1;
+    sculpt('fish-tail', [[hand * .882, .637, -.617, .092], [hand * .492, .331, -.336, .15],
+      [-hand * .169, .429, -.072, .213], [-hand * .378, .934, .038, .291],
+      [0, 1.414, 0, w * .872, .446], [0, y, .061, w * .88, .456]], body,
+    { radial: 14, steps: 18, ventral: cream, ventralAxis: [0, 0, 1] });
+    const n = nose ? 2 : warden ? 4 : lung ? 3 : 5;
+    repeat(n, i => plume('tail-' + i, [hand * .751, .483, -.526], [hand * (.905 + i * .063), .818, -.811],
+      [hand * (.481 + i * .949 / (n - 1)), 1.336 - i * .129, -.904 - .081 * i], .162, body, accent));
+  }
+  oval('skull', body, [0, y, .169], [w, piranha ? .84 : .58, z - .096], 2);
+  eyes(w * .496, y + .091, z - .016, warden ? .164 : .124, trench ? aqua : amber);
+  if (nose) {
+    twig('beak', steel, [0, y, .31], [.536, y + .098, 1.512], .132, .046, 'accent');
+    for (const s of sides) repeat(6, i => twig('saw-' + s + '-' + i, ice,
+      [.106 + .07 * i, y + .021 + i * .013, .548 + i * .156], [.127 + .07 * i + s * (.234 - i * .016), y + .029 + i * .013, .601 + i * .156], .064, .008));
+  }
+  if (!warden) mouth(p, y - .222, z - .038, w * .728, piranha ? .362 : .151, piranha ? 11 : 7);
+  else p.grin(.264, y - .163, z + .012);
+  for (const s of sides) {
+    const id = 'pincer-fore-' + s;
+    const v = y - (piranha ? .049 : .645);
+    const raised = warden && s < 0 || captain && s > 0;
+    const palm = [s * 1.063, v + (raised ? .328 : -.296), .608 + s * .176];
+    curve(id, body, [[s * w * .517, v, .023, .23], [s * .899, v - .119, .113, .191],
+      [...palm, .135]], accent);
+    oval(id + '-palm', accent, palm, [.168, .159, .181], 0);
+    if (lung || piranha || sturgeon) {
+      repeat(3, i => plume(id + '-web-' + i, palm,
+        [palm[0] + (i - 1) * .133, palm[1] - .156, palm[2] + .134],
+        [palm[0] + (i - 1) * .246, palm[1] - .328, palm[2] + .357], .082, body, accent));
+    } else {
+      for (const d of sides) curve(id + '-claw-' + d, accent, [[palm[0], palm[1] + d * .07, palm[2], .066],
+        [palm[0], palm[1] + d * .191, palm[2] + .188, .064], [palm[0], palm[1] + d * .092, palm[2] + .371, .009]], cream);
+    }
+    if (raised) {
+      const [x, v, d] = palm;
+      twig(id + '-key', amber, [x, v - .91, d], [x, v + .662, d], .052, .042, 'accent');
+      if (captain) {
+        repeat(3, i => curve(id + '-prong-' + i, amber, [[x, v + .476, d, .063],
+          [x + (i - 1) * .191, v + .696, d, .046], [x + (i - 1) * .226, v + .99, d, .009]], cream));
+      } else {
+        ring(id + '-seal', 'accent', [x, v + .688, d], .203, [0, 0, 0], .047, amber);
+        repeat(2, i => twig(id + '-tooth-' + i, amber, [x, v - .54 - i * .171, d],
+          [x + .191, v - .54 - i * .171, d], .052));
+      }
+    }
+    if (sturgeon) whisker(p, s, y - .262, z);
+    if (helm || coral || captain) {
+      oval(id + '-guard', steel, [s * .607, v + .011, .139], [.288, .293, .283], 1, 'accent');
+      repeat(3, i => bead(id + '-stud-' + i, amber, [s * (.477 + i * .124), v, .391], .047));
+      if (coral) {
+        curve('antler-' + s, ruby, [[s * .318, y + .181, .082, .114], [s * .684, y + .566, .011, .098],
+          [s * .767, y + 1.144, -.241, .039]], cream);
+        repeat(3, i => twig('coral-' + s + '-' + i, ruby, [s * .687, y + .457 + i * .167, .031 - i * .059],
+          [s * (1.033 - .066 * i), y + .692 + .167 * i, -.202], .072, .022));
+      }
+    }
+    if (lung) {
+      oval('air-sac-' + s, accent, [s * .667, y - .163, -.071], [.432, .551, .443], 2);
+      repeat(3, i => ring('rib-' + s + '-' + i, 'accent', [s * .667, y - .37 + i * .212, -.071], .417,
+        [1.576, s * .159, 0], .041, steel));
+    }
+    if (spike || warden || piranha || nose) {
+      const n = spike ? 6 : warden ? 4 : 3;
+      repeat(n, i => {
+        const a = [s * .292, y + .105 - i * .114, -.012];
+        const b = [s * (.813 + i * .081), y + 1.006 - i * .262, -.648];
+        if (spike) twig('barb-' + s + '-' + i, accent, a, b, .124, .009, 'accent');
+        else plume('crest-' + s + '-' + i, a, [s * .601, y + .174 - i * .12, -.191], b, .164, body, accent);
+      });
+    }
+  }
+  if (sturgeon || nose || spike || warden) {
+    const count = sturgeon ? 5 : spike ? 3 : 4;
+    repeat(count, i => {
+      const dx = (i - (count - 1) * .5) * .108;
+      const v = y + (sturgeon ? .849 - .141 * Math.abs(i - 2) : .677);
+      if (nose || sturgeon) {
+        plume('comb-' + i, [dx, y + .354, .298], [dx * 1.574, v, .083],
+          [dx * 1.751, v + .139, -.508], .131, body, accent);
+      } else {
+        const x = dx * 1.761;
+        twig('crown-' + i, accent, [dx, y + .436, .227], [x, v + (sand ? .039 : .194), .173], .081, .011);
+        if (warden) bead('crown-jewel-' + i, sand ? amber : aqua, [x, v + (sand ? .039 : .194), .173], .055, 'eye');
+      }
+    });
+    if (sturgeon || spike) {
+      repeat(4, i => {
+        const x = (spike ? 1 : -1) * (.065 + i * .095);
+        const v = y - .736 - i * .202;
+        curve('scute-' + i, accent, [[x - .209, v, .397, .037], [x, v - .069, .434, .053],
+          [x + .209, v, .397, .037]], cream, [0, 1, 0], 6);
+      });
+    }
+  }
+  if (piranha || helm || coral || captain) {
+    const waist = y - (piranha ? 1.09 : .976);
+    ring('cinch', 'accent', [0, waist, -.119], w * .762, [1.493, 0, 0], .066, amber);
+    if (piranha) {
+      repeat(5, i => twig('dorsal-' + i, accent, [0, y + .33, .44 - i * .169],
+        [0, y + 1.011 - i * .111, .174 - i * .212], .158, .012));
+    } else {
+      repeat(5, i => {
+        const x = (i - 2) * .114;
+        plume('apron-' + i, [x, waist + .034, .287], [x * 1.312, waist - .194, .329],
+          [x * 1.562, waist - .57 + .063 * Math.abs(i - 2), .293], .096, i % 2 ? body : ink, accent);
+      });
+      bead('clasp', amber, [0, waist, .393], .119);
+    }
+  }
+  if (captain) diadem(p, y + .42, .153, .374);
+  if (helm) {
+    oval('helmet', steel, [0, y + .337, .164], [.593, .395, .693], 1, 'accent');
+    repeat(6, i => plume('brush-' + i, [0, y + .565, .551 - i * .141], [0, y + .922, .378 - i * .132],
+      [-.194, y + 1.177 - .063 * i, .259 - i * .217], .146, ruby, amber));
+  }
+  if (warden) {
+    ring('medallion', 'accent', [0, y - .703, .473], .211, [0, 0, 0], .047, amber);
+    bead('seed', accent, [0, y - .703, .495], .136, 'eye');
+    if (trench) repeat(6, (i, a) => {
+      const at = [1.321 * sin(a), y - .328 + 1.175 * cos(a), -.754];
+      bead('wisp-' + i, aqua, at, .076, 'eye');
+      bead('frost-' + i, accent, at, .167, 'glow');
+    });
+  }
+}
+
+// Three wave tips on each side. The long arcs leave the face readable.
+function breakers({ curve, plume, bead }, height, spread) {
+  for (const s of sides) {
+    const foot = [s * .137, .197, .284];
+    const crest = [spread * s, height, -.081];
+    curve('wave-' + s, '#256494', [[...foot, .142], [s * .781, .267, .159, .196],
+      [s * (spread - .08), height * .536, -.012, .15], [...crest, .157],
+      [s * (spread - .349), height + .124, .237, .04]], ice, [0, 1, 0], 8, 'glow');
+    repeat(3, i => {
+      const tip = [(spread - .291 - i * .118) * s, height + .167 - .157 * i, .537 - .024 * i];
+      plume('foam-' + s + '-' + i, crest, [(spread - .167) * s, height + .222 - i * .116, .225],
+        tip, .076, aqua, ice);
+      bead('drop-' + s + '-' + i, ice, [tip[0] - s * .085, tip[1] + .093, tip[2] + .092], .053, 'eye');
+    });
+  }
+}
+
+function abyssal(p) {
+  const { anatomy, body, accent, bead, curve, eyes, oval, plume, ring, sculpt, twig } = p;
+  if (anatomy === 'reef9-horned-dolphin') {
+    sculpt('porpoise', [[-.786, .676, -.516, .074], [-.527, .751, -.876, .151],
+      [.028, 1.078, -.822, .306], [.118, 1.674, -.451, .471], [0, 2.234, .112, .564],
+      [0, 2.291, .576, .442], [0, 2.189, .882, .235, .142], [0, 2.152, 1.304, .131, .098]],
+    body, { radial: 18, steps: 29, tip: ice, ventral: accent, ventralAxis: [0, -.637, .69] });
+    eyes(.294, 2.348, .776, .111, '#4f9cd9');
+    curve('tusk', cream, [[0, 2.498, .398, .143], [0, 2.843, .502, .107], [0, 3.438, .883, .012]], amber);
+    p.grin(.131, 2.168, 1.315, .024);
+    for (const s of sides) {
+      plume('wing-' + s + '-fin', [s * .213, 2.067, -.127], [s * .719, 1.866, -.012],
+        [s * 1.036, 1.553, -.326], .204, body, accent);
+      plume('fluke-' + s, [-.721, .712, -.641], [-.814 + s * .281, .568, -.38],
+        [-.842 + s * .596, .429, -.234], .207, accent, body);
+    }
+    plume('dorsal', [.087, 1.813, -.638], [.23, 2.106, -.867], [.337, 2.454, -1.337], .232, body, accent);
+    breakers(p, 1.181, 1.385);
+    return;
+  }
+  if (anatomy === 'reef9-propeller-fry') {
+    oval('hull', body, [0, 1.968, -.162], [.664, .607, .89], 2, 'accent');
+    oval('windscreen', ink, [0, 2.034, .513], [.601, .402, .33], 2);
+    eyes(.241, 2.161, .784, .155, accent);
+    p.grin(.194, 1.929, .839);
+    twig('aerial', steel, [0, 2.471, -.132], [-.173, 3.204, -.422], .04, .014);
+    bead('signal', ruby, [-.173, 3.204, -.422], .12, 'eye');
+    for (const s of sides) {
+      const rotor = 'wing-' + s;
+      twig(rotor + '-arm', body, [s * .351, 1.942, .078], [s * .986, 1.86, .032], .133, .149, 'accent');
+      twig(rotor + '-motor', steel, [s * .981, 1.859, -.487], [s * .981, 1.859, .374], .188, .173, 'accent');
+      ring(rotor + '-rim', 'accent', [s * .981, 1.859, .414], .469, [0, 0, 0], .052, steel);
+      repeat(6, (i, a) => plume(rotor + '-fan-' + i, [s * .981, 1.859, .419],
+        [s * .981 + .247 * sin(a), 1.859 + .247 * cos(a), .46],
+        [s * .981 + .454 * sin(a + .36), 1.859 + .454 * cos(a + .36), .419], .089, body, amber));
+      bead(rotor + '-axle', accent, [s * .981, 1.859, .517], .11, 'eye');
+      plume('rudder-' + s, [0, 1.951, -.842], [.317 * s, 2.244, -1.157],
+        [.69 * s, 2.487, -1.427], .182, body, accent);
+    }
+    twig('outlet', steel, [0, 1.499, .063], [0, 1.415, 1.006], .227, .169, 'accent');
+    ring('vent', 'dark', [0, 1.415, 1.026], .143, [0, 0, 0], .056, ink);
+    bead('pulse', accent, [0, 1.415, 1.036], .108, 'eye');
+    return;
+  }
+  if (anatomy === 'reef9-stellar-squid') {
+    sculpt('mantle', [[0, 1.839, 0, .563, .424], [0, 2.216, -.034, .674, .526],
+      [.004, 2.812, -.258, .372, .298], [-.24, 3.291, -.614, .214], [-.527, 3.438, -.934, .032]],
+    body, { radial: 16, steps: 17, tip: accent });
+    eyes(.293, 2.127, .447, .176, aqua);
+    for (const s of sides) {
+      plume('wing-' + s + '-mantle', [0, 2.427, -.261], [s * .68, 2.667, -.519],
+        [s * 1.02, 3.142, -.947], .276, body, accent);
+      repeat(4, i => {
+        const x = s * (.218 + i * .306), h = .262 + i * .198;
+        curve('tentacle-' + s + '-' + i, body, [[s * (.088 + i * .091), 1.97, .308 - .192 * i, .106],
+          [x * .819, 1.399, .491 - i * .193, .091], [x, h, .764 - .186 * i, .061],
+          [x + s * .262, h + .313, .879 - .184 * i, .024]], accent);
+        repeat(3, j => bead('sucker-' + s + '-' + i + '-' + j, ice,
+          [x * (.863 + j * .054), 1.408 - j * (1.33 - h) / 3, .573 - i * .191 + .087 * j], .04, 'eye'));
+      });
+    }
+    ring('disk', 'glow', [0, 2.429, -.571], 1.229, [.38, .14, 0], .036, accent);
+    repeat(9, (i, a) => bead('star-' + i, i % 2 ? ice : accent,
+      [1.212 * sin(a), 2.429 + 1.142 * cos(a), -.571 + .463 * cos(a)], .076, 'eye'));
+    return;
+  }
+  const soul = anatomy === 'reef9-soul-lantern', surge = anatomy === 'reef9-root-surge';
+  const newt = anatomy === 'reef9-ritual-newt', whale = anatomy === 'reef9-undertow';
+  const hunter = anatomy === 'reef9-shore-hunter';
+  const y = whale ? 2.109 : soul ? 1.674 : newt ? 1.985 : surge ? 1.779 : 1.562;
+  const w = soul ? .759 : whale ? .947 : newt ? .677 : hunter ? .774 : .702;
+  sculpt('trunk', [[.854, y - .114, -1.11, .045], [.479, y - .341, -.892, .157],
+    [0, y - .381, -.496, .426, .337], [0, y - .164, -.082, w * .93, w * .68],
+    [0, y, .461, w, w * .788], [0, y, .919, w * .669, w * .558], [0, y - .098, 1.069, .31, .208]],
+  body, { steps: 21, radial: 16, tip: accent, ventral: cream, ventralAxis: [0, -1, 0] });
+  eyes(w * .469, y + .123, .993, newt ? .18 : .117, whale ? ruby : amber);
+  if (newt) p.grin(.284, y - .118, 1.074);
+  else mouth(p, y - .238, 1.059, w * .657, soul || whale ? .322 : .209, whale || hunter ? 11 : 7);
+  for (const s of sides) {
+    plume('fluke-' + s, [.556, y - .239, -1.037], [.976, y + s * .178, -1.113],
+      [1.345, y + s * .572, -1.366], .203, body, accent);
+    if (soul || whale) {
+      repeat(4, i => plume('wing-' + s + '-ray-' + i, [s * .47, y, .143],
+        [s * .917, y + .271 - i * .127, -.051], [s * 1.498, y + .715 - i * .427, -.487 - i * .131], .146, body, accent));
+      twig('fang-' + s, ice, [s * .344, y - .107, 1.069], [s * .466, y - .637, 1.354], .093, .009);
+    } else {
+      for (const f of [-1, 1]) {
+        const key = 'leg-' + s + '-' + f;
+        const x = s * (f > 0 ? .869 : .636), v = f > 0 ? .779 : -.669;
+        curve(key, body, [[s * .379, y - .308, f * .32, .224],
+          [x * 1.213, y * .513, v - .159, .193], [x, .211, v, .124]], accent);
+        oval(key + '-pad', body, [x, .152, v + .073], [.201, .122, .208], 0);
+        repeat(3, i => twig(key + '-toe-' + i, hunter ? cream : accent, [x, .153, v + .086],
+          [x + (i - 1) * .283, .073, v + .49 - .081 * Math.abs(i - 1)], .073, hunter ? .008 : .04));
+      }
+    }
+    if (newt) repeat(4, i => {
+      const x = s * (1.018 + .179 * sin(i));
+      curve('gill-' + s + '-' + i, accent, [[s * .336, y + .23 - i * .114, .367, .098],
+        [s * .866, y + .38 - i * .226, .085, .064], [x, y + .669 - i * .356, -.035, .02]], aqua);
+      bead('tip-' + s + '-' + i, ice, [x, y + .669 - i * .356, -.035], .068, 'eye');
+    });
+    if (surge) repeat(3, i => curve('root-' + s + '-' + i, body,
+      [[s * .171, y + .201, .31, .142], [s * .389, y + .525, .343 - .278 * i, .082],
+        [s * (.452 + i * .157), y + 1.213 - .187 * i, .26 - i * .36, .009]], '#afd668'));
+    if (hunter) repeat(4, i => twig('spike-' + s + '-' + i, accent,
+      [s * .269, y + .205, .352 - i * .257], [s * (.667 + i * .074), y + .976 - .13 * i, -.047 - i * .258], .126, .009));
+  }
+  if (surge || whale) breakers(p, surge ? 1.377 : 1.837, 1.369);
+  if (newt) ring('sigil', 'accent', [0, 1.461, .97], .197, [0, 0, 0], .036, amber);
+  if (soul || hunter || surge) {
+    for (const s of sides) repeat(3, i => {
+      const x = w * (.861 + .086 * sin(i)) * s;
+      const z = .763 - .132 * i;
+      curve('gill-' + s + '-' + i, ink, [[x * .816, y + .084, z + .026, .024],
+        [x, y - .052, z, .034], [x * .856, y - .226, z - .06, .012]], accent);
+      if (soul) {
+        curve('tendril-' + s + '-' + i, body, [[s * (.333 + i * .099), y - .21, .428, .047],
+          [s * (.615 + i * .13), y - .563, .572 - .174 * i, .031],
+          [s * (.918 + i * .161), y - .815 - .061 * i, .716 - .242 * i, .016]], accent);
+        bead('ember-' + s + '-' + i, accent,
+          [s * (.918 + i * .161), y - .815 - .061 * i, .716 - .242 * i], .076, 'eye');
+      }
+    });
+  }
+  if (soul) {
+    curve('lure', body, [[0, y + .293, .31, .109], [0, 2.94, .092, .068],
+      [-.347, 3.089, .739, .032], [-.492, 2.726, 1.241, .025]], amber);
+    bead('lantern', amber, [-.492, 2.66, 1.241], .211, 'eye');
+    bead('flare', ruby, [-.492, 2.66, 1.241], .354, 'glow');
+  }
+}
+
+// A folded leading edge and a web of overlapping patagia follow the wing
+// pivot in both stances. Beaks use closed lofts independently of the cranium.
+function pterosaur(p) {
+  const { anatomy, body, accent, bead, curve, eyes, oval, plume, ring, sculpt, twig } = p;
+  const drill = anatomy === 'reef9-corkscrew', long = anatomy === 'reef9-longbill';
+  const quill = anatomy === 'reef9-quillwing', kite = anatomy === 'reef9-kitewing';
+  const raptor = anatomy === 'reef9-cloud-raptor', cape = anatomy === 'reef9-wind-cape';
+  const y = long ? 2.681 : kite ? 2.319 : raptor ? 2.647 : 2.482;
+  const w = cape ? .487 : raptor ? .449 : .349;
+  const tip = [raptor ? -.73 : .63, raptor ? .36 : .737, -.992];
+  sculpt('trunk', [[...tip, .036], [.12, .938, -.896, .113], [0, 1.27, -.301, .29],
+    [0, 1.826, .066, w, .372], [0, 2.098, .187, w * .883, .276], [0, y, .448, .207]],
+  body, { radial: 14, steps: 17, ventral: cream, ventralAxis: [0, -.305, .87] });
+  oval('skull', body, [0, y, .534], [w + .061, .352, .417], 2);
+  eyes(w * .644, y + .046, .862, kite ? .141 : .106, long ? ruby : amber);
+  const beak = long || quill || drill ? 1.524 : 1.227;
+  if (raptor) mouth(p, y - .119, .968, .326, .151, 7);
+  else {
+    curve('beak', drill ? steel : accent, [[0, y - .071, .762, .231, .14],
+      [0, y - .084, 1.064, .154, .118], [0, y - (long ? .681 : quill ? -.153 : .216), beak, .013]], cream);
+    if (drill) {
+      const threads = Array.from({ length: 19 }, (_, i) => {
+        const d = .204 - .009 * i;
+        return [d * sin(1.168 * i), y - .048 - i * .009 + d * .764 * cos(i * 1.168), .89 + .032 * i, .026];
+      });
+      curve('spiral', amber, threads, ice, [1, 0, 0], 6, 'accent');
+    }
+  }
+  for (const s of sides) {
+    const id = 'wing-' + s;
+    const u = long ? -.092 : raptor ? .394 : cape ? -.21 : kite ? .218 : .091;
+    const elbow = [s * .771, 2.371 + u, -.111], wrist = [s * 1.064, 2.723 + u, -.176];
+    const peak = [s * 1.473, (cape ? 2.197 : long ? 3.214 : 2.829) + u, -.789];
+    curve(id + '-spar', body, [[s * .205, 1.967, .123, .144], [...elbow, .097],
+      [...wrist, .068], [...peak, .026]], accent);
+    const n = long ? 6 : cape ? 4 : quill ? 7 : 5;
+    repeat(n, i => {
+      const f = i / (n - 1);
+      const a = [s * .225, 1.96 - .548 * f, -.031 - .114 * f];
+      const b = [s * (.858 - .144 * f), elbow[1] - .928 * f, -.149 - .19 * f];
+      const c = [s * (1.496 - (quill ? .092 : .341) * f), peak[1] - (kite ? 1.231 : 1.552) * f, -.734 - .412 * f];
+      plume(id + '-web-' + i, a, b, c, quill ? .127 : cape ? .254 : .224,
+        i % 2 === 0 ? body : accent, raptor ? ruby : accent);
+      if (!cape) curve(id + '-digit-' + i, body, [[...a, .049], [b[0], b[1], b[2] + .074, .041],
+        [c[0], c[1], c[2] + .019, .01]], quill ? cream : accent);
+    });
+    repeat(3, i => twig(id + '-claw-' + i, cream, wrist,
+      [wrist[0] + s * .092 * (i - 1), wrist[1] + .227, wrist[2] + .166 * i], .047, .009));
+    const foot = [s * .487, .729 + s * .071, .245];
+    curve('leg-' + s, body, [[s * .189, 1.451, -.066, .167], [s * .424, 1.272, .317, .129],
+      [s * .437, .999, .032, .083], [...foot, .12]], accent);
+    repeat(3, i => curve('talon-' + s + '-' + i, amber, [[...foot, .062],
+      [foot[0] + (i - 1) * .125, foot[1] - .058, .43, .063],
+      [foot[0] + (i - 1) * .163, foot[1] - .226, .553, .009]], cream));
+    if (raptor || cape) {
+      oval(id + '-shoulder', steel, [s * .434, 2.148, .134], [.227, .216, .207], 1, 'accent');
+      bead(id + '-stud', accent, [s * .434, 2.159, .334], .093, 'eye');
+      if (raptor) repeat(3, i => twig('crown-' + s + '-' + i, accent,
+        [s * .194, y + .134, .453 - .112 * i], [s * (.384 + i * .107), y + .735 - i * .105, -.185], .114, .01));
+    }
+    if (quill) plume('blade-' + s, [0, 1.071, -.712], [s * .438, .893, -.97], [s * .821, .316, -1.32], .172, body, cream);
+    if (kite) {
+      curve('streamer-' + s, accent, [[s * .19, 1.17, -.334, .062], [s * .729, .768, -.231, .042],
+        [s * 1.02, .421, -.413, .028]], cream);
+      repeat(3, i => plume('bow-' + s + '-' + i, [s * (.431 + .241 * i), 1.026 - i * .248, -.291],
+        [s * (.682 + .227 * i), .958 - i * .24, -.286], [s * (.873 + .245 * i), 1.037 - i * .242, -.36], .079, accent, amber));
+    }
+  }
+  if (kite || long || drill || quill) {
+    for (const s of sides) repeat(3, i => {
+      const x = s * (.713 + .133 * i);
+      const v = 2.019 + .144 * i;
+      if (kite) {
+        ring('wing-' + s + '-spot-' + i, 'accent', [x, v, -.039], .104, [0, 0, 0], .028, amber);
+      } else if (long) {
+        curve('whisker-' + s + '-' + i, body, [[s * .196, y - .097, .581, .032],
+          [s * (.342 + .049 * i), y - .334, .666, .037], [s * (.417 + .089 * i), y - .887 + .151 * i, .731, .012]], accent);
+      } else {
+        plume('ruff-' + s + '-' + i, [s * .052, 2.036, .411], [s * .217, 1.943 - i * .178, .466],
+          [s * (.411 + .044 * i), 1.74 - i * .194, .186], .089, body, accent);
+      }
+    });
+  }
+  if (cape) {
+    ring('torc', 'accent', [0, 2.247, .249], .334, [1.42, .147, 0], .082, amber);
+    for (const s of sides) plume('cape-' + s, [0, 2.25, -.163], [s * .472, 1.271, -.603], [s * .902, .189, -.959], .386, ink, accent);
+  } else if (!raptor) {
+    curve('crest', body, [[0, y + .109, .555, .119, .147], [0, y + .393, .218, .093, .249],
+      [0, y + (kite ? .876 : long ? .576 : .732), long ? -.829 : -.293, .021]], accent);
+  }
+  if (drill) repeat(3, i => ring('gust-' + i, 'glow', [0, y - .644, 1.163 - i * .232], .245 + .112 * i, [-.234, .057, 0], .018, aqua));
+}
+
+// A low platform keeps the rider's legs outside the flanks. The lake
+// tour seats a second, smaller passenger behind the canopy.
+function cavalry(p) {
+  const { anatomy, body, accent, bead, curve, eyes, oval, plume, ring, sculpt, twig, box } = p;
+  const lake = anatomy === 'reef9-lake-ferry', steelSaddle = anatomy === 'reef9-steel-saddle';
+  const y = lake ? 1.229 : 1.543;
+  sculpt('mount', [[-1.101, .888, -.833, .031], [-.463, .774, -1.051, .121],
+    [0, .884, -.639, .388, .358], [0, .998, -.054, .619, .488],
+    [0, 1.073, .444, .429], [0, y, .821, .337]], body, { steps: 19, radial: 14, tip: accent,
+    ventral: cream, ventralAxis: [0, -.82, .461] });
+  oval('head', body, [0, y, .862], [lake ? .541 : .431, .372, .426], 2);
+  oval('muzzle', body, [0, y - .077, 1.148], [.347, .19, .247]);
+  eyes(lake ? .299 : .231, y + .086, 1.193, .104, amber);
+  if (lake) p.grin(.242, y - .113, 1.346);
+  else mouth(p, y - .14, 1.354, .271, .122, 5);
+  for (const s of sides) {
+    bead('nose-' + s, ink, [s * .113, y + .021, 1.342], .035, 'dark');
+    for (const d of sides) {
+      const name = 'mount-' + s + '-' + d;
+      const x = s * .624, z = d * .531;
+      if (lake) {
+        plume(name, [s * .276, .93, z * .656], [s * .82, .626, z * .797], [s * 1.256, .353, z], .249, body, accent);
+      } else {
+        const toe = z + s * .115;
+        curve(name, body, [[s * .308, 1.086, z, .201], [x, .664, z + .18, .172],
+          [x * 1.046, .354, z - .064, .138], [x, .187, toe, .12]], accent);
+        oval(name + '-sole', body, [x, .161, toe + .109], [.187, .139, .237]);
+        repeat(3, i => twig(name + '-claw-' + i, cream,
+          [x + (i - 1) * .071, .146, toe + .18], [x + (i - 1) * .144, .053, toe + .376], .068, .006));
+      }
+    }
+    if (!lake) {
+      curve('rein-' + s, ink, [[s * .358, y - .094, 1.035, .036], [s * .63, 1.644, .689, .028],
+        [s * .493, 1.928, .454, .028]], amber);
+      repeat(3, i => plume('mane-' + s + '-' + i, [s * .203, y + .087, .733],
+        [s * .426, y + .275 - i * .112, .654], [s * .748, y + .481 - i * .18, .359], .107, body, accent));
+    }
+  }
+  const z = -.182;
+  if (lake) {
+    box('gondola', 'accent', [0, 1.422, z], [1.41, .176, 1.043], [0, 0, 0], amber);
+    for (const s of sides) {
+      twig('post-' + s, steel, [s * .664, 1.492, -.652], [s * .664, 2.783, -.652], .043);
+      const x = s * .337;
+      oval('guest-' + s, s < 0 ? ruby : '#3a57ac', [x, 1.838, z], [.241, .364, .197]);
+      bead('guest-head-' + s, cream, [x, 2.264, z], .258, 'body');
+      oval('cap-' + s, s < 0 ? amber : body, [x, 2.427, z], [.281, .167, .262]);
+      for (const d of sides) bead('guest-eye-' + s + '-' + d, ink, [x + .089 * d, 2.252, .064], .037, 'dark');
+      twig('rail-' + s, steel, [s * .624, 1.442, .223], [s * .624, 1.902, .223], .039);
+      ring('belt-' + s, 'accent', [s * .699, 1.54, z], .228, [0, 1.51, 0], .073, ruby);
+    }
+    twig('rail', steel, [-.624, 1.902, .223], [.624, 1.902, .223], .046);
+    repeat(7, i => oval('awning-' + i, i % 2 ? ice : accent, [(i - 3) * .248, 2.758, -.211], [.154, .143, .744], 0));
+    breakers(p, .856, 1.403);
+    return;
+  }
+  for (const s of sides) {
+    oval('ear-' + s, accent, [s * .411, y + .123, .843], [.091, .163, .132], 0);
+    ring('bridle-' + s, 'accent', [s * .401, y - .056, 1.083], .078, [0, 0, 0], .019, amber);
+  }
+  const coat = steelSaddle ? ink : '#37328a';
+  oval('saddle', '#763b31', [0, 1.372, z], [.664, .221, .413]);
+  curve('rider', coat, [[0, 1.498, z, .296], [0, 1.803, z, .217], [0, 2.256, z, .391, .264],
+    [0, 2.354, z, .198]], accent);
+  oval('hood', coat, [0, 2.623, z], [.327, .388, .331]);
+  oval('faceplate', ink, [0, 2.643, .072], [.29, .139, .14], 0);
+  for (const s of sides) {
+    bead('rider-eye-' + s, accent, [s * .111, 2.657, .197], .048, 'eye');
+    curve('rider-leg-' + s, coat, [[s * .144, 1.606, z, .144], [s * .535, 1.464, .043, .139],
+      [s * .731, 1.094, -.172, .106]], ink);
+    oval('boot-' + s, ink, [s * .725, 1.005, -.063], [.156, .134, .212], 0);
+    const k = 'pincer-rider-' + s;
+    const hand = s < 0 ? [-.494, 1.918, .429] : [.894, 2.195, .26];
+    curve(k, coat, [[s * .238, 2.213, z, .136], [s * .506, 2.031, -.077, .113], [...hand, .091]], accent);
+    bead(k + '-palm', steel, hand, .105);
+    if (steelSaddle) {
+      repeat(3, i => box(k + '-plate-' + i, 'accent', [s * (.379 + .043 * i), 2.29 - .107 * i, -.103],
+        [.221, .112, .42], [0, 0, .29 * s], i % 2 ? accent : steel));
+      curve('antler-' + s, amber, [[s * .075, 2.792, .177, .087], [s * .311, 2.924, .194, .067],
+        [s * .579, 3.218, .027, .009]], cream);
+    } else {
+      plume('cape-' + s, [s * .133, 2.278, -.308], [s * .699, 1.793, -.731],
+        [s * 1.334, .949, -1.083], .319, coat, accent);
+    }
+  }
+  if (steelSaddle) {
+    oval('kabuto', steel, [0, 2.844, z], [.429, .262, .426], 1, 'accent');
+    curve('pincer-rider-1-banner', accent, [[.894, 2.195, .26, .07], [1.073, 2.899, .229, .051],
+      [1.123, 3.544, .077, .014]], cream);
+    plume('pincer-rider-1-silk', [1.112, 3.469, .12], [.828, 3.306, .034], [.453, 3.484, -.078], .177, accent, cream);
+  } else {
+    curve('hood-tip', coat, [[0, 2.798, z, .353], [-.213, 3.123, z, .204],
+      [-.651, 3.249, -.368, .017]], accent);
+    ring('pincer-rider-1-orb', 'accent', [.947, 2.433, .261], .237, [0, 0, 0], .041, amber);
+    bead('pincer-rider-1-light', aqua, [.947, 2.433, .261], .145, 'eye');
+    repeat(5, i => bead('meteor-' + i, accent, [1.091 + i * .083, 2.621 + i * .145, .056 - i * .228], .072 - i * .011, 'glow'));
+  }
+}
+
+// One forefoot leads the other. Hind feet move in the opposite phase.
+function paddedFeet({ body, accent, curve, oval, twig }, hip, span, long, toes) {
+  for (const s of sides) for (const d of sides) {
+    const id = 'foot-' + s + '-' + d;
+    const z = d * .517, x = s * span, stride = d * s * .137;
+    curve(id, body, [[x * .71, hip, z, .217], [x, hip * .68, z + .133, .201],
+      [x * 1.051, .432, z - (long ? .124 : .014), .166], [x, .184, z + stride, .168]], accent);
+    oval(id + '-pad', body, [x, .157, z + stride], [.223, .143, .25], 0);
+    repeat(toes, i => {
+      const dx = .106 * (i - .5 * (toes - 1));
+      twig(id + '-toe-' + i, cream, [x + dx, .159, z + stride + .118],
+        [x + dx * 1.228, .076, z + stride + (long ? .437 : .298)], .071, long ? .009 : .044);
+    });
+  }
+}
+
+function mammoth(p) {
+  const { body, accent, curve, eyes, oval, plume, twig, bead } = p;
+  paddedFeet(p, 1.342, .574, false, 3);
+  oval('back', body, [0, 1.573, -.241], [.828, .924, .936], 2);
+  oval('forehead', body, [0, 2.167, .373], [.726, .766, .577], 2);
+  eyes(.379, 2.196, .879, .134, amber);
+  curve('trunk', body, [[0, 2.284, .832, .224], [0, 1.793, .957, .207],
+    [-.043, 1.283, 1.115, .156], [.177, .96, 1.295, .113], [.419, 1.101, 1.362, .104]], '#bd856b');
+  bead('nostril', ink, [.446, 1.153, 1.387], .064, 'dark');
+  for (const s of sides) {
+    oval('ear-' + s, body, [s * .794, 2.184, .161], [.413, .512, .155]);
+    oval('concha-' + s, '#ab7363', [s * .848, 2.177, .241], [.304, .428, .098]);
+    curve('tusk-' + s, cream, [[s * .291, 1.987, .642, .157], [s * .648, 1.413, .946, .119],
+      [s * 1.09, 1.552, 1.173, .083], [s * 1.131, 2.079, 1.302, .043],
+      [s * .911, 2.246, 1.464, .009]], ice);
+    repeat(5, i => {
+      const x = s * (.284 + .102 * i);
+      plume('fur-' + s + '-' + i, [x * .872, 1.891, .456 - .183 * i], [x, 1.214, .479 - .157 * i],
+        [x * 1.26, .793 + .083 * (i % 2), .393 - .181 * i], .139, body, '#593a35');
+    });
+    repeat(3, i => twig('rib-' + s + '-' + i, accent, [s * .168, 2.223, -.223 - .216 * i],
+      [s * .775, 1.907, -.159 - .216 * i], .094, .057));
+  }
+  repeat(7, i => plume('mane-' + i, [(i - 3) * .113, 2.579, .214],
+    [(i - 3) * .164, 2.912, .323], [(i - 3) * .204, 3.126 - .074 * Math.abs(i - 3), .189], .126, body, '#b98651'));
+}
+
+function sauropod(p) {
+  const { anatomy, body, accent, curve, eyes, sculpt, oval, bead, plume, ring } = p;
+  const clone = anatomy === 'reef9-twin-helix', lava = anatomy === 'reef9-lava-strata';
+  const stego = anatomy === 'reef9-steel-stego';
+  const y = clone ? 3.053 : lava ? 2.433 : stego ? 1.83 : 2.687;
+  const z = stego ? .834 : .579;
+  const h = stego ? 1.271 : 1.116;
+  paddedFeet(p, h, stego || lava ? .695 : .561, !clone, stego ? 3 : 2);
+  sculpt('back', [[1.189, 1.414, -1.02, .038], [.843, .939, -.918, .142], [.099, .883, -.746, .389],
+    [0, h, -.143, .691, .604], [-.131, h + .173, .347, .514],
+    [-.216, h + (y - h) * .586, .382, .289], [0, y, z, .239]], body,
+  { radial: 14, steps: 24, ventral: cream, ventralAxis: [0, -.521, .691], tip: accent });
+  oval('cranium', body, [0, y, z], [.472, .371, .449], 2);
+  oval('muzzle', accent, [0, y - .126, z + .341], [.363, .201, .238]);
+  eyes(.249, y + .059, z + .362, .116, lava ? ruby : amber);
+  p.grin(.214, y - .158, z + .528);
+  for (const s of sides) {
+    bead('nostril-' + s, ink, [s * .126, y - .05, z + .541], .031, 'dark');
+    if (clone) {
+      const strand = Array.from({ length: 15 }, (_, i) => {
+        const a = i * .43;
+        return [s * (.902 + .219 * sin(a)), 1.292 + .132 * i, -.223 + .298 * cos(a), .047];
+      });
+      curve('strand-' + s, body, strand, aqua, [1, 0, 0], 6, 'accent');
+      curve('strand-b-' + s, accent, strand.map(([x, v, d, r]) => [1.804 * s - x, v, -.446 - d, r]), ice, [1, 0, 0], 6, 'accent');
+      repeat(7, i => p.twig('bond-' + s + '-' + i, i % 2 ? steel : ice,
+        strand[i * 2].slice(0, 3), [1.804 * s - strand[i * 2][0], strand[i * 2][1], -.446 - strand[i * 2][2]], .026));
+    } else if (lava) {
+      repeat(5, i => {
+        oval('shelf-' + s + '-' + i, i % 2 ? body : '#4e414d', [s * .58, 1.246 + .164 * i, -.317],
+          [.562 - i * .065, .139, .597 - i * .077], 0);
+        bead('magma-' + s + '-' + i, amber, [s * (.98 - .063 * i), 1.344 + .169 * i, -.136], .062, 'eye');
+      });
+      repeat(4, i => plume('flare-' + s + '-' + i, [s * .564, 1.89, -.287],
+        [s * (.749 + i * .117), 2.35, -.37], [s * (.51 + .262 * i), 3.217 - .149 * i, -.533], .174,
+        '#ff5c26', amber, i % 2 ? 'eye' : 'glow'));
+    } else if (stego) {
+      repeat(6, i => {
+        const x = .943 + .309 * sin(i * .61);
+        const v = 2.789 - i * .251;
+        plume('panel-' + s + '-' + i, [s * .212, h + .227, .309 - .141 * i],
+          [s * .792, v - .379, .034 - .192 * i], [s * x, v, -.199 - .172 * i], .197, body, accent, 'accent');
+        bead('diode-' + s + '-' + i, accent, [s * x, v, -.199 - .172 * i], .059, 'eye');
+      });
+      for (const d of sides) p.twig('club-' + s + '-' + d, accent, [1.026, 1.229, -1.016],
+        [1.026 + .327 * s, 1.229 + .431 * d, -.741], .101, .01, 'accent');
+    } else {
+      repeat(3, i => {
+        const pos = [s * (.608 + .127 * i), 1.676 + i * .479, -.428];
+        ring('relay-' + s + '-' + i, 'accent', pos, .223, [0, 0, 0], .049, steel);
+        bead('relay-core-' + s + '-' + i, accent, pos, .152, 'glow');
+      });
+      curve('antenna-' + s, steel, [[s * .224, y + .165, z, .086], [s * .497, y + .398, z - .152, .056],
+        [s * .639, y + .823, z - .376, .015]], accent);
+    }
+  }
+  if (stego || lava) {
+    for (const s of sides) {
+      curve('brow-' + s, body, [[s * .103, y + .167, z + .402, .044],
+        [s * .285, y + .237, z + .331, .078], [s * .579, y + .317, z + .161, .015]], accent);
+      if (stego) {
+        curve('visor-' + s, steel, [[s * .116, y + .134, z + .401, .039],
+          [s * .415, y + .151, z + .323, .089], [s * .594, y - .269, z + .124, .039]], accent);
+        oval('earpiece-' + s, ink, [s * .438, y - .006, z + .012], [.154, .223, .173], 0);
+        bead('led-' + s, accent, [s * .469, y + .012, z + .153], .073, 'eye');
+      }
+    }
+  }
+  if (stego) repeat(5, i => plume('plate-' + i, [0, h + .318, .368 - .178 * i],
+    [0, 2.221 - i * .072, .271 - .206 * i], [.15, 3.091 - .17 * i, .11 - .235 * i], .231, body, accent));
+  if (clone) ring('torc', 'accent', [-.16, y - .501, .486], .268, [1.383, .122, 0], .059, amber);
+}
+
+function fossil(p) {
+  const { anatomy, body, accent, bead, curve, eyes, oval, plume, ring, sculpt, twig, box } = p;
+  if (anatomy === 'reef9-sentinel-mammoth') return mammoth(p);
+  if (['reef9-lava-strata', 'reef9-twin-helix', 'reef9-ultraviolet', 'reef9-steel-stego'].includes(anatomy)) return sauropod(p);
+  const king = anatomy === 'reef9-earth-tyrant', dark = anatomy === 'reef9-obsidian-maw';
+  const acrobat = anatomy === 'reef9-vaulting-claw', sun = anatomy === 'reef9-ninth-sun';
+  const gilt = anatomy === 'reef9-gilt-shadow', titan = anatomy === 'reef9-arena-titan';
+  const arena = anatomy === 'reef9-arena-tyrant' || titan;
+  const y = acrobat ? 2.194 : king ? 2.739 : sun ? 2.364 : 2.567;
+  const rib = king || titan ? .663 : gilt || acrobat ? .374 : .549;
+  const w = dark ? .766 : sun ? .648 : rib + .031;
+  const torso = y - .804;
+  sculpt('pelvis', [[-1.291, .886, -.576, .034], [-.827, .611, -.902, .152],
+    [-.101, 1.039, -.647, .322], [0, 1.246, -.154, rib * .926, rib * .826],
+    [0, torso, .048, rib, rib * .893], [0, y - .214, .163, w * .614], [0, y, .381, w * .487]], body,
+  { steps: 22, radial: 16, ventral: cream, ventralAxis: [0, -.274, 1] });
+  oval('skull', body, [0, y, .478], [w, dark ? .591 : .476, .511], 2);
+  oval('snout', body, [0, y - .103, .891], [w * .782, .256, .378], 1);
+  eyes(w * .551, y + .089, .921, .146, dark ? ruby : amber);
+  mouth(p, y - .222, 1.217, .684 * w, dark ? .25 : .178, dark ? 11 : acrobat ? 5 : 7);
+  oval('chin', cream, [0, y - (dark ? .431 : .343), .878], [w * .529, .131, .394]);
+  for (const s of sides) {
+    bead('nostril-' + s, ink, [s * .11, y + .009, 1.195], .038, 'dark');
+    curve('ridge-' + s, body, [[s * w * .216, y + .168, .967, .056],
+      [s * w * .637, y + .256, .866, .102], [s * (w + .143), y + .371, .383, .024]], accent);
+    const key = 'pincer-fore-' + s;
+    const x = s * (rib + .053), step = .138 * s;
+    const kick = acrobat && s === 1;
+    const foot = kick ? [1.221, 1.57, .49] : [x, .164, .191 + step];
+    curve('leg-' + s, body, [[s * rib * .612, 1.23, -.144, .248],
+      [kick ? .881 : x, kick ? 1.248 : .804, .214 + step, .216],
+      [kick ? 1.03 : x * 1.123, kick ? 1.324 : .428, step - .141, .142], [...foot, .136]], accent);
+    oval('pad-' + s, body, foot, [.225, .132, .327]);
+    repeat(3, i => {
+      const a = (i - 1) * .132;
+      twig('toe-' + s + '-' + i, cream, [foot[0] + a, foot[1], foot[2] + .182],
+        [foot[0] + a * 1.44, foot[1] - .081, foot[2] + (kick ? .727 : .476)], .089, .008);
+    });
+    const raised = acrobat && s < 0 || gilt && s > 0;
+    const hand = [s * (raised ? 1.18 : .831), torso + (raised ? .419 : -.329), .627 - .136 * s];
+    curve(key, body, [[s * rib * .767, torso, .137, .196], [s * .789, torso - .061, .112, .137], [...hand, .133]], accent);
+    bead(key + '-hand', accent, hand, .182);
+    repeat(3, i => {
+      const [x, v, z] = hand;
+      const dx = .102 * (i - 1);
+      curve(key + '-finger-' + i, cream, [[x + dx, v, z + .119, .062],
+        [x + dx * 1.19, v + .05, z + .307, .053], [x + dx * 1.301, v - .174, z + .419, .01]], ice);
+    });
+    if (king || dark) {
+      repeat(4, i => {
+        const base = [s * (rib - .259), torso + .192 - .157 * i, -.13 * i];
+        const point = [s * (1.214 - .065 * i), torso + .783 - i * .283, -.482 - .169 * i];
+        if (king) plume('plate-' + s + '-' + i, base, [s * .846, torso + .427 - .27 * i, -.083 * i], point, .231, body, accent);
+        else twig('shard-' + s + '-' + i, '#281d36', base, point, .171, .013, 'accent');
+      });
+      if (dark) curve('fang-' + s, ice, [[s * .317, y - .082, 1.243, .094],
+        [s * .382, y - .421, 1.358, .064], [s * .368, y - .743, 1.216, .007]], cream);
+    }
+    if (arena || acrobat) {
+      oval(key + '-guard', steel, [s * rib, torso + .048, .169], [.276, .319, .306], 1, 'accent');
+      bead(key + '-stud', accent, [s * rib, torso + .068, .45], .129);
+      if (titan) repeat(3, i => twig(key + '-thorn-' + i, ice, [s * rib, torso + .079, .128],
+        [s * (1.29 + .042 * i), torso + .594 - i * .233, -.259 - i * .133], .151, .009));
+      if (acrobat) {
+        ring('knee-' + s, 'accent', [kick ? .881 : x, kick ? 1.248 : .804, .214 + step], .207, [1.146, .133, .052], .041, amber);
+        plume('ribbon-' + s, [0, 1.429, .021], [s * .881, 1.187, -.523], [s * 1.431, .645, -.913], .128, ruby, accent);
+      }
+    }
+    if (gilt) {
+      plume('wing-' + s + '-scarf', [0, y - .425, .069], [s * .786, y - .149, -.239],
+        [s * 1.441, y + .226, -.864], .188, ink, accent);
+      repeat(3, i => box('plate-' + s + '-' + i, 'accent', [s * (.482 + .061 * i), torso + .145 - i * .108, .074],
+        [.246, .166, .406], [0, 0, s * .294], i % 2 ? amber : ink));
+    }
+  }
+  if (gilt || dark || titan) {
+    repeat(3, i => {
+      const v = torso - .013 - .139 * i;
+      const z = rib * .851 + .061 - .009 * i;
+      const x = rib * .657;
+      curve('pectoral-' + i, i % 2 ? accent : ink, [[-x, v, z - .118, .061],
+        [0, v - .104, z, .073], [x, v, z - .118, .061]], accent, [0, 1, 0], 6, 'accent');
+    });
+  }
+  if (king) diadem(p, y + .329, .329, .429);
+  if (arena) {
+    oval('galea', steel, [0, y + .339, .381], [w + .074, .336, .553], 1, 'accent');
+    repeat(titan ? 7 : 4, i => plume('plume-' + i, [0, y + .534, .657 - .13 * i],
+      [0, y + .924, .543 - .151 * i], [.151, y + 1.137 - .043 * i, .224 - .168 * i], .132, ruby, accent));
+    ring('belt', 'accent', [0, 1.327, -.061], rib * .947, [1.433, 0, 0], .067, amber);
+  }
+  if (gilt) {
+    ring('cowl', 'body', [0, y - .382, .149], .376, [1.424, .077, 0], .117, ink);
+    twig('crest', amber, [0, y + .297, .621], [.094, y + .962, -.477], .143, .008);
+  }
+  if (sun) {
+    repeat(9, (i, a) => {
+      const u = a + 2 * PI / 9;
+      const pos = [1.232 * sin(a), 2.316 + 1.232 * cos(a), -.347];
+      const next = [1.232 * sin(u), 2.316 + 1.232 * cos(u), -.347];
+      twig('side-' + i, accent, pos, next, .051, .051, 'accent');
+      bead('corner-' + i, amber, pos, .132, 'eye');
+      bead('flare-' + i, ruby, pos, .211, 'glow');
+    });
+  }
+}
+
 export const reefBuilders = {
+  'reef9-sirens': siren,
+  'reef9-sentries': sentry,
+  'reef9-depths': abyssal,
+  'reef9-wings': pterosaur,
+  'reef9-riders': cavalry,
+  'reef9-fossils': fossil,
   'reef8-swimmer': swimmer,
   'reef8-serpent': serpent,
   'reef8-pelagic': serpent,

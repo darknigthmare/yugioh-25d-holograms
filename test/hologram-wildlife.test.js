@@ -10,7 +10,7 @@ import {
   resolveHologramMonsterProfile, resolveCombatVisualProfile, SUPPORTED_HOLOGRAM_MODEL_IDS
 } from '../src/ui/CombatVisualProfiles.js';
 import { getSealedCard, SEALED_CARD_IDS } from '../src/sealed/Products.js';
-import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
+import { createNativeCardTemplate, createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 
 const entries = Object.entries(WILDLIFE_PROFILES);
@@ -27,19 +27,38 @@ function fingerprint(model) {
   return hash.digest('hex');
 }
 
-test('only canonical TCG monster passcodes have wildlife profiles', async () => {
+test('wildlife uses canonical monsters and keeps native-only cards out of TCG', async () => {
   const { resources } = await loadNativeAuditInputs();
+  // Native OCG and pre-release rows are visible for inspection. A match
+  // in the strict TCG catalogue would be a legality regression.
+  const nativeOnly = new Set([
+    3841104, 6103114, 11250655, 13193642, 14708569, 17115745, 23659124, 27553701,
+    29402771, 30138615, 32569498, 34314989, 34320307, 34536276, 37092104, 38114652,
+    40387124, 41061625, 41403766, 41570943, 42591472, 43419178, 46826483, 49127943,
+    54112932, 55363218, 60715406, 63481713, 64603351, 65325949, 67841515, 68928540,
+    76512652, 77568553, 78579058, 81179446, 82370493, 82692552, 82742611, 86421986,
+    88643173, 90098000, 92409659, 94412545, 98075147, 100459002, 100459006, 101403010,
+    101403011, 101403024, 101403025, 101403026, 101403027, 101403028, 101403029, 101403034,
+    101403037, 101403038, 101403040, 131313131
+  ].map(String));
   for (const [id, profile] of entries) {
-    const card = createNativeTcgCardTemplate(resources, id);
+    const strict = createNativeTcgCardTemplate(resources, id);
+    const card = nativeOnly.has(id) ? createNativeCardTemplate(resources, id) : strict;
+    if (nativeOnly.delete(id)) {
+      assert.equal(strict, null, id);
+      assert.equal(card.nativeMetadata.legality, 'unrestricted-native-only', id);
+      assert.equal(card.nativeOT, id === '131313131' ? 258 : Number(id) >= 100000000 ? 257 : 1, id);
+    }
     assert.equal(card?.id, id, profile.id);
     assert.equal(card.card_type, 'monster', id);
     assert.ok(!card.isToken && card.nativeDeckEligible !== false, id);
     assert.equal(Boolean(profile.digital), card.extra_type === 'link', id);
   }
+  assert.equal(nativeOnly.size, 0);
 });
 
 test('each new sculpture has its own canonical key, vertex layout and public combat cue', () => {
-  assert.equal(entries.length, 1713);
+  assert.equal(entries.length, 2239);
   assert.equal(new Set(entries.map(([, p]) => p.id)).size, entries.length);
   const seen = new Map();
   let references = 0;

@@ -1,4 +1,5 @@
 """Offline WebGL photos of the game's own individual meshes. Requires Chromium and Playwright."""
+import argparse
 import base64
 import hashlib
 import json
@@ -46,9 +47,28 @@ def serve(route):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--append', action='store_true',
+                        help='Keep existing portraits when only adding new models')
+    args = parser.parse_args()
     cards = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', CARDS], cwd=ROOT))
     DEST.mkdir(exist_ok=True)
     sheets, errors, rendered, seen = [], [], [], set()
+    if args.append:
+        previous = json.loads(INDEX.read_text())
+        sheets = previous['sheets']
+        old = [i for s in sheets for i in s['ids']]
+        retained = set(old)
+        if previous['cols'] != COLS or len(old) != len(retained) or not retained <= {int(c['id']) for c in cards}:
+            raise ValueError('Existing index requires a full render')
+        for sheet in sheets:
+            data = (DEST / sheet['file']).read_bytes()
+            if hashlib.sha256(data).hexdigest()[:16] + '.webp' != sheet['file']:
+                raise ValueError('Invalid portrait sheet ' + sheet['file'])
+        cards = [c for c in cards if int(c['id']) not in retained]
+        if not cards:
+            print('All portraits already indexed')
+            return
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=shutil.which('chromium'), args=[
             '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])

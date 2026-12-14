@@ -1,3 +1,9 @@
+import { mirageGroups } from './HologramWildlifeMirageProfiles.js';
+import { scaleGroups } from './HologramWildlifeScaleProfiles.js';
+import { swarmGroups } from './HologramWildlifeSwarmProfiles.js';
+import { gardenGroups } from './HologramWildlifeGardenProfiles.js';
+import { trenchGroups } from './HologramWildlifeTrenchProfiles.js';
+import { wyrmGroups } from './HologramWildlifeWyrmProfiles.js';
 import { coastGroups } from './HologramWildlifeCoastProfiles.js';
 import { skyGroups } from './HologramWildlifeSkyProfiles.js';
 import { mechaGroups } from './HologramWildlifeMechaProfiles.js';
@@ -15,6 +21,12 @@ const groups = [
   ...skyGroups,
   ...mechaGroups,
   ...groveGroups, ...reefGroups,
+  ...mirageGroups,
+  ...scaleGroups,
+  ...swarmGroups,
+  ...gardenGroups,
+  ...trenchGroups,
+  ...wyrmGroups,
   ['vanguard', 'warrior', 'blade', [
     [64428736, 'gator', '#77ac35', '#e93029'],
     [49791927, 'armored-tiger', '#e68d38', '#506eb5'],
