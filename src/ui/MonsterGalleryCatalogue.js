@@ -12,9 +12,11 @@ export function galleryCatalogue(resources, toolkit) {
     seen.add(native.id);
     const strict = toolkit.createNativeTcgCardTemplate(resources, native);
     const card = strict ?? native;
+    const profile = resolveHologramMonsterProfile(card);
     cards.push({
       card, limit: strict?.tcgCopyLimit ?? null,
-      individual: !resolveHologramMonsterProfile(card).id.startsWith('generic-'),
+      individual: !profile.id.startsWith('generic-'),
+      recent: /^(aerie|circuit|crag|engine|piston|turbine)11-/.test(profile.wildlifeGroup),
       search: fold([card.name, card.name_en, card.type, card.race, card.id.padStart(8, '0')].join(' '))
     });
   }
@@ -26,6 +28,7 @@ export function galleryResults(cards, { query, race, attribute, mode }) {
   const terms = fold(query).split(/\s+/);
   return cards.filter(entry =>
     (mode !== 'individual' || entry.individual) && (mode !== 'shared' || !entry.individual)
+    && (mode !== 'recent' || entry.recent)
     && (mode !== 'tcg' || entry.limit > 0)
     && (mode !== 'reference' || entry.individual && referenceView(entry.card.id))
     && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)

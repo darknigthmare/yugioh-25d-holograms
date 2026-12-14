@@ -1,3 +1,9 @@
+import { turbineGroups } from './HologramWildlifeTurbineProfiles.js';
+import { pistonGroups } from './HologramWildlifePistonProfiles.js';
+import { engineGroups } from './HologramWildlifeEngineProfiles.js';
+import { cragGroups } from './HologramWildlifeCragProfiles.js';
+import { circuitGroups } from './HologramWildlifeCircuitProfiles.js';
+import { aerieGroups } from './HologramWildlifeAerieProfiles.js';
 import { emberGroups } from './HologramWildlifeEmberProfiles.js';
 import { stormGroups } from './HologramWildlifeStormProfiles.js';
 import { lagoonGroups } from './HologramWildlifeLagoonProfiles.js';
@@ -25,6 +31,12 @@ const groups = [
   ...skyGroups,
   ...mechaGroups,
   ...groveGroups, ...reefGroups,
+  ...turbineGroups,
+  ...pistonGroups,
+  ...engineGroups,
+  ...cragGroups,
+  ...circuitGroups,
+  ...aerieGroups,
   ...emberGroups,
   ...stormGroups,
   ...lagoonGroups,

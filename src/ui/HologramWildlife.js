@@ -1,3 +1,9 @@
+import { turbineBuilders } from './HologramWildlifeTurbine.js';
+import { pistonBuilders } from './HologramWildlifePiston.js';
+import { engineBuilders } from './HologramWildlifeEngine.js';
+import { cragBuilders } from './HologramWildlifeCrag.js';
+import { circuitBuilders } from './HologramWildlifeCircuit.js';
+import { aerieBuilders } from './HologramWildlifeAerie.js';
 import { emberBuilders } from './HologramWildlifeEmber.js';
 import { stormBuilders } from './HologramWildlifeStorm.js';
 import { lagoonBuilders } from './HologramWildlifeLagoon.js';
@@ -1769,6 +1775,12 @@ const builders = {
   ...skyBuilders,
   ...mechaBuilders,
   ...groveBuilders, ...reefBuilders,
+  ...turbineBuilders,
+  ...pistonBuilders,
+  ...engineBuilders,
+  ...cragBuilders,
+  ...circuitBuilders,
+  ...aerieBuilders,
   ...emberBuilders,
   ...stormBuilders,
   ...lagoonBuilders,

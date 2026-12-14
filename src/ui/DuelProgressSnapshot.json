@@ -95,19 +95,19 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      2908,
+      4409,
       9375
     ],
     [
       "tcgIndividual",
       "Monstres jouables en TCG avec un modèle individuel",
-      2778,
+      4204,
       8894
     ],
     [
       "completeTypes",
       "Types où chaque monstre possède un modèle individuel",
-      14,
+      18,
       26
     ],
     [
@@ -133,6 +133,30 @@
       "Pyros avec un modèle individuel",
       162,
       162
+    ],
+    [
+      "machine",
+      "Machines avec un modèle individuel",
+      1060,
+      1060
+    ],
+    [
+      "cyberse",
+      "Cyberse avec un modèle individuel",
+      297,
+      297
+    ],
+    [
+      "rock",
+      "Rochers avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "wingedBeast",
+      "Bêtes Ailées avec un modèle individuel",
+      338,
+      338
     ],
     [
       "fish",
@@ -195,6 +219,12 @@
       1
     ],
     [
+      "attackSounds",
+      "Effets d’attaque avec un son associé",
+      31,
+      31
+    ],
+    [
       "tokens",
       "Jetons du catalogue avec une géométrie 3D",
       240,
@@ -227,13 +257,13 @@
     [
       "portraits",
       "Modèles individuels sans image de carte avec portrait 3D",
-      2857,
-      2857
+      4358,
+      4358
     ],
     [
       "illustrated",
       "Cartes avec image locale ou portrait 3D",
-      3263,
+      4764,
       14356
     ],
     [

@@ -17,7 +17,23 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     // have the long legs, upright head or pointed horns of a generic goat.
     const shadow = ['67284108', '67284109', '67284110', '67284111'].includes(code) || variant === 'black-sheep';
     const lamb = anatomy === 'lamb';
-    sphere('token-sheep-round-fleece', 'body', [0, 1.35, 0], [.87, .88, .78], 2, shadow ? '#4b1927' : body);
+    if (shadow) {
+      // The four printed copies share the same red fleece lit from above.
+      const fleece = new THREE.SphereGeometry(1, 24, 16);
+      const colors = [];
+      for (let i=0; i<fleece.attributes.position.count; i++) {
+        const height = fleece.attributes.position.getY(i);
+        const c = new THREE.Color('#1f0f1b').lerp(new THREE.Color('#bd493b'), ((height+1)/2)**2);
+        colors.push(c.r,c.g,c.b);
+      }
+      fleece.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+      part('token-sheep-round-fleece',fleece,'body',[0,1.35,0],[.87,.88,.78]);
+      for (const side of sides) {
+        taperedCurve('token-shadow-split-tuft-'+side, 'body',
+          [[-.08,2.14,.24],[-.13+side*.075,2.33,.18],[-.234+side*.16,2.5+side*.104,.167]],
+          .138,.005,'#ae4531',11,7);
+      }
+    } else sphere('token-sheep-round-fleece', 'body', [0, 1.35, 0], [.87, .88, .78], 2, shadow ? '#4b1927' : body);
     for (let index = 0; index < 26; index += 1) {
       const angle = index * 2.399963;
       const y = 1 - 2 * (index + .5) / 26;
@@ -40,13 +56,19 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
           curve(`token-lamb-crescent-horn-groove-${side}-${groove}`, 'accent', [[point.x - .055, point.y + .035, point.z + .085], [point.x, point.y, point.z + .11], [point.x + .055, point.y - .035, point.z + .085]], .008, '#aa9870', 6);
         } else sphere(`token-sheep-horn-ridge-${side}-${groove}`, 'accent', [side * (.72 + groove * .075), 1.59 - groove * .034, .47], [.025, .17, .04], 0, '#c6b483');
       }
-      if (shadow) sphere(`token-sheep-shadow-eye-${side}`, 'eye', [side * .27, 1.51, .733], [.115, .11, .037], 1, '#a6e5f1');
+      if (shadow) {
+        part('token-shadow-orbit-'+side, new THREE.TorusGeometry(.129,.017,5,20),
+          'dark',[side*.258,1.534,.747],undefined,undefined,'#291c24');
+        sphere(`token-sheep-shadow-eye-${side}`, 'eye',[side*.258,1.534,.756],[.115,.11,.037],1,'#a6e5f1');
+        sphere('token-shadow-reflection-'+side,'eye',[side*.258-.033,1.581,.787],[.041,.033,.011],0,'#e2ffff');
+      }
       else curve(`token-sheep-closed-eye-${side}`, 'dark', [[side * .39, 1.44, .716], [side * .29, 1.41, .767], [side * .17, 1.45, .78]], .013, '#65574e', 7);
       cone(`token-sheep-tiny-hoof-${side}`, 'accent', [side * .41, .55, .12], [.13, .16, .15], [Math.PI, 0, 0], cream);
       if (lamb) cone(`token-lamb-rear-hoof-${side}`, 'accent', [side * .24, .57, -.29], [.1, .14, .13], [Math.PI, 0, 0], cream);
     }
     taperedCurve('token-sheep-crown-tuft', 'body', [[-.025, 2.13, -.03], [.03, 2.32, -.035], [.13, 2.4, -.04]], .12, .004, shadow ? '#4b1927' : body, 12, 8, .52);
-    curve('token-sheep-sleeping-mouth', 'dark', [[-.09, 1.15, .775], [0, 1.12, .79], [.09, 1.16, .775]], .012, '#7a5e57', 6);
+    if (shadow) sphere('token-shadow-muzzle','dark',[0,1.396,.786],[.042,.024,.021],0,'#240914');
+    else curve('token-sheep-sleeping-mouth', 'dark', [[-.09, 1.15, .775], [0, 1.12, .79], [.09, 1.16, .775]], .012, '#7a5e57', 6);
     return true;
   }
 
@@ -75,15 +97,15 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
 
   if (anatomy === 'hippo') {
     const dancer = ['orange-dancer', 'yellow-dancer', 'blue-dancer'].includes(variant) || ['11050417', '11050418', '11050419'].includes(code);
-    sphere('token-hippo-round-body', 'body', [0, 1.2, 0], [.64, .87, .42], 2, body);
+    sphere('token-hippo-round-body','body',[0,1.2,0],[.64,.87,.42],2,dancer ? body : '#8d2f65');
     sphere('token-hippo-wide-head', 'body', [0, 2.37, .03], [.64, .54, .45], 2, body);
     sphere('token-hippo-wide-muzzle', 'body', [0, 2.15, .41], [.61, .31, .31], 2, body);
     eyes('token-hippo', { y: 2.55, z: .407, spread: .29, size: .095, white: true, tint: profile.eye });
     for (const side of sides) {
       sphere(`token-hippo-round-ear-${side}`, 'body', [side * .56, 2.8, -.04], [.16, .19, .13], 1, body);
       sphere(`token-hippo-nostril-${side}`, 'dark', [side * .25, 2.29, .7], [.063, .073, .024], 0, '#602a49');
-      rod(`token-hippo-arm-${side}`, 'body', [side * .54, 1.77, 0], [side * .98, dancer ? 2.15 : 1.77, .13], .2, .17, body);
-      sphere(`token-hippo-hand-${side}`, 'body', [side * 1.01, dancer ? 2.18 : 1.79, .14], [.21, .2, .17], 1, body);
+      rod(`token-hippo-arm-${side}`, 'body', [side * .54, 1.77, 0], [side * .98, dancer ? 2.15 : 2.091, .13], .2, .17, body);
+      sphere(`token-hippo-hand-${side}`, 'body', [side * 1.01, dancer ? 2.18 : 2.114, .14], [.21, .2, .17], 1, body);
       rod(`token-hippo-leg-${side}`, 'body', [side * .29, .65, .01], [side * .39, .25, .13], .18, .16, body);
       sphere(`token-hippo-foot-${side}`, 'body', [side * .39, .22, .25], [.26, .16, .34], 1, body);
     }
@@ -92,8 +114,29 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     if (!dancer) {
       box('token-hippo-bowtie-knot', 'accent', [0, 1.77, .43], [.13, .14, .1], undefined, '#ffcc72');
       for (const side of sides) cone(`token-hippo-bowtie-${side}`, 'accent', [side * .17, 1.77, .43], [.13, .29, .1], [0, 0, side * Math.PI / 2], '#ffdc81');
-      cone('token-hippo-party-hat', 'accent', [0, 3.14, -.07], [.33, .76, .3], [0, 0, -.12], '#8934a3');
-      sphere('token-hippo-hat-pom', 'accent', [-.06, 3.55, -.07], [.1, .1, .1], 1, '#f8d447');
+      // Spread the balloons behind the muzzle. Each bunch is anchored at the hand.
+      part('token-hippo-hat-brim',new THREE.CylinderGeometry(.326,.323,.063,16),
+        'dark',[0,2.928,0],undefined,[0,0,-.08],'#231634');
+      part('token-hippo-party-hat',new THREE.CylinderGeometry(.225,.179,.256,16),
+        'dark',[.012,3.072,0],undefined,[0,0,-.08],'#271534');
+      part('token-hippo-hat-ribbon',new THREE.CylinderGeometry(.212,.194,.062,16),
+        'accent',[.007,2.993,0],undefined,[0,0,-.08],'#ff4875');
+      for (const side of sides) {
+        const colors = side < 0 ? ['#22cc85','#54df95','#ff9e38'] : ['#257aca','#448bfc','#1cce83'];
+        const offsets = [[.57,2.76,-.28],[.98,3.089,-.36],[1.359,2.76,-.232],[.785,3.369,-.63],
+          [1.209,3.355,-.734],[1.543,2.415,-.33],[1.024,2.602,-.556],[.49,3.167,-.505]];
+        offsets.forEach(([x,y,z],i) => {
+          const key='token-hippo-balloon-'+side+'-'+i;
+          part(key,new THREE.SphereGeometry(1,10,7),'body',[x*side,y,z],[.284,.319,.247],
+            [0,0,side*(1-x)*.65],colors[i===5?2:i%2]);
+          part(key+'-glint',new THREE.OctahedronGeometry(1),'eye',[x*side-.096,y+.137,z+.195],
+            [.043,.069,.021],[0,0,-.47],'#dbffff');
+          if (i<3) rod(key+'-string','accent',[side*1.011,2.121,.08],[x*side,y-.281,z],.009,.008,'#fff2a1');
+        });
+        solid('token-hippo-brow-'+side,'dark',[[0,0],[side*.247,.1],[side*.225,.027],[0,-.057]],
+          .038,[side*.154,2.673,.429],undefined,'#702247');
+        sphere('token-hippo-sleeve-'+side,'accent',[side*.592,1.826,.012],[.253,.254,.258],0,'#983467');
+      }
     } else {
       ring('token-hippo-waist-trim', 'accent', [0, .83, 0], .54, undefined, .07, accent);
       for (let bead = 0; bead < 9; bead += 1) sphere(`token-hippo-pearl-${bead}`, 'accent', [(bead - 4) * .1, 1.74 - Math.sin(bead / 8 * Math.PI) * .16, .43], [.064, .064, .04], 1, white);
@@ -319,10 +362,16 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       }
       sphere(`token-shinobird-plume-pearl-${feather}`,'eye',[x,y,.084],[.078,.091,.038],1,shimmer);
       const axis=t=>[x*(1-(1-t)**2),.475+(y-.723)*t,.048+.026*t];
+      for (let barb=-2;barb<=2;barb++) {
+        const t=Math.abs(barb);
+        taperedCurve(`token-shinobird-crown-${feather}-${barb}`,'accent',
+          [[x+barb*.063,y+.225-t*.025,.077],[x+barb*.058,y+.356-t*.049,.072],[x+barb*.046,y+.539-t*.071,.058]],
+          .012,.008,ink,8,6);
+      }
       const spine=Array.from({length:10},(_,j)=>axis(j/9));
       taperedCurve(`token-shinobird-plume-spine-${feather}`,'accent',spine,.029,.021,ink,18,8);
       for (const side of sides) for (let j=1;j<9;j++) {
-        const p=axis(j/10), len=.114+.074*j/8;
+        const p=axis(j/10), len=.144+.102*j/8;
         taperedCurve(`token-shinobird-plume-vein-${feather}-${side}-${j}`,'accent',
           [p,[p[0]+side*len*.57,p[1]+.045,p[2]],[p[0]+side*len,p[1]+.119,p[2]]],
           .019,.007,ink,6,5);
@@ -353,6 +402,17 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       for (let i=0;i<7;i++) {
         const [x,y,z]=fan(.48+i*.203);
         sphere(`token-shinobird-spot-${j}-${i}`,'accent',[x,y,z+.054],[.034,.03,.016],0,'#6774ce');
+      }
+    }
+    for (const side of sides) {
+      taperedCurve('token-shinobird-water-scroll-'+side,'accent',[[0,.437,.145],[side*.188,.467,.144],
+        [side*.237,.718,.119],[side*.092,.878,.122],[0,1.02,.106]],.027,.009,ink,16,7);
+      for (let i=0;i<5;i++) {
+        const a=i*.492-.21;
+        const x=side*1.371*Math.cos(a), y=1.681+Math.sin(a)*1.388;
+        solid(`token-shinobird-gold-spark-${side}-${i}`,'eye',
+          [[0,.158],[.021,.021],[.079,0],[.021,-.021],[0,-.12],[-.014,-.021],[-.083,0],[-.014,.021]],
+          .009,[x,y,-.021],[0,0,side*.26],'#fff4c4');
       }
     }
     ring('token-shinobird-central-seal','accent',[0,.54,.127],.105,[0,0,0],.023,ink);
@@ -396,11 +456,29 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
         taperedPath('token-steam-twisting-tail','body',[[0,1.7,0],[.07,1.18,0],[-.11,.85,0],[.09,.55,0],[0,.26,0]],.25,.065,body);
       } else for (const side of sides) curve(`token-cloud-closed-eye-${side}`,'dark',[[side*.41,1.94,.34],[side*.28,1.88,.39],[side*.13,1.94,.39]],.019,'#6a7480',8);
     } else {
-      sphere('token-slime-floating-core','body',[0,1.59,0],[ghostSlime?.68:.9,ghostSlime?.81:.65,.46],2,body);
-      taperedPath('token-slime-dripping-tail','body',[[0,1.03,0],[.21,.62,.03],[.08,.35,.14]],.29,.035,body);
-      eyes('token-slime',{y:1.84,z:.424,spread:.23,size:.09,pupil:false,tint:ghostSlime?'#ba3e2e':profile.eye});
-      if (ghostSlime) for (const side of sides) rod(`token-slime-fang-${side}`,'accent',[side*.1,1.51,.45],[side*.1,1.37,.48],.026,.009,'#ac4155');
-      else for (let drop=0;drop<3;drop++) sphere(`token-slime-bubble-${drop}`,'body',[(drop-1)*.69,.66+drop*.12,.05],[.12,.19,.11],1,body);
+      sphere('token-slime-floating-core','body',[0,1.59,0],[ghostSlime?.723:.9,ghostSlime?.721:.65,.46],2,body);
+      if (ghostSlime) {
+        taperedCurve('token-slime-dripping-tail','body',[[0,1.302,0],[.061,.898,0],[.244,.625,.04],[.349,.472,.071]],
+          .421,.008,'#dcceee',19,10);
+        for (const side of sides) {
+          solid('token-slime-angled-eye-'+side,'eye',[[0,0],[side*.251,.018],[side*.18,-.087],[side*.08,-.104]],
+            .036,[side*.097,1.769,.448],undefined,'#a42f26');
+          sphere('token-slime-glint-'+side,'eye',[side*.235,1.737,.47],[.052,.021,.014],0,'#ffb554');
+          rod('token-slime-fang-'+side,'accent',[side*.106,1.49,.451],[side*.128,1.267,.488],.042,.006,'#a92f2e');
+          const vortex=Array.from({length:18},(_,i)=>{
+            const a=i*.179-.43, r=.85+i*.019;
+            return [side*r*Math.cos(a),1.498+side*r*Math.sin(a),-.273+.195*Math.sin(2*a)];
+          });
+          taperedCurve('token-slime-vortex-'+side,'body',vortex,.127,.005,side>0?'#802761':'#45257a',26,9);
+          taperedCurve('token-slime-gold-rim-'+side,'glow',vortex.map(([x,y,z])=>[x*.815,1.498+(y-1.498)*.815,z+.081]),
+            .169,.016,'#ffc075',22,8);
+        }
+        rod('token-slime-mouth','dark',[-.118,1.502,.477],[.121,1.502,.477],.019,.021,'#a33532');
+      } else {
+        taperedPath('token-slime-dripping-tail','body',[[0,1.03,0],[.21,.62,.03],[.08,.35,.14]],.29,.035,body);
+        eyes('token-slime',{y:1.84,z:.424,spread:.23,size:.09,pupil:false,tint:profile.eye});
+        for (let drop=0;drop<3;drop++) sphere(`token-slime-bubble-${drop}`,'body',[(drop-1)*.69,.66+drop*.12,.05],[.12,.19,.11],1,body);
+      }
     }
     return true;
   }

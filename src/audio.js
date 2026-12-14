@@ -1,4 +1,5 @@
 import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js';
+import { synthesizeAttack } from './ui/AttackSounds.js';
 
 let audioCtx = null;
 let humNode = null;
@@ -300,11 +301,13 @@ function summonSound(ctx, pan) {
   chimeOsc.stop(chimeAt + 0.4);
 }
 
-export function playAttack(pan = 0, destPan = pan) {
-  playEffect(attackSound, pan, destPan);
+export function playAttack(pan = 0, destPan = pan, motif) {
+  playEffect(attackSound, pan, destPan, motif);
 }
 
-function attackSound(ctx, pan, destPan) {
+function attackSound(ctx, pan, destPan, motif) {
+  const output = pannedOutput(ctx, pan, destPan);
+  if (motif && synthesizeAttack(ctx, output, motif)) return;
   const now = ctx.currentTime;
 
   const osc = ctx.createOscillator();
@@ -326,7 +329,7 @@ function attackSound(ctx, pan, destPan) {
   osc.connect(filter);
   filter.connect(gain);
 
-  gain.connect(pannedOutput(ctx, pan, destPan));
+  gain.connect(output);
 
   osc.start(now);
   osc.stop(now + 0.45);

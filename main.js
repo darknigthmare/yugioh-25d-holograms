@@ -515,7 +515,7 @@ galleryTrigger.addEventListener('click', async () => {
     gallery ??= new MonsterGallery(galleryDialog, galleryCatalogue(resources, nativeCatalogueToolkit), {
       close: closeMonsterGallery, addCard: addSealedCard,
       muted: () => uiMuted, toggle: () => muteBtn.click(),
-      attack: () => playAttack(-.35, .35), summon: () => playSummon(0)
+      attack: motif => playAttack(-.35, .35, motif), summon: () => playSummon(0)
     });
     gallery.open();
     openDialog(galleryDialog, galleryDialog.querySelector('#mg-close'));
@@ -5030,7 +5030,7 @@ function getAttributeColor(attribute) {
 /**
  * Projectile style based on monster race
  */
-function getAttackProjType(card) {
+function getAttackProjType(card, motif) {
   if (!card) return 'beam';
   if (card.id === '89631139' || card.id === '23995346') {
     return 'signature-blueeyes';
@@ -5038,6 +5038,12 @@ function getAttackProjType(card) {
   if (card.id === '46986414' || card.id === '38033121') {
     return 'signature-darkmagician';
   }
+  if (motif?.shape === 'slash') return 'slash';
+  if (['lightning', 'spark-bolt', 'raigeki', 'lightning-storm'].includes(motif?.id)) return 'bolt';
+  if (['water', 'torrential-tribute'].includes(motif?.id)) return 'wave';
+  if (motif?.id === 'dragon-flame') return 'flame';
+  if (motif?.shape === 'beam') return 'beam';
+  if (motif?.shape === 'rune' || motif?.shape === 'orb') return 'rune';
   const race = card.race ? card.race.toLowerCase() : '';
   if (race.includes('spellcaster') || race.includes('fiend')) {
     return 'magic';
@@ -5236,7 +5242,8 @@ function handleGameAnimations(event) {
     if (zoneEl) {
       const srcPan = getZonePan(side, atkIdx);
       const destPan = target === 'player' ? 0.6 : -0.6;
-      playAttack(srcPan, destPan);
+      const motif = duelViewController?.attackProfile?.(card);
+      playAttack(srcPan, destPan, motif?.id);
       if (rendered3D || !getMotionDuration(500)) return;
 
       // Attacker physical lunge movement!
@@ -5266,8 +5273,8 @@ function handleGameAnimations(event) {
       }
       boardEl.appendChild(mockDest);
 
-      const color = getAttributeColor(card.attribute);
-      const projType = getAttackProjType(card);
+      const color = motif?.color ?? getAttributeColor(card?.attribute);
+      const projType = getAttackProjType(card, motif);
 
       animateAttack(boardEl, zoneEl, mockDest, color, projType).then(() => {
         mockDest.remove();
@@ -5296,7 +5303,8 @@ function handleGameAnimations(event) {
       const srcPan = getZonePan(side, atkIdx);
       const destPan = getZonePan(oppSide, defIdx);
 
-      playAttack(srcPan, destPan);
+      const motif = duelViewController?.attackProfile?.(attackerCard);
+      playAttack(srcPan, destPan, motif?.id);
       if (rendered3D || !getMotionDuration(500)) return;
 
       // 1. Attacker physical lunge movement!
@@ -5313,8 +5321,8 @@ function handleGameAnimations(event) {
 
       // Recoil only if the original defender is still present at contact.
       const defenderHolo = destZone.querySelector('.monster-hologram-entity');
-      const color = getAttributeColor(attackerCard ? attackerCard.attribute : 'light');
-      const projType = getAttackProjType(attackerCard);
+      const color = motif?.color ?? getAttributeColor(attackerCard ? attackerCard.attribute : 'light');
+      const projType = getAttackProjType(attackerCard, motif);
       const duelAtAnimation = game;
       animateAttack(boardEl, srcZone, destZone, color, projType).then(() => {
         if (game !== duelAtAnimation || !defenderHolo || !destZone.contains(defenderHolo)) return;

@@ -37,11 +37,16 @@ def check(page, url, width, out):
         page.screenshot(path=out / f'{name}-{width}.png', animations='disabled')
 
     capture('galerie')
-    for race, count in [('Beast', 431), ('Thunder', 153), ('Pyro', 162), ('Aqua', 293)]:
+    page.select_option('#mg-mode', value='recent')
+    assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith('1501')
+    capture('nouveautes')
+    page.select_option('#mg-mode', value='individual')
+    for race, count in [('Machine', 1060), ('Cyberse', 297), ('Winged Beast', 338), ('Rock', 275),
+                        ('Beast', 431), ('Thunder', 153), ('Pyro', 162), ('Aqua', 293)]:
         page.select_option('#mg-race', value=race)
-        assert page.inner_text('#mg-count').startswith(f'{count} ')
+        assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith(str(count))
         assert page.locator('#mg-meter').evaluate('el => el.value') == 1
-        assert f'{count} / {count}' in page.inner_text('#mg-coverage')
+        assert f'{count}/{count}' in ''.join(page.inner_text('#mg-coverage').split())
     capture('aqua')
     page.select_option('#mg-mode', value='shared')
     assert not page.locator('#mg-grid button').count()

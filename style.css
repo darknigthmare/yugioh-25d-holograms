@@ -1615,13 +1615,45 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
 .projectile-tail {
   position: absolute;
   top: 50%;
-  left: 0;
+  left: 50%;
   height: 4px;
   width: 0;
+  mask-image: linear-gradient(to right, #000, transparent);
+  transition: width 0.3s ease-in;
   transform-origin: left center;
   transform: translateY(-50%);
   opacity: 0.8;
   pointer-events: none;
+}
+
+.attack-projectile:is(.bolt, .flame, .rune, .wave)::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  transform: rotate(var(--shot-heading));
+  border: 2px solid white;
+  box-shadow: 0 0 8px var(--shot-color), inset 0 0 8px var(--shot-color);
+}
+.attack-projectile.bolt::before {
+  inset: -4px -34px;
+  background: linear-gradient(to right, var(--shot-color), #fff 60%);
+  clip-path: polygon(0 60%, 50% 4%, 43% 46%, 100% 30%, 37% 96%, 41% 55%);
+}
+.attack-projectile.wave::before {
+  inset: -16px -1px;
+  border-radius: 50%;
+  box-shadow: -10px 0 0 -2px var(--shot-color), -13px 0 0 -2px #fff, -23px 0 0 -4px var(--shot-color);
+}
+.attack-projectile.flame::before {
+  inset: -3px -15px;
+  border-radius: 0 95% 95% 95%;
+  background: radial-gradient(ellipse at 75% 50%, #fff, #ffd556 23%, var(--shot-color) 62%, transparent);
+  border-color: transparent;
+}
+.attack-projectile.rune::before {
+  transform: rotate(calc(var(--shot-heading) + 45deg));
+  outline: 1px solid var(--shot-color);
+  outline-offset: 4px;
 }
 
 .explosion-container {
@@ -4821,6 +4853,8 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
 .board-pile-option[aria-pressed="true"] { color: #ffe79b; background: #382f20; border-color: #ffda62; }
 .board-pile-option[aria-pressed="true"]::after { content: '✓'; color: var(--neon-gold); margin-left: auto; }
 .board-decision-actions .board-decision-confirm:enabled { color: #061322; background: #66ece6; border-color: #66ece6; }
+.board-decision-actions .board-selection-undo { color: #ffdd90; border-color: #c2984d; }
+.board-decision-actions .board-selection-undo:disabled { display: none; }
 .board-decision-actions .board-pile-shortcut { color: #afedf5; border-color: #45788a; }
 .board-decision-target[aria-expanded="true"] { background-color: #214158; }
 .board-decision-active .board-decision-target { opacity: 1; }

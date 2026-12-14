@@ -4,6 +4,7 @@ import { applyPortrait } from './ProxyPortraits.js';
 import { galleryResults } from './MonsterGalleryCatalogue.js';
 import { MonsterGalleryPreview } from './MonsterGalleryPreview.js';
 import { referenceView } from './MonsterGalleryReferences.js';
+import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
 
 export { galleryCatalogue } from './MonsterGalleryCatalogue.js';
 
@@ -46,7 +47,8 @@ export class MonsterGallery {
           <div class="mg-filters">
             <input type="search" id="mg-query" placeholder="Nom ou numéro" aria-label="Nom ou numéro de carte">
             <select id="mg-mode" aria-label="Modèles et format">
-              <option value="individual">3D individuelle</option><option value="reference">Carte et modèle 3D</option>
+              <option value="individual">3D individuelle</option>
+              <option value="recent">Nouveautés V11</option><option value="reference">Carte et modèle 3D</option>
               <option value="all">Tout le catalogue</option>
               <option value="tcg">Jouables en TCG</option><option value="shared">3D partagée</option>
             </select>
@@ -177,7 +179,7 @@ export class MonsterGallery {
         if (kind === 'attack' && this.preview?.defense) this.togglePose();
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.preview?.animate(kind);
         else $('note').textContent = 'Animations désactivées par le réglage de mouvement réduit.';
-        actions[kind]?.();
+        actions[kind]?.(resolveCombatVisualProfile({ kind, card: this.selection.card }).id);
       };
     }
     $('add').onclick = async () => {

@@ -18,7 +18,8 @@ import portraits from '../src/ui/ProxyPortraits.json' with { type: 'json' };
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
 import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
 import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
-import { resolveHologramMonsterProfile as profile } from '../src/ui/CombatVisualProfiles.js';
+import { ATTACK_SOUND_IDS } from '../src/ui/AttackSounds.js';
+import { resolveCombatVisualProfile, resolveHologramMonsterProfile as profile } from '../src/ui/CombatVisualProfiles.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
 import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
@@ -65,6 +66,7 @@ const coverage = new Map(types.map(type => [type, {
 }]));
 const tcgMonsters = tcg.filter(c => c.card_type === 'monster' && c.tcgCopyLimit > 0);
 const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES).map(id => ({ id, type: 'Token' }));
+const attackIds = new Set([...monsters, ...tokens].map(card => resolveCombatVisualProfile({ kind: 'attack', card }).id));
 const tokenShapes = new Set();
 const tokenModels = tokens.filter(card => {
   if (profile(card).tokenCode !== card.id) return false;
@@ -139,12 +141,15 @@ const data = {
     ...[
       ['beast', 'Beast', 'Bêtes'], ['aqua', 'Aqua', 'Aqua'],
       ['thunder', 'Thunder', 'Tonnerres'], ['pyro', 'Pyro', 'Pyros'],
+      ['machine', 'Machine', 'Machines'], ['cyberse', 'Cyberse', 'Cyberse'],
+      ['rock', 'Rock', 'Rochers'], ['wingedBeast', 'Winged Beast', 'Bêtes Ailées'],
       ['fish', 'Fish', 'Poissons'], ['dinosaur', 'Dinosaur', 'Dinosaures'],
       ['seaSerpent', 'Sea Serpent', 'Serpents de Mer'], ['wyrm', 'Wyrm', 'Wyrms'],
       ['insect', 'Insect', 'Insectes'], ['plant', 'Plant', 'Plantes'],
       ['reptile', 'Reptile', 'Reptiles'], ['illusion', 'Illusion', 'Illusions'],
       ['divineBeast', 'Divine-Beast', 'Bêtes Divines'], ['creatorGod', 'Creator God', 'Dieux Créateurs']
     ].map(([key, race, label]) => [key, label + ' avec un modèle individuel', coverage.get(race).count, coverage.get(race).total]),
+    ['attackSounds', 'Effets d’attaque avec un son associé', [...attackIds].filter(id => ATTACK_SOUND_IDS.includes(id)).length, attackIds.size],
     ['tokens', 'Jetons du catalogue avec une géométrie 3D', tokenModels.length, tokens.length],
     ['tokenShapes', 'Formes 3D distinctes parmi les Jetons', tokenShapes.size, tokens.length],
     ['tokenArt', 'Jetons avec une illustration de référence locale', tokens.filter(c => local(profile(c).referenceArt)).length, tokens.length],

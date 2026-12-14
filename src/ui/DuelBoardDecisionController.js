@@ -162,7 +162,7 @@ export class DuelBoardDecisionController {
     this._editor = null;
     this._announcementSelection = null;
     this._groupValue = undefined;
-    this._planSnapshot = this._statusElement = this._actions = this._confirm = null;
+    this._planSnapshot = this._statusElement = this._actions = this._confirm = this._undo = null;
     this._pileButtons = [];
     this.documentRef?.body?.classList.remove('board-decision-active');
     if (this.host) {
@@ -263,7 +263,8 @@ export class DuelBoardDecisionController {
         else if (group.choices.length > 1) group.label = group.choices.map(choice => choice.label).join(' / ');
       }
       if (request.boardSequence === 'counters' && grouped.some(target => target.pile)) return null;
-      if (grouped.some(target => target.pile) || (distinct.size > 1 && distinct.size < targets.length)) {
+      if (grouped.some(target => target.pile)
+          || (distinct.size < targets.length && (distinct.size > 1 || targets.length > 8))) {
         return { mode: 'grouped', targets: grouped, auxiliary };
       }
       if (distinct.size === targets.length) return { mode: 'spatial', targets, auxiliary };
@@ -320,7 +321,7 @@ export class DuelBoardDecisionController {
 
   _renderActions(plan) {
     this._actions.replaceChildren();
-    this._confirm = null;
+    this._confirm = this._undo = null;
     const group = plan.mode === 'grouped' && plan.targets.find(target => target.value === this._groupValue);
     this._pileButtons = [];
     this.host.classList.toggle('board-pile-open', Boolean(group?.pile));
@@ -352,6 +353,18 @@ export class DuelBoardDecisionController {
         onAnswer: (_, value) => this._finish(value)
       });
     } else if (this._request.multiple) {
+      if (bounds(this._request).maximum > 1) {
+        this._undo = this._button('↶ RETIRER', 'board-selection-undo', () => {
+          const last = [...this._selected].at(-1);
+          if (last == null) return;
+          this._toggle(last);
+          if (!this._selected.size) {
+            const target = this._pileButtons.find(item => String(item.value) === last && !item.button.hidden)?.button
+              ?? this._targets.find(item => (item.choices ?? [item]).some(choice => String(choice.value) === last))?.element;
+            target?.focus?.({ preventScroll: true });
+          }
+        });
+      }
       this._confirm = this._button('CONFIRMER', 'board-decision-confirm', () => {
         if (isBoardDecisionSelectionValid(this._request, [...this._selected])) this._finish([...this._selected]);
       });
@@ -365,15 +378,19 @@ export class DuelBoardDecisionController {
     }
   }
 
+  _markAmount(element, amount) {
+    if (amount) this._setState(element, 'data-decision-order', String(amount));
+    else {
+      element.removeAttribute('data-decision-order');
+      this._decorated.find(entry => entry.element === element)?.applied.set('data-decision-order', null);
+    }
+  }
+
   _showSequence({ values, status, amountFor }) {
     this._sequenceSelection = values;
     const mark = (element, amount, label) => {
       this._setState(element, 'aria-pressed', String(amount > 0));
-      if (amount) this._setState(element, 'data-decision-order', String(amount));
-      else {
-        element.removeAttribute('data-decision-order');
-        this._decorated.find(entry => entry.element === element)?.applied.set('data-decision-order', null);
-      }
+      this._markAmount(element, amount);
       const detail = this._request.boardSequence === 'order' ? 'position' : 'retrait';
       this._setState(element, 'aria-label', amount ? `${label} · ${detail} ${amount}` : label);
     };
@@ -615,6 +632,10 @@ export class DuelBoardDecisionController {
 
   _updateSelection() {
     const values = [...this._selected];
+    const { minimum, maximum } = bounds(this._request);
+    // Ordinals only reflect the player's picks. Neither native response indices
+    // nor the original order of the Deck may appear in the UI.
+    const ranks = new Map(values.map((value, i) => [value, i + 1]));
     const canAdd = this._request.canAddToSelection;
     const possible = new Map();
     const allowed = value => {
@@ -623,27 +644,47 @@ export class DuelBoardDecisionController {
       return possible.get(id);
     };
     for (const target of this._targets) {
-      const selected = (target.choices || [target]).some(choice => this._selected.has(String(choice.value)));
+      const choices = target.choices || [target];
+      const count = choices.filter(choice => ranks.has(String(choice.value))).length;
+      const selected = count > 0;
       target.element.classList.toggle('board-decision-selected', selected);
       this._setState(target.element, 'aria-pressed', String(selected));
+      const rank = ranks.get(String(target.value));
+      let label = target.label;
+      if (maximum > 1) {
+        this._markAmount(target.element, target.pile ? count : rank);
+        if (selected) label += target.pile ? ` · sélection de ${count}` : ` · choix ${rank}`;
+      }
       if (canAdd) {
-        const unavailable = !(target.choices || [target]).some(choice => allowed(choice.value));
+        const unavailable = !choices.some(choice => allowed(choice.value));
         target.element.classList.toggle('board-decision-unavailable', unavailable);
         this._setState(target.element, 'aria-disabled', String(unavailable));
-        this._setState(target.element, 'aria-label', target.label + (unavailable ? ' · combinaison impossible' : ''));
+        if (unavailable) label += ' · combinaison impossible';
       }
+      this._setState(target.element, 'aria-label', label || 'Cible autorisée');
     }
-    for (const { button, value } of this._pileButtons) {
-      button.setAttribute('aria-pressed', String(this._selected.has(String(value))));
+    for (const { button, value, label } of this._pileButtons) {
+      const rank = ranks.get(String(value));
+      button.setAttribute('aria-pressed', String(Boolean(rank)));
+      if (maximum > 1) {
+        this._markAmount(button, rank);
+        button.setAttribute('aria-label', rank ? `${label} · choix ${rank}` : label);
+      }
       if (canAdd) button.disabled = !allowed(value);
     }
-    const { maximum } = bounds(this._request);
+    if (this._undo) {
+      this._undo.disabled = !values.length;
+      this._undo.textContent = values.length ? `↶ RETIRER LE CHOIX ${values.length}` : '↶ RETIRER';
+    }
     this._confirm.disabled = !isBoardDecisionSelectionValid(this._request, values);
-    this._confirm.textContent = `CONFIRMER (${values.length}/${maximum})`;
+    const verb = this._request.confirmLabel || 'CONFIRMER';
+    this._confirm.textContent = `${verb} (${values.length}/${maximum})`;
     const summary = typeof this._request.selectionSummary === 'function'
       ? this._request.selectionSummary(values) : '';
     const filtered = canAdd && [...possible.values()].includes(false);
-    this._status(`Sélection · ${values.length} sur ${maximum}.${summary ? ` ${summary}` : ''}`
+    const needed = minimum - values.length;
+    const remaining = needed > 0 ? ` Encore ${needed} choix au minimum.` : '';
+    this._status(`Sélection · ${values.length} sur ${maximum}.${remaining}${summary ? ` ${summary}` : ''}`
       + (filtered ? ' Les cartes grisées ne conviennent pas.' : ''));
   }
 

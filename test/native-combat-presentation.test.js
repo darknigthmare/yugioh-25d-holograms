@@ -9,6 +9,7 @@ import { createNativeVisualContext, translateNativeVisualEvents } from '../src/c
 import { createPublicCombatVisual } from '../src/ui/PublicDuelVisuals.js';
 import { RealDuelView } from '../src/ui/RealDuelView.js';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
+import { DuelViewController } from '../src/ui/DuelViewController.js';
 
 const card = { id: '89631139', name: 'Dragon', race: 'Dragon', attribute: 'LIGHT' };
 const monster = (controller, sequence = 0, position = 1) => ({ controller, location: 4, sequence, position });
@@ -226,7 +227,8 @@ test('a different slot changing or a target disappearing before resolution never
 // inside the app. An accidental lookup or mutation of a wrong card fails.
 const sourceText = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
 const handler = sourceText.match(/function handleGameAnimations\(event\) \{[^]*?\n\}/)[0];
-function router({ rendered3D = false, native = true, querySelector = () => null } = {}) {
+const projectileType = vm.runInNewContext('(' + sourceText.match(/function getAttackProjType\([^]*?\n\}/)[0] + ')');
+function router({ rendered3D = false, native = true, querySelector = () => null, attackProfile } = {}) {
   const trace = [];
   const zone = name => ({ name, querySelector });
   const board = { querySelector: selector => zone(selector), appendChild() {}, clientHeight: 900 };
@@ -236,17 +238,45 @@ function router({ rendered3D = false, native = true, querySelector = () => null 
       createElement: () => ({ style: {}, name: 'console', remove() {} }) },
     getMotionDuration: n => n,
     publicCardConfirmation: { handle: () => false }, campaignTracker: null,
-    duelViewController: { playAnimation: () => rendered3D },
+    duelViewController: { playAnimation: () => rendered3D, attackProfile },
     findMonsterZoneElement: (_, owner, ref) => zone(owner + '-' + ref.zoneType + '-' + ref.zoneIndex),
     getZonePan: () => 0, getLocalCoords: el => ({ x: el.name, y: 0 }),
-    playAttack: () => trace.push('sound'), playClick() {}, playSummon() {}, playExplosion() {},
-    animateAttack: async (_, src, dst) => trace.push([src.name, dst.name]),
-    createExplosion: (_, x) => trace.push(x), getAttackProjType: () => '', getAttributeColor: () => '',
+    playAttack: (_, __, id) => trace.push(id ?? 'sound'), playClick() {}, playSummon() {}, playExplosion() {},
+    animateAttack: async (_, src, dst, color, type) => trace.push(attackProfile ? [color, type] : [src.name, dst.name]),
+    createExplosion: (_, x) => trace.push(x), getAttackProjType: projectileType, getAttributeColor: () => '',
     duelHUD: { handle() {} }, playDuelCue() {},
     playLpLoss: () => trace.push('damage'), triggerLPLossAnimation() {}
   });
   return { trace, route };
 }
+
+test('confirmed attacks use the same public profile for the sound, projectile shape and color', async () => {
+  const view = new DuelViewController();
+  view.update({});
+  await view._profiles;
+  const attackProfile = card => view.attackProfile(card);
+  for (const [id, sound, shape] of [
+    ['23771716', 'water', 'wave'], ['15808381', 'dragon-flame', 'flame'],
+    ['71625222', 'time-magic', 'rune'], ['52265835', 'spark-bolt', 'bolt']
+  ]) {
+    const { trace, route } = router({ attackProfile });
+    const hit = { type: 'attack-impact', nativeAttackId: 7, direct: false, card: { id },
+      attackerSide: 'player', atkZoneIndex: 2, defZoneIndex: 1 };
+    route(hit);
+    route({ ...hit, private: true, nativeBattleConfirmed: true });
+    assert.deepEqual(trace, []);
+    route({ ...hit, nativeBattleConfirmed: true });
+    assert.deepEqual(trace, [sound, [attackProfile(hit.card).color, shape]]);
+    const real = router({ attackProfile, rendered3D: true });
+    real.route({ ...hit, nativeBattleConfirmed: true, direct: true, target: 'opponent' });
+    assert.deepEqual(real.trace, [sound]);
+  }
+  for (const flag of ['private', 'isFaceDown', 'faceDown']) {
+    assert.equal(attackProfile({ [flag]: true, get id() { assert.fail('hidden card read'); } }), null);
+  }
+  view.dispose();
+  assert.equal(attackProfile(card), null);
+});
 
 test('DOM attack waits through declaration, replay and negation, then routes only a fresh calculated direct hit', () => {
   const { route, trace } = router();

@@ -590,6 +590,10 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         ? refs.length : Math.min(prompt.max, refs.length);
       request.title = kind === 'SELECT_TRIBUTE' ? 'CHOISIR LES SACRIFICES'
         : kind === 'SELECT_SUM' ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES';
+      if (kind === 'SELECT_CARD' && Number(options.selectionHint) === 501 && hint) {
+        request.title = 'CARTES À DÉFAUSSER';
+        request.confirmLabel = 'DÉFAUSSER';
+      }
       const weightedCandidate = (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
         if (kind === 'SELECT_SUM') {

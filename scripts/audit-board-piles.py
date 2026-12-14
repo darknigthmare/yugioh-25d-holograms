@@ -195,7 +195,17 @@ def run(page, url, out, view, geometry=False, multiple=False):
         click('.board-pile-option[aria-pressed="false"]')
         selected = page.locator('.board-pile-option[aria-pressed="true"]')
         assert selected.count() == 2 and page.locator('.board-decision-confirm').is_enabled()
+        assert selected.evaluate_all("buttons => buttons.map(b => b.dataset.decisionOrder)") == ['1', '2']
+        assert page.locator('.board-decision-target[data-decision-order="2"]').count() == 1
         capture('two')
+        click('.board-decision-back')
+        click('.board-selection-undo')
+        assert page.locator('.board-decision-target[data-decision-order="1"]').count() == 1
+        assert count('deck') == 35
+        open_pile('deck', 2, shortcut=True)
+        assert selected.count() == 1
+        click('.board-pile-option[aria-pressed="false"]')
+        assert selected.count() == 2
         click('.board-decision-fallback')
         page.locator('#decision-modal').wait_for(state='visible')
         assert page.locator('.decision-card-option[aria-pressed="true"]').count() == 2

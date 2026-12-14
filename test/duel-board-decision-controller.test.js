@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { translateNativePrompt } from '../src/core/native/NativeDuelDecisions.js';
 import { DuelBoardDecisionController, isBoardDecisionSelectionValid } from '../src/ui/DuelBoardDecisionController.js';
 
 // Small DOM fixture with actual bubbling/capture boundaries, attributes and
@@ -184,6 +185,60 @@ test('multi-selection keeps exact combinations, maximum and engine validation on
   assert.equal(a.getAttribute('aria-pressed'), null);
 });
 
+test('native hand discards mark click order, undo only the last choice and send the exact wire indices', () => {
+  const f = fixture();
+  const cards = ['hand-a', 'hand-b', 'hand-c'].map(f.card);
+  const hidden = () => assert.fail('A face-down candidate must not trigger identity or image resolution');
+  f.controller.cardImage = hidden;
+  const decision = translateNativePrompt({
+    type: 15, player: 0, min: 2, max: 2, can_cancel: false,
+    selects: [0, 1, 2].map(sequence => ({ controller: 0, location: 2, sequence, code: 0 }))
+  }, { selectionHint: 501, resolveCard: hidden });
+  assert.ok(f.controller.show(decision.request));
+  assert.equal(f.host.querySelector('.board-decision-heading').textContent, 'CARTES À DÉFAUSSER');
+  assert.equal(f.host.querySelector('.board-decision-cancel'), null);
+  const undo = f.host.querySelector('.board-selection-undo');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const status = f.host.querySelector('.board-decision-status');
+  const ranks = () => cards.map(card => card.getAttribute('data-decision-order'));
+  assert.equal(undo.disabled, true);
+  assert.equal(confirm.textContent, 'DÉFAUSSER (0/2)');
+  cards[2].click();
+  assert.deepEqual(ranks(), [null, null, '1']);
+  assert.match(status.textContent, /Encore 1 choix/);
+  assert.equal(confirm.disabled, true);
+  confirm.click();
+  cards[1].click();
+  assert.equal(undo.textContent, '↶ RETIRER LE CHOIX 2');
+  assert.equal(confirm.disabled, false);
+  assert.deepEqual(ranks(), [null, '2', '1']);
+  undo.click();
+  assert.deepEqual(ranks(), [null, null, '1']);
+  assert.equal(confirm.disabled, true);
+  assert.equal(cards[1].getAttribute('aria-pressed'), 'false');
+  assert.doesNotMatch(cards[1].getAttribute('aria-label'), /choix/);
+  undo.focus();
+  undo.click();
+  assert.equal(undo.disabled, true);
+  assert.equal(f.document.activeElement, cards[2]);
+  assert.deepEqual(ranks(), [null, null, null]);
+  f.document.dispatch('keydown', cards[2], { key: 'Enter' });
+  cards[0].click();
+  assert.ok(f.controller.refresh());
+  assert.deepEqual(ranks(), ['2', null, '1']);
+  assert.match(cards[2].getAttribute('aria-label'), /^Carte face verso .* · choix 1$/);
+  assert.match(cards[0].getAttribute('aria-label'), /^Carte face verso .* · choix 2$/);
+  assert.equal(confirm.textContent, 'DÉFAUSSER (2/2)');
+  assert.doesNotMatch(status.textContent, /Encore/);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(f.results, [['2', '0']]);
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 5, indicies: [2, 0] });
+  assert.deepEqual(ranks(), [null, null, null]);
+  assert.equal(f.document.activeElement, f.before);
+  assert.equal(f.host.querySelector('img'), null);
+});
+
 test('the validation helper rejects duplicates, unknown cards, invalid subsets and failed engine checks', () => {
   const request = { candidates: [{ uid: 'a' }, { uid: 'b' }], minimum: 0, maximum: 1,
     validSelections: [[], ['a']], validateSelection: values => !values.includes('b') };
@@ -318,6 +373,27 @@ test('native priority passing returns null and duplicate effects remain availabl
   assert.deepEqual(f.results, [null, 1]);
 });
 
+test('nine effects on one physical zone stay reachable on the board without auto-selecting an action', () => {
+  const f = fixture(), zone = f.zone(1);
+  const choices = Array.from({ length: 9 }, (_, i) => ({
+    value: 50 - i, label: 'Effet ' + (i + 1), boardRef: boardRef(1)
+  }));
+  assert.ok(f.controller.show({ ...nativeChain(), choices }));
+  const options = () => f.host.querySelectorAll('.board-decision-option');
+  assert.equal(options().length, 0);
+  zone.click();
+  assert.deepEqual(options().map(button => button.textContent), choices.map(choice => choice.label));
+  const stale = options()[8];
+  f.host.querySelector('.board-decision-back').click();
+  assert.equal(f.document.activeElement, zone);
+  stale.click();
+  assert.deepEqual(f.results, []);
+  zone.click();
+  options()[8].click();
+  assert.deepEqual(f.results, [42]);
+  assert.deepEqual(f.fallbacks, []);
+});
+
 test('grouped contextual choices survive a rerender and return to the replacement card', () => {
   const f = fixture(); const first = f.zone(1); f.zone(2);
   const request = { side: 'player', type: 'native-available-actions', choices: [
@@ -378,6 +454,46 @@ test('Deck filtering preserves duplicate wire identities and never submits a fil
   assert.deepEqual(f.results, [5]);
   assert.equal(deck.getAttribute('aria-label'), 'Pile');
   assert.equal(deck.getAttribute('aria-expanded'), null);
+});
+
+test('Deck badges count selected cards without exposing wire indices, even when undoing a filtered choice', () => {
+  const f = fixture(), deck = makePile(f, 'deck');
+  f.controller.cardImage = () => assert.fail('An opaque option ID is not an art ID');
+  const candidates = ['Zinc', 'Écho', 'Feu', 'Lame', 'Aube', 'Écho', 'Ciel'].map((label, index) =>
+    ({ uid: 9234100 + index, label, boardRef: pileRef('deck') }));
+  assert.ok(f.controller.show({ side: 'player', nativeKind: 'SELECT_CARD', required: true,
+    minimum: 2, maximum: 3, multiple: true, candidates }));
+  deck.click();
+  const options = f.host.querySelectorAll('.board-pile-option');
+  const undo = f.host.querySelector('.board-selection-undo');
+  const filter = f.host.querySelector('input');
+  const [aube, ciel, firstEcho, secondEcho] = options;
+  secondEcho.click();
+  aube.click();
+  firstEcho.click();
+  assert.equal(deck.getAttribute('data-decision-order'), '3');
+  assert.match(deck.getAttribute('aria-label'), /sélection de 3$/);
+  assert.equal(secondEcho.getAttribute('aria-label'), 'Écho · choix 1');
+  assert.equal(firstEcho.getAttribute('aria-label'), 'Écho · choix 3');
+  aube.click();
+  assert.equal(firstEcho.getAttribute('data-decision-order'), '2');
+  assert.equal(aube.getAttribute('data-decision-order'), null);
+  filter.value = 'Ciel';
+  f.document.dispatch('input', filter);
+  assert.equal(firstEcho.hidden, true);
+  undo.click();
+  assert.equal(firstEcho.getAttribute('aria-label'), 'Écho');
+  assert.equal(deck.getAttribute('data-decision-order'), '1');
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, true);
+  ciel.click();
+  for (const element of [deck, ...options, ...f.host.querySelectorAll('button')]) {
+    assert.doesNotMatch([element.textContent, ...element.attributes.values()].join(' '), /923410/);
+  }
+  assert.equal(f.host.querySelector('img'), null);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['9234105', '9234106']]);
+  assert.equal(deck.getAttribute('data-decision-order'), null);
+  assert.equal(deck.getAttribute('aria-label'), 'Pile');
 });
 
 test('mixed board and pile costs preserve selection, bounds and validation across replacement and fallback', () => {

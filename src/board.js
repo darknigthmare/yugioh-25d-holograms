@@ -403,10 +403,15 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
     const srcY = srcCoords.y;
     const destX = destCoords.x;
     const destY = destCoords.y;
+    const dx = destX - srcX;
+    const dy = destY - srcY;
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
 
     // Create projectile element
     const proj = document.createElement('div');
     proj.className = `attack-projectile ${projType}`;
+    proj.style.setProperty('--shot-color', color);
+    proj.style.setProperty('--shot-heading', `${angle}deg`);
     proj.style.left = `${srcX}px`;
     proj.style.top = `${srcY}px`;
     proj.style.background = `radial-gradient(circle, ${color} 0%, rgba(255,255,255,0.8) 20%, transparent 70%)`;
@@ -424,15 +429,9 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
 
     // Trigger projectile movement using requestAnimationFrame & CSS transitions
     requestAnimationFrame(() => {
-      // Calculate angle and distance for the tail stretching
-      const dx = destX - srcX;
-      const dy = destY - srcY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-      tail.style.width = `${dist}px`;
-      // Rotate tail to point towards destination
-      tail.style.transform = `rotateZ(${angle}deg)`;
+      // Start at the moving core and trail back toward the attacker.
+      tail.style.width = `${Math.min(165, Math.hypot(dx, dy))}px`;
+      tail.style.transform = `translateY(-50%) rotateZ(${angle + 180}deg)`;
 
       // Animate projectile position
       proj.style.transition = boardMotionDuration(500) === 0

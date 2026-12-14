@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
 import { DUEL_SOUND_IDS, resolveDuelSoundCue } from '../src/ui/DuelSoundCues.js';
+import { ATTACK_SOUND_IDS, synthesizeAttack } from '../src/ui/AttackSounds.js';
+import { SUPPORTED_HOLOGRAM_MODEL_IDS, resolveCombatVisualProfile } from '../src/ui/CombatVisualProfiles.js';
 
 const main = { controller: 0, location: 4, sequence: 0, position: 1 };
 const other = { ...main, controller: 1, sequence: 1 };
@@ -81,12 +83,17 @@ async function audioMock(t, { broken = false } = {}) {
   const timers = new Set(), contexts = [];
   let visibility;
   function param() {
-    return { value: 0, setValueAtTime(n) { this.value = n; }, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
+    return {
+      value: 0, events: [],
+      setValueAtTime(value, at) { this.value = value; this.events.push(['set', value, at]); },
+      linearRampToValueAtTime(value, at) { this.events.push(['linear', value, at]); },
+      exponentialRampToValueAtTime(value, at) { this.events.push(['exponential', value, at]); }
+    };
   }
   class Context {
     constructor() {
       this.currentTime = 0; this.state = 'running'; this.destination = {};
-      this.nodes = []; this.sampleRate = 16;
+      this.nodes = []; this.oscillators = []; this.sampleRate = 16;
       contexts.push(this);
     }
     createGain() {
@@ -95,7 +102,14 @@ async function audioMock(t, { broken = false } = {}) {
       this.nodes.push(node);
       return node;
     }
-    createOscillator() { if (broken) throw Error('audio device failed'); return this.createGain(); }
+    createOscillator() {
+      if (broken) throw Error('audio device failed');
+      const osc = this.createGain();
+      osc.start = at => { osc.startAt = at; };
+      osc.stop = at => { osc.stopAt = at; };
+      this.oscillators.push(osc);
+      return osc;
+    }
     createStereoPanner() { throw Error('stereo unavailable'); }
     createBiquadFilter() { return this.createGain(); }
     createBufferSource() { return this.createGain(); }
@@ -113,8 +127,83 @@ async function audioMock(t, { broken = false } = {}) {
     });
   }
   const audio = await import('../src/audio.js?mix-test=' + ++seq);
-  return { audio, contexts, timers, hide(value) { document.hidden = value; visibility(); } };
+  return { audio, Context, contexts, timers, hide(value) { document.hidden = value; visibility(); } };
 }
+
+test('all 31 projectile motifs have distinct, bounded two-voice scores routed to the provided output', async t => {
+  const { Context } = await audioMock(t);
+  const motifs = SUPPORTED_HOLOGRAM_MODEL_IDS.map(id => resolveCombatVisualProfile({ kind: 'attack', card: { id } }).id);
+  assert.equal(ATTACK_SOUND_IDS.length, 31);
+  assert.deepEqual(new Set(ATTACK_SOUND_IDS), new Set(motifs));
+  const signatures = new Set();
+  for (const id of ATTACK_SOUND_IDS) {
+    const ctx = new Context(), output = ctx.createGain();
+    ctx.currentTime = 3.75;
+    assert.equal(synthesizeAttack(ctx, output, id), true, id);
+    assert.equal(ctx.oscillators.length, 2, id);
+    const [mainVoice, accent] = ctx.oscillators;
+    assert.equal(mainVoice.startAt, ctx.currentTime, id);
+    assert.ok(accent.startAt > ctx.currentTime && accent.startAt <= ctx.currentTime + .2, id);
+    for (const voice of ctx.oscillators) {
+      assert.equal(voice.out.out, output, id);
+      assert.ok(['sine', 'triangle', 'square', 'sawtooth'].includes(voice.type), id);
+      const pitch = voice.frequency.events, gain = voice.out.gain.events;
+      assert.deepEqual(pitch.map(e => e[0]), ['set', 'exponential'], id);
+      assert.deepEqual(gain.map(e => e[0]), ['set', 'linear', 'exponential'], id);
+      assert.ok(pitch.every(([, hz]) => Number.isFinite(hz) && hz >= 20 && hz <= 4000), id);
+      assert.equal(pitch[0][2], voice.startAt, id);
+      assert.equal(gain[0][2], voice.startAt, id);
+      const end = pitch[1][2], length = end - voice.startAt;
+      assert.ok(length >= .05 && length <= .6, id);
+      assert.equal(gain[2][2], end, id);
+      assert.ok(gain[1][2] > voice.startAt && gain[1][2] < end, id);
+      assert.ok(gain[0][1] > 0 && gain[0][1] <= .001 && gain[0][1] === gain[2][1], id);
+      assert.ok(gain[1][1] >= .01 && gain[1][1] <= .15, id);
+      assert.ok(voice.stopAt >= end && voice.stopAt <= end + .02, id);
+    }
+    // Neither track names nor mixer levels are enough to distinguish a score.
+    signatures.add(JSON.stringify(ctx.oscillators.map(o => [o.type, o.frequency.events])));
+  }
+  assert.equal(signatures.size, ATTACK_SOUND_IDS.length);
+  const ctx = new Context();
+  for (const id of [undefined, 'unknown', 'constructor', '__proto__']) {
+    assert.equal(synthesizeAttack(ctx, ctx.destination, id), false);
+  }
+  assert.equal(ctx.nodes.length, 0);
+});
+
+test('playAttack sends the water sweep through SFX and stays silent while muted or at zero volume', async t => {
+  const { audio, contexts } = await audioMock(t);
+  audio.setAudioMix({ sfx: .4 });
+  audio.playAttack(-.5, .5, 'water');
+  const [ctx] = contexts;
+  assert.deepEqual(ctx.oscillators.map(o => [o.type, o.startAt, ...o.frequency.events.map(e => e[1])]), [
+    ['sine', 0, 167, 601], ['sine', .126, 320, 1040]
+  ]);
+  const output = ctx.oscillators[0].out.out;
+  assert.equal(ctx.oscillators[1].out.out, output);
+  assert.equal(output.gain.value, .4);
+  assert.equal(output.out, ctx.destination);
+  const before = ctx.nodes.length;
+  audio.toggleMute();
+  assert.equal(output.out, null);
+  ctx.currentTime = 1;
+  audio.playAttack(-.5, .5, 'water');
+  audio.setAudioMix({ sfx: 0 });
+  audio.toggleMute();
+  ctx.currentTime = 2;
+  audio.playAttack(-.5, .5, 'water');
+  assert.equal(ctx.nodes.length, before);
+  audio.setAudioMix({ sfx: 1 });
+  ctx.currentTime = 3;
+  audio.playAttack(-.5, .5, 'water');
+  assert.equal(ctx.oscillators.length, 4);
+  assert.equal(ctx.oscillators[2].out.out.out, ctx.destination);
+  ctx.currentTime = 4;
+  audio.playAttack(0, 0, 'unknown');
+  assert.equal(ctx.oscillators.length, 5);
+  assert.equal(ctx.oscillators[4].type, 'sawtooth');
+});
 
 test('independent live gains, zero levels and master mute preserve only requested music and ambience', async t => {
   const { audio, contexts, timers, hide } = await audioMock(t);

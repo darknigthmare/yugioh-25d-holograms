@@ -127,6 +127,16 @@ export function buildTokenCircuitAnatomy(profile, helpers) {
       const pos = [side*.4,1.77+side*.31,0];
       const rotation = new THREE.Euler(side*.785, 0, .66, 'ZXY').reorder('XYZ');
       const rot = [rotation.x,rotation.y,rotation.z];
+      // Follow each tilted loop with a separate run of luminous traces.
+      for (const edge of [-1,1]) {
+        const track=Array.from({length:13},(_,i)=>{
+          const a=edge*(.744+i*.125);
+          return new THREE.Vector3(side*.709*Math.cos(a),.606*Math.sin(a),.156)
+            .applyEuler(rotation).add(new THREE.Vector3(...pos)).toArray();
+        });
+        taperedCurve(`token-link-track-${side}-${edge}`,'eye',track,.029,.012,side>0?cyan:amber,12,6);
+        jewel(`token-link-node-${side}-${edge}`,track[9],[.071,.063,.078],'#fcfaf2',rot);
+      }
       part(`token-link-loop-${side}`, new THREE.TorusGeometry(.596,.144,8,36), 'body', pos, [1.18,1,1], rot, side>0 ? '#2ebbd8' : '#eaa238');
       for (const face of sides) {
         const normal = new THREE.Vector3(0,0,face*.135).applyEuler(rotation);

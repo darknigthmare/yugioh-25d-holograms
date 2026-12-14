@@ -20,12 +20,16 @@ test('gallery enumerates canonical monsters, including every playable individual
   assert.ok(cards.every(({card}) => card.card_type === 'monster' && !card.isToken));
   const individual = galleryResults(cards, { mode: 'individual' });
   const shared = galleryResults(cards, { mode: 'shared' });
-  assert.equal(individual.length, 2908);
+  assert.equal(individual.length, 4409);
   for (const [race, count] of [
     ['Beast', 431],
     ['Aqua', 293],
     ['Thunder', 153],
     ['Pyro', 162],
+    ['Machine', 1060],
+    ['Cyberse', 297],
+    ['Rock', 275],
+    ['Winged Beast', 338],
     ['Fish', 147],
     ['Dinosaur', 151],
     ['Insect', 275],
@@ -40,6 +44,9 @@ test('gallery enumerates canonical monsters, including every playable individual
     assert.equal(cards.filter(e => e.card.race === race).length, count);
     assert.equal(galleryResults(cards, { race, mode: 'individual' }).length, count);
   }
+  const additions = galleryResults(cards, { mode: 'recent' });
+  assert.equal(additions.length, 1501);
+  assert.ok(additions.every(entry => entry.individual));
   const compared = galleryResults(cards, { mode: 'reference' });
   assert.equal(compared.length, 51);
   assert.deepEqual(compared, cards.filter(({ card }) => SEALED_CARD_IDS.includes(Number(card.id))));
@@ -63,7 +70,7 @@ test('gallery enumerates canonical monsters, including every playable individual
 
   const needed = individual.filter(e => getCardImageUrl(e.card.id) === '/custom-card-back.png');
   const extended = needed.filter(({ card }) => card.id.length === 9);
-  assert.equal(extended.length, 22);
+  assert.equal(extended.length, 32);
   for (const { card, limit } of extended) {
     assert.equal(limit, null);
     assert.ok(proxyPortrait(card.id));

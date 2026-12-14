@@ -30,7 +30,7 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
       for (let feather=0;feather<8;feather++) {
         const tipX = side * (1.12 + feather * .067) * size, tipY = (.66 - feather * .146) * size;
         curvedSheet(`${prefix}-feather-${feather}`, 'accent', [[0,0],[side*(.77+feather*.06)*size,(.8-feather*.135)*size],[tipX,tipY],[side*.5*size,-.31*size]], .035, [x,y,z], undefined, tint, {camber:.095*size,curl:-.07*size});
-        taperedCurve(`${prefix}-feather-shaft-${feather}`, 'body', [[x,y,z+.025],[x+tipX*.58,y+tipY*.63,z+.073],[x+tipX*.94,y+tipY*.95,z-.021]], .013, .004, tint, 12, 6);
+        taperedCurve(`${prefix}-feather-shaft-${feather}`, 'body', [[x,y,z+.025],[x+tipX*.58,y+tipY*.63,z+.073],[x+tipX*.94,y+tipY*.95,z-.021]], .013, .004, tint, variant === 'eva-angel' ? 8 : 12, 6);
       }
       rod(`${prefix}-leading-bone`,'body',[x,y,z],[side*(1.41*size+.28),y+.67*size,z],.064,.025,tint);
     } else {
@@ -375,6 +375,7 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   const soldierHat=['doppel','double-dude'].includes(variant);
   const zombie=anatomy==='zombie';
   const scale=short?.78:1, waist=female?.24:broad?.49:.34, shoulder=broad?.8:.59;
+  const eva=variant==='eva-angel';
   const y=v=>v*scale;
   const skin=female?'#eadad0':zombie?'#8d9993':body;
   sphere('token-humanoid-armored-torso','body',[0,y(2.0),0],[broad?.65:female?.37:.49,y(.57),broad?.4:.28],1,body);
@@ -408,8 +409,8 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   }
   const multi=['einherjar','waltz-seraph'].includes(variant)?3:1;
   for(const side of sides)for(let arm=0;arm<multi;arm++){
-    const shoulderY=y(2.37-arm*.25), handY=y(multi===3?2.73-arm*.75:1.58);
-    const endX=side*(multi===3?1.13:shoulder+.21);
+    const shoulderY=y(2.37-arm*.25), handY=y(multi===3?2.73-arm*.75:eva?1.43:1.58);
+    const endX=side*(multi===3?1.13:eva?.952:shoulder+.21);
     sphere(`token-humanoid-shoulder-${side}-${arm}`,'accent',[side*shoulder,shoulderY,0],[broad?.32:.22,y(.24),.23],1,accent);
     rod(`upper-arm-${side}-token-humanoid-${arm}`,'body',[side*shoulder,shoulderY,0],[endX,handY+.22,.04],broad?.19:.095,broad?.15:.072,body);
     sphere(`hand-${side}-token-humanoid-${arm}`,'body',[endX,handY,.15],[broad?.23:.13,y(.17),broad?.17:.12],1,skin);
@@ -438,7 +439,37 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
       taperedCurve(`token-world-legacy-floating-hair-ribbon-${side}`,'accent',[[side*.18,3.16,-.12],[side*.58,3.01,-.19],[side*.97,2.72,-.17],[side*1.13,3.04,-.12]],.026,.013,'#caa3a9',30,8,.4);
     }
   }
-  if(variant==='eva-angel')for(const side of sides)sphere(`token-eva-purple-orb-${side}`,'eye',[side*.77,2.7,.15],[.21,.21,.21],2,'#b493d2');
+  if(eva) {
+    // At the front of the print, the open palm overlaps the waist and carries a third light.
+    const gold='#ceac60', lilac='#9d74bb';
+    for (const side of sides) {
+      sphere(`token-eva-purple-orb-${side}`,'eye',[side*.702,2.566,.202],[.232,.232,.21],1,'#c89ae9');
+      part(`token-eva-shoulder-bezel-${side}`,new THREE.TorusGeometry(.23,.031,5,16),
+        'accent',[side*.702,2.566,.279],undefined,undefined,gold);
+      solid(`token-eva-cuirass-${side}`,'accent',
+        [[0,0],[side*.48,.139],[side*.359,-.296],[side*.091,-.554],[0,-.51]],
+        .091,[0,2.294,.282],undefined,ivory);
+      for (let i=0;i<3;i++) {
+        const x=side*(.16+.095*i);
+        taperedCurve(`token-eva-lock-${side}-${i}`,'body',
+          [[x*.42,3.319,.165],[x,3.203,.251],[x*1.217,2.882,.166],[x*1.393,2.529,-.165]],
+          .075,.014,'#dfcebb',9,5);
+        solid(`token-eva-hip-fan-${side}-${i}`,'accent',[[0,0],[side*.123,.178],[side*.39,-.553],[side*.083,-.318]],
+          .066,[x,1.58-i*.06,.162],undefined,i===1?lilac:gold);
+      }
+    }
+    part('hand-1-eva-palm',new THREE.SphereGeometry(1,12,8),'body',[.631,1.28,.439],
+      [.453,.181,.517],[-.356,0,.57],ivory);
+    for(let i=0;i<4;i++) {
+      const x=.264+i*.156;
+      rod('hand-1-eva-finger-'+i,'body',[x,1.215,.658],[x-.392,1.021-i*.108,1.196-i*.045],
+        .124,.052,ivory);
+    }
+    rod('hand-1-eva-thumb','body',[.88,1.38,.399],[.949,1.369,.882],.122,.096,gold);
+    sphere('hand-1-eva-pearl','eye',[.447,1.613,.726],[.304,.284,.227],1,'#ffdfef');
+    part('hand-1-eva-halo',new THREE.TorusGeometry(.331,.036,6,20),'accent',
+      [.447,1.613,.745],undefined,[.122,.17,.247],lilac);
+  }
   if(variant==='radian')for(const side of sides)sphere(`hand-${side}-token-radian-blue-energy`,'eye',[side*.93,1.52,.31],[.24,.26,.1],2,'#84bdda');
   if(broad||['armored-phantasm','vassal'].includes(variant)){
     solid('token-fiend-chest-armor','accent',[[-.36,.26],[0,.36],[.36,.26],[.3,-.25],[0,-.45],[-.3,-.25]],.08,[0,y(2.06),.29],undefined,accent);
@@ -462,6 +493,43 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     }
   }
   if(variant==='doppel'){
+    const leather='#2d2b37', trim='#babaac', red='#ff4159';
+    part('token-doppel-visor',new THREE.CylinderGeometry(.296,.324,.291,12),'dark',
+      [0,y(3.094),.041],undefined,undefined,'#191826');
+    for(const side of sides) {
+      solid('token-doppel-slit-'+side,'eye',[[0,0],[side*.176,.059],[side*.149,-.033],[side*.037,-.067]],
+        .022,[side*.027,y(3.123),.379],undefined,red);
+      solid('token-doppel-vest-'+side,'body',[[0,0],[side*.177,.029],[side*.284,-.694],[side*.091,-.741]],
+        .094,[side*.13,y(2.489),.313],undefined,leather);
+      part('token-doppel-boot-toe-'+side,new THREE.SphereGeometry(1,10,6),'dark',
+        [side*.392,.136,.395],[.214,.118,.24],undefined,leather);
+      part('token-doppel-coat-sleeve-'+side,new THREE.CylinderGeometry(.184,.102,.415,12),'body',
+        [side*.691,1.647,.055],undefined,[0,0,side*.38],trim);
+    }
+    part('token-doppel-scarf',new THREE.TorusGeometry(.335,.089,6,22),'accent',
+      [0,y(2.72),.04],undefined,[1.34,.12,.021],'#b2965f');
+    box('token-doppel-belt','dark',[0,y(1.532),.211],[.756,.131,.211],undefined,leather);
+    box('token-doppel-clasp','accent',[0,y(1.534),.34],[.176,.137,.037],undefined,trim);
+    // The displaced violet double is a second, smaller silhouette in the rear plane.
+    const tint='#6b497f', shade='#402650';
+    part('token-doppel-echo-head',new THREE.SphereGeometry(1,12,8),'dark',
+      [.817,2.076,-.678],[.281,.296,.243],undefined,shade);
+    part('token-doppel-echo-hat',new THREE.CylinderGeometry(.218,.265,.255,12),'dark',
+      [.817,2.315,-.678],undefined,[0,0,-.187],tint);
+    part('token-doppel-echo-brim',new THREE.CylinderGeometry(.39,.403,.061,12),'dark',
+      [.817,2.222,-.678],undefined,[0,0,-.187],shade);
+    part('token-doppel-echo-coat',new THREE.CylinderGeometry(.354,.277,.816,10),'dark',
+      [.81,1.376,-.72],[1,1,.731],undefined,tint);
+    for(const side of sides) {
+      sphere('token-doppel-echo-eye-'+side,'eye',[.817+side*.108,2.089,-.439],[.072,.031,.023],0,'#fa69bc');
+      rod('token-doppel-echo-arm-'+side,'dark',[.81+side*.311,1.7,-.681],[.81+side*.631,1.069,-.349],.128,.091,shade);
+      rod('token-doppel-echo-leg-'+side,'dark',[.81+side*.13,1.066,-.667],[.78+side*.291,.287,-.425],.153,.103,shade);
+    }
+    for(let i=0;i<4;i++) {
+      const h=.873+i*.434;
+      taperedCurve('token-doppel-echo-trail-'+i,'glow',[[-.208,h,-.44],[.658,h+.079,-.842],[1.618,h+.021,-.978]],
+        .084,.003,'#d778ff',10,6);
+    }
     box('token-doppel-backpack','dark',[0,y(2.04),-.37],[.78,y(.89),.23],undefined,dark);
     box('sword-token-doppel-gun-stock','dark',[.82,y(1.6),.26],[.22,y(.36),.16],undefined,dark);
     rod('sword-token-doppel-gun-barrel','body',[.81,y(1.81),.31],[.81,y(1.82),.86],.057,.044,body);
