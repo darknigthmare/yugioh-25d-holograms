@@ -1,5 +1,7 @@
 # Boosters et collection · 14 décembre 2026
 
+En V7, les 50 produits utilisent par défaut le mode **Raretés répertoriées**. Le [relevé des impressions](cartes-et-impressions-2026-12-14.md) décrit les références, la compatibilité avec les anciennes collections et les 233 modèles supplémentaires.
+
 Dans la préparation de partie, choisissez **Ouvrir les packs**. Les ouvertures sont gratuites et illimitées. La collection, les préférences visuelles, les Decks et les résultats sont locaux au navigateur et à l’adresse utilisée. La collection n’impose aucune restriction au Duel libre.
 
 ## De l’ouverture à la partie
@@ -27,13 +29,13 @@ Dans la préparation de partie, choisissez **Ouvrir les packs**. Les ouvertures 
 
 Une ouverture de chacun des **50 produits** donne **163 lots** et **1 349 exemplaires**, dont 11 listes de Decks prêtes à jouer en comptant celles incluses dans des coffrets. Le catalogue distingue 394 cartes accessibles avec illustration dans le profil TCG du dépôt, dont 51 monstres. Il propose 20 finitions réparties entre les produits. Les fenêtres des quatre Decks révèlent l’Ultra Rare incluse.
 
-Le [catalogue des produits](../../src/sealed/Products.js) définit les populations, les emplacements fixes et les poids de chaque finition. Dans Astre d’Argent, la cinquième carte est Rare à 72 %, Super Rare à 18 %, Ultra Rare à 8 % et Secrète Rare à 2 %. Les tirages aléatoires évitent de répéter la même carte dans un même sachet. Les Decks préconstruits conservent leurs copies fixes. Le nom, le logo, les six illustrations d’emballage et les sons ont été créés pour ce simulateur. Les cartes illustrées utilisent les fichiers déjà fournis par le projet.
+Le [catalogue des produits](../../src/sealed/Products.js) définit les populations, les emplacements fixes et les poids de chaque finition. Dans Astre d’Argent, la cinquième carte est Rare à 72 %, Super Rare à 18 %, Ultra Rare à 8 % et Secrète Rare à 2 %. Les tirages aléatoires évitent de répéter la même carte dans un même sachet. Les Decks préconstruits conservent leurs copies fixes. Les noms, les six illustrations d’emballage et les sons sont propres au simulateur. La version française du logo en V7 est adaptée de la photo du sachet fournie par le joueur. Les cartes illustrées utilisent les fichiers déjà fournis par le projet.
 
 Le [guide des finitions](../../src/sealed/Finishes.js) décrit le traitement du nom, de l’illustration, des étoiles, de l’attribut et des cadres. Le déplacement du pointeur ou du doigt change les reflets. Les effets de papier, d’encre métallique, de diffraction et de relief sont des simulations à l’écran. Les couleurs dépendent de l’appareil et des scans disponibles, dont certains portent déjà des inscriptions ou un reflet imprimé. Les 50 éditions, leurs proportions et leurs probabilités sont des créations du projet. Le guide permet des combinaisons visuelles indépendantes des tirages.
 
 ## Modèles et contrôles
 
-Les modèles individuels du catalogue libre passent de **34 à 152 sur 9 374** (1,62 %). Les 9 222 autres monstres ont une silhouette partagée. Parmi les 118 nouvelles géométries, 17 utilisent des illustrations locales comme référence et 101 reposent sur des formes originales. Les 51 monstres proposés dans les produits ont chacun un modèle individuel. La métrique porte sur la présence de la géométrie. La ressemblance avec un objet physique ou un personnage n’a pas de score vérifiable.
+En V6, les modèles individuels du catalogue libre passent de **34 à 152 sur 9 374** (1,62 %). Les 9 222 autres monstres avaient une silhouette partagée. Parmi les 118 nouvelles géométries, 17 utilisent des illustrations locales comme référence et 101 reposent sur des formes originales. Les 51 monstres proposés dans les produits ont chacun un modèle individuel. La métrique porte sur la présence de la géométrie. La ressemblance avec un objet physique ou un personnage n’a pas de score vérifiable.
 
 Les tests inclus couvrent notamment les 394 cartes accessibles, les limites de copies et le démarrage des 11 Decks dans le moteur natif, le rechargement du classeur, les variantes, les géométries, les finitions, la gestion des sons et les animations. La couverture des règles reste limitée aux scénarios réellement exercés.
 

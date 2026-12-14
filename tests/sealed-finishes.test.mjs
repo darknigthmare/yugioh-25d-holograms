@@ -16,7 +16,10 @@ class Element {
   setAttribute(name, value) { this[name] = value; }
   appendChild(child) { this.children.push(child); }
   replaceChildren(...children) { this.children = children; }
-  addEventListener(name, fn) { this.handlers[name] = fn; }
+  addEventListener(name, fn) {
+    const existing = this.handlers[name];
+    this.handlers[name] = existing ? (...args) => { existing(...args); fn(...args); } : fn;
+  }
   getBoundingClientRect() { return { left: 10, top: 15, width: 100, height: 146 }; }
   set innerHTML(_) { assert.fail('A card name is text, never HTML'); }
   find(cls) {
@@ -97,7 +100,8 @@ test('level, rank, pendulum, link and spell masks follow their separate print la
 
 test('the name mask selects light and dark letter shapes without modifying the scan', () => {
   const pixels = new Uint8ClampedArray([240, 250, 255, 255, 0, 0, 0, 255, 255, 0, 255, 255]);
-  const ctx = { drawImage() {}, getImageData() { return { data: pixels }; }, putImageData() {} };
+  let mask;
+  const ctx = { drawImage() {}, getImageData() { return { data: pixels.slice() }; }, putImageData(p) { mask = p.data; } };
   const mock = { createElement(tag) {
     if (tag === 'canvas') return { getContext: () => ctx, toDataURL: () => 'data:image/png;base64,AAAA' };
     return new Element(tag, this);
@@ -111,7 +115,7 @@ test('the name mask selects light and dark letter shapes without modifying the s
     scan.handlers.load();
     assert.equal(title.hidden, false);
     assert.equal(scan.src, src);
-    assert.deepEqual([pixels[3], pixels[7], pixels[11]], expected);
+    assert.deepEqual([mask[3], mask[7], mask[11]], expected);
   }
 });
 
@@ -160,4 +164,116 @@ test('pointer movement stays local to each card, respects secondary touches, cla
     assert.equal(face.dataset.lit, undefined);
   }
   assert.deepEqual(print('common').handlers, {});
+});
+
+test('the parallel finish represents Ultra Parallel with a gold name and full foil field', () => {
+  const card = print('parallel');
+  assert.equal(FINISHES.parallel.label, 'Ultra Parallèle Rare');
+  assert.equal(FINISHES.parallel.level, FINISHES.ultra.level);
+  assert.equal(card.dataset.ink, 'gold');
+  assert.equal(card.dataset.coverage, 'face');
+  assert.equal(card.dataset.pattern, 'parallel');
+});
+
+test('all illustrated Link cards keep only the actual directions illuminated', () => {
+  for (const [id, directions] of [[77637979, ['bottom-left', 'bottom-right']], [98978921, ['bottom']]]) {
+    const face = print('premiumGold', getSealedCard(id));
+    const frame = face.find('foil-arrows');
+    assert.equal(frame.children.length, 8);
+    assert.equal(new Set(frame.children.map(c => c.dataset.direction)).size, 8);
+    assert.deepEqual(frame.children.filter(c => c.dataset.active).map(c => c.dataset.direction), directions);
+    assert.equal(face.find('foil-stars'), undefined);
+    assert.equal(face.dataset.link, 'true');
+  }
+  assert.equal(print('ultra', monster).find('foil-arrows'), undefined);
+  const extra = { ...monster, type: 'Link Monster', linkArrows: ['left', 'left', '<svg>'] };
+  const frame = print('secret', extra).find('foil-arrows');
+  assert.equal(frame.children.filter(c => c.dataset.active).length, 1);
+});
+
+test('both Pendulum gems, spell subtype medallions and gold plate borders are separate layers', () => {
+  for (const id of [94415058, 20409757]) {
+    const pendulum = print('premiumGold', getSealedCard(id));
+    assert.deepEqual(pendulum.find('foil-scales').children.map(c => c.dataset.side), ['left', 'right']);
+    assert.ok(pendulum.find('foil-mat'));
+    assert.ok(pendulum.find('foil-heading'));
+    assert.ok(pendulum.find('foil-rules'));
+  }
+  assert.ok(print('ultra', getSealedCard(22702055)).find('foil-subtype'));
+  assert.equal(print('ultra', getSealedCard(83764718)).find('foil-subtype'), undefined);
+  assert.equal(print('rare', getSealedCard(20409757)).find('foil-scales'), undefined);
+  assert.equal(print('secret', getSealedCard(84013237)).dataset.xyz, 'true');
+});
+
+test('title and relief masks are generated from local ink once across different finishes and exclude body text', () => {
+  const recorded = [];
+  const mock = {
+    createElement(tag) {
+      if (tag !== 'canvas') return new Element(tag, this);
+      return {
+        getContext: () => ({
+          drawImage() {},
+          getImageData(_, __, w, h) {
+            const data = new Uint8ClampedArray(w*h*4);
+            for (let y = 0; y < h; y++) {
+              for (let x = Math.floor(w/2); x < w; x++) data.fill(255, (y*w+x)*4, (y*w+x+1)*4);
+            }
+            return { data, w, h };
+          },
+          putImageData(pixels) { recorded.push(pixels); }
+        }),
+        toDataURL: () => 'data:image/png;base64,AAAA' + recorded.length
+      };
+    }
+  };
+  for (const key of ['ghost', 'premiumGold', 'ultimate', 'collector']) {
+    const card = createFoilCard(monster, key, mock);
+    const img = card.find('foil-scan');
+    img.naturalWidth = 813;
+    img.naturalHeight = 1185;
+    img.handlers.load();
+    const relief = card.find('foil-relief');
+    assert.equal(relief.style['--foil-edges'], 'url(data:image/png;base64,AAAA2)');
+    assert.equal(card.find('foil-title').style.maskImage, 'url(data:image/png;base64,AAAA1)');
+    assert.equal(Boolean(relief.style.backgroundImage), key === 'ghost');
+  }
+  assert.equal(recorded.length, 2);
+  const { data, w, h } = recorded[1];
+  assert.ok(w <= 366);
+  const alpha = (x, y) => data[4*(Math.floor(y*h)*w + Math.floor(x*w)) + 3];
+  assert.equal(alpha(.5, .4), 255);
+  assert.equal(alpha(.2, .4), 0);
+  assert.equal(alpha(.5, .05), 0);
+  assert.equal(alpha(.5, .82), 0);
+});
+
+test('blocked canvas access preserves a visible print without a rectangle over the name or illustration', () => {
+  const mock = {
+    createElement(tag) {
+      return tag !== 'canvas' ? new Element(tag, this) : {
+        getContext: () => ({ drawImage() { throw new DOMException('Canvas unavailable', 'SecurityError'); } })
+      };
+    }
+  };
+  const face = createFoilCard(monster, 'premiumGold', mock);
+  face.find('foil-scan').handlers.load();
+  assert.equal(face.find('foil-title').hidden, true);
+  assert.equal(face.find('foil-relief').style['--foil-edges'], undefined);
+  assert.ok(face.find('foil-scan').src.endsWith('/70095154.jpg'));
+  assert.ok(face.find('foil-film'));
+});
+
+test('horizontal and vertical movement both change diffraction without leaving the applied angle behind', () => {
+  const face = print('starlight');
+  const angles = new Set(), phases = new Set();
+  for (const [clientX, clientY] of [[10,15], [110,15], [10,161], [110,161]]) {
+    face.handlers.pointermove({ isPrimary: true, clientX, clientY });
+    angles.add(face.style['--foil-angle']);
+    phases.add(face.style['--foil-phase']);
+  }
+  assert.equal(angles.size, 4);
+  assert.equal(phases.size, 4);
+  face.handlers.pointerleave();
+  assert.equal(face.style['--foil-angle'], undefined);
+  assert.equal(face.style['--foil-phase'], undefined);
 });

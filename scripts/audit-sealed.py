@@ -85,14 +85,48 @@ def run(page, url, out, view, all_products):
         view['finishes'] = finishes
         for key in finishes:
             click(f'.se-swatch[data-finish="{key}"]')
-            assert prints('.se-demo .foil-card')[0][1] == key
+            identity, rarity = prints('.se-demo .foil-card')[0]
+            assert rarity == key
+            assert 'Finition libre' not in page.locator('.se-demo .se-proxy').inner_text()
+            assert int(page.locator('.se-example select').last.input_value()) == identity
         card = page.locator('.se-demo .foil-card')
         card.scroll_into_view_if_needed()
         if not view['touch']:
             card.hover()
             assert card.get_attribute('data-lit') == 'true'
         capture('finishes')
+        page.locator('.se-example select').first.select_option('same')
+        chosen = prints('.se-demo .foil-card')[0][0]
+        click('.se-swatch[data-finish="common"]')
+        assert prints('.se-demo .foil-card') == [(chosen, 'common')]
         click('#se-back')
+
+    def check_settings():
+        def logo():
+            return page.evaluate("document.documentElement.dataset.pkgLogo || ''")
+
+        click('#se-settings')
+        mode = page.locator('select[aria-label="Mode de tirage"]')
+        assert mode.input_value() == 'standard'
+        mode.select_option('classic')
+        logo_input = page.locator('#se-logo')
+        logo_input.set_input_files({'name':'invalid.png', 'mimeType':'image/png', 'buffer':b'<svg/>'})
+        page.locator('#se-preferences [role=status]').filter(has_text='valide').wait_for()
+        assert not logo()
+        logo_input.set_input_files(str(ROOT / 'public/sealed/marque-fr.webp'))
+        ui.wait_until(page, "()=>document.documentElement.dataset.pkgLogo==='custom'")
+        assert page.locator('.se-logo-preview').evaluate('img=>img.decode().then(()=>img.naturalWidth)') > 0
+        capture('settings')
+        click('#se-pref-close')
+        enter(0)
+        assert logo() == 'custom'
+        click('#se-settings')
+        assert mode.input_value() == 'classic'
+        mode.select_option('standard')
+        click('#se-logo-reset')
+        assert not logo()
+        click('#se-pref-close')
+        view['settings'] = 'ok'
 
     def library(pulled):
         click('#se-library')
@@ -105,6 +139,18 @@ def run(page, url, out, view, all_products):
         capture('library')
         code, finish = entries[0]
         search = page.locator('.se-tools [type=search]')
+        by_print = page.locator('select[aria-label="Filtrer par impression"]')
+        by_print.select_option('listed')
+        badge = page.locator(PRINT + ' .se-proxy').first.inner_text()
+        assert 'Finition libre' not in badge and 'Proxy · ' in badge
+        printing = badge.split(' · ')[-1]
+        search.fill(printing)
+        assert page.locator(PRINT).count() > 0
+        search.fill('')
+        by_print.select_option('free')
+        assert all('Finition libre' in badge for badge in page.locator(PRINT + ' .se-proxy').all_inner_texts())
+        by_print.select_option('')
+        view['editionSearch'] = printing
         search.fill(str(code).zfill(8))
         page.locator('.se-tools select[aria-label="Filtrer par rareté"]').select_option(finish)
         assert prints(PRINT + ' .foil-card') == [(code, finish)]
@@ -135,6 +181,11 @@ def run(page, url, out, view, all_products):
         if not view['touch']:
             page.locator('#se-inspect .foil-card').hover()
         capture(stage)
+        assert page.locator('#se-inspect .se-text').inner_text()
+        click('#se-inspect .se-sources summary')
+        assert page.locator('#se-inspect .se-sources li').count() > 0
+        capture(stage + '-editions')
+        click('#se-inspect .se-sources summary')
         if stage == 'library-detail':
             click('#se-add')
             ui.wait_until(page, "()=>document.querySelector('#se-inspect [role=status]')?.textContent")
@@ -159,6 +210,7 @@ def run(page, url, out, view, all_products):
         return prints(PRINT + ' .foil-card')
 
     enter(0)
+    check_settings()
     check_finishes()
     products = page.locator(PRODUCT).evaluate_all("""buttons => buttons.map(({dataset:d}) =>
         ({id:d.productId, kind:d.kind, count:Number(d.count)}))""")
@@ -190,6 +242,7 @@ def run(page, url, out, view, all_products):
             click('#se-next-c')
             second = reveal(total)
         cards = recap(total)
+        assert all('Finition libre' not in label for label in page.locator(PRINT + ' .se-proxy').all_inner_texts())
         assert lead == cards[0] and 0 < len(cards) <= count
         record = dict(product, firstBatch=len(cards))
         view['opened'].append(record)

@@ -20,8 +20,9 @@ import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
 import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
 import { DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
-import { PRODUCTS, SEALED_CARD_IDS, openProduct } from '../src/sealed/Products.js';
+import { PRODUCTS, SEALED_CARD_IDS, getSealedCard, isSealedPrint, openProduct } from '../src/sealed/Products.js';
 import { FINISHES } from '../src/sealed/Finishes.js';
+import { hasPrintReference, printDescription } from '../src/sealed/PrintReferences.js';
 
 const path = new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url);
 const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' + asset, import.meta.url));
@@ -86,6 +87,15 @@ const sealedProducts = PRODUCTS.filter(p => {
     && pulls.every(c => sealedCards.has(c.id) && Object.hasOwn(FINISHES,c.rarity));
 });
 const finishes = new Set(PRODUCTS.flatMap(p => p.rarities));
+const referenced = id => Object.keys(FINISHES).some(key => hasPrintReference(id,key));
+const combinations = SEALED_CARD_IDS.flatMap(id => Object.keys(FINISHES)
+  .filter(key => hasPrintReference(id,key)).map(key => [id,key]));
+const verified = SEALED_CARD_IDS.filter(id => {
+  const card = getSealedCard(id);
+  const template = createNativeTcgCardTemplate(resources,id);
+  return template?.tcgCopyLimit > 0 && Number(template.id) === id && card.name === template.name
+    && printDescription(card) === template.desc && referenced(id);
+});
 const data = {
   format: format.effectiveDate, asOf: format.asOf,
   catalogue: { native: cards.length, tcg: tcg.length, tcgDeckEligible: tcg.filter(c => c.tcgCopyLimit > 0).length },
@@ -94,6 +104,10 @@ const data = {
     ['sealed', 'Produits avec illustration et tirage complet', sealedProducts.length, PRODUCTS.length],
     ['finishes', 'Finitions proposées par les produits', Object.keys(FINISHES).filter(f => finishes.has(f)).length, Object.keys(FINISHES).length],
     ['prints', 'Cartes des packs avec image locale', cards.filter(c => sealedCards.has(Number(c.id)) && reference(c)).length, sealedCards.size],
+    ['verified', 'Cartes avec identité TCG, texte et impression répertoriée', verified.length, sealedCards.size],
+    ['associations', 'Paires carte et rareté répertoriées dans les recettes', combinations.filter(([id,key]) => isSealedPrint(id,key)).length, combinations.length],
+    ['documented', 'Produits garantissant des raretés répertoriées en mode standard', PRODUCTS.filter(p => p.documented).length, PRODUCTS.length],
+    ['samples', 'Raretés avec exemple d’impression répertorié', Object.keys(FINISHES).filter(f => SEALED_CARD_IDS.some(id => hasPrintReference(id,f))).length, Object.keys(FINISHES).length],
     ['sealed3d', 'Monstres des packs avec modèle individuel', sealedMonsters.filter(individual).length, sealedMonsters.length],
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
     ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],

@@ -1,9 +1,13 @@
+import { coastGroups } from './HologramWildlifeCoastProfiles.js';
+import { landGroups } from './HologramWildlifeLandProfiles.js';
+
 // Per-print sculpt selections. Identifiers are canonical public passcodes,
 // never dynamic card names, controller information or a random seed.
 // A motif selects the anatomy and articulated features used by each builder.
 // A reference path is present only for the 17 illustrations in the project.
 const illustrated = new Set(['vanguard', 'armor', 'magi', 'rider', 'goblin']);
 const groups = [
+  ...coastGroups, ...landGroups,
   ['vanguard', 'warrior', 'blade', [
     [64428736, 'gator', '#77ac35', '#e93029'],
     [49791927, 'armored-tiger', '#e68d38', '#506eb5'],
@@ -155,6 +159,7 @@ export const WILDLIFE_PROFILES = Object.freeze(Object.fromEntries(
     id, Object.freeze({
       id: 'nature-' + motif, family, anatomy: motif, wildlifeGroup: group, body, accent, eye: '#ffe586',
       attack: effect || attack,
+      ...(id === 65170459 ? { digital: true } : {}),
       ...(id === 98978921 ? { referenceArt: '/tokens/duel-cropped/98978921.jpg', digital: true } : {}),
       ...(id === 67922702 ? { referenceArt: '/tokens/generators/67922702.jpg' } : {}),
       ...(illustrated.has(group) ? { referenceArt: '/cards/cropped/' + id + '.jpg' } : {})

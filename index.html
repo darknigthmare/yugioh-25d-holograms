@@ -64,7 +64,7 @@
             <input type="radio" name="game-mode" value="sandbox" aria-describedby="mode-description">
             <span>
               <strong>Anime Sandbox</strong>
-              <small>Recherche API et liberté d’expérimentation activées.</small>
+              <small>Cartes du catalogue et effets simplifiés.</small>
             </span>
           </label>
         </fieldset>
@@ -344,15 +344,14 @@
       <!-- Card Search Engine -->
       <div id="sandbox-panel" class="search-panel hidden" aria-hidden="true">
         <div class="panel-header">
-          <span>MODE SANDBOX — CARTES API</span>
+          <span>MODE SANDBOX — CATALOGUE</span>
         </div>
-        <p class="search-note">Ajoutez une carte à votre main pendant votre Main Phase.</p>
+        <p class="search-note">Pendant votre Main Phase, ajoutez une carte à votre main ou à votre Extra Deck selon son type.</p>
         <div class="search-input-wrapper">
           <label class="sr-only" for="search-input">Rechercher une carte dans la base</label>
-          <input type="text" id="search-input" class="search-input" placeholder="Rechercher une carte...">
+          <input type="text" id="search-input" class="search-input" placeholder="Nom ou numéro de carte" maxlength="128">
         </div>
-        <div id="search-results" class="search-results">
-          <!-- Dynamically populated from API -->
+        <div id="search-results" class="search-results" aria-live="polite">
         </div>
       </div>
       <!-- Nonmodal field prompt; cards and zones remain visible and reachable. -->

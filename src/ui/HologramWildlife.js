@@ -1,3 +1,6 @@
+import { coastBuilders } from './HologramWildlifeCoast.js';
+import { landBuilders } from './HologramWildlifeLand.js';
+
 // Closed volumes use the creature loft's parallel-transported rings. Moving
 // appendages are attached to the same pivots as HologramPoseAnimation.
 const sides = [-1, 1];
@@ -1122,8 +1125,12 @@ function rider({ body, accent, oval, curve, twig, plume, eyes, bead }) {
   }
 }
 
-const builders = { armor, magi, mechanical: flyingMachines, rider, goblin, vanguard, stone, predator: predators, mammal: mammals, bird: birds, fish, pond,
-  insect: insects, flower: flowers, garden };
+const builders = {
+  ...coastBuilders, ...landBuilders,
+  armor, magi, mechanical: flyingMachines, rider, goblin, vanguard, stone,
+  predator: predators, mammal: mammals, bird: birds, fish, pond, insect: insects,
+  flower: flowers, garden
+};
 
 export function buildWildlife(profile, tools) {
   const build = builders[profile.wildlifeGroup];

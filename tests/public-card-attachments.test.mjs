@@ -22,12 +22,12 @@ const host = (overrides = {}) => ({
 });
 
 // Exercise the actual production input path without a browser or generated build.
-function inspector(game, getCardById = hidden) {
+function inspector(game, verifiedPlayableCard = hidden) {
   const display = { innerHTML: '' };
   const document = { querySelector: () => null, getElementById: id => id === 'inspector-display' ? display : null };
   const section = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
   const context = { ...attachments, createCardPrint, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
-    game, getCardById, document };
+    game, verifiedPlayableCard, nativeCatalogueToolkit: null, nativeCatalogueResources: null, document };
   vm.runInNewContext([
     section('let inspectorRequest =', "document.addEventListener('mouseover'"),
     section('let inspectedBoardCard =', 'const sideDeckModal'),
@@ -85,15 +85,22 @@ test('the inspector follows a face-up card onto the opponent’s side, and clear
   assert.doesNotMatch(display.innerHTML, /Second|Host/);
 });
 
-test('a stale catalogue reply and unavailable private piles cannot displace a recent public inspection', async () => {
+test('a superseded local catalogue lookup and unavailable private piles cannot displace a recent public inspection', async () => {
   const card = host(), state = board({ playerMonsters: [card] });
-  let release;
-  const { display, inspect } = inspector(state, () => new Promise(resolve => { release = resolve; }));
-  const old = inspect({ id: 12 });
-  await inspect(card);
-  release({ id: 12, name: 'Previous' });
-  await old;
+  // Local verification is synchronous. Interleave a newer public inspection
+  // during lookup, before the first call can replace its result.
+  let newer;
+  const { display, inspect } = inspector(state, id => {
+    if (id === '12') newer = inspect(card);
+    return { id, name: 'Previous' };
+  });
+  await inspect({ id: 11 });
+  assert.match(display.innerHTML, /Previous/);
+  await inspect({ id: 12 });
+  assert.ok(newer);
+  await newer;
   assert.match(display.innerHTML, /Second/);
+  assert.doesNotMatch(display.innerHTML, /Previous/);
   const own = host({ location: 'banished', isSetFaceDown: true, name: 'My banished card', uid: 'own' });
   state.playerBanished = [own];
   await inspect(own);

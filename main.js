@@ -1,5 +1,6 @@
 import { DuelGame } from './src/game.js';
 import { NATIVE_CARDS } from './src/core/native/NativeCardRegistry.js';
+import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/VerifiedCards.js';
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
@@ -52,7 +53,7 @@ import {
   stopBGM,
   setBGMStyle
 } from './src/audio.js';
-import { searchCards, getCardById } from './src/api.js';
+import { searchCards } from './src/api.js';
 import {
   STARTER_CARDS,
   EXTRA_DECK_CARDS,
@@ -1666,7 +1667,7 @@ async function inspectVisibleCard(target) {
   }
 
   const request = ++inspectorRequest;
-  const card = await getCardById(id);
+  const card = verifiedPlayableCard(id, nativeCatalogueToolkit, nativeCatalogueResources);
   if (card && request === inspectorRequest && inspectable.isConnected
     && inspectable.dataset.cardVisible === 'true' && inspectable.dataset.id === id) updateInspector(card);
 }
@@ -1827,7 +1828,8 @@ let nativeCatalogueToolkit = null;
 let nativeCataloguePromise = null;
 let nativeTcgPolicy = null;
 const nativeBuilderOptions = (mode = selectedGameMode) => {
-  const options = { native: mode !== 'sandbox', format: mode === 'native' ? 'ALL' : 'TCG' };
+  const options = { native: mode !== 'sandbox', format: mode === 'native' ? 'ALL' : 'TCG',
+    resolveCard: id => verifiedPlayableCard(id, nativeCatalogueToolkit, nativeCatalogueResources, mode) };
   if (!nativeCatalogueResources || !nativeCatalogueToolkit) return options;
   return { ...options, ...(mode === 'strict' ? nativeTcgPolicy : {}),
     isSupportedCard: (card, section) => nativeCatalogueToolkit.isSupportedNativeCatalogueCard(nativeCatalogueResources, card, section),
@@ -1894,21 +1896,16 @@ const canonicalCardTemplates = new Map(
 
 function canonicalCustomDeckIds(ids) {
   return (Array.isArray(ids) ? ids : []).flatMap(id => {
+    if (!['number', 'string'].includes(typeof id) || !/^\d{1,9}$/.test(id) || Number(id) === 0) return [];
     const template = canonicalCardTemplates.get(normalizeStrictCardId(id));
-    return template ? [String(template.id)] : /^\d{1,9}$/.test(String(id)) && Number(id) > 0 ? [normalizeStrictCardId(id)] : [];
+    return [template ? String(template.id) : normalizeStrictCardId(id)];
   });
 }
 
 function normalizeCustomDeckIds(mainIds, extraIds) {
-  return {
-    main: canonicalCustomDeckIds(mainIds)
-      .filter(id => {
-        const template = knownCardTemplates.get(id);
-        return !template || !isTemplateExtraDeckCard(template);
-      }),
-    extra: canonicalCustomDeckIds(extraIds)
-      .filter(id => !knownCardTemplates.has(id) || isTemplateExtraDeckCard(knownCardTemplates.get(id)))
-  };
+  // Keep unresolved and misplaced entries visible for removal. Validation
+  // must reject an invalid deck instead of silently launching a shorter one.
+  return { main: canonicalCustomDeckIds(mainIds), extra: canonicalCustomDeckIds(extraIds) };
 }
 
 const savedCustomDeck = readStoredJson(STORAGE_KEYS.customDeck, { main: [], extra: [] });
@@ -2192,7 +2189,7 @@ function updateModeControls() {
       ? (matchMode
         ? 'Match TCG Advanced : Side Deck, choix du premier joueur et premier à deux victoires.'
         : 'TCG Advanced : catalogue natif et liste complète des cartes interdites, limitées et semi-limitées.')
-      : selectedGameMode === 'native' ? 'Duel libre : les 339 Terrains TCG, OCG et annoncés, avec leurs effets complets. Trois copies par nom ; Main Deck de 40 à 60 cartes.' : 'Anime Sandbox : recherche API et expérimentations libres activées.';
+      : selectedGameMode === 'native' ? 'Duel libre : les 339 Terrains TCG, OCG et annoncés, avec leurs effets complets. Trois copies par nom ; Main Deck de 40 à 60 cartes.' : 'Anime Sandbox : recherche par nom ou numéro parmi les cartes du catalogue. Certains effets sont simplifiés.';
   }
 }
 
@@ -2299,7 +2296,7 @@ async function addSealedCard(id, isCurrent) {
 }
 
 function getCustomDeckCards() {
-  const resolve = ids => ids.map(id => knownCardTemplates.get(id) || { id, name: `Carte ${id} — chargement requis`, card_type: 'unknown' });
+  const resolve = ids => ids.map(id => knownCardTemplates.get(id) || { id });
   return {
     mainDeck: resolve(customDeckMainIds),
     extraDeck: resolve(customDeckExtraIds),
@@ -2394,7 +2391,20 @@ function initDeckBuilderUI() {
   updateDeckBuilderList();
   filterDeckBuilderLibrary();
   const catalogueStatus = document.getElementById('builder-catalogue-status');
-  if (selectedGameMode !== 'sandbox') {
+  if (selectedGameMode === 'sandbox') {
+    const needsCatalogue = [...customDeckMainIds, ...customDeckExtraIds, ...customDeckSideIds]
+      .some(id => !knownCardTemplates.has(id));
+    if (!nativeCatalogueResources && needsCatalogue) {
+      if (catalogueStatus) catalogueStatus.textContent = 'Vérification des cartes du Deck sauvegardé…';
+      ensureNativeCatalogue().then(() => {
+        if (selectedGameMode === 'sandbox' && currentSelectedDeckId === 'custom') initDeckBuilderUI();
+      }).catch(() => {
+        if (catalogueStatus) catalogueStatus.textContent = 'Vérification impossible. Retirez les cartes non vérifiées ou réessayez.';
+      });
+    } else if (catalogueStatus) {
+      catalogueStatus.textContent = 'Cartes du mode Sandbox. Les cartes sauvegardées sont vérifiées à partir de leur numéro.';
+    }
+  } else {
     if (nativeCatalogueResources) {
       const count = selectedGameMode === 'strict'
         ? nativeCatalogueToolkit.getNativeTcgCardCatalogueCount(nativeCatalogueResources)
@@ -2408,7 +2418,7 @@ function initDeckBuilderUI() {
         if (catalogueStatus) catalogueStatus.textContent = 'Chargement impossible. Changez de mode puis réessayez.';
       });
     }
-  } else if (catalogueStatus) catalogueStatus.textContent = 'Bibliothèque illustrée : 339 Terrains et 51 autres cartes. La disponibilité et les restrictions TCG sont indiquées sur chaque carte.';
+  }
 }
 
 function updateDeckBuilderList() {
@@ -2430,14 +2440,20 @@ function updateDeckBuilderList() {
     const grid = document.createElement('div');
     grid.className = 'builder-cards-grid';
     ids.forEach((id, index) => {
-      const template = knownCardTemplates.get(id) || { id, name: `Carte ${id} — chargement requis`, image_url_cropped: '/cards/native-unknown.png', nativeCatalogueOnly: true };
+      const template = knownCardTemplates.get(id);
       const cardItem = document.createElement('button');
       cardItem.type = 'button';
       cardItem.className = 'builder-card-item';
-      renderBuilderCardFace(cardItem, template);
-      wearFinish?.(cardItem, template.id);
-      cardItem.title = `${template.name} (Cliquez pour retirer)`;
-      cardItem.setAttribute('aria-label', `Retirer ${template.name} du ${label}`);
+      if (template) {
+        renderBuilderCardFace(cardItem, template);
+        wearFinish?.(cardItem, template.id);
+      } else {
+        cardItem.classList.add('unverified-code');
+        cardItem.textContent = `${id} · ${nativeCatalogueResources ? 'Inconnu' : 'À vérifier'} ×`;
+      }
+      const title = template?.name ?? `Numéro ${id}`;
+      cardItem.title = `${title} (Cliquez pour retirer)`;
+      cardItem.setAttribute('aria-label', `Retirer ${title} du ${label}`);
       cardItem.addEventListener('click', () => {
         ids.splice(index, 1);
         saveCustomDeck();
@@ -2561,7 +2577,8 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   pendingAction = null;
   previousPendulumAvailable = false;
 
-  if (selectedGameMode !== 'sandbox') {
+  if (selectedGameMode !== 'sandbox' || (currentSelectedDeckId === 'custom'
+    && [...customDeckMainIds, ...customDeckExtraIds, ...customDeckSideIds].some(id => !knownCardTemplates.has(id)))) {
     try { await ensureNativeCatalogue(); }
     catch {
       if (!currentLaunch()) return;
@@ -2619,6 +2636,17 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   let opponentSideCards = (opponentPreset.side || [])
     .map(id => allTemplates.find(t => normalizeStrictCardId(t.id) === normalizeStrictCardId(id)))
     .filter(Boolean);
+
+  if (!campaignMission && !matchLaunch && (
+    playerMainCards.length !== mainIds.length || playerExtraCards.length !== extraIds.length || playerSideCards.length !== sideIds.length
+    || opponentMainCards.length !== opponentPreset.main.length || opponentExtraCards.length !== opponentPreset.extra.length
+    || opponentSideCards.length !== (opponentPreset.side?.length ?? 0)
+  )) {
+    stopHologramHum();
+    openDialog(startModal, startBtn);
+    announceStatus('Une carte du Deck est introuvable dans le catalogue. Vérifiez le Deck avant de recommencer.');
+    return;
+  }
 
   let singleStartingPlayer = 'player';
   if (campaignMission) {
@@ -2737,6 +2765,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   }, {
     isSessionCurrent: currentLaunch,
     rulesMode: selectedGameMode,
+    resolveCard: selectedGameMode === 'sandbox' ? nativeBuilderOptions('sandbox').resolveCard : undefined,
     nativeResources,
     validateDeck: ({ mainDeck, extraDeck }, mode) => validateCustomDeck({ mainDeck, extraDeck, sideDeck: [] }, mode, {
       ...nativeBuilderOptions(mode), ...(matchLaunch?.banlistId ? { banlistId: matchLaunch.banlistId } : {})
@@ -4891,25 +4920,38 @@ const searchInput = document.getElementById('search-input');
 const searchResults = document.getElementById('search-results');
 let searchTimeout = null;
 let latestSearchRequest = 0;
+let sandboxSearchController = null;
 
 searchInput.addEventListener('input', () => {
   clearTimeout(searchTimeout);
+  sandboxSearchController?.abort();
   latestSearchRequest += 1;
 
   const query = searchInput.value;
-  if (!query || query.trim().length < 2) {
+  if (selectedGameMode !== 'sandbox' || !query || query.trim().length < 2) {
     searchResults.innerHTML = '';
     return;
   }
 
-  searchResults.innerHTML = '<div style="grid-column:1/-1; text-align:center; font-size:0.75rem; color:var(--text-dim);">Recherche...</div>';
+  searchResults.innerHTML = '<div class="search-status">Recherche...</div>';
   const requestId = latestSearchRequest;
+  const currentRequest = () => requestId === latestSearchRequest
+    && query === searchInput.value && selectedGameMode === 'sandbox';
 
   searchTimeout = setTimeout(async () => {
-    const cards = await searchCards(query);
-    if (requestId === latestSearchRequest && query === searchInput.value) {
+    try { await ensureNativeCatalogue(); }
+    catch { /* The bundled illustrated registry also works offline. */ }
+    if (!currentRequest()) return;
+    const cards = verifiedSearchResults(query, nativeCatalogueToolkit, nativeCatalogueResources);
+    if (cards.length || /^\d+$/.test(query.trim())) {
       displaySearchResults(cards);
+      return;
     }
+    // Name variants can be suggested by the API. Its data is never rendered
+    // or passed to the game. Every result is rebuilt from a bundled template.
+    sandboxSearchController = new AbortController();
+    const hints = await searchCards(query, { signal: sandboxSearchController.signal });
+    if (currentRequest()) displaySearchResults(verifiedSearchResults(query, nativeCatalogueToolkit, nativeCatalogueResources, hints));
   }, 400);
 });
 
@@ -4917,7 +4959,12 @@ function displaySearchResults(cards) {
   searchResults.innerHTML = '';
 
   if (cards.length === 0) {
-    searchResults.innerHTML = '<div style="grid-column:1/-1; text-align:center; font-size:0.75rem; color:var(--text-dim);">Aucune carte trouvée.</div>';
+    const status = document.createElement('div');
+    status.className = 'search-status';
+    status.textContent = nativeCatalogueResources
+      ? 'Aucune carte jouable trouvée dans le catalogue.'
+      : 'Catalogue complet indisponible. Aucun résultat local vérifié.';
+    searchResults.appendChild(status);
     return;
   }
 
@@ -4934,14 +4981,18 @@ function displaySearchResults(cards) {
       card.image_url_cropped,
       getCardCroppedImageUrl(card.id)
     );
-    thumbnail.style.backgroundImage = `url("${thumbnailUrl}")`;
+    const proxy = createCardPrint(card, thumbnailUrl);
+    if (proxy) thumbnail.appendChild(proxy);
+    else thumbnail.style.backgroundImage = `url("${thumbnailUrl}")`;
 
     const cardName = document.createElement('div');
     cardName.className = 'result-card-name';
     cardName.textContent = card.name;
     div.append(thumbnail, cardName);
 
-    // Click on search result adds it to player's hand! Extremely fun sandbox feature
+    const destination = isTemplateExtraDeckCard(card) ? 'votre Extra Deck' : 'votre main';
+    div.title = `Ajouter ${card.name} (${card.id}) à ${destination}${proxy ? ' · Proxy' : ''}`;
+    div.setAttribute('aria-label', div.title);
     div.addEventListener('click', () => {
       if (!game || game.winner) return;
       if (selectedGameMode !== 'sandbox' || game.rulesMode !== 'sandbox') {
@@ -4954,9 +5005,9 @@ function displaySearchResults(cards) {
       }
       playClick();
 
-      const cardState = game.addCardToHand(card, 'player');
+      const cardState = game.addSandboxCard(card.id);
       if (cardState) {
-        addLogEntry(`Ajouté à votre main : **${cardState.name}**`, 'player');
+        addLogEntry(`Ajouté à ${destination} : **${cardState.name}**`, 'player');
       }
     });
 

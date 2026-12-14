@@ -19,6 +19,7 @@ export class MatchController {
     }
 
     this.engine = options.engine || new MatchEngine(options.engineOptions);
+    this._resolveCard = options.engineOptions?.resolveCard;
     this._playerLabels = {};
     this._duelDecisions = [];
     this._pendingFirstPlayerDecision = null;
@@ -489,6 +490,29 @@ export class MatchController {
     }
     if (payload.version !== CONTROLLER_SERIALIZATION_VERSION) {
       throw new RangeError(`Unsupported match controller version: ${payload.version}`);
+    }
+
+    // A save can alter both copies of a card identically. Rebuild all card
+    // definitions before comparing pools, applying restrictions or rendering.
+    if (this._resolveCard) {
+      const state = payload.engine?.state;
+      if (!state) throw new TypeError('Serialized match state is missing.');
+      for (const decks of [state.registeredDecks, state.activeDecks, payload.controller?.stagedDecks]) {
+        if (!decks || typeof decks !== 'object' || Array.isArray(decks) || Object.keys(decks).length > 2) {
+          throw new TypeError('Serialized match decks are invalid.');
+        }
+        for (const deck of Object.values(decks)) {
+          for (const section of ['mainDeck', 'extraDeck', 'sideDeck']) {
+            if (!Array.isArray(deck?.[section])) continue;
+            if (deck[section].length > (section === 'mainDeck' ? 60 : 15)) throw new RangeError('Deck section too large.');
+            deck[section] = Array.from(deck[section], saved => {
+              const card = this._resolveCard(saved?.id);
+              if (!card) throw new RangeError('Unknown saved card.');
+              return card;
+            });
+          }
+        }
+      }
     }
 
     const trialEngine = new MatchEngine(this.engine.getValidationOptions());

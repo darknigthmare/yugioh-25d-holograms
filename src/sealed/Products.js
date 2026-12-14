@@ -1,3 +1,6 @@
+import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
+import { hasPrintReference } from './PrintReferences.js';
 import { getMission } from '../content/SoloCampaign.js';
 import { NATIVE_CARDS, getNativeFieldEligibility } from '../core/native/NativeCardRegistry.js';
 import { getTcgAdvancedRestriction, TCG_FORMAT_SNAPSHOT_DATE } from '../core/tcg/TcgAdvancedFormat.js';
@@ -36,19 +39,30 @@ const registered = NATIVE_CARDS.filter(c => {
   const status = getNativeFieldEligibility(c, 'TCG', { asOf: TCG_FORMAT_SNAPSHOT_DATE });
   return status.allowed && (status.evidence === 'primary-publication' || (c.nativeOT & 0x2));
 });
-const cards = new Map([...registered, ...additionalPrints]
-  .filter(c => getTcgAdvancedRestriction(c).copyLimit > 0)
-  .map(c => [Number(c.id), Object.freeze(c)]));
+// Keep only canonical, illustrated passcodes. The independent CDB audit in
+// sealed-products.test.mjs checks English identity and printed characteristics.
+const cards = new Map();
+for (const card of [...registered, ...additionalPrints]) {
+  if (getTcgAdvancedRestriction(card).copyLimit === 0) continue;
+  const id = Number(card.id);
+  const reference = getNativeCardReferenceArt(id);
+  if (!/^[1-9]\d{0,7}$/.test(card.id) || cards.has(id)
+    || (reference && Number(reference.cardId) !== id)
+    || !(reference?.full?.assetPath || getLocalCardImagePath(id, 'small'))) {
+    throw new RangeError('Référence de collection invalide ' + card.id);
+  }
+  cards.set(id, Object.freeze(card));
+}
 
 export const SEALED_CARD_IDS = Object.freeze([...cards.keys()]);
 
 export function getSealedCard(id) {
-  if (typeof id !== 'number' && (typeof id !== 'string' || !/^\d+$/.test(id))) return null;
+  if (typeof id !== 'number' && (typeof id !== 'string' || !/^\d{1,8}$/.test(id))) return null;
   return cards.get(Number(id)) ?? null;
 }
 
-// Each slot draws without replacement from its own pool, independently of the
-// finish. Even a constant RNG cannot stall, or turn a booster into all Fields.
+// Slots determine the family and available finishes. Even a constant RNG
+// cannot stall, or turn a booster into all Fields.
 const monsters = SEALED_CARD_IDS.filter(id => cards.get(id).card_type === 'monster');
 const spells = SEALED_CARD_IDS.filter(id => cards.get(id).card_type === 'spell' && !cards.get(id).isFieldSpell);
 const traps = SEALED_CARD_IDS.filter(id => cards.get(id).card_type === 'trap');
@@ -72,14 +86,44 @@ const foil = { super: 70, ultra: 22, secret: 7, starlight: 1 };
 const premium = { secret: 65, ultimate: 18, collector: 12, ghost: 5 };
 const luxe = { ultra: 75, ultimate: 13, collector: 12 };
 const anniversary = { secret: 75, platinumSecret: 15, quarter: 10 };
+// Special slots can feature any documented passcode with their finish.
+// Their original V6 pools stay intact for Classic draws and saved receipts.
+const showcase = (pool, ...finishes) => ({ pool, showcase: finishes });
+const byFinish = new Map();
+function matches(slot, rarity) {
+  if (slot.showcase?.includes(rarity)) {
+    if (!byFinish.has(rarity)) byFinish.set(rarity, SEALED_CARD_IDS.filter(id => hasPrintReference(id, rarity)));
+    return byFinish.get(rarity);
+  }
+  return slot.pool.filter(id => hasPrintReference(id, rarity));
+}
+
 function pack(label, pools, ...finishes) {
   const firstFinish = pools.length - finishes.length;
-  const slots = pools.map((pool, i) => ({ pool, finish: finishes[i - firstFinish] ?? 'common' }));
+  const slots = pools.map((slot, i) => ({
+    ...(Array.isArray(slot) ? {pool:slot} : slot), finish: finishes[i - firstFinish] ?? 'common'
+  }));
   return { label, slots, pack: true };
 }
 function promo(label, finish, ...ids) {
   return { label, slots: ids.map(id => ({ pool: [id], finish })) };
 }
+function revisedPromo(label, finish, ids, previous) {
+  return { ...promo(label, finish, ...ids), classicSlots: promo(label, finish, ...previous).slots };
+}
+
+// Promote only one copy of each listed passcode. Keep the exact multiset of
+// cards per Deck section, and the same number of Super and Ultra Rares.
+const deckFinishes = {
+  'synchronization': [[66602787,'common'], [83764718,'super']],
+  'pendulum-window': [[94415058,'super'], [14898066,'ultra'], [77637979,'common'], [83764718,'super']],
+  'adaptive-finale': [[77637979,'common'], [83764718,'super']],
+  'ritual-balance': [[13039848,'common'], [83764718,'super']],
+  'hold-the-line': [[13039848,'common'], [66602787,'ultra'], [83764718,'super']],
+  'three-dragons': [[13039848,'common'], [83764718,'super']],
+  'link-exchange': [[88819587,'super'], [77637979,'common'], [77637979,'common'],
+    [14898066,'ultra'], [97590747,'super']]
+};
 function deck(missionId, label, side = 'player') {
   const mission = getMission(missionId);
   const main = mission[side + 'Deck'];
@@ -87,33 +131,105 @@ function deck(missionId, label, side = 'player') {
   const slots = [...main, ...extra].map((id, i) => ({
     pool: [Number(id)], finish: i === 0 ? 'ultra' : (i === 3 || i === 6 || i >= main.length) ? 'super' : 'common'
   }));
-  return { label, deck: true, mainCount: main.length, slots };
+  const lot = { label, deck: true, mainCount: main.length, slots };
+  const changes = side === 'player' && deckFinishes[missionId];
+  if (!changes) return lot;
+  lot.classicSlots = slots.map(slot => ({ ...slot }));
+  for (const [id,finish] of changes) {
+    const slot = slots.find(s => s.pool[0] === id && s.finish !== finish);
+    if (!slot || !hasPrintReference(id,finish)) throw new Error('Impression de Deck inconnue ' + id);
+    slot.finish = finish;
+  }
+  const front = slots.findIndex(slot => slot.finish === 'ultra');
+  if (front < 0 || front >= lot.mainCount) throw new Error('Vitrine de Deck invalide');
+  [slots[0],slots[front]] = [slots[front],slots[0]];
+  return lot;
 }
 const repeat = (count, lot) => Array.from({ length: count }, (_, i) => ({ ...lot, label: lot.label + ' ' + (i + 1) }));
 
 const classic = pack('Booster classique', [originals, originals, classicMagics, originals, originals,
   classicFields, [44095762, 4206964], originals, originals], rare, 'common', 'common', 'common', 'common');
-const modern = pack('Booster série', nine, foil);
-const battle = pack('Combat', five, 'rare', 'starfoil');
-const golden = pack('Éclat d’or', seven, 'gold', { gold: 65, goldSecret: 20, premiumGold: 15 });
+const modern = pack('Booster série', [...nine.slice(0, -1), showcase(monsters, 'starlight')], foil);
+const battlePools = finish => [...five.slice(0, -1), showcase(monsters, finish)];
+const battle = pack('Combat', battlePools('starfoil'), 'rare', 'starfoil');
+const golden = pack('Éclat d’or', [...seven.slice(0, -1), showcase(monsters, 'gold', 'goldSecret', 'premiumGold')], 'gold', { gold: 65, goldSecret: 20, premiumGold: 15 });
 const shiny = pack('Premium', five, 'super', 'super', 'super', 'ultra', premium);
-const rarity = pack('Collection de raretés', five, 'super', 'super', luxe, luxe, anniversary);
-const mega = pack('Méga booster', [...nine, ...nine], 'rare', 'super', 'super', 'ultra', 'ultra', 'prismatic');
+const rarity = pack('Collection de raretés', [
+  monsters, spells, showcase(monsters, 'collector'), showcase(traps, 'ultimate', 'collector'), showcase(monsters, 'secret', 'quarter', 'platinumSecret')
+], 'super', 'super', luxe, luxe, anniversary);
+const mega = pack('Méga booster', [...nine, ...nine.slice(0, -1), showcase(monsters, 'prismatic')], 'rare', 'super', 'super', 'ultra', 'ultra', 'prismatic');
+// Reserve the gold cards before the 22 commons can exhaust matching
+// references. Keep their physical positions (23–25) and V6 draw order.
+const goldSeries = pack('Série Gold', [...nine, ...nine, ...seven], 'gold', 'gold', 'gold');
+goldSeries.priority = 3;
+function slotOrder(lot, mode) {
+  const positions = lot.slots.map((_, i) => i);
+  if (mode === 'standard' && lot.priority) positions.unshift(...positions.splice(-lot.priority));
+  return positions;
+}
+
 const heroes = promo('Trio divin', 'prismatic', 10000000, 10000010, 10000020);
 const calendar = [89631139, 88819587, 71625222, 91152256, 6368038, 70781052, 40640057, 38033121,
   74677422, 26202165, 46986414, 23995346, 70095154, 89943723, 14558127, 44508094,
   84013237, 31924889, 20409757, 94415058, 77637979, 10000000, 10000010, 10000020]
-  .map((id, i) => promo('Jour ' + (i + 1), i === 23 ? 'quarter' : i % 3 === 1 ? 'ultra' : 'super', id));
+  .map((id, i) => {
+    const finish = i === 23 ? 'quarter' : i % 3 === 1 ? 'ultra' : 'super';
+    const lot = promo('Jour ' + (i + 1), finish, id);
+    if (hasPrintReference(id,finish)) return lot;
+    const alternate = finish === 'super' ? 'ultra' : 'super';
+    return { ...promo(lot.label, alternate, id), classicSlots: lot.slots };
+  });
 
 const recipes = new Map();
+const printSources = new Map();
+function options(finish) {
+  return typeof finish === 'string' ? [finish] : Object.keys(finish).filter(key => finish[key] > 0);
+}
+
+// Conservative guarantee. Each preceding non-Deck slot can consume at most
+// one eligible match, and only when its candidate pool overlaps this slot.
+function fullyDocumented(lot) {
+  const prior = [];
+  for (const j of slotOrder(lot, 'standard')) {
+    const slot = lot.slots[j];
+    const available = new Set();
+    for (const finish of options(slot.finish)) {
+      const ids = matches(slot, finish);
+      if (!ids.length || (!lot.deck && ids.length <= prior.filter(pool => ids.some(id => pool.has(id))).length)) return false;
+      for (const id of ids) available.add(id);
+    }
+    prior.push(available);
+  }
+  return true;
+}
+
+// Index slot pairs, not product-wide lists. A special finish in one slot
+// cannot be assigned to an arbitrary card in another slot.
 function product(id, code, kind, theme, name, format, description, composition, guarantee, ...lots) {
   recipes.set(id, lots);
   const allSlots = lots.flatMap(lot => lot.slots);
-  const rarities = [...new Set(allSlots.flatMap(({ finish }) => typeof finish === 'string' ? [finish] : Object.keys(finish)))];
+  const rarities = new Set();
+  const classicSlots = lots.flatMap(lot => lot.classicSlots ?? lot.slots);
+  for (const slot of new Set([...allSlots, ...classicSlots])) {
+    for (const rarity of options(slot.finish)) {
+      rarities.add(rarity);
+      for (const passcode of new Set([...slot.pool, ...matches(slot, rarity)])) {
+        if (!cards.has(passcode)) throw new RangeError('Carte inconnue dans le produit ' + code);
+        if (!printSources.has(passcode)) printSources.set(passcode, new Map());
+        const variants = printSources.get(passcode);
+        if (!variants.has(rarity)) variants.set(rarity, new Set());
+        variants.get(rarity).add(id);
+      }
+    }
+  }
+  const documented = lots.every(fullyDocumented);
+  if (!documented) throw new Error('Rareté non répertoriée dans ' + code);
   return Object.freeze({ id, code, kind, theme, name, format, description, composition, guarantee,
+    documented,
+    classicCoverCard: kind === 'deck' ? classicSlots[0].pool[0] : null,
     coverCard: kind === 'deck' ? allSlots[0].pool[0] : null,
     count: allSlots.length, batches: lots.length, packs: lots.filter(lot => lot.pack).length,
-    deckCount: lots.filter(lot => lot.deck).length, rarities: Object.freeze(rarities) });
+    deckCount: lots.filter(lot => lot.deck).length, rarities: Object.freeze([...rarities]) });
 }
 
 export const PRODUCTS = Object.freeze([
@@ -140,10 +256,10 @@ export const PRODUCTS = Object.freeze([
     'Des cartes à sélectionner entre amis pour préparer une partie.', '3 Communes + 2 spéciales', '1 Rare et 1 Starfoil', battle),
   product('mosaic', 'BTA2', 'booster', 2, 'Miroir de Jade', 'Battle Pack II',
     'La dernière carte capte la lumière par petites tesselles.', '3 Communes + 2 spéciales', '1 Rare et 1 Mosaïque',
-    pack('Mosaïque', five, 'rare', 'mosaic')),
+    pack('Mosaïque', battlePools('mosaic'), 'rare', 'mosaic')),
   product('shatter', 'BTA3', 'booster', 3, 'Éclats de Sable', 'Battle Pack III',
-    'Un Piège et une Magie accompagnent trois monstres.', '3 Communes + 2 spéciales', '1 Rare et 1 Shatterfoil',
-    pack('Éclats', five, 'rare', 'shatter')),
+    'Retrouvez un Piège et une Magie parmi les cinq cartes.', '3 Communes + 2 spéciales', '1 Rare et 1 Shatterfoil',
+    pack('Éclats', battlePools('shatter'), 'rare', 'shatter')),
   product('premium', 'PRM1', 'booster', 4, 'Courant Spectral', 'Pack Premium',
     'La cinquième carte peut révéler un relief Fantôme.', '5 brillantes', '1 Ultra et 1 Secrète ou mieux', shiny),
   product('foil', 'LUX1', 'booster', 5, 'Foudre Noire', 'Pack tout brillant',
@@ -162,8 +278,8 @@ export const PRODUCTS = Object.freeze([
   product('mega', 'MGA1', 'booster', 1, 'Fournaise', 'Méga booster',
     'Deux séries de neuf cartes réunies dans la même enveloppe.', '12 Communes + 6 spéciales', '1 Secrète Prismatique', mega),
   product('promo', 'PRO1', 'booster', 4, 'Écume', 'Pack promotionnel',
-    'Un seul monstre vedette sous film métallique.', '1 carte surprise', '1 carte Platine',
-    pack('Promotion', [featured], 'platinum')),
+    'Une carte vedette sous film métallique.', '1 carte surprise', '1 carte Platine',
+    pack('Promotion', [showcase(featured, 'platinum')], 'platinum')),
 
   product('champion', 'CHP1', 'booster', 1, 'Couronne Vive', 'Pack du champion',
     'Les premiers monstres reviennent dans un format de tournoi.', '2 Communes + 1 carte vedette', '1 Rare ou mieux',
@@ -191,10 +307,10 @@ export const PRODUCTS = Object.freeze([
     pack('Fantômes', five, 'ultra', 'ultra', 'ultra', 'ultra', { ultra: 96, ghost: 4 })),
   product('gold-series', 'GLD2', 'booster', 3, 'Tombeau d’Or', 'Série Gold',
     'Vingt-cinq cartes différentes dans un seul paquet grand format.', '22 Communes + 3 dorées', '3 Gold Rares',
-    pack('Série Gold', [...nine, ...nine, ...seven], 'gold', 'gold', 'gold')),
+    goldSeries),
   product('premium-gold', 'GLD3', 'booster', 3, 'Trésor du Désert', 'Premium Gold',
     'Des stries holographiques recouvrent les deux dernières cartes.', '5 cartes dorées', '3 Gold et 2 Secrètes Gold',
-    pack('Premium Gold', five, 'gold', 'gold', 'gold', 'goldSecret', 'goldSecret')),
+    pack('Premium Gold', [monsters, spells, monsters, showcase(traps, 'goldSecret'), monsters], 'gold', 'gold', 'gold', 'goldSecret', 'goldSecret')),
 
   product('starter', 'DPT1', 'deck', 0, 'Garde d’Azur', 'Deck de démarrage',
     'Prenez en main l’Invocation Normale et le combat.', '40 cartes fixes', '1 Ultra et 2 Super Rares',
@@ -232,7 +348,7 @@ export const PRODUCTS = Object.freeze([
     ...repeat(2, shiny), promo('Carte cadeau', 'ghost', 44508094)),
   product('bundle', 'BDL1', 'box', 3, 'Chambre Royale', 'Coffret Gold',
     'Quatre packs d’or et un monstre en relief doré.', '4 packs Gold + 1 promo', '1 Premium Gold',
-    ...repeat(4, golden), promo('Carte royale', 'premiumGold', 10000010)),
+    ...repeat(4, golden), revisedPromo('Carte royale', 'premiumGold', [89631139], [10000010])),
   product('reinforced', 'RFT1', 'box', 0, 'Lames du Ciel', 'Deck avec renfort',
     'Un Deck de Sacrifice prêt à jouer et deux boosters de renfort.', '1 Deck de 40 + 2 boosters', '1 Deck et 2 Starfoil',
     deck('tribute-investment', 'Deck de Sacrifice'), ...repeat(2, battle)),
@@ -241,7 +357,7 @@ export const PRODUCTS = Object.freeze([
     'Un booster classique scellé sous coque.', '1 booster de 9 cartes', '1 Rare ou mieux', classic),
   product('triple', 'BLS3', 'blister', 2, 'Trois Portes', 'Blister triple',
     'Une carte promotionnelle complète les trois boosters.', '3 boosters de 9 + 1 promo', '1 carte Parallèle',
-    ...repeat(3, modern), promo('Carte du blister', 'parallel', 84013237)),
+    ...repeat(3, modern), { label: 'Carte du blister', slots: [{ ...showcase([84013237], 'parallel'), finish:'parallel' }] }),
   product('display', 'DSP1', 'display', 0, 'Ciel d’Argent', 'Display classique',
     'Une boîte entière de boosters classiques à ouvrir un à un.', '24 boosters de 9 cartes', '1 Rare ou mieux par booster',
     ...repeat(24, classic)),
@@ -257,14 +373,63 @@ export const PRODUCTS = Object.freeze([
     ...repeat(3, mega)),
   product('mini-tin', 'ABY1', 'tin', 4, 'Abysse', 'Mini-Boîte',
     'Deux packs et deux cartes aux cadres de platine.', '2 packs Gold + 2 promos', '2 cartes Platine',
-    ...repeat(2, golden), promo('Cartes de la boîte', 'platinum', 43793530, 68638985)),
+    ...repeat(2, golden), revisedPromo('Cartes de la boîte', 'platinum', [5318639, 14087893], [43793530, 68638985])),
   product('collector-tin', 'TIN3', 'tin', 5, 'Lune Scellée', 'Tin de collection',
     'Des finitions de collection et un trio de cartes en relief.', '5 packs de raretés + 3 promos', '3 Collector’s Rares',
-    ...repeat(5, rarity), promo('Cartes de collection', 'collector', 72989439, 89943723, 70095154)),
+    ...repeat(5, rarity), revisedPromo('Cartes de collection', 'collector',
+      [72989439, 44508094, 84013237], [72989439, 89943723, 70095154])),
   product('calendar', 'CAL1', 'calendar', 2, 'Solstice', 'Calendrier de l’Avent',
     'Découvrez un monstre par fenêtre, du premier au dernier jour.', '24 fenêtres, 1 carte chacune', '1 Quart de Siècle au jour 24',
     ...calendar)
 ]);
+
+export function isSealedPrint(id, rarity, productId) {
+  const sources = printSources.get(id)?.get(rarity);
+  return Boolean(sources && (productId === undefined || sources.has(productId)));
+}
+
+// Resolve all names, guarantees and Deck boundaries from the local catalogue.
+// Receipts written by the previous release carry the product id without a code.
+export function getSealedProduct(product) {
+  const id = typeof product === 'string' ? product : product?.id;
+  const entry = PRODUCTS.find(p => p.id === id);
+  if (!entry || (Object.hasOwn(product, 'code') && product.code !== entry.code)) return null;
+  return entry;
+}
+
+function makeLot({ label, deck, mainCount }, cards) {
+  return deck ? { label, deck, mainCount, cards } : { label, cards };
+}
+
+function slotAt(lot, j, mode) {
+  return mode === 'classic' && lot.classicSlots ? lot.classicSlots[j] : lot.slots[j];
+}
+
+// Validate every saved slot without a new draw. Only fixed Decks can contain
+// repeated passcodes. Identical pulls from two separate boosters are valid.
+export function restoreProductLots(productId, lots, mode = 'classic') {
+  if (mode !== 'classic' && mode !== 'standard') return null;
+  const recipe = recipes.get(productId);
+  if (!recipe || !Array.isArray(lots) || lots.length !== recipe.length) return null;
+  const batches = [];
+  for (const [i, lot] of recipe.entries()) {
+    const draws = lots[i];
+    if (!Array.isArray(draws) || draws.length !== lot.slots.length) return null;
+    const seen = new Set();
+    const cards = [];
+    for (const j of slotOrder(lot, mode)) {
+      const slot = slotAt(lot,j,mode);
+      const pair = draws[j];
+      if (!Array.isArray(pair) || pair.length !== 2) return null;
+      const [id, rarity] = pair;
+      if (!options(slot.finish).includes(rarity) || !candidates(slot, seen, rarity, lot.deck, mode).includes(id)) return null;
+      seen.add(id);
+      cards[j] = { id, rarity };
+    }
+    batches.push(makeLot(lot, cards));
+  }
+  return batches;
+}
 
 function pickIndex(rng, size) {
   const roll = rng();
@@ -281,19 +446,31 @@ function finishOf(finish, rng) {
   }
 }
 
-export function openProduct(product, rng = Math.random) {
-  const id = typeof product === 'string' ? product : product?.id;
-  const lots = recipes.get(id);
+function candidates(slot, seen, rarity, deck, mode) {
+  const pool = mode === 'standard' ? matches(slot,rarity) : slot.pool;
+  return deck ? pool : pool.filter(id => !seen.has(id));
+}
+
+/**
+ * Standard rolls the finish first, then samples only from known references.
+ * Classic preserves V6's full pool, fixed slots and random draw order.
+ */
+export function openProduct(product, rng = Math.random, mode = 'standard') {
+  if (mode !== 'standard' && mode !== 'classic') throw new RangeError('Mode de tirage inconnu');
+  const lots = recipes.get(getSealedProduct(product)?.id);
   if (!lots) throw new RangeError('Produit scellé inconnu');
-  return lots.map(({ label, deck, mainCount, slots }) => {
+  return lots.map(lot => {
     const seen = new Set();
-    const cards = slots.map(({ pool, finish }) => {
-      const available = pool.length === 1 ? pool : pool.filter(id => !seen.has(id));
+    const cards = [];
+    for (const j of slotOrder(lot, mode)) {
+      const slot = slotAt(lot,j,mode);
+      const rarity = mode === 'standard' ? finishOf(slot.finish, rng) : null;
+      const available = candidates(slot, seen, rarity, lot.deck, mode);
       if (!available.length) throw new RangeError('Aucune carte disponible dans ce lot');
       const id = available.length === 1 ? available[0] : available[pickIndex(rng, available.length)];
       seen.add(id);
-      return { id, rarity: finishOf(finish, rng) };
-    });
-    return deck ? { label, deck, mainCount, cards } : { label, cards };
+      cards[j] = { id, rarity: rarity ?? finishOf(slot.finish, rng) };
+    }
+    return makeLot(lot, cards);
   });
 }

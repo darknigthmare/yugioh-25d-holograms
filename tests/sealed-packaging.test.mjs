@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRODUCTS } from '../src/sealed/Products.js';
-import { createPackaging, PACKAGING_OPEN_MS } from '../src/sealed/Packaging.js';
+import { createPackaging, PACKAGING_OPEN_MS, setPackagingLogo } from '../src/sealed/Packaging.js';
 
 class Element {
   className = '';
@@ -16,6 +16,7 @@ class Element {
   };
   constructor() {
     this.style.setProperty = this.style.set;
+    this.style.getPropertyValue = this.style.get;
     this.style.removeProperty = this.style.delete;
   }
   set innerHTML(_) { assert.fail('An edition label must never be parsed as HTML'); }
@@ -34,7 +35,7 @@ const paint = (id, options) => createPackaging(product(id), options);
 
 test.beforeEach(t => {
   const {document, matchMedia} = globalThis;
-  globalThis.document = { createElement: () => new Element() };
+  globalThis.document = { documentElement: new Element(), createElement: () => new Element() };
   globalThis.matchMedia = () => ({ matches: false });
   t.after(() => {
     if (document === undefined) delete globalThis.document;
@@ -58,7 +59,8 @@ test('all editions print their art, code, card count and title on the right pack
     assert.equal(pack.layers('code')[0].textContent, product.code);
     assert.equal(pack.layers('count')[0].textContent, product.count + (product.count > 1 ? ' cartes' : ' carte'));
     assert.equal(pack.layers('cards').length, 1);
-    assert.equal(pack['aria-hidden'], 'true');
+    assert.equal(pack.role, 'img');
+    assert.equal(pack['aria-label'], 'Yu-Gi-Oh! · ' + product.format + ' · ' + product.name + ' · Série personnalisée');
   }
   assert.equal(shapes.size, 8);
   assert.equal(stocks.size, 7);
@@ -97,6 +99,7 @@ test('thumbnails have neither input listeners nor animation-only parts', () => {
     const preview = createPackaging(product, { small: true });
     assert.equal(preview.classList.contains('pkg-small'), true);
     assert.equal(preview.events.size, 0);
+    assert.equal(preview['aria-hidden'], 'true');
     for (const layer of ['cards','sheen','tear','door','title']) assert.equal(preview.layers(layer).length, 0);
   }
 });
@@ -126,4 +129,55 @@ test('tilt stays bounded, releases off the surface, and stops during opening or 
   pack.classList.add('is-opening');
   move();
   assert.equal(pack.style.has('--pkg-light'), false);
+});
+
+test('each printed face identifies the custom set and carries the same text fallback as its inserts', () => {
+  for (const p of PRODUCTS) {
+    const full = createPackaging(p);
+    assert.equal(full.layers('edition')[0].textContent, 'Série personnalisée');
+    for (const face of [full, createPackaging(p, { small: true })]) {
+      const labels = face.layers('label');
+      assert.equal(labels.length, 1 + face.layers('insert').length);
+      for (const label of labels) assert.equal(label.textContent, 'Yu-Gi-Oh!');
+      assert.equal(face.layers('barcode').length, 0);
+    }
+  }
+});
+
+test('the document uses one local logo for all packages and can return to the provided French artwork', () => {
+  const {documentElement: page} = document;
+  for (const format of ['png', 'jpeg', 'webp']) {
+    // The loader verifies the decoded bitmap before calling this CSS setter.
+    const data = 'data:image/' + format + ';base64,YWJjZA==';
+    assert.equal(setPackagingLogo(data), true);
+    assert.equal(page.style.get('--pkg-logo'), 'url("' + data + '")');
+    assert.equal(page.dataset.pkgLogo, 'custom');
+    for (const mark of paint('triple').layers('mark')) {
+      assert.equal(mark.style.backgroundImage, undefined);
+      assert.equal(mark.style.has('--pkg-logo'), false);
+    }
+  }
+  assert.equal(setPackagingLogo(null), true);
+  assert.equal(page.style.has('--pkg-logo'), false);
+  assert.equal(page.dataset.pkgLogo, undefined);
+});
+
+test('unsafe logo sources never replace an accepted mark or inject CSS', () => {
+  const page = document.documentElement;
+  const data = 'data:image/png;base64,AAAA';
+  assert.equal(setPackagingLogo(data), true);
+  for (const bad of ['', 'data:image/png;base64,', 'data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA',
+    'file:///local.png', 'https://external.invalid/image.png', 'blob:1234', 'data:image/png;base64,AAAA");color:#000',
+    'data:image/png;base64,abc(123)', {toString: () => data}, false, undefined]) {
+    assert.equal(setPackagingLogo(bad), false);
+    assert.equal(page.style.get('--pkg-logo'), 'url("' + data + '")');
+    assert.equal(page.dataset.pkgLogo, 'custom');
+  }
+});
+
+test('a declined CSS value keeps the default artwork visible', () => {
+  const page = document.documentElement;
+  page.style.setProperty = () => {};
+  assert.equal(setPackagingLogo('data:image/png;base64,AAAA'), false);
+  assert.equal(page.dataset.pkgLogo, undefined);
 });

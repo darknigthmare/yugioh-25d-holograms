@@ -1,7 +1,9 @@
 import { PRODUCTS, getSealedCard, SEALED_CARD_IDS } from './Products.js';
 import { ALBUM_KEY, addProduct, printKey, restoreAlbum, serializeAlbum } from './Album.js';
 import { FINISHES, createFoilCard } from './Finishes.js';
-import { createPackaging, PACKAGING_OPEN_MS } from './Packaging.js';
+import { createPackaging, PACKAGING_OPEN_MS, setPackagingLogo } from './Packaging.js';
+import { DRAW_MODE_KEY, PACK_LOGO_KEY, readPackLogo } from './PackPreferences.js';
+import { hasPrintReference, printDescription, printReferences } from './PrintReferences.js';
 import { playPackSound, stopPackSounds } from './PackSounds.js';
 import { useCollection } from './WornFinish.js';
 import './Packaging.css';
@@ -12,6 +14,7 @@ const kinds = {all:'Tout', booster:'Boosters', deck:'Decks', tuck:'Tuckboxes', b
 const themes = ['106 173 255','255 108 56','61 226 157','230 157 255','45 235 239','215 99 255'];
 const shine = ['#c5cfe1','#d1efff','#6aefec','#ffdb71','#e0aaff','#ffafdc'];
 const icons = {
+  settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   pack:'M5 3h14v18H5zM5 6h14M5 18h14m-7-9 3 3-3 3-3-3z',
   album:'M7 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3ZM4 18a3 3 0 0 1 3-3h13M9 7h6',
   gem:'M3 9l4-5h10l4 5-9 11zM3 9h18M12 4 9 9l3 11 3-11z',
@@ -73,6 +76,19 @@ const cardName = c => getSealedCard(c.id).name;
 const normalized = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const format = n => n.toLocaleString('fr-FR');
 const pageSize = 36;
+const passcode = id => String(id).padStart(8,'0');
+const references = card => printReferences(card.id,card.rarity);
+const isListed = card => hasPrintReference(card.id,card.rarity);
+const printCaption = card => references(card)[0]?.code ?? 'Finition libre';
+const printBadge = card => span('se-proxy', 'Proxy · ' + printCaption(card));
+const drawLabel = mode => mode === 'classic' ? 'Finitions libres' : 'Raretés répertoriées';
+const productPackaging = (product, mode, options) => createPackaging(mode === 'classic' && product.classicCoverCard
+  ? { ...product, coverCard: product.classicCoverCard } : product, options);
+const matchCard = (card, query) => {
+  const c = getSealedCard(card.id);
+  return normalized(c.name + ' ' + (c.name_en ?? '') + ' ' + passcode(card.id)).includes(query)
+    || references(card).some(r => normalized(r.code + ' ' + r.expansion).includes(query));
+};
 
 // Pull from either end of the upper crimp. Preserve vertical scrolling,
 // including on small phones. A cancelled partial drag must not credit a pack.
@@ -127,6 +143,9 @@ export class SealedRoom {
     this.kind = 'all';
     this.timers = [];
     this.album = restoreAlbum(hooks.read(ALBUM_KEY));
+    this.mode = hooks.read(DRAW_MODE_KEY) === 'classic' ? 'classic' : 'standard';
+    const logo = hooks.read(PACK_LOGO_KEY);
+    this.logo = logo && logo.length <= 1000000 && setPackagingLogo(logo) ? logo : null;
     useCollection(this.album);
     this.exemplar = {id: SEALED_CARD_IDS[0], rarity:'secret'};
 
@@ -185,7 +204,9 @@ export class SealedRoom {
     const nav = node('nav','se-nav',
       tab('Packs', () => this.catalogue(), catalogue ? 'se-catalogue' : 'se-back', catalogue, 'pack'),
       library, tab('Raretés', () => this.guide(), 'se-guide', view === 'guide', 'gem'));
-    this.bar.replaceChildren(title, nav, soundButton(), button('Fermer', () => this.dismiss(), 'se-close', 'se-icon','close'));
+    const settings = button('Logo et tirages', () => this.preferences(), 'se-settings','se-icon','settings');
+    settings.disabled = view === 'opening';
+    this.bar.replaceChildren(title, nav, settings, soundButton(), button('Fermer', () => this.dismiss(), 'se-close', 'se-icon','close'));
     this.content.replaceChildren();
     this.content.scrollTop = 0;
     this.notice.textContent = this.unsaved ? 'Stockage indisponible. Cette collection reste disponible jusqu’à la fermeture de la page.' : '';
@@ -215,7 +236,7 @@ export class SealedRoom {
             products.scrollLeft += delta - (products.clientWidth - b.offsetWidth) / 2;
         }
       }
-      const pack = createPackaging(product);
+      const pack = productPackaging(product,this.mode);
       const hero = button('', event => {
         if (event.target.closest('.pkg-fit')) this.unseal();
       }, null, 'se-hero');
@@ -243,7 +264,7 @@ export class SealedRoom {
       products.replaceChildren();
       products.scrollLeft = 0;
       for (const product of visible) {
-        const thumb = div('se-thumb', createPackaging(product, {small:true}));
+        const thumb = div('se-thumb', productPackaging(product,this.mode, {small:true}));
         const b = button('', () => {
           playPackSound('select');
           renderStage(product);
@@ -280,7 +301,7 @@ export class SealedRoom {
     const raw = this.hooks.read(ALBUM_KEY);
     const stored = !this.unsaved && raw ? restoreAlbum(raw) : null;
     const base = stored && stored.total >= this.album.total ? stored : this.album;
-    this.album = addProduct(base, product);
+    this.album = addProduct(base, product, Math.random, this.mode);
     this.save();
     this.openBatch(0,repeat);
   }
@@ -298,7 +319,7 @@ export class SealedRoom {
     const current = !repeat && !index && this.content.querySelector('.se-hero .packaging');
     const part = index ? {...product, kind:batches[index].deck ? 'tuck':'booster',count:batches[index].cards.length,
       format:batches[index].label} : product;
-    const pack = current || createPackaging(part);
+    const pack = current || productPackaging(part,this.album.last.mode);
     this.screen('opening');
     const wrapper = div('se-hero', pack);
     const label = node('h3','se-opening-title',index ? part.format : product.name);
@@ -339,7 +360,7 @@ export class SealedRoom {
     if (last) next.id = 'se-all';
     else row.append(button('Tout révéler', () => this.summary(index), 'se-all', 'se-link','grid'));
     const copy = div('se-copy',counter,meter,finishTag(card.rarity),
-      node('h3','se-card-title',template.name),node('p','se-desc',finish.description),row,
+      node('h3','se-card-title',template.name),printBadge(card),node('p','se-desc',finish.description),row,
       button('Examiner la carte', () => this.inspect(card),'se-zoom','se-link','gem'));
     copy.setAttribute('aria-live','polite');
     const stage = div('se-stage se-revealing', div('se-pedestal', art), copy);
@@ -355,11 +376,11 @@ export class SealedRoom {
     const b = button('', () => this.inspect(card), null, 'se-print');
     const label = cardName(card);
     b.append(createFoilCard(getSealedCard(card.id),card.rarity),
-      finishTag(card.rarity),span('se-print-title',label));
+      finishTag(card.rarity),span('se-print-title',label),printBadge(card));
     if (inventory) b.append(span('se-qty','×' + format(card.count)));
     if (this.album.equipped.get(card.id) === card.rarity) b.classList.add('se-equipped');
     b.dataset.print = printKey(card);
-    b.setAttribute('aria-label',label + ' · ' + FINISHES[card.rarity].label + (inventory ? ' ×' + card.count : ''));
+    b.setAttribute('aria-label',label + ' · ' + FINISHES[card.rarity].label + ' · Proxy · ' + printCaption(card) + (inventory ? ' ×' + card.count : ''));
     return b;
   }
 
@@ -376,7 +397,8 @@ export class SealedRoom {
     else actions.append(button('Ouvrir à nouveau', () => this.unseal(true),'se-repeat',batch.deck ? 'se-link':'se-primary','open'));
     const head = div('se-page-head',div('',div('se-kicker',product.format),node('h3','',product.name)),actions);
     const note = div('se-receipt',icon('album'),product.count + (product.count === 1 ? ' carte ajoutée' : ' cartes ajoutées')
-      + ' à la collection' + (batches.length > 1 ? ' · ' + batches.length + ' lots' : ''));
+      + ' à la collection' + (batches.length > 1 ? ' · ' + batches.length + ' lots' : '')
+      + ' · ' + drawLabel(this.album.last.mode));
     if (batches.length > 1) {
       const pick = select(batches.map((b,i) => [String(i),pad(i+1) + ' · ' + b.label + ' (' + b.cards.length + ')']),
         String(index),'Consulter un lot',value => this.summary(Number(value)));
@@ -421,17 +443,20 @@ export class SealedRoom {
     let page = 0;
     const search = node('input');
     search.type = 'search';
-    search.placeholder = 'Nom ou numéro de carte';
+    search.placeholder = 'Nom, numéro ou extension';
     search.setAttribute('aria-label','Rechercher dans la collection');
     const reset = () => { page = 0; draw(); };
     const rarity = select([['','Toutes les raretés'],...finishes],'','Filtrer par rareté',reset);
     const order = select([['recent','Derniers tirages'],['value','Rareté'],['qty','Quantité'],['name','Nom de carte']],
       'recent','Trier les cartes',reset);
-    const tools = div('se-tools', search, rarity, order);
+    const status = select([['','Tous les proxies'],['listed','Raretés répertoriées'],['free','Finitions libres']],
+      '','Filtrer par impression',reset);
+    const tools = div('se-tools', search, rarity, order, status);
     const draw = () => {
       const q = normalized(search.value.trim());
       const found = all.filter(c => (!rarity.value || rarity.value === c.rarity)
-        && (!q || normalized(cardName(c) + ' ' + String(c.id).padStart(8,'0')).includes(q)));
+        && (!status.value || isListed(c) === (status.value === 'listed'))
+        && (!q || matchCard(c,q)));
       if (order.value === 'value') found.sort((a,b) => FINISHES[b.rarity].level - FINISHES[a.rarity].level);
       if (order.value === 'qty') found.sort((a,b) => b.count - a.count);
       if (order.value === 'name') found.sort((a,b) => cardName(a).localeCompare(cardName(b),'fr'));
@@ -456,17 +481,42 @@ export class SealedRoom {
   guide(product) {
     this.screen('guide');
     const choices = product ? finishes.filter(([id]) => product.rarities.includes(id)) : finishes;
-    const sample = getSealedCard(this.exemplar.id);
+    let sampleId = this.exemplar.id;
     const controls = div('se-keylist');
     const demo = div('se-demo');
     const anchor = div('se-guide-copy');
     const go = button(product ? 'Retour au pack' : 'Voir les packs', () => this.catalogue(),null,'se-link','left');
     const enlarged = div('se-sample');
+    let current, displayed;
+    const mode = select([['listed','Exemples répertoriés'],['same','Comparer sur la même carte']],
+      'listed','Mode de comparaison', () => {
+        sampleId = displayed;
+        update(current,false);
+      });
+    const examples = node('select');
+    examples.setAttribute('aria-label','Exemple de carte');
+    const show = id => {
+      displayed = id;
+      const template = getSealedCard(id);
+      const f = FINISHES[current];
+      enlarged.replaceChildren(createFoilCard(template,current));
+      anchor.replaceChildren(finishTag(current), node('p','se-desc',f.description),
+        printBadge({id,rarity:current}));
+    };
+    examples.onchange = () => {
+      sampleId = Number(examples.value);
+      show(sampleId);
+    };
     const update = (id, sound) => {
       const f = FINISHES[id];
+      current = id;
       for (const b of controls.children) b.setAttribute('aria-pressed', String(b.dataset.finish === id));
-      enlarged.replaceChildren(createFoilCard(sample,id));
-      anchor.replaceChildren(finishTag(id), node('p','se-desc',f.description));
+      const ids = mode.value === 'listed' ? SEALED_CARD_IDS.filter(n => hasPrintReference(n,id)) : [sampleId];
+      const selectedId = ids.includes(sampleId) ? sampleId : ids[0];
+      examples.replaceChildren(...ids.map(n => new Option(getSealedCard(n).name,n)));
+      examples.value = String(selectedId);
+      examples.disabled = ids.length === 1;
+      show(selectedId);
       if (sound) playPackSound('shine',f.level);
     };
     for (const [key, label] of choices) {
@@ -480,9 +530,70 @@ export class SealedRoom {
     update(selected,false);
     this.content.append(div('se-page-head',div('',div('se-kicker',product?.name || 'Guide d’impression'),
       node('h3','',choices.length + (choices.length > 1 ? ' finitions' : ' finition'))),go),
-      div('se-guide-layout',demo,div('',node('p','se-desc','Choisissez une finition, puis inclinez la carte avec le pointeur ou le doigt.'),
-        controls,node('p','se-note','Aperçu sur une même carte. Les variantes simulées sont indépendantes des éditions imprimées.'))));
+      div('se-guide-layout',demo,div('se-guide-options',div('se-example',mode,examples),
+        controls,node('p','se-note','Inclinez la carte avec le pointeur ou le doigt. Chaque aperçu est un proxy. Le code indique un exemple de rareté répertoriée. L’illustration peut varier selon l’édition.'))));
     go.focus({preventScroll:true});
+  }
+
+  preferences() {
+    const close = button('Fermer les réglages', () => this.hidePopup(),'se-pref-close','se-icon','close');
+    const status = node('p','se-note');
+    status.setAttribute('role','status');
+    const hint = node('p','se-desc');
+    const describe = () => {
+      hint.textContent = this.mode === 'standard'
+        ? 'Chaque proxy reprend la rareté d’une impression répertoriée pour ce numéro. Les séries et les chances de tirage sont propres au jeu.'
+        : 'La rareté est indépendante des impressions connues. Seules les cartes du catalogue peuvent être tirées.';
+    };
+    const mode = select(['standard','classic'].map(key => [key,drawLabel(key)]),this.mode,
+      'Mode de tirage', value => {
+        this.mode = value;
+        describe();
+        status.textContent = this.hooks.write(DRAW_MODE_KEY,value)
+          ? 'Mode enregistré pour les prochains tirages.' : 'Mode valable pour cette session.';
+      });
+    describe();
+    const image = node('img','se-logo-preview');
+    image.alt = 'Logo des produits';
+    const input = node('input');
+    input.type = 'file';
+    input.id = 'se-logo';
+    input.accept = 'image/png,image/jpeg,image/webp';
+    input.setAttribute('aria-label','Choisir un logo');
+    const restore = button('Rétablir le logo français', () => apply(null),'se-logo-reset','se-link');
+    const refresh = () => {
+      image.src = this.logo || '/sealed/marque-fr.webp';
+      restore.disabled = !this.logo;
+    };
+    const apply = url => {
+      if (!setPackagingLogo(url)) return void (status.textContent = 'Impossible d’appliquer cette image.');
+      this.logo = url;
+      refresh();
+      status.textContent = this.hooks.write(PACK_LOGO_KEY,url ?? '')
+        ? 'Logo enregistré sur cet appareil.' : 'Logo appliqué pour cette session.';
+    };
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = restore.disabled = true;
+      try {
+        const url = await readPackLogo(file);
+        if (input.isConnected) apply(url);
+      } catch (error) {
+        status.textContent = error.message;
+      } finally {
+        input.value = '';
+        input.disabled = false;
+        restore.disabled = !this.logo;
+      }
+    };
+    refresh();
+    const box = div('se-panel se-confirm se-prefs', close, node('h3','','Logo et tirages'),mode,hint,
+      node('h4','','Logo des emballages'),image,input,
+      node('p','se-note','PNG, JPEG ou WebP · 5 Mo maximum. Le fichier reste sur cet appareil.'),
+      restore,status);
+    this.showPopup(box,'se-preferences');
+    this.modeBeforeSettings = this.mode;
   }
 
   showPopup(box, id) {
@@ -500,12 +611,17 @@ export class SealedRoom {
   }
 
   hidePopup() {
+    const redraw = this.popup.id === 'se-preferences' && this.root.dataset.page === 'catalogue'
+      && this.modeBeforeSettings !== this.mode;
     this.preview?.dispose();
     this.preview = null;
     this.popup.remove();
     this.popup = null;
     this.content.inert = this.bar.inert = false;
-    this.previous?.focus({preventScroll:true});
+    if (redraw) {
+      this.catalogue();
+      this.bar.querySelector('#se-settings').focus({preventScroll:true});
+    } else this.previous?.focus({preventScroll:true});
   }
 
   inspect(card) {
@@ -545,7 +661,7 @@ export class SealedRoom {
     };
     refresh();
     const buttons = div('se-actions',add);
-    if (card.rarity !== 'common') buttons.append(equip);
+    if (qty > 0 && card.rarity !== 'common') buttons.append(equip);
     const sample = div('se-sample',createFoilCard(template,card.rarity));
     if (template.card_type === 'monster') {
       const art = sample.firstChild;
@@ -586,12 +702,28 @@ export class SealedRoom {
       }, 'se-model', 'se-link','star');
       buttons.append(model);
     }
+    const editions = references(card);
+    const disclosure = node('details','se-sources',node('summary','',editions.length
+      ? 'Proxy · ' + editions[0].code + (editions.length > 1 ? ' · ' + editions.length + ' références' : '')
+      : 'Proxy · Finition libre'));
+    const list = node('ul');
+    const keys = editions.length ? [[card.rarity,'']] : finishes;
+    for (const [key,label] of keys) {
+      for (const ref of printReferences(card.id,key)) {
+        list.append(node('li','',node('strong','',ref.code), ' · ',ref.expansion,
+          ...(label ? [' · ' + label] : []), ...(ref.cid ? [' · Konami nº ' + ref.cid] : [])));
+      }
+    }
+    disclosure.append(node('p','',editions.length
+      ? 'Cette rareté existe pour ce numéro. Le visuel peut provenir d’une autre édition.'
+      : 'Cette rareté est simulée. Voici les impressions répertoriées pour cette carte.'),
+      list,node('small','','Sources YGOPRODeck et base Konami · Relevé partiel'));
     const box = div('se-panel se-detail',close,
       sample,div('se-detail-info',
-        div('se-kicker','Nº ' + String(card.id).padStart(8,'0'),span('','×' + qty)),
+        div('se-kicker','Nº ' + passcode(card.id),span('','×' + qty)),
         node('h3','se-card-title',template.name),finishTag(card.rarity),
-        node('p','se-desc',FINISHES[card.rarity].description),
-        node('p','se-text',template.desc || template.type || ''),buttons,message));
+        node('p','se-desc',FINISHES[card.rarity].description),disclosure,
+        node('p','se-text',printDescription(template)),buttons,message));
     this.showPopup(box,'se-inspect');
     playPackSound('select');
   }

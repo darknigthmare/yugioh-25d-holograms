@@ -18,7 +18,7 @@ La [continuation des compositions du 15 octobre](docs/audits/illustration-compos
 
 Depuis la préparation de partie, **Ouvrir les packs** propose 50 produits originaux. Déchirez le haut du sachet ou appuyez sur **Ouvrir**. Les ouvertures gratuites alimentent un classeur local. Examinez les cartes et leurs reflets, comparez 20 finitions et faites tourner les 51 modèles de monstres disponibles dans les packs. Les Decks se chargent dans le constructeur TCG après confirmation si vous avez déjà un Deck personnalisé.
 
-Le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) précise les compositions, les probabilités simulées, les commandes et les contrôles. Le catalogue libre comporte désormais 152 modèles individuels sur 9 374 monstres.
+Le mode **Raretés répertoriées**, actif par défaut, associe chaque carte à une rareté documentée pour son numéro. La fiche du proxy indique les références connues. **Logo et tirages** permet aussi de choisir les finitions libres des anciens packs. Les 50 séries et leurs probabilités sont propres au jeu. Voir le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) et les [contrôles des cartes et des impressions](docs/audits/cartes-et-impressions-2026-12-14.md). Le catalogue libre comporte désormais 385 modèles individuels sur 9 374 monstres.
 
 ## Couverture du jeu
 
@@ -44,7 +44,7 @@ La [vérification du 13 décembre 2026](docs/audits/duel-fidelity-2026-12-13.md)
 | --- | --- | --- |
 | **TCG Advanced strict**, par défaut | Moteur natif ; recherche dans **13 847 cartes TCG** du catalogue local, dont les Terrains admissibles. | Main 40–60, Extra/Side 0–15, copies cumulées et liste Advanced complète du 21 septembre 2026 (dates particulières incluses). Les interdits restent consultables ; OCG et prépublications non confirmées sont exclus du catalogue strict. |
 | **Duel libre** | Même moteur natif ; les 339 Terrains, y compris OCG et annoncés, et recherche dans le catalogue CDB local après son chargement. | Même taille et sections ; trois copies combinées par nom, sans liste Forbidden/Limited. Les véritables alias de nom et d’illustration partagent cette limite. |
-| **Anime Sandbox** | Moteur JavaScript historique, pool local de **80 cartes** et recherche API pour l’expérimentation. | Les cartes distantes consultées ne reçoivent pas automatiquement un effet exécutable. Les **29 scripts de Terrain JavaScript** restent distincts des scripts natifs. |
+| **Anime Sandbox** | Moteur JavaScript historique, 80 cartes de départ et recherche dans le catalogue local. L’API peut suggérer des numéros si une recherche par nom échoue. | Le jeu vérifie chaque numéro et récupère les caractéristiques locales. Certains effets restent simplifiés, avec **29 scripts de Terrain JavaScript**. |
 
 Le catalogue de Duel libre contient **14 355 identités de cartes** après normalisation des illustrations alternatives et des doublons provisoires. Il accepte les cartes ordinaires dont les données et scripts sont présents, ainsi que les monstres Normal sans script nécessaire. Les jetons restent créés par le moteur pendant le Duel. Cette présence technique ne certifie pas toutes leurs interactions. Dix cartes hors bibliothèque historique disposent de leurs références JPEG exactes locales, dont les trois Dieux égyptiens, Cyber Dragon, Néos, Utopie, Black Luster Soldier et Floraison de Cendres. Les partenaires sans référence locale utilisent le repli explicitement inconnu.
 

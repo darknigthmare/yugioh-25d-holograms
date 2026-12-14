@@ -10,6 +10,8 @@ import {
   resolveHologramMonsterProfile, resolveCombatVisualProfile, SUPPORTED_HOLOGRAM_MODEL_IDS
 } from '../src/ui/CombatVisualProfiles.js';
 import { getSealedCard, SEALED_CARD_IDS } from '../src/sealed/Products.js';
+import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
+import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 
 const entries = Object.entries(WILDLIFE_PROFILES);
 function dispose(model) {
@@ -25,8 +27,19 @@ function fingerprint(model) {
   return hash.digest('hex');
 }
 
+test('only canonical TCG monster passcodes have wildlife profiles', async () => {
+  const { resources } = await loadNativeAuditInputs();
+  for (const [id, profile] of entries) {
+    const card = createNativeTcgCardTemplate(resources, id);
+    assert.equal(card?.id, id, profile.id);
+    assert.equal(card.card_type, 'monster', id);
+    assert.ok(!card.isToken && card.nativeDeckEligible !== false, id);
+    assert.equal(Boolean(profile.digital), card.extra_type === 'link', id);
+  }
+});
+
 test('each new sculpture has its own canonical key, vertex layout and public combat cue', () => {
-  assert.equal(entries.length, 118);
+  assert.equal(entries.length, 351);
   assert.equal(new Set(entries.map(([, p]) => p.id)).size, entries.length);
   const seen = new Map();
   let references = 0;
