@@ -511,7 +511,10 @@ export class NativeDuelGame {
         if (card) field.extraMonsterZones[this._sharedExtraIndex(controller, sequence)] = frozen({ card, controllerId: side });
       }
       const lp = nativeField.players?.[controller]?.lp;
-      if (Number.isFinite(lp)) this[`${side}LP`] = lp;
+      // field.h stores LP as int32_t, but QueryField serializes uint32_t.
+      // Lethal damage may leave negative LP (e.g. -300 becomes 4294966996).
+      // Display zero and wait for MSG_WIN to establish the actual winner.
+      if (Number.isInteger(lp)) this[`${side}LP`] = Math.max(0, lp | 0);
     }
     this._cardsByRef = cardsByRef;
     this.field = this._freezeField(field);
@@ -592,13 +595,18 @@ export class NativeDuelGame {
         for (const location of message.type === M.SET ? [message] : message.cards ?? []) {
           this._fieldActivations.delete(slotKey(location));
         }
-      } else if (message.type === M.SHUFFLE_HAND) {
-        // This message contains the shuffled hand's private codes.
-        // Forget the whole affected hand without comparing codes,
-        // even when identical copies occupy the same slots afterwards.
-        const prefix = `${message.player}:${L.HAND}:`;
-        for (const key of this._slotIds.keys()) {
-          if (key.startsWith(prefix)) this._slotIds.delete(key);
+      } else if ([M.SHUFFLE_HAND, M.SHUFFLE_DECK, M.SHUFFLE_EXTRA].includes(message.type)) {
+        // Do not follow a shuffled copy even if its passcode did not change.
+        // The core shuffles the face-down part of the Extra Deck only.
+        const location = message.type === M.SHUFFLE_HAND ? L.HAND
+          : message.type === M.SHUFFLE_EXTRA ? L.EXTRA : L.DECK;
+        const prefix = `${message.player}:${location}:`;
+        for (const [key, identity] of this._slotIds) {
+          if (!key.startsWith(prefix)) continue;
+          const prior = location === L.EXTRA && this._cardsByRef?.get(key);
+          if (prior?.isFaceUpInExtraDeck && prior.uid === identity.uid) continue;
+          this._slotIds.delete(key);
+          this._annotations.delete(key);
         }
       } else if (message.type === M.SHUFFLE_SET_CARD) {
         // A masked destination deliberately conceals the permutation. Forget
@@ -676,10 +684,6 @@ export class NativeDuelGame {
         for (const [key, activation] of this._fieldActivations) {
           if (activation.link != null) this._fieldActivations.delete(key);
         }
-      } else if ([M.DAMAGE, M.RECOVER, M.PAY_LPCOST, M.LPUPDATE].includes(message.type)) {
-        const key = `${this.sideForPlayer(message.player)}LP`;
-        this[key] = message.type === M.LPUPDATE ? message.lp
-          : this[key] + (message.type === M.RECOVER ? message.amount : -message.amount);
       } else if (message.type === M.WIN) {
         const victory = nativeVictoryPresentation(message, this.playerController);
         if (!victory) continue;
@@ -721,8 +725,14 @@ export class NativeDuelGame {
       if (generation !== this._duelGeneration || runtime.closed) return false;
       for (const message of batch.messages || []) {
         const translated = translateNativeVisualEvents(message, this._visualContext);
-        for (const event of translated.events || []) this.callbacks.onAnimation(event);
-        for (const entry of translated.logs || []) this.log(entry.message, entry.type);
+        for (const event of translated.events || []) {
+          this.callbacks.onAnimation(event);
+          if (generation !== this._duelGeneration || runtime.closed) return false;
+        }
+        for (const entry of translated.logs || []) {
+          this.log(entry.message, entry.type);
+          if (generation !== this._duelGeneration || runtime.closed) return false;
+        }
       }
       if (this._duelEnded || batch.status === S.END) {
         if (!this._duelEnded) throw new Error('Native duel ended without a WIN message');

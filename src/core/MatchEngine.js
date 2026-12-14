@@ -621,6 +621,16 @@ export class MatchEngine {
     return { ...this._state.scores };
   }
 
+  /** Public, constant-size snapshot for the Duel HUD. A phase change must
+   * not copy either Duelist's registered or active Deck, or the game log. */
+  getScoreboard() {
+    const { status, gameNumber, playerIds, winnerId, doubleLoss, games } = this._state;
+    return {
+      status, gameNumber, playerIds: [...playerIds], scores: this.getScore(),
+      winnerId, doubleLoss, lastDuelDrawn: games.at(-1)?.draw === true
+    };
+  }
+
   getActiveDeck(playerId) {
     const deck = this._state.activeDecks[playerId];
     return deck ? this._cloneDeck(deck) : null;

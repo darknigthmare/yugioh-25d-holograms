@@ -2,7 +2,7 @@ import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
 import { nativeChainDecisionInfo } from './NativeChainDecisionInfo.js';
-import { nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
+import { nativeNumberLabel, nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
 import { nativeBoardReference } from '../../ui/NativeDuelBoardInteractionModel.js';
 
 /**
@@ -65,7 +65,7 @@ function validCounterPrompt(prompt) {
 // Both sort prompts read one signed byte per original index. -1 in byte 0
 // means no reordering. It is distinct from an unanswered decision.
 function validSortPrompt(prompt) {
-  return dense(prompt.cards) && prompt.cards.length > 0 && prompt.cards.every(Boolean);
+  return validCards(prompt.cards) && prompt.cards.length > 0;
 }
 function validRanks(values, size) {
   return size <= 128 && validIndices(values, size) && values.length === size;
@@ -142,7 +142,7 @@ function descriptionLabel(description, options, code, fallback = 'Choix de l’e
 }
 function selectionToIndices(choice, size) {
   if (!Array.isArray(choice)) return null;
-  const values = choice.map(value => typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value);
+  const values = choice.map(value => typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value) ? Number(value) : value);
   return validIndices(values, size) ? values : null;
 }
 function maskValues(mask, count, bigint = false) {
@@ -173,7 +173,7 @@ function announcementValues(kind, { player, count, available }) {
   const values = race ? raceValues(available) : maskValues(available, 7);
   return integer(count, 1, values.length) ? values : null;
 }
-// Both AnnounceNumber and AnnounceCard send a u8 count followed by u64s.
+// AnnounceNumber, AnnounceCard and SelectOption send a u8 count followed by u64s.
 // Do not round an opcode, passcode or number that came in as an unsafe double.
 function validAnnouncementList(player, values) {
   return integer(player, 0, 1) && dense(values) && integer(values.length, 1, 255)
@@ -203,10 +203,10 @@ function placeLabel(place, prompt) {
 // A missing entry must never turn into a selectable index or an implicit
 // zero. In particular, the native encoder writes every element of a list.
 const CARD_SELECTIONS = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE', 'SELECT_UNSELECT_CARD']);
-const validCards = cards => dense(cards) && cards.every(card => card && typeof card === 'object');
+const validCards = cards => dense(cards) && cards.every(card => card && typeof card === 'object' && !Array.isArray(card));
 const validFlag = value => value === undefined || typeof value === 'boolean';
 function validCardPrompt(prompt, kind) {
-  if (!integer(prompt.player, 0, 1) || !validFlag(prompt.can_cancel)) return false;
+  if (!validFlag(prompt.can_cancel)) return false;
   if (kind === 'SELECT_UNSELECT_CARD') {
     return validFlag(prompt.can_finish) && validCards(prompt.select_cards) && validCards(prompt.unselect_cards)
       && prompt.select_cards.length + prompt.unselect_cards.length > 0;
@@ -221,6 +221,22 @@ function validCardPrompt(prompt, kind) {
   return [0, 1, false, true].includes(prompt.select_max) && integer(prompt.amount, 1, 0xffff)
     && validCards(must) && must.every(validWeight) && prompt.selects.every(validWeight)
     && (Boolean(prompt.select_max) || prompt.min <= prompt.max);
+}
+
+// Do not display phantom options or accept their indices through a typed
+// policy. An empty optional chain really is sent by the core to pass priority.
+function validDecisionPrompt(prompt, kind) {
+  if (!kind || !integer(prompt?.player, 0, 1)) return false;
+  if (CARD_SELECTIONS.has(kind)) return validCardPrompt(prompt, kind);
+  switch (kind) {
+    case 'SELECT_OPTION': return validAnnouncementList(prompt.player, prompt.options);
+    case 'SELECT_CHAIN': return typeof prompt.forced === 'boolean' && validCards(prompt.selects)
+      && (!prompt.forced || prompt.selects.length > 0);
+    case 'SELECT_PLACE': case 'SELECT_DISFIELD':
+      return integer(prompt.count, 1, nativeSelectablePlaces(prompt).length);
+    case 'SELECT_POSITION': return integer(prompt.positions, 1, 0xf);
+    default: return true;
+  }
 }
 
 function sumAmounts(card) {
@@ -463,8 +479,7 @@ function isDeclarableCard(code, prompt, options) {
 /** Validate both UI decisions and custom AI responses before the core sees them. */
 export function validateNativeDuelResponse(prompt, response, options = {}) {
   const kind = kindOf(prompt, options.constants);
-  if (!kind || !response || response.type !== responseType(kind, options.constants)) return false;
-  if (CARD_SELECTIONS.has(kind) && !validCardPrompt(prompt, kind)) return false;
+  if (!validDecisionPrompt(prompt, kind) || !response || response.type !== responseType(kind, options.constants)) return false;
   switch (kind) {
     case 'SELECT_EFFECTYN': case 'SELECT_YESNO': return typeof response.yes === 'boolean';
     case 'SELECT_OPTION': return integer(response.index, 0, (prompt.options?.length ?? 0) - 1);
@@ -510,9 +525,9 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
 
 /** One-shot descriptors are compatible with requestUiDecision's choices/multi UI. */
 export function translateNativePrompt(prompt, inputOptions = {}) {
+  const kind = kindOf(prompt, inputOptions.constants);
+  if (!validDecisionPrompt(prompt, kind)) return null;
   const options = optionsFor(prompt, inputOptions);
-  const kind = kindOf(prompt, options.constants);
-  if (!kind || (CARD_SELECTIONS.has(kind) && !validCardPrompt(prompt, kind))) return null;
   const type = responseType(kind, options.constants);
   const hint = nativeSelectionHint(options.selectionHint, kind);
   const request = { type: 'native-duel-decision', nativeKind: kind, side: options.side,
@@ -544,7 +559,8 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         request.description = hint ?? 'Annoncez un nombre parmi les valeurs proposées.';
       }
       choices(prompt.options ?? [], (value, index) => ({ value: index, label: kind === 'ANNOUNCE_NUMBER'
-        ? String(value) : nativeSystemOption(value) ?? descriptionLabel(value, options, undefined, `Option ${index + 1}`) }),
+        ? nativeNumberLabel(value, options.selectionHint)
+        : nativeSystemOption(value) ?? descriptionLabel(value, options, undefined, `Option ${index + 1}`) }),
         kind === 'ANNOUNCE_NUMBER' ? 'ANNONCER UN NOMBRE' : 'CHOISIR UN EFFET');
       convert = index => ({ type, [kind === 'ANNOUNCE_NUMBER' ? 'value' : 'index']: index });
       break;
@@ -836,7 +852,39 @@ function findLegalSubset(prompt, kind) {
   return null;
 }
 
-/** Deterministic legal fallback for the AI; it sees only the emitted prompt. */
+// These scripts all offer exactly one activation from the specified zone.
+// Check its native description as well as its code so a different granted
+// effect on the same card cannot be mistaken for the intended response.
+const HAND_NEGATES = new Set([14558127, 73642296, 67750322]); // Ash Blossom, Ghost Belle, Skull Meister
+const ATTACK_TRAPS = new Set([44095762, 62279055, 14315573]); // Mirror Force, Magic Cylinder, Negate Attack
+function defensiveChainIndex(prompt, chain) {
+  if (!Array.isArray(chain)) return null;
+  const opposingLink = chain.at(-1)?.triggering_controller === 1 - prompt.player;
+  const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
+  const index = prompt.selects.findIndex(ref => {
+    if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return false;
+    if (ref.location === 2) {
+      if (!integer(ref.code, 1) || ref.description !== (BigInt(ref.code) << 20n)) return false;
+      if (opposingLink) return HAND_NEGATES.has(ref.code);
+      // Kuriboh's script checks positive incoming damage at damage calculation.
+      return !chain.length && (timing & 0x4000) !== 0 && ref.code === 40640057;
+    }
+    // Spend at most one protection in the opposing attack declaration window.
+    return !chain.length && (timing & 0x1000) !== 0 && ref.location === 8
+      && ref.position === 8 && ref.description === 0n && ATTACK_TRAPS.has(ref.code);
+  });
+  return index < 0 ? null : index;
+}
+
+// Transmission Gear repeats tied rounds. Sample a fresh, unbiased move
+// independently of both the other hand and the core's shuffle/dice stream.
+function randomHand() {
+  let byte;
+  do { byte = globalThis.crypto.getRandomValues(new Uint8Array(1))[0]; } while (byte === 255);
+  return 1 + byte % 3;
+}
+
+/** Legal fallback using only offered choices and the public chain. */
 export function chooseNativeAIResponse(prompt, options = {}) {
   const translated = translateNativePrompt(prompt, { ...options, side: 'opponent', resolveCard: undefined });
   if (!translated) return null;
@@ -847,7 +895,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_EFFECTYN': case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
     case 'ANNOUNCE_NUMBER': response = { type, value: 0 }; break;
-    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : null }; break;
+    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : defensiveChainIndex(prompt, options.chain) }; break;
     case 'SELECT_CARD': response = { type, indicies: Array.from({ length: prompt.min }, (_, index) => index) }; break;
     case 'SELECT_TRIBUTE': case 'SELECT_SUM': {
       const indicies = findLegalSubset(prompt, kind);
@@ -868,7 +916,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'ANNOUNCE_RACE': response = { type, races: raceValues(prompt.available).slice(0, prompt.count) }; break;
     case 'ANNOUNCE_ATTRIB': response = { type, attributes: maskValues(prompt.available, 7).slice(0, prompt.count) }; break;
     case 'ANNOUNCE_CARD': response = { type, card: translated.request.choices[0]?.value }; break;
-    case 'ROCK_PAPER_SCISSORS': response = { type, value: 2 }; break;
+    case 'ROCK_PAPER_SCISSORS': response = { type, value: randomHand() }; break;
     default: return null;
   }
   return validateNativeDuelResponse(prompt, response, options) ? response : null;
@@ -900,10 +948,11 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
   if (!current()) return null;
   const translated = translateNativePrompt(prompt, options);
   if (!translated || !current()) return null;
+  const kind = translated.request.nativeKind;
   if (translated.request.side === 'opponent') {
     // Capture the first legal code before handing the descriptor to a custom
     // policy. Reuse it after validation instead of rebuilding a 14k-card list.
-    const declaration = translated.request.nativeKind === 'ANNOUNCE_CARD';
+    const declaration = kind === 'ANNOUNCE_CARD';
     const firstCode = declaration ? translated.request.choices[0]?.value : undefined;
     if (typeof legalAI === 'function') {
       // Custom AI gets a private decision descriptor, never a runtime or a hand
@@ -912,12 +961,20 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       try { suggested = await legalAI({ request: translated.request, side: 'opponent' }); }
       catch { /* A failed policy falls back to an independently legal choice. */ }
       if (!current()) return null;
-      if (translated.validate(suggested)) return suggested;
-      const converted = translated.toResponse(suggested);
+      // Typed announcements must pass the very same immutable offered-code
+      // check as a human choice, even when a larger database is available.
+      if (!declaration && translated.validate(suggested)) return suggested;
+      const converted = translated.toResponse(declaration && suggested?.type === responseType(kind, options.constants)
+        ? suggested.card : suggested);
       if (converted) return converted;
     }
     if (!current()) return null;
-    return declaration ? translated.toResponse(firstCode) : chooseNativeAIResponse(prompt, options);
+    if (declaration) return translated.toResponse(firstCode);
+    if (kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length
+      && runtime?.pendingPrompt === prompt) {
+      options.chain = runtime.queryField?.()?.chain;
+    }
+    return current() ? chooseNativeAIResponse(prompt, options) : null;
   }
   if (typeof onDecision !== 'function') return null;
   const ask = async request => {
@@ -925,7 +982,6 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const answer = await onDecision(request);
     return current() ? answer : undefined;
   };
-  const kind = kindOf(prompt, options.constants);
   if (kind === 'SELECT_COUNTER') {
     const counts = [];
     const { sources } = translated.request.counter;
@@ -952,12 +1008,12 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     while (available.length) {
       const position = chosen.length + 1;
       const answer = await ask({ ...translated.request, sequence: undefined, candidates: undefined,
-        sort: { ...sort, index: chosen.length, chosen: chosen.map(option) },
+        sort: { ...sort, index: chosen.length, canKeepOrder: sort.canKeepOrder && !chosen.length, chosen: chosen.map(option) },
         description: kind === 'SORT_CHAIN'
           ? `Choisissez le coût à payer en position ${position} sur ${sort.total} avant de déclarer l’attaque.`
           : `Choisissez la carte en position ${position} sur ${sort.total}.`,
         choices: available.map(option) });
-      if (answer === null && sort.canKeepOrder && current()) return translated.toResponse(null);
+      if (answer === null && !chosen.length && sort.canKeepOrder && current()) return translated.toResponse(null);
       if (chosen.length === 0 && validRanks(answer, sort.total)) {
         chosen.push(...answer);
         break;

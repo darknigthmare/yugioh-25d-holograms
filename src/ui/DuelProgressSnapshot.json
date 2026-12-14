@@ -1,0 +1,78 @@
+{
+  "format": "2026-09-21",
+  "asOf": "2026-10-08",
+  "catalogue": {
+    "native": 14355,
+    "tcg": 13847,
+    "tcgDeckEligible": 13726
+  },
+  "soundSignatures": 32,
+  "metrics": [
+    [
+      "banlist",
+      "Limites de copies vérifiées dans la liste embarquée",
+      231,
+      231
+    ],
+    [
+      "fields",
+      "Terrains avec illustration et géométrie",
+      339,
+      339
+    ],
+    [
+      "rules",
+      "Terrains avec un effet testé par le moteur",
+      339,
+      339
+    ],
+    [
+      "scenarios",
+      "Scénarios de Terrain réussis dans le relevé natif",
+      406,
+      406
+    ],
+    [
+      "types",
+      "Silhouettes génériques distinctes par Type",
+      26,
+      26
+    ],
+    [
+      "individual",
+      "Monstres avec un modèle individuel",
+      34,
+      9374
+    ],
+    [
+      "tokens",
+      "Jetons du catalogue avec une géométrie 3D",
+      240,
+      240
+    ],
+    [
+      "tokenArt",
+      "Jetons avec une illustration de référence locale",
+      143,
+      240
+    ],
+    [
+      "avatars",
+      "Avatars du catalogue avec un modèle 3D",
+      192,
+      192
+    ],
+    [
+      "art",
+      "Cartes avec une image locale dédiée",
+      406,
+      14355
+    ],
+    [
+      "vfx",
+      "Effets de zone du HUD aussi construits en 3D",
+      8,
+      8
+    ]
+  ]
+}

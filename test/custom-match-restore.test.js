@@ -127,6 +127,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     clearInterval: id => intervals.delete(id),
     matchClock: null, matchClockInterval: null, duelLaunchGeneration: 0,
     matchController: null, pendingMatchLaunch: null, game: null, duelViewController: null,
+    duelHUD: { reset: noop, stopEffects: noop },
     privateCardInspection: privateInspection,
     publicCardConfirmation: { clear: noop },
     boardEvents: { reset: noop, handle: noop, withContext: request => request },
@@ -163,7 +164,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
   vm.runInContext(mainSource.slice(presetBegin, presetEnd), context);
   for (const name of ['isTemplateExtraDeckCard', 'canonicalCustomDeckIds', 'normalizeCustomDeckIds',
     'getCustomDeckCards', 'selectDeckChoice', 'persistMatchBetweenDuels',
-    'stopMatchClock', 'syncMatchClock', 'finishMatchAtTime',
+    'updateMatchScoreboard', 'stopMatchClock', 'syncMatchClock', 'finishMatchAtTime',
     'restorePersistedMatchBetweenDuels', 'synchronizeDuelistAvatarAppearance', 'initGameInstance']) {
     // Module loading is the UI boundary, analogous to the existing audio and
     // rendering injection. The loaded class still runs the real WASM engine.
@@ -206,10 +207,12 @@ test('Side reload keeps the already chosen starter and focuses the visible launc
   controller.startMatch({ decks: { player: withoutSide, opponent: withoutSide } });
   controller.recordDuelResult('player');
   controller.chooseFirstPlayer('opponent', 'player');
-  const { context } = sideFixture({ ...payload, controller: controller.serialize() });
+  const { context, nodes } = sideFixture({ ...payload, controller: controller.serialize() });
   assert.equal(context.restorePersistedMatchBetweenDuels(), true);
   assert.match(context.sideDeckFeedback.textContent, /Match restauré avant le Duel 2/);
   assert.match(context.sideDeckFeedback.textContent, /Vous commencerez/);
+  assert.equal(nodes.get('match-status').textContent, 'MATCH · DUEL 1\nVous 1-0 IA');
+  assert.equal(nodes.get('side-deck-order').textContent, 'Duel 2 · Vous commencez');
   assert.ok(context.nextFirstPlayerInputs.every(input => input.disabled));
   assert.equal(context.focus, context.startNextDuelBtn);
   assert.equal(context.startNextDuelBtn.disabled, false);

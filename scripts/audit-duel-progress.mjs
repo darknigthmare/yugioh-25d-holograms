@@ -1,0 +1,100 @@
+// Offline counters with explicit denominators, all taken from the same checkout.
+// No card-name matching, scraped estimates or combined "overall" percentage.
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { loadNativeAuditInputs } from './native-field-audit-inputs.mjs';
+import { createNativeCardTemplate, createNativeTcgCardTemplate, getNativeCardCatalogueCount,
+  getNativeTcgCardCatalogueCount } from '../src/core/native/NativeCardCatalogue.js';
+import { TCG_ADVANCED_BANLIST_METADATA as format, TCG_ADVANCED_BANLIST_ENTRIES as entries } from '../src/core/tcg/TcgAdvancedBanlistData.js';
+import { getTcgAdvancedRestriction } from '../src/core/tcg/TcgAdvancedFormat.js';
+import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
+import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
+import { getCardImageUrl } from '../src/cards.js';
+import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
+import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
+import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
+import { resolveHologramMonsterProfile as profile } from '../src/ui/CombatVisualProfiles.js';
+import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
+import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
+import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
+import { DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
+
+const path = new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url);
+const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' + asset, import.meta.url));
+const { resources } = await loadNativeAuditInputs();
+const cards = [...new Map([...resources.cards.keys()].map(id => createNativeCardTemplate(resources, id))
+  .filter(Boolean).map(c => [c.id, c])).values()];
+const tcg = cards.map(card => createNativeTcgCardTemplate(resources, card)).filter(Boolean);
+assert.equal(cards.length, getNativeCardCatalogueCount(resources));
+assert.equal(tcg.length, getNativeTcgCardCatalogueCount(resources));
+const monsters = cards.filter(c => c.card_type === 'monster');
+const individual = c => !profile(c).id.startsWith('generic-');
+const types = [...new Set(monsters.map(c => c.race))].sort();
+const shapes = new Set();
+function geometry(card) {
+  const mesh = createHologramMonsterModel(card);
+  const hash = createHash('sha256');
+  try {
+    assert.ok(mesh.userData.triangleCount > 0);
+    for (const part of mesh.children) {
+      const positions = part.geometry.attributes.position.array;
+      assert.ok(positions.every(Number.isFinite));
+      hash.update(positions);
+    }
+    return hash.digest('hex');
+  } finally {
+    mesh.userData.poseRig?.dispose();
+    for (const part of mesh.children) { part.geometry.dispose(); part.material.dispose(); }
+  }
+}
+for (const race of types) shapes.add(geometry({ race, type: 'Effect Monster', attribute: 'DARK' }));
+const coded = monsters.filter(individual);
+for (const card of coded) geometry(card);
+const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES).map(id => ({ id, type: 'Token' }));
+const tokenModels = tokens.filter(card => profile(card).tokenCode === card.id && geometry(card));
+const avatars = DUELIST_AVATARS.filter(avatar => {
+  const model = createDuelistAvatarModel(avatar.id);
+  try { return model.avatarId === avatar.id && model.group.userData.triangles > 0; }
+  finally { model.dispose(); }
+});
+const fields = getFieldSpellCoverageSummary();
+const vfx = DUEL_BOARD_EFFECTS.filter(kind => {
+  const fx = createBoardEffect3D({ kind, anchor: [0, 0, 0],
+    source: ['equip', 'cancel-target'].includes(kind) ? [1, 0, 1] : undefined,
+    amount: kind.startsWith('counter-') ? 1 : undefined });
+  if (!fx) return false;
+  try { fx.update(.5); return fx.group.children.length > 0; }
+  finally { fx.dispose(); }
+});
+const banlist = entries.filter(row => row.codes.length && row.codes.every(code =>
+  getTcgAdvancedRestriction(code).copyLimit === row.copyLimit));
+const reference = card => {
+  const url = getCardImageUrl(card.id);
+  return url !== '/custom-card-back.png' && local(url);
+};
+const data = {
+  format: format.effectiveDate, asOf: format.asOf,
+  catalogue: { native: cards.length, tcg: tcg.length, tcgDeckEligible: tcg.filter(c => c.tcgCopyLimit > 0).length },
+  soundSignatures: new Set(DUEL_SOUND_IDS).size,
+  metrics: [
+    ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
+    ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],
+    ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
+    ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
+    ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
+    ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],
+    ['tokens', 'Jetons du catalogue avec une géométrie 3D', tokenModels.length, tokens.length],
+    ['tokenArt', 'Jetons avec une illustration de référence locale', tokens.filter(c => local(profile(c).referenceArt)).length, tokens.length],
+    ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
+    ['art', 'Cartes avec une image locale dédiée', cards.filter(reference).length, cards.length],
+    ['vfx', 'Effets de zone du HUD aussi construits en 3D', vfx.length, DUEL_BOARD_EFFECTS.length]
+  ]
+};
+assert.equal(fields.sourceArt, fields.total);
+for (const [, , count, total] of data.metrics) assert.ok(total > 0 && count >= 0 && count <= total);
+const serialized = JSON.stringify(data, null, 2) + '\n';
+if (process.argv.includes('--write')) await writeFile(path, serialized);
+else assert.equal(await readFile(path, 'utf8'), serialized, 'Update with node scripts/audit-duel-progress.mjs --write');
+console.log(JSON.stringify(data));

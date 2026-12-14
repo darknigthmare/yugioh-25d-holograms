@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a compiled Swiss Match with real buttons, a reload and elapsed time.
+"""Check timed and untimed Matches with real buttons and a Side Deck reload.
 
 After npm run build, run python scripts/audit-match-resume.py --output PATH.
 Requires Python Playwright with Chromium. Only the isolated local browser uses
@@ -26,6 +26,7 @@ spec.loader.exec_module(ui)
 MAIN = '.side-deck-card[data-section="mainDeck"][data-index="0"]'
 SIDE = '.side-deck-card[data-section="sideDeck"][data-index="0"]'
 STARTER = 'input[name="next-first-player"][value="player"]'
+OTHER = 'input[name="next-first-player"][value="opponent"]'
 SAVED = 'localStorage.getItem("ygo_active_match_v1")'
 
 
@@ -43,6 +44,7 @@ def fingerprints(dist):
 def run_case(page, url, output, case, captures):
     mobile = case['width'] < 600
     cutoff = case['name'] == 'cutoff'
+    timed = case['name'] != 'untimed'
 
     def click(selector):
         button = page.locator(selector).first
@@ -59,14 +61,36 @@ def run_case(page, url, output, case, captures):
     def ready():
         page.wait_for_selector('#player-hand .card-entity')
         ui.wait_until(page, '() => !document.querySelector("#btn-end-turn").disabled')
+        page.evaluate('() => document.fonts.ready')
+
+    def verify_header():
+        assert page.locator('#match-clock').is_visible() == timed
+        metrics = page.evaluate("""timed => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          const header = box('.header-bar'), title = box('.title-container'), score = box('.scoreboard');
+          const selectors = timed ? ['#match-status', '#match-clock'] : ['#match-status'];
+          const clipped = selectors.some(selector => {
+            const node = document.querySelector(selector);
+            const r = box(selector);
+            return !r.width || r.top < header.top || r.bottom > header.bottom ||
+              r.left < 0 || r.right > innerWidth || node.scrollWidth > node.clientWidth + 1;
+          });
+          return { width: innerWidth, headerHeight: header.height, titleHeight: title.height,
+            clipped, overlap: title.right > score.left && title.bottom > score.top };
+        }""", timed)
+        assert not metrics['clipped'] and not metrics['overlap'], metrics
+        return metrics
 
     def verify_side():
         assert page.locator(MAIN).inner_text() == case['sidedIn']
         assert page.locator(SIDE).inner_text() == case['sidedOut']
         assert page.locator(STARTER).is_checked()
         assert page.locator('#side-deck-score').inner_text() == case['sideScore']
-        assert page.locator('#side-deck-clock').is_visible()
-        assert page.locator('#side-deck-countdown').is_visible()
+        assert page.locator('#side-deck-order').inner_text() == 'Duel 2 · Vous commencez'
+        assert page.locator('#side-deck-order').is_visible()
+        assert 'Vous 0-1 IA' in page.locator('#match-status').inner_text()
+        assert page.locator('#side-deck-clock').is_visible() == timed
+        assert page.locator('#side-deck-countdown').is_visible() == timed
 
     page.set_default_timeout(45000)
     page.on('dialog', lambda dialog: dialog.accept())
@@ -79,18 +103,29 @@ def run_case(page, url, output, case, captures):
     assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
     assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
     page.locator('input[name="duel-series"][value="match"]').check()
-    page.locator('#match-time-limit').check()
+    page.locator('#match-time-limit').set_checked(timed)
     click('#btn-start-duel')
     page.get_by_role('button', name='JE COMMENCE', exact=True).click()
     ready()
     case['duel1'] = page.locator('#match-status').inner_text()
+    assert 'DUEL 1' in case['duel1'] and 'Vous 0-0 IA' in case['duel1']
+    case['header'] = [verify_header()]
+    if not cutoff and timed:
+        for width in ([320, 390] if mobile else [1051, 1520, 1366]):
+            page.set_viewport_size({'width': width, 'height': case['height']})
+            case['header'].append(verify_header())
     case['initialClock'] = page.locator('#match-clock').inner_text()
     click('#btn-reset')
     page.locator('#gameover-modal').wait_for(state='visible')
+    case['resultScore'] = page.locator('#match-status').inner_text()
+    assert 'Vous 0-1 IA' in case['resultScore']
     case['resultSide'] = page.locator('#result-side-clock').inner_text()
-    assert 'SIDE DECK' in case['resultSide']
     result_clock = page.evaluate(f'() => JSON.parse({SAVED}).clock')
-    assert 0 < result_clock['remainingMs'] - result_clock['sideEndsAtRemainingMs'] <= 180_000
+    if timed:
+        assert 'SIDE DECK' in case['resultSide']
+        assert 0 < result_clock['remainingMs'] - result_clock['sideEndsAtRemainingMs'] <= 180_000
+    else:
+        assert result_clock is None and not page.locator('#result-side-clock').is_visible()
     if cutoff:
         # The deadline starts at the previous Duel's result, before the
         # editor appears. Neither a reload nor an exchange resets it.
@@ -99,16 +134,28 @@ def run_case(page, url, output, case, captures):
     page.locator('#side-deck-modal').wait_for(state='visible')
     case['sideClock'] = page.locator('#side-deck-clock').inner_text()
     case['sideScore'] = page.locator('#side-deck-score').inner_text()
-    assert 'SWISS TCG' in case['sideClock']
+    assert 'Vous 0-1 IA' in case['sideScore'] and 'Balle de Match pour l’IA' in case['sideScore']
+    assert page.locator('#side-deck-order').inner_text() == 'Duel 2 · Choisissez qui commence'
+    assert page.locator('#btn-start-next-duel').is_disabled()
+    assert ('SWISS TCG' in case['sideClock']) == timed
     case['sidedIn'] = page.locator(SIDE).inner_text()
     case['sidedOut'] = page.locator(MAIN).inner_text()
     assert case['sidedIn'] != case['sidedOut']
+    click(OTHER)
+    assert page.locator('#side-deck-order').inner_text() == 'Duel 2 · L’IA commence'
+    assert page.locator('#btn-start-next-duel').is_enabled()
+    click(STARTER)
+    case['starter'] = page.locator('#side-deck-order').inner_text()
+    page.locator('#first-player-choice').scroll_into_view_if_needed()
+    assert page.locator('#side-deck-order').bounding_box()['y'] >= 0
+    if not cutoff:
+        capture('order')
     click(MAIN)
     click(SIDE)
-    page.locator(STARTER).check()
     verify_side()
     before = page.evaluate(f'() => JSON.parse({SAVED}).clock')
-    assert before['sideEndsAtRemainingMs'] == result_clock['sideEndsAtRemainingMs']
+    if timed:
+        assert before['sideEndsAtRemainingMs'] == result_clock['sideEndsAtRemainingMs']
     if cutoff:
         assert 0 < before['remainingMs'] - before['sideEndsAtRemainingMs'] <= 120_000
     case['csp'] = page.evaluate('() => window.__auditCspViolations || []')
@@ -125,10 +172,13 @@ def run_case(page, url, output, case, captures):
     }""")
     assert not case['overflow']
     after = page.evaluate(f'() => JSON.parse({SAVED}).clock')
-    case['elapsedMs'] = before['remainingMs'] - after['remainingMs']
-    assert case['elapsedMs'] > 0
-    assert after['deadlineEpochMs'] <= before['deadlineEpochMs']
-    assert before['sideEndsAtRemainingMs'] == after['sideEndsAtRemainingMs']
+    if timed:
+        case['elapsedMs'] = before['remainingMs'] - after['remainingMs']
+        assert case['elapsedMs'] > 0
+        assert after['deadlineEpochMs'] <= before['deadlineEpochMs']
+        assert before['sideEndsAtRemainingMs'] == after['sideEndsAtRemainingMs']
+    else:
+        assert before is None and after is None
     case['sideTimeAfterReload'] = page.locator('#side-deck-countdown').inner_text()
     capture('reload')
 
@@ -174,7 +224,8 @@ def run_case(page, url, output, case, captures):
         ready()
         assert page.evaluate(SAVED) is None
         case['duel2'] = page.locator('#match-status').inner_text()
-        assert 'DUEL 2' in case['duel2'] and '0-1' in case['duel2']
+        assert 'DUEL 2' in case['duel2'] and 'Vous 0-1 IA' in case['duel2']
+        verify_header()
         case['hand2'] = page.locator('#player-hand .card-entity').count()
         case['clock2'] = page.locator('#match-clock').inner_text()
         assert case['hand2'] == 5
@@ -184,6 +235,9 @@ def run_case(page, url, output, case, captures):
         case['final'] = page.locator('#gameover-title').inner_text()
         assert 'MATCH PERDU' in case['final']
 
+    case['finalScore'] = page.locator('#match-status').inner_text()
+    assert ('DOUBLE DÉFAITE' if cutoff else 'MATCH PERDU') in case['finalScore']
+    assert ('Vous 0-1 IA' if cutoff else 'Vous 0-2 IA') in case['finalScore']
     assert not page.locator('#match-clock').is_visible()
     assert not page.locator('#result-side-clock').is_visible()
     assert not page.locator('#result-side-alert').is_visible()
@@ -210,7 +264,8 @@ def main():
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=args.chromium, headless=True)
-                for name, width, height in [('desktop', 1366, 900), ('mobile', 390, 844), ('cutoff', 1366, 900)]:
+                for name, width, height in [('desktop', 1366, 900), ('mobile', 390, 844),
+                                            ('cutoff', 1366, 900), ('untimed', 320, 700)]:
                     case = {'name': name, 'width': width, 'height': height, 'errors': []}
                     report['cases'].append(case)
                     context = browser.new_context(viewport={'width': width, 'height': height},

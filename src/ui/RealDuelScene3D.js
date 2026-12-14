@@ -7,6 +7,7 @@ import {
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
+import { createBoardEffect3D } from './BoardEffect3D.js';
 import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
 import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
@@ -357,7 +358,7 @@ export class RealDuelScene3D {
       this._reducedMotion = event.matches === true;
       this._duelistAnimationLastNow = null;
       if (this._reducedMotion) {
-        this._clearDuelistGestures();
+        this.clearCombatEffects();
         this._duelistAvatars.forEach((avatar, owner) => {
           if (this._duelistOutcome) this._applyDuelistOutcome(owner);
           else avatar.resetPose();
@@ -1373,6 +1374,40 @@ export class RealDuelScene3D {
     return [(slot.zoneIndex - 2) * 2.25 * sign, y, (slot.zoneType === 'spell' ? 6.8 : 3.4) * sign];
   }
 
+  // Share the six-effect budget and render clock. Replacing a marker must not
+  // remove a queued attack, change a monster's stance or trigger an avatar.
+  playBoardEffect(event = {}) {
+    if (this.disposed || !this.active || !this.scene?.add || !this.webglAvailable
+      || this.publicSummary?.duelEnded || this._duelistOutcome || this.documentRef?.hidden
+      || this._reducedMotion || this.windowRef?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      || event.hidden || event.faceDown || event.private) return false;
+    const anchor = this._validatedWorldPosition(event.anchor);
+    const source = 'source' in event ? this._validatedWorldPosition(event.source) : undefined;
+    if (!anchor || ('source' in event && !source)) return false;
+    const { kind, amount } = event;
+    // Several independent messages for a slot can arrive in one native batch.
+    // Keep the latest status within its family and avoid stacking two glyphs.
+    const slot = anchor.join(':');
+    const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
+      : ['counter-add', 'counter-remove'].includes(kind) ? 'counter' : kind;
+    let retire = this._combatEffects.findIndex(other => other.boardSlot === slot && other.boardFamily === family);
+    if (retire < 0 && this._combatEffects.length >= 6) {
+      retire = this._combatEffects.findIndex(other => other.boardKind);
+      if (retire < 0) return false;
+    }
+    const effect = createBoardEffect3D({ kind, anchor, source, amount });
+    if (!effect) return false;
+    if (retire >= 0) this._retireCombatEffect(this._combatEffects.splice(retire, 1)[0]);
+    this._resumeCombatEffectClock();
+    effect.boardSlot = slot;
+    effect.boardFamily = family;
+    effect.startedAt = this._now();
+    this._combatEffects.push(effect);
+    this.scene.add(effect.group);
+    this.start();
+    return true;
+  }
+
   playCombatEffect(event = {}, duelistReaction = null) {
     if (this.disposed || !this.active || !this.scene?.add || !this.webglAvailable
       || this.publicSummary?.duelEnded || event.hidden === true) return false;
@@ -1404,8 +1439,8 @@ export class RealDuelScene3D {
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
-      const retired = this._combatEffects.shift();
-      this._retireCombatEffect(retired);
+      const marker = this._combatEffects.findIndex(effect => effect.boardKind);
+      this._retireCombatEffect(this._combatEffects.splice(Math.max(0, marker), 1)[0]);
     }
     const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
@@ -1543,7 +1578,7 @@ export class RealDuelScene3D {
   _updateCombatEffects(now) {
     if (!this._combatEffects.length) return false;
     this._combatEffects = this._combatEffects.filter(effect => {
-      if (effect.update((now - effect.startedAt) / effect.duration)) return true;
+      if (effect.update((now - effect.startedAt) / effect.duration, this.camera)) return true;
       effect.dispose();
       return false;
     });

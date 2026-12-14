@@ -18,7 +18,7 @@ const MESSAGE = Object.freeze({
   EQUIP: 93, LPUPDATE: 94, CARD_TARGET: 96, CANCEL_TARGET: 97, PAY_LPCOST: 100,
   ADD_COUNTER: 101, REMOVE_COUNTER: 102, ATTACK: 110, BATTLE: 111,
   ATTACK_DISABLED: 112, DAMAGE_STEP_START: 113, DAMAGE_STEP_END: 114,
-  TOSS_COIN: 130, TOSS_DICE: 131, REMOVE_CARDS: 190
+  TOSS_COIN: 130, TOSS_DICE: 131, HAND_RES: 133, REMOVE_CARDS: 190
 });
 const LOCATION = Object.freeze({ DECK: 1, HAND: 2, MZONE: 4, SZONE: 8,
   GRAVE: 16, REMOVED: 32, EXTRA: 64, OVERLAY: 128, FZONE: 256, PZONE: 512 });
@@ -109,10 +109,11 @@ export function createNativeVisualContext(options = {}) {
     battleDestroyed: new Set(), lifePoints: [...(options.lifePoints ?? [8000, 8000])],
     activeAttack: null, battleLifecycle: createNativeBattleLifecycle(), confirmSourceLink: null, materialKinds: new Set(), tributeMaterialCount: 0,
     fusionMaterialCount: 0,
-    publicSummonSequence: 0, publicSetSequence: 0, nativeTurnCount: 0 };
+    publicSummonSequence: 0, publicSetSequence: 0, nativeTurnCount: 0, publicRollSequence: 0 };
 }
 
 function ensureContext(context) {
+  context.playerController ??= 0;
   context.publicCards ??= new Map();
   context.publicCodes ??= new Map();
   context.chains ??= new Map();
@@ -126,6 +127,7 @@ function ensureContext(context) {
   context.publicSummonSequence ??= 0;
   context.publicSetSequence ??= 0;
   context.nativeTurnCount ??= 0;
+  context.publicRollSequence ??= 0;
   context.battleLifecycle ??= createNativeBattleLifecycle();
   return context;
 }
@@ -344,6 +346,46 @@ function observeMassDestruction(link, from, reason) {
   return true;
 }
 
+const HAND_NAMES = [null, 'Ciseaux', 'Pierre', 'Feuille'];
+// A toss is a report, never a request. Use only the decoded primitive array,
+// even when another message in this batch immediately asks for a replacement.
+// The core caps coins at five and emits dice counts per player as u8.
+function publicRoll(msg, context) {
+  const target = sideFor(msg.player, context);
+  if (!target || !isController(context.playerController)) return null;
+  const coin = msg.type === MESSAGE.TOSS_COIN;
+  const results = msg.results;
+  if (!Array.isArray(results) || !results.length || results.length > (coin ? 5 : 255)) return null;
+  const values = [];
+  for (let i = 0; i < results.length; i++) {
+    const value = Object.getOwnPropertyDescriptor(results, i)?.value;
+    if (coin ? typeof value !== 'boolean' : !Number.isInteger(value) || value < 1 || value > 6) return null;
+    values.push(value);
+  }
+  return { type: coin ? 'coin-toss' : 'dice-roll', target, results: Object.freeze(values),
+    nativeRollConfirmed: true, nativeRollId: ++context.publicRollSequence };
+}
+
+const validLP = value => Number.isInteger(value) && value >= 0 && value <= 0x7fffffff;
+function publicLifeChange(msg, context) {
+  const target = sideFor(msg.player, context);
+  if (!target || !isController(context.playerController)) return null;
+  const previousLP = context.lifePoints[msg.player];
+  if (!validLP(previousLP)) return null;
+  const update = msg.type === MESSAGE.LPUPDATE;
+  const cost = msg.type === MESSAGE.PAY_LPCOST;
+  const gain = msg.type === MESSAGE.RECOVER;
+  const amount = update ? 0 : msg.amount;
+  if (!validLP(amount) || (cost && amount > previousLP)) return null;
+  const lp = update ? msg.lp : gain ? previousLP + amount : Math.max(0, previousLP - amount);
+  if (!validLP(lp)) return null;
+  context.lifePoints[msg.player] = lp;
+  return { type: gain ? 'lp-gain' : update ? 'lp-update' : 'lp-loss',
+    reason: gain ? 'recover' : update ? 'update' : cost ? 'cost' : 'damage',
+    target, previousLP, lp, delta: lp - previousLP, amount, cost,
+    damage: Math.max(0, previousLP - lp), nativeLPConfirmed: true };
+}
+
 /**
  * @param {import('./vendor/ocgcore/index.js').OcgMessage} message Decoded API 11 message.
  * @param {object} context Metadata/native readers and per-duel public state.
@@ -497,13 +539,15 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (card && from?.zoneType === 'graveyard' && ['main', 'extra'].includes(to?.zoneType)) {
         context.pendingSummonOrigins.set(locKey(msg.to), { code: Number(msg.card), from });
       }
-      add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
-        card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN) });
       const markedForBattle = context.battleDestroyed.delete(locKey(msg.from));
       // Replacement effects can send a marked monster elsewhere without
       // destroying it. An explicit native MOVE reason takes precedence.
       const destroyed = publicReason ? Boolean(publicReason & DESTROY_REASON) : markedForBattle;
-      if (from && fieldZone(from) && (!to || !fieldZone(to)) && destroyed) {
+      const nativeDestroyed = destroyed && from && fieldZone(from) && (!to || !fieldZone(to));
+      add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
+        card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN),
+        ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
+      if (nativeDestroyed) {
         if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);
         const grouped = publicReason && observeMassDestruction(context.resolvingLink, from, msg.reason);
         // A hidden monster's destruction identifies only its former public zone.
@@ -724,21 +768,17 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.RECOVER:
     case MESSAGE.PAY_LPCOST:
     case MESSAGE.LPUPDATE: {
-      const side = sideFor(msg.player, context);
-      if (!side) break;
-      const before = context.lifePoints[msg.player];
-      const amount = Number.isInteger(msg.amount) && msg.amount >= 0 ? msg.amount : 0;
-      const lp = msg.type === MESSAGE.LPUPDATE ? msg.lp
-        : msg.type === MESSAGE.RECOVER ? before + amount : Math.max(0, before - amount);
-      if (!Number.isInteger(lp) || lp < 0) break;
-      context.lifePoints[msg.player] = lp;
-      add({ type: msg.type === MESSAGE.RECOVER ? 'lp-gain' : msg.type === MESSAGE.LPUPDATE ? 'lp-update' : 'lp-loss',
-        target: side, damage: before > lp ? before - lp : 0,
-        amount, lp, previousLP: before, cost: msg.type === MESSAGE.PAY_LPCOST });
-      const who = side === 'player' ? 'Le joueur' : "L'adversaire";
-      if (msg.type === MESSAGE.DAMAGE && before > lp) log(`${who} subit **${before - lp}** points de dégâts.`, 'danger');
-      if (msg.type === MESSAGE.PAY_LPCOST && before > lp) log(`${who} paie **${before - lp}** LP.`, side);
-      if (msg.type === MESSAGE.RECOVER && lp > before) log(`${who} récupère **${lp - before}** LP.`, side);
+      const change = publicLifeChange(msg, context);
+      if (!change) break;
+      add(change);
+      const { target: side, amount, delta, lp } = change;
+      const who = side === 'player' ? 'Le joueur' : 'L’adversaire';
+      // Damage can exceed the LP the player had left. The log reports the
+      // full native damage and the HUD shows the effective change down to 0.
+      if (change.reason === 'damage' && amount) log(`${who} subit **${amount}** points de dégâts.`, 'danger');
+      if (change.cost && amount) log(`${who} paie **${amount}** LP.`, side);
+      if (change.reason === 'recover' && amount) log(`${who} récupère **${amount}** LP.`, side);
+      if (change.reason === 'update' && delta) log(`${who} passe à **${lp}** LP.`, side);
       break;
     }
     case MESSAGE.ADD_COUNTER:
@@ -810,10 +850,28 @@ export function translateNativeVisualEvents(message, context = {}) {
       }
       break;
     case MESSAGE.TOSS_COIN:
-    case MESSAGE.TOSS_DICE:
-      add({ type: msg.type === MESSAGE.TOSS_COIN ? 'coin-toss' : 'dice-roll',
-        target: sideFor(msg.player, context), results: Object.freeze([...(msg.results ?? [])]) });
+    case MESSAGE.TOSS_DICE: {
+      const event = publicRoll(msg, context);
+      if (!event) break;
+      add(event);
+      const coin = msg.type === MESSAGE.TOSS_COIN;
+      const who = event.target === 'player' ? 'Vous obtenez' : 'L’adversaire obtient';
+      const faces = event.results.map(value => coin ? (value ? 'Face' : 'Pile') : String(value));
+      log(`${who} **${faces.join(' · ')}** ${coin ? 'à pile ou face' : faces.length === 1 ? 'au dé' : 'aux dés'}.`, event.target);
       break;
+    }
+    case MESSAGE.HAND_RES: {
+      // MSG_ROCK_PAPER_SCISSORS asks each player privately. Only MSG_HAND_RES
+      // discloses both choices, including every tie before a replay.
+      const controller = context.playerController;
+      if (!isController(controller) || !Array.isArray(msg.results) || msg.results.length !== 2) break;
+      const player = Object.getOwnPropertyDescriptor(msg.results, controller)?.value;
+      const opponent = Object.getOwnPropertyDescriptor(msg.results, 1 - controller)?.value;
+      if (![1, 2, 3].includes(player) || ![1, 2, 3].includes(opponent)) break;
+      add({ type: 'hand-result', player, opponent, nativeHandConfirmed: true });
+      log(`Vous jouez **${HAND_NAMES[player]}**, l’adversaire joue **${HAND_NAMES[opponent]}**.`);
+      break;
+    }
     default: break;
   }
   return { events, logs };

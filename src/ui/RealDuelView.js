@@ -6,6 +6,7 @@ import { RealDuelScene3D } from './RealDuelScene3D.js';
 import { RealDuelDOM3DAdapter } from './RealDuelDOM3DAdapter.js';
 import { createRealDuelBackdropProjection } from './RealDuelBackdropProjection.js';
 import { Vector3 } from 'three';
+import { boardEffectKey, isBoardEffectEvent, publicBoardEffect } from './PublicBoardEffect.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 import {
   createPublicCombatVisual,
@@ -985,8 +986,12 @@ export class RealDuelView {
     if (event?.type === 'destroy' && event.nativeMassDestruction === true && event.private !== true
       && this.active && !this.disposed && this.scene3D?.active && this.scene3D.webglAvailable) return true;
     if (!this.active || this.disposed || !event || typeof event !== 'object'
-      || event.hidden === true || event.faceDown === true || event.private === true || this._animationEvents.has(event)) return false;
-    let publicId = null;
+      || event.hidden === true || event.faceDown === true || event.private === true
+      || event.isHidden === true || event.isSetFaceDown === true || this._animationEvents.has(event)) return false;
+    const boardEvent = isBoardEffectEvent(event);
+    const effect = boardEvent ? publicBoardEffect(event) : null;
+    if (boardEvent && !effect) return false;
+    let publicId = boardEffectKey(effect, this._animationChainSequence);
     const attackId = publicAttackId(event.nativeAttackId);
     if (event.type === 'attack-impact') {
       if (!attackId || event.nativeBattleConfirmed !== true) return false;
@@ -1041,6 +1046,18 @@ export class RealDuelView {
         this.scene3D?.cancelPublicAttack?.(attackId);
       }
       return false;
+    }
+    if (effect) {
+      // These cues belong to the declared location, never a later occupant.
+      // An arrival from a hidden zone has only a destination and no path.
+      remember();
+      if (effect.kind === 'banish') this._syncFieldHolograms();
+      return this.scene3D?.playBoardEffect?.({
+        kind: effect.kind,
+        anchor: this._publicZonePosition(effect.anchor),
+        ...(effect.source ? { source: this._publicZonePosition(effect.source) } : {}),
+        ...(effect.amount ? { amount: effect.amount } : {})
+      }) === true;
     }
     if (event.type === 'lp-loss') {
       const { target: owner, damage: amount, lp, previousLP } = event;

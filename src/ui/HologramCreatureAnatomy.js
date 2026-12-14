@@ -1,15 +1,17 @@
 import * as THREE from 'three';
+import { buildCreatureVariant } from './HologramCreatureVariants.js';
 
 // Closed elliptical sections on a transported frame. Curved limbs, quills,
 // leaves and fins share this topology. The radial seam uses the same indices
 // so normals stay smooth and neither side opens under the pose shader.
-function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1, 0, 0], tip = tint, ventral } = {}) {
+function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1, 0, 0], tip = tint, ventral, ventralAxis } = {}) {
   const curve = new THREE.CatmullRomCurve3(rows.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
   const positions = [], uv = [], indices = [], colors = [];
   const center = new THREE.Vector3(), tangent = new THREE.Vector3();
   const width = new THREE.Vector3(...axis).normalize(), depth = new THREE.Vector3();
   const vertex = new THREE.Vector3(), base = new THREE.Color(tint), end = new THREE.Color(tip), color = new THREE.Color();
   const belly = ventral && new THREE.Color(ventral);
+  const facing = ventralAxis && new THREE.Vector3(...ventralAxis).normalize();
   for (let row = 0; row <= steps; row++) {
     const t = row / steps;
     curve.getPoint(t, center);
@@ -26,7 +28,11 @@ function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1
       positions.push(vertex.x, vertex.y, vertex.z);
       color.copy(base).lerp(end, t * t).multiplyScalar(.84 + .16 * Math.abs(Math.sin(a)));
       // A continuous stripe follows the coil, including its tightest bends.
-      if (belly) color.lerp(belly, THREE.MathUtils.smoothstep(Math.cos(a), .7, .945));
+      if (belly) {
+        // A biped's tail bends sideways, but its chest stays forward-facing.
+        const side = facing ? width.dot(facing) * Math.cos(a) + depth.dot(facing) * Math.sin(a) : Math.cos(a);
+        color.lerp(belly, THREE.MathUtils.smoothstep(side, .7, .945));
+      }
       colors.push(color.r, color.g, color.b);
       uv.push(j / radial, t);
       if (row === steps) continue;
@@ -57,7 +63,8 @@ function loft(rows, tint, { radial = 8, steps = (rows.length - 1) * 2, axis = [1
 const sides = [-1, 1];
 const ink = '#17233e', ivory = '#fff1cf', amber = '#f5ae47', jade = '#297b73';
 
-export function buildCreatureAnatomy(profile, { part, sphere, rod }) {
+export function buildCreatureAnatomy(profile, tools) {
+  const { part, sphere, rod } = tools;
   if (!profile.id.startsWith('generic-') || !profile.anatomy) return false;
   const accent = profile.accent;
   const sculpt = (name, rows, color, options, material = 'body') =>
@@ -348,6 +355,6 @@ export function buildCreatureAnatomy(profile, { part, sphere, rod }) {
           [...ruff(1.083, .102), .009]], jade, { radial: 6, tip: ivory }, 'accent');
       }
     }
-  } else return false;
+  } else return buildCreatureVariant(profile, { ...tools, sculpt, plume, eye });
   return true;
 }

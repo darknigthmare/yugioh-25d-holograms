@@ -242,6 +242,7 @@ function router({ rendered3D = false, native = true, querySelector = () => null 
     playAttack: () => trace.push('sound'), playClick() {}, playSummon() {}, playExplosion() {},
     animateAttack: async (_, src, dst) => trace.push([src.name, dst.name]),
     createExplosion: (_, x) => trace.push(x), getAttackProjType: () => '', getAttributeColor: () => '',
+    duelHUD: { handle() {} }, playDuelCue() {},
     playLpLoss: () => trace.push('damage'), triggerLPLossAnimation() {}
   });
   return { trace, route };

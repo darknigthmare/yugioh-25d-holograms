@@ -25,8 +25,10 @@
         <button type="button" id="btn-open-campaign" class="btn btn-magenta">OUVRIR LE PARCOURS</button>
       </div>
       <div id="duelist-avatar-picker-root"></div>
-      <details class="coverage-disclosure"><summary>Ce que ce simulateur prend réellement en charge</summary>
-        <p id="simulator-card-coverage">Projet fan non officiel. Le mode strict porte sur les cartes locales implémentées. Le catalogue de Terrains distingue les illustrations, les décors 3D et les effets jouables.</p>
+      <details class="coverage-disclosure"><summary>Couverture du jeu · règles, cartes et modèles 3D</summary>
+        <p id="simulator-card-coverage">Projet fan non officiel. Les chiffres portent sur le catalogue embarqué.</p>
+        <div id="duel-coverage"></div>
+        <p>Une silhouette par Type peut servir à plusieurs cartes. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
         <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. Pas de multijoueur en ligne ni de reprise d’un duel interrompu. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
@@ -227,6 +229,7 @@
       </p>
       <p id="side-deck-score" class="match-score-line" aria-live="polite"></p>
       <div class="siding-times">
+        <span id="side-deck-order" role="status"></span>
         <span id="side-deck-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
         <span id="side-deck-countdown" class="match-status hidden" role="timer" aria-live="off"></span>
         <span id="side-deck-alert" class="siding-alert hidden" role="status"></span>
@@ -262,23 +265,35 @@
         <!-- Opponent Score -->
         <div class="player-score opponent">
           <button type="button" id="btn-attack-direct" hidden>ATTAQUE DIRECTE</button>
-          <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
+          <div class="duelist-identity">
+            <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
+            <span class="duel-hand-total" id="opponent-hand-total"></span>
+          </div>
           <div class="lp-display-wrapper">
             <div id="opponent-lp" class="lp-value" aria-hidden="true">8000</div>
+            <div class="duel-life-track" aria-hidden="true"><i id="opponent-life-fill"></i></div>
+            <span id="opponent-life-change" class="duel-life-change" hidden aria-hidden="true"></span>
             <div id="opponent-lp-loss" class="lp-loss-indicator hidden"></div>
           </div>
         </div>
 
-        <!-- VS Spacer -->
-        <div class="vs-divider" style="font-family: var(--font-display); font-weight:900; color:var(--text-dim);">VS</div>
+        <div class="duel-turn" id="duel-turn">
+          <span id="duel-turn-number">VS</span>
+          <strong id="duel-turn-phase"></strong>
+        </div>
 
         <!-- Player Score -->
         <div class="player-score player">
           <div class="lp-display-wrapper">
             <div id="player-lp" class="lp-value" aria-hidden="true">8000</div>
+            <div class="duel-life-track" aria-hidden="true"><i id="player-life-fill"></i></div>
+            <span id="player-life-change" class="duel-life-change" hidden aria-hidden="true"></span>
             <div id="player-lp-loss" class="lp-loss-indicator hidden"></div>
           </div>
-          <span id="player-label" class="player-label">JOUEUR (VOUS)</span>
+          <div class="duelist-identity">
+            <span id="player-label" class="player-label">JOUEUR (VOUS)</span>
+            <span class="duel-hand-total" id="player-hand-total"></span>
+          </div>
         </div>
       </div>
 
@@ -298,6 +313,8 @@
       <p id="lp-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     </header>
 
+    <div id="duel-roll-notice" class="duel-roll-notice" hidden aria-hidden="true"></div>
+
     <!-- Left Sidebar: Logs and search engine -->
     <aside class="sidebar-left glass-panel">
 
@@ -309,6 +326,10 @@
         <details id="duel-chain-history" class="duel-chain-history" hidden>
           <summary>Dernière Chaîne</summary>
           <ol aria-label="Maillons dans l’ordre de résolution"></ol>
+        </details>
+        <details class="duel-record" id="duel-record" hidden>
+          <summary>Résultats du duel</summary>
+          <ol aria-label="Dernières variations de LP et résultats publics"></ol>
         </details>
         <div id="log-content" class="log-content" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Journal de combat, zone défilable">
           <!-- Populated dynamically -->
@@ -598,6 +619,12 @@
           <p id="real-environment-help" class="modal-inline-help">
             Utilisé uniquement en Vue Réelle lorsqu’aucune Magie de Terrain résolue n’est active.
           </p>
+          <fieldset class="duel-mix">
+            <legend>MIXAGE AUDIO</legend>
+            <label for="mix-music">Musique <input type="range" id="mix-music" min="0" max="100" value="100"><output for="mix-music">100 %</output></label>
+            <label for="mix-sfx">Effets <input type="range" id="mix-sfx" min="0" max="100" value="100"><output for="mix-sfx">100 %</output></label>
+            <p id="mix-note">Le réglage est enregistré à chaque changement.</p>
+          </fieldset>
           <button type="button" id="btn-toggle-commentary" class="btn" aria-pressed="true">COMMENTAIRE VOCAL : ON</button>
         </div>
         <button type="button" id="btn-close-settings" class="btn btn-magenta btn-block">APPLIQUER</button>

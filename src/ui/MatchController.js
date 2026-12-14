@@ -318,6 +318,38 @@ export class MatchController {
     };
   }
 
+  /** Keep the solo score in player-first order even when the AI goes first.
+   * The full editor view includes private Deck data and isn't needed here. */
+  getScoreboard() {
+    const { status, gameNumber, playerIds, scores, winnerId, doubleLoss, lastDuelDrawn } = this.engine.getScoreboard();
+    if (status === 'idle') return { status, label: '', summary: '', next: '' };
+
+    const solo = playerIds.includes('player') && playerIds.includes('opponent');
+    const [left, right] = solo ? ['player', 'opponent'] : playerIds;
+    const name = id => solo ? (id === left ? 'Vous' : 'IA') : this._playerLabels[id];
+    const score = `${name(left)} ${scores[left]}-${scores[right]} ${name(right)}`;
+    const title = status === 'complete'
+      ? doubleLoss ? 'DOUBLE DÉFAITE' : winnerId === left ? 'MATCH GAGNÉ' : 'MATCH PERDU'
+      : `MATCH · DUEL ${gameNumber}`;
+    const label = `${title}\n${score}`;
+    if (status !== 'between_games') return { status, label, summary: '', next: '' };
+
+    // A drawn Duel changes the next Duel number and the chooser, never the
+    // score. Even at 1-1 there may be more than one Duel left to play.
+    let stakes = 'Deux victoires pour gagner le Match';
+    if (scores[left] && scores[right]) stakes = 'La prochaine victoire décide du Match';
+    else if (scores[left]) stakes = solo ? 'Balle de Match pour vous' : `Balle de Match pour ${name(left)}`;
+    else if (scores[right]) stakes = solo ? 'Balle de Match pour l’IA' : `Balle de Match pour ${name(right)}`;
+    const summary = `${score}\n${lastDuelDrawn ? 'Duel nul · ' : ''}${stakes}`;
+    const { randomDecisionRequired, chooserPlayerId, firstPlayerId } = this._pendingFirstPlayerDecision;
+    const subject = id => solo && id === right ? 'L’IA' : name(id);
+    let order;
+    if (randomDecisionRequired) order = 'Nouveau tirage au sort';
+    else if (firstPlayerId) order = solo && firstPlayerId === left ? 'Vous commencez' : `${subject(firstPlayerId)} commence`;
+    else order = solo && chooserPlayerId === left ? 'Choisissez qui commence' : `${subject(chooserPlayerId)} choisit qui commence`;
+    return { status, label, summary, next: `Duel ${gameNumber + 1} · ${order}` };
+  }
+
   /**
    * Stable presentation model: no DOM assumptions and no live engine objects.
    */

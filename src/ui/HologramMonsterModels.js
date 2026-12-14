@@ -18,6 +18,7 @@ export function createHologramMonsterModel(card = {}, { defense = false } = {}) 
   // Fur, cloth, skin and insects scatter broad matte light; armor and machines
   // keep the metal response selected by their illustrated identity.
   const organic = ['kuriboh','sangan','insect','aquatic','faith','beast','avian','spirit'].includes(profile.family)
+    || ['shroud-wraith', 'mane-guard', 'ridge-raptor', 'jade-wyrm'].includes(profile.anatomy)
     || profile.baby === true || ['emerald-genie','mystical-elf-prayer','blue-armored-rodent','red-armored-bull','asymmetric-jester'].includes(profile.anatomy);
   const defaultMetalness = organic ? 0.04 : profile.family === 'dragon' ? 0.35 : 0.5;
   const defaultRoughness = organic ? 0.72 : profile.family === 'dragon' ? 0.4 : 0.36;
@@ -106,6 +107,9 @@ export function createHologramMonsterModel(card = {}, { defense = false } = {}) 
     for (const side of [-1, 1]) sphere(`eye-${side}`, 'eye', [side * spread, y, z], [size, size * 0.8, size * 0.5]);
   }
   function wings({ baseY = 2.5, width = 2.1, bony = false } = {}) {
+    // Only generic wings need folding to fit the 2.25-unit column. Named
+    // models keep the proportions of their dedicated reference geometry.
+    if (profile.id.startsWith('generic-')) width = Math.min(width, bony ? 1.45 : 1.54);
     for (const side of [-1, 1]) {
       const shoulder = [side * 0.28, baseY - 0.3, -0.2];
       const elbow = [side * width * 0.56, baseY + 0.7, -0.15];

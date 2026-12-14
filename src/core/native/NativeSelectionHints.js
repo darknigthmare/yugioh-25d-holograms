@@ -111,6 +111,7 @@ const OPTION_QUESTIONS = new Map([
 // The same string can otherwise be an activation description, an option or
 // an unrelated hint. Only the known public instructions are translated.
 const PAY_LP = 'Choisissez combien de LP payer.';
+const FINAL_LIGHT = 17956906 * 2 ** 20;
 const TAKE_MATERIAL = 'Choisissez un Matériel Xyz d’un monstre adverse.';
 const AS_TUNER = 'Choisissez le Matériel à traiter comme Syntoniseur.';
 const CARD_HINTS = new Map([
@@ -133,10 +134,23 @@ const CARD_HINTS = new Map([
   [98918572 * 2 ** 20 + 2, 'Choisissez le monstre à attacher comme Matériel Xyz.']
 ]);
 const NUMBER_HINTS = new Map([
+  [17078030 * 2 ** 20, 'Choisissez combien de LP payer. Les monstres adverses dont l’ATK ne dépasse pas ce montant ne pourront pas attaquer.'],
+  [FINAL_LIGHT, 'Payez 1 000 LP par monstre « Valkyrie » de nom différent à cibler dans votre Cimetière.'],
+  [74139959 * 2 ** 20 + 1, 'Choisissez combien de LP payer pour augmenter l’ATK de ce monstre du même montant.'],
+  [94599451 * 2 ** 20 + 1, 'Choisissez le nombre de Compteurs Magie à retirer. Le monstre à ajouter à la main devra être de ce Niveau.'],
+  [71340250 * 2 ** 20 + 2, 'Choisissez le Niveau du Monstre Fusion « roid ». Bannissez ce nombre de Machines du Cimetière, Mixeroid inclus.'],
   [67196946 * 2 ** 20, PAY_LP],
   [21454943 * 2 ** 20 + 1, PAY_LP],
   [84389640 * 2 ** 20 + 1, PAY_LP]
 ]);
+
+// Final Light sends the number of targets, then charges 1000 LP for
+// each. The displayed amount must never become the native option index.
+export function nativeNumberLabel(value, hint) {
+  if (numericId(hint) !== FINAL_LIGHT) return String(value);
+  const count = BigInt(value);
+  return `${count} ${count === 1n ? 'monstre' : 'monstres'} · ${count} 000 LP`;
+}
 
 function numericId(value) {
   if (typeof value !== 'bigint' && typeof value !== 'number') return null;

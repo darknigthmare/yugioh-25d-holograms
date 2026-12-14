@@ -25,7 +25,9 @@ JINN, GROUND, MST = '97590747', '90502999', '5318639'
 BOOK, RUSH, LANCE = '14087893', '70046172', '27243130'
 TOKUSANO, SKULL, TOMATO, BLUE = '50357013', '70781052', '83011277', '89631139'
 PYRON, FOOLISH, REBORN = '20438745', '81439173', '83764718'
+TOON, GOBLIN, DICE, CUP = '15259703', '45311864', '74137509', '37812118'
 OPENING = {
+    'hud': [JINN, TOON, GOBLIN, DICE, CUP],
     'zones': [GROUND, JINN, MST, '48305365', '48976825'],
     'chain': [JINN, BOOK, RUSH, LANCE, '48976825'],
     'cost': [TOKUSANO, SKULL, TOMATO, BLUE, '48976825'],
@@ -72,6 +74,15 @@ def run(page, url, out, view, scenario):
     def count(pile):
         return int(page.locator(f'#player-{pile}-count').inner_text())
 
+    if scenario == 'hud':
+        click('.coverage-disclosure summary')
+        page.locator('#duel-coverage').scroll_into_view_if_needed()
+        rows = page.locator('#duel-coverage meter')
+        expected = json.loads((ROOT / 'src/ui/DuelProgressSnapshot.json').read_text())['metrics']
+        assert rows.evaluate_all('nodes=>nodes.map(n=>[n.value,n.max])') == [m[2:] for m in expected]
+        assert page.locator('#duel-coverage').evaluate('e=>e.scrollWidth <= e.clientWidth')
+        page.screenshot(path=str(out / f'coverage-{view["width"]}.png'), animations='disabled')
+        click('.coverage-disclosure summary')
     page.locator('input[name="game-mode"][value="strict"]').check()
     click('[data-deck-id="custom"]')
     ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
@@ -108,6 +119,79 @@ def run(page, url, out, view, scenario):
         view.setdefault('prompts', []).append(page.locator('#board-decision-prompt').inner_text())
         assert page.locator('#btn-end-turn').is_disabled()
         assert page.locator('#btn-shuffle-hand').is_disabled()
+
+    if scenario == 'hud':
+        assert page.locator('#duel-turn-number').inner_text().lower() == 'tour 1'
+        assert page.locator('#duel-turn-phase').inner_text().lower() == 'main 1'
+        assert page.locator('#player-hand-total').text_content().endswith('5')
+        assert page.locator('#opponent-hand-total').text_content().endswith('5')
+
+        # Exercise the two real range controls, and ensure that mute is independent.
+        click('#btn-settings')
+        for channel, value in [('music', 35), ('sfx', 70)]:
+            slider = page.locator('#mix-' + channel)
+            slider.focus()
+            slider.press('Home')
+            for _ in range(value // 10):
+                slider.press('PageUp')
+            for _ in range(value % 10):
+                slider.press('ArrowRight')
+            assert slider.input_value() == str(value)
+        saved = {'music': .35, 'sfx': .7}
+        stored = 'JSON.parse(localStorage.getItem("ygo_audio_mix_v1"))'
+        assert page.evaluate(stored) == saved
+        assert page.locator('#settings-modal .modal-content').evaluate('e=>e.scrollWidth <= e.clientWidth')
+        page.locator('.duel-mix').scroll_into_view_if_needed()
+        board.capture(page, out, 'mix', view)
+        click('#btn-close-settings')
+        click('#btn-mute')
+        assert page.locator('#btn-mute').get_attribute('aria-pressed') == 'true'
+        click('#btn-mute')
+        assert page.evaluate(stored) == saved
+        play(JINN, True)
+        settle()
+        play(TOON)
+        settle()
+        life = page.locator('#duel-record li')
+        assert life.first.get_attribute('data-outcome') == 'cost'
+        assert page.locator('#player-lp').text_content() == '7000'
+        assert page.locator('#player-life-fill').evaluate('e=>e.style.width') == '87.5%'
+        capture('cost')
+        play(GOBLIN)
+        settle()
+        assert page.locator('#player-lp').text_content() == '7500'
+        assert page.locator('#opponent-lp').text_content() == '7500'
+        assert set(life.evaluate_all('a=>a.map(e=>e.dataset.outcome)')) == {'cost', 'damage', 'recover'}
+        assert page.locator('#player-life-fill').evaluate('e=>e.style.width') == '93.75%'
+        assert page.locator('#player-hand-total').text_content().endswith('2')
+        capture('heal')
+        for code, kind in [(DICE, 'dice'), (CUP, 'coin')]:
+            play(code)
+            settle()
+            assert life.first.get_attribute('data-outcome') == kind
+            result = page.locator('#duel-roll-notice')
+            assert result.get_attribute('data-roll') == kind
+            content = result.locator('strong').all_text_contents()
+            assert len(content) == 1
+            assert content[0] in (list('123456') if kind == 'dice' else ['Face', 'Pile'])
+            assert content[0] in life.first.text_content()
+            assert result.evaluate('''e=>{
+                const r=e.getBoundingClientRect()
+                return ![...document.querySelectorAll('.header-controls button, .command-panel button, .duel-life-change, .lp-value')].some(b=>{
+                    const t=b.getBoundingClientRect()
+                    return t.width && t.height && t.left<r.right && t.right>r.left && t.top<r.bottom && t.bottom>r.top
+                })
+            }''')
+            capture(kind)
+        assert life.count() == 5
+        click('#duel-record summary')
+        view['outcomes'] = life.all_text_contents()
+        capture('ledger')
+        page.reload(wait_until='domcontentloaded')
+        for channel, value in saved.items():
+            assert page.locator('#mix-' + channel).input_value() == str(int(value * 100))
+        assert page.locator('#duel-record').is_hidden()
+        return
 
     if scenario == 'gemini':
         # Reborn does not consume the turn's Normal Summon. Use it on the
@@ -180,6 +264,7 @@ def run(page, url, out, view, scenario):
         assert page.locator('.board-decision-confirm').is_disabled()
         click('.board-decision-fallback')
         assert page.locator('#decision-options .decision-card-option:disabled').count() == 1
+        assert page.locator('.decision-return-board').bounding_box()['height'] >= 44
         click('.decision-return-board')
         assert page.locator(held(SKULL)).get_attribute('aria-pressed') == 'true'
         click(held(TOMATO))
@@ -316,14 +401,14 @@ def main():
         browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
                                     args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         try:
-            for width in args.width or [1440, 390]:
+            for width in args.width or ([1440, 390, 320] if scenario == 'hud' else [1440, 390]):
                 height, touch = (844, True) if width < 500 else (1000, False)
                 view = {'width': width, 'height': height, 'touch': touch}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')
                 page = context.new_page()
-                page.set_default_timeout(45000 if scenario == 'gemini' else 12000)
+                page.set_default_timeout(45000)
                 try:
                     run(page, f'http://127.0.0.1:{server.server_port}', args.output, view, scenario)
                     assert not page.locator('.board-decision-target, .board-pile-option').count()

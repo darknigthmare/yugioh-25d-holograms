@@ -15,7 +15,12 @@ const ATTRIBUTE_COLORS = Object.freeze({
 const GENERIC_ANATOMY = Object.freeze({
   'winged beast': 'plume-hawk', beast: 'tufted-lynx', plant: 'lantern-bloom',
   aqua: 'bell-jelly', fish: 'sail-fish', 'sea serpent': 'reef-serpent',
-  fairy: 'prism-moth', reptile: 'frilled-lizard'
+  fairy: 'prism-moth', reptile: 'frilled-lizard',
+  thunder: 'storm-ram', pyro: 'ember-core', psychic: 'orbit-sage', illusion: 'ocellus-fan',
+  cyberse: 'relay-fox', machine: 'survey-walker', zombie: 'shroud-wraith',
+  'beast-warrior': 'mane-guard', dinosaur: 'ridge-raptor', wyrm: 'jade-wyrm',
+  'divine-beast': 'star-stag', 'divine beast': 'star-stag',
+  'creator-god': 'celestial-loom', 'creator god': 'celestial-loom'
 });
 
 const CARD_PROFILES = Object.freeze({

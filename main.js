@@ -42,6 +42,9 @@ import {
   playAttack,
   playExplosion,
   playLpLoss,
+  playDuelCue,
+  getAudioMix,
+  setAudioMix,
   startHologramHum,
   stopHologramHum,
   toggleMute,
@@ -73,6 +76,9 @@ import { DuelistAvatarPicker } from './src/ui/DuelistAvatarPicker.js';
 import './src/ui/TokenModelAtlas.css';
 import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
 import './src/ui/BoardDuelEvents.css';
+import progress from './src/ui/DuelProgressSnapshot.json';
+import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
+import './src/ui/DuelHUD.css';
 
 let game = null;
 let matchController = null;
@@ -121,6 +127,7 @@ const MAX_LOG_ENTRIES = 180;
 
 const STORAGE_KEYS = Object.freeze({
   muted: 'ygo_muted',
+  audioMix: 'ygo_audio_mix_v1',
   voiceCommentary: 'ygo_voice_commentary',
   gameMode: 'ygo_game_mode',
   difficulty: 'ygo_ai_difficulty',
@@ -183,6 +190,7 @@ function scheduleUiAnimation(callback, duration) {
 }
 
 function cancelUiAnimations() {
+  duelHUD.stopEffects();
   uiAnimationTimeouts.forEach(timeoutId => window.clearTimeout(timeoutId));
   uiAnimationTimeouts.clear();
   if (lpAnnouncementTimeout !== null) {
@@ -413,7 +421,15 @@ if (uiMuted) {
   toggleMute();
 }
 
+const duelHUD = new DuelHUD(document);
+const mix = connectDuelMix(document, {
+  saved: readStoredJson(STORAGE_KEYS.audioMix, {}),
+  save: value => writeStoredValue(STORAGE_KEYS.audioMix, JSON.stringify(value)),
+  getAudioMix, setAudioMix
+});
+
 function updateMuteControl() {
+  mix.setMuted(uiMuted);
   muteBtn.textContent = `SON : ${uiMuted ? 'OFF' : 'ON'}`;
   muteBtn.setAttribute('aria-pressed', uiMuted ? 'true' : 'false');
   muteBtn.classList.toggle('btn-magenta', !uiMuted);
@@ -510,7 +526,13 @@ for (const id of ['btn-open-token-atlas', 'btn-settings-token-atlas']) {
   const button = document.getElementById(id);
   button?.addEventListener('click', () => openTokenModelAtlas(button));
 }
-document.getElementById('simulator-card-coverage').textContent = 'Projet fan non officiel. Le mode TCG Advanced applique la liste complète du 21/09/2026 au catalogue natif, avec les règles modernes d’Invocation, de Chaîne et de combat. Le Duel libre accueille aussi les cartes OCG et annoncées. Le catalogue indique séparément la précision des décors 3D.';
+const listDate = progress.format.split('-').reverse().join('/');
+document.getElementById('simulator-card-coverage').textContent =
+  'Projet fan non officiel. TCG Advanced applique la liste du ' + listDate + '. '
+  + progress.catalogue.tcgDeckEligible.toLocaleString('fr-FR') + ' références sont autorisées dans un Deck TCG. '
+  + 'Le Duel libre inclut aussi des cartes OCG et annoncées. '
+  + 'Le mixage comprend ' + progress.soundSignatures + ' motifs pour les événements de duel.';
+renderDuelCoverage(document.getElementById('duel-coverage'), progress);
 const startBtn = document.getElementById('btn-start-duel');
 const campaignController = new SoloCampaignController({
   openDialog, closeDialog,
@@ -2444,6 +2466,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   }
 
   boardEvents.reset();
+  duelHUD.reset();
   // Clear any old UI elements on board
   document.querySelectorAll('.card-zone').forEach(z => z.innerHTML = '');
   document.getElementById('log-content').innerHTML = '';
@@ -2723,6 +2746,15 @@ shuffleHandButton?.addEventListener('click', async () => {
   }
 });
 
+function updateMatchScoreboard() {
+  const matchStatus = document.getElementById('match-status');
+  if (!matchStatus) return;
+  const view = selectedDuelSeries === 'match' ? matchController?.getScoreboard() : null;
+  const line = view && view.status !== 'idle' ? view.label : '';
+  matchStatus.classList.toggle('hidden', !line);
+  if (matchStatus.textContent !== line) matchStatus.textContent = line;
+}
+
 function updateUI(gameState) {
   const phaseActions = gameState.getAvailableActions?.('player') || {};
   if (shuffleHandButton) {
@@ -2747,15 +2779,8 @@ function updateUI(gameState) {
     campaignStatus.textContent = `DÉFI ${campaignMission.number}/12 · ${campaignMission.title} · Objectif bonus ${value}/${technical.target}`;
     campaignStatus.title = `${technical.label} ${campaignMission.objectives[1].label}`;
   }
-  const matchStatus = document.getElementById('match-status');
-  const matchView = matchController?.getViewModel();
-  if (matchStatus) {
-    const showMatch = selectedDuelSeries === 'match' && matchView && matchView.status !== 'idle';
-    matchStatus.classList.toggle('hidden', !showMatch);
-    matchStatus.textContent = showMatch
-      ? `MATCH · DUEL ${matchView.gameNumber} · ${matchView.scores.player}-${matchView.scores.opponent}`
-      : '';
-  }
+  updateMatchScoreboard();
+  duelHUD.update(gameState);
 
   // 1. Life points counters
   animateLpChange('player-lp', gameState.playerLP);
@@ -4106,6 +4131,7 @@ function finishMatchAtTime() {
   const view = matchController?.getViewModel();
   if (view?.tournamentPolicy !== 'TCG_EU_SWISS' || !['active', 'between_games'].includes(view.status)) return false;
   const result = matchController.endMatchAtTime();
+  updateMatchScoreboard();
   duelLaunchGeneration += 1;
   stopMatchClock();
   clearPersistedMatch();
@@ -4192,6 +4218,7 @@ function returnToConfiguration({ announce = false } = {}) {
   privateCardInspection.clear();
   publicCardConfirmation.clear();
   boardEvents.reset();
+  duelHUD.reset();
   duelistAvatarReturnDialog = null;
   duelLaunchGeneration += 1;
   stopMatchClock();
@@ -4399,6 +4426,8 @@ function renderSideDeckEditor() {
 function updateNextDuelButtonState() {
   const view = matchController?.getViewModel();
   if (!startNextDuelBtn || !view?.nextDuel) return;
+  const order = document.getElementById('side-deck-order');
+  if (order) order.textContent = matchController.getScoreboard().next;
   startNextDuelBtn.disabled = view.nextDuel.firstPlayerDecisionRequired;
   startNextDuelBtn.setAttribute(
     'aria-disabled',
@@ -4409,6 +4438,7 @@ function updateNextDuelButtonState() {
 function openSideDeckEditor() {
   let view = matchController?.getViewModel();
   if (!view || view.status !== 'between_games') return;
+  updateMatchScoreboard();
   if (matchClock?.expired) { finishMatchAtTime(); return; }
 
   let randomMethodFeedback = '';
@@ -4425,8 +4455,7 @@ function openSideDeckEditor() {
   sideDeckDraft = structuredClone(editorModel.draftDeck || editorModel.activeDeck);
   selectedSideDeckCard = null;
   if (sideDeckScore) {
-    sideDeckScore.textContent =
-      `Score du Match : Vous ${view.scores.player} — ${view.scores.opponent} Adversaire`;
+    sideDeckScore.textContent = matchController.getScoreboard().summary;
   }
   const chooserIsPlayer = view.nextDuel.chooserPlayerId === 'player';
   if (!chooserIsPlayer && view.nextDuel.firstPlayerDecisionRequired) {
@@ -4706,6 +4735,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     renderDuelStatistics();
     if (selectedDuelSeries === 'match' && matchView?.status === 'active') {
       matchView = matchController.recordDuelResult(result.winner);
+      updateMatchScoreboard();
       if (matchView?.status === 'between_games') {
         matchClock?.beginSiding();
         persistMatchBetweenDuels();
@@ -4915,6 +4945,11 @@ function handleGameAnimations(event) {
   if (publicCardConfirmation.handle(event, game)) privateCardInspection.clear();
   campaignTracker?.recordAnimation(event);
   const rendered3D = duelViewController?.playAnimation?.(event) === true;
+  const native = typeof game?.activateNativeAction === 'function';
+  if (native) {
+    duelHUD.handle(event, rendered3D);
+    playDuelCue(event);
+  }
   // A native declaration can still be negated or replayed. Only the
   // calculation launches a projectile. Sandbox already emits at contact.
   if (event.nativeAttackId && ['attack-direct', 'attack-monster'].includes(event.type)) return;
@@ -4927,7 +4962,6 @@ function handleGameAnimations(event) {
   // Native stateChanged has already rendered the complete batch. Do not
   // overwrite it with a transient public copy (no UID), a hidden summon
   // (no card), or a hand/GY effect whose index is not a Spell/Trap slot.
-  const native = typeof game?.activateNativeAction === 'function';
   if (event.type === 'summon' && event.nativeSummonConfirmed === true) {
     if (event.hidden || event.faceDown || !event.card) return;
     playSummon(getZonePan(event.target, event.zoneIndex));
@@ -4941,7 +4975,7 @@ function handleGameAnimations(event) {
     return;
   }
   if (event.type === 'activate' && (event.nativeChain === true || event.nativeAction === 'set')) {
-    if (!event.hidden && !event.faceDown) playClick(['spell', 'field'].includes(event.zoneType)
+    if (!event.nativeChain && !event.hidden && !event.faceDown) playClick(['spell', 'field'].includes(event.zoneType)
       ? getZonePan(event.target, event.zoneIndex) : 0);
     return;
   }
@@ -5184,7 +5218,8 @@ function handleGameAnimations(event) {
     if (event.cost === true || !(event.damage > 0)) return;
     const pan = event.target === 'player' ? 0.5 : -0.5;
     playLpLoss(pan);
-    triggerLPLossAnimation(event.target, event.damage);
+    if (!event.nativeLPConfirmed) triggerLPLossAnimation(event.target, event.damage);
+    if (!getMotionDuration(450)) return;
 
     // Screen shake feedback
     const container = document.getElementById('parallax-container');
@@ -5224,9 +5259,9 @@ function handleGameAnimations(event) {
       board.appendChild(notifier);
       scheduleUiAnimation(() => notifier.remove(), 1200);
     }
-    playSummon();
+    if (!native) playSummon();
   }
-  else if (event.type === 'chain-resolve') {
+  else if (event.type === 'chain-resolve' && !native) {
     playClick(0);
   }
 }

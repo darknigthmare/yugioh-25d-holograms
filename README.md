@@ -14,7 +14,13 @@ La [reprise avec références croisées du 13 octobre](docs/audits/multireferenc
 
 La [continuation des compositions du 15 octobre](docs/audits/illustration-compositions-wave-2026-10-15.md) conserve les différents sujets et leur disposition sur les cartes : poses et vêtements propres à chaque édition, cadrage frontal réinitialisable, halos et charges attachées aux bouches des dragons. Les Jetons Farce-Gamins et Cristal reprennent leurs groupes visibles, dont les sept gemmes distinctes. Les volumes restent stylisés ; les éléments cachés et les petits personnages partiellement visibles sont interprétés.
 
+## Couverture du jeu
+
+Depuis la préparation, ouvrez **Couverture du jeu · règles, cartes et modèles 3D** pour consulter les nombres et pourcentages par catégorie. Le [relevé détaillé du 14 décembre](docs/audits/duel-hud-et-couverture-2026-12-14.md) distingue modèles individuels, silhouettes partagées et effets testés. Vérifiez-le avec `npm run audit:progress`.
+
 ## Jouer depuis le plateau
+
+L’en-tête indique le joueur actif, le tour, la phase, le nombre de cartes en main et les LP. Ouvrez **LP et lancers** dans le Journal pour retrouver les derniers coûts, dégâts, soins, dés et pièces. Dans **Options**, réglez séparément le volume des effets et de la musique.
 
 Pendant une Chaîne, **M1** indique la source du premier Maillon et **◎ 1** sa cible. Touchez une réponse ou passez la priorité, puis ouvrez la dernière Chaîne dans le Journal de combat. Les zones hachurées en rouge sont condamnées. Le [guide des Chaînes et des modèles 3D](docs/audits/duel-chaines-modeles-2026-12-14.md) explique aussi les coûts, les commandes Gémeau et Pendule, le rappel du Side Deck et les changements de géométrie.
 
