@@ -639,3 +639,19 @@ test('declaration list and board share a pending request, search and typed value
   control('board-decision-confirm').click();
   assert.equal(await pending, 21);
 });
+
+test('a face-up Gemini can use the Normal Summon command from its own zone', async () => {
+  const f = monsterMenuFixture({ isSetFaceDown: false, name: 'King Pyron' }, ({request}) => request.choices[0].value);
+  f.game.getAvailableActions = () => ({ positionChangeCardUids: [], nativeActions: [
+    { kind: 'SELECT_SUMMON', cardUid: f.card.uid, nativeRef: { location: 2 }, id: 'hand' },
+    { kind: 'SELECT_SUMMON', cardUid: 'other', nativeRef: { location: 4 }, id: 'other-zone' },
+    { kind: 'SELECT_SUMMON', cardUid: f.card.uid, nativeRef: { location: 4 }, id: 'field', label: 'Invocation Normale Gémeau' }
+  ] });
+  f.game.activateNativeAction = id => f.calls.push(id);
+  await f.context.openMonsterActionMenu(0);
+  assert.deepEqual(f.calls, ['field']);
+  assert.equal(f.requests[0].choices.length, 1);
+  f.card.isSetFaceDown = true;
+  await f.context.openMonsterActionMenu(0);
+  assert.deepEqual(f.calls, ['field']);
+});

@@ -636,6 +636,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.source) : {}),
         ...(link?.card ? { card: link.card } : {}), linkNumber: msg.chain_size,
         stage: msg.type === MESSAGE.CHAIN_SOLVING ? 'solving' : msg.type === MESSAGE.CHAIN_SOLVED ? 'resolved' : 'negated',
+        ...(negated ? { negation: msg.type === MESSAGE.CHAIN_NEGATED ? 'activation' : 'effect' } : {}),
         negated: negated || link?.negated === true });
       if (msg.type === MESSAGE.CHAIN_SOLVED) {
         if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
@@ -757,7 +758,8 @@ export function translateNativeVisualEvents(message, context = {}) {
         const link = context.chains.get(context.confirmSourceLink);
         if (!context.resolvingLink && msg.cards.length === 1 && [5318639, 14087893].includes(link?.loc.code)
           && fieldZone(destination)) link.spellTarget = destination;
-        if (destination) add({ type: 'target', ...refFields(destination) });
+        if (destination) add({ type: 'target', ...refFields(destination),
+          ...(link && !context.resolvingLink ? { linkNumber: context.confirmSourceLink } : {}) });
       }
       break;
     case MESSAGE.EQUIP:

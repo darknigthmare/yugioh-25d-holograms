@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createTokenGeometryTools } from './HologramTokenGeometry.js';
+import { buildTokenMineralAnatomy } from './HologramTokenMineralModels.js';
+import { buildTokenCircuitAnatomy } from './HologramTokenCircuitModels.js';
 
 /** Machine, digital and elemental silhouettes. Geometry is registered once, at construction. */
 export function buildTokenConstructAnatomy(profile, helpers) {
@@ -440,7 +442,9 @@ export function buildTokenConstructAnatomy(profile, helpers) {
     return true;
   }
 
-  if(anatomy==='cyber-orb'||anatomy==='cyber-polyhedron'||anatomy==='network'||anatomy==='clock'){
+  if (buildTokenCircuitAnatomy(profile, helpers)) return true;
+
+  if(anatomy==='cyber-orb'||anatomy==='cyber-polyhedron'||anatomy==='network'){
     if(code==='93130022'||variant==='option-orb'){
       // Open gold shell arcs retain the source's luminous sphere while leaving
       // its small dark spacecraft visible through the existing material bins.
@@ -471,13 +475,7 @@ export function buildTokenConstructAnatomy(profile, helpers) {
       for(const side of sides)solid(`token-seraphim-fin-${side}`,'accent',[[0,0],[side*.67,.28],[side*.32,-.12]],.03,[side*.18,2.02,0],undefined,accent);
       return true;
     }
-    if(anatomy==='clock'){
-      rod('token-clock-face','body',[0,1.64,-.04],[0,1.64,.1],.68,.68,body);
-      ring('token-clock-rim','accent',[0,1.64,.105],.64,[0,0,0],.052,accent);
-      for(let tick=0;tick<12;tick++){const a=tick*Math.PI/6;box(`token-clock-hour-marker-${tick}`,'dark',[Math.sin(a)*.52,1.64+Math.cos(a)*.52,.16],[.028,.1,.018],[0,0,-a],dark);}
-      rod('token-clock-long-hand','accent',[0,1.64,.17],[-.13,2.05,.17],.027,.018,accent);rod('token-clock-short-hand','dark',[0,1.64,.18],[.3,1.47,.18],.035,.022,dark);
-      cone('token-clock-digital-base','body',[0,.65,0],[.39,.45,.25],undefined,body);
-    }else if(anatomy==='cyber-orb'){
+    if(anatomy==='cyber-orb'){
       sphere('token-digital-orb','body',[0,1.73,0],[.7,.7,.7],2,body);
       ring('token-digital-equator','accent',[0,1.73,0],.71,[Math.PI/2,0,.25],.032,accent);
       if(code==='17418745'||variant==='photon-orb')for(let ray=0;ray<7;ray++){const a=ray*Math.PI/3.5;solid(`token-photon-light-fin-${ray}`,'glow',[[-.1,0],[0,.45],[.13,.11]],.028,[Math.sin(a)*.72,1.73+Math.cos(a)*.72,0],[0,0,-a],accent);}
@@ -524,6 +522,8 @@ export function buildTokenConstructAnatomy(profile, helpers) {
     }
     return true;
   }
+
+  if (buildTokenMineralAnatomy(profile, helpers)) return true;
 
   if(anatomy==='ice'){
     if(code==='44308318'){

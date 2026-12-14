@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Play native TCG decisions through rendered controls, including the touch layout.
+Uses only a legal registered Deck and the shared pre-duel random fixture.
+"""
+import argparse
+from collections import Counter
+import functools
+from http.server import ThreadingHTTPServer
+import importlib.util
+import json
+from pathlib import Path
+import threading
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+spec = importlib.util.spec_from_file_location('piles', ROOT / 'scripts/audit-board-piles.py')
+piles = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(piles)
+board, ui = piles.board, piles.ui
+
+JINN, GROUND, MST = '97590747', '90502999', '5318639'
+BOOK, RUSH, LANCE = '14087893', '70046172', '27243130'
+TOKUSANO, SKULL, TOMATO, BLUE = '50357013', '70781052', '83011277', '89631139'
+PYRON, FOOLISH, REBORN = '20438745', '81439173', '83764718'
+OPENING = {
+    'zones': [GROUND, JINN, MST, '48305365', '48976825'],
+    'chain': [JINN, BOOK, RUSH, LANCE, '48976825'],
+    'cost': [TOKUSANO, SKULL, TOMATO, BLUE, '48976825'],
+    'trigger': ['76812113', '81439173', '83764718', '75500286', '48976825'],
+    'gemini': [JINN, FOOLISH, REBORN, '75500286', '48976825'],
+}
+
+
+def fixture(scenario):
+    deck = piles.fixture(False)
+    for index, code in zip([11, 14, 18, 4, 25], OPENING[scenario]):
+        deck['main'][index] = code
+    if scenario == 'trigger':
+        deck['main'][28] = '18940725'
+    elif scenario == 'gemini':
+        deck['main'][28] = PYRON
+    return deck
+
+
+def run(page, url, out, view, scenario):
+    deck = fixture(scenario)
+    touch = view['touch']
+    view.update(stages=[], pageErrors=[], nativeFailures=[], trace=[])
+    page.on('pageerror', lambda error: view['pageErrors'].append(str(error)[:500]))
+    page.on('requestfailed', lambda r: view['nativeFailures'].append(urlsplit(r.url).path)
+            if '/native/' in r.url else None)
+    page.add_init_script(ui.RNG_FIXTURE)
+    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(deck))});")
+    response = page.goto(url, wait_until='domcontentloaded')
+    assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
+    assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
+
+    def click(selector):
+        board.click(page, selector, touch)
+
+    def settle():
+        board.settle(page, view['trace'], touch)
+
+    def capture(stage):
+        assert not page.locator('#decision-modal, #public-zone-modal, #extra-deck-modal').filter(visible=True).count()
+        assert not page.evaluate('document.body.scrollWidth > innerWidth')
+        board.capture(page, out, stage, view)
+
+    def count(pile):
+        return int(page.locator(f'#player-{pile}-count').inner_text())
+
+    page.locator('input[name="game-mode"][value="strict"]').check()
+    click('[data-deck-id="custom"]')
+    ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
+    assert page.locator('#deck-validity-badge').inner_text() == 'Deck valide'
+    assert page.locator('input[name="game-mode"][value="strict"]').is_checked()
+    click('#btn-start-duel')
+    click('#decision-options button:has-text("JE COMMENCE")')
+    page.locator('#start-modal').wait_for(state='hidden')
+    page.wait_for_selector('#player-hand .card-entity')
+    settle()
+
+    def hand():
+        return Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)'))
+
+    assert hand() == Counter(OPENING[scenario])
+
+    def held(code):
+        return f'#player-hand .card-entity[data-id="{code}"]'
+
+    def play(code, creature=False):
+        click(held(code))
+        dest = '.player-m-zone' if creature else '.player-s-zone'
+        click(dest + '.active-zone')
+        click('#btn-action-faceup')
+        page.locator('#action-modal').wait_for(state='hidden')
+        ui.wait_until(page, """sel => !document.querySelector(sel)
+            || document.querySelector('#board-decision-prompt').checkVisibility()""", held(code))
+        if board.dock_title(page) == 'CHOISIR LA ZONE' and page.locator(dest + '.board-decision-target').count():
+            click(dest + '.board-decision-target')
+            click('.board-decision-confirm')
+
+    def dock():
+        board.wait_dock(page)
+        view.setdefault('prompts', []).append(page.locator('#board-decision-prompt').inner_text())
+        assert page.locator('#btn-end-turn').is_disabled()
+        assert page.locator('#btn-shuffle-hand').is_disabled()
+
+    if scenario == 'gemini':
+        # Reborn does not consume the turn's Normal Summon. Use it on the
+        # revived Gemini and verify the effect becomes available in place.
+        pyron = '.board-pile-option[aria-label*="Pyron"]'
+        zone = '.player-m-zone[data-index="2"]'
+        monster = f'{zone} .card-entity[data-id="{PYRON}"]'
+        effect = '.board-decision-option:has-text("ACTIVER L’EFFET")'
+        gemini = '.board-decision-option:has-text("Gémeau")'
+
+        play(FOOLISH)
+        dock()
+        click('#player-deck-zone.board-decision-target')
+        page.locator('#board-decision-prompt input[type="search"]').fill('Pyron')
+        assert page.locator('.board-pile-option:visible').count() == 1
+        click(pyron)
+        click('.board-decision-confirm')
+        settle()
+        assert count('gy') == 2 and count('deck') == 34
+        play(REBORN)
+        dock()
+        click('#player-graveyard-zone.board-decision-target')
+        assert page.locator('.board-pile-option').count() == 1
+        click(pyron)
+        capture('graveyard')
+        click('.board-decision-confirm')
+        board.wait_dock(page, 'CHOISIR LA ZONE')
+        click(zone + '.board-decision-target')
+        click('.board-decision-confirm')
+        click('.board-decision-option:has-text("ATTAQUE FACE RECTO")')
+        settle()
+        assert count('gy') == 2 and page.locator(monster).count() == 1
+        uid = page.locator(monster).get_attribute('data-uid')
+        assert uid and hand()[JINN] == 1
+        click(monster)
+        dock()
+        assert page.locator(gemini).count() == 1 and not page.locator(effect).count()
+        capture('gemini')
+        click(gemini)
+        settle()
+        assert page.locator(monster).get_attribute('data-uid') == uid
+        assert page.locator('#opponent-lp').inner_text().strip() == '8000'
+        click(monster)
+        dock()
+        assert not page.locator(gemini).count() and page.locator(effect).count() == 1
+        capture('effect')
+        click(effect)
+        ui.wait_until(page, "()=>document.querySelector('#opponent-lp').textContent.trim()==='7000'")
+        settle()
+        assert page.locator(monster).get_attribute('data-uid') == uid
+        assert count('gy') == 2 and hand()[JINN] == 1
+        capture('resolved')
+        return
+
+    if scenario == 'cost':
+        shuffle = page.locator('#btn-shuffle-hand')
+        assert shuffle.is_visible()
+        old = page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.uid)')
+        click('#btn-shuffle-hand')
+        ui.wait_until(page, """ids=>[...document.querySelectorAll('#player-hand .card-entity')]
+            .every(e=>!ids.includes(e.dataset.uid))""", old)
+        settle()
+        assert hand() == Counter(OPENING[scenario])
+        capture('shuffled')
+        play(TOKUSANO)
+        dock()
+        assert page.locator(held(BLUE)).get_attribute('aria-disabled') == 'true'
+        capture('cost')
+        click(held(SKULL))
+        assert page.locator('.board-decision-confirm').is_disabled()
+        click('.board-decision-fallback')
+        assert page.locator('#decision-options .decision-card-option:disabled').count() == 1
+        click('.decision-return-board')
+        assert page.locator(held(SKULL)).get_attribute('aria-pressed') == 'true'
+        click(held(TOMATO))
+        capture('pay')
+        click('.board-decision-confirm')
+        settle()
+        capture('resolved')
+        assert count('gy') == 3 and count('deck') == 33 and hand()[BLUE] >= 1
+        return
+
+    if scenario == 'zones':
+        play(GROUND)
+        dock()
+        own = '.player-m-zone[data-index="1"]'
+        other = '.opponent-m-zone[data-index="4"]'
+        click(own + '.board-decision-target')
+        click(other + '.board-decision-target')
+        capture('choose')
+        click('.board-decision-confirm')
+        settle()
+        view['locked'] = page.locator('[data-zone-locked]').evaluate_all('els=>els.map(e=>e.getAttribute("aria-label"))')
+        assert all('zone condamnée' in text for text in view['locked'])
+        assert page.locator('[data-zone-locked]').count() == 2
+        click(held(JINN))
+        assert page.locator('.player-m-zone.active-zone').count() == 4
+        assert page.locator(own).get_attribute('data-zone-locked') and page.locator(other).get_attribute('data-zone-locked')
+        capture('blocked')
+        click(held(JINN))
+        play(MST)
+        dock()
+        click(f'.player-s-zone.board-decision-target:has(.card-entity[data-id="{GROUND}"])')
+        click('.board-decision-confirm')
+        settle()
+        click(held(JINN))
+        assert page.locator('[data-zone-locked]').count() == 0
+        assert page.locator('.player-m-zone.active-zone').count() == 5
+        capture('available')
+        click(own)
+        click('#btn-action-faceup')
+        settle()
+        assert page.locator(own + ' .card-entity').count() == 1
+        return
+
+    if scenario == 'chain':
+        play(JINN, creature=True)
+        settle()
+        play(BOOK)
+        dock()
+
+        def target():
+            click('.player-m-zone.board-decision-target')
+            click('.board-decision-confirm')
+
+        target()
+        dock()
+        assert page.locator('.duel-chain-current .duel-link').count() == 1
+        assert page.locator('.player-m-zone[data-chain-target="1"]').count() == 1
+        capture('chain1')
+        click(held(RUSH) + '.board-decision-target')
+        dock()
+        if board.dock_title(page) == 'CHOISIR LA ZONE':
+            click('.player-s-zone.board-decision-target')
+            click('.board-decision-confirm')
+            dock()
+        target()
+        dock()
+        assert page.locator('.duel-chain-current .duel-link-index').all_text_contents() == ['2', '1']
+        assert page.locator('.player-m-zone[data-chain-target="2·1"]').count() == 1
+        assert page.locator('.player-s-zone[data-chain-source]').count() == 2
+        assert page.locator(held(LANCE) + '.board-decision-target').count() == 1
+        capture('chain2')
+        click('.board-decision-option:has-text("PASSER LA PRIORITÉ")')
+        settle()
+        click('#duel-chain-history summary')
+        capture('history')
+        history = page.locator('#duel-chain-history')
+        view['history'] = history.inner_text()
+        assert history.locator('[data-resolution=resolved]').count() == 2
+        assert history.locator('.duel-link-index').all_text_contents() == ['2', '1']
+        assert not page.locator('[data-chain-source], [data-chain-target], .duel-chain-current').count()
+        assert page.locator('.player-m-zone .placed-facedown').count() == 1
+        assert hand()[LANCE] == 1 and count('gy') == 2
+        return
+
+    gold, harpie, robina = '75500286', '76812113', '18940725'
+    assert hand()[gold] and hand()[harpie] and not hand()[robina]
+    click(f'#player-hand .card-entity[data-id="{gold}"]')
+    click('.player-s-zone.active-zone')
+    click('#btn-action-faceup')
+    board.wait_dock(page, 'CHOISIR LES CARTES')
+    click('#player-deck-zone.board-decision-target')
+    search = page.locator('#board-decision-prompt input[type="search"]')
+    search.fill('Robina')
+    click('.board-pile-option[aria-label*="Robina"]')
+    click('.board-decision-confirm')
+    settle()
+    assert count('banished') == 1 and not hand()[robina]
+    capture('banished')
+    click(f'#player-hand .card-entity[data-id="{harpie}"]')
+    click('.player-m-zone.active-zone')
+    click('#btn-action-faceup')
+    board.wait_dock(page)
+    capture('trigger')
+    panel = page.locator('#board-decision-prompt')
+    view['prompt'] = panel.inner_text()
+    assert 'Robina' in view['prompt'] and 'déclencheur' in view['prompt']
+    assert page.locator('#player-banished-zone.board-decision-target').count() == 1
+    click('#player-banished-zone.board-decision-target')
+    capture('offered')
+    assert count('banished') == 1 and not hand()[robina]
+    click('.board-decision-option:has-text("OUI")')
+    settle()
+    capture('resolved')
+    assert hand()[robina] == 1 and count('banished') == 0
+    assert page.locator(f'.player-m-zone .card-entity[data-id="{harpie}"]').count() == 1
+    assert count('gy') == 1 and count('deck') == 34
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('scenario', choices=OPENING)
+    args = parser.parse_args()
+    scenario = args.scenario
+    args.output = args.output or ROOT.parent / f'board-{scenario}-audit'
+    args.output.mkdir(parents=True, exist_ok=True)
+    ui.AuditServer.headers_to_add = ui.production_headers()
+    handler = functools.partial(ui.AuditServer, directory=str(args.dist))
+    report = {'ok': False, 'scenario': scenario, 'assets': piles.fingerprints(args.dist), 'viewports': []}
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as p:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
+                                    args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        try:
+            for width in args.width or [1440, 390]:
+                height, touch = (844, True) if width < 500 else (1000, False)
+                view = {'width': width, 'height': height, 'touch': touch}
+                report['viewports'].append(view)
+                context = browser.new_context(viewport={'width': width, 'height': height},
+                                              has_touch=touch, reduced_motion='reduce')
+                page = context.new_page()
+                page.set_default_timeout(45000 if scenario == 'gemini' else 12000)
+                try:
+                    run(page, f'http://127.0.0.1:{server.server_port}', args.output, view, scenario)
+                    assert not page.locator('.board-decision-target, .board-pile-option').count()
+                    assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture(scenario)
+                    view['cspViolations'] = page.evaluate('window.__auditCspViolations||[]')
+                    assert not any(view[key] for key in ('pageErrors', 'nativeFailures', 'cspViolations'))
+                except Exception as error:
+                    page.screenshot(path=str(args.output / f'failure-{width}.png'), animations='disabled')
+                    view['failureState'] = board.facts(page)
+                    view['failure'] = str(error)[:1000]
+                    raise
+                finally:
+                    context.close()
+            report['ok'] = True
+        finally:
+            browser.close()
+            server.shutdown()
+            (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+    print(f"{scenario} verified on {len(report['viewports'])} viewport(s).")
+
+
+if __name__ == '__main__':
+    main()

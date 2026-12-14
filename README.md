@@ -16,6 +16,8 @@ La [continuation des compositions du 15 octobre](docs/audits/illustration-compos
 
 ## Jouer depuis le plateau
 
+Pendant une Chaîne, **M1** indique la source du premier Maillon et **◎ 1** sa cible. Touchez une réponse ou passez la priorité, puis ouvrez la dernière Chaîne dans le Journal de combat. Les zones hachurées en rouge sont condamnées. Le [guide des Chaînes et des modèles 3D](docs/audits/duel-chaines-modeles-2026-12-14.md) explique aussi les coûts, les commandes Gémeau et Pendule, le rappel du Side Deck et les changements de géométrie.
+
 En combat, choisissez votre attaquant, puis touchez un monstre ou le bouton **Attaque directe** sur les points de vie adverses quand il apparaît. Pour jouer depuis l’Extra Deck ou le Cimetière, touchez la pile éclairée et choisissez l’exemplaire voulu. Les annonces de carte, de Type, d’Attribut et de nombre se confirment sur le plateau. Le [guide du 14 décembre](docs/audits/duel-actions-combat-2026-12-14.md) présente ces choix et les cinq effets d’Invocation de la Vue Réelle.
 
 Quand une pile s’éclaire, touchez le Deck, l’Extra Deck, le Cimetière ou les cartes bannies pour consulter les choix autorisés. Vous pouvez filtrer les grandes piles, sélectionner plusieurs exemplaires, passer en liste et revenir au terrain en conservant vos choix. En fin de tour, jouez une réponse depuis la main ou le terrain, ou passez la priorité. Le moteur confirme l’impact des attaques et le remplacement des décors.

@@ -60,11 +60,14 @@ export class MatchController {
       throw new Error('A rematch requires a fresh random-method winner and first-player decision.');
     }
     return this.startMatch({
-      playerIds: state.playerIds, playerLabels: this._playerLabels,
-      decks: state.registeredDecks, formatId: state.formatId,
-      banlistId: CURRENT_TCG_BANLIST_ID,
+      playerLabels: this._playerLabels,
       ...(state.tournamentPolicy ? { tournamentPolicy: state.tournamentPolicy, timeLimitMinutes: state.timeLimitMinutes } : {}),
-      ...options
+      ...options,
+      // A fresh choice never carries a sided Duel layout into Duel 1.
+      // A different registration or format requires a new startMatch.
+      playerIds: state.playerIds,
+      decks: state.registeredDecks, formatId: state.formatId,
+      banlistId: CURRENT_TCG_BANLIST_ID
     });
   }
 
@@ -501,7 +504,7 @@ export class MatchController {
       throw new RangeError('Serialized Duel decision history has an invalid length.');
     }
 
-    const duelDecisions = raw.duelDecisions.map((decision, index) => {
+    const duelDecisions = Array.from(raw.duelDecisions, (decision, index) => {
       if (!decision || typeof decision !== 'object' || Array.isArray(decision)) {
         throw new TypeError('Serialized Duel decision is invalid.');
       }

@@ -107,6 +107,37 @@ const OPTION_QUESTIONS = new Map([
   [5037726 * 2 ** 20, 'Révéler un Piège en main pour annuler cet effet ?']
 ]);
 
+// Card-specific HINT_SELECTMSG values are scoped by the actual operation.
+// The same string can otherwise be an activation description, an option or
+// an unrelated hint. Only the known public instructions are translated.
+const PAY_LP = 'Choisissez combien de LP payer.';
+const TAKE_MATERIAL = 'Choisissez un Matériel Xyz d’un monstre adverse.';
+const AS_TUNER = 'Choisissez le Matériel à traiter comme Syntoniseur.';
+const CARD_HINTS = new Map([
+  [67196946 * 2 ** 20 + 1, 'Choisissez le monstre dont le Niveau va diminuer.'],
+  [10275411 * 2 ** 20, TAKE_MATERIAL],
+  [47660516 * 2 ** 20, TAKE_MATERIAL],
+  [19310321 * 2 ** 20 + 1, 'Choisissez un Monstre Xyz sans Matériel.'],
+  [19310321 * 2 ** 20 + 2, SELECTIONS.get(578)],
+  [21915012 * 2 ** 20 + 5, AS_TUNER],
+  [9839115 * 2 ** 20 + 1, AS_TUNER],
+  [39261576 * 2 ** 20 + 1, 'Choisissez un monstre utilisé comme Matériel Fusion.'],
+  [720147 * 2 ** 20, SELECTIONS.get(578)],
+  [81816475 * 2 ** 20 + 1, 'Choisissez un Monstre Xyz.'],
+  [81816475 * 2 ** 20 + 2, 'Choisissez le Matériel Xyz à transférer.'],
+  [59479050 * 2 ** 20 + 1, 'Choisissez le Matériel Xyz à attacher.'],
+  [59479050 * 2 ** 20 + 3, 'Choisissez la carte à placer au-dessus du Deck.'],
+  [72859417 * 2 ** 20 + 2, 'Choisissez le monstre qui recevra les Matériels Xyz.'],
+  [72859417 * 2 ** 20 + 3, 'Choisissez le monstre à attacher comme Matériel Xyz.'],
+  [98918572 * 2 ** 20 + 1, 'Choisissez le monstre qui recevra le Matériel Xyz.'],
+  [98918572 * 2 ** 20 + 2, 'Choisissez le monstre à attacher comme Matériel Xyz.']
+]);
+const NUMBER_HINTS = new Map([
+  [67196946 * 2 ** 20, PAY_LP],
+  [21454943 * 2 ** 20 + 1, PAY_LP],
+  [84389640 * 2 ** 20 + 1, PAY_LP]
+]);
+
 function numericId(value) {
   if (typeof value !== 'bigint' && typeof value !== 'number') return null;
   const id = Number(value);
@@ -115,7 +146,11 @@ function numericId(value) {
 
 export function nativeSelectionHint(id, kind) {
   const key = numericId(id);
-  return SELECTIONS.get(key) ?? (kind === 'SELECT_OPTION' ? OPTION_QUESTIONS.get(key) : undefined);
+  if (SELECTIONS.has(key)) return SELECTIONS.get(key);
+  if (kind === 'SELECT_CARD') return CARD_HINTS.get(key);
+  if (kind === 'ANNOUNCE_NUMBER') return NUMBER_HINTS.get(key);
+  if (kind === 'SELECT_OPTION') return OPTION_QUESTIONS.get(key);
+  return undefined;
 }
 
 export function nativeSystemQuestion(id) {

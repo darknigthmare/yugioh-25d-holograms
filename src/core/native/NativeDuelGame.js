@@ -64,6 +64,9 @@ export function shuffleNativeMainDeck(cards, randomUint32 = secureShuffleWords()
 }
 const slotKey = card => `${card.controller}:${card.location}:${card.sequence}:${card.overlay_sequence ?? '-'}`;
 const lookup = (map, code) => map?.get?.(Number(code)) ?? map?.get?.(String(code));
+// proc_pendulum.lua and the individual scale activations use system string
+// 1160. A monster can independently have a costly ignition effect in hand.
+const scaleActivation = ref => ref.description === 1160n || ref.description === 1160;
 
 /** CardState-compatible presentation. Every dynamic value comes from a query. */
 class NativeCardProjection extends CardState {
@@ -117,8 +120,10 @@ export class NativeDuelGame {
     this._annotations = new Map();
     this._fieldActivations = new Map();
     this._fieldActivationSequence = 0;
+    this._disabledFieldMask = 0;
     this._statusFlags = new Map();
     this._resolvingLink = null;
+    this._chainStatus = 'idle';
     this._intent = null;
     this._summonProcedure = null;
     this._prompt = null;
@@ -511,7 +516,7 @@ export class NativeDuelGame {
     this._cardsByRef = cardsByRef;
     this.field = this._freezeField(field);
     const links = frozen((nativeField.chain || []).map(link => frozen({ ...link })));
-    this.chain = frozen({ links, chainStatus: links.length ? 'resolving' : 'idle' });
+    this.chain = frozen({ links, chainStatus: this._chainStatus });
   }
 
   _resolveCard(reference) {
@@ -571,6 +576,10 @@ export class NativeDuelGame {
         const phaseNames = { [P.DRAW]: 'draw', [P.STANDBY]: 'standby', [P.MAIN1]: 'main1',
           [P.MAIN2]: 'main2', [P.END]: 'end' };
         this.currentPhase = phaseNames[message.phase] || 'battle';
+      } else if (message.type === M.FIELD_DISABLED) {
+        // FIELD_DISABLED replaces both controllers' masks, including when a
+        // zone opens again. Unlike SELECT_PLACE, the halves are absolute.
+        this._disabledFieldMask = message.field_mask >>> 0;
       } else if (message.type === M.MOVE) {
         const from = slotKey(message.from), to = slotKey(message.to);
         const identity = this._slotIds.get(from);
@@ -582,6 +591,14 @@ export class NativeDuelGame {
       } else if (message.type === M.SET || message.type === M.REMOVE_CARDS) {
         for (const location of message.type === M.SET ? [message] : message.cards ?? []) {
           this._fieldActivations.delete(slotKey(location));
+        }
+      } else if (message.type === M.SHUFFLE_HAND) {
+        // This message contains the shuffled hand's private codes.
+        // Forget the whole affected hand without comparing codes,
+        // even when identical copies occupy the same slots afterwards.
+        const prefix = `${message.player}:${L.HAND}:`;
+        for (const key of this._slotIds.keys()) {
+          if (key.startsWith(prefix)) this._slotIds.delete(key);
         }
       } else if (message.type === M.SHUFFLE_SET_CARD) {
         // A masked destination deliberately conceals the permutation. Forget
@@ -609,6 +626,7 @@ export class NativeDuelGame {
         this._fieldActivations.delete(first);
         this._fieldActivations.delete(second);
       } else if ([M.SUMMONING, M.SPSUMMONING, M.FLIPSUMMONING].includes(message.type)) {
+        if (this._intent?.pendulumCards) this._intent = null;
         this._annotations.set(slotKey(message), {
           turnSummoned: this.turnCount,
           summonType: message.type === M.SUMMONING ? 'normal' : message.type === M.FLIPSUMMONING ? 'flip'
@@ -629,6 +647,9 @@ export class NativeDuelGame {
         this._annotations.set(key, { ...annotation, hasAttacked: true,
           attacksDeclaredThisTurn: (annotation.attacksDeclaredThisTurn || 0) + (battle.replayed ? 0 : 1) });
       } else if (message.type === M.CHAINING) {
+        // A link already exists while its controller pays costs and chooses
+        // targets. The opponent can still respond before CHAIN_SOLVING.
+        this._chainStatus = 'building';
         if (message.location === L.SZONE && message.sequence === 5) {
           const activation = this._fieldActivations.get(slotKey(message));
           // Ignitions and triggered effects of an active Field do not give
@@ -636,6 +657,7 @@ export class NativeDuelGame {
           if (activation?.state === 'pending' && activation.link == null) activation.link = message.chain_size;
         }
       } else if (message.type === M.CHAIN_SOLVING) {
+        this._chainStatus = 'resolving';
         this._resolvingLink = message.chain_size;
       } else if (message.type === M.CHAIN_NEGATED) {
         // CHAIN_DISABLED only suppresses the effect. CHAIN_NEGATED prevents
@@ -649,6 +671,7 @@ export class NativeDuelGame {
         }
         this._resolvingLink = null;
       } else if (message.type === M.CHAIN_END) {
+        this._chainStatus = 'idle';
         this._resolvingLink = null;
         for (const [key, activation] of this._fieldActivations) {
           if (activation.link != null) this._fieldActivations.delete(key);
@@ -693,7 +716,7 @@ export class NativeDuelGame {
       this._synchronize();
       const command = batch.prompt && [M.SELECT_IDLECMD, M.SELECT_BATTLECMD].includes(batch.prompt.type);
       this.isResolvingAction = Boolean(batch.prompt) && !(command && this.sideForPlayer(batch.prompt.player) === 'player');
-      this.isResolvingEffect = Boolean(this.chain.links.length);
+      this.isResolvingEffect = this.chain.chainStatus === 'resolving';
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
       for (const message of batch.messages || []) {
@@ -742,6 +765,10 @@ export class NativeDuelGame {
   _validateResponse(prompt, response) {
     const { OcgMessageType: M, OcgResponseType: R, SelectIdleCMDAction: I, SelectBattleCMDAction: B } = this.runtime.constants;
     if (!response || !prompt) return false;
+    // The ABI packs the action and index into one integer. A string key
+    // must never gain authority via JS property lookup or bitwise coercion.
+    if ((prompt.type === M.SELECT_IDLECMD || prompt.type === M.SELECT_BATTLECMD)
+      && !Number.isInteger(response.action)) return false;
     if (prompt.type === M.SELECT_IDLECMD) {
       if (response.type !== R.SELECT_IDLECMD) return false;
       const lists = { [I.SELECT_SUMMON]: 'summons', [I.SELECT_SPECIAL_SUMMON]: 'special_summons',
@@ -808,18 +835,24 @@ export class NativeDuelGame {
           if (index >= 0) response = { type: R.SELECT_CARD, indicies: [index] };
         }
       }
-    } else if (prompt.type === M.SELECT_CARD && intent.pendulumCards?.length) {
-      const indicies = prompt.selects.map((card, index) => intent.pendulumCards.includes(this._resolveCard(card)?.uid) ? index : -1).filter(index => index >= 0);
-      if (indicies.length === intent.pendulumCards.length) response = { type: R.SELECT_CARD, indicies };
-    } else if (prompt.type === M.SELECT_UNSELECT_CARD && intent.pendulumCards?.length) {
-      const selected = (prompt.unselect_cards || []).map(reference => this._resolveCard(reference)?.uid);
-      const unwanted = selected.findIndex(uid => !intent.pendulumCards.includes(uid));
-      if (unwanted >= 0) response = { type: R.SELECT_UNSELECT_CARD, index: prompt.select_cards.length + unwanted };
-      else if (intent.pendulumCards.every(uid => selected.includes(uid)) && prompt.can_finish) {
-        response = { type: R.SELECT_UNSELECT_CARD, index: null };
-      } else {
-        const index = prompt.select_cards.findIndex(reference => intent.pendulumCards.includes(this._resolveCard(reference)?.uid));
-        if (index >= 0) response = { type: R.SELECT_UNSELECT_CARD, index };
+    } else if (intent.pendulumCards?.length) {
+      // proc_pendulum.lua repeatedly uses HINTMSG_SPSUMMON with
+      // SelectUnselect. If a requested monster isn't offered, hand control
+      // back permanently. Never undo a replacement chosen by the player.
+      this._intent = null;
+      const hint = this.runtime.selectionHint;
+      if (prompt !== this.runtime.pendingPrompt || prompt.player !== this.playerController
+        || prompt.type !== M.SELECT_UNSELECT_CARD || hint?.player !== prompt.player
+        || ![509, 509n].includes(hint.id)) return null;
+      const selected = prompt.unselect_cards.map(reference => this._resolveCard(reference)?.uid);
+      const offered = prompt.select_cards.map(reference => this._resolveCard(reference)?.uid);
+      const missing = intent.pendulumCards.filter(uid => !selected.includes(uid));
+      if (selected.some(uid => !intent.pendulumCards.includes(uid))
+        || missing.some(uid => !offered.includes(uid))) return null;
+      if (!missing.length && prompt.can_finish) response = { type: R.SELECT_UNSELECT_CARD, index: null };
+      else if (missing.length) {
+        this._intent = intent;
+        response = { type: R.SELECT_UNSELECT_CARD, index: offered.indexOf(missing[0]) };
       }
     }
     return response && this._validateResponse(prompt, response) ? response : null;
@@ -865,6 +898,7 @@ export class NativeDuelGame {
     return prompt.type === M.SELECT_IDLECMD ? prompt.activates : prompt.type === M.SELECT_BATTLECMD ? prompt.chains : [];
   }
   _effectDescription(reference, fallback = '') {
+    if (scaleActivation(reference)) return 'Placer en Échelle Pendule';
     const string = nativeEffectStringReference(reference?.description);
     return string ? this._getMetadata(string.code).strings?.[string.index] || fallback : fallback;
   }
@@ -872,6 +906,7 @@ export class NativeDuelGame {
     const available = { normalSummonCardUids: [], monsterSetCardUids: [], spellSetCardUids: [],
       spellActivationCardUids: [], specialSummonCardUids: [], positionChangeCardUids: [],
       normalSetCardUids: [], nativeActions: [], monsterEffects: [], fusionExtraUids: [], synchroExtraUids: [], xyzExtraUids: [], linkExtraUids: [],
+      canShuffleHand: false,
       attackCardUids: [], directAttackCardUids: [], canPendulumSummon: false, canBattlePhase: false, canMainPhase2: false, canEndPhase: false };
     const prompt = this._prompt;
     const M = this.runtime?.constants.OcgMessageType;
@@ -886,6 +921,7 @@ export class NativeDuelGame {
       available.specialSummonCardUids = uids(prompt.special_summons);
       available.positionChangeCardUids = uids(prompt.pos_changes);
       available.canBattlePhase = prompt.to_bp;
+      available.canShuffleHand = prompt.shuffle === true;
       available.canEndPhase = prompt.to_ep;
       for (const reference of prompt.special_summons) {
         const card = this._resolveCard(reference);
@@ -918,9 +954,14 @@ export class NativeDuelGame {
         const card = this._resolveCard(reference);
         const description = reference.description;
         const effectLabel = this._effectDescription(reference);
+        // The engine offers a Gemini Summon from the Monster Zone, using
+        // the same SELECT_SUMMON opcode as a Normal Summon from hand.
+        const verb = kind === 'SELECT_SUMMON' && reference.location === this.runtime.constants.OcgLocation.MZONE
+          ? 'Invocation Normale Gémeau de' : kind === 'SELECT_SPECIAL_SUMMON' && card?.isPendulumScale
+            ? 'Invocation Pendule avec' : labels[kind];
         available.nativeActions.push(frozen({ id: `${this._duelGeneration}:${this._promptSerial}:${prompt.type}:${list}:${index}`,
           kind, cardUid: card?.uid, card, description,
-          label: `${labels[kind]} ${card?.name || 'une carte'}${effectLabel ? ` : ${effectLabel}` : ''}`,
+          label: `${verb} ${card?.name || 'une carte'}${effectLabel ? ` : ${effectLabel}` : ''}`,
           nativeRef: frozen({ ...reference }), index, list }));
       }
     }
@@ -929,7 +970,15 @@ export class NativeDuelGame {
   canActivateSpell(card, side = 'player') {
     return !this.isResolvingAction && this._activationCandidates(side).some(reference => this._matchesCard(reference, card));
   }
-  canActivatePendulumScale(card, side = 'player') { return Boolean(card?.isPendulumMonster && this.canActivateSpell(card, side)); }
+  canActivatePendulumScale(card, side = 'player', zoneIndex = null) {
+    if (!card?.isPendulumMonster || card.location !== 'hand' || !SIDES.includes(side)
+      || this.isResolvingAction || this._duelEnded || this.nativeError) return false;
+    const zones = this.getSideState(side).spells;
+    const disabled = this._disabledFieldMask >>> (16 * this.controllerForSide(side) + 8);
+    if (![0, 4].some(index => (zoneIndex == null || zoneIndex === index)
+      && !zones[index] && !(disabled & (1 << index)))) return false;
+    return this._activationCandidates(side).some(ref => scaleActivation(ref) && this._matchesCard(ref, card));
+  }
   canSetSpell(card, side = 'player') { return this.getAvailableActions(side).spellSetCardUids.includes(card?.uid); }
   async activateNativeAction(id, side = 'player') {
     if (!this.isDuelGenerationCurrent(this._duelGeneration)) return false;
@@ -968,18 +1017,28 @@ export class NativeDuelGame {
     const battle = prompt.type === M.SELECT_BATTLECMD;
     if (!idle && !battle) return false;
     const candidates = idle ? prompt[listName] : listName === 'activates' ? prompt.chains : listName === 'attacks' ? prompt.attacks : [];
-    const indices = (candidates || []).map((candidate, index) => this._matchesCard(candidate, card) ? index : -1).filter(index => index >= 0);
+    const indices = (candidates || []).map((candidate, index) => this._matchesCard(candidate, card)
+      && (!intent?.scale || scaleActivation(candidate)) ? index : -1).filter(index => index >= 0);
     if (!indices.length) return false;
     let index = indices[0];
     if (indices.length > 1) {
       this.isResolvingAction = true;
       const generation = this._duelGeneration;
-      const choice = await this.callbacks.onDecision({ type: 'native-action-effect', side,
-        title: card.name, anchorUid: card.uid, description: 'Choisissez l’effet à activer.', required: false,
-        choices: indices.map((value, offset) => ({ value,
-          label: this._effectDescription(candidates[value], `Effet ${offset + 1}`) })) });
+      let choice;
+      try {
+        choice = await this.callbacks.onDecision({ type: 'native-action-effect', side,
+          title: card.name, anchorUid: card.uid, description: 'Choisissez l’effet à activer.', required: false,
+          choices: indices.map((value, offset) => ({ value,
+            label: this._effectDescription(candidates[value], `Effet ${offset + 1}`) })) });
+      } finally {
+        if (this.isDuelGenerationCurrent(generation) && prompt === this._prompt) {
+          this.isResolvingAction = false;
+          // The decision UI dismissed while this command was locked. Without
+          // another core message a cancellation would leave all controls off.
+          if (!Number.isInteger(choice) || !indices.includes(choice)) this.stateChanged();
+        }
+      }
       if (!this.isDuelGenerationCurrent(generation) || prompt !== this._prompt) return false;
-      this.isResolvingAction = false;
       // Modal dismissal, booleans and numeric-looking strings are not consent
       // to activate an effect or pay its cost. Only an offered typed index is.
       index = Number.isInteger(choice) && indices.includes(choice) ? choice : -1;
@@ -1031,8 +1090,10 @@ export class NativeDuelGame {
     return this._submitCommand('SELECT_ACTIVATE', 'activates', this.getSideState(side).spells[zoneIndex], side);
   }
   async activatePendulumScale(uid, zoneIndex, side = 'player') {
-    return this._submitCommand('SELECT_ACTIVATE', 'activates', this._handCard(uid, side), side, {
-      place: this._placement(side, this.runtime.constants.OcgLocation.SZONE, Number(zoneIndex)) });
+    const card = SIDES.includes(side) && this._handCard(uid, side);
+    if (!this.canActivatePendulumScale(card, side, zoneIndex)) return false;
+    return this._submitCommand('SELECT_ACTIVATE', 'activates', card, side, {
+      scale: true, place: zoneIndex == null ? null : this._placement(side, this.runtime.constants.OcgLocation.SZONE, zoneIndex) });
   }
   async activateMonsterEffect(reference, side = 'player') {
     return this._submitCommand('SELECT_ACTIVATE', 'activates', this.getMonsterEntry(side, reference)?.card, side);
@@ -1045,9 +1106,15 @@ export class NativeDuelGame {
     return this._submitCommand('SELECT_SPECIAL_SUMMON', 'special_summons', card, side);
   }
   async performPendulumSummon(side = 'player', requestedUids = null) {
+    if (requestedUids !== null) {
+      if (!Array.isArray(requestedUids) || !requestedUids.length || new Set(requestedUids).size !== requestedUids.length
+        || side !== 'player') return false;
+      const held = new Set([...this.playerHand, ...this.playerFaceUpExtraDeck].map(card => card.uid));
+      if (![...requestedUids].every(uid => held.has(uid))) return false;
+    }
     const reference = this._prompt?.special_summons?.find(reference => this._resolveCard(reference)?.isPendulumScale);
     return this._submitCommand('SELECT_SPECIAL_SUMMON', 'special_summons', this._resolveCard(reference), side,
-      { pendulumCards: requestedUids });
+      { pendulumCards: requestedUids?.slice() });
   }
   _attackMonster(side, reference) {
     // Reject malformed clicks before any non-refundable cost. Normalizing
@@ -1079,6 +1146,11 @@ export class NativeDuelGame {
     }
     return this._submitCommand('SELECT_BATTLE', 'attacks', attacker, 'player', intent);
   }
+  async shuffleHand() {
+    if (!this.getAvailableActions('player').canShuffleHand) return false;
+    const { OcgResponseType: R, SelectIdleCMDAction: I } = this.runtime.constants;
+    return this.respondNative({ type: R.SELECT_IDLECMD, action: I.SHUFFLE, index: null });
+  }
   async changePhase(phase) {
     if (!this.isDuelGenerationCurrent(this._duelGeneration)) return false;
     if (!this.runtime || this.isResolvingAction || this._duelEnded || this.nativeError) return false;
@@ -1097,7 +1169,8 @@ export class NativeDuelGame {
   }
   async respondNative(response) {
     if (!this.isDuelGenerationCurrent(this._duelGeneration)) return false;
-    if (!this.runtime || this.isResolvingAction || !this._prompt
+    if (!this.runtime || this.nativeError || this.isResolvingAction || !this._prompt
+      || this.runtime.pendingPrompt !== this._prompt || this._prompt.player !== this.playerController
       || !this._validateResponse(this._prompt, response)) return false;
     if (!this._respondIfCurrent(response)) return false;
     this._prompt = this.pendingNativeDecision = null;

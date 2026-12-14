@@ -129,6 +129,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     matchController: null, pendingMatchLaunch: null, game: null, duelViewController: null,
     privateCardInspection: privateInspection,
     publicCardConfirmation: { clear: noop },
+    boardEvents: { reset: noop, handle: noop, withContext: request => request },
     activeCampaignMissionId: null, campaignTracker: null, getMission: () => null,
     selectedDuelSeries: 'single', selectedGameMode: 'strict', selectedAiDifficulty: 'normal',
     currentSelectedDeckId: 'kaiba',

@@ -122,7 +122,9 @@ export class MatchEngine {
     }
 
     for (const [section, cards] of Object.entries(normalizedDeck)) {
-      cards.forEach((card, index) => {
+      // A deleted slot still contributes to length, but Array#forEach skips
+      // it. Validate every position before counting it toward a legal Deck.
+      Array.from(cards).forEach((card, index) => {
         if (!card || typeof card !== 'object' || this._cardId(card) === null) {
           issues.push({
             code: 'INVALID_CARD',
@@ -744,7 +746,7 @@ export class MatchEngine {
     const games = [];
     let matchEndedAt = null;
 
-    raw.games.forEach((game, index) => {
+    Array.from(raw.games).forEach((game, index) => {
       if (!game || typeof game !== 'object') {
         throw new TypeError('Serialized game entry is invalid.');
       }
@@ -849,7 +851,8 @@ export class MatchEngine {
       registeredDecks,
       playerIds,
       raw.formatId,
-      raw.banlistId
+      raw.banlistId,
+      games.length > 0
     );
 
     return {
@@ -951,7 +954,7 @@ export class MatchEngine {
     return decks;
   }
 
-  _restoreActiveDeckMap(rawDecks, registeredDecks, playerIds, formatId, banlistId) {
+  _restoreActiveDeckMap(rawDecks, registeredDecks, playerIds, formatId, banlistId, allowSiding = false) {
     if (!rawDecks || typeof rawDecks !== 'object' || Array.isArray(rawDecks)) {
       throw new TypeError('Serialized active decks are invalid.');
     }
@@ -969,6 +972,17 @@ export class MatchEngine {
       const validation = this.validateSideDeckSwap(registered, active, formatId, banlistId);
       if (!validation.valid) {
         throw new RangeError(`Serialized active deck for ${playerId} is invalid.`);
+      }
+      // KDE-E v2.5 p. 50. A valid one-for-one exchange is still illegal
+      // before Duel 1, including an interruption in that Duel. Compare
+      // physical passcodes per section, ignoring shuffle order.
+      if (!allowSiding) {
+        const sections = this._normalizeDeck(active);
+        for (const [section, cards] of Object.entries(registered)) {
+          if (!this._mapsEqual(this._cardCounts(cards), this._cardCounts(sections[section]))) {
+            throw new RangeError('A Side Deck exchange cannot precede the first Duel.');
+          }
+        }
       }
       decks[playerId] = this._cloneDeck(active);
     }
@@ -1081,8 +1095,12 @@ export class MatchEngine {
   }
 
   _poolCounts(deck) {
+    return this._cardCounts([...deck.mainDeck, ...deck.extraDeck, ...deck.sideDeck]);
+  }
+
+  _cardCounts(cards) {
     const counts = new Map();
-    for (const card of [...deck.mainDeck, ...deck.extraDeck, ...deck.sideDeck]) {
+    for (const card of cards) {
       const id = this._cardId(card);
       if (id === null) continue;
       counts.set(id, (counts.get(id) || 0) + 1);
@@ -1106,7 +1124,7 @@ export class MatchEngine {
     if (!Array.isArray(playerIds) || playerIds.length !== 2) {
       throw new RangeError('A match requires exactly two player ids.');
     }
-    const normalized = playerIds.map(id => {
+    const normalized = Array.from(playerIds, id => {
       if (
         typeof id !== 'string'
         || !id

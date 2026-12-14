@@ -200,11 +200,36 @@ function placeLabel(place, prompt) {
   return nativeCandidateContext({ controller: place.player, location: place.location, sequence: place.sequence }, prompt.player);
 }
 
+// A missing entry must never turn into a selectable index or an implicit
+// zero. In particular, the native encoder writes every element of a list.
+const CARD_SELECTIONS = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE', 'SELECT_UNSELECT_CARD']);
+const validCards = cards => dense(cards) && cards.every(card => card && typeof card === 'object');
+const validFlag = value => value === undefined || typeof value === 'boolean';
+function validCardPrompt(prompt, kind) {
+  if (!integer(prompt.player, 0, 1) || !validFlag(prompt.can_cancel)) return false;
+  if (kind === 'SELECT_UNSELECT_CARD') {
+    return validFlag(prompt.can_finish) && validCards(prompt.select_cards) && validCards(prompt.unselect_cards)
+      && prompt.select_cards.length + prompt.unselect_cards.length > 0;
+  }
+  if (!validCards(prompt.selects) || !integer(prompt.min, 0, 0xffffffff) || !integer(prompt.max, 0, 0xffffffff)) return false;
+  // Tribute min counts release value. Max counts physical cards, so one
+  // card can satisfy a minimum of two or three.
+  if (kind === 'SELECT_TRIBUTE') return prompt.selects.every(card => integer(card.release_param, 1, 0xff));
+  if (kind === 'SELECT_CARD') return prompt.min <= prompt.max && prompt.min <= prompt.selects.length;
+  const validWeight = card => integer(card.amount, 1, 0xffffffff);
+  const must = prompt.selects_must ?? [];
+  return [0, 1, false, true].includes(prompt.select_max) && integer(prompt.amount, 1, 0xffff)
+    && validCards(must) && must.every(validWeight) && prompt.selects.every(validWeight)
+    && (Boolean(prompt.select_max) || prompt.min <= prompt.max);
+}
+
 function sumAmounts(card) {
   const encoded = Number(card.amount) >>> 0;
   const low = encoded & 0xffff;
-  const high = encoded >>> 16;
-  return [...new Set(high ? [low, high] : [low])];
+  // playerop.cpp reads the packed parameter as int32_t. An upper half
+  // with its sign bit set is never a positive alternate exact payment.
+  const high = encoded >> 16;
+  return high && high !== low ? [low, high] : [low];
 }
 function exactSumPossible(cards, amount) {
   if (!cards.length || !integer(amount, 1)) return false;
@@ -212,7 +237,7 @@ function exactSumPossible(cards, amount) {
   for (let index = cards.length - 2; index >= 0; index -= 1) {
     const next = new Set();
     for (const total of totals) for (const value of sumAmounts(cards[index])) {
-      if (total + value <= amount) next.add(total + value);
+      if (value >= 0 && total + value <= amount) next.add(total + value);
     }
     totals = next;
     if (!totals.size) return false;
@@ -239,6 +264,66 @@ function validTributeSelection(prompt, indices) {
   return validIndices(indices, prompt.selects?.length ?? 0)
     && indices.length <= prompt.max
     && indices.reduce((total, index) => total + prompt.selects[index].release_param, 0) >= prompt.min;
+}
+
+function minimumPaymentCount(prompt, kind) {
+  const sum = kind === 'SELECT_SUM';
+  const upper = card => sum ? Math.max(...sumAmounts(card)) : card.release_param;
+  const must = sum ? prompt.selects_must ?? [] : [];
+  let remaining = (sum ? prompt.amount : prompt.min) - must.reduce((total, card) => total + upper(card), 0);
+  const weights = prompt.selects.map(upper).sort((a, b) => b - a);
+  let count = 0;
+  while (remaining > 0 && count < weights.length) remaining -= weights[count++];
+  return Math.max(count, sum && !prompt.select_max ? prompt.min : 0);
+}
+
+// Fix the tentative picks as additional required cards. Ask the same solver
+// as the AI whether any subset of the rest could complete this payment.
+// Equal weights are interchangeable here: never read a name, zone or Level.
+function paymentExtensionCheck(prompt, kind) {
+  const cards = prompt.selects;
+  const sum = kind === 'SELECT_SUM';
+  const weights = cards.map(card => sum ? card.amount : card.release_param);
+  const exact = sum && !prompt.select_max;
+  let previous = null;
+  const results = new Map();
+  // The processor sorts its answer by card pointer. Its exact validator
+  // treats a packed zero lower value differently on the final card. That
+  // ordering is not part of a public prompt, so never prune on this corner.
+  // A signed negative alternate also defeats monotonic lower bounds in
+  // greater-or-equal mode. Leave final acceptance to the full validator.
+  const uncertain = sum && [...(prompt.selects_must ?? []), ...cards].some(card =>
+    exact ? (card.amount & 0xffff) === 0 : card.amount >= 0x80000000);
+  return (selectedUids, uid) => {
+    const selected = selectionToIndices(selectedUids, cards.length);
+    const candidate = selectionToIndices([uid], cards.length)?.[0];
+    if (!selected || candidate === undefined) return false;
+    if (selected.includes(candidate)) return true; // Always allow removal.
+    if ((!sum || exact) && selected.length >= prompt.max) return false;
+    if (uncertain) return true;
+    const key = selected.join(',');
+    if (previous !== key) { previous = key; results.clear(); }
+    const weight = weights[candidate];
+    if (results.has(weight)) return results.get(weight);
+    const fixed = [...selected, candidate];
+    const included = new Set(fixed);
+    const remaining = cards.filter((_, index) => !included.has(index));
+    const locked = fixed.map(index => cards[index]);
+    let possible;
+    if (!sum) {
+      const paid = locked.reduce((total, card) => total + card.release_param, 0);
+      const extra = remaining.map(card => card.release_param).sort((a, b) => b - a)
+        .slice(0, prompt.max - fixed.length).reduce((a, b) => a + b, 0);
+      possible = paid + extra >= prompt.min;
+    } else {
+      const rest = { amount: prompt.amount, select_max: prompt.select_max, selects: remaining,
+        selects_must: [...(prompt.selects_must ?? []), ...locked],
+        min: Math.max(0, prompt.min - fixed.length), max: Math.max(0, prompt.max - fixed.length) };
+      possible = findLegalSubset(rest, kind) !== null;
+    }
+    results.set(weight, possible);
+    return possible;
+  };
 }
 
 const ANNOUNCE_OPCODE = Object.fromEntries([
@@ -379,6 +464,7 @@ function isDeclarableCard(code, prompt, options) {
 export function validateNativeDuelResponse(prompt, response, options = {}) {
   const kind = kindOf(prompt, options.constants);
   if (!kind || !response || response.type !== responseType(kind, options.constants)) return false;
+  if (CARD_SELECTIONS.has(kind) && !validCardPrompt(prompt, kind)) return false;
   switch (kind) {
     case 'SELECT_EFFECTYN': case 'SELECT_YESNO': return typeof response.yes === 'boolean';
     case 'SELECT_OPTION': return integer(response.index, 0, (prompt.options?.length ?? 0) - 1);
@@ -426,7 +512,7 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
 export function translateNativePrompt(prompt, inputOptions = {}) {
   const options = optionsFor(prompt, inputOptions);
   const kind = kindOf(prompt, options.constants);
-  if (!kind) return null;
+  if (!kind || (CARD_SELECTIONS.has(kind) && !validCardPrompt(prompt, kind))) return null;
   const type = responseType(kind, options.constants);
   const hint = nativeSelectionHint(options.selectionHint, kind);
   const request = { type: 'native-duel-decision', nativeKind: kind, side: options.side,
@@ -479,12 +565,9 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       const refs = prompt.selects ?? [];
       request.multiple = true;
       request.required = kind === 'SELECT_SUM' || !prompt.can_cancel;
-      request.minimum = kind === 'SELECT_TRIBUTE' ? 0 : prompt.min;
-      request.maximum = prompt.max;
-      if (kind === 'SELECT_SUM' && prompt.select_max) {
-        request.minimum = 0;
-        request.maximum = refs.length;
-      }
+      request.minimum = kind === 'SELECT_CARD' ? prompt.min : minimumPaymentCount(prompt, kind);
+      request.maximum = kind === 'SELECT_SUM' && prompt.select_max
+        ? refs.length : Math.min(prompt.max, refs.length);
       request.title = kind === 'SELECT_TRIBUTE' ? 'CHOISIR LES SACRIFICES'
         : kind === 'SELECT_SUM' ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES';
       const weightedCandidate = (ref, index) => {
@@ -501,12 +584,18 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       request.candidates = refs.map(weightedCandidate);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
-        request.description = `${hint ? hint + ' ' : ''}${must.length} carte(s) obligatoire(s) déjà incluse(s). Sélectionnez les cartes supplémentaires.`;
+        const included = must.length === 1 ? 'Une carte obligatoire est déjà incluse.'
+          : `${must.length} cartes obligatoires sont déjà incluses.`;
+        request.description = `${hint ? hint + ' ' : ''}${included}`;
       }
       if (kind === 'SELECT_SUM' || kind === 'SELECT_TRIBUTE') {
+        request.canAddToSelection = paymentExtensionCheck(prompt, kind);
         const target = kind === 'SELECT_SUM' ? prompt.amount : prompt.min;
         const requirement = kind === 'SELECT_SUM' && !prompt.select_max ? 'exactement' : 'au moins';
         request.description = `${request.description} La valeur totale doit atteindre ${requirement} ${target}.`;
+        if (kind === 'SELECT_SUM' && prompt.select_max) {
+          request.description += ' Évitez les cartes superflues.';
+        }
         // Only wire weights are displayed. Printed Levels, private mirrors and
         // the summary never decide legality; validateSelection remains authoritative.
         request.selectionSummary = choice => {
@@ -517,7 +606,8 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
           const low = weights.reduce((total, values) => total + Math.min(...values), 0);
           const high = weights.reduce((total, values) => total + Math.max(...values), 0);
           const summary = `${low === high ? `Valeur totale : ${low}` : `Valeur minimale : ${low} · maximale : ${high}`} · Objectif : ${requirement} ${target}.`;
-          if (kind !== 'SELECT_SUM' || !selected.length || high < target) return summary;
+          if (high < target) return `${summary} Il manque ${low === high ? '' : 'au moins '}${target - high}.`;
+          if (kind !== 'SELECT_SUM' || !selected.length) return summary;
           if (prompt.select_max && !validSumSelection(prompt, indices)) return `${summary} Retirez une carte en trop.`;
           if (!prompt.select_max && !exactSumPossible(selected, target)) {
             return `${summary} Cette combinaison ne donne pas le total exact.`;
@@ -541,6 +631,13 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       // Cancel action must never commit the currently selected materials.
       request.required = Boolean(prompt.can_finish || !prompt.can_cancel);
       if (!hint) request.description = 'Ajoutez ou retirez une carte pour ajuster votre sélection.';
+      // Group.SelectUnselect may advertise 1/1 on every step of a Link
+      // Summon. Only can_finish authorizes committing the current group.
+      const count = prompt.unselect_cards.length;
+      if (count) {
+        request.description += count === 1 ? ' Une carte sélectionnée.' : ` ${count} cartes sélectionnées.`;
+        if (prompt.can_finish) request.description += ' Vous pouvez confirmer.';
+      }
       const materials = !hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint));
       choices([...(prompt.select_cards ?? []), ...(prompt.unselect_cards ?? [])], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
@@ -560,7 +657,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': {
       const places = nativeSelectablePlaces(prompt);
       request.title = kind === 'SELECT_DISFIELD' && Number(options.selectionHint) === 570
-        ? 'CHOISIR LES ZONES À CONDAMNER' : 'CHOISIR LA ZONE';
+        ? 'CHOISIR LES ZONES À CONDAMNER' : prompt.count > 1 ? 'CHOISIR LES ZONES' : 'CHOISIR LA ZONE';
       if (!hint) request.description = prompt.count === 1 ? 'Choisissez une zone disponible.'
         : `Choisissez ${prompt.count} zones disponibles.`;
       request.multiple = true;
@@ -681,17 +778,22 @@ function findMinimalOverage(prompt) {
 function findLegalSubset(prompt, kind) {
   const optional = prompt.selects ?? [];
   if (kind === 'SELECT_SUM' && prompt.select_max) {
-    const indices = optional.map((_, index) => index);
-    if (!validSumSelection(prompt, indices)) {
-      let upper = [...(prompt.selects_must ?? []), ...optional]
-        .reduce((sum, card) => sum + Math.max(...sumAmounts(card)), 0);
-      if (upper < prompt.amount) return null;
-      // Fast path. Remove optional cards while preserving the upper bound.
-      for (let index = indices.length - 1; index >= 0; index -= 1) {
-        const weight = Math.max(...sumAmounts(optional[indices[index]]));
-        if (upper - weight >= prompt.amount) { upper -= weight; indices.splice(index, 1); }
-      }
+    // Start with the fewest cards whose upper values reach the target.
+    // A reverse deletion pass in native order can spend a whole hand even
+    // when one later card would suffice. Required cards may invalidate that
+    // greedy choice, in which case the lower-bound solver remains necessary.
+    const upper = card => Math.max(...sumAmounts(card));
+    let total = (prompt.selects_must ?? []).reduce((sum, card) => sum + upper(card), 0);
+    const ordered = optional.map((card, index) => ({ index, value: upper(card) }))
+      .sort((a, b) => b.value - a.value);
+    const indices = [];
+    for (const { index, value } of ordered) {
+      if (total >= prompt.amount) break;
+      indices.push(index);
+      total += value;
     }
+    if (total < prompt.amount) return null;
+    indices.sort((a, b) => a - b);
     return validSumSelection(prompt, indices) ? indices : findMinimalOverage(prompt);
   }
   const maximum = Math.min(prompt.max, optional.length);
@@ -702,19 +804,28 @@ function findLegalSubset(prompt, kind) {
   let mustTotals = new Set([0]);
   if (kind === 'SELECT_SUM') for (const card of prompt.selects_must ?? []) {
     const next = new Set();
-    for (const total of mustTotals) for (const value of sumAmounts(card)) if (total + value <= amount) next.add(total + value);
+    for (const total of mustTotals) for (const value of sumAmounts(card)) {
+      if (value >= 0 && total + value <= amount) next.add(total + value);
+    }
+    if (!next.size) return null;
     mustTotals = next;
   }
   const states = Array.from({ length: maximum + 1 }, () => new Map());
   for (const total of mustTotals) states[0].set(total, []);
   const check = indices => kind === 'SELECT_SUM' ? validSumSelection(prompt, indices) : validTributeSelection(prompt, indices);
+  if (!minimum && mustTotals.has(amount) && check([])) return [];
   for (let index = 0; index < optional.length; index += 1) {
     const weights = kind === 'SELECT_SUM' ? sumAmounts(optional[index]) : [optional[index].release_param];
     for (let count = Math.min(index + 1, maximum); count >= 1; count -= 1) {
       for (const [total, path] of states[count - 1]) for (const weight of weights) {
         const next = kind === 'SELECT_SUM' ? total + weight : Math.min(amount, total + weight);
-        if (next > amount || states[count].has(next)) continue;
-        states[count].set(next, [...path, index]);
+        if (weight < 0 || next > amount || states[count].has(next)) continue;
+        // Reaching the exact total before the last card is forbidden by
+        // select_sum_check1, including when the last card could count as 0.
+        if (next === amount && weight === 0) continue;
+        const candidate = [...path, index];
+        if (next === amount && count === Math.max(1, minimum) && check(candidate)) return candidate;
+        states[count].set(next, candidate);
       }
     }
   }

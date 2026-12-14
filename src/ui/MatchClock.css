@@ -1,0 +1,35 @@
+/* Keep both deadlines visible while scrolling through a full Side Deck. */
+.siding-times {
+  display: none;
+}
+
+.siding-times:has(.match-status:not(.hidden)) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 10px 0;
+  padding: 8px;
+  background: #0d1121;
+  border: 1px solid #355873;
+  border-radius: 8px;
+}
+
+.siding-times .match-status {
+  font: 700 0.85rem/1.4 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.siding-times .match-status:nth-child(2) {
+  color: #80fff1;
+}
+
+.siding-times .siding-alert {
+  flex-basis: 100%;
+  color: #ffcf86;
+  font: 600 0.9rem/1.4 var(--font-ui);
+}

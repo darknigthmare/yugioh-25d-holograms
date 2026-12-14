@@ -3,7 +3,7 @@
 
 After npm run build, run python scripts/audit-match-resume.py --output PATH.
 Requires Python Playwright with Chromium. Only the isolated local browser uses
-a fixed opening seed, a one-request failure and a simulated 50-minute cutoff.
+a fixed opening seed, a one-request failure and simulated Side/round deadlines.
 """
 import argparse
 import functools
@@ -66,6 +66,7 @@ def run_case(page, url, output, case, captures):
         assert page.locator(STARTER).is_checked()
         assert page.locator('#side-deck-score').inner_text() == case['sideScore']
         assert page.locator('#side-deck-clock').is_visible()
+        assert page.locator('#side-deck-countdown').is_visible()
 
     page.set_default_timeout(45000)
     page.on('dialog', lambda dialog: dialog.accept())
@@ -86,6 +87,14 @@ def run_case(page, url, output, case, captures):
     case['initialClock'] = page.locator('#match-clock').inner_text()
     click('#btn-reset')
     page.locator('#gameover-modal').wait_for(state='visible')
+    case['resultSide'] = page.locator('#result-side-clock').inner_text()
+    assert 'SIDE DECK' in case['resultSide']
+    result_clock = page.evaluate(f'() => JSON.parse({SAVED}).clock')
+    assert 0 < result_clock['remainingMs'] - result_clock['sideEndsAtRemainingMs'] <= 180_000
+    if cutoff:
+        # The deadline starts at the previous Duel's result, before the
+        # editor appears. Neither a reload nor an exchange resets it.
+        page.clock.fast_forward(60_000)
     click('#btn-restart-duel')
     page.locator('#side-deck-modal').wait_for(state='visible')
     case['sideClock'] = page.locator('#side-deck-clock').inner_text()
@@ -99,6 +108,9 @@ def run_case(page, url, output, case, captures):
     page.locator(STARTER).check()
     verify_side()
     before = page.evaluate(f'() => JSON.parse({SAVED}).clock')
+    assert before['sideEndsAtRemainingMs'] == result_clock['sideEndsAtRemainingMs']
+    if cutoff:
+        assert 0 < before['remainingMs'] - before['sideEndsAtRemainingMs'] <= 120_000
     case['csp'] = page.evaluate('() => window.__auditCspViolations || []')
     page.reload(wait_until='domcontentloaded')
     page.locator('#side-deck-modal').wait_for(state='visible')
@@ -116,9 +128,29 @@ def run_case(page, url, output, case, captures):
     case['elapsedMs'] = before['remainingMs'] - after['remainingMs']
     assert case['elapsedMs'] > 0
     assert after['deadlineEpochMs'] <= before['deadlineEpochMs']
+    assert before['sideEndsAtRemainingMs'] == after['sideEndsAtRemainingMs']
+    case['sideTimeAfterReload'] = page.locator('#side-deck-countdown').inner_text()
     capture('reload')
 
     if cutoff:
+        page.clock.fast_forward(120_000)
+        page.locator('#side-deck-alert').wait_for(state='visible')
+        verify_side()
+        case['sideReminder'] = page.locator('#side-deck-alert').inner_text()
+        assert 'trois minutes' in case['sideReminder']
+        assert '00:00' in page.locator('#side-deck-countdown').inner_text()
+        assert page.locator('#btn-start-next-duel').is_enabled()
+        assert not page.locator('#gameover-modal').is_visible()
+        capture('side-warning')
+        # No automatic loss or Side lock. Change a pair, then reload once
+        # more and verify the warning persists along with the latest draft.
+        click(MAIN)
+        click(SIDE)
+        case['sidedIn'], case['sidedOut'] = case['sidedOut'], case['sidedIn']
+        verify_side()
+        page.reload(wait_until='domcontentloaded')
+        page.locator('#side-deck-alert').wait_for(state='visible')
+        verify_side()
         page.clock.fast_forward(50 * 60 * 1000)
         page.locator('#gameover-modal').wait_for(state='visible')
         case['final'] = page.locator('#gameover-title').inner_text()
@@ -134,6 +166,7 @@ def run_case(page, url, output, case, captures):
             ui.wait_until(page, """() => document.querySelector('#side-deck-modal').checkVisibility()
                 && document.querySelector('#side-deck-feedback').textContent.includes('Réessayez')""")
             verify_side()
+            assert page.evaluate(f'() => JSON.parse({SAVED}).clock.sideEndsAtRemainingMs') == before['sideEndsAtRemainingMs']
             assert page.evaluate(f'() => JSON.parse(JSON.parse({SAVED}).controller).engine.state.status') == 'between_games'
             case['errorRecovery'] = page.locator('#side-deck-feedback').inner_text()
             capture('recovered')
@@ -152,6 +185,8 @@ def run_case(page, url, output, case, captures):
         assert 'MATCH PERDU' in case['final']
 
     assert not page.locator('#match-clock').is_visible()
+    assert not page.locator('#result-side-clock').is_visible()
+    assert not page.locator('#result-side-alert').is_visible()
     assert page.evaluate(SAVED) is None
     case['csp'].extend(page.evaluate('() => window.__auditCspViolations || []'))
     assert not case['errors'] and not case['csp'], case

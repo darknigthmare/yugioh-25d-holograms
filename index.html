@@ -6,6 +6,7 @@
   <title>Yu-Gi-Oh! 2.5D Hologram Duel Simulator</title>
   <link rel="icon" type="image/png" href="/custom-card-back.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/src/ui/MatchClock.css">
 </head>
 <body>
   <a class="skip-link" href="#parallax-container">Aller au plateau de duel</a>
@@ -204,6 +205,11 @@
     <div class="modal-content" tabindex="-1">
       <h2 id="gameover-title" class="modal-title">DUEL TERMINÉ</h2>
       <p id="gameover-text" class="modal-text">Le gagnant est déterminé.</p>
+      <div class="siding-times">
+        <span id="result-match-clock" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="result-side-clock" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="result-side-alert" class="siding-alert hidden" role="status"></span>
+      </div>
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
@@ -220,7 +226,11 @@
         Échangez une carte de votre Main/Extra Deck avec une carte compatible du Side Deck. Les tailles doivent rester identiques.
       </p>
       <p id="side-deck-score" class="match-score-line" aria-live="polite"></p>
-      <span id="side-deck-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
+      <div class="siding-times">
+        <span id="side-deck-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
+        <span id="side-deck-countdown" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="side-deck-alert" class="siding-alert hidden" role="status"></span>
+      </div>
       <p id="side-deck-feedback" class="config-description" role="status" aria-live="polite"></p>
       <div id="side-deck-editor" class="side-deck-editor"></div>
       <fieldset id="first-player-choice" class="config-group first-player-choice">
@@ -296,6 +306,10 @@
         <div class="panel-header">
           <span>JOURNAL DE COMBAT</span>
         </div>
+        <details id="duel-chain-history" class="duel-chain-history" hidden>
+          <summary>Dernière Chaîne</summary>
+          <ol aria-label="Maillons dans l’ordre de résolution"></ol>
+        </details>
         <div id="log-content" class="log-content" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Journal de combat, zone défilable">
           <!-- Populated dynamically -->
         </div>
@@ -463,7 +477,9 @@
           <li><strong>Fin du tour :</strong> Le bouton dédié permet de sauter la Battle Phase depuis Main 1. Touchez ensuite une carte surlignée pour répondre ou passez la priorité.</li>
           <li><strong>Effet/position :</strong> Cliquez ou touchez votre monstre puis choisissez l’action ; R change directement sa position.</li>
           <li><strong>Choix dans une pile</strong> Touchez la zone éclairée, puis la carte souhaitée. Échap revient aux zones sans valider.</li>
-          <li><strong>Extra Deck :</strong> Fusion, Synchro, Xyz et Lien utilisent les matériels légaux et les Zones Monstre Extra.</li>
+          <li><strong>Chaîne</strong> Les Maillons s’affichent dans l’ordre de résolution. Consultez le résultat dans le Journal de combat.</li>
+          <li><strong>Zones condamnées</strong> Les zones barrées redeviennent disponibles quand l’effet prend fin.</li>
+          <li><strong>Extra Deck</strong> Vous pouvez Invoquer un monstre Fusion, Synchro ou Xyz dans une zone principale libre. Les monstres Lien et Pendule face recto venant de l’Extra Deck nécessitent une Zone Monstre Extra ou une zone principale pointée par un monstre Lien.</li>
           <li><strong>Pendule :</strong> Activez deux Échelles aux extrémités, puis utilisez le bouton dédié quand il apparaît.</li>
           <li><strong>Match :</strong> Entre les Duels, échangez une carte compatible avec le Side Deck ; le Dueliste autorisé choisit qui commence.</li>
         </ul>
@@ -482,7 +498,15 @@
 
       <!-- Control Panel -->
       <div class="command-panel">
-        <p id="turn-status" class="turn-status" role="status" aria-live="polite">Choisissez un deck pour commencer.</p>
+        <div class="turn-command">
+          <p id="turn-status" class="turn-status" role="status" aria-live="polite">Choisissez un deck pour commencer.</p>
+          <button type="button" id="btn-shuffle-hand" hidden disabled aria-label="Mélanger ma main" title="Mélanger ma main">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 6h3c5 0 8 12 13 12h4m-4-4 4 4-4 4M2 18h3c2 0 3.5-1.8 5-4m4-5c1.5-2 2.5-3 4-3h4m-4-4 4 4-4 4"/>
+            </svg>
+            Main
+          </button>
+        </div>
         <p id="discard-status" class="discard-status hidden" role="alert">
           Limite de main : sélectionnez une carte à défausser avec un clic, un toucher, Entrée ou Espace.
         </p>

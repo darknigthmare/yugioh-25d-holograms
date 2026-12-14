@@ -669,3 +669,45 @@ test('clicking a playable pile opens it once and Escape cancels the entire short
   f.host.querySelector('.board-pile-option').click();
   assert.deepEqual(f.results, [null, 'browse-current-pile', 'turn:1']);
 });
+
+test('a partial payment dims only impossible extensions, including after refresh, and leaves removal available', () => {
+  const f = fixture();
+  const a = f.card('a'), b = f.card('b'), c = f.card('c');
+  const request = { side: 'player', nativeKind: 'SELECT_SUM', required: true,
+    multiple: true, minimum: 1, maximum: 2, candidates: ['a', 'b', 'c'].map((uid, zoneIndex) => ({ uid, name: uid,
+      boardRef: { side: 'player', zoneType: 'hand', zoneIndex } })),
+    canAddToSelection: (selected, uid) => !selected.length || (uid === 'c') === selected.includes('c'),
+    validateSelection: selected => selected.includes('c') ? selected.length === 1 : selected.length === 2 };
+  assert.ok(f.controller.show(request));
+  a.click();
+  assert.equal(c.getAttribute('aria-disabled'), 'true');
+  assert.equal(a.getAttribute('aria-disabled'), 'false');
+  c.click();
+  assert.equal(c.getAttribute('aria-pressed'), 'false');
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, true);
+  f.controller.refresh();
+  assert.equal(c.classList.contains('board-decision-unavailable'), true);
+  b.click();
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, false);
+  a.click(); b.click();
+  assert.equal(c.getAttribute('aria-disabled'), 'false');
+  c.click();
+  assert.equal(a.getAttribute('aria-disabled'), 'true');
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['c']]);
+  assert.equal(a.classList.contains('board-decision-unavailable'), false);
+  assert.equal(c.getAttribute('aria-disabled'), 'true');
+});
+
+test('declared links stay separate from the current native action buttons', () => {
+  const f = fixture();
+  const zone = f.zone(1);
+  const request = { ...nativeChain(), chainRows: [{ n: 1, name: 'Source publique', state: 'En attente',
+    source: { side: 'player' }, targets: [{ side: 'opponent', name: 'Monstre 1' }], status: 'pending' }] };
+  assert.ok(f.controller.show(request));
+  assert.equal(f.host.querySelector('.duel-link-name').textContent, 'Source publique');
+  assert.match(f.host.querySelector('.duel-link-meta').textContent, /Adversaire · Monstre 1/);
+  zone.click();
+  assert.deepEqual(f.results, [0]);
+  assert.equal(f.host.querySelector('.duel-link-name'), null);
+});

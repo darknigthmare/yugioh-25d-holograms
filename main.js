@@ -71,6 +71,8 @@ import {
 } from './src/content/DuelistAvatarProgress.js';
 import { DuelistAvatarPicker } from './src/ui/DuelistAvatarPicker.js';
 import './src/ui/TokenModelAtlas.css';
+import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
+import './src/ui/BoardDuelEvents.css';
 
 let game = null;
 let matchController = null;
@@ -980,6 +982,7 @@ const decisionDescription = document.getElementById('decision-modal-description'
 const decisionOptions = document.getElementById('decision-options');
 const decisionCancelBtn = document.getElementById('btn-decision-cancel');
 let pendingDecisionResolver = null;
+const boardEvents = new BoardDuelEvents(document);
 const boardDecision = new DuelBoardDecisionController({
   documentRef: document,
   hostElement: document.getElementById('board-decision-prompt'),
@@ -1003,7 +1006,7 @@ function finishDecision(value) {
 function syncPendingDecisionControls() {
   const pending = Boolean(pendingDecisionResolver);
   document.body.classList.toggle('duel-decision-pending', pending);
-  for (const id of ['btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon']) {
+  for (const id of ['btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon', 'btn-shuffle-hand']) {
     const button = document.getElementById(id);
     if (!button) continue;
     if (pending && !button.disabled) {
@@ -1017,6 +1020,7 @@ function syncPendingDecisionControls() {
         && !game.isDiscarding && !game.pendingSummon && !game.pendingExtraSummon;
       const native = typeof game?.activateNativeAction === 'function';
       const allowed = id === 'btn-native-actions' ? actions.nativeActions?.length > 0
+        : id === 'btn-shuffle-hand' ? Boolean(ready && actions.canShuffleHand)
         : id === 'btn-pendulum-summon' ? Boolean(ready && actions.canPendulumSummon)
           : id === 'btn-end-turn' ? ready && (native ? actions.canEndPhase
             : ['main1', 'battle', 'main2'].includes(game.currentPhase))
@@ -1071,6 +1075,13 @@ function requestUiDecision(request, options = {}) {
       decisionOptions.appendChild(back);
     }
 
+    if (request.chainRows?.length) {
+      const chainList = document.createElement('ol');
+      chainList.className = 'duel-chain-current';
+      chainList.setAttribute('aria-label', 'Chaîne en cours, ordre de résolution');
+      renderChainRows(chainList, request.chainRows);
+      decisionOptions.appendChild(chainList);
+    }
     if (isBoardAnnouncement(request)) {
       decisionTitle.textContent = request.title;
       decisionDescription.textContent = request.description;
@@ -1276,7 +1287,15 @@ function requestUiDecision(request, options = {}) {
         decisionOptions.appendChild(included);
       }
 
+      const candidateControls = [];
       const updateMultipleSelection = () => {
+        if (request.canAddToSelection) {
+          const values = [...selected];
+          for (const { button, uid } of candidateControls) {
+            button.disabled = !selected.has(uid) && !request.canAddToSelection(values, uid);
+            button.title = button.disabled ? 'Combinaison impossible avec la sélection actuelle' : '';
+          }
+        }
         confirmButton.disabled = !isBoardDecisionSelectionValid(request, [...selected]);
         confirmButton.textContent = `CONFIRMER (${selected.size}/${maximum})`;
         selectionSummary.textContent = typeof request.selectionSummary === 'function'
@@ -1291,6 +1310,7 @@ function requestUiDecision(request, options = {}) {
         button.type = 'button';
         button.className = 'decision-card-option';
         const uid = String(candidate.uid);
+        candidateControls.push({ button, uid });
         button.classList.toggle('selected', selected.has(uid));
         button.setAttribute('aria-pressed', String(selected.has(uid)));
         const source = candidate.source === 'extra'
@@ -1299,6 +1319,7 @@ function requestUiDecision(request, options = {}) {
         button.textContent = candidate.label
           || `${candidate.name} — ${candidate.meta || `Niv. ${candidate.level ?? '—'} — ${source}`}`;
         button.addEventListener('click', () => {
+          if (button.disabled || !decisionOptions.contains(button)) return;
           if (selected.has(uid)) {
             selected.delete(uid);
           } else if (selected.size < maximum) {
@@ -2422,6 +2443,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     finishDecision(undefined);
   }
 
+  boardEvents.reset();
   // Clear any old UI elements on board
   document.querySelectorAll('.card-zone').forEach(z => z.innerHTML = '');
   document.getElementById('log-content').innerHTML = '';
@@ -2602,9 +2624,16 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
       addLogEntry(safeMessage, type);
       handleLogSpeech(safeMessage, type);
     },
-    onAnimation: event => { if (currentLaunch()) handleGameAnimations(event); },
+    onAnimation: event => {
+      if (!currentLaunch()) return;
+      if (game?.engine === 'ocgcore-wasm' && event?.type !== 'inspect' && !event?.private) {
+        boardEvents.handle(event, game.playerController);
+        if (event.type === 'field-disabled') updateBoardZoneAccessibility();
+      }
+      handleGameAnimations(event);
+    },
     onGameOver: (...result) => { if (currentLaunch()) handleGameOver(...result); },
-    onDecision: request => currentLaunch() ? requestUiDecision(request) : null,
+    onDecision: request => currentLaunch() ? requestUiDecision(boardEvents.withContext(request)) : null,
     onChainOpportunity: requestUiChainOpportunity
   }, {
     isSessionCurrent: currentLaunch,
@@ -2679,8 +2708,27 @@ async function openNativeActionMenu(cardUid = null) {
 }
 document.getElementById('btn-native-actions')?.addEventListener('click', () => openNativeActionMenu());
 
+const shuffleHandButton = document.getElementById('btn-shuffle-hand');
+shuffleHandButton?.addEventListener('click', async () => {
+  const current = game;
+  if (shuffleHandButton.disabled || shuffleHandButton.hidden || !current || pendingDecisionResolver || activeDialog
+    || !current.getAvailableActions?.('player')?.canShuffleHand) return;
+  shuffleHandButton.disabled = true;
+  clearSelectedHandCard();
+  try {
+    const done = await current.shuffleHand();
+    if (game === current && done) announceStatus('Votre main a été mélangée.');
+  } finally {
+    if (game === current) shuffleHandButton.disabled = !current.getAvailableActions('player').canShuffleHand || Boolean(pendingDecisionResolver);
+  }
+});
+
 function updateUI(gameState) {
   const phaseActions = gameState.getAvailableActions?.('player') || {};
+  if (shuffleHandButton) {
+    shuffleHandButton.hidden = !phaseActions.canShuffleHand;
+    shuffleHandButton.disabled = !phaseActions.canShuffleHand || Boolean(pendingDecisionResolver);
+  }
   const nativeActions = phaseActions.nativeActions || [];
   const nativeButton = document.getElementById('btn-native-actions');
   nativeButton?.classList.toggle('hidden', !nativeActions.length);
@@ -3197,6 +3245,7 @@ function renderHand(handCards) {
  * Drag and drop zone highlighting helper
  */
 function canPlaceHandCard(options) {
+  if (options.locked) return false;
   if (typeof game?.activateNativeAction !== 'function') return isHandPlacementDestinationLegal(options);
   const { card, zoneType, zoneIndex, occupied } = options;
   const actions = game.getAvailableActions('player');
@@ -3224,6 +3273,7 @@ function highlightValidDropZones(card) {
       zoneType: zone.dataset.zoneType,
       zoneIndex: Number(zone.dataset.index),
       occupied: Boolean(zone.querySelector('.card-entity')),
+      locked: zone.dataset.zoneLocked === 'true',
       controlledMonsterCount
     });
     if (legal) {
@@ -3258,17 +3308,21 @@ async function openMonsterActionMenu(zoneReference) {
     || game.chain?.chainStatus !== 'idle') return;
   const sourceInstance = card.runtimeInstanceId;
 
-  const availableEffects = game.getAvailableActions?.('player')?.monsterEffects || [];
+  const available = game.getAvailableActions?.('player') || {};
+  const availableEffects = available.monsterEffects || [];
+  const resummon = !card.isSetFaceDown && available.nativeActions?.find(action =>
+    action.kind === 'SELECT_SUMMON' && action.cardUid === card.uid && action.nativeRef?.location === 4);
   const effectIsAvailable = !card.isSetFaceDown && availableEffects.some(action => (
     action.zoneIndex === entry.zoneIndex
     && (action.zoneType || 'main') === entry.zoneType
   ));
   const choices = [];
+  if (resummon) choices.push({ value: resummon.id, label: resummon.label });
   if (effectIsAvailable) {
     choices.push({ value: 'effect', label: `ACTIVER L’EFFET DE ${card.name.toUpperCase()}` });
   }
-  if (game.getAvailableActions?.('player')?.positionChangeCardUids
-    ? game.getAvailableActions('player').positionChangeCardUids.includes(card.uid)
+  if (available.positionChangeCardUids
+    ? available.positionChangeCardUids.includes(card.uid)
     : !card.isLinkMonster && card.extra_type !== 'link'
     && card.turnSummoned !== game.turnCount && !card.hasChangedPositionThisTurn
     && !card.hasAttacked && !(card.attacksDeclaredThisTurn > 0)
@@ -3296,7 +3350,9 @@ async function openMonsterActionMenu(zoneReference) {
     || game.isResolvingAction || game.pendingSummon || game.pendingExtraSummon || game.isDiscarding
     || game.chain?.chainStatus !== 'idle') return;
 
-  if (choice === 'effect' && effectIsAvailable) {
+  if (resummon && choice === resummon.id) {
+    await actionGame.activateNativeAction(resummon.id);
+  } else if (choice === 'effect' && effectIsAvailable) {
     await game.activateMonsterEffect?.(zoneReference, 'player');
   } else if (choice === 'position') {
     await game.toggleMonsterPosition(zoneReference);
@@ -3379,7 +3435,7 @@ document.querySelectorAll('.card-zone').forEach(zone => {
     const side = zone.dataset.side;
     const index = parseInt(zone.dataset.index);
 
-    if (side !== 'player' || !zone.classList.contains('active-zone')) return;
+    if (side !== 'player' || zone.dataset.zoneLocked === 'true' || !zone.classList.contains('active-zone')) return;
 
     // Check if Link Monster (cannot be Set face-down)
     const cardInstance = game.playerHand.find(c => c.uid === uid);
@@ -3429,6 +3485,7 @@ document.querySelectorAll('.card-zone').forEach(zone => {
         zoneType,
         zoneIndex: index,
         occupied: Boolean(zone.querySelector('.card-entity')),
+        locked: zone.dataset.zoneLocked === 'true',
         controlledMonsterCount: game.getMonsterEntries?.('player')?.length || 0
       });
 
@@ -3715,6 +3772,7 @@ function updateBoardZoneAccessibility() {
       || isAttackTarget
       || isAttacker;
     const states = [];
+    if (zone.dataset.zoneLocked === 'true') states.push('zone condamnée');
     if (hasOwnSetCard) states.push('votre carte face verso ; sélectionner pour les actions disponibles');
     if (isPlacementTarget) states.push('destination légale pour la carte sélectionnée');
     if (isTributeCandidate) {
@@ -3992,8 +4050,10 @@ function stopMatchClock() {
   if (matchClockInterval !== null) clearInterval(matchClockInterval);
   matchClockInterval = null;
   matchClock = null;
-  document.getElementById('match-clock')?.classList.add('hidden');
-  document.getElementById('side-deck-clock')?.classList.add('hidden');
+  for (const id of ['match-clock', 'side-deck-clock', 'result-match-clock',
+    'side-deck-countdown', 'result-side-clock', 'side-deck-alert', 'result-side-alert']) {
+    document.getElementById(id)?.classList.add('hidden');
+  }
 }
 
 function syncMatchClock(snapshot = null) {
@@ -4003,17 +4063,39 @@ function syncMatchClock(snapshot = null) {
     return;
   }
   if (matchClockInterval !== null) clearInterval(matchClockInterval);
-  const clock = new TCGMatchClock({ snapshot });
+  const clock = new TCGMatchClock({ snapshot, onSidingChange: () => render() });
   matchClock = clock;
-  const tick = () => {
-    if (matchClock !== clock) return;
+  const render = () => {
     const text = `SWISS TCG · ${clock.label()}`;
-    for (const id of ['match-clock', 'side-deck-clock']) {
+    const side = clock.sideLabel();
+    for (const id of ['match-clock', 'side-deck-clock', 'result-match-clock']) {
       const label = document.getElementById(id);
       if (!label) continue;
       label.textContent = text;
-      label.classList.remove('hidden');
+      label.classList.toggle('hidden', id !== 'match-clock' && side === null);
     }
+    for (const id of ['side-deck-countdown', 'result-side-clock']) {
+      const label = document.getElementById(id);
+      if (!label) continue;
+      label.classList.toggle('hidden', side === null);
+      if (side !== null) label.textContent = `SIDE DECK · ${side}`;
+    }
+    for (const id of ['side-deck-alert', 'result-side-alert']) {
+      const alert = document.getElementById(id);
+      if (!alert) continue;
+      const expired = side === '00:00' && !clock.expired;
+      alert.classList.toggle('hidden', !expired);
+      // A single polite announcement, independent of the exchange feedback.
+      if (expired && !alert.textContent) alert.textContent = 'Délai de trois minutes atteint. Terminez la préparation du Duel.';
+      if (!expired && alert.textContent) alert.textContent = '';
+    }
+  };
+  // Legacy saves only carried the round deadline. Give those an advisory
+  // window on first restore without extending the actual Swiss round.
+  if (view.status === 'between_games') clock.beginSiding();
+  const tick = () => {
+    if (matchClock !== clock) return;
+    render();
     if (clock.expired) finishMatchAtTime();
   };
   tick();
@@ -4109,6 +4191,7 @@ function restorePersistedMatchBetweenDuels() {
 function returnToConfiguration({ announce = false } = {}) {
   privateCardInspection.clear();
   publicCardConfirmation.clear();
+  boardEvents.reset();
   duelistAvatarReturnDialog = null;
   duelLaunchGeneration += 1;
   stopMatchClock();
@@ -4449,6 +4532,7 @@ async function startNextDuel() {
       // This fires before the first draw, even when the opening turn
       // waits on a player decision or immediately ends the Duel.
       started = true;
+      matchClock?.endSiding();
       clearPersistedMatch();
     });
     const launchGeneration = duelLaunchGeneration;
@@ -4622,8 +4706,10 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     renderDuelStatistics();
     if (selectedDuelSeries === 'match' && matchView?.status === 'active') {
       matchView = matchController.recordDuelResult(result.winner);
-      if (matchView?.status === 'between_games') persistMatchBetweenDuels();
-      else clearPersistedMatch();
+      if (matchView?.status === 'between_games') {
+        matchClock?.beginSiding();
+        persistMatchBetweenDuels();
+      } else clearPersistedMatch();
     }
   }
 
@@ -5131,10 +5217,10 @@ function handleGameAnimations(event) {
   }
   else if (event.type === 'chain-pop') {
     const board = document.getElementById('duel-board');
-    if (board) {
+    if (board && !native && getMotionDuration(1200)) {
       const notifier = document.createElement('div');
       notifier.className = 'chain-notification';
-      notifier.textContent = `CHAIN LINK ${event.linkNumber}`;
+      notifier.textContent = `MAILLON ${event.linkNumber}`;
       board.appendChild(notifier);
       scheduleUiAnimation(() => notifier.remove(), 1200);
     }

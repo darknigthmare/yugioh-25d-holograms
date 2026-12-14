@@ -1,3 +1,4 @@
+import { renderChainRows } from './BoardDuelEvents.js';
 import { createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
 import { BROWSE_PILE } from './NativePileActions.js';
 import { createCardPrint } from './CardPrint.js';
@@ -300,6 +301,11 @@ export class DuelBoardDecisionController {
     heading.id = 'board-decision-title';
     this._append('p', 'board-decision-description', this._request.description
       || (plan.mode === 'spatial' ? 'Sélectionnez les cibles éclairées sur le terrain.' : 'Choisissez une action.'));
+    if (this._request.chainRows?.length) {
+      const chain = this._append('ol', 'duel-chain-current', '');
+      chain.setAttribute('aria-label', 'Chaîne en cours, ordre de résolution');
+      renderChainRows(chain, this._request.chainRows, { compact: true });
+    }
     if (this._request.includedCandidates?.length) this._append('p', 'board-decision-included',
       `Déjà inclus : ${this._request.includedCandidates.map(candidate => candidate.label || candidate.name).join(' ; ')}`);
     this._statusElement = this._append('p', 'board-decision-status', '');
@@ -510,7 +516,7 @@ export class DuelBoardDecisionController {
 
   _restoreTargets() {
     for (const { element, attributes, applied } of this._decorated) {
-      element.classList.remove('board-decision-target', 'board-decision-selected');
+      element.classList.remove('board-decision-target', 'board-decision-selected', 'board-decision-unavailable');
       for (const [name, value] of attributes) {
         // A board render may have supplied a newer accessible label/state.
         // Remove only attributes still owned by this presentation layer.
@@ -579,6 +585,10 @@ export class DuelBoardDecisionController {
 
   _choose(target) {
     if (!this._visible(target.element)) { this.refresh(); return; }
+    if (target.element.classList.contains('board-decision-unavailable')) {
+      this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
+      return;
+    }
     if (target.pile || target.choices?.length > 1) {
       this._groupValue = target.value;
       this._renderActions(this._planSnapshot);
@@ -595,27 +605,46 @@ export class DuelBoardDecisionController {
     if (this._editor) { this._editor.pick(raw); return; }
     const value = String(raw);
     if (this._selected.has(value)) this._selected.delete(value);
-    else if (this._selected.size < bounds(this._request).maximum) this._selected.add(value);
+    else if (this._request.canAddToSelection && !this._request.canAddToSelection([...this._selected], value)) {
+      this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
+      return;
+    } else if (this._selected.size < bounds(this._request).maximum) this._selected.add(value);
     else { this._status(`Limite de sélection atteinte (${bounds(this._request).maximum}).`); return; }
     this._updateSelection();
   }
 
   _updateSelection() {
     const values = [...this._selected];
+    const canAdd = this._request.canAddToSelection;
+    const possible = new Map();
+    const allowed = value => {
+      const id = String(value);
+      if (!possible.has(id)) possible.set(id, this._selected.has(id) || canAdd(values, id));
+      return possible.get(id);
+    };
     for (const target of this._targets) {
       const selected = (target.choices || [target]).some(choice => this._selected.has(String(choice.value)));
       target.element.classList.toggle('board-decision-selected', selected);
       this._setState(target.element, 'aria-pressed', String(selected));
+      if (canAdd) {
+        const unavailable = !(target.choices || [target]).some(choice => allowed(choice.value));
+        target.element.classList.toggle('board-decision-unavailable', unavailable);
+        this._setState(target.element, 'aria-disabled', String(unavailable));
+        this._setState(target.element, 'aria-label', target.label + (unavailable ? ' · combinaison impossible' : ''));
+      }
     }
     for (const { button, value } of this._pileButtons) {
       button.setAttribute('aria-pressed', String(this._selected.has(String(value))));
+      if (canAdd) button.disabled = !allowed(value);
     }
     const { maximum } = bounds(this._request);
     this._confirm.disabled = !isBoardDecisionSelectionValid(this._request, values);
     this._confirm.textContent = `CONFIRMER (${values.length}/${maximum})`;
     const summary = typeof this._request.selectionSummary === 'function'
       ? this._request.selectionSummary(values) : '';
-    this._status(`Sélection · ${values.length} sur ${maximum}.${summary ? ` ${summary}` : ''}`);
+    const filtered = canAdd && [...possible.values()].includes(false);
+    this._status(`Sélection · ${values.length} sur ${maximum}.${summary ? ` ${summary}` : ''}`
+      + (filtered ? ' Les cartes grisées ne conviennent pas.' : ''));
   }
 
   _status(message) {

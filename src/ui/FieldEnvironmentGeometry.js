@@ -8,6 +8,7 @@
  * the playable corridor, so source fidelity is described per profile.
  * No renderer, DOM, card textures, random global state or animation is needed.
  */
+import { finishFieldArchitecture } from './FieldArchitecturalSurfaces.js';
 import { NATURE_CARD_LANDMARKS, NATURE_INSPECTED_ART_PROFILES, createNatureReferenceGeometry } from './FieldEnvironmentNatureReferences.js';
 import { ARCHITECTURAL_CARD_LANDMARKS, ARCHITECTURAL_INSPECTED_ART_PROFILES, createArchitecturalReferenceGeometry } from './FieldEnvironmentArchitecturalReferences.js';
 import { TECHNOLOGY_CARD_LANDMARKS, TECHNOLOGY_INSPECTED_ART_PROFILES, createTechnologyReferenceGeometry } from './FieldEnvironmentTechnologyReferences.js';
@@ -1620,6 +1621,8 @@ export function createFieldEnvironmentGeometry(THREE, environment = {}) {
       break;
     }
   }
+
+  finishFieldArchitecture(THREE, root.children, geometry, box, cylinder);
 
   // Materials that a particular family did not use must not leak on a rebuild.
   const usedMaterials = new Set();

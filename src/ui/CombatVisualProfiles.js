@@ -10,6 +10,14 @@ const ATTRIBUTE_COLORS = Object.freeze({
   WIND: '#7fe6a8', EARTH: '#d7b574', DIVINE: '#ffe58a'
 });
 
+// The scene reuses geometry by profile ID. In particular, a Fish replacing
+// an Aqua of the same Attribute must replace the model, even in one batch.
+const GENERIC_ANATOMY = Object.freeze({
+  'winged beast': 'plume-hawk', beast: 'tufted-lynx', plant: 'lantern-bloom',
+  aqua: 'bell-jelly', fish: 'sail-fish', 'sea serpent': 'reef-serpent',
+  fairy: 'prism-moth', reptile: 'frilled-lizard'
+});
+
 const CARD_PROFILES = Object.freeze({
   '89631139': { id: 'blue-eyes', family: 'dragon', body: '#b7d9e7', accent: '#dcebf0', membrane: '#649bb2', eye: '#198bde', attack: 'dragon-burst', anatomy: 'armored-blue-dragon', referenceArt: '/cards/cropped/89631139.jpg' },
   '74677422': { id: 'red-eyes', family: 'dragon', body: '#242b3a', accent: '#655b77', membrane: '#303442', eye: '#ef282f', attack: 'dragon-flame', anatomy: 'spiked-black-dragon', referenceArt: '/cards/cropped/74677422.jpg' },
@@ -100,7 +108,9 @@ export function resolveHologramMonsterProfile(card = {}) {
       : family === 'warrior' ? 'blade'
         : attribute === 'LIGHT' && family === 'fiend' ? 'lightning'
           : family === 'aquatic' ? 'water' : family === 'insect' ? 'pincer' : 'impact';
-  return Object.freeze({ id: `generic-${digital ? 'link-' : ''}${family}-${attribute.toLowerCase() || 'neutral'}`, family, digital, body: digital ? '#35518e' : accent, accent, eye: '#efffff', attack });
+  const anatomy = Object.hasOwn(GENERIC_ANATOMY, race) ? GENERIC_ANATOMY[race] : null;
+  return Object.freeze({ id: `generic-${digital ? 'link-' : ''}${anatomy || family}-${attribute.toLowerCase() || 'neutral'}`,
+    family, ...(anatomy ? { anatomy } : {}), digital, body: digital ? '#35518e' : accent, accent, eye: '#efffff', attack });
 }
 
 // Scenery families are already assigned in the visual catalogue. Never

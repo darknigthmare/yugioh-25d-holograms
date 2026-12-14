@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { HOLOGRAM_JOINTS, installHologramPoseRig, resolveHologramPartJoint } from './HologramPoseAnimation.js';
 import { buildReferenceMonsterAnatomy } from './HologramReferenceAnatomy.js';
+import { buildCreatureAnatomy } from './HologramCreatureAnatomy.js';
 import { buildPopularGodMonsterAnatomy } from './HologramPopularGodModels.js';
 import { buildPopularStapleAnatomy } from './HologramPopularStapleModels.js';
 import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
@@ -187,6 +188,8 @@ export function createHologramMonsterModel(card = {}, { defense = false } = {}) 
     || buildReferenceMonsterAnatomy(profile, helpers);
   if (refined) {
     root.userData.referenceArt = profile.referenceArt;
+  } else if (buildCreatureAnatomy(profile, helpers)) {
+    root.userData.visualBasis = 'public-race';
   } else if (profile.family === 'dragon') {
     sphere('dragon-breast', 'body', [0, 1.67, 0], [0.55, 0.85, 0.55]);
     sphere('dragon-belly', 'accent', [0, 1.5, 0.42], [0.37, 0.59, 0.12]);
