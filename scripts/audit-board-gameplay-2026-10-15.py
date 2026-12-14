@@ -135,12 +135,15 @@ def run(page,url,out,report,draft):
     report['checks']['summonAndFieldThroughRealControls']=True
 
     # The formerly fullscreen End Phase list must now decorate the actual Hand.
-    click(page,'#btn-end-turn',mobile);wait_dock(page,'RÉPONDRE À LA CHAÎNE')
+    assert page.locator('#phase-end').is_enabled()
+    assert page.locator('#phase-battle').is_disabled()
+    click(page,'#phase-end',mobile);wait_dock(page,'RÉPONDRE À LA CHAÎNE')
     assert not page.locator('#decision-modal').is_visible()
     mst='#player-hand .card-entity[data-id="5318639"]'
     assert 'board-decision-target' in page.locator(mst).get_attribute('class')
     assert page.locator('#btn-end-turn').is_disabled()
     assert page.locator('#btn-next-phase').is_disabled()
+    assert not page.locator('button.phase-step:enabled').count()
     capture(page,out,'end-turn-spatial-chain',report)
     report['checks']['endPhaseCardsSelectableWithoutModalAndPhaseButtonsSuspended']=True
     click(page,mst,mobile)

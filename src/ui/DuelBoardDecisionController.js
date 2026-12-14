@@ -24,7 +24,7 @@ const CONTEXTUAL_NATIVE_KINDS = new Set(['SELECT_EFFECTYN', 'SELECT_YESNO', 'SEL
   'SELECT_POSITION', 'ANNOUNCE_NUMBER', 'SELECT_COUNTER', 'ROCK_PAPER_SCISSORS']);
 const OPTIONAL_EFFECT_TYPES = new Set(['activate-monster-effect', 'activate-hand-effect',
   'activate-field-effect', 'activate-graveyard-effect', 'activate-trap']);
-const BOARD_CONTROLS = '.card-zone, .card-entity, .monster-hologram-entity, #duel-board, .duel-board-shadow-box, .board-decision-target, #player-hand, #btn-next-phase, #btn-native-actions, #btn-end-turn';
+const BOARD_CONTROLS = '.card-zone, .card-entity, .monster-hologram-entity, #duel-board, .duel-board-shadow-box, .board-decision-target, #player-hand, button.phase-step, #btn-next-phase, #btn-native-actions, #btn-end-turn';
 const TARGET_ATTRIBUTES = ['tabindex', 'role', 'aria-label', 'aria-pressed', 'aria-disabled',
   'aria-describedby', 'aria-expanded', 'data-decision-order', 'aria-haspopup', 'data-board-decision-label'];
 const selectionKey = values => JSON.stringify(values.map(String).sort());

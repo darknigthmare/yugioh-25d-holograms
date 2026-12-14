@@ -53,6 +53,10 @@ export class MonsterGallery {
             <select id="mg-race" aria-label="Type"><option value="">Tous les Types</option></select>
             <select id="mg-attribute" aria-label="Attribut"><option value="">Tous les Attributs</option></select>
           </div>
+          <div class="mg-coverage">
+            <span id="mg-coverage"></span>
+            <meter id="mg-meter" min="0" max="1" value="0" aria-labelledby="mg-coverage"></meter>
+          </div>
           <div class="mg-pager"><output id="mg-count"></output>
             <button id="mg-prev" aria-label="Page précédente">‹</button><span id="mg-page"></span>
             <button id="mg-next" aria-label="Page suivante">›</button></div>
@@ -109,6 +113,23 @@ export class MonsterGallery {
       this.layoutComparison();
     };
     $('reveal').oninput = () => this.reveal();
+    const divider = $('divider');
+    divider.onpointerdown = event => {
+      if (!event.isPrimary || event.button !== 0 || this.drag != null) return;
+      event.preventDefault();
+      divider.setPointerCapture(event.pointerId);
+      this.drag = event.pointerId;
+    };
+    divider.onpointermove = event => {
+      if (event.pointerId !== this.drag) return;
+      const { left, width } = divider.parentElement.getBoundingClientRect();
+      if (!width) return;
+      $('reveal').value = String(Math.round(100 * (1 - (event.clientX - left) / width)));
+      this.reveal();
+    };
+    divider.onpointerup = divider.onpointercancel = divider.onlostpointercapture = event => {
+      if (event.pointerId === this.drag) this.stopDrag();
+    };
     $('whole').onclick = () => {
       this.whole = !this.whole;
       $('zoom').value = '1';
@@ -197,9 +218,20 @@ export class MonsterGallery {
   filter(page = 0, initial) {
     clearTimeout(this.searchDelay);
     const $ = this.$;
-    this.results = galleryResults(this.catalogue, {
-      query: $('query').value, race: $('race').value, attribute: $('attribute').value, mode: $('mode').value
+    this.stopDrag();
+    // Keep the denominator independent of the display mode, including when
+    // a fully modelled Type has no hits in the shared-model list.
+    const pool = galleryResults(this.catalogue, {
+      query: $('query').value, race: $('race').value, attribute: $('attribute').value
     });
+    const unique = pool.reduce((sum, entry) => sum + Number(entry.individual), 0);
+    const ratio = pool.length ? unique / pool.length : 0;
+    const percent = ratio.toLocaleString('fr-FR', { style: 'percent', maximumFractionDigits: 2 });
+    $('coverage').textContent = pool.length
+      ? '3D individuelle · ' + count(unique) + ' / ' + count(pool.length) + ' · ' + percent
+      : 'Aucun monstre trouvé';
+    $('meter').value = ratio;
+    this.results = galleryResults(pool, { mode: $('mode').value });
     this.draw(page, initial);
   }
 
@@ -329,6 +361,7 @@ export class MonsterGallery {
   }
 
   layoutComparison() {
+    this.stopDrag();
     const $ = this.$;
     const overlay = Boolean(this.comparing && this.overlay);
     $('stage').classList.toggle('mg-pair', this.comparing);
@@ -341,12 +374,21 @@ export class MonsterGallery {
     this.preview?.render();
   }
 
+  stopDrag() {
+    if (this.drag == null) return;
+    const id = this.drag;
+    this.drag = null;
+    const divider = this.$('divider');
+    if (divider.hasPointerCapture(id)) divider.releasePointerCapture(id);
+    this.reveal();
+  }
+
   reveal() {
     const $ = this.$;
     const value = Number($('reveal').value);
     $('stage').style.setProperty('--mg-edge', (100 - value) + '%');
     $('reveal').setAttribute('aria-valuetext', value + ' % du modèle 3D');
-    $('divider').hidden = $('split').hidden || value === 0 || value === 100;
+    $('divider').hidden = $('split').hidden || (this.drag == null && (value === 0 || value === 100));
   }
 
   togglePose() {
@@ -374,6 +416,7 @@ export class MonsterGallery {
   }
 
   close() {
+    this.stopDrag();
     clearTimeout(this.searchDelay);
     this.preview?.dispose();
     this.preview = this.selection = null;

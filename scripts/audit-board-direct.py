@@ -110,7 +110,10 @@ def run(page, url, out, view, sweep):
     hidden()
     board.place(page, attacker, 'monster', touch, view['trace'])
     assert page.locator(monster).count() == 1
-    click('#btn-next-phase')
+    assert page.locator('#phase-main1[aria-current="step"]').count() == 1
+    assert page.locator('#phase-main2').is_disabled()
+    assert page.locator('#phase-battle').is_enabled()
+    click('#phase-battle')
     board.settle(page, view['trace'], touch)
     assert page.locator('#phase-battle.active').count() == 1
     hidden()
@@ -163,6 +166,16 @@ def run(page, url, out, view, sweep):
         assert not page.locator('.can-target, .attacker-active').count()
         assert page.locator('#opponent-lp').inner_text() == '7500'
     capture('resolved')
+    if scenario == 'normal':
+        assert page.locator('#phase-battle').is_disabled()
+        assert page.locator('#phase-main2').is_enabled()
+        click('#phase-main2')
+        board.settle(page, view['trace'], touch)
+        assert page.locator('#phase-main2[aria-current="step"]').count() == 1
+        assert page.locator('#phase-end').is_enabled()
+        assert not page.locator('button.phase-step:enabled:not(#phase-end)').count()
+        capture('main2')
+        view['phases'] = ['main1', 'battle', 'main2']
 
 
 def main():

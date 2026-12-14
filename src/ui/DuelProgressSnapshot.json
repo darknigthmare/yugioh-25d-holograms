@@ -95,20 +95,44 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      2277,
+      2908,
       9375
     ],
     [
       "tcgIndividual",
       "Monstres jouables en TCG avec un modèle individuel",
-      2199,
+      2778,
       8894
     ],
     [
       "completeTypes",
       "Types où chaque monstre possède un modèle individuel",
-      10,
+      14,
       26
+    ],
+    [
+      "beast",
+      "Bêtes avec un modèle individuel",
+      431,
+      431
+    ],
+    [
+      "aqua",
+      "Aqua avec un modèle individuel",
+      293,
+      293
+    ],
+    [
+      "thunder",
+      "Tonnerres avec un modèle individuel",
+      153,
+      153
+    ],
+    [
+      "pyro",
+      "Pyros avec un modèle individuel",
+      162,
+      162
     ],
     [
       "fish",
@@ -203,13 +227,13 @@
     [
       "portraits",
       "Modèles individuels sans image de carte avec portrait 3D",
-      2226,
-      2226
+      2857,
+      2857
     ],
     [
       "illustrated",
       "Cartes avec image locale ou portrait 3D",
-      2632,
+      3263,
       14356
     ],
     [

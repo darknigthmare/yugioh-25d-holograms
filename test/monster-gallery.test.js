@@ -20,8 +20,12 @@ test('gallery enumerates canonical monsters, including every playable individual
   assert.ok(cards.every(({card}) => card.card_type === 'monster' && !card.isToken));
   const individual = galleryResults(cards, { mode: 'individual' });
   const shared = galleryResults(cards, { mode: 'shared' });
-  assert.equal(individual.length, 2277);
+  assert.equal(individual.length, 2908);
   for (const [race, count] of [
+    ['Beast', 431],
+    ['Aqua', 293],
+    ['Thunder', 153],
+    ['Pyro', 162],
     ['Fish', 147],
     ['Dinosaur', 151],
     ['Insect', 275],
@@ -59,7 +63,7 @@ test('gallery enumerates canonical monsters, including every playable individual
 
   const needed = individual.filter(e => getCardImageUrl(e.card.id) === '/custom-card-back.png');
   const extended = needed.filter(({ card }) => card.id.length === 9);
-  assert.equal(extended.length, 16);
+  assert.equal(extended.length, 22);
   for (const { card, limit } of extended) {
     assert.equal(limit, null);
     assert.ok(proxyPortrait(card.id));

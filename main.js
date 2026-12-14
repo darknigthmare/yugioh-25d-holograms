@@ -1,3 +1,4 @@
+import { duelPhaseActions, requestDuelPhase } from './src/ui/DuelPhaseActions.js';
 import { DuelGame } from './src/game.js';
 import { NATIVE_CARDS } from './src/core/native/NativeCardRegistry.js';
 import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/VerifiedCards.js';
@@ -1101,7 +1102,17 @@ function finishDecision(value) {
 function syncPendingDecisionControls() {
   const pending = Boolean(pendingDecisionResolver);
   document.body.classList.toggle('duel-decision-pending', pending);
-  for (const id of ['btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon', 'btn-shuffle-hand']) {
+  const phases = duelPhaseActions(game, undefined, pending || document.body.classList.contains('duel-ended'));
+  for (const [id, allowed] of Object.entries({
+    'btn-next-phase': phases.next, 'btn-end-turn': phases.end,
+    'phase-battle': phases.battle, 'phase-main2': phases.main2, 'phase-end': phases.end
+  })) {
+    const button = document.getElementById(id);
+    if (!button) continue;
+    button.disabled = !allowed;
+    button.setAttribute('aria-disabled', String(!allowed));
+  }
+  for (const id of ['btn-native-actions', 'btn-pendulum-summon', 'btn-shuffle-hand']) {
     const button = document.getElementById(id);
     if (!button) continue;
     if (pending && !button.disabled) {
@@ -1113,16 +1124,9 @@ function syncPendingDecisionControls() {
       const actions = game?.getAvailableActions?.('player') || {};
       const ready = game?.currentTurn === 'player' && !game.isResolvingAction
         && !game.isDiscarding && !game.pendingSummon && !game.pendingExtraSummon;
-      const native = typeof game?.activateNativeAction === 'function';
       const allowed = id === 'btn-native-actions' ? actions.nativeActions?.length > 0
-        : id === 'btn-shuffle-hand' ? Boolean(ready && actions.canShuffleHand)
-        : id === 'btn-pendulum-summon' ? Boolean(ready && actions.canPendulumSummon)
-          : id === 'btn-end-turn' ? ready && (native ? actions.canEndPhase
-            : ['main1', 'battle', 'main2'].includes(game.currentPhase))
-            : ready && (native ? actions.canBattlePhase || actions.canMainPhase2
-              || (game.currentPhase === 'main2' && actions.canEndPhase)
-              : (game.currentPhase === 'main1' && game.turnCount > 1)
-                || ['battle', 'main2'].includes(game.currentPhase));
+        : id === 'btn-shuffle-hand' ? ready && actions.canShuffleHand
+        : ready && actions.canPendulumSummon;
       button.disabled = !allowed;
       button.setAttribute('aria-disabled', allowed ? 'false' : 'true');
     }
@@ -1624,37 +1628,16 @@ pendulumSummonBtn?.addEventListener('click', async () => {
     announceStatus('Aucune Invocation Pendule légale n’est actuellement disponible.');
   }
 });
-nextPhaseBtn.addEventListener('click', () => {
-  if (!game || activeDialog || pendingDecisionResolver || game.currentTurn !== 'player' || game.isResolvingAction) return;
+function choosePhase(command) {
+  const blocked = Boolean(activeDialog || pendingDecisionResolver || document.body.classList.contains('duel-ended'));
+  return requestDuelPhase(game, command, blocked);
+}
 
-  if (game.currentPhase === 'main1') {
-    if (game.turnCount === 1) {
-      game.changePhase('end');
-    } else {
-      game.changePhase('battle');
-    }
-  } else if (game.currentPhase === 'battle') {
-    game.changePhase('main2');
-  } else if (game.currentPhase === 'main2') {
-    game.changePhase('end');
-  }
-});
-endTurnBtn?.addEventListener('click', () => {
-  if (
-    !game
-    || activeDialog
-    || pendingDecisionResolver
-    || game.currentTurn !== 'player'
-    || game.isResolvingAction
-    || game.pendingSummon
-    || game.pendingExtraSummon
-    || game.isDiscarding
-    || !['main1', 'battle', 'main2'].includes(game.currentPhase)
-  ) {
-    return;
-  }
-  game.changePhase('end');
-});
+nextPhaseBtn.addEventListener('click', () => choosePhase('next'));
+endTurnBtn?.addEventListener('click', () => choosePhase('end'));
+for (const phase of ['battle', 'main2', 'end']) {
+  document.getElementById(`phase-${phase}`).addEventListener('click', () => choosePhase(phase));
+}
 
 let inspectorRequest = 0;
 
@@ -2962,10 +2945,14 @@ function updateUI(gameState) {
   }
 
   // 3. Phase display highlights
-  document.querySelectorAll('.phase-step').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.phase-step').forEach(el => {
+    el.classList.remove('active');
+    el.removeAttribute('aria-current');
+  });
   const phaseEl = document.getElementById(`phase-${gameState.currentPhase}`);
   if (phaseEl) {
     phaseEl.classList.add('active');
+    phaseEl.setAttribute('aria-current', 'step');
     document.querySelector('.phase-indicator-box')?.setAttribute(
       'aria-label',
       `Phase actuelle : ${phaseEl.dataset.phaseLabel || phaseEl.title || gameState.currentPhase}`
@@ -2973,42 +2960,13 @@ function updateUI(gameState) {
   }
 
   // 4. Keep sequential phase navigation and expose an explicit legal End turn action.
-  const canChoosePlayerPhase = gameState.currentTurn === 'player'
-    && !gameState.isDiscarding
-    && !gameState.isResolvingAction
-    && !gameState.pendingSummon
-    && !gameState.pendingExtraSummon;
-  const nativePhases = typeof gameState.activateNativeAction === 'function';
-  const hasSequentialPhase = nativePhases
-    ? canChoosePlayerPhase && (phaseActions.canBattlePhase || phaseActions.canMainPhase2 || (gameState.currentPhase === 'main2' && phaseActions.canEndPhase))
-    : canChoosePlayerPhase && (
-    (gameState.currentPhase === 'main1' && gameState.turnCount > 1)
-    || gameState.currentPhase === 'battle'
-    || gameState.currentPhase === 'main2'
-  );
-  if (hasSequentialPhase) {
-    nextPhaseBtn.style.display = 'block';
-    nextPhaseBtn.disabled = false;
-    nextPhaseBtn.setAttribute('aria-disabled', 'false');
-    if (gameState.currentPhase === 'main1') {
-      nextPhaseBtn.textContent = 'PHASE SUIVANTE : COMBAT';
-    } else if (gameState.currentPhase === 'battle') {
-      nextPhaseBtn.textContent = 'PHASE SUIVANTE : MAIN 2';
-    } else {
-      nextPhaseBtn.textContent = 'PHASE SUIVANTE : FIN';
-    }
-  } else {
-    nextPhaseBtn.style.display = 'none';
-    nextPhaseBtn.disabled = true;
-    nextPhaseBtn.setAttribute('aria-disabled', 'true');
+  const phases = duelPhaseActions(gameState, phaseActions);
+  nextPhaseBtn.style.display = phases.next ? 'block' : 'none';
+  if (phases.next) {
+    const labels = { battle: 'COMBAT', main2: 'MAIN 2', end: 'FIN' };
+    nextPhaseBtn.textContent = `PHASE SUIVANTE : ${labels[phases.next]}`;
   }
-  const canEndTurn = canChoosePlayerPhase
-    && (nativePhases ? phaseActions.canEndPhase : ['main1', 'battle', 'main2'].includes(gameState.currentPhase));
-  endTurnBtn?.classList.toggle('hidden', !canEndTurn);
-  if (endTurnBtn) {
-    endTurnBtn.disabled = !canEndTurn;
-    endTurnBtn.setAttribute('aria-disabled', canEndTurn ? 'false' : 'true');
-  }
+  endTurnBtn?.classList.toggle('hidden', !phases.end);
 
   const pendulumAvailable = Boolean(
     gameState.getAvailableActions?.('player')?.canPendulumSummon
@@ -4290,9 +4248,8 @@ function finishMatchAtTime() {
   document.getElementById('gameover-text').textContent = `Le Match n’est pas terminé après 50 minutes. La politique Swiss KDE-E attribue une défaite aux deux joueurs. Duels terminés : Vous ${result.scores.player} — ${result.scores.opponent} Adversaire.`;
   restartBtn.textContent = 'NOUVEAU MATCH';
   document.body.classList.add('duel-ended');
-  nextPhaseBtn.disabled = true;
+  syncPendingDecisionControls();
   endTurnBtn?.classList.add('hidden');
-  if (endTurnBtn) endTurnBtn.disabled = true;
   selectedAttackerIndex = selectedHandUid = pendingAction = null;
   pendingMatchLaunch = null;
   openDialog(gameoverModal, restartBtn);
@@ -4938,9 +4895,8 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
   }
 
   document.body.classList.add('duel-ended');
-  nextPhaseBtn.disabled = true;
+  syncPendingDecisionControls();
   endTurnBtn?.classList.add('hidden');
-  if (endTurnBtn) endTurnBtn.disabled = true;
   pendingAction = null;
   openDialog(gameoverModal, restartBtn);
   announceStatus(`${gameoverTitle.textContent}. ${gameoverText.textContent}`);

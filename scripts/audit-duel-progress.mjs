@@ -137,6 +137,8 @@ const data = {
     ['tcgIndividual', 'Monstres jouables en TCG avec un modèle individuel', tcgMonsters.filter(individual).length, tcgMonsters.length],
     ['completeTypes', 'Types où chaque monstre possède un modèle individuel', [...coverage.values()].filter(v => v.count === v.total).length, types.length],
     ...[
+      ['beast', 'Beast', 'Bêtes'], ['aqua', 'Aqua', 'Aqua'],
+      ['thunder', 'Thunder', 'Tonnerres'], ['pyro', 'Pyro', 'Pyros'],
       ['fish', 'Fish', 'Poissons'], ['dinosaur', 'Dinosaur', 'Dinosaures'],
       ['seaSerpent', 'Sea Serpent', 'Serpents de Mer'], ['wyrm', 'Wyrm', 'Wyrms'],
       ['insect', 'Insect', 'Insectes'], ['plant', 'Plant', 'Plantes'],

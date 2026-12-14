@@ -1,3 +1,7 @@
+import { emberGroups } from './HologramWildlifeEmberProfiles.js';
+import { stormGroups } from './HologramWildlifeStormProfiles.js';
+import { lagoonGroups } from './HologramWildlifeLagoonProfiles.js';
+import { faunaGroups } from './HologramWildlifeFaunaProfiles.js';
 import { mirageGroups } from './HologramWildlifeMirageProfiles.js';
 import { scaleGroups } from './HologramWildlifeScaleProfiles.js';
 import { swarmGroups } from './HologramWildlifeSwarmProfiles.js';
@@ -21,6 +25,10 @@ const groups = [
   ...skyGroups,
   ...mechaGroups,
   ...groveGroups, ...reefGroups,
+  ...emberGroups,
+  ...stormGroups,
+  ...lagoonGroups,
+  ...faunaGroups,
   ...mirageGroups,
   ...scaleGroups,
   ...swarmGroups,

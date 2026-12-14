@@ -540,13 +540,13 @@
         <p id="discard-status" class="discard-status hidden" role="alert">
           Limite de main : sélectionnez une carte à défausser avec un clic, un toucher, Entrée ou Espace.
         </p>
-        <div class="phase-indicator-box" role="status" aria-live="polite" aria-label="Phase actuelle : aucune partie en cours">
+        <div class="phase-indicator-box" role="group" aria-live="polite" aria-label="Phase actuelle : aucune partie en cours">
           <span class="phase-step" id="phase-draw" title="Phase de Pioche" data-phase-label="Phase de Pioche" aria-hidden="true">DP</span>
           <span class="phase-step" id="phase-standby" title="Standby Phase" data-phase-label="Standby Phase" aria-hidden="true">SP</span>
           <span class="phase-step" id="phase-main1" title="Main Phase 1" data-phase-label="Main Phase 1" aria-hidden="true">M1</span>
-          <span class="phase-step" id="phase-battle" title="Battle Phase" data-phase-label="Battle Phase" aria-hidden="true">BP</span>
-          <span class="phase-step" id="phase-main2" title="Main Phase 2" data-phase-label="Main Phase 2" aria-hidden="true">M2</span>
-          <span class="phase-step" id="phase-end" title="End Phase" data-phase-label="End Phase" aria-hidden="true">EP</span>
+          <button type="button" class="phase-step" id="phase-battle" title="Passer en Battle Phase" aria-label="BP · Passer en Battle Phase" data-phase-label="Battle Phase" disabled>BP</button>
+          <button type="button" class="phase-step" id="phase-main2" title="Passer en Main Phase 2" aria-label="M2 · Passer en Main Phase 2" data-phase-label="Main Phase 2" disabled>M2</button>
+          <button type="button" class="phase-step" id="phase-end" title="Terminer le tour en passant en End Phase" aria-label="EP · Terminer le tour en passant en End Phase" data-phase-label="End Phase" disabled>EP</button>
         </div>
         <div class="command-actions">
           <button type="button" id="btn-native-actions" class="btn hidden">ACTIONS DES CARTES</button>

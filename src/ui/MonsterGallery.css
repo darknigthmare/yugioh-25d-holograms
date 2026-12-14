@@ -60,6 +60,11 @@
 #mg-query { cursor: text; background: #060e1c; }
 #mg-query::placeholder { color: var(--mg-muted); }
 .mg-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mg-coverage { display: grid; gap: 3px; margin-top: 10px; font-size: 12px; color: var(--mg-cyan); font-variant-numeric: tabular-nums; }
+#mg-meter { width: 100%; height: 6px; border: 0; background: none; }
+#mg-meter::-webkit-meter-bar { background: #243650; border: 0; }
+#mg-meter::-webkit-meter-optimum-value { background: var(--mg-cyan); }
+#mg-meter::-moz-meter-bar { background: var(--mg-cyan); }
 .mg-pager { margin: 14px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mg-pager button { font-size: 20px; width: 39px; height: 36px; padding: 0; }
 #mg-page { min-width: 58px; text-align: center; }
@@ -231,7 +236,31 @@
 .mg-overlay .mg-frames { grid-template-columns: 1fr; max-width: min(100%, 54svh); }
 .mg-overlay :is(#mg-source, #mg-host) { grid-area: 1 / 1; }
 .mg-overlay #mg-source { z-index: 1; background: #091221; clip-path: inset(0 calc(100% - var(--mg-edge)) 0 0); pointer-events: none; }
-#mg-divider { position: absolute; z-index: 1; inset: 0 auto 0 var(--mg-edge); width: 2px; background: #ebfbff; box-shadow: 0 0 5px #081827; pointer-events: none; }
+#mg-divider {
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 var(--mg-edge);
+  width: 36px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(90deg, transparent calc(50% - 1px), #ebfbff 0 calc(50% + 1px), transparent 0);
+}
+#mg-divider::after {
+  content: '‹ ›';
+  position: absolute;
+  top: 50%;
+  inset-inline: 1px;
+  transform: translateY(-50%);
+  text-align: center;
+  font: bold 20px/32px system-ui, sans-serif;
+  background: #071824;
+  color: var(--mg-cyan);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+#mg-divider:active::after { opacity: .25; }
 .mg-pair :is(#mg-back,#mg-forward) { z-index: 2; top: auto; bottom: 7px; transform: none; height: 40px; }
 @media (max-width: 400px) {
   .mg-pair #mg-zoom { width: min(87px, 22vw); }

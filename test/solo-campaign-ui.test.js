@@ -39,7 +39,11 @@ test('modal background is inert and compact phase labels cannot collide', () => 
   assert.match(main, /!appContainer\.contains\(dialog\).*setAttribute\('inert', ''\)/);
   assert.match(main, /removeAttribute\('inert'\)/);
   for (const [phase, label] of [['DP', 'Phase de Pioche'], ['SP', 'Standby Phase'], ['M1', 'Main Phase 1'], ['BP', 'Battle Phase'], ['M2', 'Main Phase 2'], ['EP', 'End Phase']]) {
-    assert.match(html, new RegExp(`data-phase-label="${label}" aria-hidden="true">${phase}<`));
+    if (['BP', 'M2', 'EP'].includes(phase)) {
+      assert.match(html, new RegExp(`<button [^>]+aria-label="${phase} [^>]+data-phase-label="${label}" disabled>${phase}</button>`));
+    } else {
+      assert.match(html, new RegExp(`data-phase-label="${label}" aria-hidden="true">${phase}<`));
+    }
   }
   assert.match(main, /phaseEl\.dataset\.phaseLabel/);
   assert.match(main, /Phase actuelle :/);

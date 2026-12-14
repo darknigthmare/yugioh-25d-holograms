@@ -1,3 +1,7 @@
+import { emberBuilders } from './HologramWildlifeEmber.js';
+import { stormBuilders } from './HologramWildlifeStorm.js';
+import { lagoonBuilders } from './HologramWildlifeLagoon.js';
+import { faunaBuilders } from './HologramWildlifeFauna.js';
 import { mirageBuilders } from './HologramWildlifeMirage.js';
 import { scaleBuilders } from './HologramWildlifeScale.js';
 import { swarmBuilders } from './HologramWildlifeSwarm.js';
@@ -866,6 +870,19 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
       plume('wing-' + s + '-light', [.096 + s * .427, 2.168, .396],
         [.14 + s * .924, 2.036, .584], [s * 1.339, 2.497, .499], .037, ice, accent, 'eye');
     }
+    for (const s of sides) {
+      // The luminous slit follows the cheek back to the temple.
+      plate('temple-' + s, ink, [s*.32,3.019,.823], [[-.21,.008],[-.072,.083],[.213,.097],[.086,-.041],[-.06,-.063]],s,.027);
+      plate('slit-' + s, accent, [s*.32,3.019,.861], [[-.141,.017],[.127,.059],[.016,-.024]],s,.024,'eye');
+      curve('cheek-fin-' + s, steel, [[s*.29,2.878,.814,.062],[s*.434,2.777,.59,.103],[s*.47,2.49,.524,.014]],navy);
+      curve('cranium-keel-' + s, steel, [[-.5+s*.184,2.947,1.39,.025],[-.213+s*.24,3.05,1.15,.058],
+        [s*.266,3.183,.751,.079],[s*.341,3.367,.436,.007]],body);
+      repeat(3, i => {
+        const z = .523 - i*.161;
+        plume('nape-' + s + '-' + i, [s*.222,3.123,z], [s*.323,3.319,z-.108],
+          [s*.508,3.548-i*.082,z-.311],.071,navy,steel,'accent');
+      });
+    }
     spine.slice(1, 7).forEach(([x,y,z,r],i) => {
       const normal = [1.36, 2.19, 3.1, 3.87, 4.8, 5.8][i];
       const at = d => [x + d * cos(normal), y + d * sin(normal), z + .13];
@@ -897,7 +914,8 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
     // Both tiger hands travel with the same diagonal prop. Numbered
     // suffixes on pincer parts must not be parsed as a second side.
     const key = tiger ? 'sword-tiger-' + s : 'pincer-limb-' + s;
-    const x = s * (tiger ? .635 : .989), y = tiger ? 1.54 - .381 * s : s === -1 ? 1.536 : 1.841;
+    const x = s * (tiger ? .635 : gator && s > 0 ? .784 : .989);
+    const y = tiger ? 1.54 - .381 * s : s < 0 ? 1.536 : gator ? 1.467 : demon ? 2.062 : 1.841;
     const near = [s * .148, 2.991, .591];
     plate('socket-' + s, ink, near, [[-.106,.031],[.154,.107],[.113,-.065],[-.05,-.053]], s, .042);
     plate('iris-' + s, tiger || demon ? ice : red, [near[0],3.002,.635],
@@ -906,12 +924,14 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
     curve(key, body, [[s * .411, 2.249, .035, .258], [s * .694, 2.31, .081, .327],
       [s * 1.039, 1.872, .171, .187], [x, y, .565, .166]], body);
     oval(key + '-shoulder', armor, [s * .682, 2.401, .093], tiger ? [.528, .417, .427] : [.389, .296, .351], 1, 'accent');
-    oval(key + '-vambrace', tiger ? '#54642c' : armor, [tiger ? x * 1.272 : s * 1.046, y + .068, .369], [.279, .274, .211], 1, 'accent');
+    oval(key + '-vambrace', tiger ? '#54642c' : armor, [tiger ? x * 1.272 : x * 1.058, y + .068, .369], [.279, .274, .211], 1, 'accent');
     plate(key + '-rim', trim, [s * .684, 2.29, .358], [[-.283,.073],[.123,-.117],[.364,.008],[.109,-.192],[-.274,-.029]], s);
     oval(key + '-fist', body, [x, y, .61], [.238, .237, .21]);
-    curve('leg-' + s, body, [[s * .209, 1.358, -.056, .27], [s * .542, .887, s * .209, .234],
-      [s * .584, .291, s * .122, .157]], armor);
-    oval('knee-' + s, armor, [s * .533, .839, s * .202 + .146], [.244, .321, .138], 1, 'accent');
+    const stride = gator ? -.412 : demon ? .379 : .209;
+    const knee = s * (tiger ? .542 : .72), lift = gator ? -.192*s : .063*s;
+    curve('leg-' + s, body, [[s*.209,1.358,-.056,.27], [knee,.887+lift,s*stride,.261],
+      [s*.584,.291,s*.122,.157]], armor);
+    oval('knee-' + s, armor, [knee,.839+lift,s*stride+.146], [.244,.321,.138], 1, 'accent');
     oval('foot-' + s, armor, [s * .592, .244, s * .131 + .096], [.254, .149, .32]);
     repeat(3, i => {
       const t = i - 1;
@@ -953,12 +973,44 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
       plate('beak-' + s, ink, [0,3.284,.497], [[0,.067],[.219,.026],[.267,-.318],[.176,-.183],[.115,-.224],[0,-.352]], s,.107);
       curve('lapel-' + s, jade, [[s * .369,2.724,.161,.093],[s * .558,2.314,.393,.159],[s * .233,1.723,.333,.062]],accent);
       bead('buckle-' + s, gem, [s * .254,1.428,.379],.114);
+      plate('crown-guard-' + s,armor,[0,3.261,.592],
+        [[0,.087],[.224,.117],[.402,.278],[.334,.022],[.264,-.219],[.166,-.168],[0,-.441]],s,.06);
+      plume('mask-sweep-'+s,[s*.027,3.034,.72],[s*.234,3.212,.661],[s*.418,3.479,.448],.042,ivory,honey);
+      curve('chest-ridge-'+s,honey,[[s*.116,1.768,.41,.026],[s*.379,2.098,.524,.047],
+        [s*.411,2.436,.446,.026],[s*.516,2.636,.18,.013]],ivory);
+      plate(key+'-flare',accent,[x,y,.551],[[.091,-.162],[.241,-.213],[.39,.13],[.325,.468],[.175,.242],[-.147,.158]],s,.113);
+      curve(key+'-thumb',body,[[x-s*.187,y-.087,.65,.09],[x-s*.19,y+.105,.836,.089],[x+s*.011,y+.143,.83,.051]],honey);
+      repeat(3,i=>plate('abdomen-'+s+'-'+i,honey,[0,1.617+i*.143,.449],
+        [[0,.063],[.139,.114],[.218,.059],[.151,-.048],[0,-.066]],s,.039));
     } else if (tiger) {
+      plate('cheek-' + s, ivory, [s*.153,2.902,.552],[[0,.047],[.116,.091],[.292,.05],[.21,-.019],[.262,-.109],[.062,-.082]],s,.073);
+      curve('muzzle-crease-'+s,ink,[[0,2.881,.758,.013],[s*.108,2.823,.744,.021],[s*.214,2.857,.662,.012]]);
+      curve(key+'-thumb',body,[[x-s*.173,y-.084,.674,.082],[x-s*.18,y+.092,.82,.078],[x-s*.032,y+.112,.844,.052]],honey);
+      curve(key+'-pauldron-band',navy,[[s*.253,2.348,.447,.041],[s*.679,2.146,.421,.047],
+        [s*1.058,2.163,.347,.061],[s*1.223,2.328,.147,.028]],ice);
+      repeat(3,i=>plate(key+'-cuff-'+i,'#1c1c25',[x,y,.539],[[.054,.129-i*.105],[.183,.178-i*.105],[.48,.147-i*.084],
+        [.309,.106-i*.093],[.428,.082-i*.092],[.21,.097-i*.112],[.032,.053-i*.101]],s,.034));
       plume('beard-'+s,[s*.104,2.714,.614],[s*.121,2.495,.63],[s*.076,2.346,.576],.115,ivory,honey);
       curve('saber-tooth-' + s, ivory, [[s * .138,2.821,.693,.062],[s * .159,2.691,.736,.045],[s * .129,2.529,.729,.006]]);
     } else if (!gator) {
+      // Nested plates follow the outside of the bent arm and calf.
+      repeat(3,i=>{
+        const w=.074*i;
+        plate(key+'-shell-'+i,i%2?navy:steel,[s*(.589+w),2.458-w,.43-w*.23],
+          [[-.22,.124],[.074,.167],[.328,.054],[.392,-.131],[.143,-.047],[.062,-.115],[-.177,-.018]],s,.096);
+        plate('shin-'+s+'-'+i,i%2?navy:steel,[s*(.618+w*.42),.509+w*2.5,s*.16+.219],
+          [[-.217,.119],[-.132,-.071],[.031,-.166],[.11,-.058],[.348,.037],[.16,.071],[.073,.143]],s,.089);
+        twig(key+'-talon-'+i,ink,[x+(i-1)*.127,y-.083,.907],[x+(i-1)*.17,y-.308,1.048],.048,.007);
+      });
+      curve('cheek-'+s,navy,[[s*.302,3.173,.541,.04],[s*.391,2.877,.436,.085],[s*.289,2.565,.511,.014]],ice);
+      curve('sabre-'+s,ice,[[s*.18,2.764,.769,.044],[s*.204,2.662,.787,.032],[s*.192,2.534,.738,.006]]);
+      plate('knee-crown-'+s,steel,[knee,.839+lift,s*stride+.274],
+        [[-.213,.024],[-.069,.186],[.133,.37],[.174,.084],[.314,.019],[.169,-.063],[.014,-.212]],s,.079);
+      oval('outer-nostril-'+s,ink,[s*.094,2.904,.801],[.057,.029,.021],0);
+      curve('horn-band-'+s,navy,[[s*.371,3.127,.251,.047],[s*.536,3.396,.251,.065],[s*.758,3.565,.304,.007]],ink);
+      oval(key+'-bolt',navy,[s*.737,2.413,.547],[.081,.081,.037],0);
       plate('jaw-plate-' + s, steel, [s*.251,3.139,.468], [[-.104,.196],[.157,.112],[.111,-.278],[0,-.443],[-.117,-.198]], s,.097);
-      twig('knee-spur-' + s, steel, [s*.616,.822,.298], [s*1.242,.76,.678], .152,.009,'accent');
+      twig('knee-spur-' + s, steel, [s*.684,.839+lift,s*stride+.189], [s*1.242,.76,.678], .152,.009,'accent');
       repeat(3, i => {
         const y = 1.871 + .14*i;
         plate(key+'-cuff-'+i,i%2 ? navy : steel,[s*.982,y-.16+s*.14,.498],
@@ -966,13 +1018,32 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
       });
       bead(key + '-hinge', navy, [s*.98,1.822+s*.14,.63],.121);
     } else {
+      plate('helmet-flare-'+s,armor,[s*.236,3.077,.389],
+        [[-.151,.181],[.264,.122],[.151,-.114],[.292,-.246],[.066,-.193],[-.017,-.052]],s,.117);
+      plume('cheek-line-'+s,[s*.316,3.213,.533],[s*.379,2.937,.514],[s*.513,2.804,.399],.041,steel,ice);
+      curve('fang-hook-'+s,ivory,[[s*.179,2.806,.827,.038],[s*.217,2.728,.864,.032],[s*.188,2.638,.889,.006]]);
+      curve(key+'-pauldron-band',ink,[[s*.345,2.369,.456,.067],[s*.718,2.274,.41,.088],
+        [s*.939,2.254,.34,.036],[s*1.063,2.494,.203,.023]],steel);
+      repeat(3,i=>plate('tailcoat-'+s+'-'+i,armor,[s*.214,1.529-.159*i,.277],
+        [[-.131,.076],[.22,.169],[.351,.09],[.428,-.09],[.204,-.031],[.043,-.114]],s,.101));
       plume('temple-spur-'+s,[s*.266,3.173,.337],[s*.495,3.394,.197],[s*.816,3.571,.08],.086,steel,ice,'accent');
       bead('temple-gem-'+s,'#5654ce',[s*.318,3.174,.545],.091,'eye');
     }
   }
   if (demon) {
+    // The raised sickle is gripped higher than the one on the trailing arm.
+    twig('pincer-emblem-1', ink, [.646,1.467,.828], [1.124,2.346,.757], .077);
+    curve('pincer-emblem-1-arc',steel, [[1.077,2.202,.781,.092,.055],[1.312,2.579,.816,.216,.054],
+      [1.193,3.253,.747,.159,.039],[.667,3.692,.623,.008,.006]],ice,[1,0,0],9,'accent');
+    curve('pincer-emblem-1-fuller',navy,[[1.048,2.246,.834,.03],[1.209,2.617,.876,.059],
+      [1.127,3.207,.795,.039],[.667,3.692,.623,.006]],ink);
+    for(const s of sides) {
+      const px=s>0?1.077:-.807, py=s>0?2.237:1.923;
+      plume('pincer-limb-'+s+'-guard',[px-.285,py+.089,.864],[px,py,.862],[px+.281,py-.024,.835],.131,accent,jade);
+    }
+    bead('pincer-emblem-1-clasp',gem,[1.077,2.256,.932],.108);
     oval('helm', ink, [0, 3.281, .161], [.543, .213, .451], 1, 'accent');
-    repeat(3, i => bead('helm-gem-' + i, gem, [(i - 1) * .183, 3.294, .576], .079));
+    repeat(3, i => bead('helm-gem-' + i, gem, [(i - 1) * .183, 3.294, .688], .079));
   } else if (!tiger) {
     curve('tail', body, [[0, 1.249, -.27, .294], [.478, .61, -.617, .215],
       [1.07, .649, -.754, .171], [1.354, 1.48, -.704, .098], [1.163, 1.96, -.486, .012]], armor);
@@ -986,9 +1057,18 @@ function vanguard({ anatomy: k, body, accent, eyes, oval, bead, plume, curve, tw
       twig(key + '-shaft', '#785238', [.941,.97,.65], [-1.297,2.309,.699], .061);
       plate(key + '-edge', steel, [-1.207,2.27,.669], [[-.3,.175],[.071,.316],[.107,-.047],[.279,-.181],[-.118,-.239]],1,.088);
     } else {
+      if (gator) {
+        plume(key+'-crossguard',[-1.31,1.969,.886],[-.862,1.872,.964],[-.604,1.549,1.151],.139,honey,ivory);
+        curve(key+'-fuller',ink,[[-.832,1.82,.991,.074],[.414,2.154,.95,.1],
+          [1.128,2.815,.864,.069],[1.384,3.577,.744,.007]],navy);
+        curve('scarf',ink,[[.137,3.199,-.118,.182],[.729,3.074,-.241,.129],
+          [1.087,2.711,-.476,.151],[1.451,2.042,-.612,.006]],navy);
+        repeat(3,i=>plume('tail-fin-'+i,[.691+i*.239,.693+i*.093,-.648],
+          [.691+i*.27,.945+i*.114,-.695],[.876+i*.299,1.062+i*.144,-.811],.117,armor,red));
+      }
       curve(key + '-arc', steel, [[-.849,1.864,.931,.078,.019],
-        [demon ? -1.19 : .174,2.284,1.018,.212,.048],[demon ? -1.28 : .843,2.962,1.041,.137,.033],
-        [demon ? -.945 : .992,3.626,1.056,.008,.008]],ice,[1,0,0],8,'accent');
+        [demon ? -1.19 : .451,2.163,.921,.212,.048],[demon ? -1.28 : 1.239,2.814,.834,.137,.033],
+        [demon ? -.945 : 1.391,3.626,.724,.008,.008]],ice,[1,0,0],8,'accent');
       bead(key + '-clasp', gem, [-.807, 1.934, .935], .113);
     }
   }
@@ -1002,10 +1082,11 @@ function armor({ anatomy: k, body, accent, oval, bead, plume, twig, curve, plate
   const cape = k === 'scarlet', bronze = k === 'bronze', crescent = k === 'crescent';
   const crested = k === 'midnight', royal = k === 'gold', h = bronze ? 2.413 : 2.92;
   const skin = '#d59974', dark = '#212038', silk = royal ? '#71408b' : navy;
-  const coat = royal ? body : silk;
+  const coat = royal ? skin : crested || crescent ? dark : silk;
+  const metal = cape ? '#351f35' : body;
   curve('torso', coat, [[0, h - 1.53, 0, .316, .211], [0, h - 1.203, 0, .286, .211],
     [0, h - .718, 0, .457, .288], [0, h - .384, 0, .19]], body, [1, 0, 0], 14);
-  oval('breastplate', body, [0, h - .746, .151], [.472, .409, .244], 1, 'accent');
+  oval('breastplate', metal, [0, h - .746, .151], [.472, .409, .244], 1, 'accent');
   oval('belt', accent, [0, h - 1.397, .034], [.384, .083, .313]);
   bead('buckle', cape || crested ? red : honey, [0, h - 1.388, .326], .112);
   oval('face', crested ? dark : skin, [0, h, .078], [.262, .329, .27], 2);
@@ -1015,18 +1096,33 @@ function armor({ anatomy: k, body, accent, oval, bead, plume, twig, curve, plate
   if (crested || royal || crescent) {
     plate('visor', crested ? ink : dark, [0,h,.341], [[-.258,.124],[.258,.124],[.213,-.019],[0,-.187],[-.216,-.046]]);
     plate('visor-fin', crested ? accent : body, [0,h,.39], [[-.082,.147],[0,.352],[.065,.158],[0,-.171]]);
+    if (royal || crescent) {
+      plate('chin',skin,[0,h-.049,.341],[[.136,.045],[.132,-.117],[.043,-.208],[-.039,-.208],[-.121,-.129],[-.154,.019]],
+        1,.059,'body');
+      curve('expression',ink,[[-.093,h-.154,.406,.011],[.011,h-.162,.415,.012],[.074,h-.147,.413,.009]]);
+    }
     if (royal) oval('turban',red,[0,h+.314,.01],[.27,.227,.264]);
   } else {
     curve('lip', cape ? '#952736' : ink, [[-.09,h-.131,.31,.008],[0,h-.139,.333,.018],[.077,h-.12,.307,.009]]);
     plume('fringe', [.031,h+.341,.129], [-.14,h+.247,.239], [-.264,h-.128,.37], .072, helm, bronze ? steel : ivory);
   }
   for (const s of sides) {
-    const z = cape || bronze ? .351 : .392;
+    const z = cape || bronze ? .351 : .414;
     plate('eyelid-' + s, ink, [s*.086,h,z], [[-.062,.04],[.143,.082],[.069,-.029],[-.035,-.011]],s,.021);
     plate('gaze-' + s, cape ? '#629fc9' : honey, [s*.086,h,z+.023],
       [[-.043,.016],[.1,.042],[.038,-.004]],s,.012,'eye');
-    plate('gorget-' + s, crested || royal ? honey : steel, [0,h-.708,.371],
+    plate('gorget-' + s, crested || royal ? honey : cape ? '#692236' : crescent ? dark : steel, [0,h-.708,.371],
       [[0,.063],[.436,.266],[.43,.182],[.125,-.033],[.393,.044],[.369,-.029],[0,-.206]],s);
+    // The brow sits on the face. The hair, cheek and lower lip are separate
+    // volumes so that the face also reads from either side of the gallery.
+    if (cape || bronze || crescent) {
+      plate('brow-line-' + s, bronze ? ink : '#783520',[s*.073,h+.052,z+.009],
+        [[-.04,.006],[.096,.051],[.146,.035],[.063,.01],[.018,-.003]],s,.011);
+      plate('sclera-' + s, ivory, [s*.084,h-.004,z+.034], [[-.037,.012],[.07,.03],[.031,-.009]],s,.006,'eye');
+      plate('pupil-' + s, cape ? '#124865' : ink,[s*.088,h+.005,z+.043],
+        [[-.017,.018],[.022,.025],[.015,-.007],[-.008,-.012]],s,.011);
+      plate('nose-' + s, skin, [0,h-.006,.334],[[0,.054],[.038,-.086],[0,-.099]],s,.044,'body');
+    }
     if (!cape) plume('faceguard-' + s, [s*.266,h+.069,.214], [s*.207,h-.139,.313],
       [s*.141,h-.321,.275],.065,helm,bronze ? steel : accent);
     repeat(4, i => box('waist-lace-' + s + '-' + i, 'accent', [s*.176,h-1.096-i*.067,.221],
@@ -1036,49 +1132,117 @@ function armor({ anatomy: k, body, accent, oval, bead, plume, twig, curve, plate
         [s * .194, .487, .567, .143], [-s * .51, .463 - s * .138, .524, .116]], steel);
       oval('foot-' + s, body, [-s * .601, .421 - s * .097, .496], [.226, .157, .187]);
     } else {
-      curve('leg-' + s, royal ? skin : cape ? dark : silk, [[s * .213, 1.476, -.044, .18], [s * .422, .931, s * .188, .171],
-        [s * .492, .301, s * .102, .11]], body);
-      oval('greave-' + s, body, [s * .449, .692, s * .144 + .065], [.179, .326, .149], 1, 'accent');
-      oval('shoe-' + s, dark, [s * .493, .228, s * .111 + .146], [.182, .134, .274]);
+      // Transfer the weight to one foot and fold the opposite knee. The
+      // shin and boot share the leg's coordinates, including its depth.
+      const bent = crested && s < 0;
+      const kneeX = s * (bent ? .839 : crescent ? .744 : cape ? .621 : .469);
+      const kneeY = bent ? .886 : .901 + (crescent ? .147 : cape ? -.211 : .064) * s;
+      const kneeZ = (crested || cape ? -.422 : .267)*s;
+      const footX = s * (bent ? .271 : crescent ? .754 : cape ? .812 : .526);
+      const footZ = bent ? -.431 : .197*s, footY = bent ? .411 : .228;
+      curve('leg-' + s, royal ? skin : cape ? dark : silk, [[s*.213,1.476,-.044,.18],
+        [s*.322+kneeX*.318,1.11,kneeZ*.59,royal || crescent ? .254 : .184],
+        [kneeX,kneeY,kneeZ,.173],[footX,footY+.073,footZ,.111]], body);
+      curve('greave-' + s, body, [[footX,footY+.114,footZ,.148],
+        [(kneeX+footX)*.5,(kneeY+footY)*.5,(kneeZ+footZ)*.5,.183],
+        [kneeX,kneeY,kneeZ,.209],[kneeX,kneeY+.176,kneeZ+.172,.021]], accent,[1,0,0],9,'accent');
+      oval('shoe-' + s, dark, [footX,footY,footZ+.146],[.182,.134,.274]);
+      plate('knee-cap-'+s,crested || royal ? honey : body,[kneeX,kneeY,kneeZ+.159],
+        [[-.189,.029],[0,.174],[.172,.029],[.084,-.068],[0,-.212],[-.048,-.068]],s,.054);
+      if (crested) {
+        plume('knee-spur-'+s,[kneeX,kneeY,kneeZ],[kneeX+s*.168,kneeY+.076,kneeZ+.094],
+          [kneeX+s*.327,kneeY+.343,kneeZ+.135],.067,body,accent);
+        curve('boot-edge-'+s,accent,[[footX,footY+.173,footZ+.172,.026],
+          [(kneeX+footX)*.5,(kneeY+footY)*.5,(kneeZ+footZ)*.5+.199,.029],
+          [kneeX,kneeY,kneeZ+.216,.026]],honey);
+      }
       if (crescent) repeat(4, i => box('skirt-' + s + '-' + i, 'accent', [s * (.209 + .049 * i), 1.469 - .112 * i, .251],
         [.399, .13, .071], [.09, 0, s * .218], body));
       else plume('tabard-' + s, [s * .113, 1.621, .163], [s * .266, 1.338, .283], [s * .393, .936, .291], .136, body, accent);
     }
     const key = crescent ? 'sword-draw-' + s : 'pincer-gauntlet-' + s;
-    const handY = h - (bronze ? .453 : crescent ? 1.527 : .849 + s * .175);
-    const x = bronze ? .346 : crescent ? .264 : .847;
-    curve(key, royal ? skin : dark, [[s * .328, h - .532, .013, .185], [s * .749, h - .979, .117, .144],
-      [s * x, handY, .613, .131]], body);
+    const handY = h - (bronze ? .483 - s*.141 : crescent ? 1.527 - s*.061
+      : royal ? 1.357 - .263*s : crested ? .956 - s*.121 : .849 + s*.175);
+    const x = bronze ? .441 : crescent ? .264 : royal ? 1.041 : crested && s < 0 ? 1.054 : .847;
+    const elbow = [s * (royal ? .858 : .749), h - (royal ? 1.035 : .979), .117];
+    curve(key, royal ? skin : dark, [[s*.328,h-.532,.013,.185],
+      [s*.63,h-.693,.024,royal ? .234 : .172],[...elbow,royal ? .187 : .144],
+      [s*x,handY,.613,.131]], body);
     oval(key + '-palm', bronze ? steel : dark, [s * x, handY, .648], [.153, .173, .157]);
     if (crescent) repeat(4, i => oval(key + '-scale-' + i, i % 2 ? body : accent, [s * (.556 + .051 * i), h - .528 - .094 * i, .051], [.261, .113, .31]));
     else oval(key + '-shoulder', body, [s * .54, h - .61, .097], [.303, .244, .26], 1, 'accent');
-    curve(key + '-bracer', body, [[s*.739,h-.968,.169,.164],[s*(.74+x)*.5,(handY+h-.969)*.5,.349,.184],
+    curve(key + '-bracer', royal ? '#993036' : body, [[...elbow,.164],[(elbow[0]+s*x)*.5,(handY+elbow[1])*.5,.349,.184],
       [s*x,handY,.559,.149]],accent,[1,0,0],9,'accent');
     repeat(4, i => {
       const open = (royal || cape) && s > 0;
       const u = i - 1.5;
-      curve(key + '-finger-' + i, royal ? skin : dark, [[s*(x+u*.063),handY,.71,.049],
-        [s*(x+u*.083),handY+.043,.839,.046], [s*(x+u*(open ? .181 : .073)),handY+(open ? .117 : -.06),open ? 1.091 : .874,.031]],
-      royal ? skin : steel, [1,0,0],6);
+      const finger = open ? [[s*(x+u*.075),handY,.71,.046],
+        [s*(x+u*.12),handY+.066,.851,.046],[s*(x+u*.178),handY+.097-.039*u*u,1.073-.049*u*u,.028]]
+        : crescent ? [[s*(x+u*.063),handY+.081,.719,.047],[s*(x+u*.081),handY+.027,.841,.045],
+          [s*(x+u*.072),handY-.066,.801,.036]]
+        : [[s*(x+.088),handY+u*.069,.697,.048],[s*x,handY+u*.076,.838,.048],
+          [s*(x-.113),handY+u*.071,.798,.036]];
+      curve(key+'-finger-'+i, royal ? skin : dark, finger, royal ? skin : steel,
+        open || crescent ? [1,0,0] : [0,1,0],6);
     });
+    curve(key+'-thumb',royal ? skin : dark,[[s*(x-.12),handY-.044,.691,.068],
+      [s*(x-.166),handY+.067,.808,.059],
+      [s*(x-(s>0 && (royal || cape) ? .279 : .048)),handY+.13,.865,.037]],royal ? skin : steel);
     repeat(3, i => bead(key + '-rivet-' + i, accent, [s * (.437 + i * .09), h - .666, .352], .042));
     if (crested) {
+      plate('cheek-fin-' + s, accent,[s*.138,h,.336], [[-.047,.049],[.112,.117],[.183,.214],[.117,-.061],
+        [.018,-.246],[.026,-.036]],s,.072);
+      plume('mask-ridge-'+s,[s*.216,h+.117,.374],[s*.126,h+.104,.474],[0,h-.216,.531],.032,accent,ivory);
+      plate('cuirass-'+s,body,[0,h-.644,.421],[[0,.137],[.271,.201],[.426,.087],[.313,-.085],[0,-.215]],s,.045);
+      plume('cuirass-scroll-'+s,[s*.061,h-.786,.479],[s*.319,h-.651,.477],[s*.414,h-.457,.301],.039,accent,honey);
+      repeat(3,i=>{
+        plate(key+'-lame-'+i,body,[s*(.414+i*.092),h-.466-.132*i,.335],
+          [[-.111,.053],[.103,.183],[.312,.162],[.424,.237],[.223,-.074],[.049,-.129]],s,.058);
+        plume(key+'-flange-'+i,[s*(.426+i*.092),h-.563-.132*i,.394],
+          [s*(.599+i*.092),h-.496-.132*i,.407],[s*(.82+i*.092),h-.257-.132*i,.352],.038,accent,ivory);
+      });
       plate('antler-' + s, body, [s*.181,h+.188,.13], [[-.082,.033],[.065,.307],[.035,.379],[.431,.81],
         [.161,.373],[.215,.311],[.032,-.054]],s,.12);
       plume('gilt-horn-' + s, [s*.213,h+.209,.246], [s*.311,h+.534,.238],[s*.599,h+.976,.209],.03,accent,ice);
       plume(key + '-spur', [s * .529, h - .591, .211], [s * .834, h - .449, .143],
         [s * 1.205, h - .313, .026], .117, accent, honey);
     } else if (cape) {
-      repeat(6, i => plume('lock-' + s + '-' + i, [s * .045,h + .299,.207],
-        [.367+s*.263,h+.372-.127*i,.095], [1.127+s*.353,h+.43-.181*i,-.462], .119, accent, ivory));
+      repeat(6, i => plume('lock-' + s + '-' + i, [s*.116,h+.271-i*.062,-.095],
+        [.536+s*.116,h+.306-.123*i,-.216], [1.172+s*.264-.011*i,h+.487-.21*i,-.469], .11, accent, ivory));
+      repeat(3,i=>plume('strand-'+s+'-'+i,[s*.123,h+.391,.089],[s*(.142+i*.059),h+.178,.391-i*.046],
+        [s*(.236+i*.061),h-.214-.079*i,.373-.04*i],.056,accent,ivory));
+      oval('cuirass-'+s,metal,[s*.182,h-.736,.349],[.237,.211,.174],1,'accent');
+      plume('gold-seam-'+s,[0,h-.806,.497],[s*.261,h-.645,.524],[s*.451,h-.451,.338],.036,honey,ivory);
+      plate(key+'-pauldron',body,[s*.512,h-.524,.279],[[.01,.227],[.234,.137],[.341,-.062],[.176,-.031],[.008,-.186],[-.091,.028]],s,.107);
       plume('bangs-' + s, [s*.066,h+.353,.181], [s*.214,h+.119,.344], [s*.424,h-.363,.287],.087,accent,honey);
       repeat(5, i => box('scarlet-tasset-' + s + '-' + i, 'accent', [s * (.227 + .034*i), 1.451-.112*i,.31],
         [.359,.097,.101],[0,.065,s*.163],i%2 ? '#97223d' : body));
     } else if (crescent) {
+      repeat(4,i=>{
+        const a = i*.061;
+        plate(key+'-lamella-'+i,body,[s*(.527+a),h-.551-i*.113,.344],
+          [[-.171,.063],[.017,.141],[.18,.076],[.27,-.026],[.011,.023],[-.141,-.032]],s,.075);
+        for (const t of sides) {
+          box(key+'-lace'+t+'-'+i,'body',[s*(.549+t*.095+a),h-.514-i*.113,.427],[.025,.082,.021],[0,0,.136*s],ink);
+          box('tasset-lace-'+s+'-'+t+'-'+i,'body',[s*(.209+t*.108+.049*i),1.469-.112*i,.298],
+            [.024,.097,.022],[0,0,s*.164],ink);
+        }
+      });
+      plate('visor-flare-'+s, ink,[0,h+.164,.347],[[0,.097],[.263,.043],[.394,-.099],[.154,-.041],[0,-.047]],s,.077);
+      curve('chin-cord-'+s,ivory,[[s*.319,h+.073,.322,.024],[s*.252,h-.217,.393,.026],[s*.067,h-.366,.279,.019]],honey);
+      oval('cuirass-'+s,body,[s*.187,h-.731,.306],[.226,.289,.132],0,'accent');
+      curve('sode-'+s,ink,[[s*.327,h-.917,.271,.039],[s*.29,h-.604,.391,.052],[s*.327,h-.331,.129,.03]],jade);
       repeat(4, i => box('kabuto-' + s + '-' + i, 'accent',[s*(.258+.031*i),h-.061-.081*i,.082],
         [.201,.112,.345],[0,0,s*.206],i%2?body:jade));
       plume('chin-tie-' + s, [s*.229,h-.031,.292],[s*.242,h-.196,.337],[0,h-.37,.252],.035,red,honey);
     } else if (royal) {
+      oval(key+'-biceps',skin,[s*.761,h-.873,.145],[.239,.29,.151],1);
+      plate(key+'-rim',honey,[s*.519,h-.549,.363],
+        [[-.191,.113],[-.139,.199],[.188,.164],[.227,.235],[.291,.021],[.231,-.101],[-.194,-.174]],s,.083);
+      plate(key+'-inset',red,[s*.519,h-.549,.447],
+        [[-.141,.079],[-.119,.139],[.165,.102],[.201,.134],[.226,-.012],[-.138,-.095]],s,.021);
+      repeat(3,i=>bead(key+'-stud-'+i,ivory,[s*(.447+i*.113),h-.569+i*.012,.47],.032));
+      plume('chest-edge-'+s,[0,h-.837,.441],[s*.324,h-.886,.417],[s*.507,h-1.024,.209],.032,ink,honey);
       plate('purple-kilt-' + s,silk,[0,1.427,.312],
         [[0,.032],[.35,.105],[.662,-.239],[.424,-.19],[.487,-.397],[.264,-.293],[.101,-.515],[0,-.406]],s,.102,'body');
       for (let j=0;j<3;j++) oval('abdomen-'+s+'-'+j,skin,[s*.12,1.907-j*.143,.201],[.182,.096,.124],0);
@@ -1095,19 +1259,42 @@ function armor({ anatomy: k, body, accent, oval, bead, plume, twig, curve, plate
       // A second "--1" in the label would bind half the crest to the left arm.
       for (const sign of sides) repeat(3, i => plate(key + '-filigree-half' + sign + '-' + i, accent,
         [.829,2.181-i*.221,1.052], [[0,0],[.273-i*.051,.091],[0,-.16]],sign));
+      for (const sign of sides) {
+        const half=key+'-leaf'+sign;
+        curve(half+'-vine',accent,[[.829,1.161,1.072,.022],[.829+sign*.161,1.591,1.079,.041],
+          [.829+sign*.333,1.943,1.08,.029],[.829+sign*.421,2.213,1.056,.011]],ivory);
+        repeat(3,i=>plate(half+'-'+i,ink,[.829+sign*(.134+i*.047),1.658+i*.138,1.096],
+          [[0,.096],[.119,.174],[.068,.089],[.053,-.034],[0,-.099],[-.036,-.02]],sign,.026,'dark'));
+      }
       bead(key + '-ruby', red, [.829,1.945,1.092], .114);
     } else if (royal && s === -1) {
-      twig(key + '-staff', body, [-.96, 1.247, .696], [-.779, 2.726, .687], .057);
-      for (const t of sides) plume(key + '-edge-' + t, [-.83, 2.534, .677], [-.81 + t * .186, 2.609, .693],
-        [-.81 + t * .399, 2.416, .707], .182, body, ivory);
-    } else if (((bronze || crescent) && s === 1) || crested || (cape && s === -1)) {
-      const tip = bronze ? [-1.109,h+.791,.841] : crescent ? [1.51,1.242,.817] : [crested ? -.783 : 1.508,h+.449,.806];
+      twig(key + '-staff', body, [-.937,.912,.696],[-1.273,2.427,.687],.057);
+      for (const t of sides) {
+        plume(key+'-edge-'+t,[-1.214,2.123,.677],[-1.204+t*.176,2.232,.693],
+          [-1.204+t*.352,2.129,.707],.182,body,ivory);
+        plate(key+'-blade-'+t,steel,[-1.199,2.143,.722],
+          [[0,.109],[.196,.213],[.346,.544],[.371,.136],[.301,-.18],[.16,-.328],[.173,-.124],[0,-.051]],t,.066);
+      }
+      twig(key+'-point',honey,[-1.254,2.328,.713],[-1.34,2.916,.705],.106,.006);
+    } else if ((bronze && s < 0) || (crescent && s > 0) || crested || (cape && s < 0)) {
+      const tip = bronze ? [.936,h+.607,.636] : crescent ? [1.51,1.611,.817] : [crested ? -.899 : 1.508,h+.449,.806];
       const grip = [s * x, handY, .696];
-      const arc = [crescent ? .916 : cape ? -.239 : s*x*(bronze ? -.5 : 1.312),handY+(crescent ? .026 : cape ? 1.118 : .71),.919];
+      const arc = bronze ? [.155,handY+.521,.693] : crescent ? [.916,handY+.044,.819]
+        : cape ? [-.214,handY+1.049,.921] : [-1.336,handY+.897,.924];
       const path = [[...grip,.053,.037],[...arc,cape || crested ? .144 : .088,.039],[...tip,.007,.008]];
       sculpt(key+'-edge',path,steel,{ steps: 14, radial: 8, tip:ice, axis:cape ? [1,-1,0] : [1,0,0] },'accent');
       twig(key + '-guard', accent, [grip[0] - .221, grip[1] + .161, .747], [grip[0] + .216, grip[1] + .161, .736], .04);
-      if (crescent) plume(key + '-sheath', grip, [-.516,1.341,.714], [-1.497,1.054,.652],.063,navy,steel);
+      if (crescent) {
+        plume(key+'-sheath',grip,[-.516,1.317,.714],[-1.497,1.054,.652],.079,navy,steel);
+        curve(key+'-tsuka',ink,[[.411,1.461,.719,.073],[.037,1.387,.714,.067],[-.515,1.318,.715,.067]]);
+        repeat(7,i=>box(key+'-wrap-'+i,'accent',[.298-i*.108,1.451-i*.017,.749],
+          [.037,.125,.11],[0,0,-.459],honey));
+        twig(key+'-tsuba',honey,[.419,1.293,.705],[.384,1.641,.716],.041);
+      } else {
+        const pommel = [s*(x+(bronze ? .251 : -.077)),handY-.361,.675];
+        twig(key+'-handle',dark,pommel,grip,.061);
+        bead(key+'-pommel',accent,pommel,.087);
+      }
     }
     if (cape) {
       plume('sash-'+s,[s*.131,1.793,.197],[s*.57,1.506,.086],[s*.997,.827,-.228],.167,'#66143b',red);
@@ -1128,6 +1315,17 @@ function armor({ anatomy: k, body, accent, oval, bead, plume, twig, curve, plate
     ring('optical-rim', 'accent', [-.129,h+.052,.396],.089,[0,0,0],.029,body);
     curve('queue',ink, [[0,h+.317,-.136,.103],[.105,h+.611,-.269,.159],[.273,h+.464,-.441,.123],[.218,h-.338,-.486,.064]]);
     for (const s of sides) {
+      const key = 'pincer-gauntlet-' + s;
+      repeat(3,i=>{
+        plate(key+'-leather-'+i,body,[s*(.68-.077*i),h-.874+.136*i,.319+.086*i],
+          [[-.18,.051],[-.097,.142],[.22,.024],[.17,-.048],[-.113,-.114]],s,.089);
+        plate(key+'-brass-'+i,accent,[s*(.68-.077*i),h-.874+.136*i,.411+.086*i],
+          [[-.186,.05],[-.113,.091],[.19,-.015],[.169,-.044],[-.076,.042]],s,.027);
+        box('chest-harness-'+s+'-'+i,'accent',[s*(.121+i*.071),h-.693-i*.133,.402],
+          [.224,.06,.053],[0,0,-s*.547],body);
+        plate('shin-cap-'+s+'-'+i,steel,[s*(.271+.157*i),.467-s*.069,.634],
+          [[-.124,.031],[-.063,.124],[.09,.091],[.121,-.063],[-.047,-.134]],s,.067);
+      });
       plume('whisker-' + s,[0,h-.094,.397],[s*.142,h-.117,.387],[s*.232,h-.367,.326],.039,ink,steel);
       repeat(3, i => ring('copper-join-' + s + '-' + i,'accent',
         [s*(.318+i*.153),.517-s*.069,.662],.087,[0,0,0],.019,body));
@@ -1154,22 +1352,71 @@ function magi({ anatomy: k, body, accent, oval, curve, bead, plume, ring, twig, 
     plate('visor-' + s, ink, [s*.103,2.766,.351], [[-.109,.036],[.143,.081],[.083,-.054],[-.048,-.034]],s);
     plate('light-' + s,spark,[s*.103,2.766,.401], [[-.072,.006],[.102,.043],[.06,-.015]],s,.013,'eye');
     const robe = arcane ? body : time ? ink : ice;
-    const x = s * (time ? .625 : .326), y = time && s > 0 ? 1.11 : .768;
-    curve('thigh-' + s,robe,[[s*.192,1.401,.099,.208],[x,y,.29,.149],[x*1.172,.303,.18,.113]],body);
-    oval('boot-' + s,time ? '#73402d' : body,[x*1.17,.23,.259],[.153,.128,.253]);
-    curve('greave-' + s,steel,[[x*1.147,.32,.283,.109],[x*1.066,y*.77,.382,.128],[x,y,.395,.157]],robe,[1,0,0],8,'accent');
-    bead('greave-gem-' + s,spark,[x,y,.522],.074,'eye');
+    const raised = time && s > 0;
+    const x = s * (time ? raised ? .832 : .519 : .326), y = raised ? 1.218 : .768;
+    const z = time ? raised ? .476 : -.019 : .29;
+    const toe = time ? raised ? .659 : -.947 : x*1.17;
+    const floor = raised ? .476 : .23;
+    curve('thigh-' + s,robe,[[s*.192,1.401,.099,.208],[x,y,z,.179],[toe,floor+.073,z-.11,.113]],body);
+    oval('boot-' + s,time ? '#73402d' : body,[toe,floor,z-.032],[.153,.128,.253]);
+    curve('greave-' + s,steel,[[toe,floor+.09,z,.109],[(toe+x)*.5,(floor+y)*.5,z+.091,.128],
+      [x,y,z+.105,.157]],robe,[1,0,0],8,'accent');
+    bead('greave-gem-' + s,spark,[x,y,z+.232],.074,'eye');
     if (time) {
+      repeat(3,i=>{
+        const f=.24*i;
+        const px=x*(1-f)+toe*f, py=y*(1-f)+floor*f;
+        plate('knee-plate-'+s+'-'+i,steel,[px,py,z+.146],
+          [[-.139,.052],[-.021,.113],[.16,.045],[.113,-.066],[.036,-.104],[-.127,-.048]],s,.044);
+        box('knee-band-'+s+'-'+i,'body',[px,py-.033,z+.196],[.197,.029,.041],[0,0,-s*.228],ink);
+      });
+      plate('breastplate-'+s,steel,[0,2.218,.268],[[0,.163],[.229,.136],[.312,.077],[.307,-.021],
+        [.221,-.101],[0,-.17]],s,.089);
+      plume('red-lining-'+s,[s*.196,1.536,.142],[s*.511,1.272,.165],[s*1.173,.484,-.37],.234,red,'#7c142c');
+      plume('hood-sweep-'+s,[s*.136,3.073,.292],[s*.311,3.384,.104],
+        [s*.252+.237,3.691,-.19],.098,ink,navy);
+      plume('scarf-ridge-'+s,[s*.264,2.679,.156],[s*.193,2.528,.409],[0,2.423,.379],.079,'#9b0622',red);
       repeat(5, i=>box('hood-facet-' + s+'-'+i, 'accent', [s*(.043+.068*i),2.968+.034*i,.312],
         [.063,.154,.108],[0,0,-s*.147],honey));
       plate('collar-' + s,'#bf6334',[s*.247,2.573,.011],[[0,0],[.179,.141],[.469,.674],[.073,.439],[-.092,.623]],s,.127);
     } else if (arcane) {
+      plate('cowl-lining-'+s,ink,[0,2.815,.386],[[0,.121],[.134,.135],[.191,.046],[.148,-.124],
+        [.091,-.204],[0,-.234]],s,.014,'dark');
+      plume('cheek-guard-'+s,[s*.141,2.855,.433],[s*.163,2.668,.341],[s*.087,2.524,.316],.043,'#914325',honey);
+      curve('hood-trim-'+s,ice,[[s*.133,2.868,.413,.023],[s*.337,3.036,.328,.043],[s*.504,3.241,.207,.04],
+        [s*.521,3.485,.161,.008]],accent);
+      curve('hood-panel-'+s,steel,[[s*.063,2.908,.361,.035],[s*.146,3.155,.259,.06],
+        [s*.097,3.408,.202,.03],[-.106,3.589,.126,.008]],ice);
+      curve('breast-curl-'+s,ice,[[s*.062,2.074,.34,.036],[s*.206,2.008,.333,.092],
+        [s*.339,2.179,.283,.079],[s*.321,2.309,.274,.049],[s*.199,2.197,.327,.012]],accent);
+      repeat(2,i=>{
+        const r=.181*i;
+        curve('hem-curl-'+s+'-'+i,ice,[[s*(.113+r),1.413,.311,.063],[s*(.477+r),1.161,.404,.119],
+          [s*(.733+r),.956,.389,.12],[s*(.796+r),.69,.294,.041],[s*(.632+r),.838,.326,.009]],body);
+        plume('robe-fold-'+s+'-'+i,[s*(.061+r),1.441,.318],[s*(.092+r),.946,.377],
+          [s*(.253+r),.451,.131],.072,ink,accent);
+      });
       plate('hood-lobe-' + s,body,[s*.241,2.989,.211], [[-.104,-.016],[.132,.072],[.274,.431],[.331,.088],
         [.21,-.131],[.017,-.23]],s,.151);
       plume('robe-swirl-' + s, [s*.168,1.516,.314], [s*.413,1.107,.356], [s*1.041,.472,.304], .232,ice,body);
       curve('robe-piping-' + s, '#b65828', [[0,2.496,.239,.032],[s*.258,2.156,.288,.061],
         [s*.035,1.804,.283,.023]],accent);
     } else {
+      plate('crest-'+s,honey,[0,3.052,.389],[[0,.219],[.042,.131],[.161,.066],[.11,-.017],
+        [.041,.016],[0,-.144]],s,.025);
+      curve('crown-rail-'+s,honey,[[s*.151,2.881,.322,.036],[s*.214,3.032,.334,.041],
+        [s*.176,3.242,.208,.023],[-.087,3.581,.137,.011]],ivory);
+      plate('shoulder-border-'+s,'#482161',[s*.218,2.322,.237],
+        [[-.04,.063],[.201,.171],[.53,.243],[.373,.106],[.119,-.039],[.027,-.085]],s,.055);
+      plume('mantle-braid-'+s,[s*.197,2.241,.192],[s*.719,1.703,-.164],
+        [s*1.322,.347,-.509],.089,honey,ivory);
+      repeat(3,i=>{
+        const w=i*.079;
+        plume('tress-'+s+'-'+i,[s*.107,2.893,.233],[s*(.331+w),2.668,.191],
+          [s*(.442+w),2.106-w,.151],.057,ice,steel);
+        plate('boot-scroll-'+s+'-'+i,'#7ba3ce',[x,.681+w,.533],
+          [[-.096,.029],[.038,.017],[.081,.072],[.049,-.035],[-.044,-.066]],s,.023);
+      });
       plume('flowing-hair-' + s, [s*.23,3.137,.133], [s*.74,2.586,-.196], [s*1.372,2.297,-.403],.117,ivory,honey);
       plume('split-robe-' + s, [s*.163,1.473,.193],[s*.55,.812,.321],[s*1.054,.139,.289],.248,steel,ice);
       bead('circlet-' + s,accent,[s*.187,3.008,.291],.069,'eye');
@@ -1180,27 +1427,37 @@ function magi({ anatomy: k, body, accent, oval, curve, bead, plume, ring, twig, 
       [s * (arcane ? .989 : .786), arcane ? 2.916 : 2.587, -.056], .243, body, accent);
     const key = s > 0 ? 'staff-hand' : 'left';
     const cast = arcane && s < 0 || time && s < 0;
-    const hand = cast ? [arcane ? -.858 : -.251,2.193,.879]
+    const hand = cast ? [arcane ? -.858 : -.126,arcane ? 2.193 : 1.993,.879]
       : s > 0 && !arcane && !time ? [.399,1.728,.771] : [s*.863,1.949,.531];
-    curve(key + '-sleeve', body, [[s * .341, 2.341, .049, .214], [s * .748, 1.949, .091, .165],
+    curve(key + '-sleeve', time ? ink : body, [[s * .341, 2.341, .049, .214], [s * .748, 1.949, .091, .165],
       [hand[0], hand[1], hand[2]-.252, arcane ? .343 : .177]], arcane ? '#714127' : accent);
     bead(key + '-palm', arcane ? '#544684' : time ? ink : steel, hand, .143);
     if (cast) repeat(5,i=>{
-      const [x,y,z] = hand, t=i-2;
-      curve(key+'-casting-'+i,arcane?'#524088':ink,[[x+t*.058,y,z,.049],[x+t*.091,y+.078,z+.151,.051],
-        [x+t*.149,y+.158-.04*Math.abs(t),z+.316,.021]],steel);
+      const [x,y,z]=hand, t=i-2, a=(time ? 1.277 : .162)+t*.426;
+      const at = (d,h,r) => [x+sin(a)*d,y+cos(a)*d,z+h,r];
+      const length = i===4 ? .224 : .417-.029*Math.abs(t);
+      curve(key+'-casting-'+i,arcane?'#524088':ink,[at(.073,.017,.041),at(length*.54,.156,.051),
+        at(length*.916,.213,.041),at(length,.162,.026)],arcane?'#927dd8':navy);
     });
     else repeat(4,i=>{
       const [x,y,z] = hand;
       curve(key+'-grip-'+i,steel,[[x-.099,y-.112+.053*i,z+.046,.038],
         [x,y-.105+.053*i,z+.153,.041],[x+.088,y-.103+.053*i,z+.121,.03]],ice,[0,1,0],6);
     });
+    const [hx,hy,hz] = hand;
+    if (!cast) curve(key+'-thumb',time ? ink : steel,[[hx-.11,hy-.062,hz+.071,.059],
+      [hx-.107,hy+.083,hz+.129,.058],[hx+.011,hy+.121,hz+.161,.037]],time ? navy : ice);
+    else curve(key+'-palm-line',arcane ? '#9073ac' : navy,[[hx-.12,hy-.041,hz+.134,.011],
+      [hx-.042,hy+.029,hz+.146,.029],[hx+.107,hy+.053,hz+.116,.006]],ink);
     bead('mantle-gem-' + s, spark, [s * .255, 2.284, .29], .093);
     if (arcane || time) curve('ear-' + s, accent, [[s * .23, 2.966, .116, .096],
       [s * .479, 3.074, .085, .111], [s * .536, time ? 3.214 : 3.566, .011, .015]]);
     else plume('stole-' + s, [s * .176, 2.91, .27], [s * .262, 2.54, .396], [s * .224, 2.143, .446], .091, ice, steel);
   }
   if (arcane) {
+    ring('staff-halo','glow',[.881,2.921,.506],.283,[0,0,0],.021,'#a9ff88');
+    around(10,(a,i)=>box('staff-ray-'+i,'glow',[.881+.324*cos(a),2.921+.324*sin(a),.507],
+      [.057,.029,.024],[0,0,a],spark));
     twig('staff-post', navy, [.824, .289, .613], [.891, 2.928, .489], .041);
     bead('staff-gem', spark, [.881, 2.921, .498], .163, 'eye');
     oval('staff-aura',spark,[.881,2.921,.498],[.234,.242,.217],1,'glow');
@@ -1225,7 +1482,13 @@ function magi({ anatomy: k, body, accent, oval, curve, bead, plume, ring, twig, 
     repeat(n, i => {
       const a = time ? .617+i*.228 : i * PI * 2 / n;
       const at = radius => [cx + cos(a) * radius, y + sin(a) * radius, time ? .18 : .765];
-      if (time) box('staff-tick-'+i,'accent',at(r+.08),[.127,.119,.123],[0,0,a],honey);
+      if (time) {
+        box('staff-tick-'+i,'accent',at(r+.08),[.127,.119,.123],[0,0,a],honey);
+        const point = (angle, distance) => [cos(angle)*distance,sin(angle)*distance];
+        plate('staff-facet-'+i,i%2 ? honey : '#ffe9a8',[cx,y,.231],
+          [point(a-.096,r-.047),point(a,r+.166),point(a+.114,r+.113),point(a+.092,r-.116)],1,.041);
+        box('staff-dial-line-'+i,'glow',at(r-.123),[.104,.017,.033],[0,0,a],ivory);
+      }
       else if (i%4) twig('staff-tick-' + i,ink, at(r - .095), at(r + .083), .013,.019);
       else {
         bead('staff-boss-'+i,honey,at(r),.1);
@@ -1234,10 +1497,18 @@ function magi({ anatomy: k, body, accent, oval, curve, bead, plume, ring, twig, 
     });
     if (!time) twig('staff-post', navy, [-1.365,3.354,.835], [1.443,.742,.767], .052);
     if (time) {
+      bead('chest-jewel',honey,[0,2.251,.394],.113);
+      repeat(3,i=>box('buckle-strap-'+i,'body',[.013,1.596+i*.088,.287],[.667,.062,.047],[0,0,i===1 ? .101 : -.071],i===1?steel:ink));
       twig('staff-join',honey,[-.742,1.993,.151],[-.742,1.991,.563],.132,.153);
       repeat(3,i=>plume('tunic-'+i,[-.049,1.751,.182],[-.233-i*.114,1.317-i*.146,.299],
         [-.741-i*.103,.977-i*.193,.191],.173,ink,'#8b2645'));
     } else {
+      around(16,(a,i)=>box('staff-inlay-'+i,'accent',[cx+.806*cos(a),y+.806*sin(a),.788],
+        [.131,.02,.031],[0,0,.178+a],i%4 ? navy : honey));
+      for(const s of sides) {
+        plume('staff-petal-'+s,[-1.331,3.313,.843],[-1.282+s*.102,3.426,.855],
+          [-1.108+s*.204,3.499,.849],.057,honey,ivory,'accent');
+      }
       bead('staff-crown',honey,[-1.305,3.3,.832],.124);
       plume('staff-crown-fin',[-1.306,3.311,.818],[-1.134,3.544,.814],[-.778,3.628,.819],.071,honey,ivory,'accent');
     }
@@ -1247,6 +1518,20 @@ function magi({ anatomy: k, body, accent, oval, curve, bead, plume, ring, twig, 
 
 function flyingMachines({ anatomy: k, body, accent, bead, oval, curve, twig, box, ring, plume, plate }) {
   if (k === 'web-robot') {
+    // The camera looks down onto the wheel array and the slotted carapace.
+    curve('sensor-keel',navy,[[0,1.919,.773,.326,.153],[0,1.537,.828,.462,.153],
+      [0,1.267,.758,.371,.076],[0,1.104,.539,.186,.034]],ink);
+    for(const s of sides) {
+      plate('sensor-shroud-'+s,navy,[0,1.742,.913],
+        [[.047,.204],[.33,.143],[.471,-.111],[.368,-.069],[.206,-.297],[.062,-.134]],s,.076);
+      plume('scoop-'+s,[s*.412,1.616,.83],[s*.279,1.366,1.003],[s*.041,1.236,.936],.063,steel,navy);
+      curve('rail-'+s,steel,[[s*.127,1.937,.772,.023],[s*.379,2.067,.551,.058],
+        [s*.381,2.121,-.19,.061],[s*.202,2.064,-.689,.02]],navy);
+      repeat(3,i=>{
+        box('vent-'+s+'-'+i,'body',[s*(.167+i*.063),1.417+i*.072,.994],[.163,.039,.037],[0,.089,s*.391],ink);
+        box('face-light-'+s+'-'+i,'eye',[s*(.148+i*.063),1.442+i*.072,1.019],[.093,.012,.014],[0,.089,s*.391],accent);
+      });
+    }
     oval('shell', '#20253a', [0, 1.741, 0], [.548, .418, .873], 2, 'accent');
     repeat(3,i=>box('dorsal-led-'+i,'eye',[(i-1)*.128,2.15,-.099],[.048,.046,.417],[.093,0,0],accent));
     for (const s of sides) repeat(4, i => {
@@ -1262,7 +1547,15 @@ function flyingMachines({ anatomy: k, body, accent, bead, oval, curve, twig, box
       box(key+'-tire','body',end,[.171,.377,.393],[0,.289*s,0],ink);
       ring(key+'-roller','accent',end,.193,[0,1.219*s,0],.072,navy);
       bead(key+'-axle',steel,end,.097);
-      const r = .814 - .151 * (i%2);
+      plate(key+'-hinge',navy,[joint[0],joint[1],joint[2]+.253],
+        [[-.178,.045],[.051,.174],[.398,.113],[.222,.034],[.237,-.079],[-.031,-.132]],s,.081);
+      plate(key+'-inlay',steel,[joint[0],joint[1],joint[2]+.346],
+        [[-.102,.064],[.063,.128],[.296,.092],[.038,.064]],s,.024);
+      repeat(3,j=>box(key+'-tread-'+j,'accent',[s*x,y-.102+j*.098,end[2]+.203],
+        [.221,.042,.063],[0,-s*.192,0],navy));
+      curve(key+'-fork',steel,[[s*x,y+.388,z+.194,.028],
+        [s*(x+.112),y+.133,end[2]+.159,.062],[s*(x+.107),y-.066,end[2],.028]],navy);
+      const r = .993 - .041 * (i%2);
       oval('sensor-rim-'+s+'-'+i,body,[s*(.112+.182*(i%2)),1.691+.161*Math.floor(i/2),r],[.123,.123,.102],0);
       bead('sensor-' + s + '-' + i, accent, [s*(.112+.182*(i%2)),1.691+.161*Math.floor(i/2),r+.071], .078,'eye');
     });
@@ -1273,6 +1566,24 @@ function flyingMachines({ anatomy: k, body, accent, bead, oval, curve, twig, box
     const key = mini ? 'escort-' : 'airframe-';
     const at = (dx, dy, dz) => [x + r*(.607*dx-.795*dz), y + r*dy, z + r*(.795*dx+.607*dz)];
     const tint = mini ? '#816a32' : body;
+    curve(key+'spine',tint,[[...at(0,.274,.197),r*.147],[...at(0,.357,-.531),r*.171],
+      [...at(0,.212,-1.121),r*.075]],navy,[.607,0,.795]);
+    twig(key+'hub-cap',navy,at(0,.614,0),at(0,.702,0),r*.167,r*.102);
+    for(const s of sides) {
+      const rail=(j,x,y,z)=>[...at(s*x,y,z),j*r];
+      curve(key+'window-'+s,ink,[rail(.064,.102,.049,1.092),rail(.129,.247,.131,.779),
+        rail(.19,.317,.141,.327),rail(.126,.316,.172,-.12)],mini?'#c32916':'#223453',[0,1,0]);
+      curve(key+'window-rim-'+s,steel,[rail(.022,.148,.104,1.063),rail(.019,.311,.242,.823),
+        rail(.026,.498,.318,.261),rail(.031,.436,.254,-.188)],navy);
+      curve(key+'canopy-'+s,ink,[rail(.024,.394,.337,.503),rail(.031,.51,.144,.49),
+        rail(.036,.391,-.106,.478)],navy);
+      curve(key+'skirt-'+s,tint,[rail(.099,.106,-.246,1.051),rail(.059,.371,-.226,.586),
+        rail(.077,.498,-.179,-.083)],navy);
+      for(let j=0;j<2;j++) twig(key+'vent-'+s+'-'+j,ink,at(s*.442,.107,-.182-.241*j),
+        at(s*.523,-.063,-.149-.241*j),.023*r);
+      bead(key+'lamp-'+s,mini?red:ivory,at(s*.191,-.156,1.112),.051*r,'eye');
+      twig(key+'fin-'+s,steel,at(s*.089,.271,-1.511),at(s*.324,.276,-1.517),.061*r,.034*r);
+    }
     curve(key+'cabin',tint,[[...at(0,.063,-.773),.211*r],[...at(0,0,-.092),.439*r,.367*r],
       [...at(0,-.112,.858),.332*r,.231*r],[...at(0,-.176,1.205),.117*r]],steel,[.607,0,.795],12,'accent');
     curve(key+'glass',mini?'#7a301b':'#17182a',[[...at(0,.143,-.383),.252*r],[...at(0,.172,.301),.388*r,.261*r],
@@ -1298,17 +1609,41 @@ function flyingMachines({ anatomy: k, body, accent, bead, oval, curve, twig, box
         [...at(s*.42,-.083,.168),.022*r]]);
     }
   }
-  curve('tether',steel,[[-.19,1.218,.29,.024],[-.32,.386,.285,.021],[.81,.34,.109,.019],
-    [1.246,2.029,-.079,.022],[.92,2.67,-.37,.018],[-.523,2.81,-.611,.019]]);
+  // The three probes trail the airframe at different depths.
+  const probes=[[-.587,.559,.794],[1.161,1.039,.137],[-.263,2.357,.166]];
+  probes.forEach(([x,y,z],i)=>{
+    const key='probe-'+i;
+    curve(key+'-body',steel,[[x-.199,y-.051,z+.132,.059],[x,y,z,.106],[x+.157,y+.046,z-.087,.047]],navy);
+    for(const s of sides) plate(key+'-fin',steel,[x,y,z],[[0,0],[.176,s*.151],[.119,0]],1,.047);
+    bead(key+'-light',honey,[x-.197,y-.05,z+.147],.028,'eye');
+    const tails = [[-.068,1.161,.292,.018],[.213,1.214,.157,.018],[.126,1.587,-.052,.014]];
+    const bends = [[.617,.263,.69,.018],[1.038,.534,.211,.018],[.912,2.562,-.114,.013]];
+    curve(i ? 'tether-'+i : 'tether',ink,[tails[i],bends[i],[x+.147,y+.031,z-.071,.016]],navy,[1,0,0],6);
+  });
 }
 
 function goblin({ body, accent, oval, curve, twig, plume, plate }) {
-  oval('back', body, [0, 1.402, -.138], [.478, .834, .484], 2);
+  oval('back', jade, [0, 1.402, -.138], [.478, .834, .484], 2);
+  oval('belly', '#0b2f26',[0,1.292,.171],[.426,.529,.209],1,'dark');
+  oval('nose',jade,[0,2.227,.631],[.143,.065,.052],0);
+  plate('horn-highlight',ivory,[0,2.59,.671],[[.061,0],[-.011,.303],[-.039,.02]],1,.024);
+  repeat(3,i=>curve('belly-ridge-'+i,'#073929',[[-.361,1.163+i*.221,.238,.024],[0,1.08+i*.221,.396,.059],
+    [.361,1.163+i*.221,.238,.024]],jade));
   oval('head', body, [0, 2.344, .226], [.569, .416, .408], 2);
   oval('maw', ink, [0, 2.079, .563], [.217, .197, .086]);
   oval('tongue', red, [0,2.005,.629],[.109,.063,.037]);
   twig('horn', accent, [0, 2.55, .54], [0, 2.937, .642], .117, .014);
   for (const s of sides) {
+    oval('nostril-'+s,ink,[s*.049,2.221,.688],[.031,.017,.023],0);
+    curve('brow-'+s,body,[[0,2.39,.656,.049],[s*.248,2.524,.617,.085],[s*.433,2.494,.546,.061],
+      [s*.618,2.584,.491,.017]],jade);
+    curve('cheek-'+s,body,[[s*.163,2.249,.577,.026],[s*.273,2.156,.561,.074],
+      [s*.247,1.991,.531,.036],[s*.132,1.865,.416,.011]],jade);
+    curve('ear-rim-'+s,body,[[s*.177,2.485,.421,.084],[s*.684,2.771,.241,.124],
+      [s*1.073,2.666,.177,.083],[s*1.471,2.296,.13,.021]],jade);
+    curve('lower-lip-'+s,body,[[0,1.911,.589,.049],[s*.153,1.955,.631,.045],
+      [s*.184,2.119,.621,.024]],jade);
+    twig('incisor-'+s,ivory,[s*.049,2.184,.641],[s*.049,2.114,.664],.033,.003);
     plate('eye-' + s,ink,[0,2.29,.61],[[.02,.081],[.341,.221],[.222,.016],[.114,-.009]],s);
     plate('glare-' + s,ivory,[0,2.29,.658],[[.061,.079],[.304,.187],[.161,.026]],s,.012,'eye');
     oval('pupil-' + s,ink,[s*.172,2.379,.676],[.029,.045,.019],0);
@@ -1322,15 +1657,28 @@ function goblin({ body, accent, oval, curve, twig, plume, plate }) {
       [s*(.684-i*.111),2.13-i*.159,.309],.099,body,jade));
     twig('tooth-'+s,ivory,[s*.136,2.149,.649],[s*.113,1.984,.683],.054,.006);
     twig('elbow-spur-'+s,accent,[s*.648,1.426,.27],[s*.903,1.653,.123],.092,.006);
-    curve('leg-' + s, body, [[s * .096, 1.097, 0, .269], [s * 1.071, 1.112, 0, .341], [s * .565, .29, -.212, .134]]);
+    curve('leg-' + s, body, [[s*.096,1.097,0,.269],[s*.928,1.091,-.033,.374],[s*1.253,.939,-.089,.247],
+      [s*.73,.555,-.17,.145],[s*.565,.29,-.212,.134]],jade);
+    oval('thigh-'+s,body,[s*.979,.964,-.076],[.454,.357,.351],1);
+    repeat(4,i=>{
+      const y=1.029-i*.061;
+      plume('thigh-stripe-'+s+'-'+i,[s*.572,y+.145,.114],[s*.802,y,.273],
+        [s*1.203,y-.126,.193],.041,ink,jade);
+    });
     const key = 'pincer-claw-' + s;
     curve(key, body, [[s * .418, 1.991, .039, .156], [s * .642, 1.489, .249, .173],
       [s * .416, .307, .642, .093]], jade);
     oval(key + '-palm', body, [s * .469, .247, .739], [.272, .119, .186]);
+    curve(key+'-tendon',body,[[s*.646,1.622,.333,.063],[s*.618,1.197,.427,.081],
+      [s*.463,.416,.677,.034]],mint);
+    oval(key+'-shoulder',body,[s*.496,1.839,.144],[.197,.359,.134],1);
     oval('foot-' + s, body, [s * .743, .266, 0], [.369, .147, .246]);
     repeat(4, i => {
-      twig(key + '-digit-' + i, accent, [s * (.26 + .137 * i), .246, .784], [s * (.203 + .166 * i), .15, 1.123], .073, .007);
-      twig('toe-' + s + '-' + i, accent, [s * (.493 + .14 * i), .249, .166], [s * (.539 + .198 * i), .166, .502], .082, .006);
+      const u=.269+.124*i;
+      curve(key+'-digit-'+i,accent,[[s*u,.254,.775,.074],[s*(u-.047),.269,.929,.077],
+        [s*(u-.137),.132,1.129,.009]],ivory);
+      curve('toe-'+s+'-'+i,accent,[[s*(.643+.119*i),.256,.112,.081],[s*(.849+.127*i),.284,.227,.072],
+        [s*(1.027+.133*i),.148,.331,.006]],ivory);
     });
   }
 }
@@ -1345,16 +1693,35 @@ function rider({ body, accent, oval, curve, twig, plume, eyes, bead, plate }) {
   repeat(7,i=>plume('mane-'+i,[-.256,1.959,.601-i*.092],[.096,2.139,.538-i*.144],
     [.591,1.973-i*.089,.312-i*.174],.083,honey,ivory));
   plate('chevron',accent,[0,2.905,.206],[[-.313,.219],[0,.081],[.312,.228],[.076,-.175],[0,-.346],[-.092,-.154]]);
-  plate('visor',ice,[0,2.909,.268],[[-.213,.121],[0,.069],[.218,.114],[0,-.16]]);
+  plate('visor',ink,[0,2.909,.268],[[-.213,.121],[0,.069],[.218,.114],[0,-.16]],1,.041,'dark');
+  plate('nose-fin',steel,[0,2.903,.323],[[-.052,.099],[0,.171],[.052,.099],[0,-.224]],1,.091);
+  plume('streamer',[-.121,3.189,.071],[.367,3.511,-.472],[1.189,3.422,-.683],.082,accent,ink);
+  plume('tail-tuft',[0,1.514,-.854],[.695,1.605,-1.11],[1.182,.94,-1.177],.139,ivory,honey);
   curve('tail', honey, [[0, 1.476, -.833, .104], [.372, 1.56, -1.136, .175], [.898, 1.088, -1.226, .032]]);
   oval('rider', body, [0, 2.211, -.089], [.412, .65, .312], 2, 'accent');
   oval('helm', body, [0, 2.932, -.091], [.282, .369, .314], 2, 'accent');
   plume('horse-crest',[-.535,1.992,1.134],[-.321,2.179,.817],[-.213,2.349,.483],.128,accent,honey);
   for (const s of sides) {
-    oval('steed-eye-'+s, honey,[-.438+s*.196,1.784,1.063],[.077,.038,.041],0,'eye');
+    oval('steed-eye-'+s, honey,[-.438+s*.219,1.782,1.119],[.089,.041,.046],0,'eye');
+    curve('barding-'+s,body,[[-.267+s*.217,2.069,.742,.066],[-.449+s*.289,1.904,1.109,.085],
+      [-.722+s*.166,1.572,1.415,.019]],steel);
+    curve('bridle-'+s,honey,[[-.49+s*.257,1.812,1.026,.028],[-.638+s*.219,1.539,1.302,.041],
+      [-.686+s*.089,1.444,1.547,.02]],ivory);
+    plate('visor-frame-'+s,body,[0,3.067,.288],
+      [[0,.081],[.147,.168],[.263,.132],[.113,.018],[.076,-.073],[0,-.162]],s,.041);
+    curve('boot-ridge-'+s,steel,[[s*.482,1.466,.351,.031],[s*.61,1.287,.279,.043],
+      [s*.649,1.131,.134,.021]],navy);
+    plume('steed-fin-'+s,[-.461+s*.184,1.939,.816],[-.339+s*.314,2.079,.789],
+      [-.168+s*.376,2.191,.617],.089,body,ice);
+    plate('steed-visor-'+s,accent,[-.512,1.966,1.121],[[0,.079],[.317,.16],[.208,.013],[.048,-.109]],s,.053);
+    plate('breastplate-'+s,steel,[0,2.342,.227],[[0,.116],[.221,.184],[.347,.045],[.172,-.053],
+      [0,-.172]],s,.046);
+    plate('ridge-'+s,accent,[0,2.369,.281],[[0,.036],[.242,.137],[.318,.086],[.149,.066],[0,-.068]],s,.026);
+    curve('temple-'+s,accent,[[0,3.069,.269,.032],[s*.249,3.14,.176,.039],
+      [s*.261,2.937,.137,.026],[s*.134,2.658,.147,.008]],steel);
     oval('nostril-'+s,ink,[-.681+s*.093,1.512,1.523],[.043,.057,.028],0);
     curve('reins-'+s,honey,[[-.694+s*.169,1.486,1.34,.039],[-.403+s*.39,1.441,.923,.026],
-      [s*.743,2.076,.453,.025]]);
+      [s*.743,s>0 ? 2.341 : 2.011,.453,.025]]);
     plume('ear-'+s,[-.318+s*.203,1.949,.737],[-.306+s*.29,2.061,.701],[-.258+s*.376,2.243,.518],.082,horse,accent);
     curve('boot-'+s,body,[[s*.582,1.421,.228,.161],[s*.545,1.134,-.149,.129],[s*.599,.96,-.024,.093]],steel);
     for (const t of sides) {
@@ -1364,23 +1731,36 @@ function rider({ body, accent, oval, curve, twig, plume, eyes, bead, plate }) {
         [x-.211*t,.607,z+.171*t,.11],[...hoof,.091]],ink);
       oval('hoof-' + s + '-' + t,steel,hoof,[.119,.124,.151]);
     }
-    bead('eye-rider-' + s, honey, [s * .107, 2.881, .19], .043, 'eye');
+    plate('eye-rider-'+s,honey,[s*.093,2.903,.319],[[-.067,.016],[.071,.054],[.031,-.018]],s,.022,'eye');
     curve('horn-' + s, accent, [[s * .139, 3.059, .109, .084], [s * .368, 3.214, .16, .061], [s * .444, 3.573, .142, .008]]);
     curve('rider-leg-' + s, ink, [[s * .11, 1.784, -.053, .149], [s * .583, 1.354, .211, .147],
       [s * .553, 1.029, -.163, .117]], body);
     const key = 'pincer-rider-' + s;
-    curve(key, navy, [[s * .284, 2.447, .031, .171], [s * .731, 2.12, .108, .111], [s * .792, 1.973, .423, .106]], steel);
+    const lift=s>0 ? .392 : .046;
+    curve(key,navy,[[s*.284,2.447,.031,.171],[s*.731,2.12+lift*.611,.108,.111],
+      [s*.792,1.973+lift,.423,.106]],steel);
+    repeat(3,i=>{
+      const y=2.431-.084*i;
+      plate(key+'-pauldron-band-'+i,body,[s*(.449+.067*i),y,.366],
+        [[-.123,.036],[.121,.152],[.394,.129],[.259,.053],[.073,.063],[0,-.068]],s,.035);
+      plate('greave-'+s+'-'+i,steel,[s*.551,1.387-.116*i,.34-i*.071],
+        [[-.116,.044],[.033,.119],[.17,.029],[.03,-.078]],s,.033);
+    });
+    curve(key+'-handle',accent,[[s*.756,2.002+lift,.414,.061],[s*.991,2.145+lift,.289,.059],
+      [s*1.287,2.281+lift,.164,.043]],ink);
+    curve(key+'-thumb',ink,[[s*.754,1.917+lift,.445,.047],[s*.698,2.057+lift,.512,.051],
+      [s*.818,2.098+lift,.549,.034]],steel);
     oval(key + '-pauldron', body, [s * .473, 2.45, .074], [.279, .217, .284]);
     plate(key+'-crest',accent,[s*.472,2.473,.312],[[0,.227],[.303,.288],[.143,.175],[.45,.056],[.226,.065],[.359,-.167],[0,-.043]],s);
-    const tip = s>0 ? [-.672,1.952,1.322] : [-1.513,1.318,1.218];
-    const socket = [s*.85,2.069,.394];
+    const tip = s>0 ? [-.934,1.957,1.233] : [-1.513,1.318,1.218];
+    const socket = [s*.85,1.997+lift,.394];
     twig(key+'-lance',accent,socket,tip,.161,.009);
-    plume(key+'-ridge',socket,[s > 0 ? .309 : -1.099,s > 0 ? 2.156 : 1.882,.799],
+    plume(key+'-ridge',socket,[s > 0 ? .309 : -1.099,s > 0 ? 2.314 : 1.882,.799],
       tip,.077,'#ff3132',ivory,'accent');
-    oval(key+'-brace',steel,[s*.801,2.137,.204],[.185,.229,.154]);
-    bead(key + '-hand', steel, [s * .845, 1.95, .391], .159);
-    repeat(3,i=>curve(key + '-finger-' + i,ink,[[s*.932,1.866+.052*i,.456,.033],
-      [s*.818,1.873+.051*i,.565,.041],[s*.776,1.878+.059*i,.512,.029]],steel));
+    oval(key+'-brace',steel,[s*.801,2.137+lift*.639,.204],[.185,.229,.154]);
+    bead(key + '-hand', steel, [s*.845,1.95+lift,.391], .159);
+    repeat(3,i=>curve(key + '-finger-' + i,ink,[[s*.932,1.866+lift+.052*i,.456,.033],
+      [s*.818,1.873+lift+.051*i,.565,.041],[s*.776,1.878+lift+.059*i,.512,.029]],steel));
   }
 }
 
@@ -1389,6 +1769,10 @@ const builders = {
   ...skyBuilders,
   ...mechaBuilders,
   ...groveBuilders, ...reefBuilders,
+  ...emberBuilders,
+  ...stormBuilders,
+  ...lagoonBuilders,
+  ...faunaBuilders,
   ...mirageBuilders,
   ...scaleBuilders,
   ...swarmBuilders,

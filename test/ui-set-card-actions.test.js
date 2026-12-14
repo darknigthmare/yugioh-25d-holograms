@@ -1,3 +1,4 @@
+import { duelPhaseActions } from '../src/ui/DuelPhaseActions.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -407,7 +408,7 @@ function decisionUiFixture({ spatial = false } = {}) {
       click: () => listeners.get('click')?.({ stopPropagation() {} })
     };
   };
-  const buttons = new Map(['btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon']
+  const buttons = new Map(['phase-battle', 'phase-main2', 'phase-end', 'btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon']
     .map(id => [id, element('button')]));
   buttons.get('btn-pendulum-summon').disabled = true;
   const actions = { nativeActions: [{ id: 'core-offered-action' }], canBattlePhase: true,
@@ -419,7 +420,7 @@ function decisionUiFixture({ spatial = false } = {}) {
     show(request) { this.shown.push(request); this.active = spatial; return spatial; },
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
-  const context = vm.createContext({ game, boardDecision: board, pendingDecisionResolver: null,
+  const context = vm.createContext({ duelPhaseActions, game, boardDecision: board, pendingDecisionResolver: null,
     isBoardAnnouncement, createBoardAnnouncement, getCardImageUrl: () => null,
     isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
@@ -500,7 +501,7 @@ test('finishing a pending choice rechecks current phase authority instead of bli
   actions.nativeActions = [];
   context.finishDecision('0');
   assert.equal(await choice, '0');
-  for (const id of ['btn-next-phase', 'btn-end-turn', 'btn-native-actions']) {
+  for (const id of ['phase-battle', 'phase-main2', 'phase-end', 'btn-next-phase', 'btn-end-turn', 'btn-native-actions']) {
     assert.equal(buttons.get(id).disabled, true, `${id} has no current core authority`);
     assert.equal(buttons.get(id).getAttribute('aria-disabled'), 'true');
     assert.equal(buttons.get(id).dataset.decisionSuspended, undefined);

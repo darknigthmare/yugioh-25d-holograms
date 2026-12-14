@@ -13,6 +13,7 @@ import { normalizeStrictCardId } from '../src/core/StrictCardRegistry.js';
 import { createTcgFormatPolicy } from '../src/core/tcg/TcgCardLegality.js';
 import { isSupportedNativeCatalogueCard, createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
 import { TCGMatchClock } from '../src/ui/TCGMatchClock.js';
+import { duelPhaseActions } from '../src/ui/DuelPhaseActions.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from '../src/content/DuelistAvatarCatalog.js';
 
 const mainSource = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
@@ -48,9 +49,14 @@ function betweenGamesSave({ swiss = false } = {}) {
 
 function element() {
   const attrs = new Map();
+  const classes = new Set();
   return {
-    innerHTML: '', textContent: '', disabled: false,
-    classList: { add() {}, remove() {}, toggle() {} },
+    innerHTML: '', textContent: '', disabled: false, dataset: {},
+    classList: {
+      add: token => classes.add(token), remove: token => classes.delete(token),
+      contains: token => classes.has(token),
+      toggle: (token, force = !classes.has(token)) => force ? classes.add(token) : classes.delete(token)
+    },
     setAttribute: (name, value) => attrs.set(name, value),
     getAttribute: name => attrs.get(name)
   };
@@ -147,7 +153,8 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     cancelUiAnimations: noop, cancelBoardAnimations: noop,
     activeDuelInProgress: false, lastDuelResult: null,
     activeDialog: null, recordedFinishedGames: new WeakSet(),
-    restartBtn: element(), nextPhaseBtn: element(), endTurnBtn: element(), gameoverModal: element(),
+    duelPhaseActions, restartBtn: element(), nextPhaseBtn: getElement('btn-next-phase'),
+    endTurnBtn: getElement('btn-end-turn'), gameoverModal: element(),
     pendingDecisionResolver: null, selectedAttackerIndex: null,
     currentDraggedUid: null, selectedHandUid: null, pendingAction: null,
     previousPendulumAvailable: false,
@@ -164,7 +171,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
   vm.runInContext(mainSource.slice(presetBegin, presetEnd), context);
   for (const name of ['isTemplateExtraDeckCard', 'canonicalCustomDeckIds', 'normalizeCustomDeckIds',
     'getCustomDeckCards', 'selectDeckChoice', 'persistMatchBetweenDuels',
-    'updateMatchScoreboard', 'stopMatchClock', 'syncMatchClock', 'finishMatchAtTime',
+    'updateMatchScoreboard', 'stopMatchClock', 'syncMatchClock', 'syncPendingDecisionControls', 'finishMatchAtTime',
     'restorePersistedMatchBetweenDuels', 'synchronizeDuelistAvatarAppearance', 'initGameInstance']) {
     // Module loading is the UI boundary, analogous to the existing audio and
     // rendering injection. The loaded class still runs the real WASM engine.
@@ -472,6 +479,10 @@ test('Swiss restoration keeps its saved remaining time and expiry closes the Mat
   assert.equal(intervals.size, 0);
   assert.ok(removals.length > 0);
   assert.match(nodes.get('gameover-title').textContent, /DOUBLE DÉFAITE/);
+  for (const id of ['phase-battle', 'phase-main2', 'phase-end', 'btn-next-phase', 'btn-end-turn']) {
+    assert.equal(nodes.get(id).disabled, true, id);
+    assert.equal(nodes.get(id).getAttribute('aria-disabled'), 'true', id);
+  }
 });
 
 test('an already expired Swiss save never launches or obtains a fresh 50-minute round', () => {

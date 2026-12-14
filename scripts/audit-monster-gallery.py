@@ -37,6 +37,17 @@ def check(page, url, width, out):
         page.screenshot(path=out / f'{name}-{width}.png', animations='disabled')
 
     capture('galerie')
+    for race, count in [('Beast', 431), ('Thunder', 153), ('Pyro', 162), ('Aqua', 293)]:
+        page.select_option('#mg-race', value=race)
+        assert page.inner_text('#mg-count').startswith(f'{count} ')
+        assert page.locator('#mg-meter').evaluate('el => el.value') == 1
+        assert f'{count} / {count}' in page.inner_text('#mg-coverage')
+    capture('aqua')
+    page.select_option('#mg-mode', value='shared')
+    assert not page.locator('#mg-grid button').count()
+    assert page.locator('#mg-meter').evaluate('el => el.value') == 1
+    page.select_option('#mg-race', value='')
+    page.select_option('#mg-mode', value='individual')
     first = page.get_attribute(canvas, 'data-monster')
     click('#mg-forward')
     assert page.get_attribute(canvas, 'data-monster') != first
@@ -96,6 +107,24 @@ def check(page, url, width, out):
         assert page.locator('#mg-stage').evaluate("el => el.style.getPropertyValue('--mg-edge')") == f'{100-value}%'
     reveal.fill('50')
     capture('superposition')
+    box = page.locator('.mg-frames').bounding_box()
+    angle = page.get_attribute('#mg-host', 'data-token-atlas-angle')
+    x, y = box['x'] + box['width'] * .5, box['y'] + box['height'] * .35
+    target = x - box['width'] * .24
+    if width < 500:
+        cdp = page.context.new_cdp_session(page)
+        for event, pos in [('touchStart', x), ('touchMove', target), ('touchEnd', None)]:
+            cdp.send('Input.dispatchTouchEvent', dict(type=event,
+                     touchPoints=[] if pos is None else [dict(x=pos, y=y)]))
+        cdp.detach()
+    else:
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(target, y, steps=6)
+        page.mouse.up()
+    page.wait_for_function("() => Math.abs(document.querySelector('#mg-reveal').value - 74) < 2", timeout=5000)
+    assert page.get_attribute('#mg-host', 'data-token-atlas-angle') == angle
+    capture('separation')
     click('#mg-overlay')
     click('#mg-compare')
     assert not page.is_visible('#mg-source') and not page.is_visible('#mg-split')
