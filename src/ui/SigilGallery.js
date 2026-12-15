@@ -1,8 +1,10 @@
+import { showGalleryIdentity } from './GalleryIdentity.js';
+import './GalleryIdentity.css';
 import './SigilGallery.css';
 import { mountArtwork } from './LocalArtwork.js';
 import { applySigil, proxySigil } from './ProxySigils.js';
 import { activationKind, showActivation } from './SpellTrapEffects.js';
-import { familyName, printedId, statusLabel, sigilArtwork, sigilImagePath, sigilResults } from './SigilCatalogue.js';
+import { familyName, statusLabel, sigilArtwork, sigilImagePath, sigilResults } from './SigilCatalogue.js';
 export { sigilCatalogue } from './SigilCatalogue.js';
 
 const size = 12;
@@ -42,7 +44,7 @@ export class SigilGallery {
         </header>
         <section class="sg-browser" aria-label="Rechercher une carte">
           <div class="sg-tools">
-            <input id="sg-query" type="search" placeholder="Nom, numéro, effet ou motif…" aria-label="Nom, numéro, effet ou motif">
+            <input id="sg-query" type="search" placeholder="Nom FR/EN, nº, effet, motif…" aria-label="Nom français ou anglais, numéro, effet ou motif">
             <button id="sg-reset">Effacer</button>
           </div>
           <div class="sg-filters">
@@ -55,8 +57,8 @@ export class SigilGallery {
               <option value="image">D’origine</option>
               <option value="bundled">Ajouts locaux</option>
               <option value="personal">Mes imports</option>
-              <option value="emblem">Emblèmes seuls</option>
-              <option value="proxy">Avec emblème</option></select>
+              <option value="emblem">Proxys visibles</option>
+              <option value="proxy">Tous les proxys</option></select>
           </div>
           <div class="sg-nav"><output id="sg-count"></output>
             <button id="sg-prev" aria-label="Page précédente">‹</button>
@@ -64,14 +66,17 @@ export class SigilGallery {
             <span id="sg-pages"></span><button id="sg-next" aria-label="Page suivante">›</button>
           </div>
           <div id="sg-grid"></div>
-          <p hidden id="sg-empty">Aucun résultat. Modifiez vos filtres ou recherchez le nom anglais de la carte.</p>
+          <p hidden id="sg-empty">Aucun résultat. Essayez un nom français ou anglais, un numéro ou un autre filtre.</p>
         </section>
         <article id="sg-detail" aria-labelledby="sg-name">
           <small id="sg-meta"></small>
           <h3 id="sg-name"></h3>
           <div class="sg-stage"><button id="sg-back" aria-label="Carte précédente">‹</button>
             <div id="sg-art"></div><button id="sg-forward" aria-label="Carte suivante">›</button></div>
-          <div class="sg-caption"><span id="sg-credit"></span><strong id="sg-status"></strong></div>
+          <div class="gallery-reference"><span id="sg-credit"></span>
+            <a id="sg-official" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>
+          </div>
+          <strong id="sg-status"></strong>
           <div class="sg-actions"><button id="sg-demo">Jouer l’effet</button><button id="sg-add">Ajouter au Deck</button></div>
           <output id="sg-note" aria-live="polite"></output>
           <h4>Texte de la carte</h4><p id="sg-text"></p>
@@ -82,7 +87,7 @@ export class SigilGallery {
     $('art').addEventListener('artwork-unavailable', () => {
       const { card } = this.results[this.index];
       $('credit').dataset.origin = 'emblem';
-      $('credit').textContent = 'Proxy · ' + proxySigil(card.id, card.card_type).motif;
+      $('credit').textContent = 'Proxy · Emblème ' + proxySigil(card.id, card.card_type).motif;
       $('note').textContent = 'Import personnel indisponible.';
     });
     $('close').hidden = !actions.close;
@@ -158,6 +163,7 @@ export class SigilGallery {
   close() {
     this.active = false;
     this.version++;
+    this.$('official').removeAttribute('href');
     this.$('art').replaceChildren();
     this.$('grid').replaceChildren();
   }
@@ -189,20 +195,21 @@ export class SigilGallery {
     if (page !== this.page) {
       this.page = page;
       $('grid').replaceChildren();
-      for (const [offset,{card}] of this.results.slice(page*size,(page+1)*size).entries()) {
+      for (const [offset,{card,identity}] of this.results.slice(page*size,(page+1)*size).entries()) {
         const button = document.createElement('button');
         button.dataset.family = card.card_type;
-        button.setAttribute('aria-label',familyName(card)+' · '+card.name);
-        button.title = card.name;
+        button.setAttribute('aria-label',familyName(card)+' · '+identity.label);
+        button.title = identity.label;
         art(button, card);
         const name = document.createElement('span');
-        name.textContent = card.name;
+        name.textContent = identity.name;
+        name.lang = identity.lang;
         button.append(name);
         button.onclick = () => this.draw(page*size+offset);
         $('grid').append(button);
       }
     }
-    if (!total) { $('art').replaceChildren(); return; }
+    if (!total) { $('art').replaceChildren(); $('official').removeAttribute('href'); return; }
     const { card, limit, subtype } = this.results[index];
     [...$('grid').children].forEach((el, i) => el.setAttribute('aria-pressed',String(i === index%size)));
     const current = $('grid').children[index%size];
@@ -212,12 +219,12 @@ export class SigilGallery {
     $('back').disabled = index === 0;
     $('forward').disabled = index+1 === total;
     $('detail').dataset.family = card.card_type;
-    $('meta').textContent = familyName(card)+' · '+subtype+'    /    Nº '+printedId(card);
-    $('name').textContent = card.name;
+    $('meta').textContent = familyName(card)+' · '+subtype+'    /    '+this.results[index].identity.numberLabel;
+    showGalleryIdentity($, this.results[index]);
     art($('art'),card);
     const source = sigilArtwork(card);
     $('credit').dataset.origin = source;
-    $('credit').textContent = source === 'emblem' ? 'Proxy · ' + proxySigil(card.id,card.card_type).motif
+    $('credit').textContent = source === 'emblem' ? 'Proxy · Emblème ' + proxySigil(card.id,card.card_type).motif
       : source === 'personal' ? 'Import personnel'
       : source === 'bundled' ? 'Illustration fournie'
       : 'Illustration locale';

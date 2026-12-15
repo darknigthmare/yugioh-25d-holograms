@@ -11,7 +11,7 @@ const team = { startingLP: 8000, startingDrawCount: 0, drawCountPerTurn: 0 };
 const jinzo7 = 32809211, blueEyes = 89631139, guardian = 91152256;
 const laJinn = 97590747, darkMagician = 46986414, mysticalElf = 15025844;
 
-async function duel(t, { defenders, attackers, difficulty = 'normal', lp = 8000, trap, hand, decide }) {
+async function duel(t, { defenders, attackers, difficulty = 'normal', lp = 8000, trap, hand, decide, aiHand = [] }) {
   const messages = [], chains = [];
   const game = new NativeDuelGame({
     onDecision(request) {
@@ -46,6 +46,8 @@ async function duel(t, { defenders, attackers, difficulty = 'normal', lp = 8000,
   }
   add(0, defenders);
   add(1, attackers);
+  aiHand.forEach((code, sequence) => game.runtime.addCard({ code, controller: 1,
+    location: L.HAND, sequence, position: P.FACEDOWN_DEFENSE }));
   if (hand) game.runtime.addCard({ code: hand, controller: 0, location: L.HAND,
     sequence: 0, position: P.FACEDOWN_DEFENSE });
   if (trap) game.runtime.addCard({ code: trap, controller: 0, location: L.SZONE,
@@ -151,4 +153,46 @@ test('Battle Mania requires the attack despite higher opposing ATK', async t => 
   assert.equal(game.opponentLP, 6800);
   assert.equal(game.opponentMonsters[0], null);
   assert.equal(game.currentTurn, 'player');
+});
+
+for (const [description, defenders, count, lp] of [
+  ['declines against a stronger survivor', [guardian, blueEyes], 1, 8000],
+  ['continues directly on an empty field', [guardian], 2, 6200],
+  ['switches targets when a weaker survivor remains', [guardian, mysticalElf], 2, 7600]
+]) test('AI replay after Compulsory ' + description, async t => {
+  const { game, messages, attacks } = await duel(t, {
+    defenders, attackers: [laJinn], trap: 94192409,
+    decide(prompt, request, log) {
+      if (prompt.type === M.SELECT_CHAIN && log.some(m => m.type === M.ATTACK)) return 0;
+      // Remove the original target, even when the AI prioritizes Mystical Elf.
+      if (prompt.type === M.SELECT_CARD) {
+        const seq = log.find(m => m.type === M.ATTACK).target.sequence;
+        return [String(prompt.selects.findIndex(ref => ref.controller === 0 && ref.sequence === seq))];
+      }
+    }
+  });
+  assert.equal(messages.filter(m => m.type === M.SELECT_YESNO && m.description === 30n).length, 1);
+  assert.equal(attacks.length, count);
+  assert.equal(game.playerLP, lp);
+  assert.equal(game.opponentLP, 8000);
+  assert.equal(game.opponentMonsters[0].id, laJinn);
+  assert.equal(messages.some(m => m.type === M.DAMAGE_STEP_START), count === 2);
+  if (count === 2) assert.equal(attacks.at(-1).target?.sequence ?? null, defenders.length > 1 ? 0 : null);
+});
+
+for (const [name, monster, boost, lp, expected] of [
+  ['Honest', blueEyes, 37742478, 2500, 0],
+  ['Dark Honest', darkMagician, 26914168, 2300, 0],
+  ['Kalut', 14785765, 85215458, 1000, 0],
+  ['conserve Honest if already winning without lethal', blueEyes, 37742478, 8000, 6400]
+]) test('native Damage Step on offense: ' + name, async t => {
+  const { messages, game } = await duel(t, { defenders: [guardian], attackers: [monster], aiHand: [boost], lp });
+  const paid = messages.filter(m => m.type === M.CHAINING && m.code === boost);
+  assert.equal(paid.length, expected ? 0 : 1);
+  assert.equal(game.playerLP, expected);
+  if (!expected) {
+    assert.equal(game.winner, 'opponent');
+    assert.ok(messages.indexOf(paid[0]) > messages.findIndex(m => m.type === M.DAMAGE_STEP_START));
+    assert.ok(game.opponentGraveyard.some(c => c.id === boost));
+  } else assert.ok(game.opponentHand.some(c => c.id === boost));
 });

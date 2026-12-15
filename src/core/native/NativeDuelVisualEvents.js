@@ -25,6 +25,7 @@ const LOCATION = Object.freeze({ DECK: 1, HAND: 2, MZONE: 4, SZONE: 8,
 const FACEUP = 5;
 const FACEDOWN = 10;
 const DESTROY_REASON = 1;
+const BATTLE_REASON = 0x20;
 const EFFECT_REASON = 0x40;
 const DISCARD_REASON = 0x4000;
 const REDIRECT_REASON = 0x4000000;
@@ -567,7 +568,13 @@ export function translateNativeVisualEvents(message, context = {}) {
         const grouped = publicReason && observeMassDestruction(context.resolvingLink, from, msg.reason);
         // A hidden monster's destruction identifies only its former public zone.
         const oldCard = faceUp(msg.from?.position) ? previous ?? card : null;
+        // BATTLE alone marks a potential destruction. A replacement may
+        // still save the monster. Only a public MOVE with both reason flags
+        // confirms that the marked participant was destroyed by this battle.
+        const battleDestruction = oldCard && markedForBattle && context.battleLifecycle.damageStepActive
+          && Number.isInteger(msg.reason) && (msg.reason & BATTLE_REASON) && (msg.reason & DESTROY_REASON);
         add({ type: 'destroy', ...refFields(from), card: oldCard, hidden: !oldCard,
+          ...(battleDestruction ? { nativeBattleDestruction:true, nativeAttackId:context.battleLifecycle.activeAttackId } : {}),
           faceDown: !oldCard, ...(grouped ? { nativeMassDestruction: true } : {}) });
       }
       if (from && ['spell', 'field', 'pendulum'].includes(from.zoneType)

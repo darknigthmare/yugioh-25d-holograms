@@ -234,3 +234,42 @@ test('progress counters have unique keys, explicit totals, and matching 3D and a
   }).length;
   assert.deepEqual(effects.slice(2), [count, DUEL_BOARD_EFFECTS.length]);
 });
+
+test('the Damage Step includes only validated changes in its own window, preserving costs, recovery and overkill', () => {
+  const { hud } = fixture();
+  const id='native-public-attack-1';
+  const attack={type:'attack-direct',attackerSide:'opponent',atkZoneType:'main',atkZoneIndex:2,target:'player',nativeAttackId:id};
+  hud.handle(attack);
+  hud.handle({...life,target:'opponent'});
+  hud.handle({type:'damage-step',stage:'start'});
+  hud.handle({...life,reason:'cost',amount:500,cost:true});
+  hud.handle({...life,type:'lp-gain',reason:'recover',amount:250,previousLP:0,lp:250,delta:250});
+  hud.handle({ ...attack,type:'attack-impact',nativeBattleConfirmed:true,direct:true });
+  hud.handle({...life,nativeLPConfirmed:false});
+  hud.handle({...life,private:true});
+  hud.handle({...life,amount:400});
+  hud.handle(life);
+  hud.handle({type:'damage-step',stage:'end'});
+  hud.handle({...life});
+  const row=hud.recap.timeline.rows.find(r=>r.kind==='battle');
+  assert.deepEqual(row.step.changes.map(c=>c.reason),['cost','recover','damage']);
+  assert.deepEqual(row.step.changes.map(c=>c.amount),['−500 LP','+250 LP','−500 LP']);
+  assert.match(row.step.changes[0].detail,/Avant le calcul/);
+  assert.match(row.step.changes[2].detail,/Après le calcul.*800 dégâts/);
+  assert.ok(row.step.finished);
+  hud.reset();
+  assert.equal(hud.recap.timeline.rows.length,0);
+});
+
+test('battle substeps use the confirmed phase and do not expose a pending prompt', () => {
+  const { hud,nodes }=fixture();
+  for (const [step,caption,full] of [['start','Début BP','Début du combat'],['battle','Combat','Combat'],
+    ['damage','Dégâts','Damage Step'],['damage-calculation','Calcul','Calcul des dommages'],['end','Fin BP','Fin du combat']]) {
+    hud.update({ engine:'ocgcore-wasm',currentTurn:'player',turnCount:2,currentPhase:'battle',nativeBattleStep:step,
+      get pendingNativeDecision(){return trap();} });
+    assert.equal(nodes['duel-turn-phase'].textContent,caption);
+    assert.equal(nodes['duel-turn']['aria-label'],'Tour 2 · Vous · '+full);
+  }
+  hud.update({ engine:'ocgcore-wasm',currentTurn:'player',turnCount:2,currentPhase:'main2',nativeBattleStep:'damage' });
+  assert.equal(nodes['duel-turn-phase'].textContent,'Main 2');
+});

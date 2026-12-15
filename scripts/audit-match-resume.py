@@ -2,8 +2,9 @@
 """Check timed and untimed Matches with real buttons and a Side Deck reload.
 
 After npm run build, run python scripts/audit-match-resume.py --output PATH.
-Requires Python Playwright with Chromium. Only the isolated local browser uses
+Requires Node.js and Python Playwright with Chromium. Only the isolated local browser uses
 a fixed opening seed, a one-request failure and simulated Side/round deadlines.
+The two Duel 3 paths start from production MatchController checkpoints.
 """
 import argparse
 import functools
@@ -11,6 +12,7 @@ import hashlib
 import importlib.util
 import json
 import shutil
+import subprocess
 import tempfile
 import threading
 from http.server import ThreadingHTTPServer
@@ -283,10 +285,130 @@ def run_case(page, url, output, case, captures):
     case['passed'] = True
 
 
+def run_duel_three(page, url, output, case, captures, fixture):
+    """Load a real controller save and play the preparation before Duel 3."""
+    draw = case['name'] == 'duel3-draw'
+    mobile = case['width'] < 600
+    initial = json.loads(fixture['controller'])
+    opponent = initial['controller']['stagedDecks']['opponent']
+    player = initial['controller']['stagedDecks']['player']
+    score = 'Vous 0-1 IA' if draw else 'Vous 1-1 IA'
+    extra = '.side-deck-card[data-section="extraDeck"][data-index="0"]'
+    side_extra = '.side-deck-card[data-section="sideDeck"][data-index="1"]'
+    summary = page.locator('.side-deck-summary')
+    initial_label = summary.locator('.side-deck-registration')
+    active_reset = summary.locator('[data-reset="active"]')
+    registered_reset = summary.locator('[data-reset="registered"]')
+
+    def capture(stage):
+        path = output / f"{case['name']}-{stage}.png"
+        page.screenshot(path=str(path), animations='disabled')
+        captures[path.name] = digest(path)
+
+    def click(target):
+        target.tap() if mobile else target.click()
+
+    def codes(deck):
+        return {zone: [int(c['id']) for c in cards] for zone, cards in deck.items()}
+
+    def checkpoint():
+        saved = page.evaluate(f'() => JSON.parse({SAVED})')
+        state = json.loads(saved['controller'])
+        assert state['engine']['state']['status'] == 'between_games'
+        assert state['engine']['state']['games'] == initial['engine']['state']['games']
+        assert state['controller']['pendingFirstPlayerDecision'] == initial['controller']['pendingFirstPlayerDecision']
+        assert codes(state['controller']['stagedDecks']['opponent']) == codes(opponent)
+        assert saved['clock']['sideEndsAtRemainingMs'] == fixture['clock']['sideEndsAtRemainingMs']
+        assert saved['clock']['deadlineEpochMs'] <= fixture['clock']['deadlineEpochMs']
+        assert 0 < saved['clock']['remainingMs'] <= fixture['clock']['remainingMs']
+        return state['controller']['stagedDecks'].get('player')
+
+    def verify():
+        page.locator('#side-deck-modal').wait_for(state='visible')
+        assert score in page.locator('#side-deck-score').inner_text()
+        assert ('Duel nul' in page.locator('#side-deck-score').inner_text()) == draw
+        assert ('Vous avez gagné le tirage au sort.' in page.locator('#side-deck-score').inner_text()) == draw
+        assert page.locator('#side-deck-order').inner_text() == 'Duel 3 · Vous commencez'
+        assert page.locator(STARTER).is_visible() == draw
+        assert page.locator(STARTER).is_checked()
+        assert page.locator(MAIN).inner_text() == player['mainDeck'][0]['name']
+        assert page.locator(extra).inner_text() == player['extraDeck'][0]['name']
+        assert '1 échange depuis le dernier Duel' in summary.inner_text()
+        assert initial_label.inner_text() == '2 échanges par rapport au Duel 1'
+        assert summary.locator('[data-baseline="active"]').count() == 1
+        registered = summary.locator('[data-baseline="registered"]')
+        assert registered.count() == 2
+        assert player['mainDeck'][0]['name'] in registered.nth(0).inner_text()
+        assert player['extraDeck'][0]['name'] in registered.nth(1).inner_text()
+        assert codes(checkpoint()) == codes(player)
+        assert not page.evaluate("""() => {
+            const content = document.querySelector('.side-deck-content');
+            return document.body.scrollWidth > innerWidth || content.scrollWidth > content.clientWidth;
+        }""")
+
+    page.set_default_timeout(20000)
+    page.on('dialog', lambda dialog: dialog.accept())
+    page.on('pageerror', lambda error: case['errors'].append(str(error)))
+    page.add_init_script(ui.RNG_FIXTURE)
+    response = page.goto(url, wait_until='domcontentloaded')
+    assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
+    assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
+    verify()
+    case['fixture'] = 'MatchController • Duel 2 nul' if draw else 'MatchController • 1-1'
+    case['initial'] = summary.inner_text()
+    summary.scroll_into_view_if_needed()
+    capture('initial')
+    click(registered_reset)
+    assert initial_label.inner_text() == 'Composition du Duel 1 rétablie'
+    assert codes(checkpoint()) == codes(initial['engine']['state']['registeredDecks']['player'])
+    page.reload(wait_until='domcontentloaded')
+    page.locator('#side-deck-modal').wait_for(state='visible')
+    assert initial_label.inner_text() == 'Composition du Duel 1 rétablie'
+    assert registered_reset.count() == 0
+    click(active_reset)
+    assert 'Même composition qu’au dernier Duel' in summary.inner_text()
+    assert initial_label.inner_text() == '1 échange par rapport au Duel 1'
+    assert checkpoint() is None
+    click(page.locator(extra))
+    assert page.locator(side_extra).get_attribute('data-destination') == 'Extra'
+    click(page.locator(side_extra))
+    verify()
+    case['csp'] = page.evaluate('() => window.__auditCspViolations || []')
+    page.reload(wait_until='domcontentloaded')
+    verify()
+    case['restored'] = page.locator('#side-deck-feedback').inner_text()
+    assert 'Match restauré avant le Duel 3' in case['restored']
+    if not mobile:
+        page.route('**/assets/NativeDuelGame-*.js', lambda route: route.abort('failed'), times=1)
+        click(page.locator('#btn-start-next-duel'))
+        ui.wait_until(page, """() => document.querySelector('#side-deck-feedback').textContent.includes('Réessayez')""")
+        verify()
+        case['retry'] = page.locator('#side-deck-feedback').inner_text()
+    click(page.locator('#btn-start-next-duel'))
+    page.wait_for_selector('#player-hand .card-entity')
+    ui.wait_until(page, '() => !document.querySelector("#btn-end-turn").disabled')
+    case['score'] = page.locator('#match-status').inner_text()
+    assert 'DUEL 3' in case['score'] and score in case['score']
+    assert page.locator('#match-clock').is_visible()
+    assert page.locator('#player-hand .card-entity').count() == 5
+    assert page.evaluate(SAVED) is None
+    capture('duel')
+    click(page.locator('#btn-reset'))
+    page.locator('#gameover-modal').wait_for(state='visible')
+    case['result'] = page.locator('#match-status').inner_text()
+    assert 'MATCH PERDU' in case['result']
+    assert ('Vous 0-2 IA' if draw else 'Vous 1-2 IA') in case['result']
+    assert page.evaluate(SAVED) is None
+    case['csp'].extend(page.evaluate('() => window.__auditCspViolations || []'))
+    assert not case['errors'] and not case['csp'], case
+    case['passed'] = True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--third-duel-only', action='store_true', help='Only check the two saved Duel 3 preparations')
     parser.add_argument('--chromium', default=shutil.which('chromium') or shutil.which('chromium-browser'))
     args = parser.parse_args()
     output = args.output or Path(tempfile.mkdtemp(prefix='match-resume-'))
@@ -301,14 +423,28 @@ def main():
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=args.chromium, headless=True)
                 for name, width, height in [('desktop', 1366, 900), ('mobile', 390, 844),
-                                            ('cutoff', 1366, 900), ('untimed', 320, 700)]:
+                                            ('cutoff', 1366, 900), ('untimed', 320, 700),
+                                            ('duel3', 1366, 900), ('duel3-draw', 390, 844)]:
+                    if args.third_duel_only and not name.startswith('duel3'):
+                        continue
                     case = {'name': name, 'width': width, 'height': height, 'errors': []}
                     report['cases'].append(case)
-                    context = browser.new_context(viewport={'width': width, 'height': height},
+                    fixture = storage = None
+                    if name.startswith('duel3'):
+                        args3 = ['node', ROOT / 'scripts/match-duel3-fixture.mjs']
+                        if name == 'duel3-draw':
+                            args3.append('--draw')
+                        fixture = json.loads(subprocess.check_output(args3, cwd=ROOT))
+                        storage = {'cookies': [], 'origins': [{'origin': url.rstrip('/'), 'localStorage': [
+                            {'name': 'ygo_active_match_v1', 'value': json.dumps(fixture)}]}]}
+                    context = browser.new_context(storage_state=storage, viewport={'width': width, 'height': height},
                                                   is_mobile=width < 600, has_touch=width < 600, reduced_motion='reduce')
                     page = context.new_page()
                     try:
-                        run_case(page, url, output, case, report['captures'])
+                        if fixture:
+                            run_duel_three(page, url, output, case, report['captures'], fixture)
+                        else:
+                            run_case(page, url, output, case, report['captures'])
                     except Exception as error:
                         case['failure'] = repr(error)
                         page.screenshot(path=str(output / f'{name}-failure.png'), animations='disabled')

@@ -752,3 +752,72 @@ test('an opponent’s concealed target and a stale GY target cannot reveal a nam
   assert.deepEqual(await resolveNativeDuelPrompt({ runtime, prompt: gravePrompt, cardReader: reader,
     legalAI: () => null }), pass);
 });
+
+for (const [name, counter, lp, discard] of [
+  ['Solemn Judgment', 41420027, 4000, false], ['Magic Jammer', 77414722, 8000, true],
+  ['Magic Drain', 59344077, 8000, false], ['Baronne de Fleur', 84815190, 8000, false]
+]) test(name + ' negates an opposing Spell activation using its real cost', async t => {
+  const s = await session(t, [[81439173, 0, 2], [counter, 1, counter === 84815190 ? 4 : 8], [89631139, 1, 2]]);
+  await s.activate(81439173);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [81439173, counter]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_NEGATED).map(m => m.chain_size), [1]);
+  assert.deepEqual(s.zone(0, 1), [89631139]);
+  assert.deepEqual(s.zone(1, 2), discard ? [] : [89631139]);
+  assert.equal(s.runtime.queryField().players[1].lp, lp);
+});
+
+for (const [counter, lp] of [[40605147, 6500], [49010598, 8000]]) {
+  test('link 3 ' + counter + ' protects Foolish Burial from Ash while preserving her paid cost', async t => {
+    const s = await session(t, [[81439173, 0, 2], [counter, 0, 8], [97590747, 0, 2], [14558127, 1, 2]], 0);
+    await s.activate(81439173, (request, p) => {
+      if (p.type === M.SELECT_CHAIN && p.selects.some(ref => ref.code === 14558127)) return 0;
+    });
+    assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [81439173, 14558127, counter]);
+    assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_NEGATED).map(m => m.chain_size), [2]);
+    assert.deepEqual(s.zone(1, 16), [14558127]);
+    assert.ok(s.zone(0, 16).includes(89631139));
+    assert.equal(s.zone(0, 16).includes(97590747), counter === 49010598);
+    assert.equal(s.runtime.queryField().players[0].lp, lp);
+  });
+}
+
+for (const [name, counter, lp] of [
+  ['Seven Tools', 3819470, 7000], ['Wiretap', 34507039, 8000]
+]) test(name + ' counters Mirror Force and the attack continues after resolution', async t => {
+  const s = await session(t, [[44095762, 0, 8], [97590747, 1, 4], [counter, 1, 8]]);
+  await s.attack((request, p) => {
+    if (p.type === M.SELECT_CHAIN && p.selects.some(ref => ref.code === 44095762)) return 0;
+  });
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [44095762, counter]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_NEGATED).map(m => m.chain_size), [1]);
+  assert.ok(s.zone(0, counter === 34507039 ? 1 : 16).includes(44095762));
+  assert.deepEqual(s.runtime.queryField().players.map(p => p.lp), [6200, lp]);
+});
+
+test('Solemn Warning uses its fixed cost ahead of Judgment to stop Monster Reborn', async t => {
+  const s = await session(t, [[83764718, 0, 2], [97590747, 0, 16], [41420027, 1, 8], [84749824, 1, 8, 1]]);
+  await s.activate(83764718);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [83764718, 84749824]);
+  assert.deepEqual(s.zone(1, 8), [41420027]);
+  assert.deepEqual(s.zone(0, 4), []);
+  assert.equal(s.runtime.queryField().players[1].lp, 6000);
+});
+
+test('the AI passes on Judgment against its own Spell even when the counter is offered', async t => {
+  const s = await session(t, [[81439173, 0, 2], [41420027, 0, 8]], 0);
+  await s.activate(81439173);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(ref => ref.code === 41420027)));
+  assert.ok(s.zone(0, 16).includes(89631139));
+  assert.deepEqual(s.zone(0, 8), [41420027]);
+  assert.equal(s.runtime.queryField().players[0].lp, 8000);
+});
+
+test('Swift Scarecrow ends the Battle Phase and preserves Kuriboh', async t => {
+  const s = await session(t, [[18964575, 0, 2], [40640057, 0, 2], [97590747, 1, 4]], 0);
+  const prompt = await s.attack();
+  assert.equal(prompt.type, M.SELECT_IDLECMD);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [18964575]);
+  assert.deepEqual(s.zone(0, 2), [40640057]);
+  assert.deepEqual(s.zone(0, 16), [18964575]);
+  assert.equal(s.runtime.queryField().players[0].lp, 8000);
+});

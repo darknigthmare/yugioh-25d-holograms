@@ -48,7 +48,7 @@
 #al-rule {color:#bccde4;margin:12px 0}
 #al-add {background:#9eeafa;color:#081327;border-color:transparent;font-weight:750}
 #al-add:hover:not(:disabled) {background:#ddfaff}
-#al-link {display:block;color:#9bdff9;margin:14px 0 0;text-underline-offset:4px}
+#al-link,#al-community {display:block;color:#9bdff9;margin:14px 0 0;text-underline-offset:4px}
 #al-remove {color:#ffbdbe;margin-top:12px}
 @media (max-width:1040px){
   .al-split {gap:14px;grid-template-columns:1fr 1.05fr}
@@ -67,7 +67,7 @@
   .al-head h2 {font-size:21px}
   .al-meta h3 {font-size:17px}
   .al-meta {font-size:12px}
-  #al-link {margin-top:9px}
+  #al-link,#al-community {margin-top:9px}
   #al-rule {margin:7px 0}
   .al-total,.al-filters,#al-grid {gap:7px}
 }
@@ -84,4 +84,28 @@
 @media (max-width:380px) {
   #al-version {font-size:11px}
   .al-load summary {font-size:13px}
+}
+.al-options {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;margin:12px 0;color:#b9c9e5;font-size:13px}
+.al-options label {display:flex;align-items:center;gap:9px;cursor:pointer}
+#al-proxies {min-height:0;accent-color:#7be4f3;width:17px;height:17px;flex-shrink:0}
+#al-en {font-size:13px;color:#b9c9e5;margin:0 0 7px}
+#al-en:empty,#al-stats:empty {display:none}
+#al-stats {font-variant-numeric:tabular-nums;margin:6px 0;color:#b2e3f3}
+#al-prints {margin-top:9px}
+#al-editions-label {display:block;color:#c0d7ef;font-size:12px}
+#al-edition {width:100%;padding-inline:6px;font-size:13px;margin-top:4px}
+#al-reading {border-top:1px solid #ffffff24;padding-top:12px;margin-top:14px;color:#ccdef8;font-size:13px}
+#al-reference {font-variant-numeric:tabular-nums}
+#al-text summary {margin-top:8px;cursor:pointer;color:#a6eafd;font-weight:650}
+#al-description {margin:10px 0 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+@media (max-width:760px) {
+  #al-search {grid-column:1/-1}
+  #al-scope {grid-column:1/-1}
+  .al-options {font-size:12px}
+  .al-head h2 {font-size:17px}
+  .al-head small {font-size:9px}
+  .al-head button {flex-shrink:0}
+  .al-meta h3 {font-size:16px}
+  #al-en {font-size:12px}
+  #al-link,#al-community {margin-top:6px}
 }

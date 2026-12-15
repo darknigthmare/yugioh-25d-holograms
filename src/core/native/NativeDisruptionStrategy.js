@@ -4,7 +4,8 @@ const MST = 5318639, COSMIC = 8267140, TWISTERS = 43898403;
 const CALLED = 24224830, CROW = 24508238;
 const HAND = 2, MONSTER_ZONE = 4, SPELL_TRAP = 8, GRAVE = 16;
 const PERSISTENT_TYPES = 0x20000 | 0x40000 | 0x80000; // Continuous, Equip and Field
-const HAND_TRAPS = new Set([CROW, 14558127, 73642296, 67750322, 40640057, 97268402]);
+const HAND_TRAPS = new Set([CROW, 14558127, 73642296, 67750322, 40640057, 97268402,
+  37742478, 26914168, 85215458, 18964575, 19665973]); // Honest, Dark Honest, Kalut, Scarecrow, Fader
 const removals = new Set([MST, COSMIC, TWISTERS]);
 const revivalSpells = new Set([83764718, 97077563, 59919307]); // Reborn, Call, Back to the Front
 const selfRevival = new Map([[37445295, 1], [99745551, 1], [14785765, 0]]); // Falco, Tsuchinoko, Zephyros
@@ -119,4 +120,28 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
   if (!targets.length) return null;
   const count = code === TWISTERS ? Math.min(2, prompt.max) : 1;
   return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
+}
+
+// Only an activation by the opponent, never an unchained summon or an
+// activation by the AI. Leave the legality and actual cost to the scripts.
+const counterCosts = new Map([
+  [41420027, 0], [84749824, 2000], [40605147, 1500], // Judgment (half LP), Warning, Strike
+  [3819470, 1000], [34507039, 0], // Seven Tools and Wiretap
+  [77414722, 0], [49010598, 0], [59344077, 0] // Jammer, Divine Wrath and Magic Drain
+]);
+
+export function counterActivationIndex(prompt, { cardReader, lifePoints }) {
+  let best = null;
+  prompt.selects.forEach((ref, index) => {
+    if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return;
+    const code = scriptCode(ref.code, cardReader);
+    // Baronne's ignition and Standby effect use different descriptions.
+    const baronne = ref.location === MONSTER_ZONE && faceUp(ref.position)
+      && code === 84815190 && ref.description === stringId(code, 1);
+    if (!baronne && (!setSpellTrap(ref) || ref.description !== 0n || !counterCosts.has(code))) return;
+    const cost = baronne ? 0 : code === 41420027 ? Math.floor(lifePoints / 2) : counterCosts.get(code);
+    if (cost !== 0 && !(lifePoints > cost)) return;
+    if (!best || cost < best.cost) best = { index, cost };
+  });
+  return best?.index ?? null;
 }

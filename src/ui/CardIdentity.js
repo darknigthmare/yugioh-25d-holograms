@@ -1,0 +1,93 @@
+import entries from './CardIdentity.json' with { type: 'json' };
+
+// A database entry, a printed passcode and a Konami CID have different
+// namespaces. Two passcodes can refer to one CID. Keep both game IDs intact.
+const aliases = new Map();
+for (const [id, row] of Object.entries(entries)) {
+  const code = Number(row[3]);
+  if (code && code !== Number(id)) aliases.set(code,Number(id));
+  Object.freeze(row[4]);
+}
+const numeric = id => ['number','string'].includes(typeof id) && /^\d{1,9}$/.test(id) ? Number(id) : 0;
+export function nativeArtworkId(code) {
+  const id = numeric(code);
+  return aliases.get(id) ?? id;
+}
+
+export function cardIdentity(id) {
+  const row = entries[nativeArtworkId(id)];
+  if (!row) return null;
+  const [cid,fr,en,passcode,editions,locale] = row;
+  return { cid, fr, en, passcode, editions, locale };
+}
+
+export function officialSearch(card) {
+  const identity = cardIdentity(card.id);
+  const url = new URL('https://www.db.yugioh-card.com/yugiohdb/card_search.action');
+  url.search = new URLSearchParams(identity?.cid
+    ? { ope:'2', cid:identity.cid, request_locale:identity.locale }
+    : { ope:'1', keyword:identity?.en || card.name_en || card.name, stype:'1', request_locale:'en' });
+  return url.href;
+}
+
+export const normalizeCardSearch = text => String(text ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
+  .toLowerCase().replaceAll('œ','oe').replaceAll('æ','ae').replace(/['’‘ʼ‐‑–—-]/gu,' ').replace(/\s+/g,' ').trim();
+
+// Build only on demand. Searching a CID never hands its value to the engine
+// as a passcode. Exact identifiers retain every matching printing.
+let index;
+export function identityResults(value, limit = 100) {
+  const query = normalizeCardSearch(value);
+  if (!query || !limit) return [];
+  if (/^\d+$/.test(query)) {
+    const id = nativeArtworkId(query);
+    if (entries[id]) return [id];
+    if (query !== '7') return [];
+  }
+  index ??= Object.keys(entries).map(key => {
+    const [cid,fr,en,,editions] = entries[key];
+    return {id:Number(key),cid,names:[fr,en].filter(Boolean).map(normalizeCardSearch), editions};
+  });
+  const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(query);
+  if (cid) return index.filter(row => row.cid === Number(cid[1])).map(r => r.id);
+  const print = query.replaceAll(' ','').toUpperCase();
+  const byEdition = /^[A-Z0-9]{2,}[0-9]$/.test(print);
+  const exact = [], partial = [];
+  for (const row of index) {
+    if (row.names.includes(query) || (byEdition && row.editions.some(e=>e.replace('-','') === print))) exact.push(row.id);
+    else if (partial.length < limit && row.names.some(n=>n.includes(query))) partial.push(row.id);
+  }
+  return exact.concat(partial).slice(0,limit);
+}
+
+export function builderMatches(toolkit, resources, query, strict, limit=100) {
+  const search = strict ? toolkit.searchNativeTcgCardCatalogue : toolkit.searchNativeCardCatalogue;
+  const resolve = strict ? toolkit.createNativeTcgCardTemplate : toolkit.createNativeCardTemplate;
+  const matches = new Map();
+  for (const id of identityResults(query,limit*2)) {
+    const card = resolve(resources,id);
+    if (card) matches.set(card.id,card);
+    if (matches.size === limit) break;
+  }
+  if (matches.size < limit && !/^cid\s*[:#]?\s*\d+$/i.test(query.trim())) {
+    for (const card of search(resources,query,{limit})) matches.set(card.id,card);
+  }
+  return [...matches.values()].slice(0,limit);
+}
+
+// These six entries have no confirmed CID in the snapshot. The destinations
+// are public card records verified individually, never an illustration URL.
+const community = {
+  20240828: ['YGOPRODeck','https://ygoprodeck.com/card/15148'],
+  68811206: ['YGOPRODeck','https://ygoprodeck.com/card/5779'],
+  100461000: ['Yugipedia','https://yugipedia.com/index.php?curid=1226094'],
+  100461001: ['Yugipedia','https://yugipedia.com/index.php?curid=1231435'],
+  100461002: ['Yugipedia','https://yugipedia.com/index.php?curid=1223665'],
+  100461003: ['Yugipedia','https://yugipedia.com/index.php?curid=1223667']
+};
+export function cardReference(card) {
+  const alt = community[numeric(card.id)];
+  if (alt) return {provider:alt[0],url:alt[1],official:false};
+  if (!cardIdentity(card.id)?.cid) return null;
+  return {provider:'Konami',url:officialSearch(card),official:true};
+}

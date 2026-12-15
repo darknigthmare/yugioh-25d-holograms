@@ -5980,3 +5980,67 @@ body:is(.modal-open, .duel-ended, .duel-decision-pending, .board-action-active) 
     padding-top: 28px;
   }
 }
+
+/* Position choices use only the four public orientation flags. The board
+   preview is a silhouette and never requests card artwork. */
+.board-decision-actions:has([data-stance]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.board-decision-actions:has([data-stance]) .board-decision-fallback {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.board-decision-actions .btn.board-decision-option[data-stance] {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  padding: 10px 4px 7px;
+  border: 1px solid #427eaa;
+  color: #bde7ff;
+  background: #10223b;
+  text-align: center;
+  font: 700 .69rem/1.24 var(--font-ui);
+  letter-spacing: .03em;
+  transform: none;
+  min-height: 90px;
+}
+.board-decision-actions .btn[data-stance]:is(:hover, :focus-visible) {
+  background: #18426a;
+  color: white;
+  outline: 2px solid #ffcf76;
+  outline-offset: 1px;
+}
+.board-decision-actions .btn[data-stance]::before,
+.card-zone[data-position-preview]::after {
+  content: '';
+  display: block;
+  width: 30px;
+  aspect-ratio: 59 / 86;
+  border: 2px solid #ffe3a8;
+  border-radius: 3px;
+  box-shadow: 0 0 10px #f1b53833;
+  background:
+    radial-gradient(ellipse at 50% 44%, #ffe895 4%, transparent 30%),
+    linear-gradient(135deg, #40233e, #9e411e 70%, #4b1939) center 33% / 80% 50% no-repeat,
+    linear-gradient(#eead65 68%, #ffe7ba 68% 92%, #eead65 92%);
+  pointer-events: none;
+}
+.card-zone[data-position-preview]::after {
+  width: 77%;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  transform: none;
+  z-index: 15;
+  opacity: .82;
+  box-shadow: 0 0 20px #ffc36a;
+}
+.board-decision-actions .btn:is([data-stance="4"], [data-stance="8"])::before,
+.card-zone:is([data-position-preview="4"], [data-position-preview="8"])::after {
+  rotate: -90deg;
+}
+.board-decision-actions .btn:is([data-stance="2"], [data-stance="8"])::before,
+.card-zone:is([data-position-preview="2"], [data-position-preview="8"])::after {
+  border-color: #a1dbff;
+  background: repeating-radial-gradient(ellipse, #0d2443 1px 3px, #307ba6 4px, #0b2943 6px);
+}

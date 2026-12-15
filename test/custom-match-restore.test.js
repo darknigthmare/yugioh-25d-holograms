@@ -8,6 +8,7 @@ import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { NATIVE_CARDS } from '../src/core/native/NativeCardRegistry.js';
 import { MatchController } from '../src/ui/MatchController.js';
+import { duelThreeSave } from '../scripts/match-duel3-fixture.mjs';
 import { validateCustomDeck } from '../src/ui/DeckBuilderRules.js';
 import { normalizeStrictCardId } from '../src/core/StrictCardRegistry.js';
 import { createTcgFormatPolicy } from '../src/core/tcg/TcgCardLegality.js';
@@ -381,9 +382,19 @@ test('Duel 3 editor resets only the intended swaps and rejects stale or late res
   const summary = () => editor.querySelector('.side-deck-summary');
   const reset = baseline => summary().children.find(child => child.dataset.reset === baseline);
   const persisted = () => MatchController.deserialize(JSON.parse(writes.get('active')).controller);
+  const baselineRows = id => summary().children.filter(child => child.dataset.baseline === id);
+  const initial = () => summary().children.find(child => child.className === 'side-deck-registration');
+  assert.match(initial().textContent, /^2 échanges par rapport au Duel 1$/);
+  assert.equal(baselineRows('registered').length, 2);
+  assert.equal(baselineRows('active').length, 1);
+  assert.ok(baselineRows('registered')[0].textContent.includes(duel2.mainDeck[0].name));
+  assert.ok(baselineRows('registered')[1].textContent.includes(draft.extraDeck[0].name));
   const stale = reset('registered');
   assert.ok(stale);
   reset('active').click();
+  assert.match(initial().textContent, /^1 échange par rapport au Duel 1$/);
+  assert.equal(baselineRows('registered').length, 1);
+  assert.equal(baselineRows('active').length, 0);
   assert.deepEqual(context.sideDeckDraft, duel2);
   assert.equal(context.document.activeElement, summary());
   assert.equal(reset('active'), undefined);
@@ -392,6 +403,9 @@ test('Duel 3 editor resets only the intended swaps and rejects stale or late res
   assert.equal(persisted().getSideDeckEditorModel('player').hasStagedChanges, false);
   reset('registered').click();
   assert.equal(reset('registered'), undefined);
+  assert.equal(initial().textContent, 'Composition du Duel 1 rétablie');
+  assert.equal(baselineRows('registered').length, 0);
+  assert.equal(baselineRows('active').length, 1);
   assert.deepEqual(context.sideDeckDraft, deck);
   assert.deepEqual(persisted().getSideDeckEditorModel('player').draftDeck, deck);
   assert.deepEqual(persisted().getSideDeckEditorModel('player').activeDeck, duel2);
@@ -782,4 +796,65 @@ test('Swiss expiry while awaiting a real native SELECT_PLACE discards the delaye
   assert.equal(nativeGame.pendingNativeDecision, null);
   assert.equal(runtime.closed, true);
   assert.equal(context.activeDuelInProgress, false);
+});
+
+for (const draw of [false, true]) {
+  test(`Duel 3 after ${draw ? 'a draw' : 'a tied score'} retains both staged Decks across a failed start and reload`, async () => {
+    const payload = duelThreeSave({ draw, now: 1_000_000 });
+    const original = MatchController.deserialize(payload.controller);
+    const expected = original.prepareNextDuel().launch;
+    const { context, writes } = sideFixture(payload);
+    assert.ok(context.restorePersistedMatchBetweenDuels());
+    const before = context.matchController.getViewModel();
+    assert.equal(before.nextDuel.gameNumber, 3);
+    assert.equal(before.nextDuel.chooserPlayerId, draw ? 'player' : 'opponent');
+    assert.equal(before.nextDuel.firstPlayerId, 'player');
+    assert.equal(context.matchClock.sideLabel(), '02:20');
+    assert.deepEqual(context.buildAISideDeckDraft(), expected.decks.opponent);
+    context.loadNativeDuelModule = async () => { throw new Error('test: native import unavailable'); };
+    await context.startNextDuel();
+    assert.match(context.sideDeckFeedback.textContent, /Réessayez/);
+    const saved = JSON.parse(writes.get('active'));
+    assert.equal(saved.clock.sideEndsAtRemainingMs, payload.clock.sideEndsAtRemainingMs);
+    assert.deepEqual(MatchController.deserialize(saved.controller).prepareNextDuel().launch, expected);
+    const restored = sideFixture(saved).context;
+    assert.ok(restored.restorePersistedMatchBetweenDuels());
+    assert.deepEqual(restored.matchController.getViewModel().nextDuel, before.nextDuel);
+    await restored.startNextDuel();
+    try {
+      assert.equal(restored.activeDuelInProgress, true);
+      assert.equal(restored.matchClock.sideLabel(), null);
+      assert.deepEqual(restored.matchController.getDuelLaunchConfig(), expected);
+      const ids = cards => cards.map(c => normalizeStrictCardId(c.id)).sort();
+      for (const side of ['player', 'opponent']) {
+        const live = [...restored.game[side + 'Hand'], ...restored.game[side + 'Deck']];
+        assert.deepEqual(ids(live), ids(expected.decks[side].mainDeck));
+        assert.deepEqual(ids(restored.game[side + 'ExtraDeck']), ids(expected.decks[side].extraDeck));
+      }
+    } finally { restored.game?.dispose(); }
+  });
+}
+
+test('a drawn Duel resolves the random chooser once and remembers that winner when the other player starts', () => {
+  const { controller, payload } = betweenGamesSave();
+  const deck = controller.getSideDeckEditorModel('player').activeDeck;
+  controller.startMatch({ decks: { player: deck, opponent: deck } });
+  controller.recordDuelResult('draw');
+  const first = sideFixture({ ...payload, controller: controller.serialize() });
+  let draws = 0;
+  first.context.chooseRandomParticipant = () => { draws += 1; return 'opponent'; };
+  assert.ok(first.context.restorePersistedMatchBetweenDuels());
+  assert.equal(draws, 1);
+  assert.match(first.context.sideDeckScore.textContent, /L’IA a gagné le tirage au sort/);
+  first.context.matchController.chooseFirstPlayer('opponent', 'player');
+  assert.ok(first.context.persistMatchBetweenDuels());
+  const second = sideFixture(JSON.parse(first.writes.get('active'))).context;
+  second.chooseRandomParticipant = () => assert.fail('Reload must not reroll a decided draw');
+  assert.ok(second.restorePersistedMatchBetweenDuels());
+  assert.match(second.sideDeckScore.textContent, /L’IA a gagné le tirage au sort/);
+  assert.match(second.sideDeckFeedback.textContent, /Vous commencerez/);
+  const { nextDuel } = second.matchController.getViewModel();
+  assert.equal(nextDuel.chooserPlayerId, 'opponent');
+  assert.equal(nextDuel.firstPlayerId, 'player');
+  assert.equal(nextDuel.randomDecisionRequired, false);
 });

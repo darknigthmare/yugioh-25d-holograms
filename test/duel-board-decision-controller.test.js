@@ -1119,3 +1119,78 @@ test('declared links stay separate from the current native action buttons', () =
   assert.deepEqual(f.results, [0]);
   assert.equal(f.host.querySelector('.duel-link-name'), null);
 });
+
+function positionFixture() {
+  const f = fixture();
+  const zone = f.zone(2);
+  const stamp = { duel: 2, serial: 9 };
+  f.controller.promptStamp = () => stamp;
+  const place = { nativeKind: 'SELECT_PLACE', side: 'player', required: true, multiple: true,
+    candidates: [{ uid: '0', boardRef: boardRef(2), label: 'Zone 3' }], minimum: 1, maximum: 1 };
+  f.controller.show(place);
+  zone.click();
+  f.host.querySelector('.board-decision-confirm').click();
+  f.controller.clear({ restoreFocus: false }); // requestUiDecision removes the previous prompt
+  stamp.serial++;
+  const position = translateNativePrompt({ type: 19, player: 0, positions: 15,
+    get code() { assert.fail('no identity access'); } });
+  return { ...f, zone, stamp, position };
+}
+
+test('position cards retain the native bit values, follow keyboard focus and never submit on arrows or Escape', () => {
+  const f = positionFixture();
+  f.controller.show(f.position.request);
+  const items = f.host.querySelectorAll('[data-stance]');
+  assert.deepEqual(items.map(b => b.dataset.stance), ['1', '2', '4', '8']);
+  assert.equal(f.document.activeElement, items[0]);
+  assert.ok(f.document.dispatch('keydown', items[0], { key: 'ArrowLeft' }).prevented);
+  assert.equal(f.document.activeElement, items[3]);
+  f.document.dispatch('focus', items[3]);
+  assert.equal(f.zone.dataset.positionPreview, '8');
+  f.document.dispatch('keydown', items[3], { key: 'Home' });
+  assert.equal(f.document.activeElement, items[0]);
+  f.document.dispatch('keydown', items[0], { key: 'Escape' });
+  assert.deepEqual(f.results, [['0']]);
+  f.document.dispatch('pointerenter', items[2]);
+  assert.equal(f.zone.dataset.positionPreview, '4');
+  items[2].click();
+  assert.deepEqual(f.results, [['0'], 4]);
+  assert.equal(f.position.toResponse(f.results.at(-1)).position, 4);
+  f.document.dispatch('focus', items[0]);
+  assert.equal(f.zone.dataset.positionPreview, undefined);
+});
+
+test('position preview survives list round trips and disappears after accepting only an offered position', () => {
+  const f = positionFixture();
+  const request = translateNativePrompt({ type: 19, player: 0, positions: 9 }).request;
+  f.controller.show(request);
+  const old = f.host.querySelector('[data-stance="1"]');
+  f.document.dispatch('focus', old);
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.equal(f.zone.dataset.positionPreview, undefined);
+  f.controller.show(f.fallbacks[0]);
+  assert.equal(f.host.querySelector('[data-stance="4"]'), null);
+  const down = f.host.querySelector('[data-stance="8"]');
+  f.document.dispatch('focus', down);
+  old.click();
+  assert.equal(f.zone.dataset.positionPreview, '8');
+  down.click();
+  assert.deepEqual(f.results, [['0'], 8]);
+});
+
+test('no preview on a stale zone, occupied zone, interrupted placement or another duel', () => {
+  for (const change of [
+    f => { f.stamp.duel++; },
+    f => { f.stamp.serial++; },
+    f => { f.zone.hidden = true; },
+    f => { f.make('div', f.zone, { class: 'card-entity' }); },
+    f => { f.controller.show({ side: 'player', nativeKind: 'SELECT_YESNO',
+      choices: [{ label: 'OUI', value: true }, { label: 'NON', value: false }] }); }
+  ]) {
+    const f = positionFixture();
+    change(f);
+    f.controller.show(f.position.request);
+    f.document.dispatch('focus', f.host.querySelector('[data-stance="1"]'));
+    assert.equal(f.zone.dataset.positionPreview, undefined);
+  }
+});

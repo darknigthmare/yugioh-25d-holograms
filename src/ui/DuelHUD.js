@@ -1,6 +1,6 @@
 import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 import { publicBoardEffect, boardEffectKey } from './PublicBoardEffect.js';
-import { DuelRecap } from './DuelRecap.js';
+import { DuelRecap, battleStepLabel } from './DuelRecap.js';
 
 const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
@@ -168,6 +168,8 @@ export class DuelHUD {
     this.sequence = 0;
     this.doc.getElementById('duel-turn').removeAttribute('data-side');
     this.doc.getElementById('duel-turn').removeAttribute('data-phase');
+    this.doc.getElementById('duel-turn').removeAttribute('aria-label');
+    this.doc.getElementById('duel-turn').removeAttribute('role');
     this.doc.getElementById('duel-turn-number').textContent = 'VS';
     this.doc.getElementById('duel-turn-phase').textContent = '';
     for (const side of sides) {
@@ -190,11 +192,20 @@ export class DuelHUD {
     this.recap.update(state,actions,this.turn);
     turn.dataset.side = this.turn && sides.includes(side) ? side : '';
     const phase = phases[state.currentPhase] ?? '';
+    const battle = battleStepLabel(state);
+    const compact = { 'Début du combat':'Début BP', 'Fin du combat':'Fin BP', 'Calcul des dommages':'Calcul', 'Damage Step':'Dégâts' };
+    if (battle) {
+      turn.setAttribute('role','group');
+      turn.setAttribute('aria-label','Tour '+this.turn+' · '+owner(side)+' · '+battle);
+    } else {
+      turn.removeAttribute('aria-label');
+      turn.removeAttribute('role');
+    }
     // Styling follows the confirmed state. A request to end a turn can
     // still be interrupted by a response or rejected by the core.
     turn.dataset.phase = this.turn && state.currentPhase === 'end' ? 'end' : '';
     this.doc.getElementById('duel-turn-number').textContent = this.turn ? 'Tour ' + this.turn : 'VS';
-    this.doc.getElementById('duel-turn-phase').textContent = this.turn ? phase : '';
+    this.doc.getElementById('duel-turn-phase').textContent = this.turn ? compact[battle] ?? phase : '';
     for (const s of sides) {
       const hand = this.doc.getElementById(s + '-hand-total');
       const count = state[s + 'Hand']?.length;
@@ -228,6 +239,7 @@ export class DuelHUD {
 
   present(result) {
     const { title, values, kind } = result;
+    this.recap.timeline.recordLife(result);
     this.recap.record('result',title,[values.join(' · ')],result.reason || kind);
     const line = this.doc.createElement('li');
     line.dataset.outcome = result.reason || kind;

@@ -1,5 +1,7 @@
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
+import { cardIdentity, cardReference, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
+export { officialSearch };
 import { artworkOrigin, registerArtwork } from './LocalArtwork.js';
 
 const DB = 'duel-local-artwork';
@@ -9,12 +11,6 @@ const maxEdge = 6000;
 const validSize = (w,h) => Number.isInteger(w) && Number.isInteger(h)
   && Math.min(w,h) >= 128 && Math.max(w,h) <= maxEdge && w*h <= MAX_PIXELS;
 
-export function officialSearch(card) {
-  const url = new URL('https://www.db.yugioh-card.com/yugiohdb/card_search.action');
-  url.search = new URLSearchParams({ ope:'1', keyword:card.name_en || card.name, stype:'1', request_locale:'en' });
-  return url.href;
-}
-
 export function artworkCatalogue(resources, toolkit) {
   const entries = new Map();
   for (const code of resources.cards.keys()) {
@@ -23,13 +19,15 @@ export function artworkCatalogue(resources, toolkit) {
     const tcg = toolkit.createNativeTcgCardTemplate(resources, card.id);
     const art = getNativeCardReferenceArt(card.id);
     const front = art?.full.assetPath || getLocalCardImagePath(card.id,'small');
-    entries.set(Number(card.id), { id:Number(card.id), card, limit:tcg?.tcgCopyLimit ?? null, front,
-      thumb:art?.small.assetPath || front, key:normalizeSearch(card.name + ' ' + (card.name_en || '')) });
+    const identity = cardIdentity(card.id);
+    const title = identity?.fr || identity?.en || card.name;
+    entries.set(Number(card.id), { id:Number(card.id), card, title, identity, limit:tcg?.tcgCopyLimit ?? null, front,
+      thumb:art?.small.assetPath || front, key:normalizeSearch([title,identity?.en,card.name,card.name_en].filter(Boolean).join(' ')) });
   }
   return entries;
 }
 
-export const normalizeSearch = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+export const normalizeSearch = normalizeCardSearch;
 export const sourceOf = item => item.front ? 'front' : artworkOrigin(item.id) || 'missing';
 export function artworkFileId(name) {
   return Number(/^(\d{1,9})\.(?:jpe?g|png|webp)$/i.exec(name)?.[1]) || null;
@@ -118,7 +116,7 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
   const saved = new Set();
   for (const file of files) {
     if (signal?.aborted) { report.stopped=true; break; }
-    const id = artworkFileId(file.name);
+    const id = nativeArtworkId(artworkFileId(file.name));
     const row = catalogue.get(id);
     if (!row) report.unknown++;
     else if (sourceOf(row) !== 'missing' || saved.has(id)) report.existing++;
@@ -141,9 +139,11 @@ export function missingCsv(items) {
     const text = String(value);
     return '"' + (/^[\s\uFEFF]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
   };
-  const rows = [['Identifiant','Nom','Fichier attendu','Recherche officielle']];
+  const rows = [['Identifiant','Nom du jeu','Fichier attendu','Nom français','Numéro imprimé','Référence','CID','Type de lien','Konami','Fiche de référence']];
   for (const {id,card} of items.filter(item => sourceOf(item) === 'missing')) {
-    rows.push([id,card.name,id + '.jpg',officialSearch(card)]);
+    const identity = cardIdentity(id);
+    rows.push([id,card.name,id + '.jpg',identity?.fr || '',identity?.passcode || '',
+      identity?.editions[0] || '',identity?.cid || '',identity?.cid ? 'Fiche' : 'Recherche',officialSearch(card),cardReference(card)?.url || '']);
   }
   return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
 }

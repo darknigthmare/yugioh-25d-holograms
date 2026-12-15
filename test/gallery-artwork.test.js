@@ -87,3 +87,35 @@ test('adding and removing personal imports refreshes the existing catalogues wit
   assert.deepEqual(sigilList('personal'), []);
   assert.equal(sigilList('emblem').length, 4588);
 });
+
+test('French and English aliases select the same real cards without changing filters or templates', () => {
+  for (const [catalogue, search, queries, id, cid] of [
+    [monsters, galleryResults, ['Dragon Blanc aux Yeux Bleus', 'Blue–Eyes White Dragon', '89631139'], '89631139', 4007],
+    [monsters, galleryResults, ['Gadget Cyberse', 'Cyberse Gadget', '00645087', '645087'], '645087', 13039],
+    [sigils, sigilResults, ['Pot de Cupidité', 'POT DE CUPIDITE', 'Pot of Greed'], '55144522', 4844],
+    [sigils, sigilResults, ['Force de Miroir', 'Mirror Force'], '44095762', 4887],
+    [sigils, sigilResults, ['Double Invocation', 'Double Summon', '43422537'], '43422537', 7219],
+  ]) {
+    const original = catalogue.find(({card}) => card.id === id);
+    for (const query of queries) {
+      const first = search(catalogue,{query})[0];
+      assert.equal(first.card.id, id, query);
+      assert.equal(first.card, original.card);
+      assert.equal(first.identity.code, id.padStart(8,'0'));
+      assert.equal(first.identity.name, queries[0]);
+      assert.equal(Number(first.identity.cid), cid);
+    }
+  }
+  assert.ok(!galleryResults(monsters,{query:'Gadget Cyberse',mode:'portrait'}).some(({card}) => card.id==='645087'));
+  assert.ok(!sigilResults(sigils,{query:'Double Invocation',family:'trap'}).some(({card}) => card.id==='43422537'));
+  assert.equal(sigilResults(sigils,{query:'Parallel Teleport'})[0].identity.code, '00000483');
+});
+
+test('gallery names and number labels are always public catalogue values, including longer database ids', () => {
+  for (const {identity, card} of [...monsters, ...sigils]) {
+    assert.equal(identity.code, card.id.padStart(8,'0'));
+    assert.ok(identity.name && identity.names.length);
+    assert.ok(identity.label.includes(identity.code));
+    assert.ok(!identity.other || identity.other !== identity.name);
+  }
+});

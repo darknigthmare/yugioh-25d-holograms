@@ -206,6 +206,14 @@
   margin: 0;
   color: #fbefc8;
 }
+.side-deck-registration {
+  flex: 1 1 100%;
+  padding-top: 6px;
+  border-top: 1px solid #355873;
+  color: #b8d8ff;
+  font-weight: 700;
+}
+.side-deck-changes[data-baseline="registered"] { color: #d4e6ff; }
 .side-deck-summary button {
   padding: 8px 12px;
   min-height: 40px;

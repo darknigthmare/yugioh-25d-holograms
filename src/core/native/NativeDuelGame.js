@@ -1,5 +1,5 @@
 import { keepNativeHandTrap, reserveNativeResponse } from './NativeDisruptionStrategy.js';
-import { chooseBattleCommand, chooseBattleTarget } from './NativeBattleStrategy.js';
+import { chooseBattleCommand, chooseBattleTarget, continueNativeAttack } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
 import { MatchEngine } from '../MatchEngine.js';
@@ -147,6 +147,7 @@ export class NativeDuelGame {
     this.pendingNativeDecision = null;
     this._aiActionCount = 0;
     this._aiAttacker = null;
+    this._battlePair = null;
     this._duelEnded = false;
     this._gameOverNotified = false;
     this.nativeError = null;
@@ -664,6 +665,8 @@ export class NativeDuelGame {
     for (const message of messages) {
       const battle = observeNativeBattleLifecycle(this._nativeBattleLifecycle, message);
       this.nativeBattleStep = this._nativeBattleLifecycle.battleStep;
+      if (!this._nativeBattleLifecycle.activeAttacker) this._battlePair = null;
+      else if (message.type === M.ATTACK) this._battlePair = { attacker: message.card, target: message.target };
       if (message.type === M.NEW_TURN) {
         this.currentTurn = this.sideForPlayer(message.player);
         this.turnCount += 1;
@@ -894,6 +897,7 @@ export class NativeDuelGame {
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        battle: side === 'opponent' && batch.prompt.type === M.SELECT_CHAIN ? this._aiDamageStep() : null,
         isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
         resolveCard: reference => this._resolveCard(reference),
         isPublicCard: reference => this._isPublicCard(reference),
@@ -1023,19 +1027,37 @@ export class NativeDuelGame {
     return response && this._validateResponse(prompt, response) ? response : null;
   }
 
+  _aiDamageStep() {
+    const pair = this._battlePair;
+    if (!pair || !this._nativeBattleLifecycle.damageStepActive) return null;
+    const attacker = this._resolveCard(pair.attacker);
+    const target = this._resolveCard(pair.target);
+    if (!attacker || attacker.isSetFaceDown || (pair.target && (!target || target.isSetFaceDown))) return null;
+    const attacking = attacker.controllerId === 'opponent';
+    if (target ? target.controllerId === attacker.controllerId : !attacking) return null;
+    return { own: attacking ? attacker : target, other: attacking ? target : attacker,
+      attacking, opposingLP: this.playerLP };
+  }
+
   _aiAttackTarget(prompt) {
     const { OcgMessageType: M, OcgResponseType: R, OcgLocation: L } = this.runtime.constants;
-    const hint = this.runtime.selectionHint;
-    // Costs, effects, and requests to choose a target for the other
-    // player's attack all belong to independent decisions.
     if (!this._aiAttacker || this.aiDifficulty === 'easy' || this.currentTurn !== 'opponent'
-      || prompt !== this.runtime.pendingPrompt || prompt.type !== M.SELECT_CARD
-      || prompt.player !== this.controllerForSide('opponent') || hint?.player !== prompt.player
-      || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
+      || prompt !== this.runtime.pendingPrompt || prompt.player !== this.controllerForSide('opponent')
+      || ![M.SELECT_YESNO, M.SELECT_CARD].includes(prompt.type)) return null;
+    const attacker = this.getMonsterEntries('opponent').find(entry => entry.card.uid === this._aiAttacker.uid)?.card;
+    if (!attacker) return null;
+    if (prompt.type === M.SELECT_YESNO) {
+      if (![30, 30n].includes(prompt.description) || !this._nativeBattleLifecycle.replayOffered
+        || this._resolveCard(this._battlePair?.attacker)?.uid !== attacker.uid) return null;
+      const defenders = this.getMonsterEntries('player').map(entry => entry.card);
+      const yes = continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty);
+      return { type: R.SELECT_YESNO, yes };
+    }
+    // Costs and choices made for another player's attack are independent.
+    const hint = this.runtime.selectionHint;
+    if (hint?.player !== prompt.player || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
       || !prompt.selects.every(ref => ref.controller === this.playerController
         && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
-    const attacker = this.getMonsterEntries('opponent').find(entry => entry.card.uid === this._aiAttacker)?.card;
-    if (!attacker) return null;
     const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP);
     return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
   }
@@ -1052,7 +1074,8 @@ export class NativeDuelGame {
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
       const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP);
       if (index != null) {
-        this._aiAttacker = this._resolveCard(prompt.attacks[index])?.uid;
+        const ref = prompt.attacks[index];
+        this._aiAttacker = { uid: this._resolveCard(ref)?.uid, direct: defenders.length > 0 && ref.can_direct === true };
         return pick(R.SELECT_BATTLECMD, B.SELECT_BATTLE, index);
       }
       if (prompt.to_m2) return pick(R.SELECT_BATTLECMD, B.TO_M2);

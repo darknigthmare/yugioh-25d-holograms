@@ -57,13 +57,37 @@ def check(page, url, width, output):
     click('#al-prev')
     page.select_option('#al-filter','all')
     page.fill('#al-search','00000483')
-    assert page.inner_text('#al-name') == 'Parallel Teleport'
-    assert page.inner_text('#al-origin') == 'Proxy'
-    assert 'keyword=Parallel+Teleport' in page.get_attribute('#al-link','href')
+    assert page.inner_text('#al-name') == 'Téléportation Parallèle'
+    assert page.inner_text('#al-origin') == 'Illustration absente'
+    assert 'ope=2&cid=21470&request_locale=fr' in page.get_attribute('#al-link','href')
+    assert page.inner_text('#al-en') == 'Parallel Teleport'
+    assert page.locator('#al-edition').input_value() == 'DUAD-FR059'
+    assert page.eval_on_selector('#al-preview .card-print-sigil', 'n=>getComputedStyle(n).display') == 'none'
+    assert page.get_attribute('#al-preview .card-print-gem','data-reference') == '00000483'
+    click('#al-proxies')
+    assert page.eval_on_selector('#al-preview .card-print-sigil', 'n=>getComputedStyle(n).display') != 'none'
+    click('#al-proxies')
+    click('#al-text summary')
+    check_layout()
+    page.screenshot(path=output / f'fiche-{width}.png')
+    page.fill('#al-search','DUAD-FR054')
+    assert '21465' in page.inner_text('#al-reference')
+    page.fill('#al-search','cid 21466')
+    assert page.inner_text('#al-name') == 'Théoréalisation'
+    page.fill('#al-search','77699839')
+    assert '131313131' in page.inner_text('#al-reference')
+    page.fill('#al-search','68811206')
+    assert 'ope=1' in page.get_attribute('#al-link','href')
+    assert page.get_attribute('#al-community','href') == 'https://ygoprodeck.com/card/5779'
+    assert page.is_visible('#al-community')
+    assert 'TYL-EN001' == page.locator('#al-edition').input_value()
+    page.fill('#al-search','teleportation parallele')
+    assert '21470' in page.inner_text('#al-reference')
+    assert not page.is_visible('#al-community') and page.get_attribute('#al-community','href') is None
     click('#al-add')
     page.wait_for_function("() => document.querySelector('#al-info').textContent.includes('ajoutée')")
     page.select_option('#al-scope','deck')
-    assert page.inner_text('#al-name') == 'Parallel Teleport'
+    assert page.inner_text('#al-name') == 'Téléportation Parallèle'
     click('.al-load summary')
 
     # A disposable image in an isolated browser profile, never packaged.
@@ -95,7 +119,7 @@ def check(page, url, width, output):
     open_library()
     page.select_option('#al-filter','personal')
     page.wait_for_selector('#al-preview img')
-    assert page.inner_text('#al-name') == 'Parallel Teleport'
+    assert page.inner_text('#al-name') == 'Téléportation Parallèle'
     assert 'Scan' in page.inner_text('#al-origin')
     page.once('dialog',lambda dialog:dialog.accept())
     click('#al-remove')
@@ -103,11 +127,19 @@ def check(page, url, width, output):
     assert page.inner_text('#al-ratio').startswith('497')
     page.select_option('#al-filter','all')
     page.fill('#al-search','483')
-    assert page.inner_text('#al-origin') == 'Proxy'
+    assert page.inner_text('#al-origin') == 'Illustration absente'
     page.select_option('#al-scope','deck')
-    assert page.inner_text('#al-name') == 'Parallel Teleport'
+    assert page.inner_text('#al-name') == 'Téléportation Parallèle'
     check_layout()
     click('#al-close')
+    click('[data-deck-id="custom"]')
+    page.fill('#builder-card-search','DUAD-FR059')
+    page.wait_for_selector('#library-cards-list [data-card-id="483"]')
+    page.fill('#builder-card-search','teleportation parallele')
+    page.wait_for_selector('#library-cards-list [data-card-id="483"]')
+    page.fill('#builder-card-search','cid 21465')
+    page.wait_for_selector('#library-cards-list [data-card-id="74733322"]')
+    check_layout()
     return dict(width=width, initial=497, saved=498, afterRemoval=497, missingCsv=len(rows)-1,
                 localOnly=True, persisted=True, importedDeck=True, errors=errors)
 

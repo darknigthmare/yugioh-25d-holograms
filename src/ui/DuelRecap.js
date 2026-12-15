@@ -4,6 +4,15 @@ const sides = ['player','opponent'];
 const actor = side => side === 'player' ? 'Vous' : 'Adversaire';
 const value = n => n.toLocaleString('fr-FR');
 const filters = { all:'Tout', battle:'Combats', chain:'Chaînes', result:'LP et lancers', zone:'Zones' };
+const battleSteps = { start:'Début du combat', battle:'Combat', damage:'Damage Step',
+  'damage-calculation':'Calcul des dommages', end:'Fin du combat' };
+export function battleStepLabel(state) {
+  if (state.engine === 'ocgcore-wasm' && state.currentPhase === 'battle' && typeof state.nativeBattleStep==='string'
+    && Object.hasOwn(battleSteps,state.nativeBattleStep)) {
+    return battleSteps[state.nativeBattleStep];
+  }
+  return '';
+}
 const decisionLabels = {
   SELECT_CHAIN:'Répondez à la Chaîne', SELECT_CARD:'Choisissez les cartes', SELECT_SUM:'Choisissez les Matériels',
   SELECT_TRIBUTE:'Choisissez les Sacrifices', SELECT_UNSELECT_CARD:'Ajustez la sélection',
@@ -21,7 +30,7 @@ export function duelGuidance(state, actions = {}) {
   if (state.engine !== 'ocgcore-wasm' || !state.turnCount || !sides.includes(state.currentTurn)
     || !Object.hasOwn(phase,state.currentPhase) || state.nativeError || state._duelEnded || state.winner) return null;
   const own = state.currentTurn === 'player';
-  const label = (own ? 'Votre tour' : 'Adversaire')+' · '+phase[state.currentPhase];
+  const label = (own ? 'Votre tour' : 'Adversaire')+' · '+(battleStepLabel(state) || phase[state.currentPhase]);
   const guide = (brief, detail) => ({ label, brief, detail });
   if (state.isResolvingAction || !own) return state.isResolvingEffect
     ? guide('Résolution', 'La Chaîne se résout du dernier Maillon au premier.')
@@ -65,6 +74,7 @@ export class DuelTimeline {
     this.chainRow = null;
     this.attack = null;
     this.calculation = null;
+    this.step = null;
     this.turn = 0;
   }
   add(kind,title,lines,tone=kind) {
@@ -73,10 +83,21 @@ export class DuelTimeline {
     if (this.rows.length > 64) this.rows.pop();
     return row;
   }
+  // These are receipts already validated by publicDuelResult. The native
+  // DAMAGE message does not say whether battle or an effect was the cause.
+  recordLife(result) {
+    if (!this.step || result?.kind!=='life') return;
+    const { title, signed, reason, values } = result;
+    const phase = this.calculation ? 'Après le calcul' : 'Avant le calcul';
+    this.step.changes.push({ reason, title, detail:phase+' · '+values[0]+(values[2]?' · '+values[2]:''),
+      amount:signed+' LP' });
+  }
   receive(event) {
     if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown
       || event.type === 'inspect') return null;
-    if (['chain-pop','chain-negated','chain-resolve','chain-end'].includes(event.type)) {
+    if (['chain-pop','chain-negated','chain-resolve','chain-end','target'].includes(event.type)) {
+      if (event.type==='target' && (!Number.isInteger(event.linkNumber)
+        || !['main','extra','spell','field','graveyard','banished'].includes(event.zoneType))) return null;
       if (event.type === 'chain-negated' && (!event.negated || event.stage!=='negated'
         || !['effect','activation'].includes(event.negation))) return null;
       if (!this.chain.receive(event)) return null;
@@ -89,13 +110,32 @@ export class DuelTimeline {
       if (!this.chainRow) return null;
       this.chainRow.title = title+(negated.length ? ' · '+negated.map(row=>'M'+row.n+' '+row.state.toLowerCase()).join(', ') : '');
       this.chainRow.lines = lines;
+      this.chainRow.targets = rows.map(row=>row.targets.map(loc=>actor(loc.side)+' · '+loc.name));
       this.chainRow.tone = negated.length ? 'cancel' : 'chain';
       return this.chainRow;
     }
+    if (event.type==='damage-step' && event.stage==='start' && this.attack && !this.step) {
+      const { row } = this.attack;
+      row.title='Damage Step';
+      this.step = row.step = { changes:[], destroyed:[], finished:false };
+      return row;
+    }
     if (event.type === 'native-victory' || event.type === 'damage-step' && event.stage==='end'
+      || event.type==='native-battle-step' && event.nativeBattleStepConfirmed && event.nativeEvidence==='SELECT_BATTLECMD' && this.step
       || event.type === 'native-phase' && event.nativePhaseConfirmed && event.phase!=='battle') {
-      this.calculation = this.attack = null;
-      return null;
+      const row=this.calculation?.row ?? this.attack?.row;
+      if (this.step && event.type==='damage-step') this.step.finished=true;
+      this.calculation = this.attack = this.step = null;
+      return row;
+    }
+    if (event.type==='destroy' && this.step && this.calculation && event.nativeBattleDestruction===true
+      && event.nativeAttackId===this.calculation.id && event.hidden===false && event.faceDown===false) {
+      const { path,row } = this.calculation;
+      const position = slot(event.zoneType,event.zoneIndex);
+      if (!position || !sides.includes(event.target) || position!==(path.side===event.target ? path.source:path.destination)) return null;
+      const label=actor(event.target)+' · '+position;
+      if (!this.step.destroyed.includes(label)) this.step.destroyed.push(label);
+      return row;
     }
     if (event.type === 'battle-stats' && this.calculation) {
       const { path,row,received } = this.calculation;
@@ -108,7 +148,10 @@ export class DuelTimeline {
       const n = formatStat(defense ? event.nativeStats?.defense : event.nativeStats?.attack);
       if (n===null) return null;
       received.add(event.participant);
-      row.lines.push(actor(event.target)+' · '+(defense?'DEF ':'ATK ')+n);
+      // An attacker in Defense Position can use either value by effect.
+      // The wire position alone does not tell us which one was applied.
+      const attack = defense && attacker ? formatStat(event.nativeStats?.attack) : null;
+      row.lines.push(actor(event.target)+' · '+(attack===null?'':'ATK '+attack+' · ')+(defense?'DEF ':'ATK ')+n);
       return row;
     }
     const id = event.nativeAttackId;
@@ -121,7 +164,7 @@ export class DuelTimeline {
         || this.attack.path.side!==path.side || !Number.isSafeInteger(event.replayCount)
         || event.replayCount<=this.attack.count)) return null;
       if (!again && id===this.attack?.id) return null;
-      this.calculation = null;
+      this.calculation = this.step = null;
       const row = again ? this.attack.row : this.add('battle','Attaque déclarée',[path.label]);
       if (again) { row.title='Attaque rejouée'; row.lines.push('Replay · '+path.label); }
       this.attack = { id,row,path,count:again?event.replayCount:0 };
@@ -135,17 +178,17 @@ export class DuelTimeline {
       row.title=event.nativeReplayOffered ? 'Replay refusé' : 'Attaque interrompue';
       row.lines.push('Pas de calcul des dommages.');
       row.tone='cancel';
-      this.attack=null;
+      this.attack=this.step=null;
     } else if (event.type==='attack-negated' && event.nativeAttackNegated===true) {
       row.title='Attaque annulée';
       row.tone='cancel';
-      this.attack=null;
+      this.attack=this.step=null;
     } else if (event.type==='attack-impact' && event.nativeBattleConfirmed===true && typeof event.direct==='boolean') {
       const final = battlePath(event,event.direct);
       if (!final || path.source!==final.source || path.side!==final.side) return null;
       row.title='Calcul des dommages';
       if (path.label!==final.label) row.lines.push('Cible finale · '+final.label);
-      this.calculation={ path:final, row, received:new Set() };
+      this.calculation={ id, path:final, row, received:new Set() };
       this.attack=null;
     } else return null;
     return row;
@@ -268,7 +311,25 @@ export class DuelRecap {
       item.dataset.tone=row.tone;
       item.append(this.make('small',null,(row.turn?'T'+row.turn+' · ':'')+filters[row.kind]),
         this.make('strong',null,row.title));
-      for (const line of row.lines) item.append(this.make('p',null,line));
+      row.lines.forEach((line,i)=>{
+        item.append(this.make('p',null,line));
+        const targets = row.targets?.[i];
+        if (targets?.length) item.append(this.make('p','duel-recap-target',
+          (targets.length===1?'Cible · ':'Cibles · ')+targets.join(' / ')));
+      });
+      if (row.step) {
+        const group=this.make('section','duel-recap-step');
+        group.append(this.make('b',null,row.step.finished?'Damage Step terminée':'Damage Step'));
+        for (const { title, reason, amount, detail } of row.step.changes) {
+          const change=this.make('div','duel-recap-receipt');
+          change.dataset.reason=reason;
+          change.append(this.make('span',null,title),this.make('b',null,amount),this.make('span',null,detail));
+          group.append(change);
+        }
+        if (row.step.finished && !row.step.changes.length) group.append(this.make('p',null,'Aucune variation de LP.'));
+        for (const location of row.step.destroyed) group.append(this.make('p','duel-recap-destroyed','Détruit au combat · '+location));
+        item.append(group);
+      }
       items.push(item);
     }
     if (!items.length) items.push(this.make('li','duel-recap-empty', 'Aucune entrée pour le moment.'));

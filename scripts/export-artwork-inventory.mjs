@@ -14,6 +14,7 @@ import {
 import { TCG_FORMAT_SNAPSHOT_DATE } from '../src/core/tcg/TcgAdvancedFormat.js';
 import { getNativeCardReferenceArt } from '../src/core/native/NativeCardReferenceArt.js';
 import { getLocalCardImagePath } from '../src/LocalCardImagePaths.js';
+import { cardIdentity, cardReference, officialSearch } from '../src/ui/CardIdentity.js';
 import artwork from '../src/ui/BundledArtwork.json' with { type: 'json' };
 
 const categories = { monster: 'Monstre', spell: 'Magie', trap: 'Piège' };
@@ -21,7 +22,8 @@ const restrictions = ['Interdite', 'Limitée', 'Semi-limitée', 'Non limitée'];
 const fields = {
   id: 'Identifiant', passcode: 'Passcode', categorie: 'Catégorie', nom: 'Nom', nomAnglais: 'Nom anglais',
   statutTcg: 'Statut TCG', limiteTcg: 'Exemplaires max. TCG', dateTcg: 'Date du catalogue TCG',
-  illustration: 'Illustration', fichierAttendu: 'Fichier attendu', cheminLocal: 'Image fournie'
+  illustration: 'Illustration', fichierAttendu: 'Fichier attendu', cheminLocal: 'Image fournie', nomFr:'Nom français', nomActuel:'Nom anglais de référence',
+  cid:'CID', editions:'Éditions répertoriées', lien:'Type de lien', konami:'Konami', source:'Source de la fiche', fiche:'Fiche de référence'
 };
 
 export function artworkInventory(resources) {
@@ -45,15 +47,17 @@ export function artworkInventory(resources) {
       const file = statSync(new URL('../public' + path, import.meta.url));
       assert.ok(file.isFile() && file.size > 0, 'Image invalide ' + path);
     }
+    const {cid,fr,en,passcode,editions} = cardIdentity(id);
     return {
-      id,
-      // Some prereleases only have a longer native code, not a printed passcode.
-      passcode: id.length <= 8 ? id.padStart(8, '0') : null,
+      id, passcode,
       categorie: categories[card.card_type], nom: card.name, nomAnglais: card.name_en || card.name,
       statutTcg: tcg ? restrictions[tcg.tcgCopyLimit] : 'Hors catalogue TCG',
       limiteTcg: tcg?.tcgCopyLimit ?? null, dateTcg: TCG_FORMAT_SNAPSHOT_DATE,
       illustration: front ? 'Carte complète' : crop ? 'Illustration recadrée' : 'Manquante',
-      fichierAttendu: id + '.jpg', cheminLocal: path
+      fichierAttendu: id + '.jpg', cheminLocal: path,
+      nomFr:fr, nomActuel:en, cid, editions:editions.join(' · '),
+      lien:cid ? 'Fiche' : 'Recherche', konami:officialSearch(card),
+      source:cardReference(card).provider, fiche:cardReference(card).url
     };
   });
   assert.equal(cards.filter(c => c.limiteTcg !== null).length, getNativeTcgCardCatalogueCount(resources));

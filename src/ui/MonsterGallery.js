@@ -1,3 +1,5 @@
+import { showGalleryIdentity } from './GalleryIdentity.js';
+import './GalleryIdentity.css';
 import './MonsterGallery.css';
 import { getCardCroppedImageUrl } from '../cards.js';
 import { applyPortrait } from './ProxyPortraits.js';
@@ -21,7 +23,7 @@ const credits = {
   reference: 'Illustration locale · Cadrage prédéfini',
   bundled: 'Illustration fournie · Cadrage manuel',
   personal: 'Import personnel · Cadrage manuel',
-  portrait: 'Portrait du modèle 3D'
+  portrait: 'Proxy · Portrait du modèle 3D'
 };
 
 function mountPortrait(node, card) {
@@ -59,7 +61,7 @@ export class MonsterGallery {
           <div class="mg-nav"><button id="mg-mute"></button><button id="mg-close">Fermer &nbsp; ×</button></div></header>
         <section class="mg-browse" aria-label="Catalogue des monstres">
           <div class="mg-filters">
-            <input type="search" id="mg-query" placeholder="Nom ou numéro" aria-label="Nom ou numéro de carte">
+            <input type="search" id="mg-query" placeholder="Nom FR/EN ou nº" aria-label="Nom français, anglais ou numéro de carte">
             <select id="mg-mode" aria-label="Modèles et format">
               <option value="individual">3D individuelle</option>
               <option value="recent">Nouveautés V13</option><option value="previous">Ajouts V12</option>
@@ -67,9 +69,9 @@ export class MonsterGallery {
               <optgroup label="Visuel">
                 <option value="illustrated">Illustrations</option>
                 <option value="reference">Cadrage prédéfini</option>
-                <option value="bundled">Images ajoutées</option>
+                <option value="bundled">Ajouts locaux</option>
                 <option value="personal">Mes imports</option>
-                <option value="portrait">Portraits 3D</option>
+                <option value="portrait">Proxys 3D</option>
               </optgroup>
               <option value="all">Tout le catalogue</option>
               <option value="tcg">Jouables en TCG</option>
@@ -93,7 +95,9 @@ export class MonsterGallery {
         </section>
         <section id="mg-view" aria-labelledby="mg-name">
           <div class="mg-bar"><div><small id="mg-code"></small><h3 id="mg-name"></h3></div><span id="mg-attribute-tag"></span></div>
-          <p id="mg-credit"></p>
+          <div class="gallery-reference"><span id="mg-credit"></span>
+            <a id="mg-official" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>
+          </div>
           <div id="mg-comparison" hidden>
             <button id="mg-compare" aria-pressed="false">Comparer à la carte</button>
             <button id="mg-overlay" aria-pressed="false" hidden>Superposer</button>
@@ -338,6 +342,7 @@ export class MonsterGallery {
       this.preview?.stopAnimation();
       this.preview?.setVisible(false);
       this.clearSource();
+      $('official').removeAttribute('href');
       this.selection = null;
       return;
     }
@@ -348,8 +353,10 @@ export class MonsterGallery {
       portrait.className = 'mg-portrait';
       portrait.setAttribute('aria-hidden', 'true');
       mountPortrait(portrait, item.card);
-      name.textContent = item.card.name;
-      button.title = item.card.name;
+      name.textContent = item.identity.name;
+      name.lang = item.identity.lang;
+      button.title = item.identity.label;
+      button.setAttribute('aria-label', item.identity.label);
       button.dataset.id = item.card.id;
       button.append(portrait, name);
       button.onclick = () => this.select(item);
@@ -362,7 +369,7 @@ export class MonsterGallery {
     const $ = this.$;
     const { card, individual, limit } = item;
     const source = monsterArtwork(card.id);
-    this.selection = { card, source };
+    this.selection = { card, source, name: [item.identity.name, item.identity.other].filter(Boolean).join(' · ') };
     $('credit').textContent = credits[source];
     $('credit').dataset.origin = source;
     this.action = 'attack';
@@ -379,8 +386,8 @@ export class MonsterGallery {
           - (grid.clientWidth - button.clientWidth) / 2;
       }
     }
-    $('name').textContent = card.name;
-    $('code').textContent = 'Nº ' + card.id.padStart(8, '0') + '   /   ' + galleryType(card.race);
+    showGalleryIdentity($, item);
+    $('code').textContent = item.identity.numberLabel + '   /   ' + galleryType(card.race);
     $('attribute-tag').textContent = attributes[card.attribute] || card.attribute;
     $('model').textContent = !individual ? 'Silhouette partagée'
       : source === 'portrait' ? 'Interprétation sans image locale' : 'Modèle avec illustration';
@@ -442,7 +449,7 @@ export class MonsterGallery {
     this.clearSource();
     const source = $('source');
     if (active) {
-      source.setAttribute('aria-label', 'Illustration de ' + selected.card.name);
+      source.setAttribute('aria-label', 'Illustration de ' + selected.name);
       if (calibrated) {
         const image = document.createElement('img');
         image.alt = '';
@@ -542,6 +549,7 @@ export class MonsterGallery {
     this.preview?.dispose();
     this.preview = this.selection = null;
     this.clearSource();
+    this.$('official').removeAttribute('href');
     this.$('grid').replaceChildren();
     this.$('host').replaceChildren();
   }

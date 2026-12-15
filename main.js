@@ -85,6 +85,7 @@ import { DuelistAvatarPicker } from './src/ui/DuelistAvatarPicker.js';
 import './src/ui/TokenModelAtlas.css';
 import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
 import './src/ui/BoardDuelEvents.css';
+import { builderMatches, cardIdentity, cardReference } from './src/ui/CardIdentity.js';
 import { refreshArtwork } from './src/ui/ArtworkStorage.js';
 import progress from './src/ui/DuelProgressSnapshot.json';
 import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
@@ -135,6 +136,7 @@ let lpAnnouncementTimeout = null;
 const MAX_LOG_ENTRIES = 180;
 
 const STORAGE_KEYS = Object.freeze({
+  proxyArt: 'ygo_proxy_art_v1',
   muted: 'ygo_muted',
   audioMix: 'ygo_audio_mix_v1',
   voiceCommentary: 'ygo_voice_commentary',
@@ -512,6 +514,11 @@ sealedTrigger.addEventListener('click', async () => {
     sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
   } finally { sealedTrigger.disabled = false; }
 });
+function setProxyArt(enabled, persist=true) {
+  document.body.classList.toggle('show-proxy-art',enabled);
+  if (persist) writeStoredValue(STORAGE_KEYS.proxyArt, String(enabled));
+}
+setProxyArt(readStoredValue(STORAGE_KEYS.proxyArt) === 'true',false);
 const artworkDialog = document.getElementById('artwork-modal');
 const artworkTrigger = document.getElementById('btn-open-artwork');
 const artworkStatus = document.getElementById('artwork-status');
@@ -519,7 +526,7 @@ let artworkLibrary;
 function artworkCount(personal) {
   const [, , supplied, total] = progress.metrics.find(([key]) => key === 'art');
   artworkStatus.textContent = (supplied + personal).toLocaleString('fr-FR') + ' images disponibles sur '
-    + total.toLocaleString('fr-FR') + ' cartes. Recherche, import local et ajout au Deck.';
+    + total.toLocaleString('fr-FR') + ' cartes. Noms français et anglais, éditions et fiches Konami.';
 }
 artworkCount(0);
 const artworkReady = refreshArtwork().then(count => {
@@ -537,6 +544,7 @@ artworkTrigger.addEventListener('click', async () => {
     if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
     artworkLibrary = openLibrary(artworkDialog, resources, nativeCatalogueToolkit, {
       addCard:addSealedCard, storageReady, updateCount:artworkCount,
+      showProxies:document.body.classList.contains('show-proxy-art'), setProxies:setProxyArt,
       deck:() => [...customDeckMainIds,...customDeckExtraIds,...customDeckSideIds],
       close:() => {
         artworkLibrary = null;
@@ -1170,6 +1178,7 @@ const boardEvents = new BoardDuelEvents(document);
 const boardDecision = new DuelBoardDecisionController({
   documentRef: document,
   hostElement: document.getElementById('board-decision-prompt'),
+  promptStamp: () => ({ duel: duelLaunchGeneration, serial: game?._promptSerial }),
   cardImage: getCardImageUrl,
   onFinish: value => finishDecision(value),
   onFallback: (request, selection) => requestUiDecision(request, {
@@ -1946,9 +1955,7 @@ const activeLibraryTemplates = () => {
   if (selectedGameMode === 'sandbox') return [...STARTER_CARDS, ...EXTRA_DECK_CARDS];
   const query = document.getElementById('builder-card-search')?.value.trim();
   if (!nativeCatalogueResources || !query) return NATIVE_CARDS;
-  return selectedGameMode === 'strict'
-    ? nativeCatalogueToolkit.searchNativeTcgCardCatalogue(nativeCatalogueResources, query, { limit: 100 })
-    : nativeCatalogueToolkit.searchNativeCardCatalogue(nativeCatalogueResources, query, { limit: 100 });
+  return builderMatches(nativeCatalogueToolkit,nativeCatalogueResources,query,selectedGameMode === 'strict');
 };
 
 async function ensureNativeCatalogue() {
@@ -4118,7 +4125,9 @@ function updateInspector(card) {
     card.image_url,
     getCardImageUrl(card.id)
   );
-  const safeName = escapeHtml(card.name);
+  const printed = card.isToken ? null : cardIdentity(card.id);
+  const record = printed && cardReference(card);
+  const safeName = escapeHtml(printed?.fr || card.name);
   const safeType = escapeHtml(card.type);
   const safeDescription = escapeHtml(card.desc);
   const safeAttribute = escapeHtml(card.attribute || 'SPELL/TRAP');
@@ -4138,6 +4147,7 @@ function updateInspector(card) {
       <img src="${escapeHtml(imgUrl)}" alt="${safeName}">
     </div>
     <div class="inspector-title">${safeName}</div>
+    ${record ? `<a class="inspector-official" href="${escapeHtml(record.url)}" target="_blank" rel="noopener noreferrer">Fiche ${record.provider}${printed.cid ? " · " + printed.cid : ""} ↗</a>` : ''}
     <div class="inspector-type">${safeType}</div>
     ${statsHTML}
     ${publicAttachmentDetails(publicCardAttachments(card))}
@@ -4184,6 +4194,9 @@ function getCardStrategicScore(card) {
 function buildAISideDeckDraft() {
   const editorModel = matchController?.getSideDeckEditorModel('opponent');
   if (!editorModel?.activeDeck) return null;
+  // A failed native launch keeps both legal drafts. The previous AI choice
+  // is part of that checkpoint, even when it chose to make no exchanges.
+  if (editorModel.hasStagedChanges) return editorModel.draftDeck;
   const draft = structuredClone(editorModel.activeDeck);
   if (selectedAiDifficulty === 'easy' || draft.sideDeck.length === 0) return draft;
 
@@ -4614,13 +4627,29 @@ function renderSideDeckEditor() {
     ? `${count} échange${count === 1 ? '' : 's'} depuis le dernier Duel`
     : 'Même composition qu’au dernier Duel';
   summary.append(sizes, compare);
-  for (const { section, removed, added } of review.active.sections) {
-    const changes = document.createElement('p');
-    changes.className = 'side-deck-changes';
-    const names = cards => cards.map(c => c.name).join(', ');
-    const zone = section === 'mainDeck' ? 'Main' : 'Extra';
-    changes.textContent = `${zone} · Sorties — ${names(removed)} · Entrées — ${names(added)}`;
-    summary.appendChild(changes);
+  const appendChanges = (comparison, baseline) => {
+    for (const { section, removed, added } of comparison.sections) {
+      const changes = document.createElement('p');
+      changes.className = 'side-deck-changes';
+      changes.dataset.baseline = baseline;
+      const names = cards => cards.map(c => c.name).join(', ');
+      const zone = section === 'mainDeck' ? 'Main' : 'Extra';
+      changes.textContent = `${zone} · Sorties — ${names(removed)} · Entrées — ${names(added)}`;
+      summary.appendChild(changes);
+    }
+  };
+  appendChanges(review.active, 'active');
+  // From Duel 3 onwards, keeping the last Duel's Deck can still mean that
+  // some cards from the registered Side Deck remain in the Main or Extra.
+  if (review.previousDuelWasSided) {
+    const initial = document.createElement('span');
+    initial.className = 'side-deck-registration';
+    const changes = review.registered.count;
+    initial.textContent = changes
+      ? `${changes} échange${changes === 1 ? '' : 's'} par rapport au Duel 1`
+      : 'Composition du Duel 1 rétablie';
+    summary.appendChild(initial);
+    appendChanges(review.registered, 'registered');
   }
   const addReset = (baseline, label) => {
     const reset = document.createElement('button');
@@ -4641,7 +4670,8 @@ function renderSideDeckEditor() {
     summary.appendChild(reset);
   };
   summary.tabIndex = -1;
-  if (count) addReset('active', 'Annuler les échanges');
+  if (count) addReset('active', review.previousDuelWasSided
+    ? 'Reprendre le Deck du dernier Duel' : 'Annuler les échanges');
   if (review.canRestoreRegistration) {
     addReset('registered', 'Reprendre le Deck du Duel 1');
   }
@@ -4677,23 +4707,22 @@ function openSideDeckEditor() {
   updateMatchScoreboard();
   if (matchClock?.expired) { finishMatchAtTime(); return; }
 
-  let randomMethodFeedback = '';
   if (view.nextDuel.randomDecisionRequired) {
-    const randomWinner = chooseRandomParticipant();
-    matchController.recordRandomMethodWinner(randomWinner);
-    view = matchController.getViewModel();
-    randomMethodFeedback = randomWinner === 'player'
-      ? ' Après le Duel nul, la nouvelle méthode aléatoire vous donne le choix.'
-      : " Après le Duel nul, la nouvelle méthode aléatoire donne le choix à l'IA.";
+    view = matchController.recordRandomMethodWinner(chooseRandomParticipant());
   }
 
   const editorModel = matchController.getSideDeckEditorModel('player');
   sideDeckDraft = structuredClone(editorModel.draftDeck || editorModel.activeDeck);
   selectedSideDeckCard = null;
-  if (sideDeckScore) {
-    sideDeckScore.textContent = matchController.getScoreboard().summary;
-  }
   const chooserIsPlayer = view.nextDuel.chooserPlayerId === 'player';
+  if (sideDeckScore) {
+    // A draw grants the winner of a new random method the choice of starter.
+    // Re-read that saved entitlement on reload without rerolling or mistaking
+    // the Duelist who starts for the one who was entitled to choose.
+    const chooser = chooserIsPlayer ? 'Vous avez gagné le tirage au sort.' : 'L’IA a gagné le tirage au sort.';
+    sideDeckScore.textContent = matchController.getScoreboard().summary
+      + (view.games.at(-1)?.draw ? '\n' + chooser : '');
+  }
   if (!chooserIsPlayer && view.nextDuel.firstPlayerDecisionRequired) {
     view = matchController.chooseFirstPlayer('opponent', 'opponent');
   }
@@ -4704,7 +4733,7 @@ function openSideDeckEditor() {
     const firstPlayer = view.nextDuel.firstPlayerId;
     const startingOrder = !firstPlayer ? 'Choisissez qui commence.'
       : firstPlayer === 'player' ? 'Vous commencerez.' : 'L’adversaire commencera.';
-    sideDeckFeedback.textContent = [deckInstructions, randomMethodFeedback.trim(), startingOrder].filter(Boolean).join(' ');
+    sideDeckFeedback.textContent = deckInstructions + ' ' + startingOrder;
   }
   firstPlayerChoice?.classList.toggle('hidden', !chooserIsPlayer);
   nextFirstPlayerInputs.forEach(input => {

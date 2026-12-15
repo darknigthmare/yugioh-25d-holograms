@@ -110,3 +110,51 @@ test('the journal preserves reverse chain order and distinguishes negated activa
   assert.equal(timeline.chain.links.size,0);
   assert.equal(timeline.chainRow,null);
 });
+
+test('only an explicit battle destruction MOVE for the marked participant confirms destruction, never a replacement', () => {
+  for (const reason of [0x21,0x41,0x40,0,undefined]) {
+    const { timeline,push }=fixture();
+    push(attack,{type:113},{type:111,card:{ ...source,attack:2400 },target:{ ...target,defense:2000,destroyed:true }});
+    const row=timeline.rows[0];
+    assert.deepEqual(row.step.destroyed,[]);
+    const move={ type:50,card:89631139,from:target,to:{ ...target,location:16,sequence:0,position:5 },reason };
+    push(move,move,{type:114});
+    assert.deepEqual(row.step.destroyed,reason===0x21 ? ['Adversaire · Monstre 4'] : []);
+    assert.ok(row.step.finished);
+    assert.equal(timeline.step,null);
+  }
+});
+
+test('two equal attacks can leave two confirmed destructions and no LP change, with both players correctly identified', () => {
+  const { timeline,push }=fixture();
+  const defender={ ...target,position:1 };
+  const grave = from => ({ type:50,card:89631139,from,to:{ ...from,location:16,sequence:0,position:5 },reason:0x21 });
+  push({ ...attack,target:defender },{type:113},{type:111,card:{ ...source,attack:3000,destroyed:true },
+    target:{ ...defender,attack:3000,destroyed:true }},grave(source),grave(defender),{type:114});
+  assert.deepEqual(timeline.rows[0].step,{ destroyed:['Vous · Monstre 3','Adversaire · Monstre 4'],changes:[],finished:true });
+});
+
+test('the announced chain targets stay paired to their link, excluding hidden piles and private positions', () => {
+  const timeline=new DuelTimeline();
+  const pop = { type:'chain-pop',target:'player',zoneType:'spell',zoneIndex:2 };
+  timeline.receive({ ...pop,linkNumber:1 });
+  timeline.receive({ type:'target',linkNumber:1,target:'opponent',zoneType:'main',zoneIndex:4,get card(){return secret();} });
+  timeline.receive({ ...pop,linkNumber:2 });
+  timeline.receive({ type:'target',linkNumber:2,target:'player',zoneType:'graveyard',get zoneIndex(){return secret();} });
+  for (const patch of [{zoneType:'hand'},{zoneType:'deck'},{zoneType:'extra-deck'},{private:true},{hidden:true}]) {
+    timeline.receive({ type:'target',linkNumber:2,target:'opponent',zoneType:'main',...patch,
+      get zoneIndex(){return secret();},get card(){return secret();} });
+  }
+  timeline.receive({type:'chain-end'});
+  assert.deepEqual(timeline.rows[0].targets,[['Vous · Cimetière'],['Adversaire · Monstre 5']]);
+});
+
+test('a Defense Position attacker exposes both values without assuming which one its effect applied', () => {
+  const { timeline,push }=fixture();
+  const card = { ...source,position:4 };
+  push({ ...attack,card },{type:113},{type:111,card:{ ...card,attack:500,defense:900 },target});
+  assert.equal(timeline.rows[0].lines[1],'Vous · ATK 500 · DEF 900');
+  push({type:10});
+  assert.equal(timeline.step,null);
+  assert.equal(timeline.rows[0].step.finished,false);
+});

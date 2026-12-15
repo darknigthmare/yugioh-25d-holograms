@@ -343,10 +343,12 @@ export class MatchController {
       };
     };
     const registered = compare(editor.registeredDeck);
+    const previousDuelWasSided = compare(editor.registeredDeck, editor.activeDeck).count > 0;
     return {
       active: compare(editor.activeDeck),
       registered,
-      canRestoreRegistration: registered.count > 0 && compare(editor.registeredDeck, editor.activeDeck).count > 0
+      previousDuelWasSided,
+      canRestoreRegistration: registered.count > 0 && previousDuelWasSided
     };
   }
 

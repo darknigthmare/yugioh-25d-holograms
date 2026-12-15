@@ -94,10 +94,11 @@ def run(page, url, out, view):
     settle()
 
     assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(OPENING)
-    check_pile('opponent-graveyard', 'CIMETIÈRE ADVERSE', [])
-    check_pile('opponent-banished', 'CARTES BANNIES ADVERSES', [])
-    check_pile('player-banished', 'VOS CARTES BANNIES', [])
-    check_pile('player-graveyard', 'VOTRE CIMETIÈRE', [])
+    if not view['positionOnly']:
+        check_pile('opponent-graveyard', 'CIMETIÈRE ADVERSE', [])
+        check_pile('opponent-banished', 'CARTES BANNIES ADVERSES', [])
+        check_pile('player-banished', 'VOS CARTES BANNIES', [])
+        check_pile('player-graveyard', 'VOTRE CIMETIÈRE', [])
     board.place(page, DOUBLE, 'spell', touch, view['trace'])
     board.place(page, JINN, 'monster', touch, view['trace'])
     click(f'#player-hand .card-entity[data-id="{VORSE}"]')
@@ -118,8 +119,28 @@ def run(page, url, out, view):
     # The same overlay selector must work in a Main and a shared Extra Zone.
     host = '.extra-m-zone[data-index="0"]' if touch else '.player-m-zone[data-index="2"]'
     zone(host)
-    click('.board-decision-option:has-text("DÉFENSE FACE RECTO")')
+    board.wait_dock(page, 'CHOISIR LA POSITION')
+    positions = page.locator('.board-decision-option[data-stance]')
+    assert positions.all_inner_texts() == ['ATTAQUE FACE RECTO', 'DÉFENSE FACE RECTO']
+    assert positions.evaluate_all("""items => items.every(button => {
+        const r = button.getBoundingClientRect();
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth
+          && button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2))
+    })""")
+    assert page.locator(host).get_attribute('data-position-preview') == '1'
+    assert not page.locator(f'{host} .card-entity').count()
+    if not touch:
+        page.keyboard.press('ArrowRight')
+        assert page.locator(host).get_attribute('data-position-preview') == '4'
+        page.keyboard.press('Escape')
+        assert positions.last.evaluate('e=>e===document.activeElement')
+    capture('position')
+    if touch:
+        click('.board-decision-option[data-stance="4"]')
+    else:
+        page.keyboard.press('Enter')
     settle()
+    assert not page.locator('[data-position-preview]').count()
     assert page.locator(f'{host} .card-entity[data-id="{COWBOY}"]').count() == 1
     assert count('extra') == 0 and count('gy') == 1
 
@@ -143,7 +164,9 @@ def run(page, url, out, view):
         # Measure the flat card, not its upright hologram. Desktop perspective
         # foreshortens even an attacking card, so compare against its zone too.
         card = page.locator(f'{host}.defense-position > .card-flat-on-board[data-id="{COWBOY}"]')
-        card.scroll_into_view_if_needed(timeout=8000)
+        # Measure in place. Waiting for a moving 3D board to stop before
+        # scrolling a non-interactive card races the material animation.
+        card.wait_for(state='visible')
         dimensions = card.evaluate("""async card => {
             const transitions = card.getAnimations().filter(a =>
                 ['rotate', 'transform', 'scale'].includes(a.transitionProperty));
@@ -186,6 +209,8 @@ def run(page, url, out, view):
 
     check_badge(2)
     capture('cowboy')
+    if view['positionOnly']:
+        return
     # The cost removes just the second material. In Defense Position the
     # Cowboy effect inflicts exactly 800 damage even on the first turn.
     click('#btn-native-actions')
@@ -220,6 +245,7 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
     args = parser.parse_args()
     args.output = args.output or ROOT.parent / 'board-xyz-audit'
     args.output.mkdir(parents=True, exist_ok=True)
@@ -233,7 +259,7 @@ def main():
         try:
             for width in args.width or [1440, 390]:
                 height, touch = (844, True) if width < 500 else (1000, False)
-                view = {'width': width, 'height': height, 'touch': touch}
+                view = {'width': width, 'height': height, 'touch': touch, 'positionOnly': args.position_only}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

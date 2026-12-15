@@ -345,6 +345,42 @@
       192
     ],
     [
+      "officialLinks",
+      "Entrées avec fiche Konami identifiée",
+      14350,
+      14356
+    ],
+    [
+      "tcgLinks",
+      "Entrées TCG avec fiche Konami identifiée",
+      13847,
+      13848
+    ],
+    [
+      "frNames",
+      "Entrées avec nom français répertorié",
+      14006,
+      14356
+    ],
+    [
+      "printNumbers",
+      "Entrées avec numéro imprimé répertorié",
+      14349,
+      14356
+    ],
+    [
+      "editionCodes",
+      "Entrées avec au moins une référence d’édition",
+      14223,
+      14356
+    ],
+    [
+      "tcgCodes",
+      "Entrées TCG avec au moins une référence d’édition",
+      13848,
+      13848
+    ],
+    [
       "art",
       "Cartes avec illustration ou face complète incluse",
       497,
@@ -394,7 +430,7 @@
     ],
     [
       "illustrated",
-      "Cartes avec image locale, portrait 3D ou emblème de proxy",
+      "Entrées avec image, portrait 3D ou emblème disponible",
       14356,
       14356
     ],

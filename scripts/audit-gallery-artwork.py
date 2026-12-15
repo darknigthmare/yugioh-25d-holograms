@@ -107,8 +107,16 @@ def check(page, url, width, output):
         inspect('#sg-grid button[aria-pressed="true"]', code)
         assert page.get_attribute('#sg-credit', 'data-origin') == 'bundled'
         assert not page.locator('#sg-art .sg-picture').evaluate('el => el.style.backgroundImage')
+        # Capture the click synchronously. Reduced motion removes the effect
+        # after 380 ms, which may pass before Playwright can read the DOM.
+        page.locator('#sg-demo').evaluate("""button => {
+          delete button.dataset.bursts;
+          button.addEventListener('click', () => {
+            button.dataset.bursts = document.querySelectorAll('#sg-art .st-burst').length;
+          }, {once:true});
+        }""")
         click('#sg-demo')
-        assert page.locator('#sg-art .st-burst').count() == 1
+        assert page.get_attribute('#sg-demo', 'data-bursts') == '1'
         shot(family, '#sg-art')
         page.fill('#sg-query', '')
     page.select_option('#sg-family', 'spell')

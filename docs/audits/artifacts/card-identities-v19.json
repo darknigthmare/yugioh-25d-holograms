@@ -1,0 +1,906 @@
+{
+  "date": "2026-12-15",
+  "sha256": "736c2392bd36d0e0c6f619252e237c9dc1e7824de60148a5bed91562b67ab903",
+  "counts": {
+    "CID": 14350,
+    "French": 14006,
+    "TCG": 13848,
+    "passcode": 14349,
+    "references": 14223,
+    "tcgCID": 13847,
+    "tcgFrench": 13792,
+    "tcgEdition": 13848,
+    "frEdition": 13949,
+    "alternate": 125
+  },
+  "sources": [
+    {
+      "source": "https://db.ygoprodeck.com/api/v7/cardinfo.php?misc=yes",
+      "sha256": "f6509b358a5fc0dc439bd7804377959a18e7a228e59d59d70ec77ae21d5333ba"
+    },
+    {
+      "source": "https://dawnbrandbots.github.io/yaml-yugi/cards.json",
+      "sha256": "f7a8cbdba445992378b65c65eb9d495e30fd0734e9e9d3ebff6cdb8ac0d38293",
+      "fetchedAt": "2026-12-15T08:42:21Z"
+    },
+    {
+      "source": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/aggregate/cards.json",
+      "sha256": "96a6230ab0625b401e1c386c7414c3094306021ff7683652a9cd46719347642f",
+      "fetchedAt": "2026-12-15T08:43:44Z"
+    },
+    {
+      "source": "https://db.ygoresources.com/data/idx/card/name/fr",
+      "sha256": "6adf20eb63526a26bb6654b148aee274d3bc54c081156ed219e51bc77a6b2742",
+      "fetchedAt": "2026-12-15T08:41:39Z"
+    },
+    {
+      "source": "https://db.ygoresources.com/data/idx/card/name/en",
+      "sha256": "b3de243410481d3225aa8d364a285866ec7e8dfcece90e9e113ba8477b141710",
+      "fetchedAt": "2026-12-15T08:42:16Z"
+    }
+  ],
+  "conflicts": {
+    "48739627": {
+      "cid": 21466,
+      "candidates": [
+        21465,
+        21465,
+        21466
+      ]
+    },
+    "55154344": {
+      "cid": 20600,
+      "candidates": [
+        20600,
+        20600,
+        20601
+      ]
+    },
+    "74733322": {
+      "cid": 21465,
+      "candidates": [
+        21466,
+        21466,
+        21465
+      ]
+    }
+  },
+  "konamiSamples": {
+    "19092": {
+      "name": "カオス・ソルジャー",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=19092&request_locale=ja",
+      "sha256": "37ec51c50d340f2e7bc36d14690a7c63fd6f7b7b10bd04a68717a0a0c49e5859"
+    },
+    "20600": {
+      "name": "Royaume Ryu-Ge - Vents de Wyrm",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=20600&request_locale=fr",
+      "sha256": "fa625a823ed4f0bf65fcbc73c97bda4e879226838d0fa64447db822ed9744799"
+    },
+    "21465": {
+      "name": "Acropole Académique des Arts Ésotériques Artmage",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=21465&request_locale=fr",
+      "sha256": "544e60a7a3747bde39319713139f83ad489177a33e3e762dcbae5dbf5c537da5"
+    },
+    "21466": {
+      "name": "Théoréalisation",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=21466&request_locale=fr",
+      "sha256": "cde887314585f4811f3a1e6b52396f8d57f361b331f155e749af563efd422dba"
+    },
+    "21470": {
+      "name": "Téléportation Parallèle",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=21470&request_locale=fr",
+      "sha256": "cf7713c9d5496b4a680daadf6c2f255bcb3bde1aace3d3569e6ca86edbce266b"
+    },
+    "22330": {
+      "name": "Mercurium le Mercure Vivant",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=22330&request_locale=fr",
+      "sha256": "90bc982068a23c83c26e3ea14992daeb51d870332fe27585a2ae2b8555392a84"
+    },
+    "23841": {
+      "name": "暗黒の太陽神－ラーの翼神竜",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23841&request_locale=ja",
+      "sha256": "3b0335f274fca8057d0fcdc0b946b2fde35c5ed9dbb07176cdc01a74a406b66e"
+    },
+    "4007": {
+      "name": "Dragon Blanc aux Yeux Bleus",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=4007&request_locale=fr",
+      "sha256": "cc9a680007856e74ab318dd2ec2980e79821652c4145c125cbf756f22e369188"
+    },
+    "4041": {
+      "name": "Magicien Sombre",
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=4041&request_locale=fr",
+      "sha256": "ac342d87c6c189a3743e11cc56da2ed73ceb3a9db329e3a918a81bfa058d8c61"
+    }
+  },
+  "communityRecords": {
+    "20240828": {
+      "name": "Decoy",
+      "url": "https://ygoprodeck.com/card/15148",
+      "sha256": "db3dddee2a5bf44a926d80f79f307efad12a76f96f87e383192f601def6c9bb2"
+    },
+    "68811206": {
+      "name": "Tyler the Great Warrior",
+      "url": "https://ygoprodeck.com/card/5779",
+      "sha256": "02c14e987d4db467aa85d29ea318f7bcb360ed505ec31684e28eb7d944f507f5"
+    },
+    "100461000": {
+      "name": "Diabellstar, the Seeker of Sinful Spoils",
+      "url": "https://yugipedia.com/index.php?curid=1226094",
+      "sha256": "c5fabce80e291ed7bc61fa4bd0970d1b6401ade41ab26d9ce8c0578bd4758e68"
+    },
+    "100461001": {
+      "name": "Buster Blader, the Breaker of Limits",
+      "url": "https://yugipedia.com/index.php?curid=1231435",
+      "sha256": "74f8846bcdc5da8cec480573e9322ea0bd405b4e9c9dcdbe3d6141a25a0b77df"
+    },
+    "100461002": {
+      "name": "Wicked Canon",
+      "url": "https://yugipedia.com/index.php?curid=1223665",
+      "sha256": "779de38342eecc83dfc0da2496bbb3bd64ec75571c75fa77a4065e533ca80f04"
+    },
+    "100461003": {
+      "name": "Hope for the Future",
+      "url": "https://yugipedia.com/index.php?curid=1223667",
+      "sha256": "a6680e1c5ec76422eca03b2d75976d686eb139c9ad07cb7a5649bc60c9f6b04e"
+    }
+  },
+  "additionalSource": "https://db.ygoresources.com/data/card/{cid}",
+  "additionalMatches": {
+    "10000100": {
+      "cid": 19092,
+      "passcode": null,
+      "printing": "YAC1-JP026",
+      "sha256": "201938f765eeea185804afef4771ea080f81b6674e78fea5b44f4998a0ba6167"
+    },
+    "100200292": {
+      "cid": 6631,
+      "passcode": "68798161",
+      "printing": "VJMP-JP292",
+      "sha256": "b5b215402a044cc9c92cf9ae861bc4e9db0f50b0607de4c0cccd624770fc050f"
+    },
+    "100200293": {
+      "cid": 6634,
+      "passcode": "67676619",
+      "printing": "VJMP-JP293",
+      "sha256": "dad417097761807a386239d02f2e5f5f23211025cae8d2416af1fc5ee19eaff0"
+    },
+    "100200294": {
+      "cid": 6652,
+      "passcode": "52558178",
+      "printing": "VJMP-JP294",
+      "sha256": "87301eedd576563dc00ec482a6e2d752fc9d570807edb5116125ca7722ca41ff"
+    },
+    "100200297": {
+      "cid": 23808,
+      "passcode": "56779694",
+      "printing": "VJMP-JP297",
+      "sha256": "d80f6c6fc6470eb68a76996143aaa06922d75c7906bc893fe81b09cd19ed691d"
+    },
+    "100350263": {
+      "cid": 23902,
+      "passcode": "64537714",
+      "printing": "26TP-JP301",
+      "sha256": "63a88a79cf076fd67a2118d7585740324856262765281c5f3ec0e57e05598fdc"
+    },
+    "100458001": {
+      "cid": 23532,
+      "passcode": "84512726",
+      "printing": "DBGV-JP001",
+      "sha256": "c10943a3d432ff9db51bd27df550e25601e20ffcfc882cfc10a498fb590878a3"
+    },
+    "100458002": {
+      "cid": 23533,
+      "passcode": "10007434",
+      "printing": "DBGV-JP002",
+      "sha256": "2fc6fba0055daca4486b8376874b87c31847074e8017deec61eb2e0a398e9f54"
+    },
+    "100458003": {
+      "cid": 23534,
+      "passcode": "47095439",
+      "printing": "DBGV-JP003",
+      "sha256": "014eb4440d978a66e3c8755dd012b9a48aa2d40a4fff5fdf2d010340d1bbce38"
+    },
+    "100458004": {
+      "cid": 23535,
+      "passcode": "73490148",
+      "printing": "DBGV-JP004",
+      "sha256": "84bdadc1ce8643e330e745f687bfbcc7e404663d4930d0047c25aa9e70e3bf7a"
+    },
+    "100458005": {
+      "cid": 23536,
+      "passcode": "10884847",
+      "printing": "DBGV-JP005",
+      "sha256": "e880dda676e607d159a049a3cf0ccd6f30c849d7223457c464ef4c6fd04c2a7e"
+    },
+    "100458007": {
+      "cid": 23538,
+      "passcode": "72278590",
+      "printing": "DBGV-JP007",
+      "sha256": "b005da9c34868745d01c9270500da9d8bbdcf91b30642888f904878aaf6be05e"
+    },
+    "100458008": {
+      "cid": 23539,
+      "passcode": "09762295",
+      "printing": "DBGV-JP008",
+      "sha256": "92bbc7b8e7c49ba7613860bcc329a6dcf489788e26e2d1f9f0b1e7f958e4f8bd"
+    },
+    "100458009": {
+      "cid": 23540,
+      "passcode": "45151304",
+      "printing": "DBGV-JP009",
+      "sha256": "c3bb365d6e648459cfcc1cedd14113e498f23b3f4dfab2dc796221b5bf9ae336"
+    },
+    "100458010": {
+      "cid": 23541,
+      "passcode": "12555008",
+      "printing": "DBGV-JP010",
+      "sha256": "2c64901517277c30af2bad3fab3536672fc3347a2f9390b1814a9c2400efae91"
+    },
+    "100458011": {
+      "cid": 23542,
+      "passcode": "48940617",
+      "printing": "DBGV-JP011",
+      "sha256": "09f76d53c398f809f1a4420559462e6241c36c89c5f86f1c8f10e326d5bf36ac"
+    },
+    "100458016": {
+      "cid": 23543,
+      "passcode": "75934716",
+      "printing": "DBGV-JP016",
+      "sha256": "6e562a514641d4c0ce362ed18e2d2346a12b8fa90ad7721acb9671945e5e7f20"
+    },
+    "100458017": {
+      "cid": 23544,
+      "passcode": "11333460",
+      "printing": "DBGV-JP017",
+      "sha256": "d0222f882a641ee8a0afbdc0552831d46ddbc60a92c443d0aac5fcd763e42bc4"
+    },
+    "100458018": {
+      "cid": 23545,
+      "passcode": "47828069",
+      "printing": "DBGV-JP018",
+      "sha256": "e30b9e34e14ab07edfe7490660ecf9b6404d47c3ad62e644e3747b35991aa5fa"
+    },
+    "100458019": {
+      "cid": 23546,
+      "passcode": "74212164",
+      "printing": "DBGV-JP019",
+      "sha256": "521e3752d172607d4d2e302984253a96735707d2e0d49f1445c6162672dd333e"
+    },
+    "100458020": {
+      "cid": 23547,
+      "passcode": "10611873",
+      "printing": "DBGV-JP020",
+      "sha256": "8326ec773c0cfa60f8fbcf1bdd9060e0efe4ea22958d3222c6663ef6356d69f9"
+    },
+    "100458021": {
+      "cid": 23548,
+      "passcode": "47605577",
+      "printing": "DBGV-JP021",
+      "sha256": "9ddb8234f5b3815c0b09f2f69ec5a903824d490cb6c691f07ec75b0b75ec2a24"
+    },
+    "100458022": {
+      "cid": 23549,
+      "passcode": "73090586",
+      "printing": "DBGV-JP022",
+      "sha256": "6ea913d8dcc3556d254685e30f8ddd68fe0b77dca433630d5c3e364e6dc7d2fe"
+    },
+    "100458023": {
+      "cid": 23550,
+      "passcode": "09484285",
+      "printing": "DBGV-JP023",
+      "sha256": "dd786142b077cf133a61995993f6d08b5382c29a606d8c8e923507138ded21f0"
+    },
+    "100458024": {
+      "cid": 23551,
+      "passcode": "46983930",
+      "printing": "DBGV-JP024",
+      "sha256": "b54551666033929cb64b2d309134a25e3d8bb3c8cdda389c795252c962cee578"
+    },
+    "100458025": {
+      "cid": 23552,
+      "passcode": "72978038",
+      "printing": "DBGV-JP025",
+      "sha256": "2da4fda98054f4a81fb1f61b9565a0998b2de04b89d09175512ae936ca79125b"
+    },
+    "100458026": {
+      "cid": 23553,
+      "passcode": "09362643",
+      "printing": "DBGV-JP026",
+      "sha256": "2d88b9274c764f8b84854c6795a089efcfeed9ffc40943c043faaf4b1c8bea23"
+    },
+    "100458031": {
+      "cid": 23554,
+      "passcode": "35761342",
+      "printing": "DBGV-JP031",
+      "sha256": "efae99c46c64ee293c4da9206521d7fd983ebb8f399d73463bfa1cf3cf80294b"
+    },
+    "100458032": {
+      "cid": 23555,
+      "passcode": "71155456",
+      "printing": "DBGV-JP032",
+      "sha256": "c712c539b9f58f6d70df31b7e206cea98f90ea0d19d8b16c07ac842fa9f5a394"
+    },
+    "100458033": {
+      "cid": 23556,
+      "passcode": "08540055",
+      "printing": "DBGV-JP033",
+      "sha256": "7f764225812ec5aaabcf64d55ae914520c79f614c8d19cea53f591327f0aac19"
+    },
+    "100458034": {
+      "cid": 23557,
+      "passcode": "34645790",
+      "printing": "DBGV-JP034",
+      "sha256": "dcca928b4f48fc1972ca139d2450a77088efae98d52ad586b87682ef433d61c2"
+    },
+    "100458035": {
+      "cid": 23558,
+      "passcode": "61033809",
+      "printing": "DBGV-JP035",
+      "sha256": "827bcc4c63f74594f81e10098f65a62810f50e2bac646d504c55cf6fe4812874"
+    },
+    "100458036": {
+      "cid": 23559,
+      "passcode": "07428507",
+      "printing": "DBGV-JP036",
+      "sha256": "279a017b4a341bf4701615667cc7da3a26f5a30beabdcb8b389e1c3fb1f2a13e"
+    },
+    "100458037": {
+      "cid": 23560,
+      "passcode": "33822112",
+      "printing": "DBGV-JP037",
+      "sha256": "934352922b7435eb824162c5cea94f6cbd07c8376fef7853766d35be980a8175"
+    },
+    "100458038": {
+      "cid": 23561,
+      "passcode": "60811211",
+      "printing": "DBGV-JP038",
+      "sha256": "2686b9f57e5cd6ee7747c843a7ebb31d6fd17fe028e43f784f41921b7474d498"
+    },
+    "100458040": {
+      "cid": 23562,
+      "passcode": "96205925",
+      "printing": "DBGV-JP040",
+      "sha256": "4379c1269c6bd08684742255660b2d71887d7a790ef4ba2b891e7d35e519a917"
+    },
+    "100458041": {
+      "cid": 23564,
+      "passcode": "65195679",
+      "printing": "DBGV-JP041",
+      "sha256": "c8a47e8704262d0fffab93d22d47d1b87aefb155daeefe4d8c144af9d14e3fe9"
+    },
+    "100459001": {
+      "cid": 23565,
+      "passcode": "91583378",
+      "printing": "YAC1-JP001",
+      "sha256": "c84f3fe7b915da65a9b59095824b826d16676f772a74c3e985996a58adaf725a"
+    },
+    "100459002": {
+      "cid": 23566,
+      "passcode": "38578076",
+      "printing": "YAC1-JP002",
+      "sha256": "a14b23eeee8ca772cc8902d7296cc82feff88090ddeed976121bc5b38c36539b"
+    },
+    "100459003": {
+      "cid": 23567,
+      "passcode": "64972181",
+      "printing": "YAC1-JP003",
+      "sha256": "e0ff91c419949c32e0a68da65fba738897e393c863c9962ae3f612620f514778"
+    },
+    "100459004": {
+      "cid": 23568,
+      "passcode": "91461780",
+      "printing": "YAC1-JP004",
+      "sha256": "94c99a4eefc16c0c1ba3cfde6cd29857c6d78387d355281c30cf338af84a0a26"
+    },
+    "100459005": {
+      "cid": 23569,
+      "passcode": "27855495",
+      "printing": "YAC1-JP005",
+      "sha256": "8ba819a2e4e38a6d692bd0acb5c167c4e473d1352f53f2716856d489bb06b0b2"
+    },
+    "100459006": {
+      "cid": 23570,
+      "passcode": "63250533",
+      "printing": "YAC1-JP006",
+      "sha256": "cff2a7c23afe4c390251836a8e620e61854fb984cd4594f5d48500c46a996dc4"
+    },
+    "100459007": {
+      "cid": 23571,
+      "passcode": "90249148",
+      "printing": "YAC1-JP007",
+      "sha256": "778615d69754f6d2c349fdd30da7e49a7b22ca297cdd60ec76cf3e474a9f06a4"
+    },
+    "100459008": {
+      "cid": 23572,
+      "passcode": "26633847",
+      "printing": "YAC1-JP008",
+      "sha256": "27b55eed1ffa4bcaf024582757715dfcef037f38dfc5039b8a0db9b0e91623f5"
+    },
+    "100459009": {
+      "cid": 23573,
+      "passcode": "53038955",
+      "printing": "YAC1-JP009",
+      "sha256": "a43029e19f5c151cf4b08455f4a3f7c809e5ea7a9673c85ef6bad4d1be5f252d"
+    },
+    "100459010": {
+      "cid": 23574,
+      "passcode": "99522650",
+      "printing": "YAC1-JP010",
+      "sha256": "9c790488257f4d93ed5db8725a9a9487c6a8b1ff1b0bff32834d16d4994c5baa"
+    },
+    "100459011": {
+      "cid": 23575,
+      "passcode": "26511269",
+      "printing": "YAC1-JP011",
+      "sha256": "946129141b338d132fc2e8596f55d4e9c3495069ad978bb6ce4158ce26c73894"
+    },
+    "100459012": {
+      "cid": 23576,
+      "passcode": "52915304",
+      "printing": "YAC1-JP012",
+      "sha256": "aeefc81901881b1ca272dc1b31ec66a0dab28938f32bfccd0ca63404e9d138c7"
+    },
+    "100459013": {
+      "cid": 23577,
+      "passcode": "88300002",
+      "printing": "YAC1-JP013",
+      "sha256": "bf663900851d4312f3e547453655ce264a2c90d3b426dd98adcf9b9af5c9de6d"
+    },
+    "100459014": {
+      "cid": 23578,
+      "passcode": "25799717",
+      "printing": "YAC1-JP014",
+      "sha256": "d0b310756e64bf2e1bf6b28e83a2f23f37f98848312e0152563f88399400f12c"
+    },
+    "100459015": {
+      "cid": 23579,
+      "passcode": "51193716",
+      "printing": "YAC1-JP015",
+      "sha256": "287cd0d2c5b469f0a12aba9c3ab75dcc5349ad9811b080ebf1ede2fde38c7ac1"
+    },
+    "100459017": {
+      "cid": 23581,
+      "passcode": "24672129",
+      "printing": "YAC1-JP017",
+      "sha256": "55b5248abb73654a139aba0fbd35d9590f51ffd7900b91d25335592754b4be02"
+    },
+    "100459018": {
+      "cid": 23582,
+      "passcode": "50071178",
+      "printing": "YAC1-JP018",
+      "sha256": "0c532d95aeedf95d9e4230d62d6e12ece1f1a9845b7ba106ef119c10f1dd25f3"
+    },
+    "100459019": {
+      "cid": 23583,
+      "passcode": "87465873",
+      "printing": "YAC1-JP019",
+      "sha256": "ff9cec216df7592a3026c8a65b711a401bdbcfbda02af084f11c8a4e18a6ec5b"
+    },
+    "100459020": {
+      "cid": 23584,
+      "passcode": "13450581",
+      "printing": "YAC1-JP020",
+      "sha256": "1ec09e8873062d97e83b9a69dffffe1edf65697cc3bf4f4b1f27fc3905c4993f"
+    },
+    "100459021": {
+      "cid": 23585,
+      "passcode": "50849686",
+      "printing": "YAC1-JP021",
+      "sha256": "0ba4d8fb563b5f6a8d7d0c34243c928da198b95bf8d733b608d66ae2727a55e6"
+    },
+    "100459022": {
+      "cid": 23586,
+      "passcode": "86343295",
+      "printing": "YAC1-JP022",
+      "sha256": "92efcd2c73905ae490d6fe07f13bfc55d4000ba77de3ff0215ff3cba2d7f2fe0"
+    },
+    "100459023": {
+      "cid": 23587,
+      "passcode": "12738990",
+      "printing": "YAC1-JP023",
+      "sha256": "c93243d760aeafd7aa5ace1be82ff18b22db55ca5714d5fe12758f1cfc063c84"
+    },
+    "100459024": {
+      "cid": 23588,
+      "passcode": "49122098",
+      "printing": "YAC1-JP024",
+      "sha256": "0ca713e84786bd38cef7793b1d590fe3a6ff743df169b29a1bd4899d35153ee3"
+    },
+    "100459025": {
+      "cid": 23589,
+      "passcode": "85121747",
+      "printing": "YAC1-JP025",
+      "sha256": "d6092fd28d6c37dcee6c6348be8b72c4ead3a204c86ef3523f934af21f49fc00"
+    },
+    "100460001": {
+      "cid": 24008,
+      "passcode": "65506471",
+      "printing": "RV02-JP001",
+      "sha256": "a8674c90c890b9b91ae35c8002c1f37eff607080919d8d4c3ac40bdbd7b23885"
+    },
+    "100460002": {
+      "cid": 24009,
+      "passcode": "92990170",
+      "printing": "RV02-JP002",
+      "sha256": "4e236272eb4a8efbfcbe0fc1fd39cd8957f04fee044f529698020c90da730190"
+    },
+    "100460003": {
+      "cid": 24010,
+      "passcode": "28395288",
+      "printing": "RV02-JP003",
+      "sha256": "1bd862be9c4c0a65ec62aa4fe0c12fe9172b635994165dec16e501786265b689"
+    },
+    "100460004": {
+      "cid": 24011,
+      "passcode": "05383983",
+      "printing": "RV02-JP004",
+      "sha256": "2ac2a1a6243ba050f598d3b887cad14806118a7c67dc0978d4f2fca93e1a40d8"
+    },
+    "100460006": {
+      "cid": 24013,
+      "passcode": "68272637",
+      "printing": "RV02-JP006",
+      "sha256": "8c9fd49aea48afa81ebc8862a38ed5e8c527615e9e3fe6459c5690590a73a433"
+    },
+    "101402082": {
+      "cid": 23514,
+      "passcode": "99630221",
+      "printing": "BETB-EN082",
+      "sha256": "5ea24841cc9f14bdec82783615c8baa19ca20e9ac0bd65d1ed10ecba9fca5867"
+    },
+    "101402083": {
+      "cid": 23515,
+      "passcode": "25024929",
+      "printing": "BETB-EN083",
+      "sha256": "997c03b500dccbe5de60b4bb04fdea68dfba6ef0d8fd6ee3507fdbb07202ddc4"
+    },
+    "101402084": {
+      "cid": 23516,
+      "passcode": "52123534",
+      "printing": "BETB-EN084",
+      "sha256": "e0893ff971e432a66fa26a25707bb4ef0a0a4027e226c4aa859d20a8f8a92db6"
+    },
+    "101402085": {
+      "cid": 23517,
+      "passcode": "98518633",
+      "printing": "BETB-EN085",
+      "sha256": "30cd8f89fb7629989f1151fc31b9b92143d3516d7bf747366b40957c8decee56"
+    },
+    "101402086": {
+      "cid": 23518,
+      "passcode": "24902348",
+      "printing": "BETB-EN086",
+      "sha256": "649bc024984eaeaafa4d6c9a23d4307171cdf45159965618f10689f28257bcdf"
+    },
+    "101402087": {
+      "cid": 23519,
+      "passcode": "51307986",
+      "printing": "BETB-EN087",
+      "sha256": "4359cff96a0461b8bb5cce0eb7e6fad832bd4e8957956faf75ca65ef4f2c758c"
+    },
+    "101402088": {
+      "cid": 23520,
+      "passcode": "87395095",
+      "printing": "BETB-EN088",
+      "sha256": "2e42ed972fe340df17a5e620372ddbd3c0d2b20b2c037836f3900e3cebe69edc"
+    },
+    "101402089": {
+      "cid": 23521,
+      "passcode": "24780790",
+      "printing": "BETB-EN089",
+      "sha256": "55df2dcd15f855f227702a2e75663aa643bcb15a4eb66866af126260bc446149"
+    },
+    "101402090": {
+      "cid": 23522,
+      "passcode": "50284408",
+      "printing": "BETB-EN090",
+      "sha256": "dcd686d2d66e408098480077ad2f5a60e2eded92809ac78a3dfc9dd1156377c3"
+    },
+    "101402091": {
+      "cid": 23523,
+      "passcode": "86673403",
+      "printing": "BETB-EN091",
+      "sha256": "8b4aedbdb012beb3983956c13c94bf127af202dcd7bb8015bbd9389f5b896d8d"
+    },
+    "101402092": {
+      "cid": 23524,
+      "passcode": "13068112",
+      "printing": "BETB-EN092",
+      "sha256": "8d46e7d3e70a4fb86d93ec09fed96d0d741e083ff791a541b44a1d8cd035066e"
+    },
+    "101402093": {
+      "cid": 23525,
+      "passcode": "59062857",
+      "printing": "BETB-EN093",
+      "sha256": "5bebcd7af7306cc10130bda962f248f4e7205d14769c3a61c4bc674a964b08aa"
+    },
+    "101402094": {
+      "cid": 23526,
+      "passcode": "86457955",
+      "printing": "BETB-EN094",
+      "sha256": "938e0c11bcae834af2de5a8d01b681af16735bd91053bea0cebde0bdb62bc4ef"
+    },
+    "101402096": {
+      "cid": 23528,
+      "passcode": "48340269",
+      "printing": "BETB-EN096",
+      "sha256": "c45f772ba2132fba80ead4d79d22663b6dae1b1c91191608cdbbbe957bc05193"
+    },
+    "101402101": {
+      "cid": 23513,
+      "passcode": "52245126",
+      "printing": "BETB-EN081",
+      "sha256": "86c54d8751009eafe41eddfbe4cb1cc1459bed92268bebf87a70af870238272d"
+    },
+    "101403001": {
+      "cid": 23812,
+      "passcode": "82951145",
+      "printing": "IMPH-JP001",
+      "sha256": "d5b556c0e4c9f58b600e6a3147c70812b00ee0c1f9b244613b3320ea80a48065"
+    },
+    "101403002": {
+      "cid": 23813,
+      "passcode": "18446859",
+      "printing": "IMPH-JP002",
+      "sha256": "aabf41935718b08d02f3a74f63aba75e736110dbaab2d37a71dec4a44e351df4"
+    },
+    "101403003": {
+      "cid": 23814,
+      "passcode": "45430558",
+      "printing": "IMPH-JP003",
+      "sha256": "0614153f95143528069ba843bf26ecfde0e9af907b84814889fb950e3b3b7010"
+    },
+    "101403004": {
+      "cid": 23815,
+      "passcode": "81839663",
+      "printing": "IMPH-JP004",
+      "sha256": "b07fad0eb498482c42dedf1971e498e6f72aed0e500a55e70722076e633d483c"
+    },
+    "101403009": {
+      "cid": 23820,
+      "passcode": "43596329",
+      "printing": "IMPH-JP009",
+      "sha256": "a51e3b9b348275cff09a3ac1e8bc51e64b333a4a528580090712f234436e19c7"
+    },
+    "101403010": {
+      "cid": 23821,
+      "passcode": "79980427",
+      "printing": "IMPH-JP010",
+      "sha256": "4be233cc49dd31fb75f98d5820f83d3f2d5519edac327affa3279ee16fdd4a60"
+    },
+    "101403011": {
+      "cid": 23822,
+      "passcode": "16389132",
+      "printing": "IMPH-JP011",
+      "sha256": "0c4210ec40dd4371e9ce755525b140f3b0c34aa45bd23bcdd64cf7e5b6eef16c"
+    },
+    "101403012": {
+      "cid": 23823,
+      "passcode": "42373771",
+      "printing": "IMPH-JP012",
+      "sha256": "2b713971ee1411ca71fb685f394a5eadcdda2cb46c4b78f938a9deccaba1a613"
+    },
+    "101403013": {
+      "cid": 23824,
+      "passcode": "79768885",
+      "printing": "IMPH-JP013",
+      "sha256": "74e52f7f979896b061510e068a99e4432eddb269fe496cb449687130112705ad"
+    },
+    "101403014": {
+      "cid": 23825,
+      "passcode": "05266584",
+      "printing": "IMPH-JP014",
+      "sha256": "188387db3ef23b5b2aca5f686b154d1779b4444e774d1607af4f5a75497a280e"
+    },
+    "101403020": {
+      "cid": 23831,
+      "passcode": "04328355",
+      "printing": "IMPH-JP020",
+      "sha256": "50e143b385dbdade47d3534777915dc6f545b847a9fc3c2d3805ce123ea4300e"
+    },
+    "101403023": {
+      "cid": 23834,
+      "passcode": "03106767",
+      "printing": "IMPH-JP023",
+      "sha256": "27ad842b8126a78a1069348abf12b6fff484adc996ccdb8d79d0ef9d8b951a58"
+    },
+    "101403024": {
+      "cid": 23835,
+      "passcode": "39590415",
+      "printing": "IMPH-JP024",
+      "sha256": "f49c0a4ab1c882f55b19cc8a779a2d821bbc28cdd2c52b82d6f2f77e6c876cfe"
+    },
+    "101403025": {
+      "cid": 23836,
+      "passcode": "66589510",
+      "printing": "IMPH-JP025",
+      "sha256": "013907dee517af7241d4216244789f57f9340b3830e6d79dc980ac190f070505"
+    },
+    "101403026": {
+      "cid": 23837,
+      "passcode": "02083229",
+      "printing": "IMPH-JP026",
+      "sha256": "15306cd96f0dfb60c720dc5b1d6afac0dca8f9c6ff2d28540670c5e50dd6a352"
+    },
+    "101403027": {
+      "cid": 23838,
+      "passcode": "38478224",
+      "printing": "IMPH-JP027",
+      "sha256": "c89cd99cef5f96e5d4b915469d11d399ab81545f0f55343e967df8dd0d519cf4"
+    },
+    "101403028": {
+      "cid": 23839,
+      "passcode": "65866932",
+      "printing": "IMPH-JP028",
+      "sha256": "afbe757b0f409537d5d3f65fdd33ed217046cd11fa2ab4894ccd0c30c769783c"
+    },
+    "101403029": {
+      "cid": 23840,
+      "passcode": "91251637",
+      "printing": "IMPH-JP029",
+      "sha256": "ec15e762514ecdc89e2b465673873d9d508e26f7d9ef452a29a14a3e04de59fe"
+    },
+    "101403031": {
+      "cid": 23842,
+      "passcode": "64740385",
+      "printing": "IMPH-JP031",
+      "sha256": "7eebf0995fbcea6cfe476063eecef4bab2d16b10ded9cc88b0225acbc7502273"
+    },
+    "101403034": {
+      "cid": 23845,
+      "passcode": "63928793",
+      "printing": "IMPH-JP034",
+      "sha256": "9c2b5fa7ec1880a5d3a4783152918e90e91ef80d8b7af5b6b6181ceb08cfc7d1"
+    },
+    "101403037": {
+      "cid": 23848,
+      "passcode": "52806255",
+      "printing": "IMPH-JP037",
+      "sha256": "10cb7717210bc903d7eab18ef8c1105f79bb12a2e9fd3396f880ce4f12bf998d"
+    },
+    "101403038": {
+      "cid": 23849,
+      "passcode": "95294854",
+      "printing": "IMPH-JP038",
+      "sha256": "9d88e628a86fa8c3c27589dab830b9deb7629de3f25cc48c986317fc8a73251c"
+    },
+    "101403040": {
+      "cid": 23851,
+      "passcode": "58683667",
+      "printing": "IMPH-JP040",
+      "sha256": "a3bbe8618011854d1b48ff7de9fbed0c9f1efcb13b2e52c071858e46f1ec4067"
+    },
+    "101403044": {
+      "cid": 23855,
+      "passcode": "23956724",
+      "printing": "IMPH-JP044",
+      "sha256": "7f674955b70e0554dce2d0aa8b604cdc53460dc9d26cdc482df2f5fb95b742d6"
+    },
+    "101403048": {
+      "cid": 23859,
+      "passcode": "59128241",
+      "printing": "IMPH-JP048",
+      "sha256": "f74e2ec94727f49ea65c10f7a4b212aa8e8ab7f8c505affe8657f347b0fef23d"
+    },
+    "101403051": {
+      "cid": 23862,
+      "passcode": "58406693",
+      "printing": "IMPH-JP051",
+      "sha256": "9a3b80d200df43acea12219da3d683a867697f2e8d41ae1aaed267013aa050f3"
+    },
+    "101403052": {
+      "cid": 23863,
+      "passcode": "85804398",
+      "printing": "IMPH-JP052",
+      "sha256": "590cd83fbb444a533ea007effff8e318cacf6716c6290c9c30a7a411d168d7bc"
+    },
+    "101403055": {
+      "cid": 23866,
+      "passcode": "84788710",
+      "printing": "IMPH-JP055",
+      "sha256": "24be9045f8f6121e1e3a6cd997a810ab5c1ad43553ead7ab378d71c7295cfc1d"
+    },
+    "101403056": {
+      "cid": 23867,
+      "passcode": "10177359",
+      "printing": "IMPH-JP056",
+      "sha256": "83b4b0d784782895f0b6416995cc33403a0550c3520b4b79a7a45e4b02894c69"
+    },
+    "101403057": {
+      "cid": 23868,
+      "passcode": "57561463",
+      "printing": "IMPH-JP057",
+      "sha256": "1b2cf46e758aa088433dfbdb9df3642be4f18b4e9632f0bbadad89d80e09154b"
+    },
+    "101403058": {
+      "cid": 23869,
+      "passcode": "83566162",
+      "printing": "IMPH-JP058",
+      "sha256": "d555cf16f1b20726331666415a09468024d08b983d42f2fcbeb4388d410f6acb"
+    },
+    "101403059": {
+      "cid": 23870,
+      "passcode": "19954877",
+      "printing": "IMPH-JP059",
+      "sha256": "565b28becf08e66f90a902f355f70804fc700c672ec0559e00b10a84a29d71a6"
+    },
+    "101403062": {
+      "cid": 23873,
+      "passcode": "19832229",
+      "printing": "IMPH-JP062",
+      "sha256": "56c8ee592061a68c8703956335464a6f7817eff6f2afe2fa35745ce759846019"
+    },
+    "101403063": {
+      "cid": 23874,
+      "passcode": "45227328",
+      "printing": "IMPH-JP063",
+      "sha256": "1b24a89b516aa4732f3d8d753011ddb4f5448b2141bb684e8efce190c2a10483"
+    },
+    "101403066": {
+      "cid": 23877,
+      "passcode": "44504746",
+      "printing": "IMPH-JP066",
+      "sha256": "401fb053a24a8125343a54c7d528cb913cd86232ea699c49a1c6a5de039be11b"
+    },
+    "101403068": {
+      "cid": 23879,
+      "passcode": "17993053",
+      "printing": "IMPH-JP068",
+      "sha256": "23fc99bf2e98b5d2577bd52049349da6ff7e8e26f05b3fac05abd50a217a5ddf"
+    },
+    "101403069": {
+      "cid": 23880,
+      "passcode": "43382198",
+      "printing": "IMPH-JP069",
+      "sha256": "b0136daba062feb1f91fbe2f35c268b5c42e7c090a41a99a9f5bca77881cb149"
+    },
+    "101403071": {
+      "cid": 23882,
+      "passcode": "06771402",
+      "printing": "IMPH-JP071",
+      "sha256": "c431db9e41b6c6b59efa3899a634ddbdb5970a3e26d47a04cd9bafe36b757512"
+    },
+    "101403072": {
+      "cid": 23883,
+      "passcode": "43266500",
+      "printing": "IMPH-JP072",
+      "sha256": "44effcd4e6ed9da6b55771c6300f45f568d1cb8cea31b76e4334117c1daac77d"
+    },
+    "101403073": {
+      "cid": 23884,
+      "passcode": "79654215",
+      "printing": "IMPH-JP073",
+      "sha256": "cff9d7cf41c37b33d96cb3138730b6eacdf247cff23d5fa855b5fb6be23c1397"
+    },
+    "101403076": {
+      "cid": 23887,
+      "passcode": "78432667",
+      "printing": "IMPH-JP076",
+      "sha256": "3afcb3454eeb4e16df5ae2245eecfda23ef75ae59d4dc7f6058c80ce38efa95c"
+    },
+    "101403077": {
+      "cid": 23888,
+      "passcode": "05837376",
+      "printing": "IMPH-JP077",
+      "sha256": "77430aab5c6a8d766874b6fc5252c1bad99ef33eaa5e65557bc19ca0bba779b5"
+    },
+    "101403078": {
+      "cid": 23889,
+      "passcode": "31321471",
+      "printing": "IMPH-JP078",
+      "sha256": "9e60d0ea0acb7dce4f20a4a7c57ab8285b7134b833d268efdcd95d3c22e3f0eb"
+    },
+    "101403080": {
+      "cid": 23891,
+      "passcode": "04104784",
+      "printing": "IMPH-JP080",
+      "sha256": "b20a8f79e9674d02dc37490eda3f79cca1b787030ae701947b422edd762bf7bb"
+    },
+    "131313131": {
+      "cid": 23432,
+      "passcode": "77699839",
+      "printing": "CRC1-EN001",
+      "sha256": "26d0a5ead20c39656c9a5a5207e0164fddf6ed8c58d0f8c30d7ba49b23dd3d33"
+    }
+  }
+}

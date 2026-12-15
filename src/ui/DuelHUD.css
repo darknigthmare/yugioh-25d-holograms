@@ -475,3 +475,22 @@
   .duel-recap-list { overflow:visible; }
   .duel-recap > header { position:sticky; top:0; background:#091223; }
 }
+.duel-recap-list .duel-recap-target {
+  border-inline-start:2px solid #b19bdd; padding-inline-start:8px; color:#e0d5fa;
+  font-size:.78rem; margin:4px 0 8px;
+}
+.duel-recap-step {
+  clear:both; background:#0b1527; border:1px solid #364357; border-radius:7px;
+  padding:8px 10px; margin-top:8px; font-size:.8rem; color:#e7f0fa;
+}
+.duel-recap-step > b { color:#fdd699; font-size:.76rem; }
+.duel-recap-receipt {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:2px 8px;
+  padding-top:6px; margin-top:6px; border-top:1px solid #283b55;
+}
+.duel-recap-receipt span:last-child { color:#becfe3; font-size:.73rem; grid-column:1 / -1; }
+.duel-recap-receipt b { color:#9cdbff; }
+.duel-recap-receipt[data-reason=cost] b { color:#fed38c; }
+.duel-recap-receipt[data-reason=damage] b { color:#ff989e; }
+.duel-recap-receipt[data-reason=recover] b { color:#85edd5; }
+.duel-recap-list .duel-recap-destroyed { border-top:1px solid #283b55; margin-top:6px; padding-top:6px; color:#ffc0b1; }

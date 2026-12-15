@@ -1,5 +1,6 @@
 // Offline counters with explicit denominators, all taken from the same checkout.
 // No card-name matching, scraped estimates or combined "overall" percentage.
+import { cardIdentity } from '../src/ui/CardIdentity.js';
 import bundled from '../src/ui/BundledArtwork.json' with { type: 'json' };
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -201,6 +202,12 @@ const data = {
     ['tokenRenders', 'Jetons sans illustration propre avec un portrait 3D', tokenRenders.length, unillustratedTokens.length],
     ['tokenFaces', 'Jetons avec illustration ou portrait 3D', tokens.filter(c => local(tokenFace(c.id)?.path)).length, tokens.length],
     ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
+    ['officialLinks', 'Entrées avec fiche Konami identifiée', cards.filter(c => cardIdentity(c.id)?.cid).length, cards.length],
+    ['tcgLinks', 'Entrées TCG avec fiche Konami identifiée', tcg.filter(c => cardIdentity(c.id)?.cid).length, tcg.length],
+    ['frNames', 'Entrées avec nom français répertorié', cards.filter(c => cardIdentity(c.id)?.fr).length, cards.length],
+    ['printNumbers', 'Entrées avec numéro imprimé répertorié', cards.filter(c => cardIdentity(c.id)?.passcode).length, cards.length],
+    ['editionCodes', 'Entrées avec au moins une référence d’édition', cards.filter(c => cardIdentity(c.id)?.editions.length).length, cards.length],
+    ['tcgCodes', 'Entrées TCG avec au moins une référence d’édition', tcg.filter(c => cardIdentity(c.id)?.editions.length).length, tcg.length],
     ['art', 'Cartes avec illustration ou face complète incluse', art.length, cards.length],
     ['scans', 'Cartes avec face complète incluse', cards.filter(reference).length, cards.length],
     ['tcgArt', 'Cartes du catalogue TCG avec illustration incluse', tcg.filter(hasLocalArt).length, tcg.length],
@@ -209,7 +216,7 @@ const data = {
     ['spellArt', 'Magies avec illustration ou emblème', spells.filter(visibleFace).length, spells.length],
     ['trapArt', 'Pièges avec illustration ou emblème', traps.filter(visibleFace).length, traps.length],
     ['activations', 'Animations sonores et visuelles par type de Magie ou Piège', activationKinds.filter(k => activationCues.has(k)).length, activationKinds.length],
-    ['illustrated', 'Cartes avec image locale, portrait 3D ou emblème de proxy', cards.filter(reference).length + withPortrait.length + illustrated.length, cards.length],
+    ['illustrated', 'Entrées avec image, portrait 3D ou emblème disponible', cards.filter(reference).length + withPortrait.length + illustrated.length, cards.length],
     ['vfx', 'Effets de zone du HUD aussi construits en 3D', vfx.length, DUEL_BOARD_EFFECTS.length]
   ]
 };

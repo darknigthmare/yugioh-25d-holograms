@@ -1,4 +1,5 @@
-import { scriptCode, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
+import { useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
@@ -975,7 +976,10 @@ function optionalChainIndex(prompt, options) {
         && code === IMPERMANENCE && ref.description === 0n) return true;
     }
     if (ref.location === 2) {
+      if (!chain.length && ((timing | ownTiming) & 0x2000)
+        && useNativeBattleBoost(code, ref.description, options.battle)) return true;
       if (!integer(code, 1) || ref.description !== (BigInt(code) << 20n)) return false;
+      if (!chain.length && (timing & 0x1000) && code === 18964575) return true;
       if (opposingLink) return HAND_NEGATES.has(code);
       // Kuriboh's script checks positive incoming damage at damage calculation.
       return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
@@ -984,7 +988,8 @@ function optionalChainIndex(prompt, options) {
     return !chain.length && (timing & 0x1000) !== 0 && setSpellTrap(ref)
       && ref.description === 0n && ATTACK_TRAPS.has(code);
   });
-  return index < 0 ? null : index;
+  if (index >= 0) return index;
+  return opposingLink && !triggers ? counterActivationIndex(prompt, options) : null;
 }
 
 // Transmission Gear repeats tied rounds. Sample a fresh, unbiased move
@@ -1089,7 +1094,9 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 514, 514n, 575, 575n].includes(options.selectionHint);
     if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target)
       && runtime?.pendingPrompt === prompt) {
-      options.chain = runtime.queryField?.()?.chain;
+      const field = runtime.queryField?.();
+      options.chain = field?.chain;
+      options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.graveTargets = runtime.graveTargets;
     }
     return current() ? chooseNativeAIResponse(prompt, options) : null;

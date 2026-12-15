@@ -49,3 +49,32 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp) {
   }
   return best?.index;
 }
+
+// The core offers this yes/no choice only for optional replays. There is
+// no new list of legal targets yet. Reassess public stats and the original
+// direct-attack permission, then let the next native prompt choose a target.
+export function continueNativeAttack(attacker, defenders, direct, difficulty) {
+  return direct || !defenders.length || defenders.some(card => matchup(attacker.currentAtk, card, difficulty).margin > 0);
+}
+
+// At the last pre-calculation window use only a boost that changes the
+// outcome, including a lethal attack. The Lua script checks attributes,
+// archetype, timing and costs. No hidden defender or private ID is queried.
+export function useNativeBattleBoost(code, description, battle) {
+  if (!battle || ![37742478, 26914168, 85215458].includes(code)) return false;
+  const { own, other, attacking, opposingLP } = battle;
+  if (!own || own.isSetFaceDown || other?.isSetFaceDown) return false;
+  const kalut = code === 85215458, dark = code === 26914168;
+  if (description !== (BigInt(code) << 20n) + (kalut ? 0n : 1n)) return false;
+  const defending = !attacking && own.position === 'defense';
+  const vsDefense = attacking && other?.position === 'defense';
+  if ((!dark && defending) || (dark && vsDefense) || (!other && !kalut)) return false;
+  const ours = defending ? own.currentDef : own.currentAtk;
+  const theirs = vsDefense ? other.currentDef : other?.currentAtk ?? 0;
+  const margin = ours - theirs;
+  const after = margin + (kalut ? 1400 : other.currentAtk);
+  if (after <= margin) return false;
+  if (margin <= 0 && after > 0) return true;
+  if (defending && margin < 0 && after === 0) return true;
+  return !defending && !vsDefense && margin < opposingLP && after >= opposingLP;
+}

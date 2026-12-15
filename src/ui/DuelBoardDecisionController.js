@@ -71,13 +71,15 @@ export function isBoardDecisionSelectionValid(request, selected) {
  * Returning false from show leaves the ordinary decision UI in charge.
  */
 export class DuelBoardDecisionController {
-  constructor({ documentRef = globalThis.document, hostElement, onFinish, onFallback, announce, cardImage } = {}) {
+  constructor({ documentRef = globalThis.document, hostElement, onFinish, onFallback, announce, cardImage, promptStamp } = {}) {
     this.documentRef = documentRef;
     this.host = hostElement ?? documentRef?.getElementById?.('board-decision-prompt');
     this.onFinish = onFinish;
     this.onFallback = onFallback;
     this.announce = announce;
     this.cardImage = cardImage;
+    this.promptStamp = promptStamp;
+    this._positionZones = new WeakMap();
     this._request = null;
     this._targets = [];
     this._decorated = [];
@@ -88,12 +90,17 @@ export class DuelBoardDecisionController {
   get active() { return this._request !== null; }
 
   show(request, selected = []) {
+    const placement = this._lastPlacement;
+    this._lastPlacement = null;
     this.clear({ restoreFocus: false });
     if (!this.host || request?.side !== 'player' || (request.searchable && !isBoardAnnouncement(request)) || request.sequence) return false;
     request = boardSequenceRequest(request);
     const plan = this._plan(request);
     if (!plan) return false;
     this._request = request;
+    if (request.nativeKind === 'SELECT_POSITION' && placement && this._nextPrompt(placement)) {
+      this._positionZones.set(request, placement);
+    }
     this._previousFocus = this.documentRef.activeElement;
     this._previousFocusUid = this._previousFocus?.dataset?.uid;
     this._sequenceSelection = request.boardSequence ? selected.slice() : [];
@@ -137,7 +144,8 @@ export class DuelBoardDecisionController {
   }
 
   _promptForTarget() {
-    if (this._mode === 'contextual') this._status(effectQuestion(this._request)
+    if (this._positionButtons?.length) this._status('Touchez une position ou utilisez les flèches puis Entrée.');
+    else if (this._mode === 'contextual') this._status(effectQuestion(this._request)
       ? 'Confirmez ou refusez l’effet.' : 'Choisissez une action.');
     else if (this._mode === 'effect') this._status('Touchez la carte éclairée pour répondre oui.');
     else if (chainResponse(this._request)) {
@@ -191,6 +199,8 @@ export class DuelBoardDecisionController {
   }
 
   clear({ restoreFocus = true } = {}) {
+    this._removePositionPreview();
+    this._positionButtons = null;
     const wasActive = this.active;
     this._request = null;
     this._restoreTargets();
@@ -364,9 +374,12 @@ export class DuelBoardDecisionController {
       || (optionalEffect ? 'ACTIVER UN EFFET ?' : 'À VOUS DE JOUER'));
     heading.id = 'board-decision-title';
     const damage = this._request.damage ? ` pour éviter ${this._request.damage} dommages` : '';
-    this._append('p', 'board-decision-description', this._request.description
+    const description = this._append('p', 'board-decision-description', this._request.description
       || (optionalEffect && `Activer l’effet de ${this._request.card?.name || 'cette carte'}${damage} ?`)
       || (plan.mode === 'spatial' ? 'Sélectionnez les cibles éclairées sur le terrain.' : 'Choisissez une action.'));
+    if (this._request.nativeKind === 'SELECT_POSITION' && this._request.description === 'Sélectionnez une option autorisée.') {
+      description.hidden = true;
+    }
     if (this._request.chainRows?.length) {
       const chain = this._append('ol', 'duel-chain-current', '');
       chain.setAttribute('aria-label', 'Chaîne en cours, ordre de résolution');
@@ -427,6 +440,13 @@ export class DuelBoardDecisionController {
     }
     for (const choice of plan.auxiliary) {
       const button = this._button(choice.label, 'board-decision-option', () => this._finish(choice.value));
+      if (this._request.nativeKind === 'SELECT_POSITION' && [1, 2, 4, 8].includes(choice.value)) {
+        button.setAttribute('data-stance', String(choice.value));
+        (this._positionButtons ??= []).push(button);
+        for (const event of ['focus', 'pointerenter']) {
+          button.addEventListener(event, () => this._previewPosition(button));
+        }
+      }
       if (choice.value === null && chainResponse(this._request)) {
         button.classList.add(this._request.required ? 'board-trigger-decline' : 'board-priority-pass');
       }
@@ -707,8 +727,19 @@ export class DuelBoardDecisionController {
         && this._planSnapshot.auxiliary.some(choice => choice.value === null)) {
         this._status('Choisissez un effet ou renoncez explicitement aux effets proposés.');
       } else if (!this._request.required) this._finish(null);
+      else if (this._positionButtons?.length) this._promptForTarget();
       else if (this._mode === 'announcement') this._editor.refresh();
       else this._status('Ce choix est obligatoire. Sélectionnez une cible autorisée.');
+      return;
+    }
+    if (this._positionButtons?.includes(event.target) && !event.altKey && !event.metaKey && !event.ctrlKey
+      && ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      this._stop(event);
+      const items = this._positionButtons;
+      const step = ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1;
+      const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+        : (items.indexOf(event.target) + step + items.length) % items.length;
+      items[index].focus();
       return;
     }
     if (this.host.contains(event.target) || !this._isBoardControl(event.target)) return;
@@ -912,8 +943,41 @@ export class DuelBoardDecisionController {
     this.announce?.(message);
   }
 
+  // A position prompt does not identify a card. Only reuse the player's
+  // explicit placement if the very next core prompt asks for orientation.
+  _nextPrompt(placement) {
+    const stamp = this.promptStamp?.();
+    return Number.isSafeInteger(placement.serial) && stamp?.duel === placement.duel
+      && stamp?.serial === placement.serial + 1;
+  }
+
+  _removePositionPreview() {
+    this._previewZone?.removeAttribute('data-position-preview');
+    this._previewZone = null;
+  }
+
+  _previewPosition(button) {
+    if (!this._positionButtons?.includes(button) || !this.host.contains(button)) return;
+    this._removePositionPreview();
+    const placement = this._positionZones.get(this._request);
+    if (!placement || !this._nextPrompt(placement)) return;
+    const zone = this.documentRef.querySelector(placement.selector);
+    if (!this._visible(zone) || zone.querySelector('.card-entity, .monster-hologram-entity')) return;
+    zone.setAttribute('data-position-preview', button.dataset.stance);
+    this._previewZone = zone;
+  }
+
   _finish(value) {
+    let placement = null;
+    if (this._request.nativeKind === 'SELECT_PLACE' && Array.isArray(value) && value.length === 1) {
+      const ref = this._request.candidates.find(item => String(item.uid) === value[0])?.boardRef;
+      const selector = nativeBoardTargetSelector(ref);
+      if (selector && ref.side === 'player' && ['monster', 'extra-monster'].includes(ref.zoneType)) {
+        placement = { selector, ...this.promptStamp?.() };
+      }
+    }
     this.clear();
+    this._lastPlacement = placement;
     this.onFinish?.(value);
   }
 }

@@ -231,3 +231,47 @@ test('only a current one-card target prompt can consume a battle click, never a 
   assert.equal(game._preferredResponse(selection), null);
   assert.equal(game._intent, null);
 });
+
+for (const [name, defender, answer, damage] of [
+  ['Honest', 89631139, 37742478, 3000],
+  ['Dark Honest', 46986414, 26914168, 2500],
+  ['Kalut', 14785765, 85215458, 0]
+]) test(name + ' is saved for the opposing Damage Step and only spent if it can win the battle', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [23995346], defenders: [defender],
+    setup(add) { add(answer, L.HAND, 0, 'opponent', P.FACEDOWN_DEFENSE); }
+  });
+  assert.ok(game.opponentHand.some(c => c.id === answer));
+  assert.equal(await game.executeAttack(0, 0), true);
+  assert.ok(messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === answer)));
+  const paid = messages.filter(m => m.type === M.CHAINING && m.code === answer);
+  assert.equal(paid.length, damage ? 1 : 0);
+  assert.equal(game.playerLP, 8000 - damage);
+  assert.equal(game.opponentHand.some(c => c.id === answer), !damage);
+  if (damage) {
+    assert.equal(game.opponentLP, 8000);
+    assert.equal(game.opponentMonsters[0].id, defender);
+    assert.equal(game.playerMonsters[0], null);
+    assert.ok(game.opponentGraveyard.some(c => c.id === answer));
+  } else {
+    assert.equal(game.opponentMonsters[0], null);
+    assert.equal(game.opponentLP, 5100);
+  }
+});
+
+for (const [name, answer] of [['Battle Fader', 19665973], ['Swift Scarecrow', 18964575]]) {
+  test(name + ' is kept in hand on turn one and stops a real direct attack', async t => {
+    const { game, messages } = await battle(t, {
+      attackers: [blueEyes], defenders: [],
+      setup(add) { add(answer, L.HAND, 0, 'opponent', P.FACEDOWN_DEFENSE); }
+    });
+    assert.ok(game.opponentHand.some(c => c.id === answer));
+    assert.equal(await game.executeAttack(0, null), true);
+    assert.equal(game.opponentLP, 8000);
+    assert.equal(game.currentPhase, 'main2');
+    assert.deepEqual(messages.filter(m => m.type === M.CHAINING).map(m => m.code), [answer]);
+    assert.equal(messages.filter(m => m.type === M.DAMAGE_STEP_START).length, 0);
+    if (answer === 19665973) assert.ok(game.opponentMonsters.some(c => c?.id === answer));
+    else assert.ok(game.opponentGraveyard.some(c => c.id === answer));
+  });
+}

@@ -1,26 +1,31 @@
 import './ArtworkLibrary.css';
 import { artworkVariants } from './ArtworkVariants.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
+import { identityResults, cardReference } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
 import { createCardPrint } from './CardPrint.js';
 
 const quantity = (n,one,many) => fmt(n) + ' ' + (n === 1 ? one : many);
 const fmt = value => value.toLocaleString('fr-FR');
-const labels = { front:'Carte complète',bundled:'Illustration incluse',personal:'Import personnel',missing:'Proxy' };
+const labels = { front:'Carte complète',bundled:'Illustration incluse',personal:'Import personnel',missing:'Illustration absente' };
 const families = { monster:'Monstre', spell:'Magie', trap:'Piège' };
 const PAGE = 12;
 const layout = `
   <div class="al-wrap">
     <header class="al-head">
-      <div><small>COLLECTION  /  CATALOGUE</small><h2 id="al-title">Illustrations</h2></div>
+      <div><small>COLLECTION  /  RÉFÉRENCES</small><h2 id="al-title">Cartes et éditions</h2></div>
       <button id="al-close" type="button">Retour au menu</button>
     </header>
     <div class="al-total"><strong id="al-ratio"></strong><span id="al-counts"></span>
       <button id="al-export">Exporter les manquantes</button>
     </div>
+    <div class="al-options">
+      <span id="al-coverage"></span>
+      <label><input id="al-proxies" type="checkbox"> Afficher les portraits 3D et emblèmes de remplacement</label>
+    </div>
     <details class="al-load">
       <summary>Importer des images sur cet appareil</summary>
-      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez chaque fichier par numéro de carte, par exemple 483.jpg ou 00000483.jpg. Le numéro est contrôlé, le dessin reste à vérifier. Les images déjà disponibles sont conservées.</p>
+      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez chaque fichier par numéro imprimé ou identifiant du jeu, par exemple 483.jpg ou 00000483.jpg. Le numéro est contrôlé, le dessin reste à vérifier. Les images déjà disponibles sont conservées.</p>
       <p>De 128 à 6 000 pixels par côté, 16 Mpx et 12 Mio maximum par image. Le stockage dépend de l’espace du navigateur. Les fichiers restent dans ce profil et peuvent être effacés avec les données du site.</p>
       <div class="al-import">
         <select id="al-kind" aria-label="Format de l’import"><option value="auto">Détection automatique</option><option value="scan">Cartes entières</option><option value="art">Illustrations seules</option></select>
@@ -32,14 +37,14 @@ const layout = `
     </details>
     <div id="al-info" role="status"></div>
     <div class="al-filters">
-      <input id="al-search" aria-label="Nom ou numéro de carte" type="search" placeholder="Nom ou numéro" autocomplete="off">
+      <input id="al-search" aria-label="Nom français ou anglais, numéro, CID ou édition" type="search" placeholder="Nom, numéro, CID ou édition" autocomplete="off">
       <select id="al-filter" aria-label="Source des images">
-        <option value="local">Images disponibles</option><option value="all">Toutes les cartes</option>
+        <option value="all">Toutes les cartes</option><option value="local">Images disponibles</option>
         <option value="variants">Avec variantes</option><option value="front">Cartes complètes</option><option value="bundled">Illustrations seules</option>
         <option value="personal">Mes imports</option><option value="missing">Images manquantes</option>
       </select>
       <select id="al-family" aria-label="Type de carte"><option value="all">Tous les types</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
-      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="deck">Mon Deck</option></select>
+      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="deck">Mon Deck</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français</option></select>
     </div>
     <div class="al-split">
       <section>
@@ -52,17 +57,28 @@ const layout = `
         <div id="al-detail">
           <div id="al-preview"></div>
           <div class="al-meta">
-            <small id="al-code"></small><h3 id="al-name"></h3><span id="al-origin"></span>
+            <small id="al-code"></small><h3 id="al-name"></h3><p id="al-en" lang="en"></p>
+            <span id="al-origin"></span>
+            <p id="al-stats"></p>
+            <div id="al-prints" hidden>
+              <label for="al-edition" id="al-editions-label"></label>
+              <select id="al-edition"></select>
+            </div>
             <div id="al-variants" hidden>
               <label for="al-version">Illustration affichée</label>
               <select id="al-version"></select>
             </div>
             <p id="al-rule"></p><button id="al-add">Ajouter au Deck</button>
             <a id="al-link" target="_blank" rel="noopener noreferrer">Rechercher chez Konami ↗</a>
+            <a hidden id="al-community" target="_blank" rel="noopener noreferrer"></a>
             <button hidden id="al-remove">Retirer mon image</button>
           </div>
         </div>
         <div id="al-empty" hidden>Aucune carte trouvée. Essayez un autre filtre.</div>
+        <div id="al-reading">
+          <div id="al-reference"></div>
+          <details id="al-text"><summary>Consulter le texte du jeu</summary><p id="al-description"></p></details>
+        </div>
       </section>
     </div>
   </div>`;
@@ -75,15 +91,21 @@ function preview(node, row, full = false) {
     img.alt = '';
     node.append(img);
   } else {
-    node.append(createCardPrint(row.card,null));
+    node.append(createCardPrint({...row.card, name:row.title},null));
   }
 }
 
-export function openLibrary(root, resources, toolkit, { close, addCard, deck, updateCount, storageReady }) {
+export function openLibrary(root, resources, toolkit, { close, addCard, deck, updateCount, storageReady, showProxies, setProxies }) {
   root.innerHTML = layout;
   const $ = id => root.querySelector('#al-' + id);
   const items = artworkCatalogue(resources,toolkit);
-  const cards = [...items.values()].sort((a,b) => a.card.name.localeCompare(b.card.name,'fr'));
+  const sort = new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+  const cards = [...items.values()].sort((a,b) =>
+    Number(!a.front) - Number(!b.front) || sort.compare(a.title,b.title) || a.id-b.id);
+  $('coverage').textContent = fmt(cards.filter(row => row.identity?.cid).length) + ' entrées reliées à Konami · '
+    + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français';
+  $('proxies').checked = showProxies;
+  $('proxies').onchange = () => setProxies($('proxies').checked);
   const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
   const current = () => !closed && !root.classList.contains('hidden');
@@ -100,7 +122,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   function select(row) {
     selected = row;
     for (const tile of $('grid').children) tile.setAttribute('aria-pressed',String(Number(tile.dataset.card) === row?.id));
-    $('detail').hidden = !row;
+    $('reading').hidden = $('detail').hidden = !row;
     $('empty').hidden = Boolean(row);
     if (!row) { $('preview').replaceChildren(); return; }
     const { card, limit, id } = row;
@@ -109,14 +131,39 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     $('version').replaceChildren(new Option('Carte complète',''), ...versions.map((v,i) =>
       new Option('Variante ' + (i+1) + ' / ' + versions.length, v.id)));
     showVersion();
-    const source = sourceOf(row);
-    $('code').textContent = families[card.card_type] + '  /  ' + String(id).padStart(8,'0');
-    $('name').textContent = card.name;
+    const {fr,en,passcode,cid,editions,locale} = row.identity;
+    $('code').textContent = families[card.card_type] + '  /  ' + (passcode || 'ID ' + id);
+    $('name').textContent = row.title;
+    $('name').lang = fr ? 'fr' : 'en';
+    $('en').textContent = fr && en !== fr ? en : '';
+    $('stats').textContent = card.card_type === 'monster' ? 'ATK ' + (card.atk < 0 ? '?' : card.atk)
+      + (card.extra_type === 'link' ? ' · LIEN ' + card.linkRating : ' · DEF ' + (card.def < 0 ? '?' : card.def)) : '';
+    $('reference').textContent = [cid ? 'CID ' + cid : 'Fiche Konami non confirmée',
+      passcode && Number(passcode) !== id ? 'ID du jeu ' + id : '',
+      !passcode ? 'Numéro imprimé non confirmé' : ''].filter(Boolean).join(' · ');
+    $('description').textContent = card.desc || '';
+    $('text').hidden = !card.desc;
+    $('text').open = false;
+    $('prints').hidden = !editions.length;
+    $('editions-label').textContent = quantity(editions.length,'référence d’édition','références d’édition');
+    $('edition').replaceChildren(...editions.map(v => new Option(v,v)));
+    const ref = normalizeSearch($('search').value).replaceAll(' ','');
+    const exact = editions.find(v => normalizeSearch(v).replaceAll(' ','') === ref);
+    if (exact) $('edition').value = exact;
+    $('link').textContent = (cid ? 'Fiche Konami · ' + locale.toUpperCase() : 'Rechercher chez Konami') + ' ↗';
     $('rule').textContent = limit === null ? 'Hors catalogue TCG' : limit === 0 ? 'Interdite en TCG' :
       'TCG · ' + limit + ' exemplaire' + (limit > 1 ? 's' : '') + ' maximum';
     $('add').disabled = !limit;
     $('link').href = officialSearch(card);
-    $('remove').hidden = source !== 'personal';
+    const community = $('community');
+    community.hidden = Boolean(cid);
+    community.removeAttribute('href');
+    if (!cid) {
+      const record = cardReference(card);
+      community.href = record.url;
+      community.textContent = 'Fiche communautaire · ' + record.provider + ' ↗';
+    }
+    $('remove').hidden = sourceOf(row) !== 'personal';
   }
   function showVersion() {
     const { id } = selected;
@@ -148,8 +195,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       frame.className = 'al-frame';
       preview(frame,row);
       const label = document.createElement('span');
-      label.textContent = row.card.name;
-      tile.title = row.card.name + ' · ' + labels[sourceOf(row)];
+      label.textContent = row.title;
+      tile.title = row.title + ' · ' + labels[sourceOf(row)];
       tile.append(frame,label);
       tile.onclick = () => {
         select(row);
@@ -161,16 +208,19 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   }
   function filter() {
     const q = normalizeSearch($('search').value);
-    const code = /^\d+$/.test(q) ? String(Number(q)) : null;
+    const ranked = new Map((q ? identityResults(q,items.size) : []).map((id,i)=>[id,i]));
     const scope = $('scope').value, family = $('family').value, source = $('filter').value;
     const owned = new Set(deck().map(Number));
     matches = cards.filter(row => {
       if (scope === 'tcg' && !row.limit || scope === 'deck' && !owned.has(row.id)) return false;
       if (family !== 'all' && family !== row.card.card_type) return false;
-      if (q && !(code ? row.id === Number(code) : row.key.includes(q))) return false;
+      if (scope === 'cid' && !row.identity.cid || scope === 'noCid' && row.identity.cid
+        || scope === 'fr' && !row.identity.fr) return false;
+      if (q && !ranked.has(row.id) && (/^\d+$/.test(q) || !row.key.includes(q))) return false;
       if (source === 'variants') return Object.hasOwn(artworkVariants,row.id);
       return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
     });
+    if (q) matches.sort((a,b) => (ranked.get(a.id) ?? items.size) - (ranked.get(b.id) ?? items.size));
     page = 0;
     render();
   }
@@ -227,16 +277,13 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   $('prev').onclick = () => { page--; render(); };
   $('next').onclick = () => { page++; render(); };
   for (const id of ['family','scope','filter']) $(id).onchange = filter;
-  $('search').oninput = () => {
-    if ($('filter').value === 'local' && $('search').value) $('filter').value = 'all';
-    filter();
-  };
+  $('search').oninput = filter;
   $('add').onclick = async () => {
     const row = selected;
     $('add').disabled = true;
     try {
       const response = await addCard(row.id,() => current() && selected === row);
-      if (current() && selected === row && response) message(row.card.name + ' · ' + response);
+      if (current() && selected === row && response) message(row.title + ' · ' + response);
     } finally { if (current() && selected === row) $('add').disabled = !row.limit; }
   };
   $('remove').onclick = () => {

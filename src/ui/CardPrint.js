@@ -1,3 +1,4 @@
+import { cardIdentity } from './CardIdentity.js';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { hasArtwork, isPersonalScan, mountArtwork } from './LocalArtwork.js';
 import { applyPortrait } from './ProxyPortraits.js';
@@ -147,6 +148,11 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
   face.appendChild(footer);
   // The face is still usable if the local image cannot be decoded. Only
   // a complete scan covers the frame, ATK/DEF and Link markers.
+  const printed = family !== 'token' && cardIdentity(card.id);
+  if (printed) {
+    gem.dataset.reference = printed.passcode || String(card.id);
+    if (!printed.passcode) gem.dataset.internal = 'true';
+  }
   if (family !== 'token' && hasArtwork(card.id)) {
     const scan = isPersonalScan(card.id);
     mountArtwork(scan ? face : gem, card.id, { crop: false });

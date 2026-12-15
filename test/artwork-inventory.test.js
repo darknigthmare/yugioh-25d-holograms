@@ -22,7 +22,12 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   const card = id => cards.find(c => c.id === String(id));
   assert.equal(card(483).passcode, '00000483');
   assert.equal(card(483).fichierAttendu, '483.jpg');
-  assert.equal(card(100200292).passcode, null);
+  assert.equal(card(100200292).passcode, '68798161');
+  assert.equal(card(100200292).cid,6631);
+  assert.equal(card(10000100).passcode,null);
+  assert.equal(card(483).nomFr,'Téléportation Parallèle');
+  assert.equal(card(483).konami,'https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=21470&request_locale=fr');
+  assert.equal(card(68811206).lien,'Recherche');
   assert.equal(card(100200292).fichierAttendu, '100200292.jpg');
   assert.equal(card(100200292).statutTcg, 'Hors catalogue TCG');
   assert.equal(card(55144522).statutTcg, 'Interdite');
