@@ -6,7 +6,7 @@
     "tcg": 13848,
     "tcgDeckEligible": 13727
   },
-  "soundSignatures": 32,
+  "soundSignatures": 33,
   "metrics": [
     [
       "sealed",
@@ -85,6 +85,12 @@
       "Scénarios de Terrain réussis dans le relevé natif",
       406,
       406
+    ],
+    [
+      "fieldBranches",
+      "Scénarios supplémentaires de Terrain rejoués dans le moteur",
+      50,
+      50
     ],
     [
       "types",
@@ -287,13 +293,25 @@
     [
       "tokenShapes",
       "Formes 3D distinctes parmi les Jetons",
-      229,
+      240,
       240
     ],
     [
       "tokenArt",
       "Jetons avec une illustration de référence locale",
       143,
+      240
+    ],
+    [
+      "tokenRenders",
+      "Jetons sans illustration propre avec un portrait 3D",
+      97,
+      97
+    ],
+    [
+      "tokenFaces",
+      "Jetons avec illustration ou portrait 3D",
+      240,
       240
     ],
     [
@@ -347,8 +365,8 @@
     [
       "vfx",
       "Effets de zone du HUD aussi construits en 3D",
-      8,
-      8
+      11,
+      11
     ]
   ]
 }

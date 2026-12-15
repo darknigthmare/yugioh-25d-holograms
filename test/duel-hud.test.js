@@ -81,14 +81,16 @@ test('public indicators survive the next state projection and reset their timers
   assert.equal(hud.history.children.length, 1);
 });
 
-test('compact board and arena consume all eight mapped effects without double rendering, movement or leaks', () => {
+test('compact board and arena consume all eleven mapped effects without double rendering, movement or leaks', () => {
   const { hud, win, zone, timers } = fixture();
   const loc = { owner:'player', zoneType:'main', zoneIndex:0 };
   const source = { owner:'player', zoneType:'spell', zoneIndex:1 };
   const target = { type:'target', ...loc, linkNumber:1 };
   const events = [target, { type:'cancel-target', source, to:loc }, { type:'equip', source, to:loc },
     ...[1,-1].map(delta=>({ ...loc, type:'counter-change', delta, count:1, counterType:4 })),
-    { type:'move', to:{owner:'player', zoneType:'banished'}, hidden:false, faceDown:false, card:{} },
+    ...['banished','graveyard','extra-deck'].map(zoneType=>({ type:'move', to:{owner:'player', zoneType},
+      hidden:false, faceDown:false, card:{} })),
+    { type:'discard', target:'player', publicDiscard:true },
     ...['activation','effect'].map((negation,i)=>({ ...source, type:'chain-negated', negation, negated:true,
       stage:'negated', card:{}, linkNumber:i+1 }))];
   for (const e of events) { hud.handle(e, false); hud.handle(e, false); }
@@ -100,10 +102,33 @@ test('compact board and arena consume all eight mapped effects without double re
   hud.handle({ ...target }, false);
   win.reduced = true;
   hud.handle({ ...target, linkNumber:2 }, false);
-  assert.equal(zone.children.length, 8);
+  assert.equal(zone.children.length, DUEL_BOARD_EFFECTS.length);
   hud.reset();
   assert.equal(timers.size, 0);
   assert.equal(zone.children.every(x=>x.removed), true);
+});
+
+test('public arrivals mark only the receiving pile and the End Phase accent follows the projected state', () => {
+  const { hud, doc, win, zone, nodes, timers } = fixture();
+  const selectors = [];
+  doc.querySelector = selector => { selectors.push(selector); return zone; };
+  const moved = zoneType => ({ type:'move', to:{ owner:'opponent', zoneType, get zoneIndex() { return trap(); } },
+    faceDown:false, hidden:false, card:{ get id() { return trap(); } }, get from() { return trap(); } });
+  hud.handle(moved('extra-deck'));
+  hud.handle({ type:'discard', target:'opponent', publicDiscard:true, get card() { return trap(); } });
+  hud.handle(moved('graveyard'));
+  hud.handle(moved('banished'));
+  win.reduced = true;
+  hud.handle(moved('graveyard'));
+  assert.deepEqual(selectors, ['#opponent-extra-zone', '#opponent-graveyard-zone',
+    '#opponent-graveyard-zone', '#opponent-banished-zone']);
+  assert.equal(timers.size,1);
+  hud.update({ turnCount:2, currentTurn:'player', currentPhase:'end' });
+  assert.equal(nodes['duel-turn'].dataset.phase, 'end');
+  hud.update({ turnCount:3, currentTurn:'opponent', currentPhase:'draw' });
+  assert.equal(nodes['duel-turn'].dataset.phase, '');
+  hud.reset();
+  assert.equal(timers.size,0);
 });
 
 test('mix honours a saved zero, ignores out of range values and survives unavailable browser storage', () => {

@@ -104,10 +104,14 @@ export class DuelBoardDecisionController {
     const focusPanel = request.type === 'native-pile-actions' || plan.mode === 'announcement';
     if (!request.multiple && !focusPanel) this._status(plan.mode === 'contextual'
       ? 'Choisissez une action.' : 'Touchez une carte ou une zone éclairée.');
+    // A selection made in the optional list may sit beyond the visible hand.
+    const lastPick = this._discardStrip && [...this._selected].at(-1);
+    const initial = (lastPick && this._targets.find(t => String(t.value) === lastPick)) || this._targets[0];
     const first = focusPanel ? this._actions.querySelector('input, button')
-      : this._targets[0]?.element ?? this._actions?.querySelector('button');
-    this._focusedTargetValue = this._targets[0]?.value;
+      : initial?.element ?? this._actions?.querySelector('button');
+    this._focusedTargetValue = initial?.value;
     first?.focus?.({ preventScroll: true });
+    if (this._discardStrip) first?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
     return true;
   }
 
@@ -163,10 +167,11 @@ export class DuelBoardDecisionController {
     this._announcementSelection = null;
     this._groupValue = undefined;
     this._planSnapshot = this._statusElement = this._actions = this._confirm = this._undo = null;
+    this._discardStrip = null;
     this._pileButtons = [];
     this.documentRef?.body?.classList.remove('board-decision-active');
     if (this.host) {
-      this.host.classList.remove('board-pile-open');
+      this.host.classList.remove('board-pile-open', 'board-discard-open');
       this.host.classList.add('hidden');
       this.host.hidden = true;
       this.host.replaceChildren();
@@ -313,6 +318,14 @@ export class DuelBoardDecisionController {
     this._statusElement.id = 'board-decision-status';
     this._statusElement.setAttribute('role', 'status');
     this._statusElement.setAttribute('aria-live', 'polite');
+    const handDiscard = this._request.discard && this._request.multiple && plan.mode === 'spatial'
+      && this._targets.length > 0 && this._targets.every(t => t.element.closest?.('#player-hand'));
+    this.host.classList.toggle('board-discard-open', Boolean(handDiscard));
+    this._discardStrip = handDiscard ? this._append('div', 'board-discard-strip', '') : null;
+    if (this._discardStrip) {
+      this._discardStrip.setAttribute('role', 'group');
+      this._discardStrip.setAttribute('aria-label', 'Cartes à défausser. Touchez une carte pour la retirer du choix.');
+    }
     this._actions = this._append('div', 'board-decision-actions', '');
     for (const target of this._targets) this._decorate(target.element, target.label, target.pile);
     if (plan.anchor) this._decorate(plan.anchor, this._request.card?.label || this._request.card?.name || 'Carte concernée');
@@ -591,6 +604,24 @@ export class DuelBoardDecisionController {
       return;
     }
     if (this.host.contains(event.target) || !this._isBoardControl(event.target)) return;
+    if (this._discardStrip && !event.ctrlKey && !event.metaKey && !event.altKey
+      && ['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
+      const current = this._targets.find(target => target.element === event.target);
+      if (!current) return;
+      this._stop(event);
+      if (event.key === 'ArrowUp') {
+        if (!this._confirm.disabled) this._confirm.focus();
+        return;
+      }
+      // Wire indices need not be in the same order as the visible hand.
+      const hand = [...this._targets].sort((a, b) =>
+        Number(a.element.dataset.handIndex) - Number(b.element.dataset.handIndex));
+      const next = event.key === 'Home' ? hand[0] : event.key === 'End' ? hand.at(-1)
+        : hand[hand.indexOf(current) + (event.key === 'ArrowLeft' ? -1 : 1)];
+      next?.element.focus({ preventScroll: true });
+      next?.element.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'instant' });
+      return;
+    }
     if (event.key === 'Enter' || event.key === ' ') {
       this._stop(event);
       const target = this._targetFor(event);
@@ -679,6 +710,10 @@ export class DuelBoardDecisionController {
     this._confirm.disabled = !isBoardDecisionSelectionValid(this._request, values);
     const verb = this._request.confirmLabel || 'CONFIRMER';
     this._confirm.textContent = `${verb} (${values.length}/${maximum})`;
+    if (this._discardStrip) {
+      this._showDiscards(values, minimum, maximum);
+      return;
+    }
     const summary = typeof this._request.selectionSummary === 'function'
       ? this._request.selectionSummary(values) : '';
     const filtered = canAdd && [...possible.values()].includes(false);
@@ -686,6 +721,43 @@ export class DuelBoardDecisionController {
     const remaining = needed > 0 ? ` Encore ${needed} choix au minimum.` : '';
     this._status(`Sélection · ${values.length} sur ${maximum}.${remaining}${summary ? ` ${summary}` : ''}`
       + (filtered ? ' Les cartes grisées ne conviennent pas.' : ''));
+  }
+
+  _showDiscards(values, minimum, maximum) {
+    const strip = this._discardStrip;
+    const handSize = this.documentRef.querySelectorAll('#player-hand .card-entity').length;
+    const needed = minimum - values.length;
+    const message = needed > 0 ? `Encore ${needed} choix.`
+      : this._confirm.disabled ? 'Vérifiez votre choix.' : 'Confirmez la défausse.';
+    const projected = values.length ? `${handSize} → ${handSize - values.length}`
+      : `${handSize} carte${handSize > 1 ? 's' : ''}`;
+    this._status(`Main · ${projected} · ${message}`);
+    strip.hidden = !values.length;
+    strip.replaceChildren();
+    for (const [index, value] of values.entries()) {
+      const target = this._targets.find(item => String(item.value) === value);
+      // Reuse only the public label supplied with the decision. Never read
+      // card metadata or look up an opaque SELECT_CARD response as a uid.
+      const candidate = this._request.candidates.find(item => String(item.uid) === value);
+      const position = Number(target.element.dataset.handIndex) + 1;
+      const button = this._button('', 'board-discard-pick', () => {
+        const live = this._targets.find(item => String(item.value) === value);
+        if (live) {
+          this._toggle(value);
+          live.element.focus();
+        }
+      }, strip);
+      button.setAttribute('aria-label', `Retirer le choix ${index + 1} · ${target.label}`);
+      button.title = button.getAttribute('aria-label');
+      const caption = this.documentRef.createElement('span');
+      caption.textContent = `${index + 1}. ${candidate.name || target.label}`;
+      button.appendChild(caption);
+      const slot = this.documentRef.createElement('span');
+      slot.textContent = `#${position} ×`;
+      button.appendChild(slot);
+    }
+    strip.scrollLeft = strip.scrollWidth;
+    strip.scrollTop = strip.scrollHeight;
   }
 
   _status(message) {

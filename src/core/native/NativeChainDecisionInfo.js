@@ -17,6 +17,12 @@ const TIMINGS = Object.freeze([
   [0x2000000, 'Après un équipement'], [0x1000000, 'Battle Phase']
 ]);
 
+// PointEvent uses this sentinel for ordering triggers. A normal QuickEffect
+// window carries an actual count, which cannot exceed its candidate list.
+export function nativeTriggerOrder(prompt) {
+  return prompt?.spe_count === 0x7f && prompt.selects?.length > 0 && prompt.selects.length < 0x7f;
+}
+
 export function nativeChainDecisionInfo(prompt) {
   // SelectChain serializes the chooser's timing first, then the other
   // player's. Attack declarations commonly set only the second mask.
@@ -27,6 +33,16 @@ export function nativeChainDecisionInfo(prompt) {
   const windowLabel = TIMINGS.find(([bit]) => ((mask | other) & bit) !== 0)?.[1] ?? '';
   const forced = prompt?.forced === true;
   const count = Array.isArray(prompt?.selects) ? prompt.selects.length : 0;
+  if (!forced && nativeTriggerOrder(prompt)) {
+    // In TCG_SEGOC_FIRSTTRIGGER, passing here drops the remaining optional
+    // effects for this player and event, not simply priority (PointEvent step 6).
+    const description = count === 1
+      ? 'Ajouter cet effet déclencheur à la Chaîne ? Un refus écarte cet effet pour cet événement.'
+      : 'Choisissez le prochain Maillon. Le dernier se résout en premier. Un refus écarte tous vos effets encore proposés pour cet événement.';
+    return Object.freeze({ forced, count, windowLabel, title: 'EFFETS DÉCLENCHEURS OPTIONNELS',
+      declineLabel: count === 1 ? 'RENONCER À CET EFFET' : 'RENONCER AUX EFFETS RESTANTS',
+      description: windowLabel ? `${windowLabel} — ${description}` : description });
+  }
   const description = forced
     ? 'Cet effet est obligatoire. Choisissez le prochain effet à ajouter à la Chaîne. Les Maillons se résolvent dans l’ordre inverse de leur activation.'
     : 'Activez un effet proposé ou passez la priorité à l’autre joueur. Les Maillons se résolvent dans l’ordre inverse de leur activation.';

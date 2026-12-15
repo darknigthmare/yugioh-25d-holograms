@@ -6,6 +6,18 @@ const JOINT_NAMES = Object.freeze({
 });
 export const HOLOGRAM_JOINTS = JOINT_NAMES;
 
+// Joint anchors are in unscaled model space. The first two coordinates locate
+// the jaw hinge in YZ, the last two the mirrored shoulders in XY. The angles
+// are signed so an already open jaw can close on contact.
+const articulated = new Map([
+  ['nature-gator',        { pivots: [3.10, .49, .40, 2.23], arm: .31, jaw: .18 }],
+  ['nature-tide-jaws',    { pivots: [2.69, .55, .41, 1.96], arm: 0, jaw: -.52 }],
+  ['nature-plated-gecko', { pivots: [2.68, .46, .41, 2.25], arm: .33, jaw: .24 }],
+  ['nature-obsidian',     { pivots: [2.68, .46, .41, 2.25], arm: .46, jaw: .19 }],
+  ['nature-armored-tiger', { pivots: [2.68, .46, .41, 2.25], arm: -.48, jaw: .23 }],
+  ['nature-imp',          { pivots: [2.06, .55, .42, 1.99], arm: .26, jaw: 0 }]
+]);
+
 /** Used while building a model; the joint attribute survives material merging. */
 export function resolveHologramPartJoint(name) {
   if (/^projection-|^defense-/.test(name)) return JOINT_NAMES.BASE;
@@ -23,6 +35,7 @@ const RIG_SHADER = /* glsl */`
 attribute float hologramJoint;
 uniform vec4 uHologramPose;
 uniform vec4 uHologramLife;
+uniform vec4 uHologramAnchors;
 uniform float uHologramWingY;
 mat3 hologramRotateX(float angle) {
   float c = cos(angle), s = sin(angle);
@@ -44,14 +57,14 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
     pivot = vec3(0.43, 2.41, 0.0);
     jointRotation = hologramRotateX(uHologramPose.y);
   } else if (hologramJoint > 3.5 && hologramJoint < 4.5) {
-    pivot = vec3(0.0, 2.91, 0.56);
+    pivot = vec3(0.0, uHologramAnchors.xy);
     jointRotation = hologramRotateX(uHologramPose.w);
   } else if (hologramJoint > 4.5 && hologramJoint < 5.5) {
     pivot = vec3(0.67, 2.37, 0.0);
     jointRotation = hologramRotateX(uHologramPose.y);
   } else if (hologramJoint > 6.5 && hologramJoint < 8.5) {
     float side = hologramJoint < 7.5 ? -1.0 : 1.0;
-    pivot = vec3(side * 0.41, 1.96, 0.06);
+    pivot = vec3(side * uHologramAnchors.z, uHologramAnchors.w, 0.06);
     jointRotation = hologramRotateZ(side * uHologramPose.y);
   }
   mat3 bodyRotation = hologramRotateX(uHologramPose.z);
@@ -72,18 +85,21 @@ export function installHologramPoseRig(model, profile = {}) {
   const pose = { value: new THREE.Vector4(0, 0, 0, 0) };
   const life = { value: new THREE.Vector4(0, 1, 0, 0) };
   const wingY = { value: profile.family === 'fiend' ? 2.43 : profile.family === 'avian' ? 2.15 : 2.55 };
+  const pivots = articulated.get(profile.id)?.pivots ?? [2.91, .56, .41, 1.96];
+  const anchors = { value: new THREE.Vector4(...pivots) };
   let disposed = false;
   let generation = 0;
   function bind(material) {
     material.onBeforeCompile = shader => {
       shader.uniforms.uHologramPose = pose;
       shader.uniforms.uHologramLife = life;
+      shader.uniforms.uHologramAnchors = anchors;
       shader.uniforms.uHologramWingY = wingY;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${RIG_SHADER}`)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = hologramMove(transformed, false);')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = hologramMove(objectNormal, true);');
     };
-    material.customProgramCacheKey = () => 'hologram-pose-v1';
+    material.customProgramCacheKey = () => 'hologram-pose-v2';
     return material;
   }
   const depth = bind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -136,6 +152,7 @@ export function createHologramPoseAnimation(model, options = {}) {
   const reduced = options.reducedMotion === true;
   const token = rig?.begin() ?? null;
   const kind = options.kind || 'attack';
+  const movement = articulated.get(rig?.profile?.id);
   const duration = Math.min(1500, Math.max(180, Number(options.duration) || (kind === 'summon' ? 900 : kind === 'recoil' ? 450 : 780)));
   let disposed = false;
   function update(progress) {
@@ -158,16 +175,16 @@ export function createHologramPoseAnimation(model, options = {}) {
       pose.z = hit * 0.13;
       pose.x = hit * -0.16;
     } else if (kind === 'casting' || kind === 'activate' || kind === 'shield') {
-      pose.y = -envelope * 0.38;
+      pose.y = envelope * (movement?.arm ?? -.38);
       pose.x = Math.sin(p * Math.PI * 2) * 0.16 * envelope;
       pose.z = envelope * -0.05;
       life.x = envelope * 0.055;
     } else {
       const strike = Math.sin(Math.min(1, p / 0.72) * Math.PI);
       pose.x = Math.sin(p * Math.PI * 2) * 0.32 * envelope;
-      pose.y = -strike * (rig.profile.family === 'warrior' ? 0.85 : 0.32);
+      pose.y = strike * (movement?.arm ?? (rig.profile.family === 'warrior' ? -.85 : -.32));
       pose.z = -strike * 0.1;
-      pose.w = strike * 0.35;
+      pose.w = strike * (movement?.jaw ?? .35);
       life.z = strike * 0.36;
     }
     return true;

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { resolveHologramMonsterProfile } from '../src/ui/CombatVisualProfiles.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
+import { buildTokenMonsterAnatomy } from '../src/ui/HologramTokenModels.js';
 import { buildIllustratedTokenStudy } from '../src/ui/HologramTokenStudies.js';
 import { getTokenPresentationProfile } from '../src/ui/TokenMonsterProfiles.js';
 import { disposeTokenAtlasModel } from '../src/ui/TokenModelAtlasPreview.js';
@@ -44,7 +45,7 @@ test('the distinct illustrated subjects and poses keep separate geometry in both
   }
 });
 
-test('art aliases, the two identical plume compositions and the same Link source stay shared', () => {
+test('shared subjects keep one visual variant and distinct ensemble poses in attack and defence', () => {
   for (const ids of [
     ['11050416','18027139','18027140','18027141'],
     ['21770261','79387393'], ['48068379','85243785'],
@@ -52,7 +53,12 @@ test('art aliases, the two identical plume compositions and the same Link source
     ['67284108','67284109','67284110','67284111'],
     ['25415053','52900001'],
   ]) {
-    assert.equal(new Set(ids.map(id => geometry(id))).size, 1);
+    const visuals = ids.map(id => modelProfile(id).tokenVisual);
+    assert.equal(new Set(visuals.map(v => v.variant)).size, 1);
+    assert.equal(new Set(visuals.map(v => v.pose)).size, ids.length);
+    for (const defense of [false, true]) {
+      assert.equal(new Set(ids.map(id => geometry(id, defense))).size, ids.length);
+    }
   }
   for (const id of ['25415053','52900001']) {
     const model = createHologramMonsterModel({ id, type: 'Token' });
@@ -61,6 +67,65 @@ test('art aliases, the two identical plume compositions and the same Link source
     assert.equal(names.filter(n => n.startsWith('token-shinobird-fan-')).length, 4);
     disposeTokenAtlasModel(model);
   }
+});
+
+// Measure the construction points before draw-call batching. These checks
+// exercise actual limb placement independently of hashes or colour changes.
+function anchors(id) {
+  const points = new Map();
+  const record = (name, role, position) => points.set(name, new Vector3(...position));
+  const helpers = {
+    part(name, geometry, role, position) {
+      record(name, role, position);
+      geometry.dispose();
+    },
+    box: record, cone: record, ring: record, sphere: record,
+    rod(name, role, start, end) {
+      record(name, role, start);
+      record(name+'-end', role, end);
+    }
+  };
+  assert.ok(buildTokenMonsterAnatomy(modelProfile(id), helpers));
+  return name => {
+    assert.ok(points.has(name), id+' missing '+name);
+    return points.get(name);
+  };
+}
+
+test('the party steps keep both bunches anchored to their hands and both feet off the mat in mid-skip', () => {
+  for (const [id,lead] of [['11050416',0],['18027139',-1],['18027140',0],['18027141',1]]) {
+    const at = anchors(id);
+    assert.equal(Math.sign(at('token-hippo-hand-1').y - at('token-hippo-hand--1').y), lead);
+    for (const side of [-1,1]) {
+      const hand = at('token-hippo-hand-'+side);
+      assert.equal(at('token-hippo-foot-'+side).y > .4, id==='18027140' || lead===side);
+      for (let i=0;i<8;i++) {
+        const balloon = 'token-hippo-balloon-'+side+'-'+i;
+        assert.ok(hand.equals(at(balloon+'-string')));
+        assert.ok(at(balloon).distanceTo(at(balloon+'-string-end')) < .31);
+      }
+    }
+  }
+});
+
+test('a turn of the fleece carries each eye with its rim, while wings, plumes and the echo change stance', () => {
+  const driftLeft = anchors('67284109'), driftRight = anchors('67284111'), jump = anchors('67284110');
+  for (const side of [-1,1]) {
+    const eye = 'token-sheep-shadow-eye-'+side;
+    for (const at of [driftLeft, driftRight, jump]) {
+      assert.ok(at(eye).distanceTo(at('token-shadow-orbit-'+side)) < .01);
+    }
+    assert.ok(driftRight(eye).x - driftLeft(eye).x > .46);
+    assert.ok(jump(eye).y > 1.72);
+  }
+  const edge = 'wing-1-token-spirit-0-leading-bone-end';
+  assert.ok(anchors('64382841')(edge).y - anchors('64382840')(edge).y > .4);
+  const echo = 'token-doppel-echo-head';
+  assert.ok(anchors('53855411')(echo).distanceTo(anchors('53855410')(echo)) > .5);
+  const plume = 'token-shinobird-plume-pearl-1';
+  assert.ok(anchors('52900001')(plume).z - anchors('25415053')(plume).z > .15);
+  const drop = 'token-slime-droplet-1-2';
+  assert.ok(anchors('79387393')(drop).distanceTo(anchors('21770261')(drop)) > .3);
 });
 
 function study(id) {

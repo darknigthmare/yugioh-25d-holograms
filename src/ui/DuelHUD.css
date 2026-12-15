@@ -95,6 +95,10 @@
 .duel-turn[data-side=opponent] strong { color: var(--rival); }
 .duel-turn[data-side=opponent] strong::before { content: '◂ '; }
 .duel-turn[data-side=player] strong::after { content: ' ▸'; }
+.duel-turn[data-phase=end] strong {
+  background: linear-gradient(90deg, transparent, #edb86f30 35% 65%, transparent);
+  text-shadow: 0 0 10px currentColor;
+}
 .header-bar #btn-attack-direct:not([hidden]) + .duelist-identity { visibility: hidden; min-width: 115px; }
 @media (min-width: 1051px) {
   .header-bar .title-container { max-width: 236px; flex: 1 1 200px; }
@@ -255,6 +259,41 @@
 .duel-fx[data-fx=equip]::before { border-radius: 14px; transform: rotate(45deg); }
 .duel-fx[data-fx=banish] { color: #d1a2ff; }
 .duel-fx[data-fx=banish]::before { border-width: 6px; border-style: double; }
+.duel-fx[data-fx=banish]::after { animation: duel-vortex .84s ease-in both; }
+.duel-fx[data-fx=graveyard] { color: #a8deff; }
+.duel-fx[data-fx=graveyard]::before {
+  width: 62%;
+  aspect-ratio: .79;
+  border-radius: 50% 50% 4% 4% / 39% 39% 4% 4%;
+  border-bottom-width: 5px;
+  background: linear-gradient(transparent, #4a83ff69);
+}
+.duel-fx[data-fx=discard] { color: #ffbf69; }
+.duel-fx[data-fx=extra-return] { color: #68ffd1; }
+.duel-fx:is([data-fx=discard],[data-fx=extra-return])::before {
+  width: 56%;
+  aspect-ratio: .71;
+  border-radius: 4px;
+  border-width: 3px;
+  background: #0b1021;
+  animation: duel-card-drop .84s cubic-bezier(.22,.63,.3,1) both;
+}
+.duel-fx[data-fx=extra-return]::before { animation-direction: reverse; }
+.duel-fx:is([data-fx=discard],[data-fx=extra-return],[data-fx=graveyard]) b {
+  min-width: 0;
+  position: relative;
+  background: none;
+  z-index: 1;
+}
+@keyframes duel-card-drop {
+  from { transform: translateY(-76%) rotate(-27deg) scale(.76); }
+  42%, 59% { transform: none; }
+  to { transform: translateY(52%) rotate(8deg) scale(.25); }
+}
+@keyframes duel-vortex {
+  from { transform: rotate(0) scale(1.18); }
+  to { transform: rotate(170deg) scale(.12); }
+}
 @keyframes duel-ring { from { transform: scale(.42) rotate(-65deg); } to { transform: scale(1.35) rotate(45deg); } }
 @keyframes duel-pulse {
   0% { opacity: 0; scale: .64; }
@@ -262,6 +301,12 @@
   100% { opacity: 0; scale: 1.13; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .duel-turn[data-phase=end] strong { animation: duel-end-phase .64s ease-out; }
+  @keyframes duel-end-phase {
+    from { transform: translateY(-3px); opacity: .55; }
+    42% { text-shadow: 0 0 8px #fff3b8, 0 0 16px #f3ab4f; }
+    to { transform: none; opacity: 1; }
+  }
   .duel-roll-notice strong { animation: duel-roll-in .34s ease-out; }
   @keyframes duel-roll-in { from { transform: translateY(-8px) rotate(-10deg); opacity: .35; } }
 }

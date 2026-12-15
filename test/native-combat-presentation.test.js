@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { PerspectiveCamera, Scene } from 'three';
-import { makeSession, perform } from '../scripts/native-field-audit-harness.mjs';
+import { endTurn, makeSession, perform } from '../scripts/native-field-audit-harness.mjs';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
 import { createPublicCombatVisual } from '../src/ui/PublicDuelVisuals.js';
 import { RealDuelView } from '../src/ui/RealDuelView.js';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 import { DuelViewController } from '../src/ui/DuelViewController.js';
+import { publicBoardEffect } from '../src/ui/PublicBoardEffect.js';
+import { resolveDuelSoundCue } from '../src/ui/DuelSoundCues.js';
 
 const card = { id: '89631139', name: 'Dragon', race: 'Dragon', attribute: 'LIGHT' };
 const monster = (controller, sequence = 0, position = 1) => ({ controller, location: 4, sequence, position });
@@ -228,7 +230,8 @@ test('a different slot changing or a target disappearing before resolution never
 const sourceText = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
 const handler = sourceText.match(/function handleGameAnimations\(event\) \{[^]*?\n\}/)[0];
 const projectileType = vm.runInNewContext('(' + sourceText.match(/function getAttackProjType\([^]*?\n\}/)[0] + ')');
-function router({ rendered3D = false, native = true, querySelector = () => null, attackProfile } = {}) {
+function router({ rendered3D = false, native = true, querySelector = () => null, attackProfile,
+  duelHUD = { handle() {} }, playDuelCue = () => {} } = {}) {
   const trace = [];
   const zone = name => ({ name, querySelector });
   const board = { querySelector: selector => zone(selector), appendChild() {}, clientHeight: 900 };
@@ -244,11 +247,59 @@ function router({ rendered3D = false, native = true, querySelector = () => null,
     playAttack: (_, __, id) => trace.push(id ?? 'sound'), playClick() {}, playSummon() {}, playExplosion() {},
     animateAttack: async (_, src, dst, color, type) => trace.push(attackProfile ? [color, type] : [src.name, dst.name]),
     createExplosion: (_, x) => trace.push(x), getAttackProjType: projectileType, getAttributeColor: () => '',
-    duelHUD: { handle() {} }, playDuelCue() {},
+    duelHUD, playDuelCue,
     playLpLoss: () => trace.push('damage'), triggerLPLossAnimation() {}
   });
   return { trace, route };
 }
+
+test('actual hand adjustment, a Shiranui send cost and a Sandbox discard use the correct public pile signals', async () => {
+  const inputs = await loadNativeAuditInputs();
+  const core = await inputs.coreModule.default({ ...inputs.initializer, sync:true });
+  for (const adjustment of [true,false]) {
+    const session = await makeSession(inputs,core,'hand to graveyard');
+    try {
+      const { HAND, GRAVE } = session.C.OcgLocation;
+      if (adjustment) {
+        for (const id of [89631139,46986414,89631139,46986414,89631139,15025844,97590747,97590747]) {
+          session.add(id,0,HAND);
+        }
+        session.baseDecks().start();
+        endTurn(session);
+      } else {
+        session.add(40005099,0,HAND).add(89631139,0,HAND).add(36630403,0,GRAVE).baseDecks().start();
+        perform(session,'activate',40005099);
+        perform(session,'activate',40005099,{ codes:[89631139,36630403], option:0 });
+      }
+      const ctx = createNativeVisualContext({ getCardMetadata: code => inputs.resources.metadata.get(code) });
+      const events = session.messages.flatMap(m => translateNativeVisualEvents(m,ctx).events);
+      const arrivals = events.filter(e => e.type === 'move' && e.from?.zoneType === 'hand' && e.to?.zoneType === 'graveyard');
+      assert.equal(arrivals.length,adjustment ? 2 : 1);
+      const kind = adjustment ? 'discard' : 'graveyard';
+      const anchor = { owner:'player', zoneType:'graveyard' };
+      for (const rendered3D of [false,true]) {
+        const markers = [], tones = [];
+        const options = { rendered3D, duelHUD:{ handle(e, shown) {
+          assert.equal(shown,rendered3D);
+          markers.push(publicBoardEffect(e));
+        } },
+          playDuelCue:e => tones.push(resolveDuelSoundCue(e).id) };
+        const { route } = router(options);
+        arrivals.forEach(route);
+        assert.deepEqual(markers,arrivals.map(() => ({ kind, anchor })));
+        assert.deepEqual(tones,arrivals.map(() => kind));
+        const sandbox = router({ ...options, native:false });
+        sandbox.route({ type:'discard', target:'player' });
+        sandbox.route({ type:'discard', target:'player', publicDiscard:true, private:true });
+        sandbox.route({ type:'discard', target:'player', publicDiscard:true });
+        assert.equal(markers.length,arrivals.length+1);
+        assert.equal(tones.length,markers.length);
+        assert.deepEqual(markers.at(-1),{ kind:'discard', anchor });
+        assert.equal(tones.at(-1),'discard');
+      }
+    } finally { session.duel.close(); }
+  }
+});
 
 test('confirmed attacks use the same public profile for the sound, projectile shape and color', async () => {
   const view = new DuelViewController();

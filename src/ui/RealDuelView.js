@@ -1051,7 +1051,7 @@ export class RealDuelView {
       // These cues belong to the declared location, never a later occupant.
       // An arrival from a hidden zone has only a destination and no path.
       remember();
-      if (effect.kind === 'banish') this._syncFieldHolograms();
+      if (event.type === 'move') this._syncFieldHolograms();
       return this.scene3D?.playBoardEffect?.({
         kind: effect.kind,
         anchor: this._publicZonePosition(effect.anchor),

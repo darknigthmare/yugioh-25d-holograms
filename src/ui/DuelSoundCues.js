@@ -1,3 +1,5 @@
+import { publicPileArrival } from './PublicBoardEffect.js';
+
 // Pure projection of public announcements. No card, private hand position,
 // raw protocol packet, live LP total or effect text is a sound source.
 const side = value => value === 'player' || value === 'opponent';
@@ -8,11 +10,12 @@ const validLink = event => positive(event.linkNumber) && event.linkNumber <= 255
 function movement(event) {
   // The same MOVE can precede destroy, a summon or an activation. Those have
   // their own sounds. Do not infer a success from a card entering the field.
-  if (event.nativeDestroyed === true || !event.to || !event.from) return null;
+  if (event.nativeDestroyed === true || !event.to) return null;
+  if (['banished', 'graveyard', 'extra-deck'].includes(event.to.zoneType)) {
+    return publicPileArrival(event)?.kind ?? null;
+  }
+  if (!event.from) return null;
   const from = event.from.zoneType, to = event.to.zoneType;
-  if (to === 'banished') return 'banish';
-  if (to === 'graveyard') return 'graveyard';
-  if (to === 'extra-deck') return 'extra-return';
   if (board(from) && board(to) && (from !== to || event.from.owner !== event.to.owner
       || event.from.zoneIndex !== event.to.zoneIndex)) return 'relocate';
   return null;
@@ -52,6 +55,7 @@ function cueId(event) {
     case 'flip-summon': return event.nativeSummonConfirmed === true ? 'flip' : null;
     case 'field-source-change':
       return event.resolved === true && event.active === true && event.negated === false ? 'field' : null;
+    case 'discard': return publicPileArrival(event)?.kind ?? null;
     case 'move': return movement(event);
     case 'swap': return board(event.from?.zoneType) && board(event.to?.zoneType) ? 'swap' : null;
     case 'shuffle': return side(event.target) && ['deck', 'hand', 'extra-deck'].includes(event.zoneType) ? 'shuffle' : null;
@@ -81,9 +85,17 @@ function cueId(event) {
 }
 
 function panFor(event) {
+  if (event.type === 'discard') return event.target === 'player' ? .68 : -.68;
   const owner = event.to?.owner ?? event.target;
   if (!side(owner)) return 0;
   const zone = event.to?.zoneType ?? event.zoneType;
+  if (event.type === 'move') {
+    // The Extra Deck is on the opposite side of the playmat to the Graveyard.
+    const sign = owner === 'player' ? 1 : -1;
+    if (zone === 'extra-deck') return -.68 * sign;
+    if (zone === 'graveyard') return .68 * sign;
+    if (zone === 'banished') return .53 * sign;
+  }
   if (zone === 'main' || zone === 'spell' || zone === 'extra') {
     const index = event.to?.zoneIndex ?? event.zoneIndex;
     if (Number.isInteger(index) && index >= 0) {
@@ -95,7 +107,7 @@ function panFor(event) {
 }
 
 export function resolveDuelSoundCue(event) {
-  if (!event || event.private || event.hidden || event.faceDown || event.type === 'inspect') return null;
+  if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown || event.type === 'inspect') return null;
   const id = cueId(event);
   if (!id) return null;
   // The same short motif rises with each link, then retraces it in reverse.
@@ -123,9 +135,13 @@ const phrases = {
   equip: [[0, 175, 93, 698, 'triangle'], [49, 698, 136], [62, 1047, 112]],
   flip: [[0, 262, 135, 1047, 'triangle'], [89, 784, 202], [115, 1175, 211]],
   field: [[0, 147, 388, 294, 'triangle'], [58, 370, 356], [128, 554, 341], [180, 880, 398]],
-  banish: [[0, 880, 313, 110], [23, 932, 307, 116], [93, 440, 270, 55, 'triangle']],
-  graveyard: [[0, 330, 170, 98, 'triangle'], [49, 165, 220, 82]],
-  'extra-return': [[0, 247, 120, 494], [74, 370, 156, 740, 'triangle']],
+  // A detuned swirl collapses to a low pulse at the closing of the portal.
+  banish: [[0, 880, 440, 110], [23, 932, 427, 116], [162, 440, 378, 55, 'triangle'], [490, 146, 174, 55]],
+  // A falling bronze toll, distinct from the short flick and tap of a discard.
+  graveyard: [[0, 622, 302, 294], [14, 311, 422, 147, 'triangle'], [134, 147, 374, 73], [238, 220, 410, 196]],
+  discard: [[0, 1397, 81, 294, 'triangle'], [26, 988, 88, 247, 'triangle'],
+    [179, 330, 96, 82, 'triangle'], [201, 196, 206, 98]],
+  'extra-return': [[0, 247, 120, 494], [74, 370, 156, 740, 'triangle'], [159, 740, 245, 988], [199, 1109, 265]],
   relocate: [[0, 196, 115, 392, 'triangle'], [78, 262, 77, 165]],
   swap: [[0, 294, 200, 880, 'triangle'], [6, 880, 203, 294]],
   shuffle: [0, 33, 64, 93, 122].map((t, i) => [t, 629 + i * 88, 39, 175, 'triangle']),
@@ -134,7 +150,7 @@ const phrases = {
   dice: [0, 40, 91, 148, 216].map((t, i) => [t, 449 - i * 39, 49, 110 + i * 8, 'triangle']),
   'hand-result': [[0, 220, 72, 147, 'triangle'], [91, 220, 72, 147, 'triangle'], [191, 659, 164]],
   battle: [[0, 147, 170, 110, 'triangle'], [91, 220, 128, 165], [139, 294, 184, 330, 'triangle']],
-  'end-phase': [[0, 554, 141], [99, 370, 233]],
+  'end-phase': [[0, 554, 192], [99, 370, 273], [177, 277, 342], [184, 185, 442, 185, 'triangle']],
   win: [[0, 294, 238], [92, 440, 245], [176, 554, 315], [266, 740, 410], [340, 880, 515]],
   loss: [[0, 330, 225], [109, 277, 239], [223, 220, 285], [353, 165, 411, 147, 'triangle']],
   tie: [[0, 330, 203], [106, 494, 210], [219, 370, 220], [327, 330, 342]]

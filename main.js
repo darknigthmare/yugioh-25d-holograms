@@ -68,6 +68,7 @@ import { createCardPrint } from './src/ui/CardPrint.js';
 import { animateBoardActivation, publicActivation } from './src/ui/SpellTrapEffects.js';
 import { bindAttackDrag, markAttackSources, monsterSlot } from './src/ui/BoardAttackDrag.js';
 import { bindHandDrag } from './src/ui/BoardHandDrag.js';
+import { handLimitExcess, requestHandLimitDiscard } from './src/ui/BoardHandLimit.js';
 import { publicSummonSound } from './src/ui/SummonSounds.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
 import { createBoardAnnouncement, isBoardAnnouncement } from './src/ui/BoardAnnouncement.js';
@@ -603,6 +604,10 @@ async function openTokenModelAtlas(button) {
       || dialogNavigationRevision !== sourceNavigationRevision) return;
     tokenModelAtlas ||= new TokenModelAtlas({
       dialogElement: document.getElementById('token-atlas-modal'),
+      audio: {
+        muted: () => uiMuted, toggle: () => muteBtn.click(),
+        attack: motif => playAttack(-.35, .35, motif), summon: () => playSummon(0, 'special')
+      },
       openDialog,
       closeDialog: dialog => {
         const returnDialog = tokenModelAtlasReturnDialog;
@@ -1431,7 +1436,7 @@ function requestUiDecision(request, options = {}) {
           }
         }
         confirmButton.disabled = !isBoardDecisionSelectionValid(request, [...selected]);
-        confirmButton.textContent = `CONFIRMER (${selected.size}/${maximum})`;
+        confirmButton.textContent = `${request.confirmLabel || 'CONFIRMER'} (${selected.size}/${maximum})`;
         selectionSummary.textContent = typeof request.selectionSummary === 'function'
           ? request.selectionSummary([...selected]) : '';
         announceStatus(
@@ -1459,7 +1464,7 @@ function requestUiDecision(request, options = {}) {
           } else if (selected.size < maximum) {
             selected.add(uid);
           } else {
-            announceStatus(`Vous pouvez sélectionner au maximum ${maximum} monstres.`);
+            announceStatus(`Vous pouvez sélectionner au maximum ${maximum} carte${maximum > 1 ? 's' : ''}.`);
           }
           button.classList.toggle('selected', selected.has(uid));
           button.setAttribute('aria-pressed', selected.has(uid) ? 'true' : 'false');
@@ -3046,7 +3051,7 @@ function updateUI(gameState) {
   previousPendulumAvailable = pendulumAvailable;
 
   const turnStatus = document.getElementById('turn-status');
-  const discardStatus = document.getElementById('discard-status');
+  const excess = handLimitExcess(gameState);
   const phaseNames = {
     draw: 'Pioche',
     standby: 'Standby',
@@ -3055,19 +3060,12 @@ function updateUI(gameState) {
     main2: 'Main Phase 2',
     end: 'End Phase'
   };
-  if (gameState.isDiscarding) {
-    const cardsToDiscard = Math.max(1, gameState.playerHand.length - 6);
-    if (turnStatus) {
-      turnStatus.textContent = `Défausse obligatoire : ${cardsToDiscard} carte${cardsToDiscard > 1 ? 's' : ''} à choisir.`;
-    }
-    discardStatus?.classList.remove('hidden');
-  } else {
-    if (turnStatus) {
-      turnStatus.textContent = gameState.currentTurn === 'player'
+  if (turnStatus) {
+    turnStatus.textContent = excess
+      ? `Fin de tour · ${excess} carte${excess > 1 ? 's' : ''} à défausser`
+      : gameState.currentTurn === 'player'
         ? `Votre tour — ${phaseNames[gameState.currentPhase] || gameState.currentPhase}`
         : `Tour de l’adversaire — ${phaseNames[gameState.currentPhase] || gameState.currentPhase}`;
-    }
-    discardStatus?.classList.add('hidden');
   }
 
   // Mark only actions offered for the human's own piles. A hidden pile
@@ -3151,6 +3149,11 @@ function updateUI(gameState) {
   boardDecision.refresh();
   syncPendingDecisionControls();
   duelViewController?.update(gameState);
+  if (excess && !pendingDecisionResolver && gameState === game) {
+    const launch = duelLaunchGeneration;
+    void requestHandLimitDiscard(gameState, requestUiDecision,
+      () => gameState === game && launch === duelLaunchGeneration && !pendingDecisionResolver);
+  }
 }
 
 /**
@@ -3294,7 +3297,6 @@ function renderHand(handCards) {
           : `${card.name}. Aucune action légale actuellement ; la carte reste consultable.`
     );
     cardEl.classList.toggle('selected-hand-card', selectedHandUid === card.uid);
-    cardEl.classList.toggle('discard-candidate', Boolean(game?.isDiscarding));
     cardEl.setAttribute('aria-pressed', selectedHandUid === card.uid ? 'true' : 'false');
     // Use the same pointer path for touch, pen and mouse. Native HTML drops
     // cannot provide a trustworthy reference to a current card in this hand.
@@ -3306,11 +3308,7 @@ function renderHand(handCards) {
 
     // A single activation works equally with mouse, touch, Enter, and Space.
     cardEl.addEventListener('click', () => {
-      if (game && game.isDiscarding) {
-        game.discardCard(card.uid);
-        announceStatus(`${card.name} défaussé.`);
-        return;
-      }
+      if (game?.isDiscarding) return; // The board prompt owns the entire selection.
 
       if (battleEffect && game?.currentPhase === 'battle' && game.currentTurn === 'player'
         && !game.isResolvingAction && !pendingDecisionResolver && !activeDialog) {
@@ -5071,7 +5069,7 @@ function handleGameAnimations(event) {
   campaignTracker?.recordAnimation(event);
   const rendered3D = duelViewController?.playAnimation?.(event) === true;
   const native = typeof game?.activateNativeAction === 'function';
-  if (native) {
+  if (native || (event.type === 'discard' && event.publicDiscard === true)) {
     duelHUD.handle(event, rendered3D);
     playDuelCue(event);
   }

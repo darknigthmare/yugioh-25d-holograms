@@ -794,7 +794,7 @@ export class DuelGame {
       const cardsToDiscard = hand.length - this.turn.handLimit;
       if (this.currentTurn === 'player') {
         this.isDiscarding = true;
-        this.log(`Limite de main TCG : Vous devez vous défausser de ${cardsToDiscard} carte(s). Double-cliquez sur vos cartes en main.`, 'danger');
+        this.log(`Limite de main de ${this.turn.handLimit}. Choisissez ${cardsToDiscard} carte${cardsToDiscard > 1 ? 's' : ''} dans votre main, puis confirmez la défausse.`, 'danger');
         this.stateChanged();
         return false;
       } else {
@@ -803,7 +803,9 @@ export class DuelGame {
           this.opponentHand.splice(this.opponentHand.indexOf(card), 1);
           this.field.sendToGraveyard(card, 'opponent');
           this.log(`L'adversaire se défausse de **${card.name}** pour la limite de main.`, 'opponent');
-          this.callbacks.onAnimation({ type: 'lp-loss', target: 'opponent', damage: 0 });
+          if (card.location === 'graveyard') {
+            this.callbacks.onAnimation({ type: 'discard', target: card.ownerId || 'opponent', card, publicDiscard: true });
+          }
         }
       }
     }
@@ -822,7 +824,9 @@ export class DuelGame {
     this.field.sendToGraveyard(card, 'player');
 
     this.log(`Vous défaussez **${card.name}** pour la limite de main.`, 'player');
-    this.callbacks.onAnimation({ type: 'discard', target: 'player', card });
+    if (card.location === 'graveyard') {
+      this.callbacks.onAnimation({ type: 'discard', target: card.ownerId || 'player', card, publicDiscard: true });
+    }
 
     if (this.playerHand.length <= this.turn.handLimit) {
       this.isDiscarding = false;
@@ -830,9 +834,8 @@ export class DuelGame {
       this.stateChanged();
 
       this.scheduleAction(() => {
-        this.phases.currentTurnOwner = 'opponent';
-        this.phases.currentPhase = 'draw';
-        this.phases.turnCount++;
+        if (this.currentPhase !== 'end' || this.currentTurn !== 'player' || this.isDiscarding) return;
+        this.phases.nextPhase();
         this.startPhaseFlow();
       }, 800);
     } else {

@@ -26,6 +26,7 @@ const FACEUP = 5;
 const FACEDOWN = 10;
 const DESTROY_REASON = 1;
 const EFFECT_REASON = 0x40;
+const DISCARD_REASON = 0x4000;
 const REDIRECT_REASON = 0x4000000;
 // Public source codes whose simultaneous destruction is shown in a single
 // animation. The list selects presentation only, never eligibility or targets.
@@ -544,8 +545,12 @@ export function translateNativeVisualEvents(message, context = {}) {
       // destroying it. An explicit native MOVE reason takes precedence.
       const destroyed = publicReason ? Boolean(publicReason & DESTROY_REASON) : markedForBattle;
       const nativeDestroyed = destroyed && from && fieldZone(from) && (!to || !fieldZone(to));
+      // A hand card sent as material or by a cost is not necessarily discarded.
+      const nativeDiscard = card && from?.zoneType === 'hand' && to?.zoneType === 'graveyard'
+        && Number.isInteger(publicReason) && (publicReason & DISCARD_REASON);
       add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
         card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN),
+        ...(nativeDiscard ? { nativeDiscard: true } : {}),
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
       if (nativeDestroyed) {
         if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);

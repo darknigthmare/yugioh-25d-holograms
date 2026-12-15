@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCardPrint } from '../src/ui/CardPrint.js';
 import { createCardDOM } from '../src/board.js';
+import { TOKEN_MONSTER_PROFILES } from '../src/ui/TokenMonsterProfiles.js';
+import { tokenFace } from '../src/ui/TokenPortraits.js';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 class Element {
   children = [];
@@ -18,6 +22,44 @@ const doc = { createElement: () => new Element() };
 const placeholder = '/cards/native-unknown.png';
 const print = card => createCardPrint(card, placeholder, doc);
 const monster = { name: 'A & B <example>', card_type: 'monster', atk: 0, def: 1200, level: 5 };
+
+test('public Token fronts pair each exact code with its direct art or its original 3D portrait', () => {
+  const cells = new Set();
+  const sheets = new Set();
+  let direct = 0;
+  for (const row of TOKEN_MONSTER_PROFILES) {
+    const token = { ...monster, isToken: true, id: row.cardId, name: row.name };
+    const cell = tokenFace(token.id);
+    const face = print(token);
+    const image = face.children[1].children[0];
+    assert.equal(face.dataset.family, 'token');
+    assert.equal(image.style.backgroundImage, 'url("' + cell.path + '")');
+    if (['token', 'printed-token'].includes(row.referenceKind)) {
+      assert.equal(image.dataset.tokenFace, 'illustration');
+      assert.equal(cell.path, row.referenceArtPath);
+      direct++;
+    } else {
+      assert.equal(image.dataset.tokenFace, 'portrait');
+      assert.match(cell.path, /^\/tokens\/portraits\/[a-f0-9]{16}\.webp$/);
+      assert.notEqual(cell.path, row.referenceArtPath);
+      assert.ok(cell.index >= 0 && cell.index < 64);
+      sheets.add(cell.path);
+      cells.add(cell.path + '#' + cell.index);
+    }
+    assert.equal(print({ ...token, hidden: true }), null);
+    assert.equal(print({ ...token, controllerId: 'opponent', location: 'hand' }), null);
+    assert.equal(print({ ...token, isToken: false }).children[1].dataset.portrait, undefined);
+  }
+  assert.deepEqual([direct, cells.size, sheets.size], [143, 97, 2]);
+  for (const path of sheets) {
+    const data = readFileSync(new URL('../public' + path, import.meta.url));
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+    assert.ok(path.endsWith(createHash('sha256').update(data).digest('hex').slice(0, 16) + '.webp'));
+  }
+  for (const id of [null, 0, '69811711.0', '6e3', ['69811711'], { id: '69811711' }, '../69811711']) {
+    assert.equal(tokenFace(id), undefined);
+  }
+});
 
 test('family and printed values distinguish levels, ranks and Link ratings', () => {
   for (const [type, family, value] of [

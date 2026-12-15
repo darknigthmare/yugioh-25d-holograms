@@ -28,7 +28,7 @@ function examples() {
     ...native({ type: 83, cards: [main] }, { type: 97, card: spell, target: main }, { type: 93, card: spell, target: main }),
     ...native({ ...main, type: 64, code: 123 }, { type: 65 }),
     ...native({ ...chain, sequence: 5 }, { type: 72, chain_size: 1 }, { type: 73, chain_size: 1 }),
-    ...native(move(32), move(16), move(64), move(4)),
+    ...native(move(32), move(16), move(64), move(4), { ...move(16, 0x4000), from: { ...main, location: 2 } }),
     ...native({ type: 55, card1: { ...main, code: 123 }, card2: { ...other, code: 234 } }),
     ...native({ type: 32, player: 0 }, { type: 30, cards: [{ ...main, location: 1, code: 123 }] }),
     ...native({ type: 130, player: 0, results: [true] }, { type: 131, player: 1, results: [3] }, { type: 133, results: [2, 3] }),
@@ -39,7 +39,29 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 32);
+  assert.equal(DUEL_SOUND_IDS.length, 33);
+});
+
+test('pile sounds use the destination side and a confirmed discard, never a hidden source or pile index', () => {
+  const secret = () => assert.fail('private field read');
+  for (const owner of ['player', 'opponent']) {
+    const sign = owner === 'player' ? 1 : -1;
+    const arrive = (zoneType, patch) => ({ type:'move', hidden:false, faceDown:false, get card() { return secret(); },
+      get from() { return secret(); }, to:{ owner, zoneType, get zoneIndex() { return secret(); } }, ...patch });
+    for (const [zone, id, pan] of [['extra-deck','extra-return',-.68], ['graveyard','graveyard',.68],
+      ['banished','banish',.53]]) {
+      assert.deepEqual(resolveDuelSoundCue(arrive(zone)), { id, pitch:1, pan:pan*sign });
+      assert.deepEqual(ids([arrive(zone, { hidden:true }), arrive(zone, { faceDown:true }),
+        arrive(zone, { private:true }), arrive(zone, { isHidden:true }), arrive(zone, { nativeDestroyed:true }),
+        arrive(zone, { to:{ owner, zoneType:zone, hidden:true } })]), []);
+    }
+    const discard = { type:'discard', target:owner, publicDiscard:true, get card() { return secret(); } };
+    assert.deepEqual(resolveDuelSoundCue(discard), { id:'discard', pitch:1, pan:.68*sign });
+    assert.deepEqual(ids([arrive('graveyard',{ nativeDiscard:true }), arrive('banished',{ nativeDiscard:true })]),
+      ['discard','banish']);
+  }
+  assert.deepEqual(ids([{ type:'discard', target:'opponent' }, { type:'discard', publicDiscard:true },
+    { type:'move', to:{ owner:'player', zoneType:'graveyard' }, nativeDiscard:true }]), []);
 });
 
 test('chains sound once on resolution, never on solving or after a negation', () => {
@@ -292,6 +314,27 @@ test('batch size stays bounded, outcomes always play and the next audio window a
   audio.toggleMute();
   assert.equal(audio.playDuelCue(events.at(-2)), null);
   assert.equal(contexts[0].nodes.filter(n => n.out).some(n => n.out === contexts[0].destination), false);
+});
+
+test('discard audio is mixed once per batch and respects mute, zero SFX and tab visibility', async t => {
+  const { audio, contexts, hide } = await audioMock(t);
+  const discard = { type:'discard', target:'player', publicDiscard:true };
+  const nativeDiscard = native({ ...move(16, 0x4000), from:{ ...main, location:2 } })[0];
+  assert.equal(audio.playDuelCue(nativeDiscard), 'discard');
+  const ctx = contexts[0];
+  assert.ok(ctx.oscillators.length > 1 && ctx.oscillators.every(o => o.startAt >= 0 && o.stopAt < .7));
+  assert.equal(audio.playDuelCue(discard), null);
+  ctx.currentTime = 1;
+  hide(true);
+  assert.equal(audio.playDuelCue(discard), null);
+  hide(false);
+  audio.setAudioMix({ sfx:0 });
+  assert.equal(audio.playDuelCue(discard), null);
+  audio.setAudioMix({ sfx:1 });
+  audio.toggleMute();
+  assert.equal(audio.playDuelCue(discard), null);
+  audio.toggleMute();
+  assert.equal(audio.playDuelCue(discard), 'discard');
 });
 
 test('broken oscillator, missing stereo and invalid event never interrupt play', async t => {

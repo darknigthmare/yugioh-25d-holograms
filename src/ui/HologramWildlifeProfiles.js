@@ -37,6 +37,16 @@ import { landGroups } from './HologramWildlifeLandProfiles.js';
 // A motif selects the anatomy and articulated features used by each builder.
 // A reference path is present only for the 17 illustrations in the project.
 const illustrated = new Set(['vanguard', 'armor', 'magi', 'rider', 'goblin']);
+// Surfaces share the same material batches but skin and fur scatter the
+// studio lights more broadly than the enamel and plates over them.
+const surfaces = {
+  gator: { bodyMetalness: .08, bodyRoughness: .56 },
+  'armored-tiger': { bodyMetalness: .04, bodyRoughness: .68 },
+  obsidian: { bodyMetalness: .18, bodyRoughness: .51 },
+  'plated-gecko': { bodyMetalness: .08, bodyRoughness: .54 },
+  'tide-jaws': { bodyMetalness: .28, bodyRoughness: .41, darkMetalness: .33 },
+  imp: { bodyMetalness: .07, bodyRoughness: .56, darkMetalness: .04 }
+};
 const groups = [
   ...coastGroups, ...landGroups,
   ...skyGroups,
@@ -220,6 +230,7 @@ export const WILDLIFE_PROFILES = Object.freeze(Object.fromEntries(
     id, Object.freeze({
       id: 'nature-' + motif, family, anatomy: motif, wildlifeGroup: group, body, accent, eye: '#ffe586',
       attack: effect || attack,
+      ...(illustrated.has(group) ? surfaces[motif] : {}),
       ...(id === 65170459 || digital ? { digital: true } : {}),
       ...(id === 98978921 ? { referenceArt: '/tokens/duel-cropped/98978921.jpg', digital: true } : {}),
       ...(id === 67922702 ? { referenceArt: '/tokens/generators/67922702.jpg' } : {}),

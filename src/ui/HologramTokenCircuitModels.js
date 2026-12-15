@@ -121,11 +121,13 @@ export function buildTokenCircuitAnatomy(profile, helpers) {
   }
 
   if (anatomy === 'network' && variant === 'link') {
-    // Two rings pass through one another on opposite tilts. Both Link codes
-    // name the same Token and deliberately share this exact geometry.
+    // Keep the centres on the long axis of the chain so both links still
+    // interlock when the pair opens sideways instead of hanging diagonally.
+    const cross = profile.tokenVisual.pose === 'cross';
+    const axis = cross ? -.174 : .66;
     for (const side of sides) {
-      const pos = [side*.4,1.77+side*.31,0];
-      const rotation = new THREE.Euler(side*.785, 0, .66, 'ZXY').reorder('XYZ');
+      const pos = [side*.506*Math.cos(axis),1.77+side*.506*Math.sin(axis),0];
+      const rotation = new THREE.Euler(side*.785+(cross ? .276 : 0), 0, axis, 'ZXY').reorder('XYZ');
       const rot = [rotation.x,rotation.y,rotation.z];
       // Follow each tilted loop with a separate run of luminous traces.
       for (const edge of [-1,1]) {
@@ -136,6 +138,13 @@ export function buildTokenCircuitAnatomy(profile, helpers) {
         });
         taperedCurve(`token-link-track-${side}-${edge}`,'eye',track,.029,.012,side>0?cyan:amber,12,6);
         jewel(`token-link-node-${side}-${edge}`,track[9],[.071,.063,.078],'#fcfaf2',rot);
+        if (cross) {
+          const tip = new THREE.Vector3(side*.644,edge*.481,0).applyEuler(rotation).add(new THREE.Vector3(...pos));
+          curvedSheet(`token-link-fin-${side}-${edge}`, 'accent',
+            [[0,0],[side*.269,edge*.236],[side*.108,edge*.406],[-side*.242,edge*.166]],
+            .076,tip.toArray(),rot,silver,{camber:.11,curl:-.071,subdivisions:1});
+          jewel(`token-link-fin-light-${side}-${edge}`,tip.toArray(),[.077,.147,.117],side>0 ? cyan : amber,rot);
+        }
       }
       part(`token-link-loop-${side}`, new THREE.TorusGeometry(.596,.144,8,36), 'body', pos, [1.18,1,1], rot, side>0 ? '#2ebbd8' : '#eaa238');
       for (const face of sides) {

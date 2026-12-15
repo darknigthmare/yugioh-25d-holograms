@@ -192,8 +192,8 @@ export class NativeDuelGame {
     return generation === this._duelGeneration && !this._duelEnded;
   }
   _respondIfCurrent(response, generation = this._duelGeneration, runtime = this.runtime) {
-    if (!runtime || runtime !== this.runtime || runtime.closed
-      || !this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
+    if (!runtime || runtime !== this.runtime || !this.isDuelGenerationCurrent(generation) || runtime.closed
+      || !this._prompt || runtime.pendingPrompt !== this._prompt) return false;
     const { OcgResponseType: R, SelectIdleCMDAction: I } = runtime.constants;
     const reposition = response.type === R.SELECT_IDLECMD && response.action === I.SELECT_POS_CHANGE
       ? this._prompt?.pos_changes?.[response.index] : null;
@@ -831,6 +831,22 @@ export class NativeDuelGame {
     catch (error) { if (generation === this._duelGeneration) this._fail(error); return false; }
     finally { if (this._pumpPromise === work) this._pumpPromise = null; }
   }
+  async _applyPlayerResponse(response) {
+    const generation = this._duelGeneration;
+    if (!this._respondIfCurrent(response)) return false;
+    this._prompt = this.pendingNativeDecision = null;
+    // A board listener can immediately accept an unlocked command while
+    // the previous pump is still publishing that state. The previous pump
+    // will finish at the old prompt. Give the accepted answer its own advance
+    // after those notifications instead of returning the old result.
+    this.isResolvingAction = true;
+    if (this._pumpPromise) {
+      try { if (!await this._pumpPromise) return false; }
+      catch { return false; } // The running pump reports its own failure.
+      if (!this.isDuelGenerationCurrent(generation) || this.nativeError || this.runtime?.closed) return false;
+    }
+    return this._pump();
+  }
   async _advanceUntilPlayerCommand(runtime, generation) {
     const { OcgMessageType: M, OcgProcessResult: S } = runtime.constants;
     this.isResolvingAction = true;
@@ -845,7 +861,9 @@ export class NativeDuelGame {
       this.pendingNativeDecision = batch.prompt;
       this._synchronize();
       const command = batch.prompt && [M.SELECT_IDLECMD, M.SELECT_BATTLECMD].includes(batch.prompt.type);
-      this.isResolvingAction = Boolean(batch.prompt) && !(command && this.sideForPlayer(batch.prompt.player) === 'player');
+      const playerCommand = command && this.sideForPlayer(batch.prompt.player) === 'player';
+      if (playerCommand) { this._intent = null; this._summonProcedure = null; }
+      this.isResolvingAction = Boolean(batch.prompt) && !playerCommand;
       this.isResolvingEffect = this.chain.chainStatus === 'resolving';
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
@@ -870,7 +888,7 @@ export class NativeDuelGame {
       }
       if (!batch.prompt) { await Promise.resolve(); continue; }
       const side = this.sideForPlayer(batch.prompt.player);
-      if (command && side === 'player') { this._intent = null; this._summonProcedure = null; return true; }
+      if (playerCommand) return true;
       if (command) this._aiAttacker = null;
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
@@ -1161,9 +1179,7 @@ export class NativeDuelGame {
       index: action.index };
     if (!this._validateResponse(this._prompt, response)) return false;
     this._summonProcedure = action.kind === 'SELECT_SPECIAL_SUMMON' && action.card?.isPendulumScale ? 'pendulum' : null;
-    if (!this._respondIfCurrent(response)) return false;
-    this._prompt = this.pendingNativeDecision = null;
-    return await this._pump();
+    return this._applyPlayerResponse(response);
   }
   getPendulumOptions(side = 'player') {
     return { valid: this.getAvailableActions(side).canPendulumSummon,
@@ -1219,9 +1235,7 @@ export class NativeDuelGame {
     if (!this._validateResponse(prompt, response)) return false;
     this._intent = intent?.place ? { ...intent, placeCode: card.nativeCode } : intent;
     this._summonProcedure = kind === 'SELECT_SPECIAL_SUMMON' && card.isPendulumScale ? 'pendulum' : null;
-    if (!this._respondIfCurrent(response)) return false;
-    this._prompt = this.pendingNativeDecision = null;
-    return await this._pump();
+    return this._applyPlayerResponse(response);
   }
   _handCard(uid, side = 'player') { return this.getSideState(side).hand.find(card => card.uid === uid); }
   _placement(side, location, sequence) { return { player: this.controllerForSide(side), location, sequence }; }
@@ -1339,18 +1353,14 @@ export class NativeDuelGame {
     if (prompt.type === M.SELECT_BATTLECMD && phase === 'main2' && prompt.to_m2) response = { type: R.SELECT_BATTLECMD, action: B.TO_M2, index: null };
     if (prompt.type === M.SELECT_BATTLECMD && phase === 'end' && prompt.to_ep) response = { type: R.SELECT_BATTLECMD, action: B.TO_EP, index: null };
     if (!response) return false;
-    if (!this._respondIfCurrent(response)) return false;
-    this._prompt = this.pendingNativeDecision = null;
-    return await this._pump();
+    return this._applyPlayerResponse(response);
   }
   async respondNative(response) {
     if (!this.isDuelGenerationCurrent(this._duelGeneration)) return false;
     if (!this.runtime || this.nativeError || this.isResolvingAction || !this._prompt
       || this.runtime.pendingPrompt !== this._prompt || this._prompt.player !== this.playerController
       || !this._validateResponse(this._prompt, response)) return false;
-    if (!this._respondIfCurrent(response)) return false;
-    this._prompt = this.pendingNativeDecision = null;
-    return await this._pump();
+    return this._applyPlayerResponse(response);
   }
 
   getSideState(side) {

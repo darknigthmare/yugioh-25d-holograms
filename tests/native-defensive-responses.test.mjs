@@ -61,6 +61,12 @@ async function session(t, cards, ai = 1) {
       runtime.respond({ type: R.SELECT_IDLECMD, action: I.SELECT_ACTIVATE, index });
       return untilCommand(choose);
     },
+    async endTurn(choose) {
+      const command = await untilCommand(choose);
+      assert.ok(command.to_ep);
+      runtime.respond({ type: R.SELECT_IDLECMD, action: I.TO_EP, index: null });
+      return untilCommand(choose);
+    },
     async attack(choose) {
       assert.equal((await untilCommand()).player, 0);
       runtime.respond({ type: R.SELECT_IDLECMD, action: I.TO_EP, index: null });
@@ -72,6 +78,131 @@ async function session(t, cards, ai = 1) {
     }
   };
 }
+
+const sixCards = [14558127, 97590747, 46986414, 70781052, 89631139, 91152256];
+const hand = (...codes) => [...sixCards, ...codes].map(code => [code, 0, 2]);
+const danger = [99745551, 43694650]; // Tsuchinoko and Jackalope
+
+test('the AI discards two trigger monsters, orders both optional effects and resolves them last-in first-out', async t => {
+  const s = await session(t, [...hand(...danger), [52350806, 0, 1]], 0);
+  assert.equal((await s.endTurn()).player, 1);
+  assert.deepEqual(s.zone(0, 2), sixCards);
+  assert.deepEqual(s.zone(0, 16), [43694650]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), danger);
+  assert.deepEqual(s.messages.filter(m => m.type === M.SPSUMMONING).map(m => m.code), [52350806, 99745551]);
+});
+
+for (const count of [0, 1, 2]) test('declining a simultaneous trigger group after ' + count + ' links applies to the remaining effects', async t => {
+  const s = await session(t, [...hand(...danger), [52350806, 0, 1]]);
+  let choices = 0;
+  assert.equal((await s.endTurn((request, p) => {
+    if (request.discard) {
+      assert.deepEqual([request.minimum, request.maximum], [2, 2]);
+      return ['6', '7'];
+    }
+    if (p.type !== M.SELECT_CHAIN || p.spe_count !== 0x7f) return;
+    assert.equal(request.required, true, 'A generic dismissal cannot lose a group of triggers');
+    assert.equal(p.forced, false);
+    assert.equal(request.choices.at(-1).value, null);
+    assert.match(request.choices.at(-1).label, choices ? /CET EFFET/ : /EFFETS RESTANTS/);
+    if (choices++ >= count) return null;
+    return p.selects.length - 1; // Deliberately reverse the order offered.
+  })).player, 1);
+  assert.equal(choices, Math.min(2, count + 1));
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [...danger].reverse().slice(0, count));
+  assert.equal(s.zone(0, 4).length, count);
+  assert.deepEqual(s.zone(0, 2), sixCards);
+});
+
+for (const [name, code, limit] of [
+  ['Finite Cards', 48310593, 3], ['Enervating Mist', 26022485, 5], ['Infinite Cards', 94163677, 8]
+]) test(name + ' controls how many of eight cards the player keeps at End Phase', async t => {
+  const s = await session(t, [...hand(83011277, 76812113), [code, 1, 8, 0, 1]]);
+  let discards = 0;
+  assert.equal((await s.endTurn((request, p) => {
+    if (p.type !== M.SELECT_CARD) return;
+    assert.equal(request.discard, true);
+    assert.equal(request.minimum, 8 - limit);
+    assert.equal(request.maximum, 8 - limit);
+    assert.equal(request.validateSelection(['0', '0']), false);
+    assert.equal(request.validateSelection(null), false);
+    discards++;
+    return request.candidates.slice(limit).map(c => c.uid);
+  })).player, 1);
+  assert.equal(discards, limit < 8 ? 1 : 0);
+  assert.equal(s.zone(0, 2).length, limit);
+  assert.equal(s.zone(0, 16).length, 8 - limit);
+});
+
+test('a discard that adds a card reopens the hand limit decision after its chain', async t => {
+  const s = await session(t, hand(79814787)); // The White Stone of Legend
+  let discards = 0;
+  await s.endTurn((request, p) => {
+    if (p.type !== M.SELECT_CARD) return;
+    if (!request.discard) {
+      assert.equal(p.selects[0].location, 1);
+      return ['0'];
+    }
+    assert.equal(request.candidates.length, 7);
+    const id = discards++ ? 70781052 : 79814787;
+    return [String(p.selects.findIndex(ref => ref.code === id))];
+  });
+  assert.equal(discards, 2);
+  assert.deepEqual(s.zone(0, 16), [79814787, 70781052]);
+  assert.equal(s.zone(0, 2).filter(id => id === 89631139).length, 2);
+  assert.equal(s.zone(0, 2).length, 6);
+});
+
+test('an adjustment discard triggers Cerburrel and does not trigger Broww, which needs a card effect', async t => {
+  const s = await session(t, hand(82888408, 79126789));
+  await s.endTurn(request => request.discard ? ['6', '7'] : undefined);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [82888408]);
+  assert.deepEqual(s.zone(0, 4), [82888408]);
+  assert.deepEqual(s.zone(0, 16), [79126789]);
+  assert.deepEqual(s.zone(0, 2), sixCards);
+});
+
+test('AI uses White Stone of Ancients in the End Phase even alongside a Quick-Play Spell', async t => {
+  const s = await session(t, [[43898403, 0, 2], [71039903, 0, 2], [5318639, 0, 2],
+    [94163677, 1, 8, 0, 1], [26022485, 1, 8, 1, 1]], 0);
+  await s.activate(43898403);
+  assert.deepEqual(s.zone(0, 16), [71039903, 43898403]);
+  await s.endTurn();
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === 71039903)
+    && m.selects.some(c => c.code === 5318639)));
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAINING).map(m => m.code), [43898403, 71039903]);
+  assert.deepEqual(s.zone(0, 4), [89631139]);
+  assert.deepEqual(s.zone(0, 2), [5318639]);
+});
+
+for (const option of [0, 1]) test('Break the Destiny skips Main Phase 1 and lets the next player choose phase ' + option, async t => {
+  const s = await session(t, [[4008212, 0, 8], [17132130, 0, 4]], -1);
+  await s.activate(4008212);
+  let asked = 0;
+  const command = await s.endTurn((request, p) => {
+    if (p.type !== M.SELECT_OPTION) return;
+    asked++;
+    assert.equal(p.player, 1);
+    assert.equal(request.title, 'CHOISIR LA PHASE');
+    assert.deepEqual(request.choices.map(c => c.label), ['BATTLE PHASE', 'END PHASE']);
+    assert.equal(translateNativePrompt(p).toResponse(81), null);
+    return option;
+  });
+  assert.equal(asked, 1);
+  assert.equal(command.type, option ? M.SELECT_IDLECMD : M.SELECT_BATTLECMD);
+  assert.equal(command.player, option ? 0 : 1);
+});
+
+test('AI discard ranking never inspects another hand, handles duplicates and needs the current discard hint', async () => {
+  const candidates = [14558127, ...danger, 99745551].map((code, sequence) => ({ code, location: 2, controller: 1, sequence }));
+  const prompt = { type: M.SELECT_CARD, player: 1, min: 2, max: 2, selects: candidates };
+  const pick = (player, id) => resolveNativeDuelPrompt({ prompt, runtime: { pendingPrompt: prompt, selectionHint: { player, id } } });
+  assert.deepEqual((await pick(1, 501n)).indicies, [1, 2]);
+  assert.deepEqual((await pick(0, 501n)).indicies, [0, 1]);
+  assert.deepEqual((await pick(1, 504n)).indicies, [0, 1]);
+  candidates[3] = { controller: 0, location: 2, get code() { throw Error('Hidden card'); } };
+  assert.deepEqual((await pick(1, 501n)).indicies, [0, 1]);
+});
 
 for (const [name, response, action, cards, effect] of [
   ['Ash Blossom', 14558127, 81439173, [], M.CHAIN_DISABLED],

@@ -23,6 +23,26 @@ const context = extra => createNativeVisualContext({ getCardMetadata: metadata,
     baseAttack: 3000, baseDefense: 2500, level: 8, counters: { 1: 2 }, reason: 0,
     targetCards: [{ code: 123456789 }], overlayCards: [123456789], isHidden: false }), ...extra });
 
+test('only public hand discards reaching the Graveyard carry the discard cue', () => {
+  const hand = loc(1, L.HAND, 3, P.FACEDOWN_DEFENSE);
+  const grave = loc(1, L.GRAVE);
+  const move = (reason, from = hand, to = grave, card = blueEyes) =>
+    translate({ type: M.MOVE, from, to, card, reason }, context()).events.find(e => e.type === 'move');
+  for (const reason of [0x4000, 0x4040, 0x4080]) {
+    const event = move(reason);
+    assert.equal(event.nativeDiscard, true);
+    assert.deepEqual(event.from, { owner: 'opponent', zoneType: 'hand' });
+    assert.ok(!('reason' in event));
+  }
+  for (const event of [move(0x40), move(0x80), move(0x4000, loc(1, L.DECK)), move(0x4000, hand, grave, 0)]) {
+    assert.ok(!('nativeDiscard' in event));
+  }
+  const secret = move(0x4000, hand, loc(1, L.REMOVED, 3, P.FACEDOWN_DEFENSE));
+  assert.equal(secret.hidden, true);
+  assert.ok(!('nativeDiscard' in secret));
+  assert.ok(!JSON.stringify(secret).includes(String(blueEyes)));
+});
+
 test('public native aliases change the visible name without changing the physical Field source', () => {
   // Values observed in the official Pseudo Space/Wetlands runtime scenario.
   let alias = 2084239;

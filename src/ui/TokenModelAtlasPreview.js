@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
+import { createCombatVisualEffect } from './CombatVisualEffects.js';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { getTokenPresentationProfile } from './TokenMonsterProfiles.js';
 import { normalizeAvatarPreviewAngle, getAvatarPreviewDragRotation, getAvatarPreviewKeyAction } from './DuelistAvatarPreviewLifecycle.js';
@@ -47,7 +49,7 @@ export async function createTokenModelAtlasPreview(host, profile, options) {
   return new TokenModelAtlasPreview(host, profile, options);
 }
 
-/** Public catalogue geometry only. Rendering is on demand, with no autoplay or RAF. */
+/** Public catalogue geometry only. Draw on demand. Only explicit action previews schedule frames. */
 export class TokenModelAtlasPreview {
   constructor(host, profile, { defense = false } = {}) {
     this.host = host;
@@ -101,6 +103,12 @@ export class TokenModelAtlasPreview {
         this.pointer = null;
       };
       this.onKey = event => {
+        if (this.profile && !this.illustrationFrame && !event.altKey && !event.ctrlKey && !event.metaKey
+          && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+          event.preventDefault();
+          this.tilt(event.key === 'ArrowUp' ? 15 : -15);
+          return;
+        }
         const action = getAvatarPreviewKeyAction(event.key);
         if (!action || event.altKey || event.ctrlKey || event.metaKey) return;
         event.preventDefault();
@@ -141,6 +149,7 @@ export class TokenModelAtlasPreview {
   _canRender() { return !this.disposed && !this.contextLost && this.visible && this.intersecting && this.host.isConnected && !this.document.hidden; }
 
   _disposeCurrentModel() {
+    this.stopAnimation();
     if (this.compositionModel) this.compositionModel.dispose();
     else disposeTokenAtlasModel(this.model);
     this.compositionModel = null;
@@ -219,23 +228,109 @@ export class TokenModelAtlasPreview {
       : new THREE.PerspectiveCamera(37, 1, .1, 80);
   }
 
+  stopAnimation() {
+    if (this.frame != null) this.window.cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.pose?.dispose();
+    this.effect?.dispose();
+    this.pose = this.effect = null;
+    this.onProgress?.(null);
+    delete this.host.dataset.effect;
+  }
+
+  showFrame(progress) {
+    if (!this.effect) return;
+    const p = Math.min(.999, Math.max(0, progress));
+    this.effect.update(p);
+    this.pose.update(p);
+    this.onProgress?.(p);
+    this.render();
+  }
+
+  // Scrubbing never requests animation frames or replays the sound.
+  seek(kind, progress) {
+    if (!this.effect || this.pose.kind !== kind) this.prepare(kind);
+    if (this.frame != null) this.window.cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.showFrame(progress);
+  }
+
+  prepare(kind) {
+    if (!this._canRender() || !this.model || !['attack', 'summon'].includes(kind)) return;
+    if (this.profile && this.profile.kind !== 'duel') return;
+    this.stopAnimation();
+    const y = this.target.y;
+    const source = kind === 'attack' ? [0, y, .3] : [0, .15, 0];
+    const card = this.profile
+      ? { id: this.profile.cardId, type: 'Token Monster', isToken: true }
+      : this.presentationId;
+    // Only the printed Level, Rank or Link arrows are known in this studio.
+    // No Fusion materials or successful duel procedure are inferred.
+    const summonDetail = card.extra_type === 'synchro' ? { level: card.level }
+      : card.extra_type === 'xyz' ? { rank: card.rank }
+        : card.extra_type === 'link' ? { markers: card.nativeLinkMarkers } : null;
+    this.effect = createCombatVisualEffect({
+      kind, card, source, galleryPreview: true, summonDetail,
+      ...(card.isToken && kind === 'summon' ? { profile: 'special-summon' } : {}),
+      target: kind === 'attack' ? [1.1, y + .22, 1.6] : source
+    });
+    this.scene.add(this.effect.group);
+    this.host.dataset.effect = this.effect.profile.id;
+    this.pose = createHologramPoseAnimation(this.model, { kind });
+  }
+
+  animate(kind) {
+    this.prepare(kind);
+    if (!this.effect) return;
+    const start = this.window.performance.now();
+    const duration = Math.max(this.pose.duration, this.effect.duration);
+    const tick = now => {
+      const p = Math.max(0, (now - start) / duration);
+      if (p >= 1 || !this._canRender()) {
+        this.stopAnimation();
+        this.render();
+      }
+      else {
+        this.showFrame(p);
+        this.frame = this.window.requestAnimationFrame(tick);
+      }
+    };
+    tick(start);
+  }
+
   setPose(pose) {
     if (this.disposed || this.compositionModel || !['attack', 'defense'].includes(pose)) return false;
     const defense = pose === 'defense';
     if (this.defense === defense) return true;
     const angle = this.angle;
+    const elevation = this.elevation;
     this.defense = defense;
     const id = this.presentationId;
     this.presentationId = null;
     this.setAvatar(id);
     this.angle = angle;
+    this.elevation = elevation;
     this.render();
     return true;
   }
 
   setVisible(visible) { if (!this.disposed) { this.visible = visible === true; if (this.visible) this.render(); } }
   rotateBy(delta) { if (!this.disposed && typeof delta === 'number' && Number.isFinite(delta)) { this.angle = normalizeAvatarPreviewAngle(this.angle + delta); this.render(); } }
-  recenter() { if (!this.disposed) { this.angle = 0; this.compositionModel?.resetPose(); this.model?.userData?.poseRig?.reset(); this.render(); } }
+  recenter() {
+    if (this.disposed) return;
+    this.stopAnimation();
+    this.angle = 0;
+    this.elevation = 0;
+    this.compositionModel?.resetPose();
+    this.model?.userData?.poseRig?.reset();
+    this.render();
+  }
+
+  tilt(degrees) {
+    if (this.disposed || this.illustrationFrame || !Number.isFinite(degrees)) return;
+    this.elevation = Math.min(75, Math.max(-45, (this.elevation || 0) + degrees));
+    this.render();
+  }
 
   render() {
     if (!this._canRender() || !this.renderer || !this.model) return;
@@ -273,6 +368,7 @@ export class TokenModelAtlasPreview {
     this.model.rotation.y = this.angle;
     this.model.updateMatrixWorld(true);
     this.host.dataset.tokenAtlasAngle = String(Math.round(this.angle * 180 / Math.PI));
+    if (this.profile) this.host.dataset.tokenElevation = String(this.elevation || 0);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -289,6 +385,6 @@ export class TokenModelAtlasPreview {
     this.floor?.material.dispose();
     this.scene?.clear();
     if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove(); this.renderer = null; }
-    for (const key of ['tokenPresentationId', 'tokenCardId', 'tokenAvatarId', 'tokenModelKind', 'tokenSubjectCount', 'tokenIllustrationFrame', 'tokenPose', 'tokenAtlasAngle']) delete this.host.dataset[key];
+    for (const key of ['tokenPresentationId', 'tokenCardId', 'tokenAvatarId', 'tokenModelKind', 'tokenSubjectCount', 'tokenIllustrationFrame', 'tokenPose', 'tokenAtlasAngle', 'tokenElevation']) delete this.host.dataset[key];
   }
 }

@@ -9,6 +9,9 @@ const profiles = Object.freeze({
   equip: ['#00efa8', '#fff4b4', 1080],
   'counter-add': ['#22ffd1', '#eafff2', 900],
   'counter-remove': ['#ff7744', '#ffe2ad', 900],
+  graveyard: ['#679bff', '#bcf8ff', 1060],
+  discard: ['#ffad52', '#fff6ac', 830],
+  'extra-return': ['#47f5be', '#f5ffcb', 940],
   banish: ['#7754ff', '#ff9fff', 1050]
 });
 const phase = (t, start, end) => THREE.MathUtils.smoothstep(t, start, end);
@@ -84,7 +87,7 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
 
   const floor = rim('slot-pulse', .97, .073, primary, group);
   const halo = rim('slot-trace', 1.18, .034, bright, group, TAU*.78);
-  const exit = kind === 'counter-remove' || kind === 'cancel-target' || kind === 'banish';
+  const exit = ['counter-remove', 'cancel-target', 'banish', 'graveyard', 'discard'].includes(kind);
   animated.push(t => {
     const u = exit ? 1-t : t;
     floor.scale.setScalar(.73+.4*u);
@@ -151,11 +154,90 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     });
     const focus = rim('focus-centre',.173,.06,bright);
     animated.push(t => focus.scale.setScalar(release ? 1+t : 1.6-.6*phase(t,0,.42)));
+  } else if (kind === 'graveyard') {
+    // A descending arch with a moving star and rising wisps. This is the
+    // destination only, not evidence of destruction at a former position.
+    const arch = new THREE.Shape();
+    arch.moveTo(-.53,-.56);
+    arch.lineTo(-.53,.2);
+    arch.absarc(0,.2,.53,Math.PI,0,true);
+    arch.lineTo(.53,-.56);
+    arch.closePath();
+    mesh('grave-shadow', new THREE.ShapeGeometry(arch), ink);
+    rim('grave-arch',.57,.094,primary,glyph,Math.PI).position.y = .2;
+    repeat('grave-columns', new THREE.BoxGeometry(.093,.78,.045), primary, glyph, 2, (obj,i) => {
+      obj.position.set(sides[i]*.523,-.18,0);
+    });
+    bar('grave-threshold',0,1.39,.094,bright).position.y = -.57;
+    const star = mesh('grave-star', new THREE.OctahedronGeometry(.22), bright);
+    repeat('grave-wisps', new THREE.OctahedronGeometry(.086), bright, glyph, 10, (obj,i,t) => {
+      const u = phase(t,.02+i*.034,.62+i*.04);
+      obj.position.set(sides[i%2]*(.67+.2*Math.sin(6*u+i)), -.71+u*(1.35+.25*(i%4)),.11);
+      const size = Math.sin(Math.PI*u);
+      obj.scale.set(.7*size, 1.9*size, .7*size);
+      obj.rotation.z = .38*Math.cos(6*u+i);
+    });
+    animated.push(t => {
+      glyph.position.y -= 1.24*phase(t,.38,1);
+      star.position.y = .32-.52*phase(t,.17,.78);
+      star.scale.y = 1.63;
+      star.rotation.y = TAU*t;
+    });
+  } else if (kind === 'discard' || kind === 'extra-return') {
+    // A generic outlined card, never an image of the card or its back.
+    // Flick it down into the pile, or lift it upright for the face-up Extra.
+    const dropping = kind === 'discard';
+    const card = new THREE.Group();
+    glyph.add(card);
+    mesh('card-shadow', new THREE.BoxGeometry(.75,1.07,.055), ink, card);
+    const edge = new THREE.Shape();
+    edge.moveTo(-.42,-.58);
+    edge.lineTo(.42,-.58);
+    edge.lineTo(.42,.58);
+    edge.lineTo(-.42,.58);
+    edge.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-.344,-.504);
+    hole.lineTo(-.344,.504);
+    hole.lineTo(.344,.504);
+    hole.lineTo(.344,-.504);
+    hole.closePath();
+    edge.holes.push(hole);
+    mesh('card-rim', new THREE.ShapeGeometry(edge), primary, card);
+    const diamond = mesh('card-gem', new THREE.OctahedronGeometry(.174), bright, card);
+    diamond.scale.y = 1.46;
+    const sign = dropping ? -1 : 1;
+    repeat('pile-chevron', new THREE.BoxGeometry(.43,.091,.046), bright, glyph, 4, (obj,i,t) => {
+      const u = phase(t,.1,.64);
+      obj.position.set(sides[i%2]*.154,sign*(.49+.31*Math.floor(i/2)+.34*u),.1);
+      obj.rotation.z = -sign*sides[i%2]*.64;
+      obj.scale.setScalar(1-.82*phase(t,.65,1));
+    });
+    repeat('pile-streaks', new THREE.BoxGeometry(.042,.6,.045), primary, glyph, 8, (obj,i,t) => {
+      const u = phase(t,.02*i,.66+.032*i);
+      obj.position.set(sides[i%2]*(.57+.104*Math.floor(i/2)),sign*(1.97*u-.96),0);
+      obj.scale.y = (.5+i%3*.31)*Math.sin(u*Math.PI);
+    });
+    animated.push(t => {
+      const u = phase(t,.03,.74);
+      card.rotation.set((dropping ? u : 1-u)*.73, .42*Math.sin(u*TAU), sign*(1-u)*.61);
+      card.position.y = sign*(u-.6)*.62;
+      glyph.position.y += sign*(u-.42)*1.16;
+      diamond.rotation.y = u*TAU;
+      card.scale.setScalar(dropping ? 1-.91*phase(t,.48,.94) : .28+.72*phase(t,.05,.45));
+    });
   } else if (kind === 'banish') {
     const portal = mesh('void', new THREE.CircleGeometry(.57,40), ink);
     const inner = rim('vortex-lip',.6,.064,bright);
     const vortex = rim('vortex',.79,.106,primary,glyph,TAU*.8);
     const stream = rim('spiral',.92,.03,bright,glyph,TAU*.47);
+    repeat('rift-shards', new THREE.OctahedronGeometry(.13), primary, glyph, 6, (obj,i,t) => {
+      const a = TAU*(i/6-.67*t);
+      const seal = 1-phase(t,.43,.89);
+      obj.position.set(1.12*seal*Math.sin(a),1.12*seal*Math.cos(a),0);
+      obj.rotation.set(0,t*TAU,-a+.71);
+      obj.scale.set(.57*seal,1.68*seal,.57*seal);
+    });
     repeat('whirlpool', new THREE.RingGeometry(.33,.395,20,1,0,TAU*.43), primary, glyph, 3, (obj,i,t) => {
       obj.rotation.z = i*TAU/3 + 1.58*TAU*t;
       obj.scale.setScalar((1.32-i*.4)*(1-.94*phase(t,.61,1)));

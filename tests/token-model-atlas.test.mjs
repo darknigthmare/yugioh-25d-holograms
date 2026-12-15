@@ -24,6 +24,69 @@ function previewFixture() {
   return { preview, host, calls };
 }
 
+test('all 240 duel Tokens support both action previews, scrubbing and safe disposal', () => {
+  const { preview, host } = previewFixture();
+  const permanent = preview.scene.children.length;
+  const attacks = new Set();
+  for (const profile of filterTokenAtlasProfiles({ kind: 'duel' })) {
+    preview.setAvatar(profile.presentationId);
+    const still = preview.scene.children.length;
+    for (const kind of ['summon', 'attack']) {
+      preview.seek(kind, .42);
+      const fx = preview.effect;
+      assert.equal(preview.pose.kind, kind);
+      assert.equal(host.dataset.effect, fx.profile.id);
+      if (kind === 'summon') assert.equal(fx.profile.id, 'special-summon');
+      else attacks.add(fx.profile.id);
+      assert.equal(fx.group.parent, preview.scene);
+      assert.ok(fx.group.children.length);
+      preview.seek(kind, .77);
+      assert.equal(preview.effect, fx);
+      preview.recenter();
+      assert.equal(preview.scene.children.length, still);
+      assert.equal(fx.group.parent, null);
+      assert.equal(preview.effect, null);
+      assert.equal(host.dataset.effect, undefined);
+    }
+  }
+  assert.ok(attacks.size > 2);
+  preview._disposeCurrentModel();
+  assert.equal(preview.scene.children.length, permanent);
+  preview.dispose();
+});
+
+test('Atlas preserves the angle on pose changes, clears transient effects and respects reduced motion and mute', () => {
+  const { preview, host } = previewFixture();
+  const [first, second] = filterTokenAtlasProfiles({ source: 'portrait' });
+  assert.ok(first && second);
+  preview.window.matchMedia = () => ({ matches: true });
+  preview.setAvatar(first.presentationId);
+  const cues = [];
+  const atlas = Object.assign(Object.create(TokenModelAtlas.prototype), {
+    dialogElement: { querySelectorAll: () => [] }, selectedId: first.presentationId,
+    previewLifecycle: { preview }, previewState: 'ready', visible: true,
+    audio: { muted: () => false, attack: cue => cues.push(cue), summon: cue => cues.push(cue) }
+  });
+  preview.tilt(105);
+  preview.rotateBy(.25);
+  atlas.setPose('defense');
+  assert.equal(host.dataset.tokenElevation, '75');
+  atlas.play('attack');
+  assert.equal(host.dataset.tokenPose, 'attack');
+  assert.equal(preview.angle, .25);
+  assert.equal(preview.frame, null);
+  assert.deepEqual(cues, [host.dataset.effect]);
+  atlas.audio.muted = () => true;
+  atlas.play('summon');
+  assert.equal(host.dataset.effect, 'special-summon');
+  assert.equal(cues.length, 1);
+  preview.setAvatar(second.presentationId);
+  atlas.play('attack');
+  assert.equal(host.dataset.effect, undefined, 'a stale selection must not start an effect');
+  assert.equal(host.dataset.tokenElevation, '0');
+  preview.dispose();
+});
+
 test('Atlas filters keep exact native codes, presentation identities and record categories', () => {
   const categories = ['duel', 'decorative', 'placeholder'].map(kind => filterTokenAtlasProfiles({ kind }));
   assert.equal(categories.reduce((total, entries) => total + entries.length, 0), TOKEN_PRESENTATION_CATALOG.length);

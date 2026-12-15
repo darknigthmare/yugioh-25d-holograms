@@ -53,7 +53,7 @@ test('mineral and circuit models retain depth, finite normals and bounded geomet
   }
 });
 
-test('eleven identities produce ten distinct solids independent of colour, preserving both Link aliases', () => {
+test('the eleven mineral and circuit identities have distinct solids, with both Link poses interlocked', () => {
   const solids = new Map();
   for (const id of baseline.keys()) {
     const hash = withToken(id, model => {
@@ -63,8 +63,13 @@ test('eleven identities produce ten distinct solids independent of colour, prese
     });
     solids.set(id, hash);
   }
-  assert.equal(solids.get(48068379), solids.get(85243785));
-  assert.equal(new Set(solids.values()).size, 10);
+  for (const id of [48068379,85243785]) {
+    withToken(id, ({userData:{partNames}}) => {
+      for (const side of [-1,1]) assert.ok(partNames.includes('token-link-loop-'+side));
+      assert.equal(partNames.filter(n => n.startsWith('token-link-fin-light-')).length,id === 85243785 ? 4 : 0);
+    });
+  }
+  assert.equal(new Set(solids.values()).size, 11);
 });
 
 test('cut gems are closed, with each edge shared by two oppositely wound facets', () => {
@@ -124,7 +129,7 @@ test('clockwork has a full dial, reverse gears and articulated fins, and geode k
   });
 });
 
-test('Link rings cross through the openings without their tubes intersecting', () => {
+for (const id of [48068379,85243785]) test(`Link rings ${id} cross through the openings without their tubes intersecting`, () => {
   const loops = [];
   const helpers = {
     part(name, geometry, material, position, scale, rotation) {
@@ -143,15 +148,17 @@ test('Link rings cross through the openings without their tubes intersecting', (
       } finally { geometry.dispose(); }
     }
   };
-  assert.ok(buildTokenCircuitAnatomy(getTokenMonsterModelProfile(48068379), helpers));
+  assert.ok(buildTokenCircuitAnatomy(getTokenMonsterModelProfile(id), helpers));
   assert.equal(loops.length, 2);
   const [a,b] = loops;
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(a.normal, a.center);
-  let through = 0;
+  const through = [];
   const edges = ring => ring.points.map((p,i) => new THREE.Line3(p, ring.points[(i+1) % ring.points.length]));
   for (const edge of edges(b)) {
     const hit = plane.intersectLine(edge, new THREE.Vector3());
-    if (hit && hit.distanceTo(a.center) < a.radius) through++;
+    // The crossing can fall exactly on a sampled vertex. Both adjacent
+    // segments then report the same physical intersection.
+    if (hit && hit.distanceTo(a.center) < a.radius && !through.some(p => p.distanceTo(hit) < 1e-8)) through.push(hit);
     for (const other of edges(a)) {
       const ray = new THREE.Ray(edge.start, edge.delta(new THREE.Vector3()).normalize());
       const nearest = new THREE.Vector3();
@@ -159,5 +166,5 @@ test('Link rings cross through the openings without their tubes intersecting', (
       if (nearest.distanceTo(edge.start) <= edge.distance()) assert.ok(distance > a.tube + b.tube);
     }
   }
-  assert.equal(through, 1);
+  assert.equal(through.length, 1);
 });

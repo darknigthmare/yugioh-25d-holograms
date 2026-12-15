@@ -53,6 +53,72 @@ async function duel(t, { setup, decide, first = 'player' }) {
     actions: () => game.getAvailableActions('player') };
 }
 
+for (const scheduling of ['immediate', 'microtask']) test(
+  'a phase command sent from the newly unlocked board advances once (' + scheduling + ')', async t => {
+    const { game, messages } = await duel(t, { setup() {}, first: 'opponent' });
+    let action, duplicate;
+    game.callbacks.onStateChange = () => {
+      if (action || !game.getAvailableActions().canMainPhase2) return;
+      const send = () => {
+        action = game.changePhase('main2');
+        duplicate = game.changePhase('end');
+      };
+      if (scheduling === 'immediate') send();
+      else queueMicrotask(send);
+    };
+    assert.equal(await game.changePhase('battle'), true);
+    assert.equal(await action, true);
+    assert.equal(await duplicate, false);
+    assert.equal(game.currentPhase, 'main2');
+    assert.equal(game.pendingNativeDecision?.type, M.SELECT_IDLECMD);
+    assert.equal(game.runtime.pendingPrompt, game.pendingNativeDecision);
+    assert.equal(messages.filter(m => m.type === M.NEW_PHASE && m.phase === C.OcgPhase.MAIN2).length, 1);
+  });
+
+test('a summon issued when Main Phase 2 opens keeps its exact placement and receives its own result', async t => {
+  const { game, requests, hand } = await duel(t, { setup(add) { add(laJinn); }, first: 'opponent' });
+  assert.equal(await game.changePhase('battle'), true);
+  let summon;
+  game.callbacks.onStateChange = () => {
+    if (!summon && game.currentPhase === 'main2' && game.getAvailableActions().normalSummonCardUids.length) {
+      summon = game.summonMonster(hand(laJinn).uid, 4);
+    }
+  };
+  assert.equal(await game.changePhase('main2'), true);
+  assert.equal(await summon, true);
+  assert.equal(game.playerMonsters[4]?.id, laJinn);
+  assert.ok(!requests.some(r => r.nativeKind === 'SELECT_PLACE'));
+  assert.equal(game.pendingNativeDecision?.type, M.SELECT_IDLECMD);
+});
+
+test('a superseded command cannot send a phase change for another native prompt', async t => {
+  const { game } = await duel(t, { setup() {} });
+  const current = game.runtime.pendingPrompt;
+  game._prompt = { ...current };
+  assert.equal(await game.changePhase('end'), false);
+  assert.equal(game.runtime.pendingPrompt, current);
+  assert.equal(game.turnCount, 1);
+  game._prompt = current;
+  assert.equal(await game.changePhase('end'), true);
+  assert.equal(game.turnCount, 3);
+});
+
+test('a queued End Phase cannot advance after the player surrenders during the board update', async t => {
+  const { game, messages } = await duel(t, { setup() {}, first: 'opponent' });
+  const before = messages.length;
+  let pending;
+  game.callbacks.onStateChange = () => {
+    if (pending || !game.getAvailableActions().canMainPhase2) return;
+    pending = game.changePhase('end');
+    assert.ok(game.endGame('opponent', 'surrender'));
+  };
+  assert.equal(await game.changePhase('battle'), false);
+  assert.equal(await pending, false);
+  assert.equal(game.winner, 'opponent');
+  assert.equal(game.runtime.closed, true);
+  assert.equal(messages.slice(before).some(m => m.type === M.NEW_PHASE && m.phase === C.OcgPhase.END), false);
+});
+
 test('the current player can shuffle once per offered window without leaking or retaining old UIDs', async t => {
   const { game, messages, events, actions } = await duel(t, {
     first: 'opponent', setup(add) { for (const code of [laJinn, laJinn, laJinn, blueEyes]) add(code); }

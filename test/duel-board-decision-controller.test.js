@@ -250,6 +250,48 @@ test('the validation helper rejects duplicates, unknown cards, invalid subsets a
   assert.equal(isBoardDecisionSelectionValid({ ...request, maximum: 0 }, ['a']), false);
 });
 
+test('discard strip removes any chosen copy and arrows follow the displayed hand instead of wire order', () => {
+  const f = fixture();
+  const cards = ['a', 'b', 'c', 'd'].map(f.card);
+  const decision = translateNativePrompt({
+    type: 15, player: 0, min: 2, max: 2, can_cancel: false,
+    selects: [2, 0, 3, 1].map(sequence => ({ controller: 0, location: 2, sequence, code: 0 }))
+  }, { selectionHint: 501, resolveCard: () => assert.fail('An unknown candidate cannot be resolved') });
+  assert.ok(f.controller.show(decision.request));
+  const key = key => f.document.dispatch('keydown', f.document.activeElement, { key });
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const strip = f.host.querySelector('.board-discard-strip');
+  assert.ok(strip.hidden);
+  assert.equal(f.document.activeElement, cards[2]);
+  key('ArrowRight');
+  assert.equal(f.document.activeElement, cards[3]);
+  key(' ');
+  key('ArrowUp');
+  assert.equal(f.document.activeElement, cards[3]);
+  key('Home');
+  assert.equal(f.document.activeElement, cards[0]);
+  key('Enter');
+  assert.ok(!strip.hidden);
+  assert.equal(strip.children.length, 2);
+  assert.deepEqual(strip.children.map(button => button.children[1].textContent), ['#4 ×', '#1 ×']);
+  assert.match(strip.children[0].getAttribute('aria-label'), /Carte face verso/);
+  const staleButton = strip.children[0];
+  staleButton.click();
+  assert.equal(f.document.activeElement, cards[3]);
+  assert.equal(confirm.disabled, true);
+  assert.equal(cards[0].getAttribute('data-decision-order'), '1');
+  assert.equal(cards[3].getAttribute('aria-pressed'), 'false');
+  key('ArrowLeft');
+  key('Enter');
+  staleButton.click();
+  assert.match(f.host.querySelector('.board-decision-status').textContent, /4 → 2/);
+  key('ArrowUp');
+  assert.equal(f.document.activeElement, confirm);
+  confirm.click();
+  assert.deepEqual(f.results, [['1', '0']]);
+  assert.ok(!f.host.classList.contains('board-discard-open'));
+});
+
 test('a pending target prevents unrelated cards, drag gestures and position shortcuts from mutating play', () => {
   const f = fixture(); f.zone(1); const other = f.zone(2);
   f.controller.show(nativeChain());

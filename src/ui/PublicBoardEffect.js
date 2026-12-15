@@ -2,7 +2,8 @@
 // Reconstruct only the visible address. Never forward a card, hand index,
 // overlay index, pile ordinal, native query, or mutable game reference.
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
-const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'counter-change']);
+const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'counter-change', 'discard']);
+const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
 
 function concealed(value) {
   return value?.private === true || value?.hidden === true || value?.faceDown === true
@@ -26,18 +27,32 @@ const validLink = n => Number.isInteger(n) && n >= 1 && n <= 255;
 
 export function isBoardEffectEvent(event) {
   return !!event && !concealed(event) && (effects.has(event.type)
-    || (event.type === 'move' && event.to?.zoneType === 'banished'));
+    || (event.type === 'move' && typeof event.to?.zoneType === 'string' && Object.hasOwn(arrivals, event.to.zoneType)));
+}
+
+// Only the arrival is public. The source can be a private hand or Deck.
+// A hand movement alone does not establish a discard. The engine must say so.
+// The audio path never needs a card (even a public one) or a slot ordinal.
+export function publicPileArrival(event) {
+  if (!event || concealed(event)) return null;
+  if (event.type === 'discard') {
+    if (event.publicDiscard !== true || !['player', 'opponent'].includes(event.target)) return null;
+    return Object.freeze({ kind: 'discard', anchor: Object.freeze({ owner: event.target, zoneType: 'graveyard' }) });
+  }
+  if (event.type !== 'move' || event.hidden !== false || event.faceDown !== false || concealed(event.to)) return null;
+  const { owner, zoneType } = event.to ?? {};
+  if (!['player', 'opponent'].includes(owner) || typeof zoneType !== 'string' || !Object.hasOwn(arrivals, zoneType)) return null;
+  const kind = zoneType === 'graveyard' && event.nativeDiscard === true ? 'discard' : arrivals[zoneType];
+  return Object.freeze({ kind, anchor: Object.freeze({ owner, zoneType }) });
 }
 
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
-  if (type === 'move') {
-    // Only the arrival is public. Its source may be a private hand or deck.
-    // A corresponding destroy event owns any explosion in the former slot.
-    const anchor = address(event.to, true);
-    if (!anchor || event.hidden !== false || event.faceDown !== false || !event.card || concealed(event.card)) return null;
-    return Object.freeze({ kind: 'banish', anchor });
+  if (type === 'move' || type === 'discard') {
+    const arrival = publicPileArrival(event);
+    if (type === 'move' && arrival && (!event.card || concealed(event.card))) return null;
+    return arrival;
   }
   if (type === 'chain-negated') {
     const anchor = address(event, true);

@@ -1,5 +1,6 @@
 import { applyPortrait } from './ProxyPortraits.js';
 import { applySigil } from './ProxySigils.js';
+import { applyTokenFace } from './TokenPortraits.js';
 
 // Public, printed characteristics only. No script, remote image or lookup of
 // the duel instance. The caller decides whether a card is being shown.
@@ -59,7 +60,7 @@ const directions = ['top', 'top-right', 'right', 'bottom-right', 'bottom', 'bott
 
 function monsterDetails(gem, card, family, span) {
   const portrait = span('card-print-portrait');
-  if (applyPortrait(portrait, card.id)) {
+  if (family === 'token' ? applyTokenFace(portrait, card.id) : applyPortrait(portrait, card.id)) {
     gem.dataset.portrait = 'true';
     gem.appendChild(portrait);
   }

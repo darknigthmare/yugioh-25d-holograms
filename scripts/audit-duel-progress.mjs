@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadNativeAuditInputs } from './native-field-audit-inputs.mjs';
+import { runNativeFieldContinuationC } from './native-field-continuation-c.mjs';
 import { createNativeCardTemplate, createNativeTcgCardTemplate, getNativeCardCatalogueCount,
   getNativeTcgCardCatalogueCount } from '../src/core/native/NativeCardCatalogue.js';
 import { TCG_ADVANCED_BANLIST_METADATA as format, TCG_ADVANCED_BANLIST_ENTRIES as entries } from '../src/core/tcg/TcgAdvancedBanlistData.js';
@@ -13,6 +14,7 @@ import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
 import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
 import { getCardImageUrl } from '../src/cards.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
+import { tokenFace } from '../src/ui/TokenPortraits.js';
 import { proxySigil } from '../src/ui/ProxySigils.js';
 import { activationKinds, activationKind } from '../src/ui/SpellTrapEffects.js';
 import sigils from '../src/ui/ProxySigils.json' with { type: 'json' };
@@ -34,7 +36,12 @@ import { hasPrintReference, printDescription } from '../src/sealed/PrintReferenc
 
 const path = new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url);
 const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' + asset, import.meta.url));
-const { resources } = await loadNativeAuditInputs();
+const inputs = await loadNativeAuditInputs();
+const { resources } = inputs;
+const core = await inputs.coreModule.default({ ...inputs.initializer, sync: true });
+const branches = await runNativeFieldContinuationC(inputs, core);
+assert.equal(new Set(branches.map(row => row.id)).size, branches.length);
+for (const row of branches) assert.equal(row.status, 'passed', row.id + ': ' + row.error);
 const cards = [...new Map([...resources.cards.keys()].map(id => createNativeCardTemplate(resources, id))
   .filter(Boolean).map(c => [c.id, c])).values()];
 const tcg = cards.map(card => createNativeTcgCardTemplate(resources, card)).filter(Boolean);
@@ -73,6 +80,11 @@ const tcgMonsters = tcg.filter(c => c.card_type === 'monster' && c.tcgCopyLimit 
 const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES).map(id => ({ id, type: 'Token' }));
 const attackIds = new Set([...monsters, ...tokens].map(card => resolveCombatVisualProfile({ kind: 'attack', card }).id));
 const tokenShapes = new Set();
+const unillustratedTokens = tokens.filter(c => !local(profile(c).referenceArt));
+const tokenRenders = unillustratedTokens.filter(c => {
+  const cell = tokenFace(c.id);
+  return Number.isInteger(cell?.index) && local(cell.path);
+});
 const tokenModels = tokens.filter(card => {
   if (profile(card).tokenCode !== card.id) return false;
   tokenShapes.add(geometry(card));
@@ -147,6 +159,7 @@ const data = {
     ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],
     ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
+    ['fieldBranches', 'Scénarios supplémentaires de Terrain rejoués dans le moteur', branches.filter(row => row.status === 'passed').length, branches.length],
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
     ['summonSounds', 'Procédures avec un arpège d’invocation dédié', procedures.filter(id => SUMMON_ARPEGGIOS.includes(id)).length, procedures.length],
     ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],
@@ -171,6 +184,8 @@ const data = {
     ['tokens', 'Jetons du catalogue avec une géométrie 3D', tokenModels.length, tokens.length],
     ['tokenShapes', 'Formes 3D distinctes parmi les Jetons', tokenShapes.size, tokens.length],
     ['tokenArt', 'Jetons avec une illustration de référence locale', tokens.filter(c => local(profile(c).referenceArt)).length, tokens.length],
+    ['tokenRenders', 'Jetons sans illustration propre avec un portrait 3D', tokenRenders.length, unillustratedTokens.length],
+    ['tokenFaces', 'Jetons avec illustration ou portrait 3D', tokens.filter(c => local(tokenFace(c.id)?.path)).length, tokens.length],
     ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
     ['art', 'Cartes avec une image locale dédiée', cards.filter(reference).length, cards.length],
     ['portraits', 'Modèles individuels sans image de carte avec portrait 3D', withPortrait.length, missingScan.length],

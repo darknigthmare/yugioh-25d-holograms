@@ -1389,7 +1389,8 @@ export class RealDuelScene3D {
     // Keep the latest status within its family and avoid stacking two glyphs.
     const slot = anchor.join(':');
     const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
-      : ['counter-add', 'counter-remove'].includes(kind) ? 'counter' : kind;
+      : ['counter-add', 'counter-remove'].includes(kind) ? 'counter'
+      : ['graveyard', 'discard'].includes(kind) ? 'graveyard' : kind;
     let retire = this._combatEffects.findIndex(other => other.boardSlot === slot && other.boardFamily === family);
     if (retire < 0 && this._combatEffects.length >= 6) {
       retire = this._combatEffects.findIndex(other => other.boardKind);

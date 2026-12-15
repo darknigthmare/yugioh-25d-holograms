@@ -8,6 +8,8 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   const { solid, roundedSolid, curvedSheet, curve, taperedCurve, taperedPath, eyes } = createTokenGeometryTools(helpers);
   const anatomy = profile.tokenAnatomy, code = String(profile.tokenCode || '');
   const variant = profile.tokenVisual?.variant || '';
+  const ascend = profile.tokenVisual?.pose === 'ascend';
+  const stride = profile.tokenVisual?.pose === 'echo-stride';
   const costume = tokenCostume(profile);
   const [body,accent,eye] = costume || [profile.body, profile.accent, profile.eye];
   const dark = profile.hair || '#2d2937', ivory = '#e7dfcb', sides = [-1, 1];
@@ -27,12 +29,19 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     const prefix=`wing-${side}-token-spirit-${row}`;
     const x=side*.28, y=2.25-row*.36, z=-.2-row*.035;
     if (feathered) {
+      // Spread both rows from their own shoulders. Their quills, blades
+      // and the leading edge stay together as the wing opens.
+      const angle = ascend ? (row ? -.401 : .57) * side : 0;
+      const tip = (dx,dy,dz=0) => [
+        x + dx*Math.cos(angle) - dy*Math.sin(angle),
+        y + dx*Math.sin(angle) + dy*Math.cos(angle), z + dz
+      ];
       for (let feather=0;feather<8;feather++) {
         const tipX = side * (1.12 + feather * .067) * size, tipY = (.66 - feather * .146) * size;
-        curvedSheet(`${prefix}-feather-${feather}`, 'accent', [[0,0],[side*(.77+feather*.06)*size,(.8-feather*.135)*size],[tipX,tipY],[side*.5*size,-.31*size]], .035, [x,y,z], undefined, tint, {camber:.095*size,curl:-.07*size});
-        taperedCurve(`${prefix}-feather-shaft-${feather}`, 'body', [[x,y,z+.025],[x+tipX*.58,y+tipY*.63,z+.073],[x+tipX*.94,y+tipY*.95,z-.021]], .013, .004, tint, variant === 'eva-angel' ? 8 : 12, 6);
+        curvedSheet(`${prefix}-feather-${feather}`, 'accent', [[0,0],[side*(.77+feather*.06)*size,(.8-feather*.135)*size],[tipX,tipY],[side*.5*size,-.31*size]], .035, [x,y,z], [0,0,angle], tint, {camber:.095*size,curl:-.07*size});
+        taperedCurve(`${prefix}-feather-shaft-${feather}`, 'body', [tip(0,0,.025),tip(tipX*.58,tipY*.63,.073),tip(tipX*.94,tipY*.95,-.021)], .013, .004, tint, variant === 'eva-angel' ? 8 : 12, 6);
       }
-      rod(`${prefix}-leading-bone`,'body',[x,y,z],[side*(1.41*size+.28),y+.67*size,z],.064,.025,tint);
+      rod(`${prefix}-leading-bone`,'body',[x,y,z],tip(side*1.41*size,.67*size),.064,.025,tint);
     } else {
       curvedSheet(`${prefix}-bat-membrane`, 'accent', [[0,0],[side*.53*size,.6*size],[side*1.44*size,.48*size],[side*1.25*size,-.03*size],[side*.83*size,-.2*size],[side*.6*size,-.53*size]], .045, [x,y,z], undefined, tint);
       for(let vein=0;vein<3;vein++)rod(`${prefix}-vein-${vein}`,'body',[x,y,z],[x+side*(.61+vein*.3)*size,y+(.3-vein*.29)*size,z+.031],.039,.018,body);
@@ -379,6 +388,12 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   const y=v=>v*scale;
   const skin=female?'#eadad0':zombie?'#8d9993':body;
   sphere('token-humanoid-armored-torso','body',[0,y(2.0),0],[broad?.65:female?.37:.49,y(.57),broad?.4:.28],1,body);
+  if (eva || short) {
+    rod('token-humanoid-neck','body',[0,y(2.388),0],[0,y(2.839),.015],.165,.118,skin);
+    for (const side of sides) {
+      rod('token-humanoid-collar-'+side,'accent',[0,y(2.442),0],[side*shoulder,y(2.37),0],.167,.134,accent);
+    }
+  }
   sphere('token-humanoid-waist','body',[0,y(1.38),0],[waist,y(.31),.25],1,body);
   if(variant==='moon-spirit')skull('token-moon-large-skull',[0,y(2.99),.07],1.16,body);
   else {
@@ -412,6 +427,24 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     const shoulderY=y(2.37-arm*.25), handY=y(multi===3?2.73-arm*.75:eva?1.43:1.58);
     const endX=side*(multi===3?1.13:eva?.952:shoulder+.21);
     sphere(`token-humanoid-shoulder-${side}-${arm}`,'accent',[side*shoulder,shoulderY,0],[broad?.32:.22,y(.24),.23],1,accent);
+    if (short || eva) {
+      const raised = side === -1 && (stride || ascend);
+      const elbow = raised ? [-1.012, shoulderY-.074, .176] : [side*.748, shoulderY-y(.452), .104];
+      const hand = raised ? [-1.311, shoulderY+.232, .388] : [endX, handY, .174];
+      const [hx,hy,hz]=hand;
+      rod(`upper-arm-${side}-token-humanoid-${arm}`,'body',[side*shoulder,shoulderY,0],elbow,.133,.104,body);
+      part(`upper-arm-${side}-token-elbow`,new THREE.SphereGeometry(1,10,6),'body',elbow,[.117,.12,.113],undefined,body);
+      rod(`hand-${side}-token-forearm`,'body',elbow,hand,.107,.089,body);
+      if (short) rod(`upper-arm-${side}-token-doppel-coat-sleeve`,'body',[side*shoulder,shoulderY,0],elbow,.184,.119,'#babaac');
+      // The right hand carrying the pearl is sculpted below.
+      if (eva && side === 1) continue;
+      sphere(`hand-${side}-token-humanoid-${arm}`,'body',hand,[.13,y(.17),.12],1,skin);
+      for(let i=-1;i<=1;i++) {
+        const end = raised ? [hx-.086+i*.074,hy+.199,hz+.052] : [hx+i*.063,hy-y(.218),hz+.073];
+        rod(`hand-${side}-token-finger-${arm}-${i+1}`,'body',[hx+i*.055,hy,hz+.046],end,.034,.025,skin);
+      }
+      continue;
+    }
     rod(`upper-arm-${side}-token-humanoid-${arm}`,'body',[side*shoulder,shoulderY,0],[endX,handY+.22,.04],broad?.19:.095,broad?.15:.072,body);
     sphere(`hand-${side}-token-humanoid-${arm}`,'body',[endX,handY,.15],[broad?.23:.13,y(.17),broad?.17:.12],1,skin);
     for(let finger=0;finger<(variant==='moon-spirit'?4:3);finger++)rod(`hand-${side}-token-finger-${arm}-${finger}`,'body',[endX+(finger-1)*.055,handY-.04,.2],[endX+(finger-1)*.063,handY-y(variant==='moon-spirit'?.39:.16),.28],.021,.015,skin);
@@ -442,6 +475,8 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
   if(eva) {
     // At the front of the print, the open palm overlaps the waist and carries a third light.
     const gold='#ceac60', lilac='#9d74bb';
+    ring('token-eva-collar-rim','accent',[0,2.614,.013],.155,undefined,.028,gold);
+    part('token-eva-heart-gem',new THREE.OctahedronGeometry(1),'eye',[0,2.139,.354],[.117,.178,.073],undefined,'#c89ae9');
     for (const side of sides) {
       sphere(`token-eva-purple-orb-${side}`,'eye',[side*.702,2.566,.202],[.232,.232,.21],1,'#c89ae9');
       part(`token-eva-shoulder-bezel-${side}`,new THREE.TorusGeometry(.23,.031,5,16),
@@ -460,6 +495,7 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     }
     part('hand-1-eva-palm',new THREE.SphereGeometry(1,12,8),'body',[.631,1.28,.439],
       [.453,.181,.517],[-.356,0,.57],ivory);
+    rod('hand-1-eva-wrist','body',[.952,1.43,.174],[.806,1.356,.468],.1,.149,ivory);
     for(let i=0;i<4;i++) {
       const x=.264+i*.156;
       rod('hand-1-eva-finger-'+i,'body',[x,1.215,.658],[x-.392,1.021-i*.108,1.196-i*.045],
@@ -503,8 +539,6 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
         .094,[side*.13,y(2.489),.313],undefined,leather);
       part('token-doppel-boot-toe-'+side,new THREE.SphereGeometry(1,10,6),'dark',
         [side*.392,.136,.395],[.214,.118,.24],undefined,leather);
-      part('token-doppel-coat-sleeve-'+side,new THREE.CylinderGeometry(.184,.102,.415,12),'body',
-        [side*.691,1.647,.055],undefined,[0,0,side*.38],trim);
     }
     part('token-doppel-scarf',new THREE.TorusGeometry(.335,.089,6,22),'accent',
       [0,y(2.72),.04],undefined,[1.34,.12,.021],'#b2965f');
@@ -512,22 +546,30 @@ export function buildTokenSpiritAnatomy(profile, helpers) {
     box('token-doppel-clasp','accent',[0,y(1.534),.34],[.176,.137,.037],undefined,trim);
     // The displaced violet double is a second, smaller silhouette in the rear plane.
     const tint='#6b497f', shade='#402650';
+    const echoX = stride ? 1.165 : .817, echoY = stride ? .417 : 0;
     part('token-doppel-echo-head',new THREE.SphereGeometry(1,12,8),'dark',
-      [.817,2.076,-.678],[.281,.296,.243],undefined,shade);
+      [echoX,2.076+echoY,-.678],[.281,.296,.243],undefined,shade);
     part('token-doppel-echo-hat',new THREE.CylinderGeometry(.218,.265,.255,12),'dark',
-      [.817,2.315,-.678],undefined,[0,0,-.187],tint);
+      [echoX,2.315+echoY,-.678],undefined,[0,0,-.187],tint);
     part('token-doppel-echo-brim',new THREE.CylinderGeometry(.39,.403,.061,12),'dark',
-      [.817,2.222,-.678],undefined,[0,0,-.187],shade);
+      [echoX,2.222+echoY,-.678],undefined,[0,0,-.187],shade);
     part('token-doppel-echo-coat',new THREE.CylinderGeometry(.354,.277,.816,10),'dark',
-      [.81,1.376,-.72],[1,1,.731],undefined,tint);
+      [echoX,1.376+echoY,-.72],[1,1,.731],undefined,tint);
     for(const side of sides) {
-      sphere('token-doppel-echo-eye-'+side,'eye',[.817+side*.108,2.089,-.439],[.072,.031,.023],0,'#fa69bc');
-      rod('token-doppel-echo-arm-'+side,'dark',[.81+side*.311,1.7,-.681],[.81+side*.631,1.069,-.349],.128,.091,shade);
-      rod('token-doppel-echo-leg-'+side,'dark',[.81+side*.13,1.066,-.667],[.78+side*.291,.287,-.425],.153,.103,shade);
+      sphere('token-doppel-echo-eye-'+side,'eye',[echoX+side*.108,2.089+echoY,-.439],[.072,.031,.023],0,'#fa69bc');
+      const reach = stride && side === 1;
+      const armEnd = reach ? [echoX+.921,2.05+echoY,-.566] : [echoX+side*.631,1.069+echoY,-.349];
+      rod('token-doppel-echo-arm-'+side,'dark',[echoX+side*.311,1.7+echoY,-.681],armEnd,.128,.091,shade);
+      part('token-doppel-echo-hand-'+side,new THREE.SphereGeometry(1,10,6),'dark',
+        armEnd,[.114,.111,.103],undefined,tint);
+      const ankle = [echoX+side*(stride ? .491 : .291),.287+echoY,-.425+(stride?side*.15:0)];
+      rod('token-doppel-echo-leg-'+side,'dark',[echoX+side*.13,1.066+echoY,-.667],ankle,.153,.103,shade);
+      part('token-doppel-echo-boot-'+side,new THREE.SphereGeometry(1,10,6),'dark',
+        ankle,[.175,.097,.193],undefined,tint);
     }
     for(let i=0;i<4;i++) {
       const h=.873+i*.434;
-      taperedCurve('token-doppel-echo-trail-'+i,'glow',[[-.208,h,-.44],[.658,h+.079,-.842],[1.618,h+.021,-.978]],
+      taperedCurve('token-doppel-echo-trail-'+i,'glow',[[-.208,h,-.44],[echoX-.159,h+.079+echoY,-.842],[echoX+.801,h+.021+echoY,-.978]],
         .084,.003,'#d778ff',10,6);
     }
     box('token-doppel-backpack','dark',[0,y(2.04),-.37],[.78,y(.89),.23],undefined,dark);

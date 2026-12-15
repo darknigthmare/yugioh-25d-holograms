@@ -168,14 +168,59 @@ test('switching to reduced motion disposes an in-flight cue, including all insta
   assert.equal(disposed,1);
 });
 
-test('all eight cue types use finite bounded geometry and release every GPU resource once', () => {
+test('the pile VFX project no card, source or pile index and distinguish a discard from a simple send', () => {
+  const t = stream();
+  const enter = (location, reason) => t({ type:50, card:123, from:loc(1,2,7), to:loc(1,location,12), reason });
+  for (const [location, zoneType, reason, kind] of [
+    [16,'graveyard',0x40,'graveyard'], [16,'graveyard',0x4040,'discard'],
+    [32,'banished',0x4000,'banish'], [64,'extra-deck',0x40,'extra-return']
+  ]) {
+    const arrival = enter(location, reason);
+    const effect = publicBoardEffect({ ...arrival, get from() { return trap(); },
+      to:{ ...arrival.to, get zoneIndex() { return trap(); } }, card:{ get id() { return trap(); } } });
+    assert.deepEqual(effect,{ kind, anchor:{owner:'opponent',zoneType} });
+    assert.ok(Object.isFrozen(effect) && Object.isFrozen(effect.anchor));
+    for (const flag of ['hidden','faceDown','isSetFaceDown','isHidden','private']) {
+      assert.equal(publicBoardEffect({ ...arrival, [flag]:true, get card(){ return trap(); } }), null);
+      assert.equal(publicBoardEffect({ ...arrival, to:{ ...arrival.to, [flag]:true }, get card(){ return trap(); } }), null);
+      assert.equal(publicBoardEffect({ ...arrival, card:{ [flag]:true } }), null);
+    }
+    assert.equal(publicBoardEffect({ ...arrival, card:null }), null);
+  }
+  assert.equal(publicBoardEffect({ type:'discard', target:'player' }), null);
+  assert.equal(publicBoardEffect({ type:'discard', target:'hand', publicDiscard:true }), null);
+  assert.deepEqual(publicBoardEffect({ type:'discard', target:'player', publicDiscard:true, get card(){return trap();} }),
+    { kind:'discard', anchor:{ owner:'player',zoneType:'graveyard' } });
+});
+
+test('successive arrivals on one pile replace the same marker without stacking or repeating the cue', () => {
+  const { scene, view, translate:t, pending, tick } = fixture();
+  const send = t({ type:50, card:123, from:spell, to:loc(0,16,2) });
+  assert.equal(view.playAnimation(send),true);
+  const marker = scene._combatEffects[0];
+  assert.equal(marker.boardKind,'graveyard');
+  const discard = t({ type:50, card:123, from:loc(0,2,1), to:loc(0,16,3), reason:0x4000 });
+  assert.equal(view.playAnimation(discard),true);
+  assert.equal(view.playAnimation(discard),false);
+  assert.equal(marker.group.parent,null);
+  assert.equal(scene._combatEffects.length,1);
+  assert.equal(scene._combatEffects[0].boardKind,'discard');
+  assert.equal(pending.size,1);
+  tick(1100);
+  assert.equal(scene._combatEffects.length,0);
+  assert.equal(pending.size,0);
+  scene.deactivate();
+});
+
+test('all eleven cue types use finite bounded geometry and release every GPU resource once', () => {
   const anchor = [0,.62,4], source = [4,.62,-5];
   const camera = new THREE.PerspectiveCamera();
   camera.rotation.set(-.4,.6,0);
   const cues = [
     { kind:'target' }, { kind:'equip', source }, { kind:'cancel-target', source },
     { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
-    { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 }
+    { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
+    { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' }
   ];
   for (const cue of cues) {
     const effect = createBoardEffect3D({ ...cue, anchor });
@@ -221,6 +266,8 @@ test('arbitrary world endpoints and missing public sources cannot create a beam'
     { kind:'equip',anchor }, { kind:'cancel-target',anchor,source:[0,NaN,4] },
     { kind:'target',anchor,source:[0,100,0] },{ kind:'counter-add',anchor,amount:1.5 },
     { kind:'banish',anchor,source:[0,.62,1] }, { kind:'target',anchor:[] },
+    { kind:'discard',anchor,source:[0,.62,1] }, { kind:'graveyard',anchor,source:[0,.62,1] },
+    { kind:'extra-return',anchor,source:[0,.62,1] },
     { kind:'target',anchor,hidden:true }, { kind:'target',anchor,private:true },
     { kind:'toString',anchor }
   ];

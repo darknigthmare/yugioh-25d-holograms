@@ -1266,18 +1266,6 @@ body.modal-open {
   cursor: grab;
 }
 
-.card-entity.discard-candidate {
-  cursor: pointer;
-  outline: 2px solid var(--neon-gold);
-  outline-offset: 3px;
-  box-shadow: 0 0 18px rgba(255, 215, 0, 0.55);
-}
-
-.card-entity.discard-candidate:hover,
-.card-entity.discard-candidate:focus-visible {
-  transform: translateY(-24px) scale(1.08);
-}
-
 .command-panel {
   display: flex;
   flex-direction: column;
@@ -1301,8 +1289,7 @@ body.modal-open {
   line-height: 1.2;
 }
 
-.turn-status,
-.discard-status {
+.turn-status {
   padding: 7px 9px;
   border-radius: 6px;
   font-size: 0.72rem;
@@ -1310,16 +1297,7 @@ body.modal-open {
   text-align: center;
   background: rgba(0, 0, 0, 0.4);
   border: 1px solid rgba(0, 255, 255, 0.25);
-}
-
-.turn-status {
   color: var(--text-main);
-}
-
-.discard-status {
-  color: var(--neon-gold);
-  border-color: rgba(255, 215, 0, 0.65);
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.18);
 }
 
 .pendulum-status {
@@ -4931,6 +4909,87 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
 .board-decision-actions .board-pile-shortcut { color: #afedf5; border-color: #45788a; }
 .board-decision-target[aria-expanded="true"] { background-color: #214158; }
 .board-decision-active .board-decision-target { opacity: 1; }
+
+/* Keep long hands in a single scrollable row. Fan angles and hover shifts
+   would hide the end cards or move them between pointerdown and click. */
+body:has(.board-discard-open) #player-hand {
+  overflow-x: auto;
+  justify-content: safe center;
+  gap: 13px;
+  padding-inline: 10px;
+  padding-bottom: 10px;
+  scrollbar-color: #3fa1ad #0c202f;
+  scroll-padding-inline: 10px;
+}
+body:has(.board-discard-open) #player-hand .hand-card-wrapper {
+  flex-shrink: 0;
+  margin: 0;
+  transform: none !important;
+  transition: none;
+}
+body:has(.board-discard-open) #player-hand .card-print { padding-right: 0; }
+@media (min-width: 1051px) {
+  body:has(.board-discard-open) .bottom-bar #player-hand .hand-card-wrapper {
+    flex-basis: 76px;
+    height: 110px;
+  }
+}
+body:has(.board-discard-open) #player-hand .board-decision-selected {
+  transform: translateY(-6px);
+}
+body:has(.board-discard-open) #player-hand .board-decision-selected::after {
+  top: 16%;
+  right: 0;
+  min-width: 23px;
+  width: fit-content;
+  height: 23px;
+  padding: 0 4px;
+  font-size: .8rem;
+  border: 2px solid #071320;
+}
+.board-discard-strip:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-color: #a48c50 #0c202f;
+}
+.board-discard-strip .board-discard-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1 0 42%;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 7px;
+  font: 650 .77rem/1.35 var(--font-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  color: #fff1cb;
+  border-color: #9d8047;
+  background: #29231c;
+  box-shadow: none;
+  transform: none;
+}
+.board-discard-pick span:first-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.board-discard-pick span:last-child { color: #ffdd90; white-space: nowrap; }
+@media (min-width: 1051px) {
+  .board-discard-strip:not([hidden]) {
+    flex-direction: column;
+    max-height: 110px;
+    overflow-y: auto;
+  }
+  .board-discard-strip .board-discard-pick { flex: none; }
+}
 @media (max-width: 1050px) {
   /* Avoid creating a containing block for the fixed touch controls. */
   .sidebar-left:has(.board-decision-prompt:not(.hidden)) {
@@ -4967,6 +5026,14 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
     bottom: auto;
   }
   body.board-decision-active .mobile-board-help { visibility: hidden; }
+  .board-discard-open .board-decision-description { display: none; }
+  body:has(.board-discard-open) #player-hand .card-entity { scroll-margin-block-start: 38dvh; }
+  .board-discard-open .board-decision-confirm { flex: 1; }
+  .board-discard-open .board-decision-actions .board-selection-undo:enabled {
+    min-width: 44px;
+    font-size: 0;
+  }
+  .board-discard-open .board-selection-undo::before { content: '↶'; font-size: 1.2rem; }
 }
 @media (max-width: 600px) {
   .app-container .header-bar {

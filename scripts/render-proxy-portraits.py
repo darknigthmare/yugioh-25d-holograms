@@ -46,13 +46,27 @@ def serve(route):
     return route.fulfill(status=200, path=path, content_type='application/javascript')
 
 
+TOKENS = """
+import { TOKEN_MONSTER_PROFILES } from './src/ui/TokenMonsterProfiles.js';
+const cards = TOKEN_MONSTER_PROFILES.filter(p => !['token', 'printed-token'].includes(p.referenceKind))
+  .map(({ cardId, name, race, attribute }) => ({ id: cardId, name, race, attribute, isToken: true, type: 'Token Monster' }));
+console.log(JSON.stringify(cards.sort((a, b) => a.id - b.id)));
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--append', action='store_true',
                         help='Keep existing portraits when only adding new models')
+    parser.add_argument('--tokens', action='store_true',
+                        help='Rebuild the separate portraits of duel Tokens without a direct illustration')
     args = parser.parse_args()
-    cards = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', CARDS], cwd=ROOT))
-    DEST.mkdir(exist_ok=True)
+    if args.tokens and args.append:
+        parser.error('Token poses are refreshed together. Omit --append.')
+    index = ROOT / 'src/ui/TokenPortraits.json' if args.tokens else INDEX
+    destination = ROOT / 'public/tokens/portraits' if args.tokens else DEST
+    cards = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', TOKENS if args.tokens else CARDS], cwd=ROOT))
+    destination.mkdir(exist_ok=True)
     sheets, errors, rendered, seen = [], [], [], set()
     if args.append:
         previous = json.loads(INDEX.read_text())
@@ -88,13 +102,13 @@ def main():
                 assert stats['pixels'] > 200 and stats['hash'] not in seen, (card['id'], stats)
                 seen.add(stats['hash'])
                 rendered.append({'id': card['id'], **stats})
-            (DEST / filename).write_bytes(data)
+            (destination / filename).write_bytes(data)
             sheets.append({'file': filename, 'ids': [int(c['id']) for c in group]})
             print(filename, len(data), len(rendered), '/', len(cards), flush=True)
         browser.close()
     if not rendered or errors:
         raise RuntimeError(errors)
-    INDEX.write_text(json.dumps({'cols': COLS, 'sheets': sheets}, indent=2) + '\n')
+    index.write_text(json.dumps({'cols': COLS, 'sheets': sheets}, indent=2) + '\n')
     print('Minimum visible pixels', min(s['pixels'] for s in rendered))
 
 

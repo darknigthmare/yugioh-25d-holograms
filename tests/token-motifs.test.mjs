@@ -41,7 +41,7 @@ test('native concepts yield to a direct reference and never guess a new aircraft
   assert.equal(buildTokenFlight({tokenCode:'unknown',tokenVisual:{variant:'mecha-phantom-beast',visualBasis:'native-definition'}},{}),false);
 });
 
-test('the 97 native models without direct art have independent shape data except the shared Link pair', () => {
+test('the 97 native models without direct art have independent shape data including both Link poses', () => {
   const shapes=new Map();
   for(const profile of TOKEN_MONSTER_PROFILES.filter(t=>tokenAtlasSource(t)!=='direct')) {
     const model=createHologramMonsterModel({id:profile.cardId,type:'Token Monster',isToken:true});
@@ -51,12 +51,12 @@ test('the 97 native models without direct art have independent shape data except
       const hash=createHash('sha256');
       for(const mesh of model.children) hash.update(mesh.geometry.attributes.position.array);
       const key=hash.digest('hex');
-      if(shapes.has(key)) assert.deepEqual([shapes.get(key),profile.cardId].sort(),['48068379','85243785']);
+      assert.ok(!shapes.has(key), `${profile.cardId} duplicates ${shapes.get(key)}`);
       shapes.set(key,profile.cardId);
       if(profile.tokenAnatomy==='aircraft') {
         for(const side of [-1,1]) assert.ok(model.userData.partNames.includes(`wing-${side}-token-flight-leading-edge`));
       }
     } finally {disposeTokenAtlasModel(model);}
   }
-  assert.equal(shapes.size,96);
+  assert.equal(shapes.size,97);
 });

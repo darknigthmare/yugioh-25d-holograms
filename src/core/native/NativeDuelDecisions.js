@@ -1,7 +1,7 @@
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
-import { nativeChainDecisionInfo } from './NativeChainDecisionInfo.js';
+import { nativeChainDecisionInfo, nativeTriggerOrder } from './NativeChainDecisionInfo.js';
 import { nativeNumberLabel, nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
 import { nativeBoardReference } from '../../ui/NativeDuelBoardInteractionModel.js';
 
@@ -566,17 +566,25 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         ? nativeNumberLabel(value, options.selectionHint)
         : nativeSystemOption(value) ?? descriptionLabel(value, options, undefined, `Option ${index + 1}`) }),
         kind === 'ANNOUNCE_NUMBER' ? 'ANNONCER UN NOMBRE' : 'CHOISIR UN EFFET');
+      // IdleCommand offers this exact pair when Main Phase 1 is skipped.
+      if (kind === 'SELECT_OPTION' && prompt.options.length === 2
+        && Number(prompt.options[0]) === 80 && Number(prompt.options[1]) === 81) {
+        request.title = 'CHOISIR LA PHASE';
+        request.description = 'La Main Phase 1 est sautée. Passez en Battle Phase ou directement en End Phase.';
+      }
       convert = index => ({ type, [kind === 'ANNOUNCE_NUMBER' ? 'value' : 'index']: index });
       break;
     case 'SELECT_CHAIN': {
       const info = nativeChainDecisionInfo(prompt);
-      request.required = Boolean(prompt.forced);
+      // Closing a generic modal must not decline a whole group of triggers.
+      // Optional groups retain an explicit, typed null choice.
+      request.required = info.forced || Boolean(info.declineLabel);
       request.description = info.description;
       choices(prompt.selects ?? [], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
         return candidateChoice(candidate, index);
       }, info.title);
-      if (!prompt.forced) request.choices.push({ value: null, label: 'PASSER LA PRIORITÉ' });
+      if (!prompt.forced) request.choices.push({ value: null, label: info.declineLabel ?? 'PASSER LA PRIORITÉ' });
       convert = index => ({ type, index });
       break;
     }
@@ -590,7 +598,8 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         ? refs.length : Math.min(prompt.max, refs.length);
       request.title = kind === 'SELECT_TRIBUTE' ? 'CHOISIR LES SACRIFICES'
         : kind === 'SELECT_SUM' ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES';
-      if (kind === 'SELECT_CARD' && Number(options.selectionHint) === 501 && hint) {
+      if (kind === 'SELECT_CARD' && [501, 501n].includes(options.selectionHint)) {
+        request.discard = true;
         request.title = 'CARTES À DÉFAUSSER';
         request.confirmLabel = 'DÉFAUSSER';
       }
@@ -865,12 +874,53 @@ function findLegalSubset(prompt, kind) {
 // effect on the same card cannot be mistaken for the intended response.
 const HAND_NEGATES = new Set([14558127, 73642296, 67750322]); // Ash Blossom, Ghost Belle, Skull Meister
 const ATTACK_TRAPS = new Set([44095762, 62279055, 14315573]); // Mirror Force, Magic Cylinder, Negate Attack
-function defensiveChainIndex(prompt, chain) {
+// These effects can benefit from a discard even as a cost or by rule.
+// Effects requiring a discard *by card effect* (e.g. Dark World) do not
+// qualify. The Lua scripts decide whether a trigger actually becomes legal.
+const DISCARD_SUMMONS = new Set([82888408, 18282103, 97651498]); // Cerburrel, Ganashia, Lurrie
+const DANGER_TRIGGERS = new Set([99745551, 43694650, 16209941, 43316238, 90807199, 70711847]);
+const END_PHASE_TRIGGERS = new Set([71039903, 84764038]); // White Stone of Ancients, Scarm
+
+function chooseDiscardIndices(prompt) {
+  // Only evaluate identities explicitly offered from the choosing side's
+  // own hand. Never look up a hidden card or reconstruct a hand from a pile.
+  const own = prompt.selects.every(ref => ref.controller === prompt.player
+    && ref.location === 2 && ref.overlay_sequence == null && integer(ref.code, 1));
+  if (!own) return null;
+  const seen = new Set();
+  const ranked = prompt.selects.map(({ code }, index) => {
+    const duplicate = seen.has(code);
+    seen.add(code);
+    // Danger! discard effects are once per name. Prefer spreading them
+    // across names. Keep one copy of each offered hand defense if possible.
+    const value = DISCARD_SUMMONS.has(code) ? 0
+      : DANGER_TRIGGERS.has(code) && !duplicate ? 1
+      : duplicate ? 2
+      : HAND_NEGATES.has(code) || code === 40640057 ? 4 : 3;
+    return { index, value };
+  });
+  return ranked.sort((a, b) => a.value - b.value).slice(0, prompt.min)
+    .map(entry => entry.index).sort((a, b) => a - b);
+}
+
+function optionalChainIndex(prompt, chain) {
   if (!Array.isArray(chain)) return null;
   const opposingLink = chain.at(-1)?.triggering_controller === 1 - prompt.player;
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
+  const ownTiming = integer(prompt.hint_timing, 0, 0xffffffff) ? prompt.hint_timing : 0;
+  const triggers = nativeTriggerOrder(prompt);
   const index = prompt.selects.findIndex(ref => {
     if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return false;
+    // SelectEffectYesNo handles one optional trigger. When several occur
+    // together the core instead asks repeatedly via SelectChain. A pass here
+    // would also lose subsequent opportunities from this event.
+    if (triggers) {
+      return (ref.location === 16 || ref.location === 32) && DANGER_TRIGGERS.has(ref.code)
+        && ref.description === (BigInt(ref.code) << 20n) + 1n;
+    }
+    if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
+      return END_PHASE_TRIGGERS.has(ref.code) && ref.description === (BigInt(ref.code) << 20n) + 1n;
+    }
     if (ref.location === 2) {
       if (!integer(ref.code, 1) || ref.description !== (BigInt(ref.code) << 20n)) return false;
       if (opposingLink) return HAND_NEGATES.has(ref.code);
@@ -903,8 +953,12 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_EFFECTYN': case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
     case 'ANNOUNCE_NUMBER': response = { type, value: 0 }; break;
-    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : defensiveChainIndex(prompt, options.chain) }; break;
-    case 'SELECT_CARD': response = { type, indicies: Array.from({ length: prompt.min }, (_, index) => index) }; break;
+    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options.chain) }; break;
+    case 'SELECT_CARD': {
+      const discard = translated.request.discard ? chooseDiscardIndices(prompt) : null;
+      response = { type, indicies: discard ?? Array.from({ length: prompt.min }, (_, index) => index) };
+      break;
+    }
     case 'SELECT_TRIBUTE': case 'SELECT_SUM': {
       const indicies = findLegalSubset(prompt, kind);
       response = indicies ? { type, indicies } : kind === 'SELECT_TRIBUTE' && prompt.can_cancel ? { type, indicies: null } : null;

@@ -7,7 +7,8 @@ const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
 const effects = {
   target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
-  banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅'
+  banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
+  graveyard: '✦', discard: '↓', 'extra-return': '↑'
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
 const toLP = n => Number.isInteger(n) && n >= 0 && n <= 0x7fffffff;
@@ -117,6 +118,7 @@ export class DuelHUD {
     this.turn = 0;
     this.sequence = 0;
     this.doc.getElementById('duel-turn').removeAttribute('data-side');
+    this.doc.getElementById('duel-turn').removeAttribute('data-phase');
     this.doc.getElementById('duel-turn-number').textContent = 'VS';
     this.doc.getElementById('duel-turn-phase').textContent = '';
     for (const side of sides) {
@@ -135,6 +137,9 @@ export class DuelHUD {
     this.turn = Number.isInteger(state.turnCount) && state.turnCount > 0 ? state.turnCount : 0;
     turn.dataset.side = this.turn && sides.includes(side) ? side : '';
     const phase = phases[state.currentPhase] ?? '';
+    // Styling follows the confirmed state. A request to end a turn can
+    // still be interrupted by a response or rejected by the core.
+    turn.dataset.phase = this.turn && state.currentPhase === 'end' ? 'end' : '';
     this.doc.getElementById('duel-turn-number').textContent = this.turn ? 'Tour ' + this.turn : 'VS';
     this.doc.getElementById('duel-turn-phase').textContent = this.turn ? phase : '';
     for (const s of sides) {
@@ -223,7 +228,8 @@ export class DuelHUD {
     if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const { owner: side, zoneType, zoneIndex } = fx.anchor;
     const selector = nativeBoardTargetSelector({ side, zoneIndex,
-      zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster' : zoneType });
+      zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster'
+        : zoneType === 'extra-deck' ? 'extra' : zoneType });
     const zone = selector && this.doc.querySelector(selector);
     if (!zone) return;
     // Keep the effect on the projected plane without intercepting a click.
