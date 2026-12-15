@@ -9,9 +9,35 @@ const effects = {
   target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
   banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
   graveyard: '✦', discard: '↓', 'extra-return': '↑',
-  relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●'
+  relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●',
+  'stance-attack': '▲', 'stance-defense': '⬟', 'xyz-attach': '+', 'xyz-detach': '−'
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
+const captions = {
+  target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
+  'negate-activation':'Activation annulée', 'negate-effect':'Effet annulé',
+  graveyard:'Envoi au Cimetière', discard:'Défausse', 'extra-return':'Retour face visible',
+  banish:'Bannissement', control:'Changement de contrôle', swap:'Échange', relocate:'Déplacement',
+  shuffle:'Mélange', reveal:'Révélation publique', 'stance-attack':'Position d’Attaque',
+  'stance-defense':'Position de Défense', 'xyz-attach':'Matériel Xyz attaché', 'xyz-detach':'Matériel Xyz détaché'
+};
+const zoneNames = { main:'Monstre', extra:'Monstre Extra', spell:'Magie ou Piège',
+  field:'Terrain', deck:'Deck', 'extra-deck':'Extra Deck', banished:'Cartes bannies', graveyard:'Cimetière' };
+function zoneCaption({ owner:side, zoneType, zoneIndex }) {
+  const number = ['main','extra','spell'].includes(zoneType) ? ' '+(zoneIndex+1) : '';
+  return owner(side)+' · '+zoneNames[zoneType]+number;
+}
+
+// Only public, validated addresses reach this formatter. Never append a
+// card name, an internal identifier, a pile index or an overlay ordinal.
+function effectCaption(fx) {
+  const count = fx.amount;
+  const title = count
+    ? fmt(count)+(count === 1 ? ' compteur ' : ' compteurs ')+(fx.kind === 'counter-add' ? 'ajouté' : 'retiré')+(count === 1 ? '' : 's')
+    : captions[fx.kind];
+  const source = fx.source ? zoneCaption(fx.source)+(fx.kind === 'swap' ? ' et ' : ' vers ') : '';
+  return [title+(fx.linkNumber ? ' · Maillon '+fx.linkNumber : ''), source+zoneCaption(fx.anchor)];
+}
 function effectZone(doc, { owner:side, zoneType, zoneIndex }) {
   const selector = nativeBoardTargetSelector({ side, zoneIndex,
     zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster'
@@ -99,6 +125,14 @@ export class DuelHUD {
     this.win = doc.defaultView;
     this.record = doc.getElementById('duel-record');
     this.history = this.record.querySelector('ol');
+    this.announcer = doc.getElementById('board-fx-announcer');
+    this.zoneRecord = doc.createElement('details');
+    this.zoneRecord.className = 'duel-record duel-zone-record';
+    this.zoneSummary = doc.createElement('summary');
+    this.zoneHistory = doc.createElement('ol');
+    this.zoneHistory.setAttribute('aria-label', 'Derniers effets de zone, du plus récent au plus ancien');
+    this.zoneRecord.append(this.zoneSummary, this.zoneHistory);
+    this.record.before(this.zoneRecord);
     this.notice = doc.getElementById('duel-roll-notice');
     this.timers = new Map();
     this.keys = new Set();
@@ -116,6 +150,11 @@ export class DuelHUD {
   reset() {
     this.stopEffects();
     this.history.replaceChildren();
+    this.zoneHistory.replaceChildren();
+    this.zoneRecord.hidden = true;
+    this.zoneRecord.open = false;
+    this.pendingCaption = null;
+    this.announcer.textContent = '';
     this.record.hidden = true;
     this.record.open = false;
     this.notice.replaceChildren();
@@ -232,6 +271,7 @@ export class DuelHUD {
     const key = boardEffectKey(fx, this.sequence);
     if (key && this.keys.has(key)) return;
     if (key) this.keys.add(key);
+    this.describeEffect(fx);
     if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const zone = effectZone(this.doc, fx.anchor);
     if (!zone) return;
@@ -247,6 +287,34 @@ export class DuelHUD {
       }
     }
     this.markZone(zone, fx);
+  }
+
+  describeEffect(fx) {
+    const [title, position] = effectCaption(fx);
+    const label = title+' · '+position;
+    // One polite announcement per synchronous batch. Multiple confirmations
+    // from a pile remain a single signal. The bounded log retains each action.
+    if (!this.pendingCaption) {
+      const batch = this.pendingCaption = new Set();
+      queueMicrotask(() => {
+        if (batch !== this.pendingCaption) return;
+        this.pendingCaption = null;
+        if (this.doc.hidden) return;
+        const labels = [...batch];
+        const group = labels.slice(0,3).join('. ');
+        this.announcer.textContent = group+(labels.length>3 ? '. Suite dans les effets de zone.' : '');
+      });
+    }
+    if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
+    this.pendingCaption.add(label);
+    const row = this.doc.createElement('li');
+    const heading = this.doc.createElement('b');
+    heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;
+    row.append(heading, position);
+    this.zoneHistory.prepend(row);
+    if (this.zoneHistory.children.length > 24) this.zoneHistory.lastElementChild.remove();
+    this.zoneSummary.textContent = 'Effets de zone · '+this.zoneHistory.children.length;
+    this.zoneRecord.hidden = false;
   }
 
   markZone(zone, fx, leaving = false, angle = 0) {

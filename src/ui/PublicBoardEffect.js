@@ -29,6 +29,8 @@ const validLink = n => Number.isInteger(n) && n >= 1 && n <= 255;
 
 export function isBoardEffectEvent(event) {
   if (!event || concealed(event)) return false;
+  if (event.type === 'toggle-position') return event.nativeStanceChange === true && event.publicReveal === false;
+  if (event.type === 'move' && event.nativeMaterial) return true;
   if (event.type === 'shuffle' || event.type === 'reveal') return deckPile(event.zoneType);
   if (event.type !== 'move' && event.type !== 'swap') return effects.has(event.type);
   const zone = event.to?.zoneType;
@@ -36,6 +38,26 @@ export function isBoardEffectEvent(event) {
   // Leave the summon and activation paths untouched. Hand and Deck origins
   // must never become a visible point or a hint at a hidden index.
   return fieldZone(zone) && fieldZone(event.from?.zoneType);
+}
+
+// No query of the actual host, the material, its overlay index or the
+// destination pile. A revealed face-down card has a separate reveal effect.
+export function publicMonsterSignal(event) {
+  if (!event || concealed(event) || event.hidden !== false || event.faceDown !== false) return null;
+  const stance = event.type === 'toggle-position';
+  const ref = stance ? event : event.nativeMaterial;
+  if (!['main','extra'].includes(ref?.zoneType)) return null;
+  const anchor = address(ref);
+  if (!anchor) return null;
+  if (stance) {
+    if (event.nativePositionChange !== true || event.nativeStanceChange !== true || event.publicReveal !== false
+      || !['attack','defense'].includes(event.position)) return null;
+    return Object.freeze({ kind:'stance-'+event.position, anchor });
+  }
+  if (event.type !== 'move' || event.nativeDestroyed || concealed(event.to)) return null;
+  if (ref.change === 'detach' && event.to?.zoneType === 'graveyard') return Object.freeze({ kind:'xyz-detach', anchor });
+  if (ref.change === 'attach' && event.to?.zoneType === 'overlay') return Object.freeze({ kind:'xyz-attach', anchor });
+  return null;
 }
 
 // Project only the public movement, without reading any card or identity.
@@ -83,6 +105,11 @@ export function publicPileArrival(event) {
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
+  if (type === 'toggle-position' || (type === 'move' && event.nativeMaterial)) {
+    const signal = publicMonsterSignal(event);
+    if (!signal || !event.card || concealed(event.card)) return null;
+    return signal;
+  }
   if (type === 'reveal' || type === 'shuffle') {
     const signal = publicDeckSignal(event);
     if (signal && type === 'reveal' && (!event.card || concealed(event.card))) return null;

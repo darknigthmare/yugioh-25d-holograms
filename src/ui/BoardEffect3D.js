@@ -17,6 +17,10 @@ const profiles = Object.freeze({
   swap: ['#dd6eff', '#ffdefc', 990],
   shuffle: ['#789dff', '#c3ecff', 880],
   reveal: ['#4cf6bf', '#fff8a4', 1080],
+  'stance-attack': ['#ff795b', '#fff7a6', 910],
+  'stance-defense': ['#59c5ff', '#dbffff', 910],
+  'xyz-attach': ['#ffd15a', '#fff6cf', 1040],
+  'xyz-detach': ['#b481ff', '#ffd2ff', 1040],
   banish: ['#7754ff', '#ff9fff', 1050]
 });
 const phase = (t, start, end) => THREE.MathUtils.smoothstep(t, start, end);
@@ -94,7 +98,7 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
 
   const floor = rim('slot-pulse', .97, .073, primary, group);
   const halo = rim('slot-trace', 1.18, .034, bright, group, TAU*.78);
-  const exit = ['counter-remove', 'cancel-target', 'banish', 'graveyard', 'discard'].includes(kind);
+  const exit = ['counter-remove', 'cancel-target', 'banish', 'graveyard', 'discard', 'xyz-detach'].includes(kind);
   animated.push(t => {
     const u = exit ? 1-t : t;
     floor.scale.setScalar(.73+.4*u);
@@ -187,6 +191,67 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         obj.scale.setScalar(swap ? .87 : 1.12);
       });
     }
+  } else if (kind.startsWith('stance-')) {
+    const attack = kind === 'stance-attack';
+    // A quarter-turn on the mat echoes the actual change of orientation.
+    const axis = new THREE.Group();
+    group.add(axis);
+    repeat('stance-long-edges',new THREE.BoxGeometry(.053,.035,1.73),bright,axis,2,
+      (obj,i) => obj.position.set(sides[i]*.61,.08,0));
+    repeat('stance-short-edges',new THREE.BoxGeometry(1.27,.035,.053),bright,axis,2,
+      (obj,i) => obj.position.set(0,.08,sides[i]*.86));
+    const badge = new THREE.Shape();
+    const points = attack
+      ? [[0,.8],[.71,-.42],[0,-.17],[-.71,-.42]]
+      : [[0,.71],[.64,.46],[.54,-.24],[0,-.71],[-.54,-.24],[-.64,.46]];
+    badge.moveTo(...points[0]);
+    for (const [x,y] of points.slice(1)) badge.lineTo(x,y);
+    badge.closePath();
+    const face = new THREE.ShapeGeometry(badge);
+    mesh('stance-outline',face,primary).scale.setScalar(1.21);
+    const centre = mesh('stance-face',face,ink);
+    centre.renderOrder = 33;
+    const detail = mesh('stance-emblem',face,bright);
+    detail.renderOrder = 34;
+    animated.push(t => {
+      const lift = phase(t,0,.42);
+      axis.rotation.y = Math.PI/2*(attack ? 1-lift : lift);
+      detail.scale.setScalar(.38+.23*lift);
+      glyph.position.y += (attack ? 1 : -1)*.48*(lift-.76);
+    });
+  } else if (kind.startsWith('xyz-')) {
+    // One orbital accent designates one event, never a count, a material
+    // face or its position in the pile. The orbit contracts or separates.
+    const tilt = new THREE.Group();
+    tilt.rotation.x = -.97;
+    tilt.rotation.z = .36;
+    glyph.add(tilt);
+    const core = mesh('xyz-core',new THREE.IcosahedronGeometry(.42,1),ink);
+    const centre = rim('xyz-halo',.46,.082,primary);
+    const orbit = rim('xyz-orbit',.98,.056,primary,tilt,TAU*.89);
+    const bead = mesh('xyz-bead',new THREE.OctahedronGeometry(.207),bright,tilt);
+    bar('xyz-minus',0,.47,.092,bright);
+    if (!exit) bar('xyz-plus',Math.PI/2,.47,.092,bright);
+    const progress = t => phase(t,.09,.91);
+    animated.push(t => {
+      const p = progress(t), u = exit ? 1-p : p;
+      const angle = TAU*(.73*u+.06);
+      const radius = 1.24-.8*u;
+      orbit.rotation.z = angle;
+      orbit.scale.setScalar(radius);
+      bead.position.set(Math.cos(angle)*radius, Math.sin(angle)*radius, 0);
+      bead.rotation.y = angle;
+      const pulse = 1+.17*Math.sin(Math.PI*u);
+      centre.scale.setScalar(pulse);
+      core.scale.setScalar(pulse);
+    });
+    repeat('xyz-trail',new THREE.OctahedronGeometry(.088),bright,tilt,8,(obj,i,t) => {
+      const p = progress(t-i*.013), u = exit ? 1-p : p;
+      const angle = TAU*(.73*u+.06)+(exit ? 1 : -1)*.111*(i+1);
+      const radius = 1.24-.8*u;
+      obj.position.set(Math.cos(angle)*radius, Math.sin(angle)*radius, 0);
+      obj.scale.setScalar(1-i/10);
+    });
   } else if (kind === 'shuffle') {
     // A fixed-size fan is independent of the actual pile size and order.
     const panel = new THREE.BoxGeometry(.72,.98,.046);

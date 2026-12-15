@@ -38,7 +38,7 @@ attribute float hologramJoint;
 uniform vec4 uHologramPose;
 uniform vec4 uHologramLife;
 uniform vec4 uHologramAnchors;
-uniform float uHologramWingY;
+uniform vec2 uHologramShoulder;
 mat3 hologramRotateX(float angle) {
   float c = cos(angle), s = sin(angle);
   return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c);
@@ -53,7 +53,7 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
   mat3 jointRotation = mat3(1.0);
   if (hologramJoint > 0.5 && hologramJoint < 2.5) {
     float side = hologramJoint < 1.5 ? -1.0 : 1.0;
-    pivot = vec3(side * 0.28, uHologramWingY - 0.3, -0.2);
+    pivot = vec3(side * uHologramShoulder.x, uHologramShoulder.y, -0.2);
     jointRotation = hologramRotateZ(side * uHologramPose.x);
   } else if (hologramJoint > 2.5 && hologramJoint < 3.5) {
     pivot = vec3(0.43, 2.41, 0.0);
@@ -90,9 +90,12 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
 export function installHologramPoseRig(model, profile = {}) {
   const pose = { value: new THREE.Vector4(0, 0, 0, 0) };
   const life = { value: new THREE.Vector4(0, 1, 0, 0) };
-  const wingY = { value: profile.family === 'fiend' ? 2.43 : profile.family === 'avian' ? 2.15 : 2.55 };
+  const flight = profile.flight;
+  const wingHeight = profile.family === 'fiend' ? 2.13 : profile.family === 'avian' ? 1.85 : 2.25;
+  const shoulder = { value: new THREE.Vector2(flight?.root ?? .28, flight?.shoulder ?? wingHeight) };
   const stance = profile.wildlifeGroup === 'predator' && profile.stance;
-  const pivots = stance ? [stance.hingeY, stance.hingeZ, stance.shoulder, .42]
+  const pivots = flight ? [flight.hingeY, flight.hingeZ, 0, 0]
+    : stance ? [stance.hingeY, stance.hingeZ, stance.shoulder, .42]
     : articulated.get(profile.id)?.pivots ?? [2.91, .56, .41, 1.96];
   const anchors = { value: new THREE.Vector4(...pivots) };
   let disposed = false;
@@ -102,12 +105,12 @@ export function installHologramPoseRig(model, profile = {}) {
       shader.uniforms.uHologramPose = pose;
       shader.uniforms.uHologramLife = life;
       shader.uniforms.uHologramAnchors = anchors;
-      shader.uniforms.uHologramWingY = wingY;
+      shader.uniforms.uHologramShoulder = shoulder;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${RIG_SHADER}`)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = hologramMove(transformed, false);')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = hologramMove(objectNormal, true);');
     };
-    material.customProgramCacheKey = () => 'hologram-pose-v3';
+    material.customProgramCacheKey = () => 'hologram-pose-v4';
     return material;
   }
   const depth = bind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -162,6 +165,7 @@ export function createHologramPoseAnimation(model, options = {}) {
   const kind = options.kind || 'attack';
   const movement = articulated.get(rig?.profile?.id);
   const stance = rig?.profile?.wildlifeGroup === 'predator' && rig.profile.stance;
+  const flight = rig?.profile?.flight;
   const duration = Math.min(1500, Math.max(180, Number(options.duration) || (kind === 'summon' ? 900 : kind === 'recoil' ? 450 : 780)));
   let disposed = false;
   function update(progress) {
@@ -203,6 +207,24 @@ export function createHologramPoseAnimation(model, options = {}) {
       pose.y = -(.19 + stance.stride) * lunge;
       pose.w = stance.gape * lunge;
       life.x += lunge * .085;
+    }
+    if (flight && kind === 'attack') {
+      // Spread folded wings. Extended wings crest ahead of the downstroke.
+      const lift = Math.sin(Math.PI * Math.min(1, p / .72));
+      const beat = Math.sin(Math.PI * 2 * (p - .11)) * envelope;
+      pose.x = flight.stroke * (flight.rise < 0 ? lift : beat);
+      pose.w = lift * .309;
+      life.x = lift * (flight.rise < 0 ? .082 : .196);
+      pose.z = lift * .065;
+      if (flight.rise > 0) {
+        // Carry the extended wings forward while they sweep down. Returning
+        // to the perch too early clips the outer primaries in close views.
+        if (pose.x < 0) {
+          pose.x *= .59;
+          pose.z -= pose.x * .62;
+        }
+        life.z = envelope * (.216 + 1.4 * p * p);
+      }
     }
     return true;
   }

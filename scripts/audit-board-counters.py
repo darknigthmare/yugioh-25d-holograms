@@ -216,10 +216,20 @@ def run(page, url, out, case, baseline, decline):
     play(DARK_HOLE, 'spell')
     board.wait_dock(page, 'ACTIVER OU CONFIRMER ?')
     assert NAMES[1] in page.locator(DOCK).inner_text()
+    source = f'{ZONE}[data-board-response="OUI"]'
+    if not baseline:
+        assert page.locator('[data-board-response]').count() == 1
+        assert page.locator(source + ' .card-entity').get_attribute('data-id') == DEFENDER
+        click(f'{ZONE}:has(.card-entity[data-id="{EXEMPLAR}"])')
+        assert page.locator('.board-effect-decline').is_visible()
+        assert page.locator('.board-effect-accept').is_visible()
+        page.keyboard.press('Escape')
+        assert page.locator(source).is_visible()
+        capture('replacement')
     if decline:
         click(f'{DOCK} button:text-is("NON")')
     else:
-        click(f'{DOCK} button:text-is("OUI")')
+        click(f'{DOCK} button:text-is("OUI")' if baseline else source)
         board.wait_dock(page, 'RETIRER LES COMPTEURS' if baseline else 'RETIRER LES COMPTEURS MAGIE')
         before = capture('choose')
         payment = case['payment'] = [1, 1, 0] if touch else [1, 0, 1]
@@ -237,6 +247,7 @@ def run(page, url, out, case, baseline, decline):
     assert final['gy'] == (4 if decline else 2) and final['hand'] == 0 and final['deck'] == 35
     assert page.locator('#btn-end-turn').is_enabled()
     assert not page.locator('.board-decision-target').count()
+    assert not page.locator('[data-board-response]').count()
     assert not page.locator('.card-zone[data-decision-order]').count()
     if not baseline and decline:
         # The Citadel inherits all five counters from the destroyed monsters,
@@ -256,6 +267,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--width', type=int, action='append')
     parser.add_argument('--baseline', action='store_true', help='Check the previous sequential interface instead')
     parser.add_argument('--decline', action='store_true', help='Decline protection and verify counter transfer')
     parser.add_argument('--chromium', default=shutil.which('chromium') or shutil.which('chromium-browser'))
@@ -272,7 +284,8 @@ def main():
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=args.chromium, headless=True)
-                for width, height in [(1366, 900), (390, 844)]:
+                for width in args.width or [1366, 390]:
+                    height = 844 if width < 600 else 900
                     case = {'width': width, 'height': height, 'errors': [], 'trace': [], 'stages': []}
                     report['cases'].append(case)
                     context = browser.new_context(viewport={'width': width, 'height': height},

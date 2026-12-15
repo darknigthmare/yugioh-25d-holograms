@@ -490,65 +490,133 @@ function mammals({ anatomy: k, body, accent, oval, plume, eyes, curve, bead, twi
   }
 }
 
-function birds({ anatomy: k, body, accent, oval, plume, curve, eyes, bead, twig }) {
-  const sea = k === 'penguin' || k === 'chick', white = sea || k === 'crane';
-  const fan = k === 'peacock', crane = k === 'crane';
-  const owl = k === 'owl', chick = k === 'chick';
-  const y = crane ? 2.865 : chick ? 1.839 : fan ? 2.262 : 2.388;
-  const width = owl ? .657 : sea ? .563 : .457;
-  const breast = crane ? 1.85 : sea ? 1.158 : 1.407;
-  oval('breast', body, [0, breast, 0], [width, chick ? .63 : .877, .538], 2);
-  oval('bib', white ? ice : ivory, [0, breast - .025, .215], [width * .801, chick ? .446 : .621, .356], 1);
-  curve('nape', body, [[0, breast, 0, .323], [0, y - .347, .059, crane ? .147 : .302], [0, y, .208, .238]], body);
-  const radius = owl || chick ? .543 : crane ? .317 : .401;
-  oval('skull', body, [0, y, .219], [radius, radius * .936, radius], 2);
-  const bill = crane ? .936 : k === 'duck' || k === 'crow' ? .568 : .32;
-  const z = .17 + radius;
-  const beak = k === 'crow' ? coal : honey;
-  curve('beak', beak, [[0, y - .106, z - .093, .13], [0, y - .139, z + bill * .517, k === 'duck' ? .22 : .121, .082],
-    [0, y - .211, z + bill, k === 'duck' ? .121 : .009, .018]], k === 'duck' ? '#de9345' : '#875239');
+function birds({ anatomy: k, flight, body, accent, oval, plume, curve, bead, sculpt }) {
+  const { head: h, depth: z, radius: r, width: w, shoulder: y, root, reach, rise, hingeY, hingeZ } = flight;
+  const fan = k === 'peacock', owl = k === 'owl', chick = k === 'chick', crane = k === 'crane';
+  const crow = k === 'crow', hen = k === 'hen', duck = k === 'duck', sun = k === 'sunbird';
+  const penguin = k === 'penguin', webbed = duck || penguin || chick;
+  const raptor = k === 'falcon' || k === 'mountain-hawk', hook = owl || raptor;
+  const folded = rise < 0;
+  const trim = crane || penguin || chick ? ice : crow ? '#625c96' : duck ? '#ae6534' : ivory;
+  const shade = sun ? '#942535' : fan ? '#173969' : crow ? '#101528' : ink;
+  const length = crane ? .83 : duck ? .553 : crow ? .526 : owl ? .201 : hook ? .264 : .319;
+  const bill = crow ? '#686289' : fan ? ivory : honey;
+  const floor = crane ? 1.213 : chick || penguin ? .251 : duck ? .554 : .628;
+  const back = hen || duck || crane || crow;
+  const keel = back ? .708 : .535;
+
+  // A continuous ventral colour follows the breast. There is no second
+  // intersecting skin to flicker around the pale belly as the camera moves.
+  sculpt('breast', [[0,floor,-.171,w*.241,.193],[0,floor+.145,-.156,w*.688,keel*.717],
+    [0,(floor+y)*.544,-.085,w,keel],[0,y,.037,w*.927,.523],
+    [0,y+.188,.092,w*.722,.401],[0,y+.257,.115,w*.476,.264]],body,
+    { steps:15, radial:20, ventral:trim, ventralAxis:[0,0,1] });
+  const nape = crane ? [[0,y-.168,.182,.267],[0,2.211,.217,.167],[0,2.513,.017,.142],
+    [0,2.817,.101,.152],[0,h,z,.209]] : [[0,y-.074,.041,w*.463],[0,y+.141,z*.443,w*.527],
+    [0,h-.176,z*.848,r*.829],[0,h,z,r*.502]];
+  sculpt('nape',nape,body,{steps:10,radial:12,ventral:crane ? ice : trim,ventralAxis:[0,0,1]});
+  oval('skull',body,[0,h,z],[r,r*.931,r],2);
+  const tip = Math.min(1.556,hingeZ+length);
+  const spread = duck ? .221 : crane ? .083 : chick ? .147 : .123;
+  const end = hook ? -.254 : duck ? -.139 : -.159;
+  // Upper and lower bills share the same root inside the cranium.
+  curve('beak',bill,[[0,h-.052,hingeZ,spread,.122],[0,h-.061,hingeZ+length*.381,spread*.987,.101],
+    [0,h-.094,tip-.056,spread*(duck ? .917 : .426),.051],[0,h+end,tip,duck ? .126 : .009,.014]],
+    crow ? ink : '#b96138',[1,0,0],10);
+  curve('jaw-bill',crow ? ink : '#b86434',[[0,hingeY,hingeZ,spread,.081],
+    [0,h-.176,hingeZ+length*.446,spread*.846,.043],[0,h-.16,tip-.048,duck ? .143 : .007,.012]],
+    bill,[1,0,0],9);
+  curve('jaw-lining','#582138',[[0,hingeY,hingeZ,spread*.757,.055],[0,h-.129,hingeZ+length*.398,spread*.88,.034],
+    [0,h-.142,tip-.073,.021,.006]],'#b65263',[1,0,0],6,'dark');
   if (fan) repeat(15, i => {
-    const a = -1.248 + i * .178, point = t => [sin(a) * t * 1.49, 1.074 + cos(a) * t * 2.521, -.782 * t];
-    plume('train-' + i, point(.07), point(.72), point(1), .19, jade, accent);
-    oval('ocellus-' + i, honey, point(.909), [.111, .146, .106], 0);
-    bead('iris-' + i, body, [point(.909)[0], point(.909)[1], -.606], .073);
+    const a = (i-7)*.183, point = (t,d=0) => [sin(a)*t*1.49,1.053+cos(a)*t*2.49,-.77*t+d];
+    plume('train-'+i,point(.068),point(.721),point(1),.205,i%2 ? jade : '#257792',accent);
+    oval('ocellus-'+i,honey,point(.911,.036),[.102,.135,.067],0);
+    oval('iris-'+i,shade,point(.921,.092),[.067,.101,.037],0,'dark');
   });
-  const n = { crow: 8, crane: 10, falcon: 9, sunbird: 7, 'mountain-hawk': 6, penguin: 4 }[k] || 5;
-  const rise = { crow: .82, crane: .439, falcon: 1.154, sunbird: 1.33, 'mountain-hawk': .596, penguin: .614 }[k] || 0;
+  const count = {crow:8,crane:9,falcon:8,sunbird:7,'mountain-hawk':7,penguin:6}[k] || 5;
   for (const s of sides) {
+    const eyeX = owl ? .249 : r*.529, eyeZ = z + r*(owl ? .96 : .808);
     if (owl) {
-      oval('disk-' + s, ivory, [s * .247, y, .626], [.32, .352, .114]);
-      plume('tuft-' + s, [s * .072, y + .133, .677], [s * .374, y + .373, .506], [s * .556, y + .839, .283], .139, body, ink);
+      oval('disk-'+s,ivory,[s*.258,h,z+.419],[.334,.387,.198],1);
+      plume('tuft-'+s,[s*.157,h+.15,z+.493],[s*.417,h+.393,z+.284],[s*.635,h+.781,z-.128],.166,body,ink);
+      repeat(3,i=>plume('cheek-spot-'+s+'-'+i,[s*(.218+i*.089),h-.221,z+.565],
+        [s*(.219+i*.091),h-.261,z+.53],[s*(.256+i*.07),h-.328,z+.428],.042,body,shade));
     }
-    const wing = 'wing-' + s + '-';
-    repeat(n, i => {
-      const t = i / (n - 1);
-      const x = rise ? 1.509 - t * .645 : (chick ? .794 : .924) - t * .379;
-      plume(wing + i, [s * .262, 1.845 - .368 * t, -.174],
-        [s * x * .811, 1.447 + rise * .76 - t * .273, -.184],
-        [s * x, (rise ? 1.821 + rise - t * 1.86 : 1.096 - t * .417), -.24 - .109 * t],
-        .176, body, i % 3 ? accent : white ? ivory : ink);
+    const er = owl ? .179 : chick ? .109 : r*.221;
+    oval('socket-'+s,shade,[s*eyeX,h+.066,eyeZ],[er*1.246,er*1.314,er*.721],1,'dark');
+    oval('iris-'+s,raptor ? '#93e6fe' : crow ? '#cc91fc' : honey,
+      [s*eyeX,h+.066,eyeZ+er*.496],[er*.942,er,er*.359],0,'eye');
+    oval('pupil-'+s,ink,[s*(eyeX-er*.087),h+.076,eyeZ+er*.74],[er*.549,er*.747,er*.237],0,'dark');
+    bead('glint-'+s,ice,[s*(eyeX-er*.29),h+.069+er*.379,eyeZ+er*.959],er*.194,'eye');
+    if (raptor || crow || duck) plume('brow-'+s,[s*.033,h+.137,z+r*.987],
+      [s*eyeX,h+.198,z+r*.892],[s*r*1.159,h+.304,z-.037],.069,raptor ? ivory : body,accent);
+    if (penguin || chick) curve('mask-'+s,ice,[[s*.108,h-.208,z+r*.67,.118],
+      [s*eyeX,h-.073,z+r*.712,.154],[s*r*.714,h+.132,z+r*.514,.084]],trim);
+    if (duck || crane || penguin) curve('collar-'+s,crane ? ink : ivory,[[0,y+.132,z*.443+w*.586,.049],
+      [s*w*.479,y+.151,z*.443+w*.363,.052],[s*w*.56,y+.213,z*.457,.031]],body,[0,1,0],6);
+    if (!fan) repeat(3,i=>{
+      const x=s*w*(.381+i*.129);
+      plume('mantle-'+s+'-'+i,[x*.687,y+.12,.264],[x,y-.081,.502-.064*i],
+        [x*1.227,y-.362+.049*i,.388-.087*i],.087,body,i===2 ? accent : trim);
+      if (owl || raptor || crow) plume('breast-spot-'+s+'-'+i,[x*.312,y-.115-i*.196,.413],
+        [x*.451,y-.226-i*.171,crow ? .589 : .481],[x*.494,y-.264-i*.162,.312],.055,body,shade);
     });
-    const legY = crane ? 1.42 : chick ? .741 : 1.029;
-    const footY = crane && s < 0 ? .797 : .187;
-    curve('leg-' + s, k === 'crow' ? ink : '#bb7232', [[s * .226, legY, 0, .09],
-      [s * .255, legY * .642, -.085, .057], [s * .282, footY, .114, .052]], honey);
-    if (sea || k === 'duck') {
-      oval('webbed-' + s, honey, [s * .313, footY, .288], [.197, .059, .249], 1);
-    }
-    repeat(3, i => twig('claw-' + s + '-' + i, honey, [s * .282, footY, .111], [s * .3 + (i - 1) * .154, footY - .066, .429], .051, .018));
-    if (k === 'falcon' || k === 'mountain-hawk') plume('brow-' + s, [0, y + .133, z], [s * .268, y + .239, z - .059],
-      [s * .616, y + .265, .042], .081, ivory, accent);
+    if (raptor || crow) plume('temple-fan-'+s,[s*r*.591,h+.067,z+r*.61],
+      [s*r*.977,h-.114,z+r*.039],[s*r*1.129,h-.25,z-r*.591],.097,body,accent);
+
+    // The humerus reaches the wrist. Long flight feathers fan from it,
+    // and a second layer of coverts hides the roots in the folded pose.
+    const key = 'wing-'+s+'-';
+    const wrist = [s*reach*.726,y+rise*.429,folded ? -.346 : -.218];
+    sculpt(key+'shoulder',[[s*root,y,-.124,.159],[s*reach*.54,y+.128,-.143,.236,.191],
+      [...wrist,.184,.138],[s*reach*.904,y+rise*.809,-.347,.043]],body,
+      { axis:[0,1,0],steps:8,radial:9,tip:accent });
+    repeat(count,i=>{
+      const t = i/(count-1);
+      const x = reach - t*(folded ? .319 : .691);
+      const point = [s*x,y+rise-t*(folded ? .308 : 1.491),-.348-t*(folded ? .318 : .147)];
+      const mid = [s*x*.809,y+rise*.343-t*(folded ? .348 : .747),-.213-.087*t];
+      const base = [s*root,y-.28*t,-.082-t*.044];
+      const color = i%3===0 ? (crane ? shade : trim) : accent;
+      plume(key+'primary-'+i,base,mid,point,folded ? .18 : .195,body,color);
+      if (i%2===0) {
+        const q = [s*x*.896,y+rise*.542-t*(folded ? .474 : 1.091),-.236-t*.095];
+        plume(key+'covert-'+i,[s*root,y+.037-t*.235,-.04],
+          [s*x*.658,y+rise*.242-t*.415,-.109],q,.147,color,body);
+      }
+    });
+    if (!fan) curve(key+'leading-edge',trim,[[s*root,y+.097,-.051,.038],[s*reach*.558,y+.289,-.045,.05],
+      [s*reach*.759,y+rise*.451+.119,-.156,.032],[s*reach*.949,y+rise*.951,-.313,.007]],accent,[0,0,1],6);
+
+    const leg = 'leg-'+s, legY = floor+.157, footY = crane && s<0 ? .81 : .206;
+    const forward = crane && s<0 ? .359 : (crow || raptor ? s*.137 : s*.052);
+    const ankle = webbed ? .301 : crane ? .191 : .269;
+    curve(leg,crow ? '#69628f' : '#bc7031',[[s*w*.351,legY,-.046,.106],[s*ankle,(legY+footY)*.55,-.182,.062],
+      [s*ankle,footY,forward,.058]],crow ? '#756894' : honey);
+    if (!fan) oval(leg+'-breeches',body,[s*w*.379,floor+.073,-.102],[.173,.228,.179],0);
+    if (webbed) oval('webbed-'+s,honey,[s*ankle,footY-.05,forward+.183],[.227,.059,.238],1);
+    repeat(3,i=>{
+      const dx = (i-1)*.188, x=s*ankle;
+      curve('claw-'+s+'-'+i,crow ? '#736a9c' : honey,[[x,footY,forward,.057],
+        [x+dx*.551,footY-.027,forward+.171,.046],[x+dx,footY-.078,forward+.29,.033],
+        [x+dx*1.106,footY-.127,forward+.332,.006]],webbed ? honey : ink,[1,0,0],6);
+    });
+    if (!webbed && !fan) curve(leg+'-spur',honey,[[s*ankle,footY,forward,.039],
+      [s*ankle,footY-.018,forward-.109,.033],[s*ankle,footY-.112,forward-.185,.007]],ink);
+    if (hen) oval('wattle-'+s,red,[s*.083,h-.239,.818],[.086,.171,.067],1);
   }
-  eyes(radius * .483, y + .053, owl ? .757 : z - .043, owl ? .185 : .107);
-  if (k === 'hen' || crane || k === 'sunbird') repeat(crane ? 1 : 4, i =>
-    oval('comb-' + i, red, [0, y + radius - .011, .252 - .152 * i], [.122, crane ? .078 : .219, .147], 1));
-  if (fan || k === 'duck' || k === 'sunbird' || k === 'chick') repeat(3, i =>
-    plume('crest-' + i, [0, y + .314, .184], [(i - 1) * .14, y + .571, .062],
-      [(i - 1) * .206, y + (chick ? .738 : .834), -.274], .079, body, accent));
-  if (rise && !sea) repeat(n - 2, i => {
-    const x = (i / (n - 3) - .5) * .98;
-    plume('tail-' + i, [0, 1.228, -.31], [x, .83, -.723], [x * 1.25, k === 'sunbird' ? .177 : .529, -1.217], .128, body, i % 2 ? accent : ink);
+  if (hen || crane || sun) repeat(crane ? 1 : 4, i =>
+    oval('comb-'+i,red,[0,h+r*.948,.109+z-.119*i],[.117,crane ? .066 : .196-.011*i,.137],1));
+  if (fan || duck || sun || chick) repeat(3,i=>plume('crest-'+i,[0,h+r*.645,z],
+    [(i-1)*.12,h+r+.091,z-.149],[(i-1)*.197,h+r+(chick ? .151 : .383),z-.517],
+    .088,body,accent));
+  if (!fan && !chick) repeat(hen ? 7 : 5,i=>{
+    const t = hen ? (i-3)/3 : (i-2)/2;
+    const up = hen || duck;
+    plume('tail-'+i,[0,floor+.368,-.246],[t*.259,floor+(up ? .958 : .337),-.711],
+      [t*.512,up ? floor+1.419-.477*Math.abs(t) : (sun ? .194 : floor*.587)+t*t*.229,
+        -1.376+.253*t*t],hen ? .183 : .156,body,i%2 ? accent : shade);
   });
 }
 

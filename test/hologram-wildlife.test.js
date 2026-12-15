@@ -27,6 +27,50 @@ function fingerprint(model) {
   return hash.digest('hex');
 }
 
+test('bird wings beat about the shoulders and each lower bill pivots under the matching upper bill', () => {
+  const birds = entries.filter(([, p]) => p.wildlifeGroup === 'bird');
+  assert.equal(birds.length, 11);
+  const origins = new Set();
+  for (const [id, { flight }] of birds) {
+    const model = createHologramMonsterModel({ id });
+    try {
+      assert.ok(Object.isFrozen(flight));
+      const { root, shoulder, hingeY, hingeZ, rise } = flight;
+      const mesh = model.children.find(m => m.castShadow);
+      const bindings = [mesh.material, mesh.customDepthMaterial, mesh.customDistanceMaterial].map(material => {
+        const shader = { uniforms: {}, vertexShader: '#include <common>' };
+        material.onBeforeCompile(shader);
+        return shader.uniforms;
+      });
+      const uniforms = bindings[0];
+      assert.ok(bindings.every(b => b.uHologramShoulder === uniforms.uHologramShoulder));
+      assert.deepEqual(uniforms.uHologramShoulder.value.toArray(), [root, shoulder]);
+      assert.deepEqual(uniforms.uHologramAnchors.value.toArray().slice(0, 2), [hingeY, hingeZ]);
+      origins.add([root, shoulder].join(','));
+      const { partNames } = model.userData;
+      for (const [side, joint] of [[-1, J.LEFT_WING], [1, J.RIGHT_WING]]) {
+        const parts = partNames.filter(n => n.startsWith('wing-' + side + '-'));
+        assert.ok(parts.filter(n => n.includes('primary-')).length >= 5);
+        assert.ok(parts.filter(n => n.includes('covert-')).length >= 3);
+        assert.ok(parts.every(n => resolveHologramPartJoint(n) === joint));
+      }
+      assert.ok(partNames.includes('jaw-bill') && partNames.includes('jaw-lining'));
+      assert.equal(resolveHologramPartJoint('beak'), J.BODY);
+      assert.equal(resolveHologramPartJoint('jaw-bill'), J.JAW);
+      const pose = uniforms.uHologramPose.value;
+      const action = createHologramPoseAnimation(model, { kind: 'attack' });
+      action.update(.36);
+      assert.ok(pose.x > .2 && pose.w > .3);
+      action.update(.72);
+      assert.ok(rise < 0 ? Math.abs(pose.x) < 1e-6 : pose.x < -.1);
+      assert.ok(Math.abs(pose.w) < 1e-6);
+      action.dispose();
+      assert.equal(pose.lengthSq(), 0);
+    } finally { dispose(model); }
+  }
+  assert.equal(origins.size, birds.length);
+});
+
 test('predator forepaws and jaw rotate about their own anatomical anchors without splitting the claws', () => {
   const animals = entries.filter(([, p]) => p.wildlifeGroup === 'predator');
   assert.equal(animals.length, 9);

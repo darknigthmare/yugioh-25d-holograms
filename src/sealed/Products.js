@@ -405,6 +405,34 @@ function slotAt(lot, j, mode) {
   return mode === 'classic' && lot.classicSlots ? lot.classicSlots[j] : lot.slots[j];
 }
 
+// Physical order for inspection, even when the collator reserves special
+// slots first. Card choices depend on earlier pulls in the same booster.
+// Project fresh arrays so browsing never modifies the recipe or uses the RNG.
+export function productGuide(product, mode = 'standard') {
+  if (mode !== 'standard' && mode !== 'classic') throw new RangeError('Mode de tirage inconnu');
+  const lots = recipes.get(getSealedProduct(product)?.id);
+  if (!lots) throw new RangeError('Produit scellé inconnu');
+  return lots.map(lot => {
+    const slots = [];
+    const reserved = new Set();
+    for (const j of slotOrder(lot, mode)) {
+      const slot = slotAt(lot, j, mode);
+      const keys = options(slot.finish);
+      const weights = keys.map(key => typeof slot.finish === 'string' ? 1 : slot.finish[key]);
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      slots[j] = keys.map((rarity, i) => ({
+        rarity, weight: weights[i], total,
+        ids: [...candidates(slot, reserved, rarity, lot.deck, mode)]
+      }));
+      // A guaranteed card cannot also appear as a common in the same
+      // booster. The Gold Series reserves positions 23–25 before 1–22.
+      const ids = new Set(slots[j].flatMap(row => row.ids));
+      if (!lot.deck && ids.size === 1) reserved.add(ids.values().next().value);
+    }
+    return { label:lot.label, mainCount:lot.mainCount, slots };
+  });
+}
+
 // Validate every saved slot without a new draw. Only fixed Decks can contain
 // repeated passcodes. Identical pulls from two separate boosters are valid.
 export function restoreProductLots(productId, lots, mode = 'classic') {

@@ -413,6 +413,120 @@ test('a short anchored action menu keeps all actions and releases the board afte
   assert.equal(card.classList.contains('board-decision-target'), false);
 });
 
+test('a native replacement accepts only on its own zone, retains both typed answers and survives redraws', () => {
+  const f = fixture(), a = f.zone(0), b = f.zone(1);
+  const decision = translateNativePrompt({ type: 12, player: 0, controller: 0,
+    code: 2525268, location: 4, sequence: 1, description: 96n });
+  assert.ok(f.controller.show(decision.request));
+  assert.equal(a.getAttribute('data-board-response'), null);
+  assert.equal(b.getAttribute('data-board-response'), 'OUI');
+  a.click();
+  f.document.dispatch('keydown', b, { key: 'Escape' });
+  assert.deepEqual(f.results, []);
+  f.board.replaceChildren();
+  const replacement = f.zone(1);
+  assert.ok(f.controller.refresh());
+  assert.equal(b.getAttribute('data-board-response'), null);
+  assert.equal(replacement.getAttribute('data-board-response'), 'OUI');
+  const stale = f.host.querySelector('.board-effect-decline');
+  f.document.dispatch('keydown', replacement, { key: 'Enter' });
+  assert.equal(replacement.getAttribute('data-board-response'), null);
+  assert.ok(f.controller.show(decision.request));
+  stale.click();
+  f.host.querySelector('.board-effect-decline').click();
+  assert.ok(f.controller.show(decision.request));
+  f.host.querySelector('.board-effect-accept').click();
+  assert.deepEqual(f.results, [true, false, true]);
+  assert.deepEqual(decision.toResponse(f.results[1]), { type: 2, yes: false });
+});
+
+test('an effect in a shared pile points to its question and never activates by clicking the pile', () => {
+  const f = fixture(), banished = makePile(f, 'banished');
+  const decision = translateNativePrompt({ type: 12, player: 0, controller: 0,
+    code: 18940725, location: 32, sequence: 0, description: 221n });
+  assert.ok(f.controller.show(decision.request));
+  assert.ok(banished.classList.contains('board-decision-target'));
+  assert.equal(banished.getAttribute('data-board-response'), null);
+  banished.click();
+  assert.equal(f.document.activeElement, f.host.querySelector('.board-effect-accept'));
+  assert.deepEqual(f.results, []);
+  f.host.querySelector('.board-effect-decline').click();
+  assert.deepEqual(f.results, [false]);
+});
+
+test('a hidden opposing hand never binds a native boolean to a matching local uid or discloses private data', () => {
+  const f = fixture(), mine = f.card('0');
+  const decision = translateNativePrompt({ type: 12, player: 0, controller: 1, location: 2, sequence: 0,
+    get code() { assert.fail('private code'); }, get description() { assert.fail('private text'); } });
+  assert.ok(f.controller.show(decision.request));
+  assert.equal(f.document.querySelector('[data-board-response]'), null);
+  mine.click();
+  assert.deepEqual(f.results, []);
+  f.host.querySelector('.board-effect-decline').click();
+  assert.deepEqual(f.results, [false]);
+});
+
+test('optional and forced simultaneous triggers on one card keep all indices and only the offered decline', () => {
+  const f = fixture(), zone = f.zone(0);
+  const ref = { controller: 0, code: 100, location: 4, sequence: 0 };
+  const trigger = forced => translateNativePrompt({ type: 16, player: 0, forced, spe_count: 0x7f,
+    selects: [{ ...ref, description: 10n }, { ...ref, description: 11n }] },
+  { resolveDescription: id => id === 10n ? 'Effet A' : 'Effet B' });
+  for (const forced of [true, false]) {
+    const decision = trigger(forced);
+    assert.ok(f.controller.show(decision.request));
+    assert.equal(zone.getAttribute('data-board-response'), '2 EFFETS');
+    assert.equal(zone.getAttribute('aria-expanded'), 'false');
+    assert.equal(f.host.querySelector('.board-priority-pass'), null);
+    assert.equal(Boolean(f.host.querySelector('.board-trigger-decline')), !forced);
+    zone.click();
+    assert.equal(zone.getAttribute('aria-expanded'), 'true');
+    const effects = f.host.querySelectorAll('.board-decision-option');
+    assert.match(effects[0].textContent, /Effet A/);
+    assert.match(effects[1].textContent, /Effet B/);
+    f.document.dispatch('keydown', effects[0], { key: 'Escape' });
+    assert.equal(zone.getAttribute('aria-expanded'), 'false');
+    f.document.dispatch('keydown', zone, { key: 'Escape' });
+    assert.ok(f.controller.active);
+    if (forced) {
+      zone.click();
+      f.host.querySelectorAll('.board-decision-option')[1].click();
+    } else f.host.querySelector('.board-trigger-decline').click();
+    assert.equal(zone.getAttribute('aria-expanded'), null);
+    assert.deepEqual(decision.toResponse(f.results.at(-1)), { type: 8, index: forced ? 1 : null });
+  }
+  assert.deepEqual(f.results, [1, null]);
+});
+
+test('quick responses in hand follow visible ordinals and preserve the index or the explicit pass', () => {
+  const f = fixture(), a = f.card('a'), b = f.card('b'), c = f.card('c');
+  const decision = translateNativePrompt({ type: 16, player: 0, forced: false,
+    selects: [2, 0].map(sequence => ({ controller: 0, code: 70046172, location: 2, sequence })) });
+  assert.ok(f.controller.show(decision.request));
+  assert.ok(f.host.classList.contains('board-hand-choice'));
+  assert.equal(b.getAttribute('data-board-response'), null);
+  f.document.dispatch('keydown', c, { key: 'ArrowLeft' });
+  assert.equal(f.document.activeElement, a);
+  f.document.dispatch('keydown', a, { key: ' ' });
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 8, index: 1 });
+  assert.ok(f.controller.show(decision.request));
+  f.host.querySelector('.board-priority-pass').click();
+  assert.deepEqual(f.results, [1, null]);
+  assert.equal(f.document.querySelector('[data-board-response]'), null);
+});
+
+test('the sandbox optional hand effect shows the damage and only the offered copy accepts', () => {
+  const f = fixture(), a = f.card('a'), b = f.card('b');
+  assert.ok(f.controller.show({ side: 'player', type: 'activate-hand-effect',
+    damage: 500, card: { uid: 'b', name: 'Kuriboh' } }));
+  assert.match(f.host.querySelector('.board-decision-description').textContent, /Kuriboh.*500/);
+  a.click();
+  f.document.dispatch('keydown', b, { key: 'Escape' });
+  assert.deepEqual(f.results, []);
+  b.click();
+  assert.deepEqual(f.results, [true]);
+});
+
 test('native priority passing returns null and duplicate effects remain available by card', () => {
   const f = fixture(); f.zone(1); f.zone(2);
   const request = { ...nativeChain(), required: false,

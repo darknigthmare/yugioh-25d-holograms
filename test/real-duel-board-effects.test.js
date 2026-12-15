@@ -251,7 +251,26 @@ test('pile markers never expose a hand, concealed inspection, card order or coun
   }
 });
 
-test('all sixteen cue types use finite bounded geometry and release every GPU resource once', () => {
+test('material cues only disclose the public host and reject malformed, private or out-of-play addresses', () => {
+  const event = { type:'move', nativeMaterial:{ ...slot,change:'attach' }, faceDown:false, hidden:false,
+    get from(){return trap();}, card:{get id(){return trap();}}, to:{ zoneType:'overlay',get overlayIndex(){return trap();} } };
+  assert.deepEqual(publicBoardEffect(event), { kind:'xyz-attach', anchor:slot });
+  for (const override of [{ hidden:true },{ private:true },{ faceDown:true },{ nativeDestroyed:true },
+    { to:{zoneType:'overlay',private:true} },{ to:{zoneType:'graveyard'} },
+    ...[{ zoneIndex:2 },{ zoneType:'deck' },{ owner:null },{ hidden:true },{ change:'detach' }]
+      .map(patch => ({ nativeMaterial:{...event.nativeMaterial,...patch} }))]) {
+    assert.equal(publicBoardEffect(Object.assign(Object.create(event),override)), null);
+  }
+  const stance = { ...slot, type:'toggle-position', nativePositionChange:true, nativeStanceChange:true,
+    hidden:false,faceDown:false,publicReveal:false,position:'attack',card:{} };
+  assert.deepEqual(publicBoardEffect(stance),{ kind:'stance-attack', anchor:slot });
+  for (const invalid of [{ publicReveal:true },{ nativePositionChange:false },{ nativeStanceChange:false },
+    { position:'hidden' },{ zoneType:'spell' },{ card:{ isHidden:true } }]) {
+    assert.equal(publicBoardEffect({ ...stance,...invalid }), null);
+  }
+});
+
+test('all twenty cue types use finite bounded geometry and release every GPU resource once', () => {
   const anchor = [0,.62,4], source = [4,.62,-5];
   const camera = new THREE.PerspectiveCamera();
   camera.rotation.set(-.4,.6,0);
@@ -260,6 +279,7 @@ test('all sixteen cue types use finite bounded geometry and release every GPU re
     { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
     { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
     { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' },
+    { kind:'stance-attack' }, { kind:'stance-defense' }, { kind:'xyz-attach' }, { kind:'xyz-detach' },
     { kind:'shuffle' }, { kind:'reveal' }, { kind:'control',source }, { kind:'swap',source }, { kind:'relocate',source }
   ];
   for (const cue of cues) {

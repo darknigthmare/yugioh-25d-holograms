@@ -101,6 +101,51 @@ def run(page, url, out, view, all_products):
         assert prints('.se-demo .foil-card') == [(chosen, 'common')]
         click('#se-back')
 
+    def check_product_guide():
+        click('#se-product-guide')
+        slot = page.locator('.se-slot')
+        click('.se-swatch[data-finish="secret"]')
+        assert slot.inner_text().replace('\xa0',' ').endswith('2 %')
+        assert 'Position 5' in slot.inner_text()
+        assert page.locator('.se-example select').last.locator('option').count() == 11
+        click('#se-compare')
+        card = page.locator('.se-demo .foil-card')
+        matte = card.locator('.se-matte img')
+        assert matte.get_attribute('src') == card.locator('.foil-surface > img').get_attribute('src')
+        assert matte.evaluate('e=>e.decode().then(()=>e.naturalWidth)') > 0
+        degree = page.locator('.se-lamp input')
+        degree.press('End')
+        assert page.locator('.se-lamp output').inner_text() == '+60°'
+        split = page.locator('.se-split input')
+        split.press('ArrowLeft')
+        assert split.input_value() == '49'
+        assert '51%' in card.locator('.se-matte').evaluate('e=>getComputedStyle(e).clipPath')
+        capture('comparison')
+        for change, expected in [('classic',28),('standard',11)]:
+            click('#se-settings')
+            page.locator('select[aria-label="Mode de tirage"]').select_option(change)
+            click('#se-pref-close')
+            assert page.locator('.se-example select').last.locator('option').count() == expected
+            assert split.input_value() == '49' and matte.count() == 1
+            assert 'Position 5' in slot.inner_text()
+        click('.se-swatch[data-finish="common"]')
+        assert not matte.count() and not page.locator('#se-compare').is_visible()
+        click('.se-swatch[data-finish="ultra"]')
+        assert matte.count() == 1
+        click('#se-back')
+        click(f'{PRODUCT}[data-product-id="calendar"]')
+        click('#se-product-guide')
+        lots = page.locator('.se-example select').first
+        assert lots.locator('option').count() == 24
+        lots.select_option('23')
+        assert prints('.se-demo .foil-card') == [(10000020,'quarter')]
+        assert page.locator('.se-swatch').count() == 1
+        assert '100' in slot.inner_text()
+        owned(0)
+        capture('calendar-guide')
+        click('#se-back')
+        view['productGuide'] = 'ok'
+
     def check_settings():
         def logo():
             return page.evaluate("document.documentElement.dataset.pkgLogo || ''")
@@ -212,6 +257,7 @@ def run(page, url, out, view, all_products):
     enter(0)
     check_settings()
     check_finishes()
+    check_product_guide()
     products = page.locator(PRODUCT).evaluate_all("""buttons => buttons.map(({dataset:d}) =>
         ({id:d.productId, kind:d.kind, count:Number(d.count)}))""")
     view['catalogueSize'] = len(products)

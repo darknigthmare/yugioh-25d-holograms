@@ -153,6 +153,9 @@
 .duel-record [data-outcome=damage] b { color: #ff949d; }
 .duel-record [data-outcome=cost] b { color: #ffcb77; }
 .duel-record [data-outcome=recover] b { color: #72faba; }
+.duel-zone-record summary { color: #8dffe0; }
+.duel-zone-record[open] summary { position: sticky; top: 0; background: #0c1629; }
+.log-panel:has(.duel-zone-record[open]) > details[open] { max-height: 24%; }
 .duel-roll-notice:not([hidden]) {
   position: fixed;
   z-index: 95;
@@ -263,6 +266,17 @@
 .duel-fx[data-fx=control] { color: #ffd371; }
 .duel-fx[data-fx=swap] { color: #df90ff; }
 .duel-fx[data-fx=relocate] { color: #85dbff; }
+.duel-fx[data-fx=stance-attack] { color: #ff9066; }
+.duel-fx[data-fx=stance-defense] { color: #85d9ff; }
+.duel-fx[data-fx^=stance]::before { aspect-ratio: .71; border-radius: 5px; width: 66%; }
+.duel-fx[data-fx=stance-attack]::before { animation: stance-turn .45s ease-out reverse both; }
+.duel-fx[data-fx=stance-defense]::before { animation: stance-turn .45s ease-out both; }
+@keyframes stance-turn { from { transform: none; } to { transform: rotate(90deg); } }
+.duel-fx[data-fx=xyz-attach] { color: #ffda6d; }
+.duel-fx[data-fx=xyz-detach] { color: #c6abff; }
+.duel-fx[data-fx^=xyz]::before { aspect-ratio: 2; transform: rotate(-30deg); }
+.duel-fx[data-fx^=xyz] b { position: relative; border: 2px solid currentColor; }
+.duel-fx[data-fx=xyz-attach]::after { animation-direction: reverse; }
 .duel-fx[data-fx=shuffle] { color: #92c5ff; }
 .duel-fx[data-fx=shuffle]::before {
   width: 55%; aspect-ratio: .75; border-radius: 4px;

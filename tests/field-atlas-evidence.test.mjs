@@ -4,7 +4,7 @@ import { filterFieldSpellCoverage as search } from '../src/ui/FieldSpellCoverage
 import { addAtlasField } from '../src/ui/FieldSpellAtlas.js';
 import atlas from '../src/ui/FieldAtlasEvidence.json' with { type: 'json' };
 import progress from '../src/ui/DuelProgressSnapshot.json' with { type: 'json' };
-import { countFieldScenarios } from '../scripts/field-atlas-evidence.mjs';
+import { countFieldScenarios, distinctFieldRuns } from '../scripts/field-atlas-evidence.mjs';
 
 test('Field filters separate native free play, forbidden cards and printed TCG limits', () => {
   const count = status => search({ status, engine:'native' }).length;
@@ -16,17 +16,29 @@ test('Field filters separate native free play, forbidden cards and printed TCG l
   assert.ok(search({ query:'Rock monsters' }).some(c => !c.rulesText && /rock monsters/i.test(c.effectText)));
 });
 
-test('each field has a second effect case and replacement checks stay separate', () => {
+test('each field has three distinct effect sequences and replacement checks stay separate', () => {
   const list = search();
   assert.equal(list.length, atlas.summary.total);
-  assert.ok(list.every(c => c.scenarioCount >= 2));
-  assert.equal(search({ status:'three-plus' }).length, 31);
+  assert.ok(list.every(c => c.scenarioCount >= 3));
+  assert.equal(search({ status:'three-plus' }).length, 339);
   assert.equal(atlas.summary.multiple, list.length);
   const metrics = new Map(progress.metrics.map(([id,,n,total]) => [id, [n,total]]));
   assert.deepEqual(metrics.get('fieldSet'), [339,339]);
   assert.deepEqual(metrics.get('fieldMultiple'), [339,339]);
   assert.equal(metrics.get('scenarios')[0] + metrics.get('fieldBranches')[0], atlas.summary.scenarios);
-  assert.equal(atlas.summary.scenarios, 719);
+  assert.deepEqual(metrics.get('fieldTriple'), [339,339]);
+  assert.deepEqual(metrics.get('productGuide'), [1349,1349]);
+  assert.equal(atlas.summary.scenarios, 1028);
+  assert.equal(atlas.summary.distinct, 1027);
+  assert.equal(atlas.summary.triple, 339);
+  assert.equal(atlas.catalogue[1050355].scenarios, 3);
+});
+
+test('different queries on one native sequence do not inflate Field coverage', () => {
+  const a = { messages:[{type:1}], decisions:[{response:0}], queries:[] };
+  const b = { ...a, queries:[{lp:7500}] };
+  const c = { ...a, decisions:[{response:1}] };
+  assert.deepEqual(distinctFieldRuns([a,b,c]), [a,c]);
 });
 
 test('do not double count a repeated card, a repeated scenario or a failure', () => {

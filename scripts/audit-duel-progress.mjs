@@ -31,7 +31,7 @@ import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
 import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
 import { DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
-import { PRODUCTS, SEALED_CARD_IDS, getSealedCard, isSealedPrint, openProduct } from '../src/sealed/Products.js';
+import { PRODUCTS, SEALED_CARD_IDS, getSealedCard, isSealedPrint, openProduct, productGuide } from '../src/sealed/Products.js';
 import { FINISHES } from '../src/sealed/Finishes.js';
 import { hasPrintReference, printDescription } from '../src/sealed/PrintReferences.js';
 
@@ -132,6 +132,10 @@ const sealedProducts = PRODUCTS.filter(p => {
     && local('/sealed/' + p.theme + '.webp')
     && pulls.every(c => sealedCards.has(c.id) && Object.hasOwn(FINISHES,c.rarity));
 });
+const slotGuides = PRODUCTS.flatMap(p => productGuide(p).flatMap(batch => batch.slots));
+const referencedSlots = slotGuides.filter(slot => slot.length && slot.every(f =>
+  f.weight > 0 && f.ids.length && f.ids.every(id => hasPrintReference(id, f.rarity)))
+  && slot.reduce((n,f) => n + f.weight, 0) === slot[0].total);
 const finishes = new Set(PRODUCTS.flatMap(p => p.rarities));
 const referenced = id => Object.keys(FINISHES).some(key => hasPrintReference(id,key));
 const combinations = SEALED_CARD_IDS.flatMap(id => Object.keys(FINISHES)
@@ -154,6 +158,7 @@ const data = {
     ['associations', 'Paires carte et rareté répertoriées dans les recettes', combinations.filter(([id,key]) => isSealedPrint(id,key)).length, combinations.length],
     ['documented', 'Produits garantissant des raretés répertoriées en mode standard', PRODUCTS.filter(p => p.documented).length, PRODUCTS.length],
     ['samples', 'Raretés avec exemple d’impression répertorié', Object.keys(FINISHES).filter(f => SEALED_CARD_IDS.some(id => hasPrintReference(id,f))).length, Object.keys(FINISHES).length],
+    ['productGuide', 'Emplacements avec raretés, probabilités et cartes référencées', referencedSlots.length, PRODUCTS.reduce((n,p) => n + p.count, 0)],
     ['sealed3d', 'Monstres des packs avec modèle individuel', sealedMonsters.filter(individual).length, sealedMonsters.length],
     ['referenceFrames', 'Monstres des packs comparables à leur illustration locale', sealedMonsters.filter(c => reference(c) && individual(c) && referenceView(c.id)).length, sealedMonsters.length],
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
@@ -162,6 +167,7 @@ const data = {
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
     ['fieldBranches', 'Scénarios supplémentaires de Terrain rejoués dans le moteur', evidence.additional, evidence.additional],
     ['fieldMultiple', 'Terrains avec au moins deux scénarios d’effet', evidence.multiple, evidence.total],
+    ['fieldTriple', 'Terrains avec au moins trois séquences de jeu distinctes', evidence.triple, evidence.total],
     ['fieldSet', 'Terrains testés en remplacement face cachée', replacements.passed, replacements.total],
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
     ['summonSounds', 'Procédures avec un arpège d’invocation dédié', procedures.filter(id => SUMMON_ARPEGGIOS.includes(id)).length, procedures.length],

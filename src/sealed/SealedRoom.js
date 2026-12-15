@@ -1,4 +1,4 @@
-import { PRODUCTS, getSealedCard, SEALED_CARD_IDS } from './Products.js';
+import { PRODUCTS, productGuide, getSealedCard, SEALED_CARD_IDS } from './Products.js';
 import { ALBUM_KEY, addProduct, printKey, restoreAlbum, serializeAlbum } from './Album.js';
 import { FINISHES, createFoilCard } from './Finishes.js';
 import { createPackaging, PACKAGING_OPEN_MS, setPackagingLogo } from './Packaging.js';
@@ -135,6 +135,66 @@ function bindTear(hero, pack, open) {
   }, true);
 }
 
+// The divider compares the same local scan in place, at the same tilt.
+// The album, draws and the actual foil worn in a duel stay untouched.
+function printControls(sample) {
+  const panel = div('se-lighting');
+  const angle = node('input');
+  angle.type = 'range';
+  angle.min = '-60';
+  angle.max = '60';
+  angle.value = '0';
+  angle.setAttribute('aria-label','Angle de la lumière');
+  const degrees = node('output');
+  const split = node('input');
+  split.type = 'range';
+  split.value = '50';
+  split.setAttribute('aria-label','Part de la carte sans film');
+  const divider = node('label','se-split',span('','Sans film'),split,span('','Avec film'));
+  const toggle = button('Comparer', () => {
+    toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true'));
+    refresh();
+  }, 'se-compare','se-link');
+  toggle.setAttribute('aria-pressed','false');
+  const illuminate = () => {
+    const n = Number(angle.value);
+    const label = (n > 0 ? '+' : '') + n + '°';
+    degrees.textContent = label;
+    angle.setAttribute('aria-valuetext', label);
+    if (n) {
+      sample.style.setProperty('--guide-x', (50 + n * .78) + '%');
+      sample.style.setProperty('--guide-y', (44 + n * .36) + '%');
+      sample.style.setProperty('--guide-angle', (110 + n * .37) + 'deg');
+      sample.style.setProperty('--guide-phase', (50 + n * .8) + '%');
+    }
+    sample.classList.toggle('se-lit', n !== 0);
+  };
+  const divide = () => {
+    sample.style.setProperty('--split', split.value + '%');
+    split.setAttribute('aria-valuetext', split.value + ' % sans film');
+  };
+  const refresh = () => {
+    const card = sample.firstChild;
+    const scan = card.querySelector('.foil-scan');
+    panel.hidden = !scan || card.dataset.rarity === 'common';
+    const comparing = !panel.hidden && toggle.getAttribute('aria-pressed') === 'true';
+    divider.hidden = !comparing;
+    card.querySelector('.se-matte')?.remove();
+    if (comparing) {
+      const matte = span('se-matte','');
+      matte.append(scan.cloneNode());
+      scan.parentElement.append(matte);
+    }
+    illuminate();
+    divide();
+  };
+  angle.oninput = illuminate;
+  split.oninput = divide;
+  panel.append(node('label','se-lamp',span('','Lumière'),angle,degrees),toggle,divider);
+  return {panel,refresh};
+}
+
+
 export class SealedRoom {
   constructor(root, hooks) {
     this.root = root;
@@ -180,6 +240,7 @@ export class SealedRoom {
 
   screen(view) {
     this.cancel();
+    this.refreshGuide = null;
     this.root.dataset.page = view;
     const catalogue = view === 'catalogue';
     const tab = (label, fn, id, active, mark) => {
@@ -250,7 +311,7 @@ export class SealedRoom {
         node('h3','se-headline', product.name),
         node('p','se-desc', product.description),
         div('se-facts', div('',icon('pack'),product.composition),div('',icon('gem'),product.guarantee)),
-        div('se-actions', open, button('Voir les raretés', () => this.guide(product), null, 'se-link')),
+        div('se-actions', open, button('Voir les raretés', () => this.guide(product), 'se-product-guide', 'se-link')),
         node('p','se-note',product.kind === 'booster'
           ? 'Glissez le doigt sur le haut du sachet pour le déchirer.'
           : 'Touchez l’emballage ou utilisez le bouton Ouvrir.'));
@@ -480,58 +541,116 @@ export class SealedRoom {
 
   guide(product) {
     this.screen('guide');
-    const choices = product ? finishes.filter(([id]) => product.rarities.includes(id)) : finishes;
-    let sampleId = this.exemplar.id;
+    let recipe = product && productGuide(product, this.mode);
     const controls = div('se-keylist');
     const demo = div('se-demo');
     const anchor = div('se-guide-copy');
     const go = button(product ? 'Retour au pack' : 'Voir les packs', () => this.catalogue(),null,'se-link','left');
     const enlarged = div('se-sample');
-    let current, displayed;
-    const mode = select([['listed','Exemples répertoriés'],['same','Comparer sur la même carte']],
-      'listed','Mode de comparaison', () => {
-        sampleId = displayed;
-        update(current,false);
-      });
+    let current = this.exemplar.rarity, sampleId = this.exemplar.id, displayed;
+    const mode = recipe
+      ? select(recipe.map((lot, i) => [String(i), pad(i+1) + ' · ' + lot.label]),
+        '0', 'Lot du produit', () => populate())
+      : select([['listed','Exemples répertoriés'],['same','Comparer sur la même carte']],
+        'listed','Mode de comparaison', () => {
+          sampleId = displayed;
+          update(current,false);
+        });
+    if (recipe?.length === 1) mode.disabled = true;
     const examples = node('select');
     examples.setAttribute('aria-label','Exemple de carte');
+    const stats = div('se-print-stats');
+    stats.setAttribute('aria-live','polite');
+    const lighting = printControls(enlarged);
+    const title = node('h3');
+    const lot = () => recipe?.[Number(mode.value)];
     const show = id => {
       displayed = id;
       const template = getSealedCard(id);
       const f = FINISHES[current];
       enlarged.replaceChildren(createFoilCard(template,current));
+      const scan = enlarged.querySelector('.foil-scan');
+      scan?.addEventListener('error', () => {
+        if (enlarged.isConnected && !enlarged.querySelector('.foil-scan')) lighting.refresh();
+      }, {once:true});
+      lighting.refresh();
       anchor.replaceChildren(finishTag(current), node('p','se-desc',f.description),
         printBadge({id,rarity:current}));
+      const count = this.album.prints.get(printKey({id,rarity:current}))?.count ?? 0;
+      stats.replaceChildren(div('se-owner', span('', 'Nº ' + passcode(id)),
+        span('', count ? '×' + format(count) + ' en collection' : 'À collectionner')));
+      if (recipe) {
+        const batch = lot();
+        const lines = new Map();
+        batch.slots.forEach((slot,i) => {
+          const chance = slot.find(row => row.rarity === current && row.ids.includes(id));
+          if (!chance) return;
+          const part = !batch.mainCount ? 'Position' : i < batch.mainCount ? 'Main Deck' : 'Extra Deck';
+          const key = part + '/' + chance.weight + '/' + chance.total;
+          if (!lines.has(key)) lines.set(key, { part, chance, positions:[] });
+          const offset = part === 'Extra Deck' ? batch.mainCount : 0;
+          lines.get(key).positions.push(i + 1 - offset);
+        });
+        for (const {part, chance, positions} of lines.values()) {
+          const rate = (chance.weight / chance.total).toLocaleString('fr-FR',{style:'percent',maximumFractionDigits:2});
+          const section = part === 'Position' && positions.length > 1 ? 'Positions' : part;
+          stats.append(div('se-slot', span('',section + ' ' + positions.join(', ')), node('strong','',rate)));
+        }
+      }
     };
     examples.onchange = () => {
       sampleId = Number(examples.value);
       show(sampleId);
     };
+    const pool = key => recipe
+      ? [...new Set(lot().slots.flat().filter(row => row.rarity === key).flatMap(row => row.ids))]
+      : SEALED_CARD_IDS.filter(n => hasPrintReference(n,key));
     const update = (id, sound) => {
-      const f = FINISHES[id];
       current = id;
       for (const b of controls.children) b.setAttribute('aria-pressed', String(b.dataset.finish === id));
-      const ids = mode.value === 'listed' ? SEALED_CARD_IDS.filter(n => hasPrintReference(n,id)) : [sampleId];
+      const ids = mode.value === 'same' ? [sampleId] : pool(id);
       const selectedId = ids.includes(sampleId) ? sampleId : ids[0];
       examples.replaceChildren(...ids.map(n => new Option(getSealedCard(n).name,n)));
       examples.value = String(selectedId);
       examples.disabled = ids.length === 1;
       show(selectedId);
-      if (sound) playPackSound('shine',f.level);
+      if (sound) playPackSound('shine',FINISHES[id].level);
     };
-    for (const [key, label] of choices) {
-      const item = button(label, () => update(key,true),null,'se-swatch');
-      item.style.setProperty('--tint',shine[FINISHES[key].level]);
-      item.dataset.finish = key;
-      controls.append(item);
-    }
+    const populate = () => {
+      controls.replaceChildren();
+      const offered = recipe && new Set(lot().slots.flat().map(row => row.rarity));
+      const choices = finishes.filter(([id]) => !offered || offered.has(id));
+      for (const [key, label] of choices) {
+        const item = button(label, () => update(key,true),null,'se-swatch');
+        item.style.setProperty('--tint',shine[FINISHES[key].level]);
+        item.dataset.finish = key;
+        if (recipe) {
+          const count = pool(key).length;
+          item.append(span('se-stock', String(count)));
+          item.setAttribute('aria-label', label + ' · ' + count + (count === 1 ? ' carte' : ' cartes'));
+        }
+        controls.append(item);
+      }
+      title.textContent = choices.length + (choices.length > 1 ? ' finitions' : ' finition');
+      update(choices.some(([key]) => key === current) ? current : choices[0][0],false);
+    };
     demo.append(enlarged,anchor);
-    const selected = choices.some(([k]) => k === this.exemplar.rarity) ? this.exemplar.rarity : choices[0][0];
-    update(selected,false);
-    this.content.append(div('se-page-head',div('',div('se-kicker',product?.name || 'Guide d’impression'),
-      node('h3','',choices.length + (choices.length > 1 ? ' finitions' : ' finition'))),go),
-      div('se-guide-layout',demo,div('se-guide-options',div('se-example',mode,examples),
-        controls,node('p','se-note','Inclinez la carte avec le pointeur ou le doigt. Chaque aperçu est un proxy. Le code indique un exemple de rareté répertoriée. L’illustration peut varier selon l’édition.'))));
+    populate();
+    const options = div('se-guide-options',div('se-example',mode,examples),stats);
+    if (recipe) options.append(node('p','se-note','Les taux indiquent la chance de cette rareté à chaque position. Le choix de la carte dépend des autres tirages du lot.'));
+    const note = node('p','se-note');
+    const productNote = () => drawLabel(this.mode) + ' · Tirages propres au jeu. Les nombres indiquent les cartes possibles par rareté.';
+    note.textContent = recipe ? productNote()
+      : 'Inclinez la carte au doigt ou réglez la lumière. Chaque aperçu est un proxy. Le code donne un exemple d’impression. L’illustration peut varier selon l’édition.';
+    options.append(controls,lighting.panel,note);
+    if (recipe) this.refreshGuide = () => {
+      sampleId = displayed;
+      recipe = productGuide(product,this.mode);
+      note.textContent = productNote();
+      populate();
+    };
+    this.content.append(div('se-page-head',div('',div('se-kicker',product?.name || 'Guide d’impression'),title),go),
+      div('se-guide-layout',demo,options));
     go.focus({preventScroll:true});
   }
 
@@ -611,14 +730,15 @@ export class SealedRoom {
   }
 
   hidePopup() {
-    const redraw = this.popup.id === 'se-preferences' && this.root.dataset.page === 'catalogue'
+    const redraw = this.popup.id === 'se-preferences' && ['catalogue','guide'].includes(this.root.dataset.page)
       && this.modeBeforeSettings !== this.mode;
     this.preview?.dispose();
     this.preview = null;
     this.popup.remove();
     this.popup = null;
     this.content.inert = this.bar.inert = false;
-    if (redraw) {
+    if (redraw && this.root.dataset.page === 'guide') this.refreshGuide?.();
+    if (redraw && this.root.dataset.page === 'catalogue') {
       this.catalogue();
       this.bar.querySelector('#se-settings').focus({preventScroll:true});
     } else this.previous?.focus({preventScroll:true});

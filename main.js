@@ -5159,7 +5159,7 @@ function handleGameAnimations(event) {
     if (zoneEl) {
       const holo = zoneEl.querySelector('.monster-hologram-entity');
 
-      playClick(getZonePan(side, idx));
+      if (!native || event.nativePositionChange !== true) playClick(getZonePan(side, idx));
 
       if (position === 'defense') {
         zoneEl.classList.add('defense-position');

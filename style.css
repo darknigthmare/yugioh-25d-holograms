@@ -4910,6 +4910,43 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
 .board-decision-target[aria-expanded="true"] { background-color: #214158; }
 .board-decision-active .board-decision-target { opacity: 1; }
 
+/* Keep the proxy name and public counter badges unobstructed. */
+.board-decision-target[data-board-response]:not([data-chain-source], [data-chain-target])::after {
+  content: attr(data-board-response);
+  position: absolute;
+  z-index: 25;
+  inset: 31% auto auto -2px;
+  width: max-content;
+  max-width: 105%;
+  padding: 3px 5px;
+  border-radius: 0 5px 5px 0;
+  border: 1px solid #c4fbff;
+  background: #5cefea;
+  color: #021b2d;
+  box-shadow: 0 2px 8px #06152599;
+  font: 800 .68rem/1.2 var(--font-ui);
+  transform: translateZ(22px);
+  pointer-events: none;
+}
+.board-decision-target[data-board-response][aria-expanded="true"] { outline-color: var(--neon-gold) !important; }
+.board-decision-target[data-board-response]:is(.deck-zone, .extra-deck-zone, .graveyard-zone, .banished-zone)::after {
+  top: 4px;
+}
+.board-decision-actions .board-effect-accept {
+  background: #66ece6;
+  border-color: #66ece6;
+  color: #061322;
+}
+.board-decision-actions :is(.board-effect-decline, .board-priority-pass) {
+  color: #cce9f4;
+  border-color: #6faabd;
+}
+.board-decision-actions .board-trigger-decline {
+  color: #ffdf96;
+  border-color: #ecb857;
+  background: #301e11;
+}
+
 /* Keep long hands in a single scrollable row. Fan angles and hover shifts
    would hide the end cards or move them between pointerdown and click. */
 body:has(.board-hand-choice) #player-hand {

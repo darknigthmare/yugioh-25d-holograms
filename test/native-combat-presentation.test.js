@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import { PerspectiveCamera, Scene } from 'three';
-import { endTurn, makeSession, perform } from '../scripts/native-field-audit-harness.mjs';
+import { endTurn, makeSession, perform, reachIdle } from '../scripts/native-field-audit-harness.mjs';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
 import { createPublicCombatVisual } from '../src/ui/PublicDuelVisuals.js';
@@ -342,6 +342,54 @@ test('actual public transfers and Deck actions drive one scene marker per destin
       assert.equal(Boolean(marker.group.getObjectByName('departure')),!!publicBoardEffect(actions[0]).source);
       scene._onFrame(marker.duration+5);
       assert.equal(scene._combatEffects.length,0);
+    } finally { session.duel.close(); }
+  }
+});
+
+test('live changes of position and Xyz materials signal the public monster once without duplicating a summon or destruction', async t => {
+  const inputs = await loadNativeAuditInputs();
+  const core = await inputs.coreModule.default({ ...inputs.initializer, sync:true });
+  for (const attach of [false,true]) {
+    const session = await makeSession(inputs, core, attach ? 'Bug Matrix' : 'Gagaga Cowboy');
+    try {
+      const { HAND, MZONE, EXTRA } = session.C.OcgLocation;
+      const { FACEUP_DEFENSE } = session.C.OcgPosition;
+      if (attach) {
+        session.add(86643777,0,HAND).add(12615446,0,MZONE).add(94344242,0,HAND).baseDecks().start();
+        perform(session,'activate',86643777);
+        perform(session,'activate',86643777,{ codes:[94344242,12615446] });
+      } else {
+        session.add(12014404,0,EXTRA).add(53129443,0,HAND).add(91152256,0,MZONE)
+          .add(91152256,0,MZONE,1,FACEUP_DEFENSE).add(89631139,1,MZONE).baseDecks().start();
+        reachIdle(session);
+        for (let i=0;i<2;i++) {
+          session.respond({ type:session.C.OcgResponseType.SELECT_IDLECMD,
+            action:session.C.SelectIdleCMDAction.SELECT_POS_CHANGE, index:0 });
+          reachIdle(session);
+        }
+        perform(session,'special',12014404,{ respond:(prompt,C) => prompt.type === C.OcgMessageType.SELECT_POSITION
+          ? { type:C.OcgResponseType.SELECT_POSITION, position:FACEUP_DEFENSE } : null });
+        perform(session,'activate',12014404);
+        // The second material goes with the destroyed host, not as another detach.
+        perform(session,'activate',53129443);
+      }
+      const context = createNativeVisualContext({ getCardMetadata: code => inputs.resources.metadata.get(code) });
+      const events = session.messages.flatMap(m => translateNativeVisualEvents(m,context).events);
+      const actions = events.filter(e => e.nativeStanceChange || e.nativeMaterial);
+      const kinds = attach ? ['xyz-attach'] : ['stance-defense','stance-attack','xyz-detach'];
+      assert.deepEqual(actions.map(e => publicBoardEffect(e)?.kind),kinds);
+      assert.deepEqual(actions.map(e => resolveDuelSoundCue(e)?.id),kinds);
+      const { view, scene } = sceneFixture(t);
+      view._publicZonePosition = ref => [ref.zoneIndex, .5, ref.owner === 'player' ? 4 : -4];
+      for (const action of actions) {
+        const { anchor, kind } = publicBoardEffect(action);
+        assert.deepEqual(anchor,{ owner:'player',zoneType:'main',zoneIndex:kind === 'stance-attack' ? 1 : 0 });
+        assert.equal(view.playAnimation(action),true);
+        assert.equal(view.playAnimation(action),false);
+        assert.deepEqual(scene._combatEffects.map(fx => fx.boardKind),[kind]);
+        scene._onFrame(2000);
+        assert.equal(scene._combatEffects.length,0);
+      }
     } finally { session.duel.close(); }
   }
 });

@@ -1,4 +1,4 @@
-import { publicBoardTransfer, publicDeckSignal, publicPileArrival } from './PublicBoardEffect.js';
+import { publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
 
 // Pure projection of public announcements. No card, private hand position,
 // raw protocol packet, live LP total or effect text is a sound source.
@@ -112,6 +112,14 @@ function panFor(event) {
 
 export function resolveDuelSoundCue(event) {
   if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown || event.type === 'inspect') return null;
+  if (event.type === 'toggle-position' || (event.type === 'move' && event.nativeMaterial)) {
+    if (event.type === 'toggle-position' && event.publicReveal === true && event.nativePositionChange === true
+      && event.hidden === false && event.faceDown === false && side(event.target)
+      && ['main','extra'].includes(event.zoneType)) return { id:'reveal',pitch:1,pan:panFor(event) };
+    const signal = publicMonsterSignal(event);
+    if (!signal) return null;
+    return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
+  }
   const id = cueId(event);
   if (!id) return null;
   // The same short motif rises with each link, then retraces it in reverse.
@@ -153,6 +161,10 @@ const phrases = {
   'shuffle-extra': [0, 37, 71, 137, 171, 208].map((t, i) => [t, 1319 - i * 110, 64, 330, 'triangle']),
   reveal: [[0, 523, 142, 784], [80, 1047, 245], [141, 1319, 206]],
   'reveal-extra': [[0, 659, 145, 988, 'triangle'], [113, 988, 219], [186, 1319, 239], [241, 1976, 213]],
+  'stance-attack': [[0, 196, 141, 587, 'triangle'], [62, 294, 188, 880], [174, 880, 221]],
+  'stance-defense': [[0, 659, 154, 330], [71, 494, 194, 247, 'triangle'], [184, 165, 216, 110]],
+  'xyz-attach': [[0, 330, 220, 659, 'triangle'], [62, 988, 206, 659], [170, 1319, 314], [220, 659, 247]],
+  'xyz-detach': [[0, 1319, 140, 988], [56, 659, 265, 330, 'triangle'], [157, 494, 378, 123]],
   coin: [[0, 1319, 184, 1568], [26, 1976, 125], [152, 1568, 178], [179, 2349, 145]],
   dice: [0, 40, 91, 148, 216].map((t, i) => [t, 449 - i * 39, 49, 110 + i * 8, 'triangle']),
   'hand-result': [[0, 220, 72, 147, 'triangle'], [91, 220, 72, 147, 'triangle'], [191, 659, 164]],

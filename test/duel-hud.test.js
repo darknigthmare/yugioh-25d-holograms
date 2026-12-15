@@ -42,12 +42,17 @@ function fixture() {
     return {
       dataset:{}, children:[], style:{ removeProperty() {} }, removeAttribute() {},
       setAttribute(k,v) { this[k]=v; }, append(...items) { this.children.push(...items); },
-      prepend(v) { this.children.unshift(v); }, replaceChildren() { this.children=[]; },
+      before(v) { this.previous = v; },
+      prepend(v) { this.children.unshift(v); v.parent = this; }, replaceChildren() { this.children=[]; },
+      get lastElementChild() { return this.children.at(-1); },
       querySelector(selector) {
         if (selector === '.duel-fx') return this.children.find(e=>!e.removed);
         return this[selector] ??= node();
       },
-      classList:{ contains: k => k === 'duel-fx' }, remove() { this.removed=true; }
+      classList:{ contains: k => k === 'duel-fx' }, remove() {
+        this.removed=true;
+        if (this.parent) this.parent.children = this.parent.children.filter(e => e !== this);
+      }
     };
   }
   const timers = new Map(), nodes = {}, zone = node();
@@ -96,6 +101,10 @@ test('compact board and arena consume all mapped effects without double renderin
     { type:'swap', hidden:false, from:source, to:loc, card:{}, targetCard:{} },
     { type:'shuffle', target:'player', zoneType:'deck' },
     { type:'reveal', target:'opponent', zoneType:'extra-deck', publicReveal:true, card:{} },
+    ...['attack','defense'].map(position=>({type:'toggle-position',position, ...loc,hidden:false, faceDown:false,
+      nativeStanceChange:true,nativePositionChange:true,publicReveal:false,card:{} })),
+    ...['attach','detach'].map(change=>({ type:'move', nativeMaterial:{change,...loc},hidden:false,faceDown:false,
+      to:{ zoneType:change === 'attach' ? 'overlay' : 'graveyard' },card:{} })),
     ...['activation','effect'].map((negation,i)=>({ ...source, type:'chain-negated', negation, negated:true,
       stage:'negated', card:{}, linkNumber:i+1 }))];
   for (const e of events) { hud.handle(e, false); hud.handle(e, false); }
@@ -111,6 +120,39 @@ test('compact board and arena consume all mapped effects without double renderin
   hud.reset();
   assert.equal(timers.size, 0);
   assert.equal(zone.children.every(x=>x.removed), true);
+});
+
+test('zone descriptions remain available with reduced motion or WebGL and hide identities, pile order and private slots', async () => {
+  const { doc, hud, win, zone, nodes, timers } = fixture();
+  win.reduced = true;
+  const live = nodes['board-fx-announcer'];
+  const signal = { type:'move', nativeMaterial:{ change:'attach',owner:'opponent',zoneType:'main',zoneIndex:2 },
+    hidden:false,faceDown:false,to:{zoneType:'overlay',get overlayIndex(){return trap();}},
+    get from(){return trap();},card:{get name(){return trap();}} };
+  hud.handle({ ...Object.create(signal),type:'move',hidden:true,get card(){return trap();} });
+  assert.equal(hud.zoneRecord.hidden,true);
+  hud.handle(signal,true);
+  hud.handle(signal,true);
+  const reveal = { type:'reveal', publicReveal:true, target:'player', zoneType:'deck', card:{} };
+  for(let i=0;i<6;i++) hud.handle({...reveal});
+  await Promise.resolve();
+  assert.equal(zone.children.length,0);
+  assert.equal(timers.size,0);
+  assert.equal(hud.zoneRecord.hidden,false);
+  assert.equal(hud.zoneHistory.children.length,2);
+  assert.equal(live.textContent,'Matériel Xyz attaché · Adversaire · Monstre 3. Révélation publique · Vous · Deck');
+  assert.equal(hud.history.children.length,0);
+  for(let i=0;i<30;i++) hud.handle({type:'discard',target:'opponent',publicDiscard:true});
+  assert.equal(hud.zoneHistory.children.length,24);
+  hud.reset();
+  await Promise.resolve();
+  assert.equal(hud.zoneHistory.children.length,0);
+  assert.equal(live.textContent,'');
+  doc.hidden = true;
+  hud.handle(signal,true);
+  await Promise.resolve();
+  assert.equal(hud.zoneHistory.children.length,1);
+  assert.equal(live.textContent,'');
 });
 
 test('compact transfer highlights both physical slots once, even when an event is repeated', () => {

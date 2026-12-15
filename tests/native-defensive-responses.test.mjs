@@ -54,6 +54,13 @@ async function session(t, cards, ai = 1) {
     zone(controller, location) {
       return runtime.queryLocation({ controller, location, flags: C.OcgQueryFlags.CODE }).filter(Boolean).map(c => c.code);
     },
+    async summon(code, choose) {
+      const command = await untilCommand();
+      const index = command.summons.findIndex(ref => ref.code === code);
+      assert.ok(index >= 0, 'No Normal Summon for ' + code);
+      runtime.respond({ type: R.SELECT_IDLECMD, action: I.SELECT_SUMMON, index });
+      return untilCommand(choose);
+    },
     async activate(code, choose) {
       const command = await untilCommand();
       const index = command.activates.findIndex(ref => ref.code === code);
@@ -404,4 +411,179 @@ test('a custom policy cannot substitute its own prompt kind or announce a code o
     } });
     assert.deepEqual(response, { type: R.ANNOUNCE_CARD, card: code === 28 ? 27 : 29 });
   }
+});
+
+const chainCards = s => s.messages.filter(m => m.type === M.CHAINING).map(m => m.code);
+const solvedLinks = s => s.messages.filter(m => m.type === M.CHAIN_SOLVED).map(m => m.chain_size);
+const stratos = 40044918, avian = 21844576, sangan = 26202165;
+const veiler = 97268402, impermanence = 10045474, darkHole = 53129443;
+const stratosBoard = [[stratos, 0, 2], [sangan, 0, 4], [avian, 0, 1]];
+
+for (const [name, card, zone] of [
+  ['Effect Veiler', veiler, 2], ['alternate Veiler', 97268403, 2],
+  ['Infinite Impermanence in hand', impermanence, 2], ['Set Infinite Impermanence', impermanence, 8]
+]) test(name + ' negates Stratos at chain link 2 despite Sangan being target 0', async t => {
+  const s = await session(t, [...stratosBoard, [card, 1, zone]]);
+  await s.summon(stratos);
+  const targets = s.messages.find(m => m.type === M.SELECT_CARD && m.player === 1);
+  assert.deepEqual(targets.selects.map(c => c.code), [sangan, stratos]);
+  assert.deepEqual(chainCards(s), [stratos, card]);
+  assert.deepEqual(solvedLinks(s), [2, 1]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_DISABLED).map(m => m.chain_size), [1]);
+  assert.equal(s.messages.some(m => m.type === M.CHAIN_NEGATED), false);
+  assert.deepEqual(s.zone(1, 16), [card]);
+  assert.deepEqual(s.zone(0, 2), []);
+  assert.ok(s.zone(0, 1).includes(avian));
+});
+
+test('the same monster effect never consumes both the hand response and the Set Trap', async t => {
+  const s = await session(t, [...stratosBoard, [veiler, 1, 2], [impermanence, 1, 8]]);
+  await s.summon(stratos);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.length === 2
+    && m.selects.some(c => c.code === veiler) && m.selects.some(c => c.code === impermanence)));
+  assert.deepEqual(chainCards(s), [stratos, veiler]);
+  assert.deepEqual(s.zone(1, 8), [impermanence]);
+  assert.deepEqual(s.zone(1, 16), [veiler]);
+});
+
+test('the AI saves both monster responses against a Spell even with an available target', async t => {
+  const upstart = 70368879;
+  const s = await session(t, [[upstart, 0, 2], [sangan, 0, 4], [veiler, 1, 2], [impermanence, 1, 8]]);
+  await s.activate(upstart);
+  assert.deepEqual(chainCards(s), [upstart]);
+  assert.deepEqual(s.zone(0, 2), [89631139]);
+  assert.deepEqual(s.zone(1, 8), [impermanence]);
+  assert.deepEqual(s.zone(1, 2), [veiler]);
+});
+
+for (const [defense, action, fixtures] of [
+  [14558128, 81439173, []], [73642297, 83764718, [[97590747, 0, 16]]]
+]) test('alternate hand trap ' + defense + ' retains its base script but pays with the physical card', async t => {
+  const s = await session(t, [[action, 0, 2], [defense, 1, 2], ...fixtures]);
+  await s.activate(action);
+  assert.deepEqual(chainCards(s), [action, defense]);
+  assert.deepEqual(s.zone(1, 16), [defense]);
+  assert.deepEqual(s.zone(0, 4), []);
+  assert.deepEqual(s.zone(0, 1), [89631139]);
+});
+
+const beast = 3717252, hedgehog = 4939890, falco = 37445295, squamata = 30328508;
+for (const ash of [false, true]) test('simultaneous Shaddoll search and draw with Ash response ' + ash, async t => {
+  const blossom = 14558127;
+  const s = await session(t, [[darkHole, 0, 2], [beast, 1, 4], [hedgehog, 1, 4, 1],
+    [falco, 1, 1], [squamata, 1, 1], ...(ash ? [[blossom, 0, 2]] : [])]);
+  await s.activate(darkHole, (request, p) => {
+    if (p.type === M.SELECT_CHAIN && p.selects.some(c => c.code === blossom)) return 0;
+  });
+  assert.deepEqual(s.messages.filter(m => m.type === M.SELECT_CHAIN && m.spe_count === 127)
+    .map(m => m.selects.map(c => c.code)), [[beast, hedgehog], [hedgehog]]);
+  assert.deepEqual(chainCards(s), [darkHole, beast, hedgehog, ...(ash ? [blossom] : [])]);
+  assert.deepEqual(solvedLinks(s), ash ? [1, 3, 2, 1] : [1, 2, 1]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_DISABLED).map(m => m.chain_size), ash ? [2] : []);
+  assert.equal(s.zone(1, 2).length, ash ? 1 : 2);
+  assert.equal(s.zone(1, 2).includes(squamata), !ash);
+  assert.ok(s.zone(1, 2).includes(46986414));
+});
+
+test('Cir revives Graff before Graff recruits Scarm from the Deck', async t => {
+  const graff = 20758643, cir = 57143342, scarm = 84764038;
+  const s = await session(t, [[darkHole, 0, 2], [graff, 1, 4], [cir, 1, 4, 1], [scarm, 1, 1]]);
+  await s.activate(darkHole);
+  assert.deepEqual(chainCards(s), [darkHole, graff, cir]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.SPSUMMONING).map(m => m.code), [graff, scarm]);
+  assert.deepEqual(s.zone(1, 4), [graff, scarm]);
+  assert.deepEqual(s.zone(1, 16), [cir]);
+});
+
+test('Collapserpent and Wyverburster both search after simultaneous destruction', async t => {
+  const black = 61901281, white = 99234526;
+  const s = await session(t, [[darkHole, 0, 2], [black, 1, 4], [white, 1, 4, 1], [black, 1, 1], [white, 1, 1]]);
+  await s.activate(darkHole);
+  assert.deepEqual(chainCards(s), [darkHole, black, white]);
+  assert.deepEqual(s.zone(1, 2), [black, white]);
+  assert.deepEqual(s.zone(1, 16), [black, white]);
+});
+
+test('Falco returns face-down before Shadow Mist adds a HERO', async t => {
+  const mist = 50720316;
+  const s = await session(t, [[darkHole, 0, 2], [mist, 1, 4], [falco, 1, 4, 1], [avian, 1, 1]]);
+  await s.activate(darkHole);
+  assert.deepEqual(chainCards(s), [darkHole, mist, falco]);
+  assert.deepEqual(s.zone(1, 4), [falco]);
+  const summon = s.messages.find(m => m.type === M.SPSUMMONING && m.controller === 1);
+  assert.equal(summon.position, C.OcgPosition.FACEDOWN_DEFENSE);
+  assert.equal(summon.code, 0, 'A face-down Summon must not disclose the card in its public message');
+  assert.deepEqual(s.zone(1, 2), [avian]);
+});
+
+test('Dogman and Tsuchinoko respond to Card Destruction and the ATK penalty expires at turn end', async t => {
+  const dogman = 26302107, snake = 99745551, destruction = 72892473;
+  const s = await session(t, [[destruction, 0, 2], [stratos, 0, 4], [dogman, 1, 2], [snake, 1, 2], [avian, 1, 1]]);
+  const attack = () => s.runtime.queryLocation({ controller: 0, location: 4,
+    flags: C.OcgQueryFlags.ATTACK })[0].attack;
+  await s.activate(destruction);
+  assert.deepEqual(chainCards(s), [destruction, dogman, snake]);
+  assert.deepEqual(solvedLinks(s), [1, 2, 1]);
+  assert.deepEqual(s.zone(1, 4), [snake]);
+  assert.deepEqual(s.zone(1, 16), [dogman]);
+  assert.equal(attack(), 800);
+  await s.endTurn();
+  assert.equal(attack(), 1800);
+});
+
+test('an off-field cost, concealed monster, granted effect or friendly link cannot bait the AI', () => {
+  const ref = { code: veiler, controller: 1, location: 2, client_mode: 0,
+    position: 10, description: BigInt(veiler) << 20n };
+  const hidden = () => assert.fail('Opponent identity lookup');
+  const link = { controller: 0, location: 4, sequence: 2, position: 1, triggering_controller: 0,
+    triggering_location: 4, triggering_sequence: 2, get code() { return hidden(); } };
+  const pick = (change, offer = ref) => chooseNativeAIResponse({ type: M.SELECT_CHAIN,
+    player: 1, forced: false, selects: [offer] }, { chain: [Object.assign(Object.create(link), change)] });
+  const pass = { type: R.SELECT_CHAIN, index: null };
+  assert.deepEqual(pick({}), { type: R.SELECT_CHAIN, index: 0 });
+  for (const change of [{ location: 16 }, { triggering_location: 2 }, { triggering_controller: 1 },
+    { controller: 1 }, { sequence: 1 }, { position: 8 }, { overlay_sequence: 0 }]) {
+    assert.deepEqual(pick(change), pass);
+  }
+  for (const change of [{ client_mode: 1 }, { description: ref.description + 1n }, { location: 16 }]) {
+    assert.deepEqual(pick({}, { ...ref, ...change }), pass);
+  }
+});
+
+test('only a matching selection hint and an offered slot can direct the negation target', () => {
+  const target = { controller: 0, location: 4, sequence: 1, position: 1,
+    triggering_controller: 0, triggering_location: 4, triggering_sequence: 1 };
+  const response = { controller: 1, code: veiler, location: 16,
+    triggering_controller: 1, triggering_location: 2, description: BigInt(veiler) << 20n };
+  const candidates = [{ controller: 0, location: 4, sequence: 0, position: 1, code: sangan },
+    { controller: 0, location: 4, sequence: 1, position: 1, code: stratos }];
+  const choose = (selectionHint, change, selects = candidates) => chooseNativeAIResponse({
+    type: M.SELECT_CARD, player: 1, min: 1, max: 1, selects
+  }, { selectionHint, chain: [target, { ...response, ...change }] }).indicies;
+  assert.deepEqual(choose(514n), [1]);
+  assert.deepEqual(choose(575n), [0]);
+  assert.deepEqual(choose(514n, { code: sangan }), [0]);
+  assert.deepEqual(choose(514n, { description: 0n }), [0]);
+  assert.deepEqual(choose(514n, {}, candidates.slice(0, 1)), [0]);
+  assert.deepEqual(choose(514n, {}, [candidates[0], { ...candidates[1], position: 8 }]), [0]);
+});
+
+test('simultaneous triggers are keyed to the exact script, location and effect', () => {
+  const ref = { controller: 1, code: beast, location: 16, client_mode: 0,
+    description: (BigInt(beast) << 20n) + 1n };
+  const pick = change => chooseNativeAIResponse({ type: M.SELECT_CHAIN, player: 1,
+    forced: false, spe_count: 127, selects: [{ ...ref, ...change }] }, { chain: [] }).index;
+  assert.equal(pick({}), 0);
+  assert.equal(pick({ description: BigInt(beast) << 20n }), null);
+  for (const location of [2, 4, 8, 32]) assert.equal(pick({ location }), null);
+  assert.equal(pick({ controller: 0 }), null);
+});
+
+test('a duplicate alternate illustration shares the discard rank of its name and never changes the encoded index', () => {
+  const cards = [43316238, 43316239, 99745551, 97268403, 10045474, 23635815];
+  const selects = cards.map((code, sequence) => ({ controller: 1, location: 2, sequence, code }));
+  const discard = n => chooseNativeAIResponse({ type: M.SELECT_CARD, player: 1, min: n, max: n, selects },
+    { selectionHint: 501n, cardReader: code => resources.cards.get(code) }).indicies;
+  assert.deepEqual(discard(2), [0, 2]);
+  assert.deepEqual(discard(4), [0, 1, 2, 5]);
 });

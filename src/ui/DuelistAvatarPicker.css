@@ -1,0 +1,138 @@
+/* The goals filter the collection. Portrait inspection stays separate from choosing an avatar. */
+.duelist-avatar-targets {
+  margin-bottom: 18px;
+  color: #f3f6ff;
+  font-size: 13px;
+}
+.duelist-avatar-targets-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+#duelist-avatar-collection-count { color: #96e4c8; font-weight: 600; }
+#duelist-avatar-goals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.duelist-avatar-goal {
+  color: #e5efff;
+  font: inherit;
+  cursor: pointer;
+  background: linear-gradient(120deg, #1b3047, #161c31);
+  border: 1px solid #425977;
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  padding: 10px 12px;
+}
+.duelist-avatar-goal > span { color: #a7d9ec; font-size: 12px; }
+.duelist-avatar-goal:hover, .duelist-avatar-goal[aria-pressed="true"] {
+  background: #1c4555;
+  border-color: #81dfec;
+}
+.duelist-avatar-goal:focus-visible, .duelist-avatar-detail:focus-visible {
+  outline: 3px solid #bdefff;
+  outline-offset: 3px;
+}
+.duelist-avatar-detail[hidden] { display: none; }
+.duelist-avatar-detail {
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  scroll-margin: 8px;
+}
+.duelist-avatar-detail-copy { padding: 14px; }
+.duelist-avatar-profile .duelist-avatar-hint { color: #e7d3b4; margin: 6px 0 0; }
+.duelist-avatar-unlock { margin: 12px 0; }
+.duelist-avatar-unlock strong, .duelist-avatar-unlock > p,
+.duelist-avatar-unlock .duelist-avatar-progress-label { font-size: 12px; }
+#duelist-avatar-return { margin-top: 8px; width: 100%; }
+.duelist-avatar-dialog .duelist-avatar-button { font-size: 12px; min-height: 40px; }
+#duelist-avatar-page { white-space: nowrap; }
+.duelist-avatar-card { scroll-margin: 12px; }
+.duelist-avatar-card strong { font-size: 13px; }
+.duelist-avatar-card-badge { font-size: 11px; }
+.duelist-avatar-card-condition { font-size: 11px; }
+.duelist-avatar-card-current { background: #173230; }
+.duelist-avatar-card-current .duelist-avatar-card-badge { color: #092c22; background: #96e4c8; }
+.duelist-avatar-help { font-size: 12px; }
+#duelist-avatar-grid-help { color: #adbfd8; }
+@media (pointer: coarse) {
+  #duelist-avatar-grid-help { display: none; }
+}
+@media (max-width: 820px) {
+  #duelist-avatar-goals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .duelist-avatar-goal { padding: 9px; }
+  .duelist-avatar-dialog .duelist-avatar-button { padding: 8px 6px; }
+  .duelist-avatar-rotation-buttons { flex-wrap: wrap; }
+}
+#duelist-avatar-browse { display: none; }
+@media (max-width: 600px) {
+  #duelist-avatar-browse:not([hidden]) { display: block; width: 100%; color: #b2f1ff; margin-bottom: 12px; }
+  .duelist-avatar-dialog { padding: 14px 12px; }
+  .duelist-avatar-heading h2 { font-size: 16px; }
+  .duelist-avatar-heading .duelist-avatar-close { padding: 8px; min-height: 42px; font-size: 12px; }
+  .duelist-avatar-intro { display: none; }
+  .duelist-avatar-targets { margin: 16px 0 14px; }
+  .duelist-avatar-targets-label { font-size: 12px; }
+  #duelist-avatar-goals { gap: 6px; }
+  .duelist-avatar-goal { gap: 4px; font-size: 12px; }
+  .duelist-avatar-goal strong { width: 100%; }
+  .duelist-avatar-tools label { font-size: 12px; }
+  .duelist-avatar-tools select, .duelist-avatar-tools input { font-size: 13px; min-height: 44px; }
+  .duelist-avatar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .duelist-avatar-detail {
+    max-height: none;
+    overflow: hidden;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+    padding: 10px;
+    gap: 10px;
+    align-items: center;
+  }
+  .duelist-avatar-detail-copy, .duelist-avatar-profile { display: contents; }
+  .duelist-avatar-preview-pane, .duelist-avatar-detail .duelist-avatar-description {
+    grid-column: 1 / -1;
+  }
+  .duelist-avatar-detail[data-preview-mode="portrait"] .duelist-avatar-preview-pane {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: start;
+  }
+  .duelist-avatar-detail[data-preview-mode="portrait"] .duelist-avatar-preview-modes {
+    padding: 0 0 6px;
+    flex-wrap: wrap;
+    border: 0;
+    background: transparent;
+  }
+  .duelist-avatar-detail[data-preview-mode="portrait"] .duelist-avatar-preview-modes .duelist-avatar-button {
+    font-size: 12px;
+    padding: 6px;
+    min-width: max-content;
+  }
+  .duelist-avatar-detail[data-preview-mode="portrait"] .duelist-avatar-detail-art {
+    min-height: 0;
+    height: auto;
+    aspect-ratio: 5 / 7;
+    border-radius: 9px;
+  }
+  .duelist-avatar-detail-art .duelist-avatar-portrait { width: 100%; height: 100%; top: 8px; }
+  .duelist-avatar-detail-tag { font-size: 9px; padding: 3px; }
+  .duelist-avatar-detail-copy .duelist-avatar-eyebrow { font-size: 10px; align-self: end; }
+  .duelist-avatar-detail h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+  .duelist-avatar-detail[data-preview-mode="portrait"] .duelist-avatar-description { grid-column: 2; align-self: start; }
+  .duelist-avatar-description { font-size: 12px; }
+  .duelist-avatar-unlock { grid-column: 1 / -1; margin: 0; }
+  .duelist-avatar-dialog .duelist-avatar-button { min-height: 44px; }
+  .duelist-avatar-selection-status { grid-column: 1 / -1; grid-row: 6; margin: 0; }
+  #duelist-avatar-return { margin: 0; }
+  .duelist-avatar-detail[data-preview-mode="3d"] .duelist-avatar-detail-copy { display: grid; gap: 8px; }
+  .duelist-avatar-detail[data-preview-mode="3d"] .duelist-avatar-detail-art { height: 260px; min-height: 260px; }
+  .duelist-avatar-rotation-controls { padding: 9px 0; }
+  .duelist-avatar-rotation-controls p { font-size: 12px; }
+}

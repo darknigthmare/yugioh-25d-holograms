@@ -880,17 +880,38 @@ const ATTACK_TRAPS = new Set([44095762, 62279055, 14315573]); // Mirror Force, M
 // Effects requiring a discard *by card effect* (e.g. Dark World) do not
 // qualify. The Lua scripts decide whether a trigger actually becomes legal.
 const DISCARD_SUMMONS = new Set([82888408, 18282103, 97651498]); // Cerburrel, Ganashia, Lurrie
-const DANGER_TRIGGERS = new Set([99745551, 43694650, 16209941, 43316238, 90807199, 70711847]);
+const DANGER_TRIGGERS = new Set([99745551, 43694650, 16209941, 43316238, 90807199, 70711847, 26302107]);
+// The same optional effect can arrive alone via SELECT_EFFECTYN or inside
+// an ordered group. In a group a pass forfeits every remaining trigger.
+// Match the specific GY effect, never a Flip, hand or granted effect.
+const GRAVE_TRIGGERS = new Map([
+  [3717252, 1], [4939890, 1], [37445295, 1], // Shaddoll Beast, Hedgehog, Falco
+  [20758643, 1], [57143342, 1],             // Graff and Cir
+  [61901281, 0], [99234526, 0],             // Collapserpent and Wyverburster
+  [50720316, 1]                             // Elemental HERO Shadow Mist
+]);
+const VEILER = 97268402, IMPERMANENCE = 10045474;
+const MONSTER_RESPONSES = new Set([VEILER, IMPERMANENCE]);
 const END_PHASE_TRIGGERS = new Set([71039903, 84764038]); // White Stone of Ancients, Scarm
 
-function chooseDiscardIndices(prompt) {
+// Alternate illustrations keep the physical code on the wire while Lua
+// uses the nearby CDB alias in Stringid. A distant name alias such as Umi
+// is a different script. Consult only the chooser's own offered passcodes.
+function scriptCode(code, cardReader) {
+  if (!integer(code, 1) || typeof cardReader !== 'function') return code;
+  const alias = cardReader(code)?.alias;
+  return integer(alias, 1) && Math.abs(code - alias) < 10 ? alias : code;
+}
+
+function chooseDiscardIndices(prompt, cardReader) {
   // Only evaluate identities explicitly offered from the choosing side's
   // own hand. Never look up a hidden card or reconstruct a hand from a pile.
   const own = prompt.selects.every(ref => ref.controller === prompt.player
     && ref.location === 2 && ref.overlay_sequence == null && integer(ref.code, 1));
   if (!own) return null;
   const seen = new Set();
-  const ranked = prompt.selects.map(({ code }, index) => {
+  const ranked = prompt.selects.map((ref, index) => {
+    const code = scriptCode(ref.code, cardReader);
     const duplicate = seen.has(code);
     seen.add(code);
     // Danger! discard effects are once per name. Prefer spreading them
@@ -898,14 +919,48 @@ function chooseDiscardIndices(prompt) {
     const value = DISCARD_SUMMONS.has(code) ? 0
       : DANGER_TRIGGERS.has(code) && !duplicate ? 1
       : duplicate ? 2
-      : HAND_NEGATES.has(code) || code === 40640057 ? 4 : 3;
+      : HAND_NEGATES.has(code) || MONSTER_RESPONSES.has(code) || code === 40640057 ? 4 : 3;
     return { index, value };
   });
   return ranked.sort((a, b) => a.value - b.value).slice(0, prompt.min)
     .map(entry => entry.index).sort((a, b) => a - b);
 }
 
-function optionalChainIndex(prompt, chain) {
+function graveTrigger(ref, code) {
+  if (ref.location !== 16 && ref.location !== 32) return false;
+  const index = DANGER_TRIGGERS.has(code) ? 1 : ref.location === 16 ? GRAVE_TRIGGERS.get(code) : undefined;
+  return index !== undefined && ref.description === (BigInt(code) << 20n) + BigInt(index);
+}
+
+// A cost may already have removed the activating monster. Require both
+// the activation coordinates and its current public coordinates. Never use
+// a hand, GY or face-down identity to infer an on-field target.
+function opposingMonsterLink(link, player) {
+  return link?.triggering_controller === 1 - player && link.triggering_location === 4
+    && link.controller === 1 - player && link.location === 4 && link.overlay_sequence == null
+    && [1, 4].includes(link.position) && integer(link.sequence, 0, 6)
+    && link.sequence === link.triggering_sequence;
+}
+
+function negationTarget(prompt, { chain, selectionHint, cardReader }) {
+  if (prompt.min !== 1 || prompt.max !== 1 || !Array.isArray(chain) || chain.length < 2) return null;
+  const own = chain.at(-1), target = chain.at(-2);
+  if (own?.triggering_controller !== prompt.player || own.controller !== prompt.player
+    || !opposingMonsterLink(target, prompt.player)) return null;
+  // While the cost/target is chosen the new link is already in the chain.
+  // Veiler has paid its GY cost. Impermanence has entered a Spell/Trap Zone.
+  const veiler = own.triggering_location === 2 && own.location === 16
+    && [514, 514n].includes(selectionHint) && own.description === (BigInt(VEILER) << 20n)
+    && scriptCode(own.code, cardReader) === VEILER;
+  const impermanence = own.triggering_location === 8 && own.location === 8
+    && [575, 575n].includes(selectionHint) && own.description === 0n && own.code === IMPERMANENCE;
+  if (!veiler && !impermanence) return null;
+  const index = prompt.selects.findIndex(ref => ref.controller === target.controller && ref.location === 4
+    && ref.sequence === target.sequence && ref.overlay_sequence == null && [1, 4].includes(ref.position));
+  return index < 0 ? null : [index];
+}
+
+function optionalChainIndex(prompt, { chain, cardReader }) {
   if (!Array.isArray(chain)) return null;
   const opposingLink = chain.at(-1)?.triggering_controller === 1 - prompt.player;
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
@@ -916,22 +971,25 @@ function optionalChainIndex(prompt, chain) {
     // SelectEffectYesNo handles one optional trigger. When several occur
     // together the core instead asks repeatedly via SelectChain. A pass here
     // would also lose subsequent opportunities from this event.
-    if (triggers) {
-      return (ref.location === 16 || ref.location === 32) && DANGER_TRIGGERS.has(ref.code)
-        && ref.description === (BigInt(ref.code) << 20n) + 1n;
-    }
+    const code = scriptCode(ref.code, cardReader);
+    if (triggers) return graveTrigger(ref, code);
     if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
-      return END_PHASE_TRIGGERS.has(ref.code) && ref.description === (BigInt(ref.code) << 20n) + 1n;
+      return END_PHASE_TRIGGERS.has(code) && ref.description === (BigInt(code) << 20n) + 1n;
+    }
+    if (opposingMonsterLink(chain.at(-1), prompt.player)) {
+      if (ref.location === 2 && code === VEILER && ref.description === (BigInt(VEILER) << 20n)) return true;
+      if ((ref.location === 2 || (ref.location === 8 && ref.position === 8))
+        && code === IMPERMANENCE && ref.description === 0n) return true;
     }
     if (ref.location === 2) {
-      if (!integer(ref.code, 1) || ref.description !== (BigInt(ref.code) << 20n)) return false;
-      if (opposingLink) return HAND_NEGATES.has(ref.code);
+      if (!integer(code, 1) || ref.description !== (BigInt(code) << 20n)) return false;
+      if (opposingLink) return HAND_NEGATES.has(code);
       // Kuriboh's script checks positive incoming damage at damage calculation.
-      return !chain.length && (timing & 0x4000) !== 0 && ref.code === 40640057;
+      return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
     }
     // Spend at most one protection in the opposing attack declaration window.
     return !chain.length && (timing & 0x1000) !== 0 && ref.location === 8
-      && ref.position === 8 && ref.description === 0n && ATTACK_TRAPS.has(ref.code);
+      && ref.position === 8 && ref.description === 0n && ATTACK_TRAPS.has(code);
   });
   return index < 0 ? null : index;
 }
@@ -955,10 +1013,11 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_EFFECTYN': case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
     case 'ANNOUNCE_NUMBER': response = { type, value: 0 }; break;
-    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options.chain) }; break;
+    case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;
     case 'SELECT_CARD': {
-      const discard = translated.request.discard ? chooseDiscardIndices(prompt) : null;
-      response = { type, indicies: discard ?? Array.from({ length: prompt.min }, (_, index) => index) };
+      const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
+      response = { type, indicies: discard ?? negationTarget(prompt, options)
+        ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
     }
     case 'SELECT_TRIBUTE': case 'SELECT_SUM': {
@@ -1034,7 +1093,8 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     }
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
-    if (kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length
+    const target = kind === 'SELECT_CARD' && [514, 514n, 575, 575n].includes(options.selectionHint);
+    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target)
       && runtime?.pendingPrompt === prompt) {
       options.chain = runtime.queryField?.()?.chain;
     }

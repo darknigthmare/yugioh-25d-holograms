@@ -26,10 +26,12 @@ BOOK, RUSH, LANCE = '14087893', '70046172', '27243130'
 TOKUSANO, SKULL, TOMATO, BLUE = '50357013', '70781052', '83011277', '89631139'
 PYRON, FOOLISH, REBORN = '20438745', '81439173', '83764718'
 TOON, GOBLIN, DICE, CUP = '15259703', '45311864', '74137509', '37812118'
+DESTRUCTION, SNAKE, JACKALOPE, MOTHMAN = '72892473', '99745551', '43694650', '52350806'
 OPENING = {
     'hud': [JINN, TOON, GOBLIN, DICE, CUP],
     'zones': [GROUND, JINN, MST, '48305365', '48976825'],
     'chain': [JINN, BOOK, RUSH, LANCE, '48976825'],
+    'simultaneous': [DESTRUCTION, SNAKE, JACKALOPE, JINN, BLUE],
     'cost': [TOKUSANO, SKULL, TOMATO, BLUE, '48976825'],
     'trigger': ['76812113', '81439173', '83764718', '75500286', '48976825'],
     'gemini': [JINN, FOOLISH, REBORN, '75500286', '48976825'],
@@ -42,6 +44,8 @@ def fixture(scenario):
         deck['main'][index] = code
     if scenario == 'trigger':
         deck['main'][28] = '18940725'
+    elif scenario == 'simultaneous':
+        deck['main'][28] = MOTHMAN
     elif scenario == 'gemini':
         deck['main'][28] = PYRON
     return deck
@@ -308,6 +312,41 @@ def run(page, url, out, view, scenario):
         assert page.locator(own + ' .card-entity').count() == 1
         return
 
+    if scenario == 'simultaneous':
+        # Two different optional triggers offered together after a single
+        # discard. The remaining trigger may be declined independently.
+        play(DESTRUCTION)
+        board.wait_dock(page, 'EFFETS DÉCLENCHEURS OPTIONNELS')
+        pile = '#player-graveyard-zone'
+        decline = page.locator('.board-trigger-decline')
+        assert decline.inner_text() == 'RENONCER AUX EFFETS RESTANTS'
+        assert not page.locator('.board-priority-pass').count()
+        assert page.locator(pile).get_attribute('data-board-response') == '2 EFFETS'
+        click(pile)
+        capture('simultaneous')
+        page.keyboard.press('Escape')
+        page.keyboard.press('Escape')
+        assert decline.is_visible() and not page.locator('.board-pile-option').count()
+        click(pile)
+        click('.board-pile-option[aria-label*="Tsuchinoko"]')
+        page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
+        assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
+        capture('remaining')
+        click('.board-trigger-decline')
+        board.wait_dock(page)
+        if board.dock_title(page) == 'CHOISIR LA ZONE':
+            click('.player-m-zone.board-decision-target')
+            click('.board-decision-confirm')
+            board.wait_dock(page)
+        if board.dock_title(page) == 'CHOISIR LA POSITION':
+            click('.board-decision-option:has-text("DÉFENSE FACE RECTO")')
+        settle()
+        assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == 1
+        assert not page.locator('[data-board-response]').count()
+        assert sum(hand().values()) == 4 and count('gy') == 4
+        capture('resolved')
+        return
+
     if scenario == 'chain':
         play(JINN, creature=True)
         settle()
@@ -322,6 +361,10 @@ def run(page, url, out, view, scenario):
         dock()
         assert page.locator('.duel-chain-current .duel-link').count() == 1
         assert page.locator('.player-m-zone[data-chain-target="1"]').count() == 1
+        for code in (RUSH, LANCE):
+            assert page.locator(held(code) + '[data-board-response="EFFET"]').count() == 1
+        assert page.locator('.board-priority-pass').is_visible()
+        assert not page.locator('.board-trigger-decline').count()
         capture('chain1')
         click(held(RUSH) + '.board-decision-target')
         dock()
@@ -336,7 +379,7 @@ def run(page, url, out, view, scenario):
         assert page.locator('.player-s-zone[data-chain-source]').count() == 2
         assert page.locator(held(LANCE) + '.board-decision-target').count() == 1
         capture('chain2')
-        click('.board-decision-option:has-text("PASSER LA PRIORITÉ")')
+        click('.board-priority-pass:has-text("PASSER LA PRIORITÉ")')
         settle()
         click('#duel-chain-history summary')
         capture('history')
@@ -344,7 +387,7 @@ def run(page, url, out, view, scenario):
         view['history'] = history.inner_text()
         assert history.locator('[data-resolution=resolved]').count() == 2
         assert history.locator('.duel-link-index').all_text_contents() == ['2', '1']
-        assert not page.locator('[data-chain-source], [data-chain-target], .duel-chain-current').count()
+        assert not page.locator('[data-chain-source], [data-chain-target], .duel-chain-current, [data-board-response]').count()
         assert page.locator('.player-m-zone .placed-facedown').count() == 1
         assert hand()[LANCE] == 1 and count('gy') == 2
         return
@@ -373,6 +416,8 @@ def run(page, url, out, view, scenario):
     assert 'Robina' in view['prompt'] and 'déclencheur' in view['prompt']
     assert page.locator('#player-banished-zone.board-decision-target').count() == 1
     click('#player-banished-zone.board-decision-target')
+    assert page.locator('.board-effect-accept').evaluate('e => e === document.activeElement')
+    assert not page.locator('[data-board-response]').count()
     capture('offered')
     assert count('banished') == 1 and not hand()[robina]
     click('.board-decision-option:has-text("OUI")')

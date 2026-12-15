@@ -64,6 +64,26 @@ function predatorStance(motif) {
   const [shoulder, head, width, stride, gape] = stances[motif];
   return Object.freeze({ shoulder, head, width, stride, gape, hingeY: head - .155, hingeZ: .846 });
 }
+// Head height, centre depth, radius, shoulder height, chest width,
+// wing reach, tip elevation and the amplitude of the downstroke.
+const birds = {
+  penguin:         [2.16, .206, .418, 1.53, .598, 1.46, .604, .53],
+  hen:             [2.19, .439, .424, 1.61, .634, .911, -.52, .39],
+  peacock:         [2.42, .239, .338, 1.64, .439, .868, -.59, .28],
+  owl:             [2.26, .239, .613, 1.68, .662, 1.01, -.62, .46],
+  crow:            [2.21, .449, .394, 1.74, .487, 1.52, .862, .52],
+  crane:           [3.14, .383, .284, 1.97, .417, 1.54, .503, .4],
+  falcon:          [2.29, .386, .428, 1.82, .548, 1.54, 1.09, .54],
+  sunbird:         [2.31, .323, .383, 1.82, .457, 1.44, 1.53, .61],
+  chick:           [1.66, .152, .577, 1.14, .561, .854, -.375, .34],
+  duck:            [2.04, .511, .418, 1.39, .545, .977, -.41, .48],
+  'mountain-hawk': [2.37, .366, .374, 1.87, .565, 1.52, .661, .56]
+};
+function birdPosture(motif) {
+  const [head, depth, radius, shoulder, width, reach, rise, stroke] = birds[motif];
+  return Object.freeze({ head, depth, radius, shoulder, width, reach, rise, stroke,
+    root: width * .648, hingeY: head - .132, hingeZ: depth + radius * .792 });
+}
 const groups = [
   ...coastGroups, ...landGroups,
   ...skyGroups,
@@ -248,6 +268,7 @@ export const WILDLIFE_PROFILES = Object.freeze(Object.fromEntries(
       id: 'nature-' + motif, family, anatomy: motif, wildlifeGroup: group, body, accent, eye: '#ffe586',
       attack: effect || attack,
       ...(group === 'predator' ? { stance: predatorStance(motif) } : {}),
+      ...(group === 'bird' ? { flight: birdPosture(motif) } : {}),
       ...(illustrated.has(group) ? surfaces[motif] : {}),
       ...(id === 65170459 || digital ? { digital: true } : {}),
       ...(id === 98978921 ? { referenceArt: '/tokens/duel-cropped/98978921.jpg', digital: true } : {}),

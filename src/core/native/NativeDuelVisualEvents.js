@@ -548,8 +548,18 @@ export function translateNativeVisualEvents(message, context = {}) {
       // A hand card sent as material or by a cost is not necessarily discarded.
       const nativeDiscard = card && from?.zoneType === 'hand' && to?.zoneType === 'graveyard'
         && Number.isInteger(publicReason) && (publicReason & DISCARD_REASON);
+      // Only signal a material entering or leaving an on-field host. During
+      // an Xyz Summon, the initial attachments reference the Extra Deck.
+      // On host destruction the remaining materials leave a pile instead.
+      const host = to?.zoneType === 'overlay' ? to : from?.zoneType === 'overlay' ? from : null;
+      const material = card && host && ['main', 'extra'].includes(host.hostZoneType)
+        && Number.isInteger(host.overlayIndex) && host.overlayIndex >= 0 && host.overlayIndex <= 0xffff
+        && Number.isInteger(host.zoneIndex) && host.zoneIndex >= 0 && host.zoneIndex < (host.hostZoneType === 'main' ? 5 : 2)
+        && (host === to ? from && from.zoneType !== 'overlay' : to?.zoneType === 'graveyard');
       add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
         card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN),
+        ...(material ? { nativeMaterial: Object.freeze({ change:host === to ? 'attach' : 'detach',
+          owner:host.owner, zoneType:host.hostZoneType, zoneIndex:host.zoneIndex }) } : {}),
         ...(nativeDiscard ? { nativeDiscard: true } : {}),
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
       if (nativeDestroyed) {
@@ -585,13 +595,16 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (card) remember(msg, card, context, msg.code);
       const becameVisible = !faceUp(msg.prev_position) && faceUp(msg.position);
       const becameHidden = !faceUp(msg.position);
+      const changedStance = [1,4].includes(msg.prev_position) && [1,4].includes(msg.position)
+        && msg.prev_position !== msg.position && ['main','extra'].includes(destination.zoneType) && card;
       if (faceUp(msg.prev_position) && msg.position === 8 && ['main', 'extra'].includes(destination.zoneType)) {
         observeSpellResult(context.resolvingLink, destination, 14087893);
       }
       add({ type: becameHidden && ['main', 'extra'].includes(destination.zoneType) ? 'set-monster'
         : 'toggle-position',
         ...refFields(destination), card, position: pose(msg.position), faceDown: becameHidden,
-        hidden: !card, publicReveal: becameVisible, nativePositionChange: true });
+        hidden: !card, publicReveal: becameVisible, nativePositionChange: true,
+        ...(changedStance ? { nativeStanceChange:true } : {}) });
       break;
     }
     case MESSAGE.CONFIRM_CARDS: {

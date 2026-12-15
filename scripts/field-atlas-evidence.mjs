@@ -10,6 +10,11 @@ import { runNativeFieldContinuationC } from './native-field-continuation-c.mjs';
 import { runNativeFieldContinuationD } from './native-field-continuation-d.mjs';
 import { runNativeFieldContinuationE } from './native-field-continuation-e.mjs';
 
+import { runNativeFieldContinuationF, runNativeDreamMirrorExtra } from './native-field-continuation-f.mjs';
+import { runNativeFieldContinuationG } from './native-field-continuation-g.mjs';
+import { runNativeFieldContinuationH } from './native-field-continuation-h.mjs';
+import { runNativeFieldContinuationI } from './native-field-continuation-i.mjs';
+import { runNativeFieldContinuationJ } from './native-field-continuation-j.mjs';
 const original = new URL('../docs/audits/artifacts/native-field-runtime-continuation-2026-10-08.json', import.meta.url);
 const atlas = new URL('../src/ui/FieldAtlasEvidence.json', import.meta.url);
 
@@ -29,7 +34,22 @@ export function countFieldScenarios(ids, rows) {
   return counts;
 }
 
-export async function collectFieldEvidence(inputs, core) {
+// The baseline has two Dream Mirror runs that observe different queries
+// along the same sequence of decisions. Count that sequence only once for
+// the number of distinct situations in the Atlas. Keep both raw test results.
+export function distinctFieldRuns(rows) {
+  const traces = new Map();
+  for (const row of rows) {
+    const trace = createHash('sha256').update(JSON.stringify([row.messages, row.decisions])).digest('hex');
+    const seen = traces.get(trace);
+    if (!seen) traces.set(trace, row);
+    // One run can also check an effect on a second Field in the same duel.
+    else if (row.fields) traces.set(trace, { ...seen, fields:[...new Set([...seen.fields, ...row.fields])] });
+  }
+  return [...traces.values()];
+}
+
+export async function collectFieldRuns(inputs, core) {
   const bytes = await readFile(original);
   assert.equal(createHash('sha256').update(bytes).digest('hex'),
     '420219317a89ab1dc1c7dbd8d766c8e042d972e58176a0d2d4ba2c366ecaa3ac');
@@ -40,8 +60,22 @@ export async function collectFieldEvidence(inputs, core) {
   for (const run of [runNativeFieldContinuationC, runNativeFieldContinuationD, runNativeFieldContinuationE]) {
     rows.push(...await run(inputs, core));
   }
+  const previous = distinctFieldRuns(rows);
+  const added = [];
+  for (const run of [runNativeFieldContinuationF, runNativeFieldContinuationG, runNativeFieldContinuationH,
+    runNativeFieldContinuationI, runNativeFieldContinuationJ, runNativeDreamMirrorExtra]) {
+    added.push(...await run(inputs, core));
+  }
+  return { historical:baseline.scenarios.length, rows, previous, added };
+}
+
+export async function collectFieldEvidence(inputs, core) {
+  const { historical, rows, previous, added } = await collectFieldRuns(inputs, core);
   const ids = FIELD_SPELL_ENVIRONMENT_CATALOG.map(f => f.cardId);
-  const counts = countFieldScenarios(ids, rows);
+  countFieldScenarios(ids, [...rows, ...added]);
+  const distinct = distinctFieldRuns([...previous, ...added]);
+  assert.equal(distinct.length, previous.length + added.length, 'Duplicate sequence in new Field cases');
+  const counts = countFieldScenarios(ids, distinct);
   const catalogue = {};
   for (const [id, scenarios] of counts) {
     const card = createNativeTcgCardTemplate(inputs.resources, id);
@@ -50,7 +84,8 @@ export async function collectFieldEvidence(inputs, core) {
     catalogue[id] = { scenarios, limit:card?.tcgCopyLimit ?? null };
   }
   const summary = {
-    scenarios: rows.length, additional: rows.length - baseline.scenarios.length,
+    scenarios: rows.length + added.length, additional: rows.length + added.length - historical,
+    distinct: distinct.length, triple: [...counts.values()].filter(n => n >= 3).length,
     multiple: [...counts.values()].filter(n => n > 1).length,
     total: counts.size
   };

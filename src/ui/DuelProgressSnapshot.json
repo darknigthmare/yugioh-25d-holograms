@@ -6,7 +6,7 @@
     "tcg": 13848,
     "tcgDeckEligible": 13727
   },
-  "soundSignatures": 36,
+  "soundSignatures": 40,
   "metrics": [
     [
       "sealed",
@@ -51,6 +51,12 @@
       20
     ],
     [
+      "productGuide",
+      "Emplacements avec raretés, probabilités et cartes référencées",
+      1349,
+      1349
+    ],
+    [
       "sealed3d",
       "Monstres des packs avec modèle individuel",
       51,
@@ -89,12 +95,18 @@
     [
       "fieldBranches",
       "Scénarios supplémentaires de Terrain rejoués dans le moteur",
-      313,
-      313
+      622,
+      622
     ],
     [
       "fieldMultiple",
       "Terrains avec au moins deux scénarios d’effet",
+      339,
+      339
+    ],
+    [
+      "fieldTriple",
+      "Terrains avec au moins trois séquences de jeu distinctes",
       339,
       339
     ],
@@ -377,8 +389,8 @@
     [
       "vfx",
       "Effets de zone du HUD aussi construits en 3D",
-      16,
-      16
+      20,
+      20
     ]
   ]
 }
