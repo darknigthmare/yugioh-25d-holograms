@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const JOINT_NAMES = Object.freeze({
   BODY: 0, LEFT_WING: 1, RIGHT_WING: 2, STAFF: 3, JAW: 4, WEAPON: 5, BASE: 6,
-  LEFT_PINCER: 7, RIGHT_PINCER: 8
+  LEFT_PINCER: 7, RIGHT_PINCER: 8, LEFT_FORELEG: 9, RIGHT_FORELEG: 10
 });
 export const HOLOGRAM_JOINTS = JOINT_NAMES;
 
@@ -27,6 +27,8 @@ export function resolveHologramPartJoint(name) {
   if (/^pincer-.*--1(?:-|$)/.test(name)) return JOINT_NAMES.LEFT_PINCER;
   if (/^pincer-.*-1(?:-|$)/.test(name)) return JOINT_NAMES.RIGHT_PINCER;
   if (/^jaw-/.test(name)) return JOINT_NAMES.JAW;
+  if (name.startsWith('predator-paw--1')) return JOINT_NAMES.LEFT_FORELEG;
+  if (name.startsWith('predator-paw-1')) return JOINT_NAMES.RIGHT_FORELEG;
   if (/^sword|^gauntlet-1|^hand-1|^upper-arm-1/.test(name)) return JOINT_NAMES.WEAPON;
   return JOINT_NAMES.BODY;
 }
@@ -66,6 +68,10 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
     float side = hologramJoint < 7.5 ? -1.0 : 1.0;
     pivot = vec3(side * uHologramAnchors.z, uHologramAnchors.w, 0.06);
     jointRotation = hologramRotateZ(side * uHologramPose.y);
+  } else if (hologramJoint > 8.5 && hologramJoint < 10.5) {
+    // The lead paw rises further than the trailing paw during a lunge.
+    pivot = vec3(0.0, uHologramAnchors.zw);
+    jointRotation = hologramRotateX(hologramJoint > 9.5 ? uHologramPose.y : uHologramPose.x);
   }
   mat3 bodyRotation = hologramRotateX(uHologramPose.z);
   if (normalOnly) return bodyRotation * jointRotation * value;
@@ -85,7 +91,9 @@ export function installHologramPoseRig(model, profile = {}) {
   const pose = { value: new THREE.Vector4(0, 0, 0, 0) };
   const life = { value: new THREE.Vector4(0, 1, 0, 0) };
   const wingY = { value: profile.family === 'fiend' ? 2.43 : profile.family === 'avian' ? 2.15 : 2.55 };
-  const pivots = articulated.get(profile.id)?.pivots ?? [2.91, .56, .41, 1.96];
+  const stance = profile.wildlifeGroup === 'predator' && profile.stance;
+  const pivots = stance ? [stance.hingeY, stance.hingeZ, stance.shoulder, .42]
+    : articulated.get(profile.id)?.pivots ?? [2.91, .56, .41, 1.96];
   const anchors = { value: new THREE.Vector4(...pivots) };
   let disposed = false;
   let generation = 0;
@@ -99,7 +107,7 @@ export function installHologramPoseRig(model, profile = {}) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = hologramMove(transformed, false);')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = hologramMove(objectNormal, true);');
     };
-    material.customProgramCacheKey = () => 'hologram-pose-v2';
+    material.customProgramCacheKey = () => 'hologram-pose-v3';
     return material;
   }
   const depth = bind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -153,6 +161,7 @@ export function createHologramPoseAnimation(model, options = {}) {
   const token = rig?.begin() ?? null;
   const kind = options.kind || 'attack';
   const movement = articulated.get(rig?.profile?.id);
+  const stance = rig?.profile?.wildlifeGroup === 'predator' && rig.profile.stance;
   const duration = Math.min(1500, Math.max(180, Number(options.duration) || (kind === 'summon' ? 900 : kind === 'recoil' ? 450 : 780)));
   let disposed = false;
   function update(progress) {
@@ -186,6 +195,14 @@ export function createHologramPoseAnimation(model, options = {}) {
       pose.z = -strike * 0.1;
       pose.w = strike * (movement?.jaw ?? .35);
       life.z = strike * 0.36;
+    }
+    if (stance) {
+      // Keep the forelegs in neutral alignment during unrelated animations.
+      const lunge = kind === 'attack' ? Math.sin(Math.min(1, p / .72) * Math.PI) : 0;
+      pose.x = -.135 * lunge;
+      pose.y = -(.19 + stance.stride) * lunge;
+      pose.w = stance.gape * lunge;
+      life.x += lunge * .085;
     }
     return true;
   }

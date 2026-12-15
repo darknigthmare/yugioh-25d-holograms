@@ -576,7 +576,9 @@ document.getElementById('btn-open-field-atlas').addEventListener('click', async 
     fieldAtlasLoader ||= import('./src/ui/FieldSpellAtlas.js');
     const { FieldSpellAtlas } = await fieldAtlasLoader;
     if (activeDialog !== fieldAtlasDialog) return;
-    fieldAtlas ||= new FieldSpellAtlas(fieldAtlasDialog);
+    fieldAtlas ||= new FieldSpellAtlas(fieldAtlasDialog, {
+      addCard: addSealedCard, sound: () => playActivation('field', -.65)
+    });
     fieldAtlas.open();
   } catch {
     fieldAtlasLoader = null;

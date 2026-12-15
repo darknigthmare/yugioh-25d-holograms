@@ -81,7 +81,7 @@ test('public indicators survive the next state projection and reset their timers
   assert.equal(hud.history.children.length, 1);
 });
 
-test('compact board and arena consume all eleven mapped effects without double rendering, movement or leaks', () => {
+test('compact board and arena consume all mapped effects without double rendering, movement or leaks', () => {
   const { hud, win, zone, timers } = fixture();
   const loc = { owner:'player', zoneType:'main', zoneIndex:0 };
   const source = { owner:'player', zoneType:'spell', zoneIndex:1 };
@@ -91,6 +91,11 @@ test('compact board and arena consume all eleven mapped effects without double r
     ...['banished','graveyard','extra-deck'].map(zoneType=>({ type:'move', to:{owner:'player', zoneType},
       hidden:false, faceDown:false, card:{} })),
     { type:'discard', target:'player', publicDiscard:true },
+    { type:'move', hidden:false, faceDown:false, card:{}, from:source, to:loc },
+    { type:'move', hidden:false, faceDown:false, card:{}, from:loc, to:{ ...loc, owner:'opponent' } },
+    { type:'swap', hidden:false, from:source, to:loc, card:{}, targetCard:{} },
+    { type:'shuffle', target:'player', zoneType:'deck' },
+    { type:'reveal', target:'opponent', zoneType:'extra-deck', publicReveal:true, card:{} },
     ...['activation','effect'].map((negation,i)=>({ ...source, type:'chain-negated', negation, negated:true,
       stage:'negated', card:{}, linkNumber:i+1 }))];
   for (const e of events) { hud.handle(e, false); hud.handle(e, false); }
@@ -106,6 +111,33 @@ test('compact board and arena consume all eleven mapped effects without double r
   hud.reset();
   assert.equal(timers.size, 0);
   assert.equal(zone.children.every(x=>x.removed), true);
+});
+
+test('compact transfer highlights both physical slots once, even when an event is repeated', () => {
+  const { hud,doc,zone,timers } = fixture();
+  const origin = doc.createElement('div'), seen = [];
+  doc.querySelector = selector => {
+    seen.push(selector);
+    return selector.includes('opponent') ? origin : zone;
+  };
+  origin.getBoundingClientRect = () => ({ top:0, bottom:24, left:0, right:32 });
+  zone.getBoundingClientRect = () => ({ top:84, bottom:108, left:0, right:32 });
+  const from = { owner:'opponent', zoneType:'main', zoneIndex:4 };
+  const to = { ...from, owner:'player', zoneIndex:1 };
+  const transfer = { type:'move',hidden:false,faceDown:false,from,to,card:{} };
+  hud.handle(transfer,false);
+  hud.handle(transfer,false);
+  assert.equal(seen.length,2);
+  assert.equal(timers.size,2);
+  assert.equal(origin.children[0].dataset.departure,'true');
+  assert.equal(origin.children[0].children[0].style.transform,'rotate('+Math.PI/2+'rad)');
+  assert.equal(zone.children[0].dataset.fx,'control');
+  hud.handle({ ...transfer, type:'swap', targetCard:{} }, true);
+  assert.equal(seen.length,2);
+  hud.handle({ ...transfer, type:'swap', targetCard:{} });
+  assert.equal(timers.size,2);
+  hud.reset();
+  assert.equal(timers.size,0);
 });
 
 test('public arrivals mark only the receiving pile and the End Phase accent follows the projected state', () => {
@@ -154,7 +186,7 @@ test('progress counters have unique keys, explicit totals, and matching 3D and a
   const effects = snapshot.metrics.find(row => row[0] === 'vfx');
   const count = DUEL_BOARD_EFFECTS.filter(kind => {
     const fx = createBoardEffect3D({ kind, anchor:[1,0,1], amount:1,
-      source:['cancel-target','equip'].includes(kind) ? [0,0,0] : undefined });
+      source:['cancel-target','equip','control','relocate','swap'].includes(kind) ? [0,0,0] : undefined });
     fx?.dispose();
     return !!fx;
   }).length;

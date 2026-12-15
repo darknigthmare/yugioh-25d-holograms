@@ -301,6 +301,51 @@ test('actual hand adjustment, a Shiranui send cost and a Sandbox discard use the
   }
 });
 
+test('actual public transfers and Deck actions drive one scene marker per destination and the matching motif', async t => {
+  const inputs = await loadNativeAuditInputs();
+  const core = await inputs.coreModule.default({ ...inputs.initializer, sync:true });
+  for (const [spell, kind, count, sound = kind] of [[63394872,'relocate',1], [4031928,'control',1], [31036355,'swap',1],
+    [66059345,'reveal',6], [32807846,'shuffle',1], [73988674,'shuffle',2,'shuffle-extra']]) {
+    const session = await makeSession(inputs, core, 'board signal ' + kind);
+    try {
+      const { HAND, MZONE, SZONE, EXTRA, DECK } = session.C.OcgLocation;
+      if (spell === 73988674) {
+        // Tri-and-Guess privately confirms each Extra Deck, then publicly shuffles both.
+        session.add(spell,0,SZONE,0,session.C.OcgPosition.FACEDOWN_DEFENSE);
+        for (let i=0;i<2;i++) session.add(23995346,0,EXTRA).add(84013237,1,EXTRA);
+      } else session.add(spell,0,HAND);
+      session.add(97590747,0,MZONE).add(89631139,1,MZONE);
+      if (sound === 'reveal' || sound === 'shuffle') {
+        for (const code of [46986414,89631139,97590747,83764718,55144522,91152256]) session.add(code,0,DECK);
+      }
+      session.baseDecks().start();
+      perform(session,'activate',spell);
+      if (kind === 'relocate') perform(session,'activate',spell);
+      const context = createNativeVisualContext({ getCardMetadata: code => inputs.resources.metadata.get(code) });
+      const events = session.messages.flatMap(m => translateNativeVisualEvents(m,context).events);
+      if (spell === 73988674) {
+        const inspections = events.filter(e => e.type === 'inspect');
+        assert.ok(inspections.length > 0);
+        assert.ok(inspections.every(e => !publicBoardEffect(e) && !resolveDuelSoundCue(e)));
+      }
+      const actions = events.filter(e => publicBoardEffect(e)?.kind === kind);
+      assert.equal(actions.length,count,kind);
+      const { view,scene } = sceneFixture(t);
+      view._publicZonePosition = ref => [ref.zoneIndex ?? 7, .5, ref.owner === 'player' ? 4 : -4];
+      for (const e of actions) {
+        assert.equal(resolveDuelSoundCue(e)?.id,sound);
+        assert.equal(view.playAnimation(e),true);
+        assert.equal(view.playAnimation(e),false);
+      }
+      assert.deepEqual(scene._combatEffects.map(fx => fx.boardKind),spell === 73988674 ? [kind,kind] : [kind]);
+      const marker = scene._combatEffects[0];
+      assert.equal(Boolean(marker.group.getObjectByName('departure')),!!publicBoardEffect(actions[0]).source);
+      scene._onFrame(marker.duration+5);
+      assert.equal(scene._combatEffects.length,0);
+    } finally { session.duel.close(); }
+  }
+});
+
 test('confirmed attacks use the same public profile for the sound, projectile shape and color', async () => {
   const view = new DuelViewController();
   view.update({});

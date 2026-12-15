@@ -674,7 +674,9 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       const materials = !hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint));
       choices([...(prompt.select_cards ?? []), ...(prompt.unselect_cards ?? [])], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
-        return candidateChoice(candidate, index, `${index < prompt.select_cards.length ? 'AJOUTER' : 'RETIRER'} — ${candidate.label}`);
+        const selected = index >= prompt.select_cards.length;
+        return { ...candidateChoice(candidate, index, `${selected ? 'RETIRER' : 'AJOUTER'} — ${candidate.label}`),
+          selected, name: candidate.name };
       }, materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
       if (prompt.can_finish || prompt.can_cancel) {
         const confirm = materials ? 'CONFIRMER LES MATÉRIELS' : 'CONFIRMER LA SÉLECTION';

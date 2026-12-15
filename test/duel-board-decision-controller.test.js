@@ -292,6 +292,29 @@ test('discard strip removes any chosen copy and arrows follow the displayed hand
   assert.ok(!f.host.classList.contains('board-discard-open'));
 });
 
+test('weighted choices show the offered values, including alternatives, and clear them after confirmation', () => {
+  const f = fixture();
+  const [four, six, eight] = ['copy-a', 'copy-b', 'copy-c'].map(f.card);
+  const d = translateNativePrompt({ type: 23, player: 0, amount: 10, select_max: 0, min: 1, max: 3,
+    selects: [4 | (3 << 16), 6, 8].map((amount, sequence) => ({ controller: 0, location: 2, sequence, amount,
+      code: 0 })) }, { selectionHint: 504, resolveCard: () => assert.fail('Payment must not look up hidden cards') });
+  assert.ok(f.controller.show(d.request));
+  assert.equal(four.getAttribute('data-payment-value'), '4 ou 3');
+  assert.equal(six.getAttribute('data-payment-value'), '6');
+  assert.equal(eight.getAttribute('aria-disabled'), 'true');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  four.click(); six.click();
+  assert.ok(!confirm.disabled);
+  assert.equal(confirm.textContent, 'CONFIRMER · 2 CARTES');
+  assert.match(f.host.querySelector('.board-decision-status').textContent, /Coût atteint/);
+  f.controller.refresh();
+  assert.equal(four.getAttribute('data-payment-value'), '4 ou 3');
+  confirm.click();
+  assert.equal(four.getAttribute('data-payment-value'), null);
+  assert.equal(six.getAttribute('data-payment-value'), null);
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [0, 1] });
+});
+
 test('a pending target prevents unrelated cards, drag gestures and position shortcuts from mutating play', () => {
   const f = fixture(); f.zone(1); const other = f.zone(2);
   f.controller.show(nativeChain());
@@ -474,6 +497,119 @@ const pileRef = (zoneType, side = 'player') => ({ side, zoneType });
 function makePile(f, zoneType, side = 'player') {
   return f.make('div', f.board, { id: `${side}-${zoneType}-zone`, class: 'card-zone', 'aria-label': 'Pile' });
 }
+
+test('in-progress material groups mark only the current native picks and require explicit completion', () => {
+  const f = fixture();
+  const [first, second] = ['a', 'b'].map(f.card);
+  const extra = makePile(f, 'extra');
+  const hand = sequence => ({ controller: 0, location: 2, code: 0, sequence });
+  const prompt = { type: 26, player: 0, min: 1, max: 1, can_finish: true, can_cancel: false,
+    select_cards: [hand(1)], unselect_cards: [{ controller: 0, location: 64, code: 0, sequence: 1 }, hand(0)] };
+  const decision = translateNativePrompt(prompt, { selectionHint: 509 });
+  assert.equal(f.controller.show(decision.request), true);
+  assert.equal(first.getAttribute('aria-pressed'), 'true');
+  assert.equal(second.getAttribute('aria-pressed'), 'false');
+  assert.equal(extra.getAttribute('data-decision-order'), '1');
+  extra.click();
+  assert.equal(f.host.querySelector('.board-pile-option').getAttribute('aria-pressed'), 'true');
+  assert.ok(f.controller.refresh());
+  assert.ok(first.classList.contains('board-decision-selected'));
+  const picks = f.host.querySelectorAll('.board-pick');
+  assert.equal(picks.length, 2);
+  assert.equal(picks[1].children[1].textContent, '#1 ×');
+  f.document.dispatch('keydown', first, { key: 'Escape' }); // Close pile
+  f.document.dispatch('keydown', first, { key: 'Escape' }); // Never confirms
+  picks[1].click(); // Detached controls cannot remove a choice
+  assert.deepEqual(f.results, []);
+  f.host.querySelectorAll('.board-pick')[1].click();
+  assert.deepEqual(f.results, [2]);
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 7, index: 2 });
+  assert.equal(extra.getAttribute('data-decision-order'), null);
+  assert.equal(first.getAttribute('aria-pressed'), null);
+  const next = translateNativePrompt({ ...prompt, can_finish: false, unselect_cards: [hand(1)], select_cards: [hand(0)] });
+  f.controller.show(next.request);
+  assert.equal(first.getAttribute('aria-pressed'), 'false');
+  assert.equal(second.getAttribute('aria-pressed'), 'true');
+  assert.equal(f.host.querySelector('.board-decision-confirm'), null);
+  assert.equal(f.host.querySelector('.board-decision-cancel'), null);
+  second.click();
+  assert.deepEqual(f.results, [2, 1]);
+  f.controller.show(decision.request);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [2, 1, null]);
+  assert.deepEqual(decision.toResponse(null), { type: 7, index: null });
+});
+
+test('removable selections work across a filtered pile, a monster and two copies in hand without submitting', () => {
+  const f = fixture();
+  const [first, second] = ['hand-copy-a', 'hand-copy-b'].map(f.card);
+  const monster = f.zone(3), deck = makePile(f, 'deck');
+  const refs = [{ controller: 0, location: 2, sequence: 1 }, { controller: 0, location: 4, sequence: 3 },
+    { controller: 0, location: 2, sequence: 0 }, ...Array.from({ length: 8 }, (_, sequence) =>
+      ({ controller: 0, location: 1, sequence }))];
+  const d = translateNativePrompt({ type: 15, player: 0, min: 2, max: 3, can_cancel: true, selects: refs });
+  assert.ok(f.controller.show(d.request));
+  f.document.dispatch('keydown', second, { key: 'ArrowLeft' });
+  assert.equal(f.document.activeElement, first);
+  first.click(); monster.click(); deck.click();
+  const option = f.host.querySelectorAll('.board-pile-option')[5];
+  option.click();
+  const filter = f.host.querySelector('input');
+  filter.value = 'inconnu';
+  f.document.dispatch('input', filter);
+  assert.equal(option.hidden, true);
+  const picks = f.host.querySelectorAll('.board-pick');
+  assert.deepEqual(picks.map(button => button.children[1].textContent), ['#1 ×', 'M4 ×', 'Deck ×']);
+  picks[2].click();
+  assert.equal(option.getAttribute('aria-pressed'), 'false');
+  assert.equal(deck.getAttribute('aria-pressed'), 'false');
+  f.host.querySelector('.board-pick').click();
+  assert.equal(first.getAttribute('aria-pressed'), 'false');
+  assert.equal(monster.getAttribute('data-decision-order'), '1');
+  assert.ok(f.host.querySelector('.board-decision-confirm').disabled);
+  second.click();
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['1', '0']]);
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 5, indicies: [1, 0] });
+});
+
+test('the two sides of an Extra Monster Zone can be selected explicitly and retain the original address', () => {
+  for (const type of [18, 24]) {
+    const f = fixture(), extra = f.make('div', f.board, { class: 'card-zone', 'data-zone-type': 'extra-monster', 'data-index': 0 });
+    const d = translateNativePrompt({ type, player: 0, count: 1, field_mask: ~(1 << 5 | 1 << 22) });
+    assert.ok(f.controller.show(d.request));
+    extra.click();
+    const options = f.host.querySelectorAll('.board-pile-option');
+    assert.equal(options.length, 2);
+    assert.match(options[0].getAttribute('aria-label'), /Votre/);
+    assert.match(options[1].getAttribute('aria-label'), /Adversaire/);
+    assert.deepEqual(f.results, []);
+    options[1].click();
+    f.host.querySelector('.board-decision-confirm').click();
+    assert.deepEqual(f.results, [['1']]);
+    assert.deepEqual(d.toResponse(f.results[0]).places, [{ player: 1, location: 4, sequence: 6 }]);
+  }
+});
+
+test('opponent hand choices stay anonymous and incomplete selections use the safe fallback', () => {
+  const f = fixture();
+  f.card('0');
+  const hidden = { controller: 1, location: 2, sequence: 6,
+    get code() { assert.fail('No private lookup'); }, get description() { assert.fail('No private text'); } };
+  const d = translateNativePrompt({ type: 26, player: 0, select_cards: [hidden],
+    unselect_cards: [{ controller: 0, location: 2, sequence: 0 }] });
+  assert.equal(f.controller.show(d.request), false);
+  assert.equal(f.host.querySelector('.board-pick'), null);
+  assert.equal(d.request.choices[0].boardRef, null);
+  assert.equal(d.request.choices[0].name, 'Carte face verso');
+  assert.doesNotMatch(d.request.choices[0].label, /\d/);
+  const cancel = translateNativePrompt({ type: 26, player: 0, can_cancel: true,
+    select_cards: [{ controller: 0, location: 2, sequence: 0 }], unselect_cards: [] });
+  f.controller.show(cancel.request);
+  assert.equal(f.host.querySelector('.board-decision-confirm'), null);
+  f.document.dispatch('keydown', f.hand, { key: 'Escape' });
+  assert.deepEqual(f.results, [null]);
+});
 
 test('Deck filtering preserves duplicate wire identities and never submits a filtered-out choice', () => {
   const f = fixture(), deck = makePile(f, 'deck');

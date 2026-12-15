@@ -6,7 +6,7 @@
     "tcg": 13848,
     "tcgDeckEligible": 13727
   },
-  "soundSignatures": 33,
+  "soundSignatures": 36,
   "metrics": [
     [
       "sealed",
@@ -89,8 +89,20 @@
     [
       "fieldBranches",
       "Scénarios supplémentaires de Terrain rejoués dans le moteur",
-      50,
-      50
+      313,
+      313
+    ],
+    [
+      "fieldMultiple",
+      "Terrains avec au moins deux scénarios d’effet",
+      339,
+      339
+    ],
+    [
+      "fieldSet",
+      "Terrains testés en remplacement face cachée",
+      339,
+      339
     ],
     [
       "types",
@@ -365,8 +377,8 @@
     [
       "vfx",
       "Effets de zone du HUD aussi construits en 3D",
-      11,
-      11
+      16,
+      16
     ]
   ]
 }

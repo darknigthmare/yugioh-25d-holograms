@@ -154,6 +154,7 @@ export class TokenModelAtlasPreview {
     else disposeTokenAtlasModel(this.model);
     this.compositionModel = null;
     this.illustrationFrame = null;
+    this.portraitFrame = null;
     this.model = null;
   }
 
@@ -321,8 +322,46 @@ export class TokenModelAtlasPreview {
     this.stopAnimation();
     this.angle = 0;
     this.elevation = 0;
+    this.portraitFrame = null;
     this.compositionModel?.resetPose();
     this.model?.userData?.poseRig?.reset();
+    this.render();
+  }
+
+  // Match the perspective in scripts/render-proxy-portraits.js. Fit once,
+  // on request, so rotating the model never makes its scale pulsate.
+  alignPortrait() {
+    if (this.disposed || !this.model || this.defense || this.profile?.kind !== 'duel'
+      || ['token','printed-token'].includes(this.profile.referenceKind)) return;
+    const camera = this.camera;
+    this.angle = -.31;
+    this.elevation = 0;
+    this.model.rotation.y = this.angle;
+    const center = new THREE.Box3().setFromObject(this.model, true).getCenter(new THREE.Vector3());
+    const direction = new THREE.Vector3(0,.165,1).normalize();
+    camera.position.copy(center).add(direction);
+    camera.lookAt(center);
+    const inverse = camera.quaternion.clone().invert();
+    const point = new THREE.Vector3();
+    const factor = 1.105 / Math.tan(THREE.MathUtils.degToRad(17));
+    let distance = .3;
+    this.model.traverse(part => {
+      const vertices = part.geometry?.attributes.position;
+      if (!vertices) return;
+      for (let i = 0; i < vertices.count; i++) {
+        point.fromBufferAttribute(vertices, i).applyMatrix4(part.matrixWorld).sub(center).applyQuaternion(inverse);
+        distance = Math.max(distance, point.z + Math.max(Math.abs(point.x), Math.abs(point.y)) * factor);
+      }
+    });
+    this.portraitFrame = { center, distance };
+    this.render();
+  }
+
+  setTokenZoom(zoom) {
+    if (!this.profile || this.disposed || !Number.isFinite(zoom)) return;
+    const next = Math.min(2, Math.max(.75, zoom));
+    if ((this.tokenZoom ?? 1) === next) return;
+    this.tokenZoom = next;
     this.render();
   }
 
@@ -337,7 +376,14 @@ export class TokenModelAtlasPreview {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
     if (width !== this.lastWidth || height !== this.lastHeight) { this.renderer.setSize(width, height, false); this.lastWidth = width; this.lastHeight = height; }
-    if (this.referenceCamera) {
+    if (this.portraitFrame) {
+      const { center, distance } = this.portraitFrame;
+      const pitch = Math.atan(.165) + THREE.MathUtils.degToRad(this.elevation);
+      this.camera.aspect = width / height;
+      this.camera.fov = 34;
+      this.camera.position.set(center.x, center.y + distance * Math.sin(pitch), center.z + distance * Math.cos(pitch));
+      this.camera.lookAt(center);
+    } else if (this.referenceCamera) {
       this.referenceCamera(width / height);
     } else if (this.illustrationFrame) {
       const frame = this.illustrationFrame;
@@ -354,6 +400,7 @@ export class TokenModelAtlasPreview {
       this.camera.lookAt(centerX, centerY, 0);
     } else {
       this.camera.aspect = width / height;
+      if (this.profile) this.camera.fov = 37;
       const vertical = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
       const distance = this.radius * 1.13 / Math.sin(Math.min(vertical, horizontal));
@@ -363,6 +410,12 @@ export class TokenModelAtlasPreview {
         distance * (Math.cos(tilt) - .075 * Math.sin(tilt)));
       this.camera.far = distance + this.radius + 15;
       this.camera.lookAt(this.target);
+    }
+    // MonsterGalleryPreview owns a different camera fit. Only Token
+    // presentations expose profile and use this magnification.
+    if (this.profile) {
+      this.camera.zoom = (this.tokenZoom ?? 1) * (this.portraitFrame ? Math.min(1, this.camera.aspect) : 1);
+      this.host.dataset.tokenCamera = this.portraitFrame ? 'portrait' : 'free';
     }
     this.camera.updateProjectionMatrix();
     this.model.rotation.y = this.angle;
@@ -385,6 +438,6 @@ export class TokenModelAtlasPreview {
     this.floor?.material.dispose();
     this.scene?.clear();
     if (this.renderer) { this.renderer.dispose(); this.renderer.forceContextLoss(); this.renderer.domElement.remove(); this.renderer = null; }
-    for (const key of ['tokenPresentationId', 'tokenCardId', 'tokenAvatarId', 'tokenModelKind', 'tokenSubjectCount', 'tokenIllustrationFrame', 'tokenPose', 'tokenAtlasAngle', 'tokenElevation']) delete this.host.dataset[key];
+    for (const key of ['tokenPresentationId', 'tokenCardId', 'tokenAvatarId', 'tokenModelKind', 'tokenSubjectCount', 'tokenIllustrationFrame', 'tokenPose', 'tokenAtlasAngle', 'tokenElevation', 'tokenCamera']) delete this.host.dataset[key];
   }
 }

@@ -1390,6 +1390,8 @@ export class RealDuelScene3D {
     const slot = anchor.join(':');
     const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
       : ['counter-add', 'counter-remove'].includes(kind) ? 'counter'
+      : ['control', 'relocate', 'swap'].includes(kind) ? 'movement'
+      : ['shuffle', 'reveal'].includes(kind) ? 'deck'
       : ['graveyard', 'discard'].includes(kind) ? 'graveyard' : kind;
     let retire = this._combatEffects.findIndex(other => other.boardSlot === slot && other.boardFamily === family);
     if (retire < 0 && this._combatEffects.length >= 6) {

@@ -5,7 +5,7 @@ import { createFieldEnvironmentGeometry, disposeFieldEnvironmentGeometry } from 
 // One on-demand renderer per open atlas. Changing the card disposes every
 // shared geometry/material and closing releases the WebGL context entirely.
 export class FieldSpellAtlasPreview {
-  constructor(container, environment) {
+  constructor(container, environment, onRotate) {
     this.container = container;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -37,6 +37,7 @@ export class FieldSpellAtlasPreview {
     this.onDown = event => { this.dragX = event.clientX; container.setPointerCapture(event.pointerId); };
     this.onMove = event => {
       if (this.dragX == null) return;
+      onRotate?.();
       this.angle += (event.clientX - this.dragX) * 0.008;
       this.dragX = event.clientX;
       this.render();

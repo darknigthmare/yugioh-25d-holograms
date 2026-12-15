@@ -30,6 +30,8 @@ GENTRUDE = '21949879'
 TYPHOON = '5318639'
 ANCHAMOUFRITE = '52296675'
 FOOLISH = '81439173'
+TOKUSANO, SKULL, BEAST, DRAGON = '50357013', '70781052', '83011277', '89631139'
+PAYMENT_OPENING = [TOKUSANO, SKULL, BEAST, DRAGON, BEAST]
 SHELL = '33365932'
 EFFECT_OPENING = [GENTRUDE, TYPHOON, ANCHAMOUFRITE, *xyz.OPENING[3:]]
 GY_OPENING = [*xyz.OPENING[:2], FOOLISH, *xyz.OPENING[3:]]
@@ -42,7 +44,10 @@ def fixture(scenario):
     # Two independent copies, a legal alternative, and a Fusion which cannot
     # be summoned in this position. Both Xyz monsters need two Level 4s.
     deck['extra'] = [COWBOY, UTOPIA, ULTIMATE, COWBOY]
-    if scenario == 'extra-effect':
+    if scenario == 'payment':
+        for index, code in zip([11, 14, 18, 4, 25], PAYMENT_OPENING):
+            deck['main'][index] = code
+    elif scenario == 'extra-effect':
         for index, code in zip([11, 14, 18], EFFECT_OPENING):
             deck['main'][index] = code
     elif scenario == 'graveyard':
@@ -156,6 +161,58 @@ def run(page, url, out, view, scenario):
             id:e.dataset.id, uid:e.dataset.uid, enabled:e.getAttribute('aria-disabled')==='false'
         }))""")
 
+    if scenario == 'payment':
+        # A real exact Level-10 payment from the hand. The two Level 4s
+        # have the same name and passcode, but only one copy may be spent.
+        assert hand() == Counter(PAYMENT_OPENING)
+        click(f'#player-hand .card-entity[data-id="{TOKUSANO}"]')
+        click('.player-s-zone.active-zone')
+        click('#btn-action-faceup')
+        board.wait_dock(page, 'CHOISIR LES MATÉRIELS')
+        selectors = '#player-hand .board-decision-target'
+        assert page.locator(selectors).count() == 4
+        beasts = page.locator(selectors + f'[data-id="{BEAST}"]')
+        copies = beasts.evaluate_all('els=>els.map(e=>e.dataset.uid)')
+        assert len(set(copies)) == 2
+        assert page.locator(selectors + f'[data-id="{DRAGON}"]').get_attribute('aria-disabled') == 'true'
+        assert beasts.last.get_attribute('data-payment-value') == '4'
+        assert page.locator(selectors + f'[data-id="{SKULL}"]').get_attribute('data-payment-value') == '6'
+        confirm = page.locator('.board-decision-confirm')
+        assert confirm.is_disabled()
+        capture('payment-start')
+        # Raw input verifies a disabled offer is inert. Locator.tap would
+        # correctly wait for it to become enabled before sending any event.
+        dragon = page.locator(selectors + f'[data-id="{DRAGON}"]')
+        dragon.scroll_into_view_if_needed()
+        rect = dragon.bounding_box()
+        (page.touchscreen.tap if touch else page.mouse.click)(rect['x'] + rect['width'] / 2,
+                                                              rect['y'] + rect['height'] / 2)
+        assert not page.locator('.board-pick').count()
+        beasts.last.tap() if touch else beasts.last.click()
+        assert beasts.first.get_attribute('aria-disabled') == 'true'
+        assert 'Il manque 6' in page.locator('.board-decision-status').inner_text()
+        click(selectors + f'[data-id="{SKULL}"]')
+        assert confirm.is_enabled() and page.locator('.board-pick').count() == 2
+        assert 'Coût atteint' in page.locator('.board-decision-status').inner_text()
+        capture('payment-pair')
+        click('.board-pick')
+        assert confirm.is_disabled() and page.locator('.board-pick').count() == 1
+        assert 'Il manque 4' in page.locator('.board-decision-status').inner_text()
+        assert page.locator('#player-gy-count').inner_text() == '0'
+        beasts.last.tap() if touch else beasts.last.click()
+        assert confirm.is_enabled()
+        assert beasts.last.get_attribute('data-decision-order') == '2'
+        assert beasts.first.get_attribute('aria-pressed') == 'false'
+        click('.board-decision-confirm')
+        settle()
+        assert count('gy') == 3 and count('deck') == 33 and sum(hand().values()) == 4
+        assert not page.locator('[data-payment-value], .board-pick').count()
+        remaining = page.locator(f'#player-hand .card-entity[data-id="{BEAST}"]').get_attribute('data-uid')
+        assert remaining == copies[0]
+        view.update(initialCopies=copies, retained=remaining)
+        capture('payment-resolved')
+        return
+
     if scenario == 'pendulum':
         odd, high, low = '16178681', '20409757', '94415058'
         assert hand() == Counter([odd, high, low, TYPHOON, xyz.JINN])
@@ -196,6 +253,18 @@ def run(page, url, out, view, scenario):
         capture('candidates')
         jinn.tap() if touch else jinn.click()
         assert jinn.get_attribute('aria-label').startswith('RETIRER')
+        assert jinn.get_attribute('aria-pressed') == 'true'
+        assert page.locator('.board-pick').count() == 1
+        assert page.locator('.board-decision-confirm').is_enabled()
+        # Escape is not a synonym for committing a finishable material group.
+        page.keyboard.press('Escape')
+        assert jinn.get_attribute('aria-pressed') == 'true'
+        click('.board-pick')
+        assert jinn.get_attribute('aria-pressed') == 'false'
+        assert not page.locator('.board-decision-confirm').count()
+        assert hand()[xyz.JINN] == 1 and count('extra') == 2
+        jinn.tap() if touch else jinn.click()
+        assert jinn.get_attribute('aria-pressed') == 'true'
         click('#player-extra-zone.board-decision-target')
         assert actions.count() == 1
         label = view['extraChoice'] = actions.first.get_attribute('aria-label')
@@ -378,6 +447,8 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--payment', dest='scenario', action='store_const', const='payment',
+                       help='Pay an exact Level total with one of two identical cards in hand')
     modes.add_argument('--effect', dest='scenario', action='store_const', const='extra-effect',
                        help='Activate Gentrude from the face-up Extra Deck instead')
     modes.add_argument('--graveyard', dest='scenario', action='store_const', const='graveyard',

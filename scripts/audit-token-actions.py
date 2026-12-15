@@ -69,11 +69,16 @@ def check(page, url, width, output):
     assert stage.get_attribute('data-effect') == 'special-summon'
     capture('invocation')
     click('#token-atlas-compare')
+    page.wait_for_selector('#token-atlas-source-panel [data-token-face="portrait"]')
+    assert 'Portrait 3D' in page.inner_text('#token-atlas-source-panel figcaption')
+    click('#token-atlas-creator')
     page.wait_for_function('()=>document.querySelector("#token-atlas-source-panel img")?.naturalWidth>0')
     assert 'génératrice' in page.inner_text('#token-atlas-source-panel figcaption')
     capture('comparaison')
     select('69811711')
-    assert not page.locator('#token-atlas-compare').is_visible()
+    assert page.get_attribute('#token-atlas-compare', 'aria-pressed') == 'true'
+    assert not page.locator('#token-atlas-creator').is_visible()
+    page.wait_for_selector('#token-atlas-source-panel [data-token-face="portrait"]')
     assert not stage.get_attribute('data-effect')
     capture('portrait')
     page.select_option('#token-atlas-source', 'all')
@@ -118,8 +123,8 @@ def check(page, url, width, output):
                 contextRestored=True, errors=errors)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_browser(check_view, description):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--dist', type=Path, default=Path('dist'))
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--width', action='append', type=int)
@@ -137,7 +142,7 @@ def main():
                 page = browser.new_page(viewport={'width': width, 'height': 945 if width > 500 else 844},
                                         has_touch=width < 500, reduced_motion='reduce')
                 try:
-                    views.append(check(page, f'http://127.0.0.1:{server.server_port}', width, args.output))
+                    views.append(check_view(page, f'http://127.0.0.1:{server.server_port}', width, args.output))
                     print('OK', width, flush=True)
                 except Exception:
                     page.screenshot(path=args.output / f'failure-{width}.png')
@@ -151,4 +156,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    run_browser(check, __doc__)

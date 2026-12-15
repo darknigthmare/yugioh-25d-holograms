@@ -212,7 +212,46 @@ test('successive arrivals on one pile replace the same marker without stacking o
   scene.deactivate();
 });
 
-test('all eleven cue types use finite bounded geometry and release every GPU resource once', () => {
+test('native control, swap and relocation are restricted to two unambiguous public addresses', () => {
+  const t = stream();
+  const moved = (from,to) => t({ type:50,card:123,from,to });
+  const exchanged = (a,b) => t({ type:55,card1:{ ...a,code:123 },card2:{ ...b,code:234 } });
+  const to = loc(0,4,2);
+  const control = moved(monster,to), relocate = moved(spell,to), swap = exchanged(monster,to);
+  for (const [event,kind,source] of [[control,'control',slot],[relocate,'relocate',origin],[swap,'swap',slot]]) {
+    const effect = publicBoardEffect({ ...event,card:{get name(){return trap();}},targetCard:{get id(){return trap();}} });
+    assert.deepEqual(effect,{ kind, source, anchor:{owner:'player',zoneType:'main',zoneIndex:2} });
+    assert.ok([effect,effect.anchor,effect.source].every(Object.isFrozen));
+    for(const patch of [{ hidden:true },{ faceDown:true },{ private:true },{ card:null },{ card:{ isHidden:true } },
+      { from:{ ...source,private:true } },{ from:{ ...source,zoneType:'hand',get zoneIndex(){return trap();} } }]) {
+      assert.equal(publicBoardEffect({ ...event,...patch }),null);
+    }
+  }
+  assert.equal(publicBoardEffect(exchanged(monster,loc(0,4,1,8))),null);
+  assert.equal(publicBoardEffect(moved(loc(1,2,3),to)),null);
+  assert.equal(publicBoardEffect(moved(to,to)),null);
+  assert.equal(publicBoardEffect(moved(loc(0,8,7),loc(0,8,4))),null);
+  assert.equal(publicBoardEffect(moved(monster,loc(0,4,5))).kind,'control');
+});
+
+test('pile markers never expose a hand, concealed inspection, card order or count', () => {
+  const t = stream();
+  for (const [shuffle,reveal,zoneType,location] of [[32,30,'deck',1],[39,42,'extra-deck',64]]) {
+    const mix = t({ type:shuffle,player:1 });
+    const seen = t({ type:reveal,cards:[{ ...loc(1,location,8),code:123 }] });
+    const anchor = { owner:'opponent',zoneType };
+    for (const [event,kind] of [[mix,'shuffle'],[seen,'reveal']]) {
+      assert.deepEqual(publicBoardEffect({ ...event,get zoneIndex(){return trap();} }),{ kind,anchor });
+      assert.equal(publicBoardEffect({ ...event,hidden:true,get card(){return trap();} }),null);
+      assert.equal(publicBoardEffect({ ...event,private:true,get card(){return trap();} }),null);
+      assert.equal(publicBoardEffect({ ...event,zoneType:'hand',get zoneIndex(){return trap();} }),null);
+    }
+    assert.equal(publicBoardEffect({ ...seen, publicReveal:false, get card(){return trap();} }),null);
+    assert.equal(publicBoardEffect({ ...seen,card:{isSetFaceDown:true} }),null);
+  }
+});
+
+test('all sixteen cue types use finite bounded geometry and release every GPU resource once', () => {
   const anchor = [0,.62,4], source = [4,.62,-5];
   const camera = new THREE.PerspectiveCamera();
   camera.rotation.set(-.4,.6,0);
@@ -220,7 +259,8 @@ test('all eleven cue types use finite bounded geometry and release every GPU res
     { kind:'target' }, { kind:'equip', source }, { kind:'cancel-target', source },
     { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
     { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
-    { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' }
+    { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' },
+    { kind:'shuffle' }, { kind:'reveal' }, { kind:'control',source }, { kind:'swap',source }, { kind:'relocate',source }
   ];
   for (const cue of cues) {
     const effect = createBoardEffect3D({ ...cue, anchor });
@@ -268,6 +308,9 @@ test('arbitrary world endpoints and missing public sources cannot create a beam'
     { kind:'banish',anchor,source:[0,.62,1] }, { kind:'target',anchor:[] },
     { kind:'discard',anchor,source:[0,.62,1] }, { kind:'graveyard',anchor,source:[0,.62,1] },
     { kind:'extra-return',anchor,source:[0,.62,1] },
+    { kind:'control',anchor }, { kind:'relocate',anchor }, { kind:'swap',anchor },
+    { kind:'swap',source:anchor,anchor }, { kind:'relocate',source:anchor,anchor },
+    { kind:'reveal',source:anchor,anchor }, { kind:'shuffle',source:anchor,anchor },
     { kind:'target',anchor,hidden:true }, { kind:'target',anchor,private:true },
     { kind:'toString',anchor }
   ];

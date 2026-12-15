@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { loadNativeAuditInputs } from './native-field-audit-inputs.mjs';
-import { runNativeFieldContinuationC } from './native-field-continuation-c.mjs';
+import { verifyFieldEvidence } from './field-atlas-evidence.mjs';
+import { auditFieldReplacement } from './audit-field-replacement.mjs';
 import { createNativeCardTemplate, createNativeTcgCardTemplate, getNativeCardCatalogueCount,
   getNativeTcgCardCatalogueCount } from '../src/core/native/NativeCardCatalogue.js';
 import { TCG_ADVANCED_BANLIST_METADATA as format, TCG_ADVANCED_BANLIST_ENTRIES as entries } from '../src/core/tcg/TcgAdvancedBanlistData.js';
@@ -39,9 +40,9 @@ const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' 
 const inputs = await loadNativeAuditInputs();
 const { resources } = inputs;
 const core = await inputs.coreModule.default({ ...inputs.initializer, sync: true });
-const branches = await runNativeFieldContinuationC(inputs, core);
-assert.equal(new Set(branches.map(row => row.id)).size, branches.length);
-for (const row of branches) assert.equal(row.status, 'passed', row.id + ': ' + row.error);
+const evidence = await verifyFieldEvidence(inputs, core, process.argv.includes('--write'));
+const replacements = await auditFieldReplacement(inputs, core);
+assert.deepEqual(replacements.failures, []);
 const cards = [...new Map([...resources.cards.keys()].map(id => createNativeCardTemplate(resources, id))
   .filter(Boolean).map(c => [c.id, c])).values()];
 const tcg = cards.map(card => createNativeTcgCardTemplate(resources, card)).filter(Boolean);
@@ -98,7 +99,7 @@ const avatars = DUELIST_AVATARS.filter(avatar => {
 const fields = getFieldSpellCoverageSummary();
 const vfx = DUEL_BOARD_EFFECTS.filter(kind => {
   const fx = createBoardEffect3D({ kind, anchor: [0, 0, 0],
-    source: ['equip', 'cancel-target'].includes(kind) ? [1, 0, 1] : undefined,
+    source: ['equip', 'cancel-target', 'swap', 'control', 'relocate'].includes(kind) ? [1, 0, 1] : undefined,
     amount: kind.startsWith('counter-') ? 1 : undefined });
   if (!fx) return false;
   try { fx.update(.5); return fx.group.children.length > 0; }
@@ -159,7 +160,9 @@ const data = {
     ['fields', 'Terrains avec illustration et géométrie', fields.dedicatedGeometry, fields.total],
     ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
-    ['fieldBranches', 'Scénarios supplémentaires de Terrain rejoués dans le moteur', branches.filter(row => row.status === 'passed').length, branches.length],
+    ['fieldBranches', 'Scénarios supplémentaires de Terrain rejoués dans le moteur', evidence.additional, evidence.additional],
+    ['fieldMultiple', 'Terrains avec au moins deux scénarios d’effet', evidence.multiple, evidence.total],
+    ['fieldSet', 'Terrains testés en remplacement face cachée', replacements.passed, replacements.total],
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
     ['summonSounds', 'Procédures avec un arpège d’invocation dédié', procedures.filter(id => SUMMON_ARPEGGIOS.includes(id)).length, procedures.length],
     ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],

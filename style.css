@@ -4912,7 +4912,7 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
 
 /* Keep long hands in a single scrollable row. Fan angles and hover shifts
    would hide the end cards or move them between pointerdown and click. */
-body:has(.board-discard-open) #player-hand {
+body:has(.board-hand-choice) #player-hand {
   overflow-x: auto;
   justify-content: safe center;
   gap: 13px;
@@ -4921,23 +4921,43 @@ body:has(.board-discard-open) #player-hand {
   scrollbar-color: #3fa1ad #0c202f;
   scroll-padding-inline: 10px;
 }
-body:has(.board-discard-open) #player-hand .hand-card-wrapper {
+body:has(.board-hand-choice) #player-hand .hand-card-wrapper {
   flex-shrink: 0;
   margin: 0;
   transform: none !important;
   transition: none;
 }
-body:has(.board-discard-open) #player-hand .card-print { padding-right: 0; }
+body:has(.board-hand-choice) #player-hand .card-print { padding-right: 0; }
+#player-hand .board-decision-target[data-payment-value]::before {
+  content: '◆ ' attr(data-payment-value);
+  position: absolute;
+  z-index: 25;
+  bottom: 17%;
+  left: -2px;
+  max-width: calc(100% + 4px);
+  padding: 3px 5px;
+  border-radius: 0 5px 5px 0;
+  background: #081321;
+  color: #9cf5ff;
+  border: 1px solid;
+  font: 750 .75rem/1.2 var(--font-ui);
+  transform: translateZ(8px);
+  pointer-events: none;
+}
+#player-hand .board-decision-selected[data-payment-value]::before {
+  background: #ffdd90;
+  color: #081321;
+}
 @media (min-width: 1051px) {
-  body:has(.board-discard-open) .bottom-bar #player-hand .hand-card-wrapper {
+  body:has(.board-hand-choice) .bottom-bar #player-hand .hand-card-wrapper {
     flex-basis: 76px;
     height: 110px;
   }
 }
-body:has(.board-discard-open) #player-hand .board-decision-selected {
+body:has(.board-hand-choice) #player-hand .board-decision-selected {
   transform: translateY(-6px);
 }
-body:has(.board-discard-open) #player-hand .board-decision-selected::after {
+body:has(.board-hand-choice) #player-hand .board-decision-selected::after {
   top: 16%;
   right: 0;
   min-width: 23px;
@@ -4947,14 +4967,14 @@ body:has(.board-discard-open) #player-hand .board-decision-selected::after {
   font-size: .8rem;
   border: 2px solid #071320;
 }
-.board-discard-strip:not([hidden]) {
+.board-picks:not([hidden]) {
   display: flex;
   gap: 6px;
   overflow-x: auto;
   padding: 3px;
   scrollbar-color: #a48c50 #0c202f;
 }
-.board-discard-strip .board-discard-pick {
+.board-picks .board-pick {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4973,7 +4993,7 @@ body:has(.board-discard-open) #player-hand .board-decision-selected::after {
   box-shadow: none;
   transform: none;
 }
-.board-discard-pick span:first-child {
+.board-pick span:first-child {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -4981,14 +5001,14 @@ body:has(.board-discard-open) #player-hand .board-decision-selected::after {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.board-discard-pick span:last-child { color: #ffdd90; white-space: nowrap; }
+.board-pick span:last-child { color: #ffdd90; max-width: 48%; overflow-wrap: anywhere; text-align: right; }
 @media (min-width: 1051px) {
-  .board-discard-strip:not([hidden]) {
+  .board-picks:not([hidden]) {
     flex-direction: column;
     max-height: 110px;
     overflow-y: auto;
   }
-  .board-discard-strip .board-discard-pick { flex: none; }
+  .board-picks .board-pick { flex: none; }
 }
 @media (max-width: 1050px) {
   /* Avoid creating a containing block for the fixed touch controls. */
@@ -5027,13 +5047,13 @@ body:has(.board-discard-open) #player-hand .board-decision-selected::after {
   }
   body.board-decision-active .mobile-board-help { visibility: hidden; }
   .board-discard-open .board-decision-description { display: none; }
-  body:has(.board-discard-open) #player-hand .card-entity { scroll-margin-block-start: 38dvh; }
-  .board-discard-open .board-decision-confirm { flex: 1; }
-  .board-discard-open .board-decision-actions .board-selection-undo:enabled {
+  body:has(.board-hand-choice) #player-hand .card-entity { scroll-margin-block-start: 38dvh; }
+  .board-picking .board-decision-confirm { flex: 1; }
+  .board-picking .board-decision-actions .board-selection-undo:enabled {
     min-width: 44px;
     font-size: 0;
   }
-  .board-discard-open .board-selection-undo::before { content: '↶'; font-size: 1.2rem; }
+  .board-picking .board-selection-undo::before { content: '↶'; font-size: 1.2rem; }
 }
 @media (max-width: 600px) {
   .app-container .header-bar {
@@ -5738,3 +5758,77 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
   border-radius: inherit;
   overflow: hidden;
 }
+/* Field comparison and live arena camera */
+.field-atlas-content .field-atlas-heading,
+.field-atlas-mode, .field-atlas-cameras, .field-atlas-stats {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.field-atlas-heading { justify-content:space-between; }
+.field-atlas-heading > div { min-width:0; flex:1 1 190px; overflow-wrap:anywhere; }
+.field-atlas-detail { scroll-margin-block:14px; }
+.field-atlas-mode { margin:10px 0; gap:0; border-bottom:1px solid #335360; }
+.field-atlas-mode button, .field-atlas-cameras button {
+  font-size:13px; line-height:1.3;
+  font-family:inherit;
+  font-weight:600;
+  color:#bed0d7;
+  padding:10px 13px;
+  background:transparent;
+  border:1px solid #385764;
+  border-radius:7px;
+  cursor:pointer;
+}
+.field-atlas-mode button { flex:1 0 auto; border:0; border-radius:6px 6px 0 0; border-bottom:2px solid transparent; }
+.field-atlas-mode button[aria-pressed="true"], .field-atlas-cameras button[aria-pressed="true"],
+.field-atlas-angles button[aria-pressed="true"] { color:#80fff9; background:#0b353e; border-color:#4fe4de; }
+.field-atlas-content :focus-visible { outline:2px solid #94ffea; outline-offset:2px; }
+.field-atlas-content [hidden] { display:none !important; }
+.field-atlas-stats { justify-content:space-between; color:#bcd3de; font-size:13px; margin-block:14px; }
+#field-atlas-limit { color:#f8da8e; }
+#field-atlas-add { padding:9px 14px; font-size:13px; }
+#field-atlas-add:disabled { opacity:.58; cursor:not-allowed; }
+#field-atlas-feedback { color:#87e8e1; font-size:14px; margin:4px 0; }
+#field-atlas-feedback:empty { display:none; }
+#field-atlas-canvas { position:relative; isolation:isolate; }
+.field-atlas-detail[data-mode="duel"]:not([data-unavailable]) .field-atlas-comparison { grid-template-columns: minmax(0,1fr); }
+.field-atlas-detail[data-mode="duel"]:not([data-unavailable]) .field-atlas-comparison figure:first-child { display:none; }
+.field-atlas-detail[data-mode="duel"] #field-atlas-canvas {
+  aspect-ratio: 16/10;
+  background:radial-gradient(ellipse at 50% 40%,var(--atlas-tint,#243c35),var(--atlas-shadow,#101624) 78%);
+  cursor:default;
+  --real-environment-backdrop-opacity:1;
+  --real-environment-transition-duration:0ms;
+}
+.field-atlas-detail[data-unavailable] #field-atlas-canvas { display:none; }
+.field-atlas-detail[data-unavailable] .field-atlas-angles,
+.field-atlas-detail[data-unavailable] .field-atlas-cameras { display:none; }
+.field-atlas-cameras button { flex:1 1 auto; padding:9px 6px; }
+@media (min-width:861px) {
+  .field-atlas-body { grid-template-columns:minmax(230px, .7fr) minmax(0, 1.4fr); }
+  .field-atlas-list { max-height:clamp(345px, 55dvh, 674px); overflow-y:auto; padding:4px; scrollbar-color:#366674 transparent; }
+}
+@media (max-width:860px) {
+  .field-atlas-list { display:flex; overflow-x:auto; scroll-snap-type:x proximity; padding:4px; }
+  .field-atlas-card { flex:0 0 clamp(98px,27vw,140px); scroll-snap-align:start; }
+  .field-atlas-card img { inline-size:100%; block-size:auto; }
+  .field-atlas-pagination { margin:6px 0 0; }
+  .field-atlas-mode button { font-size:12px; padding:10px 5px; }
+  .field-atlas-detail[data-mode="duel"] #field-atlas-canvas { aspect-ratio: 5/4; }
+  .field-atlas-stats { font-size:12px; }
+  .field-atlas-tools { margin:10px 0; gap:8px; }
+  .field-atlas-angles { gap:5px; }
+  .field-atlas-angles .btn { flex:1 1 auto; padding:9px 5px; letter-spacing:0; }
+  #field-atlas-rule-status { overflow-wrap:anywhere; }
+}
+
+.field-atlas-fx {
+  display:flex;
+  align-items:center;
+  gap:14px;
+  margin-top:12px;
+}
+#field-atlas-play { padding:9px 12px; font-size:12px; letter-spacing:0; }
+#field-atlas-time { flex:1; min-width:48px; height:32px; accent-color:#7df1e6; }

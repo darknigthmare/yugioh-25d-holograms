@@ -1,4 +1,4 @@
-import { publicPileArrival } from './PublicBoardEffect.js';
+import { publicBoardTransfer, publicDeckSignal, publicPileArrival } from './PublicBoardEffect.js';
 
 // Pure projection of public announcements. No card, private hand position,
 // raw protocol packet, live LP total or effect text is a sound source.
@@ -14,11 +14,7 @@ function movement(event) {
   if (['banished', 'graveyard', 'extra-deck'].includes(event.to.zoneType)) {
     return publicPileArrival(event)?.kind ?? null;
   }
-  if (!event.from) return null;
-  const from = event.from.zoneType, to = event.to.zoneType;
-  if (board(from) && board(to) && (from !== to || event.from.owner !== event.to.owner
-      || event.from.zoneIndex !== event.to.zoneIndex)) return 'relocate';
-  return null;
+  return publicBoardTransfer(event)?.kind ?? null;
 }
 
 function lifePoints(event) {
@@ -57,9 +53,17 @@ function cueId(event) {
       return event.resolved === true && event.active === true && event.negated === false ? 'field' : null;
     case 'discard': return publicPileArrival(event)?.kind ?? null;
     case 'move': return movement(event);
-    case 'swap': return board(event.from?.zoneType) && board(event.to?.zoneType) ? 'swap' : null;
-    case 'shuffle': return side(event.target) && ['deck', 'hand', 'extra-deck'].includes(event.zoneType) ? 'shuffle' : null;
-    case 'reveal': return event.publicReveal === true ? 'reveal' : null;
+    case 'swap': return publicBoardTransfer(event)?.kind ?? null;
+    case 'shuffle':
+    case 'reveal': {
+      if (event.zoneType === 'deck' || event.zoneType === 'extra-deck') {
+        const signal = publicDeckSignal(event);
+        if (!signal) return null;
+        return signal.kind + (signal.anchor.zoneType === 'extra-deck' ? '-extra' : '');
+      }
+      if (event.type === 'shuffle') return side(event.target) && event.zoneType === 'hand' ? 'shuffle' : null;
+      return event.publicReveal === true ? 'reveal' : null;
+    }
     case 'coin-toss':
     case 'dice-roll': {
       const coin = event.type === 'coin-toss';
@@ -89,11 +93,11 @@ function panFor(event) {
   const owner = event.to?.owner ?? event.target;
   if (!side(owner)) return 0;
   const zone = event.to?.zoneType ?? event.zoneType;
-  if (event.type === 'move') {
+  if (event.type === 'move' || event.type === 'shuffle' || event.type === 'reveal') {
     // The Extra Deck is on the opposite side of the playmat to the Graveyard.
     const sign = owner === 'player' ? 1 : -1;
     if (zone === 'extra-deck') return -.68 * sign;
-    if (zone === 'graveyard') return .68 * sign;
+    if (zone === 'graveyard' || zone === 'deck') return .68 * sign;
     if (zone === 'banished') return .53 * sign;
   }
   if (zone === 'main' || zone === 'spell' || zone === 'extra') {
@@ -142,10 +146,13 @@ const phrases = {
   discard: [[0, 1397, 81, 294, 'triangle'], [26, 988, 88, 247, 'triangle'],
     [179, 330, 96, 82, 'triangle'], [201, 196, 206, 98]],
   'extra-return': [[0, 247, 120, 494], [74, 370, 156, 740, 'triangle'], [159, 740, 245, 988], [199, 1109, 265]],
-  relocate: [[0, 196, 115, 392, 'triangle'], [78, 262, 77, 165]],
-  swap: [[0, 294, 200, 880, 'triangle'], [6, 880, 203, 294]],
+  relocate: [[0, 196, 139, 392, 'triangle'], [96, 294, 143, 659], [242, 784, 146, 659]],
+  control: [[0, 294, 256, 587, 'triangle'], [72, 330, 210, 659], [219, 587, 216, 880], [308, 1175, 225]],
+  swap: [[0, 294, 264, 880, 'triangle'], [6, 880, 267, 294], [231, 440, 187], [264, 659, 228]],
   shuffle: [0, 33, 64, 93, 122].map((t, i) => [t, 629 + i * 88, 39, 175, 'triangle']),
-  reveal: [[0, 523, 102, 784], [80, 1047, 205]],
+  'shuffle-extra': [0, 37, 71, 137, 171, 208].map((t, i) => [t, 1319 - i * 110, 64, 330, 'triangle']),
+  reveal: [[0, 523, 142, 784], [80, 1047, 245], [141, 1319, 206]],
+  'reveal-extra': [[0, 659, 145, 988, 'triangle'], [113, 988, 219], [186, 1319, 239], [241, 1976, 213]],
   coin: [[0, 1319, 184, 1568], [26, 1976, 125], [152, 1568, 178], [179, 2349, 145]],
   dice: [0, 40, 91, 148, 216].map((t, i) => [t, 449 - i * 39, 49, 110 + i * 8, 'triangle']),
   'hand-result': [[0, 220, 72, 147, 'triangle'], [91, 220, 72, 147, 'triangle'], [191, 659, 164]],

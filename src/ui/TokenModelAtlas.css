@@ -101,24 +101,113 @@
 .token-atlas-creators { color: #b7d4dd; font-size: 12px; line-height: 1.6; margin: 12px 0; overflow-wrap: anywhere; }
 .token-atlas-creators summary { color: #a9eaf0; cursor: pointer; }
 .token-atlas-creators ul { list-style-position: inside; margin-top: 6px; }
-#token-atlas-compare { position: absolute; right: 10px; top: 10px; min-height: 30px; padding: 6px 10px; background: #152c40ed; font-size: 11px; }
+#token-atlas-compare { position: absolute; right: 10px; top: 10px; min-height: 36px; z-index: 2; padding: 6px 10px; background: #152c40ed; font-size: 11px; }
 #token-atlas-compare[aria-pressed="true"] { border-color: #88e8ec; color: #a7f6fc; }
 #token-atlas-compare[hidden], #token-atlas-source-panel[hidden] { display: none; }
 /* A canvas has an intrinsic pixel height. Keep it out of grid track sizing
    so ResizeObserver cannot grow the row on every frame on high-DPI screens. */
 .token-atlas-stage-wrap.is-comparing {
   display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  grid-template-columns: repeat(2, minmax(0,1fr));
   grid-template-rows: minmax(0, 1fr);
 }
 .token-atlas-stage-wrap.is-comparing .token-atlas-preview { min-height: 0; min-width: 0; overflow: hidden; }
 .token-atlas-stage-wrap.is-comparing .token-atlas-kind-label { display: none; }
-#token-atlas-source-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 9px; background: #091423ad; border-right: 1px solid #365467; }
-#token-atlas-source-panel img { display: block; width: 100%; max-height: 242px; object-fit: contain; border-radius: 5px; }
-#token-atlas-source-panel figcaption { color: #bfd7eb; font-size: 11px; text-align: center; line-height: 1.4; overflow-wrap: anywhere; }
+#token-atlas-source-panel {
+  position: relative;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  background: #091423;
+  border-right: 1px solid #365467;
+}
+.token-atlas-image {
+  display: grid;
+  position: absolute;
+  inset: 0;
+  place-items: center;
+  padding: 6px;
+  container-type: size;
+}
+.is-overlaid .token-atlas-image { padding: 0; }
+.token-atlas-image img,
+.token-atlas-image [data-token-face="portrait"] {
+  display: block;
+  width: min(100%, 226px);
+  aspect-ratio: 1;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  object-fit: contain;
+  background-repeat: no-repeat;
+  border-radius: 6px;
+}
+#token-atlas-source-panel figcaption,
+.token-atlas-stage-wrap.is-comparing .token-atlas-preview::after {
+  position: absolute;
+  inset: auto 6px 7px;
+  width: fit-content;
+  max-width: calc(100% - 12px);
+  padding: 4px 7px;
+  margin-inline: auto;
+  color: #f5dcac;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  background: #091423e6;
+  text-align: center;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.token-atlas-stage-wrap.is-comparing .token-atlas-preview { position: relative; }
+.token-atlas-stage-wrap.is-comparing .token-atlas-preview::after { content: "Modèle 3D"; color: #9bedf8; }
+.token-atlas-stage-wrap.is-overlaid { grid-template-columns: minmax(0,1fr); }
+.is-overlaid :is(.token-atlas-preview, #token-atlas-source-panel) { grid-area: 1 / 1; }
+.is-overlaid #token-atlas-source-panel {
+  z-index: 1;
+  pointer-events: none;
+  background: transparent;
+  border-right: none;
+}
+.is-overlaid .token-atlas-image { opacity: var(--image-alpha, .5); background: #091423; }
+.is-overlaid #token-atlas-source-panel figcaption { left: 6px; right: auto; max-width: calc(100% - 100px); }
+.token-atlas-stage-wrap.is-overlaid .token-atlas-preview::after { right: 6px; left: auto; z-index: 2; }
+#token-atlas-comparison {
+  display: grid;
+  gap: 6px;
+  padding: 10px 13px 6px;
+  border-top: 1px solid #365467;
+  background: #112538;
+}
+#token-atlas-comparison[hidden], #token-atlas-comparison [hidden] { display: none; }
+.token-atlas-comparison-modes { display: flex; gap: 7px; }
+.token-atlas-comparison-modes button { flex: 1 1 auto; min-height: 36px; padding: 7px; }
+#token-atlas-overlay { color: #baf6ff; border-color: #5794a6; background: #164052; }
+#token-atlas-overlay[aria-pressed="true"] { color: #ffdfaf; border-color: #996e43; background: #463324; }
+#token-atlas-comparison label {
+  display: grid;
+  grid-template-columns: 58px minmax(0,1fr) 50px;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #c4dfeb;
+  text-align: right;
+}
+#token-atlas-comparison input {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  min-height: 32px;
+  cursor: ew-resize;
+  accent-color: #89e1eb;
+}
+#token-atlas-comparison input:focus-visible { outline: 2px solid #dcf9ff; outline-offset: 1px; }
+#token-atlas-comparison #token-atlas-mix { accent-color: #f7c983; }
+#token-atlas-zoom-label { font-variant-numeric: tabular-nums; }
 @media (max-width: 820px) {
   .token-atlas-kind-label { max-width: calc(100% - 110px); }
-  #token-atlas-source-panel img { max-height: 190px; }
+  .token-atlas-stage-wrap.is-comparing:not(.is-overlaid) { height: 238px; }
 }
 
 .token-atlas-card-icon[data-token-face] { height: auto; aspect-ratio: 1; background-repeat: no-repeat; }

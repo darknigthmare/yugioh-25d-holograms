@@ -297,79 +297,125 @@ function garden(p) {
   }
 }
 
-function predators({ anatomy: k, body, accent, oval, plume, eyes, curve, twig, bead }) {
+function predators({ anatomy: k, stance, body, accent, oval, plume, sculpt, curve, bead, plate }) {
   const tiger = k === 'blaze-tiger' || k === 'snow-tiger';
-  const lion = k === 'lion' || k === 'leonine', fire = k === 'foxfire' || k === 'blaze-tiger';
-  const low = k === 'lion', striped = tiger || k === 'timber';
-  const y = low ? .706 : 1.174, h = low ? 1.251 : k === 'watchdog' ? 1.86 : 2.073;
-  const head = lion ? .562 : k === 'foxfire' ? .422 : .474;
-  curve('back', body, [[0, y, -1.012, .152], [0, y, -.66, .49], [0, y, .106, .466, .528],
-    [0, y + .158, .44, .55], [0, h, .582, .367]], accent, [1, 0, 0], 16);
-  oval('skull', body, [0, h, .626], [head, .486, .461], 2);
-  const muzzle = tiger || lion ? .139 : .238;
-  oval('muzzle', ivory, [0, h - .136, 1.037], [.261, .156, muzzle], 1);
-  oval('nose', ink, [0, h - .056, 1.026 + muzzle], [.111, .069, .072]);
-  if (low) {
-    for (const s of sides) curve('sleep-' + s, ink, [[s * .077, h + .097, 1.069, .013],
-      [s * .21, h + .049, 1.058, .022], [s * .332, h + .111, .98, .014]], ink, [0, 1, 0]);
-  } else eyes(head * .431, h + .11, 1.007, .096, k === 'silver' ? '#72e1ff' : honey);
+  const low = k === 'lion', lion = low || k === 'leonine';
+  const fox = k === 'foxfire', canine = !tiger && !lion, dog = k === 'watchdog';
+  const flame = fox || k === 'blaze-tiger', flower = k === 'rose-wolf';
+  const { shoulder: y, head: h, width: w, stride, hingeY, hingeZ } = stance;
+  const chest = dog ? .542 : fox ? .37 : lion ? .55 : .476;
+  const undercoat = tiger || fox || dog ? ivory : k === 'silver' ? '#729aba' : accent;
+  const shade = k === 'silver' ? '#53678b' : k === 'snow-tiger' ? '#27416a' : fox ? '#8e1e23' : '#362132';
+  const muzzle = fox ? 1.435 : dog ? 1.322 : canine ? 1.464 : 1.259;
+
+  // The loin narrows between the ribcage and pelvis. A wider near shoulder
+  // overlaps the moving foreleg, keeping the scapula attached in profile.
+  sculpt('back', [[0,y,-1.153,.145],[0,y+.011,-.835,chest*.89,chest*.94],
+    [0,y+.018,-.394,chest*.73,chest*.803],[0,y,.116,chest*.98,chest*1.067],
+    [0,y+.061,.382,chest,chest*1.116],[0,h-.223,.574,w*.76],[0,h,.675,w*.74]],
+    body, {steps:16, radial:14, ventral:undercoat, ventralAxis:[0,-1,0]});
+  sculpt('breast', [[0,y-.32,.51,chest*.17],[0,y-.078,.739,chest*.714,.132],
+    [0,y+.206,.818,chest*.691,.149],[0,h-.151,.816,w*.531,.129]],
+    undercoat, { steps:7, radial:9, tip:body });
+  oval('skull', body, [0,h,.677], [w,w*.92,.418], 2);
+  curve('muzzle-bridge', body, [[0,h+.021,.735,w*.79,.265],[0,h-.021,1.034,w*.485,.154],
+    [0,h-.086,muzzle-.051,w*.273,.087]], undercoat, [1,0,0], 12);
+  oval('nose', shade, [0,h-.069,muzzle], [w*.22,.069,.068], 0, 'dark');
+  curve('jaw-mandible', undercoat, [[0,hingeY,hingeZ,w*.515,.119],[0,h-.248,1.051,w*.409,.079],
+    [0,h-.241,muzzle-.092,w*.217,.052]], ivory, [1,0,0], 10);
+  curve('jaw-tongue', '#75253a', [[0,hingeY,hingeZ,w*.344,.062],[0,h-.157,1.063,w*.39,.061],
+    [0,h-.183,muzzle-.091,w*.209,.032]], '#da6e73', [1,0,0], 9, 'dark');
+
   for (const s of sides) {
+    const sx = s * w;
+    const hip = chest * .685, elbow = chest * .855;
+    const reach = low ? 1.022 + s * stride : .489 + s * stride;
+    const rear = low ? -.119 - s*.13 : -.698 - s * stride;
     for (const front of [false, true]) {
-      const stride = s * (front ? .178 : -.21);
-      const leg = (front ? 'fore-' : 'hind-') + s;
-      const z = front ? .43 : -.621, toe = low ? z + .556 : z + .172 + stride;
-      curve(leg, body, [[s * .321, y + .16, z, .24], [s * .469, .73, z + (front ? -.072 : .18), .18],
-        [s * .47, .47, z + (front ? 0 : -.079), .121], [s * .458, .21, toe, .108]], accent);
-      oval(leg + '-paw', ivory, [s * .456, .227, toe + .062], [.183, .131, .229]);
-      repeat(3, i => bead(leg + '-toe-' + i, ivory, [s * .462 + (i - 1) * .1, .18, toe + .226], .071));
+      const leg = (front ? 'predator-paw-' : 'hind-') + s;
+      const end = front ? reach : rear;
+      const x = s * (front ? elbow : low ? .536 : chest*.804);
+      const limb = front ? [[s*hip,y,.42,chest*.48],[x,y*.794,low ? .416 : .31,chest*.405],
+        [x,y*.584,low ? .468 : .34,chest*.293],[x,.302,end-.057,.102],[x,.203,end,.11]]
+        : [[s*hip,y,-.727,chest*.469],[x,y*.798,-.598,chest*.56],
+          [x,y*.605,low ? -.21 : -.497,chest*.349],[x,.381,low ? -.593 : rear-.182,.113],[x,.204,end,.102]];
+      sculpt(leg, limb, body, { steps:10, radial:9, tip:undercoat });
+      oval(leg+'-paw',undercoat,[x,.193,end+.064],[.185,.112,.209],0);
+      repeat(3, i => {
+        const t = i - 1, z = end + .212 - Math.abs(t)*.032;
+        oval(leg+'-toe-'+i,ivory,[x+t*.117,.173,z],[.084,.085,.119],0);
+        curve(leg+'-claw-'+i,shade,[[x+t*.117,.18,z+.076,.031],[x+t*.122,.163,z+.139,.022],
+          [x+t*.124,.134,z+.162,.003]],ink,[1,0,0],4,'dark');
+      });
     }
-    if (lion || tiger) {
-      oval('ear-' + s, body, [s * .379, h + .351, .58], [.15, .184, .118]);
-      bead('inner-ear-' + s, ink, [s * .379, h + .386, .66], .079);
+    oval('haunch-'+s,body,[s*hip,y-.044,-.695],[chest*.511,chest*.762,chest*.683],1);
+    oval('shoulder-'+s,body,[s*hip,y+.062,.379],[chest*.477,chest*.813,chest*.595],k==='blaze-tiger' ? 0 : 1);
+    const ex = sx * .466, ez = 1.033;
+    if (low) {
+      curve('sleep-'+s,ink,[[sx*.202,h+.057,1.097,.011],[ex,h+.018,ez+.022,.026],
+        [sx*.705,h+.112,.975,.012]],ink,[0,1,0],6);
     } else {
-      const tip = k === 'watchdog' ? [s * .666, h - .117, .51] : [s * (fire ? .614 : .403), h + (fire ? .96 : .767), .45];
-      plume('ear-' + s, [s * .169, h + .12, .539], [s * .367, h + .39, .551], tip, .172, body, accent);
-      if (k !== 'watchdog') plume('inner-ear-' + s, [s * .21, h + .262, .609],
-        [s * .359, h + .425, .61], [tip[0], tip[1] - .123, .527], .086, ivory, accent);
+      oval('socket-'+s,shade,[ex,h+.063,ez],[.139,.103,.056],0,'dark');
+      oval('iris-'+s,k==='silver' ? '#65e1fe' : honey,[ex,h+.054,ez+.034],[.094,.077,.034],0,'eye');
+      oval('pupil-'+s,ink,[ex-s*.011,h+.059,ez+.068],[canine ? .044 : .024,.063,.009],0,'dark');
+      bead('glint-'+s,ice,[ex-s*.026,h+.087,ez+.071],.016,'eye');
+      curve('brow-'+s,body,[[sx*.122,h+(fox ? .166 : .092),1.082,.022],[ex,h+.154,ez+.04,.071],
+        [sx*.798,h+(dog ? .235 : .181),.873,.024]],shade,[0,1,0],7);
     }
-    repeat(3, i => plume('whisker-' + s + '-' + i, [s * .169, h - .158, 1.099],
-      [s * .388, h - .121 - i * .045, .992], [s * .691, h - .066 - i * .113, .913], .026, ivory, accent));
-    if (striped) repeat(4, i => plume('stripe-' + s + '-' + i, [s * .105, y + .472, -.66 + i * .223],
-      [s * .358, y + .294, -.59 + i * .223], [s * .471, y - .055, -.649 + i * .223], .084, ink, coal));
-    if (tiger || k === 'silver') twig('canine-' + s, ivory, [s * .169, h - .22, 1.135],
-      [s * .155, h - (tiger ? .388 : .486), 1.158], .059, .003);
+    oval('cheek-'+s,ivory,[sx*.215,h-.142,muzzle-.119],[w*.293,.112,canine ? .18 : .138],1);
+    if (!low) curve('canine-'+s,ivory,[[sx*.275,h-.167,muzzle-.122,.047],
+      [sx*.272,h-.26,muzzle-.084,.036],[sx*.223,h-(tiger || k==='silver' ? .402 : .304),muzzle-.056,.004]],
+      '#d7b374',[1,0,0],7);
+    repeat(canine ? 2 : 3, i => {
+      const root = [sx*.369,h-.159-i*.023,muzzle-.083,.012];
+      curve('whisker-'+s+'-'+i,ivory,[root,[sx*.782,h-.117-i*.063,muzzle-.157,.009],
+        [sx*1.369,h-.088-i*.105,muzzle-.313,.003]],accent,[0,1,0],4);
+    });
+    if (canine) {
+      const tip = dog ? [s*.627,h-.243,.548] : [s*(fox ? .635 : .46),h+(fox ? .746 : .662),.406];
+      plume('ear-'+s,[sx*.35,h+.155,.64],[sx*.834,h+.324,.59],tip,dog ? .237 : .171,body,shade);
+      plume('inner-ear-'+s,[sx*.508,h+.235,.697],[sx*.849,h+.352,.636],
+        [tip[0]*.908,tip[1]+(dog ? .106 : -.112),tip[2]+.103],.085,undercoat,accent);
+      repeat(2,i=>plume('tuft-'+s+'-'+i,[sx*.541,h-.131,.694],[sx*.889,h-.112-i*.122,.696],
+        [sx*(1.293-i*.147),h-.201-i*.154,.504],.108,body,undercoat));
+    } else {
+      oval('ear-'+s,body,[sx*.789,h+.302,.598],[.154,.172,.115],0);
+      oval('inner-ear-'+s,shade,[sx*.816,h+.327,.661],[.097,.12,.077],0,'dark');
+    }
+    if (tiger || k==='timber') repeat(4,i=>plume('stripe-'+s+'-'+i,[s*.107,y+.428,-.704+i*.291],
+      [s*chest*.757,y+.294,-.634+i*.288],[s*chest*.914,y-.087+(i%2)*.093,-.701+i*.295],.081,shade,ink));
+    if (tiger) repeat(3,i=>plume('cheek-mark-'+s+'-'+i,[sx*.996,h+.092-i*.089,.633],
+      [sx*.867,h+.049-i*.086,.833],[sx*.507,h-.036-i*.076,.979],.043,ink,shade));
+    if (k==='blaze-tiger') repeat(4,i=>plume('mane-'+s+'-'+i,[sx*.49,h-.363,.466],
+      [sx*(.817+i*.161),h+.017,.332-i*.066],[sx*(1.051+i*.159),h+.706-i*.164,-.146],.159,red,honey));
   }
-  if (lion || k === 'silver' || k === 'rose-wolf') {
-    const n = low ? 15 : k === 'leonine' ? 21 : 13;
-    around(n, (a, i) => {
-      const reach = k === 'leonine' ? .97 : k === 'silver' ? .699 : .812;
-      const point = (r, z) => [sin(a) * r, h + cos(a) * r, z];
-      plume('ruff-' + i, point(.22, .576), point(.582, .51), point(reach + .053 * sin(i * 4), .344), .176, body, accent);
-      if (k === 'rose-wolf') bead('berry-' + i, accent, point(.559, .611), .086);
+  if (lion || k==='silver' || flower) {
+    const n = low ? 13 : lion ? 17 : flower ? 10 : 12;
+    around(n,(a,i)=>{
+      const reach = low ? .803 : lion ? .993 : .774;
+      const point = (r,z) => [sin(a)*r,h+cos(a)*r,z];
+      plume('ruff-'+i,point(.21,.656),point(w*.991,.59),point(reach+.073*sin(i*4),.215),
+        lion ? .241 : .179,body,accent);
+      if (flower) bead('berry-'+i,accent,point(.487,.64),.077);
     });
   }
-  const tails = k === 'foxfire' ? 3 : 1;
-  repeat(tails, i => {
-    const x = 1.19 - i * .386, end = low ? 1.363 : 2.1 + i * .39;
-    curve('tail-' + i, body, [[0, y + .076, -.85, .133], [.54, y - .219, -1.169, .124],
-      [x, y, -.89, fire ? .263 : .112], [x, end - .35, -.53, fire ? .226 : .099],
-      [x - .116, end, -.351, .012]], fire ? honey : accent, [0, 0, 1]);
-    if (lion) bead('tail-plume', accent, [x - .115, end, -.351], .163);
+  repeat(fox ? 3 : 1, i => {
+    // Spread the brush tails around the haunches instead of stacking them.
+    const side = fox ? i-1 : 1;
+    const lift = low ? .682 : dog ? 1.894 : tiger ? 1.878 : fox ? 2.085+(i%2)*.589 : 1.842;
+    const x = side * (fox ? 1.069 : 1.137), radius = flame ? .268 : canine && !dog ? .198 : .09;
+    sculpt('tail-'+i,[[0,y+.031,-.883,.112],[x*.469,y-.222,-1.172,.121],
+      [x,y-.143,-1.061,radius],[x*1.082,lift*.836,-.692,radius*.763],
+      [x*.842,lift,-.499,.023]],body,{steps:15,radial:8,axis:[1,0,0],tip:flame ? honey : accent});
+    if (lion) oval('tail-plume',accent,[x*.842,lift,-.499],[.145,.204,.132],1);
   });
-  if (k === 'blaze-tiger') {
-    // Narrow upward tips break the outline of the flame tiger's mane and tail.
-    for (const s of sides) repeat(5, i => {
-      const x = s * (.316 + .079 * i);
-      plume('mane-' + s + '-' + i, [x * .68, h - .367, .401], [x, h + .006, .303 - .063 * i],
-        [x + s * .161, h + .759 - i * .164, -.149], .156, red, honey);
-    });
+  if (dog) {
+    oval('collar',accent,[0,h-.41,.583],[.493,.117,.458]);
+    bead('badge',honey,[0,h-.515,.989],.148);
+    plate('badge-sign',shade,[0,h-.514,1.135],[[0,.091],[.064,.01],[0,-.097],[-.064,.01]],1,.018,'dark');
   }
-  if (k === 'watchdog') {
-    oval('collar', accent, [0, h - .408, .551], [.495, .112, .451]);
-    bead('badge', honey, [0, h - .529, .974], .142);
-  }
-  if (tiger) repeat(3, i => plume('mark-' + i, [(i - 1) * .163, h + .367, .815],
-    [(i - 1) * .123, h + .31, .969], [(i - 1) * .077, h + .167, 1.069], .049, ink, ink));
+  if (tiger) repeat(3,i=>plume('mark-'+i,[(i-1)*.16,h+.342,.822],[(i-1)*.127,h+.309,.963],
+    [(i-1)*.076,h+.155,1.092],.051,ink,ink));
 }
 
 function mammals({ anatomy: k, body, accent, oval, plume, eyes, curve, bead, twig }) {

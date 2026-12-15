@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { TOKEN_PRESENTATION_CATALOG, getTokenPresentationProfile } from '../src/ui/TokenMonsterProfiles.js';
-import { filterTokenAtlasProfiles, formatTokenAtlasStat, normalizeTokenAtlasSearch, TokenModelAtlas } from '../src/ui/TokenModelAtlas.js';
+import { filterTokenAtlasProfiles, formatTokenAtlasStat, normalizeTokenAtlasSearch, tokenAtlasComparison, TokenModelAtlas } from '../src/ui/TokenModelAtlas.js';
 import { TokenModelAtlasPreview, disposeTokenAtlasModel, prepareTokenAtlasPresentation, createTokenModelAtlasPreview } from '../src/ui/TokenModelAtlasPreview.js';
 import { DuelistAvatarPreviewLifecycle } from '../src/ui/DuelistAvatarPreviewLifecycle.js';
 
@@ -23,6 +23,92 @@ function previewFixture() {
   preview.scene.add(preview.floor);
   return { preview, host, calls };
 }
+
+test('comparison pairs every public Token presentation with its art or exact portrait and only offers a generator separately', () => {
+  const cells = new Set();
+  let direct = 0, creator = 0, printed = 0;
+  for (const profile of TOKEN_PRESENTATION_CATALOG) {
+    const main = tokenAtlasComparison(profile.presentationId);
+    if (!profile.modelAvailable) {
+      assert.equal(main, null);
+      continue;
+    }
+    const secondary = tokenAtlasComparison(profile.presentationId, true);
+    if (main.kind === 'portrait') {
+      assert.equal(profile.kind, 'duel');
+      assert.match(main.path, /^\/tokens\/portraits\/[a-f0-9]{16}\.webp$/);
+      assert.ok(Number.isInteger(main.index) && main.index >= 0 && main.index < 64);
+      cells.add(main.path + '#' + main.index);
+      assert.notEqual(main.path, profile.referenceArtPath);
+      if (main.hasCreator) {
+        assert.equal(secondary.kind, 'generator');
+        assert.equal(secondary.path, profile.referenceArtPath);
+        assert.equal(profile.referenceKind, 'generator');
+        creator++;
+      } else assert.deepEqual(main, secondary);
+    } else {
+      assert.equal(main.kind, 'illustration');
+      assert.equal(main.path, profile.referenceArtPath);
+      assert.deepEqual(main, secondary);
+      if (profile.kind === 'duel') direct++;
+      else printed++;
+    }
+  }
+  assert.deepEqual([direct, cells.size, creator, printed], [143, 97, 96, 124]);
+  for (const id of ['__proto__', 'duel:0', { referenceArtPath: '/invented.jpg' }]) assert.equal(tokenAtlasComparison(id), null);
+});
+
+test('all 97 portrait fits respect the original camera margin at both narrow and wide aspects', () => {
+  const { preview, host } = previewFixture();
+  const point = new THREE.Vector3();
+  for (const profile of filterTokenAtlasProfiles({ source: 'portrait' })) {
+    preview.setAvatar(profile.presentationId);
+    preview.alignPortrait();
+    assert.equal(host.dataset.tokenCamera, 'portrait');
+    assert.equal(preview.angle, -.31);
+    assert.equal(preview.camera.fov, 34);
+    for (const [width,height] of [[268,290],[590,350]]) {
+      host.clientWidth = width;
+      host.clientHeight = height;
+      preview.render();
+      preview.camera.updateMatrixWorld();
+      let extent = 0;
+      preview.model.traverse(part => {
+        const positions = part.geometry?.attributes.position;
+        if (!positions) return;
+        for (let i=0; i<positions.count; ++i) {
+          point.fromBufferAttribute(positions,i).applyMatrix4(part.matrixWorld).project(preview.camera);
+          extent = Math.max(extent, Math.abs(point.x)*width, Math.abs(point.y)*height);
+        }
+      });
+      assert.ok(Math.abs(extent/Math.min(width,height) - 1/1.105) < 1e-5, profile.presentationId);
+    }
+  }
+  preview.setAvatar('duel:73915052');
+  preview.alignPortrait();
+  assert.equal(host.dataset.tokenCamera, 'free');
+  assert.equal(preview.camera.fov, 37);
+  preview.dispose();
+});
+
+test('zoom preserves the active Token effect and only updates the camera', () => {
+  const { preview, host } = previewFixture();
+  preview.setAvatar('duel:69811711');
+  preview.seek('summon', .5);
+  const { effect, model } = preview;
+  preview.alignPortrait();
+  preview.setTokenZoom(4);
+  assert.equal(preview.camera.zoom, 2 * host.clientWidth/host.clientHeight);
+  preview.setTokenZoom(NaN);
+  preview.setTokenZoom(-1);
+  assert.equal(preview.camera.zoom, .75 * host.clientWidth/host.clientHeight);
+  assert.equal(preview.model, model);
+  assert.equal(preview.effect, effect);
+  preview.recenter();
+  assert.equal(preview.camera.fov, 37);
+  assert.equal(host.dataset.tokenCamera, 'free');
+  preview.dispose();
+});
 
 test('all 240 duel Tokens support both action previews, scrubbing and safe disposal', () => {
   const { preview, host } = previewFixture();

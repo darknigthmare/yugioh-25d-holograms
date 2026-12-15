@@ -8,9 +8,16 @@ const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'A
 const effects = {
   target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
   banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
-  graveyard: '✦', discard: '↓', 'extra-return': '↑'
+  graveyard: '✦', discard: '↓', 'extra-return': '↑',
+  relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●'
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
+function effectZone(doc, { owner:side, zoneType, zoneIndex }) {
+  const selector = nativeBoardTargetSelector({ side, zoneIndex,
+    zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster'
+      : zoneType === 'extra-deck' ? 'extra' : zoneType });
+  return selector && doc.querySelector(selector);
+}
 const toLP = n => Number.isInteger(n) && n >= 0 && n <= 0x7fffffff;
 const owner = side => side === 'player' ? 'Vous' : 'Adversaire';
 const fmt = n => n.toLocaleString('fr-FR');
@@ -226,12 +233,23 @@ export class DuelHUD {
     if (key && this.keys.has(key)) return;
     if (key) this.keys.add(key);
     if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const { owner: side, zoneType, zoneIndex } = fx.anchor;
-    const selector = nativeBoardTargetSelector({ side, zoneIndex,
-      zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster'
-        : zoneType === 'extra-deck' ? 'extra' : zoneType });
-    const zone = selector && this.doc.querySelector(selector);
+    const zone = effectZone(this.doc, fx.anchor);
     if (!zone) return;
+    if (['relocate', 'swap', 'control'].includes(fx.kind)) {
+      const source = effectZone(this.doc, fx.source);
+      if (!source) return;
+      if (source !== zone) {
+        const a = source.getBoundingClientRect(), b = zone.getBoundingClientRect();
+        const angle = Math.atan2(b.top+b.bottom-a.top-a.bottom, b.left+b.right-a.left-a.right);
+        this.markZone(source, fx, true, angle);
+        this.markZone(zone, fx, false, angle);
+        return;
+      }
+    }
+    this.markZone(zone, fx);
+  }
+
+  markZone(zone, fx, leaving = false, angle = 0) {
     // Keep the effect on the projected plane without intercepting a click.
     const old = zone.querySelector('.duel-fx');
     if (old) {
@@ -242,9 +260,12 @@ export class DuelHUD {
     const layer = this.doc.createElement('span');
     layer.className = 'duel-fx';
     layer.dataset.fx = fx.kind;
+    if (leaving) layer.dataset.departure = 'true';
     layer.setAttribute('aria-hidden', 'true');
     const symbol = this.doc.createElement('b');
-    symbol.textContent = effects[fx.kind] + (fx.amount || '');
+    const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
+    symbol.textContent = (arrow ? '➜' : effects[fx.kind]) + (fx.amount || '');
+    if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
     layer.append(symbol);
     zone.append(layer);
     this.expire(layer, 950);

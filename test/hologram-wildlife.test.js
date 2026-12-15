@@ -5,7 +5,7 @@ import test from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { WILDLIFE_PROFILES } from '../src/ui/HologramWildlifeProfiles.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
-import { createHologramPoseAnimation } from '../src/ui/HologramPoseAnimation.js';
+import { createHologramPoseAnimation, HOLOGRAM_JOINTS as J, resolveHologramPartJoint } from '../src/ui/HologramPoseAnimation.js';
 import {
   resolveHologramMonsterProfile, resolveCombatVisualProfile, SUPPORTED_HOLOGRAM_MODEL_IDS
 } from '../src/ui/CombatVisualProfiles.js';
@@ -26,6 +26,63 @@ function fingerprint(model) {
   for (const mesh of model.children) hash.update(mesh.geometry.attributes.position.array);
   return hash.digest('hex');
 }
+
+test('predator forepaws and jaw rotate about their own anatomical anchors without splitting the claws', () => {
+  const animals = entries.filter(([, p]) => p.wildlifeGroup === 'predator');
+  assert.equal(animals.length, 9);
+  const stances = new Set();
+  for (const [id, { stance }] of animals) {
+    const model = createHologramMonsterModel({ id });
+    try {
+      assert.ok(Object.isFrozen(stance));
+      const { shoulder, hingeY, hingeZ } = stance;
+      stances.add([shoulder, hingeY].join(','));
+      const shader = { uniforms: {}, vertexShader: '#include <common>' };
+      model.children[0].material.onBeforeCompile(shader);
+      const { uHologramAnchors: anchors, uHologramPose: pose } = shader.uniforms;
+      assert.deepEqual(anchors.value.toArray(), [hingeY, hingeZ, shoulder, .42]);
+      const attack = createHologramPoseAnimation(model, { kind: 'attack' });
+      attack.update(.36);
+      assert.ok(pose.value.y < pose.value.x && pose.value.x < 0 && pose.value.w > 0);
+      const paw = (side, joint) => {
+        const names = model.userData.partNames.filter(n => n.startsWith('predator-paw-' + side));
+        assert.equal(names.filter(n => n.includes('-claw-')).length, 3);
+        assert.ok(names.every(n => resolveHologramPartJoint(n) === joint));
+      };
+      paw(-1, J.LEFT_FORELEG);
+      paw(1, J.RIGHT_FORELEG);
+      const axis = new Vector3(1, 0, 0), point = new Vector3(), pivot = new Vector3();
+      const deltas = new Map();
+      for (const mesh of model.children) {
+        const { position, hologramJoint } = mesh.geometry.attributes;
+        for (let i = 0; i < position.count; i++) {
+          const joint = hologramJoint.getX(i);
+          if (joint === J.BODY || joint === J.BASE) continue;
+          const jaw = joint === J.JAW;
+          pivot.set(0, jaw ? hingeY : shoulder, jaw ? hingeZ : .42);
+          const angle = jaw ? pose.value.w : joint === J.LEFT_FORELEG ? pose.value.x : pose.value.y;
+          point.fromBufferAttribute(position, i);
+          const start = jaw ? point.y : point.z;
+          point.sub(pivot).applyAxisAngle(axis, angle).add(pivot);
+          const travel = jaw ? start - point.y : point.z - start;
+          deltas.set(joint, Math.max(deltas.get(joint) || 0, travel));
+        }
+      }
+      assert.ok(deltas.get(J.JAW) > .05, id);
+      assert.ok(deltas.get(J.RIGHT_FORELEG) > deltas.get(J.LEFT_FORELEG), id);
+      assert.ok(deltas.get(J.LEFT_FORELEG) > .04, id);
+      attack.dispose();
+      for (const kind of ['summon', 'recoil', 'activate']) {
+        const action = createHologramPoseAnimation(model, { kind });
+        action.update(.36);
+        assert.ok(!pose.value.x && !pose.value.y && !pose.value.w, kind);
+        action.dispose();
+      }
+    } finally { dispose(model); }
+  }
+  assert.equal(stances.size, animals.length);
+  assert.equal(resolveHologramPartJoint('stride-11'), J.BODY);
+});
 
 test('wildlife uses canonical monsters and keeps native-only cards out of TCG', async () => {
   const { resources } = await loadNativeAuditInputs();

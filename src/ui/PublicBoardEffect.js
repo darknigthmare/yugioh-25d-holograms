@@ -4,6 +4,8 @@
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
 const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'counter-change', 'discard']);
 const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
+const deckPile = zone => zone === 'deck' || zone === 'extra-deck';
+const fieldZone = zone => typeof zone === 'string' && Object.hasOwn(fields, zone);
 
 function concealed(value) {
   return value?.private === true || value?.hidden === true || value?.faceDown === true
@@ -26,8 +28,40 @@ function address(loc, allowPile = false) {
 const validLink = n => Number.isInteger(n) && n >= 1 && n <= 255;
 
 export function isBoardEffectEvent(event) {
-  return !!event && !concealed(event) && (effects.has(event.type)
-    || (event.type === 'move' && typeof event.to?.zoneType === 'string' && Object.hasOwn(arrivals, event.to.zoneType)));
+  if (!event || concealed(event)) return false;
+  if (event.type === 'shuffle' || event.type === 'reveal') return deckPile(event.zoneType);
+  if (event.type !== 'move' && event.type !== 'swap') return effects.has(event.type);
+  const zone = event.to?.zoneType;
+  if (event.type === 'move' && typeof zone === 'string' && Object.hasOwn(arrivals, zone)) return true;
+  // Leave the summon and activation paths untouched. Hand and Deck origins
+  // must never become a visible point or a hint at a hidden index.
+  return fieldZone(zone) && fieldZone(event.from?.zoneType);
+}
+
+// Project only the public movement, without reading any card or identity.
+// Pendulum / Spell slots can be two names for one physical position.
+export function publicBoardTransfer(event) {
+  if (!event || concealed(event) || event.hidden !== false) return null;
+  const swap = event.type === 'swap';
+  if (!swap && (event.type !== 'move' || event.faceDown !== false || event.nativeDestroyed)) return null;
+  const anchor = address(event.to);
+  if (!anchor) return null;
+  const source = address(event.from);
+  if (!source) return null;
+  const sameSide = source.owner === anchor.owner;
+  if (source.zoneType === anchor.zoneType && source.zoneIndex === anchor.zoneIndex
+    && (sameSide || (swap && anchor.zoneType === 'extra'))) return null;
+  const kind = swap ? 'swap' : sameSide ? 'relocate' : 'control';
+  return Object.freeze({ kind, anchor, source });
+}
+
+// A confirmed shuffle/reveal never gives a slot, a card count, or an order.
+export function publicDeckSignal(event) {
+  if (!event || concealed(event) || !deckPile(event.zoneType)
+    || !['player', 'opponent'].includes(event.target)) return null;
+  const { target:owner, zoneType, type } = event;
+  if (type !== 'shuffle' && !(type === 'reveal' && event.publicReveal === true)) return null;
+  return Object.freeze({ kind:type, anchor:Object.freeze({ owner, zoneType }) });
 }
 
 // Only the arrival is public. The source can be a private hand or Deck.
@@ -49,6 +83,17 @@ export function publicPileArrival(event) {
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
+  if (type === 'reveal' || type === 'shuffle') {
+    const signal = publicDeckSignal(event);
+    if (signal && type === 'reveal' && (!event.card || concealed(event.card))) return null;
+    return signal;
+  }
+  if (type === 'swap' || (type === 'move' && fieldZone(event.to?.zoneType))) {
+    const transfer = publicBoardTransfer(event);
+    if (!transfer || !event.card || concealed(event.card)
+      || (type === 'swap' && (!event.targetCard || concealed(event.targetCard)))) return null;
+    return transfer;
+  }
   if (type === 'move' || type === 'discard') {
     const arrival = publicPileArrival(event);
     if (type === 'move' && arrival && (!event.card || concealed(event.card))) return null;

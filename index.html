@@ -185,15 +185,36 @@
       <div class="field-atlas-header"><h2 id="field-atlas-title" class="modal-title">CATALOGUE DES TERRAINS</h2><button type="button" id="btn-close-field-atlas" class="btn">RETOUR</button></div>
       <p id="field-atlas-summary" class="config-description">Chargement du catalogue…</p>
       <div class="field-atlas-tools">
-        <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom ou passcode" autocomplete="off"></label>
-        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option><option value="source-reconstructed">Volumes reconstruits</option><option value="pending-reconstruction">Volumes à reconstruire</option><option value="modeled">Décors étudiés</option><option value="pending-model">Décors à étudier</option></select></label>
+        <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom, numéro ou texte d’effet" autocomplete="off"></label>
+        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option><option value="source-reconstructed">Volumes reconstruits</option><option value="pending-reconstruction">Volumes à reconstruire</option><option value="modeled">Décors étudiés</option><option value="pending-model">Décors à étudier</option></select></label>
       </div>
       <div class="field-atlas-body">
         <div class="field-atlas-browser"><p id="field-atlas-results" role="status" aria-live="polite"></p><div id="field-atlas-list" class="field-atlas-list"></div><div class="field-atlas-pagination"><button type="button" id="field-atlas-prev" class="btn">PRÉCÉDENT</button><button type="button" id="field-atlas-next" class="btn">SUIVANT</button></div></div>
-        <article id="field-atlas-detail" class="field-atlas-detail">
-          <h3 id="field-atlas-name"></h3><p id="field-atlas-passcode"></p><p id="field-atlas-publication"></p>
+        <article id="field-atlas-detail" class="field-atlas-detail" tabindex="-1" aria-labelledby="field-atlas-name">
+          <div class="field-atlas-heading">
+            <div><h3 id="field-atlas-name"></h3><p id="field-atlas-passcode"></p></div>
+            <button type="button" class="btn" id="field-atlas-add" hidden>Ajouter au Deck</button>
+          </div>
+          <p id="field-atlas-publication"></p>
+          <p id="field-atlas-feedback" role="status"></p>
+          <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
+            <button type="button" data-atlas-mode="study" aria-pressed="true">Illustration et modèle</button>
+            <button type="button" data-atlas-mode="duel" aria-pressed="false">Sur le plateau</button>
+          </div>
           <div class="field-atlas-comparison"><figure><img id="field-atlas-source" width="624" height="624" alt=""><figcaption>Illustration originale conservée intégralement</figcaption></figure><figure><div id="field-atlas-canvas"></div><figcaption id="field-atlas-preview-status" role="status"></figcaption></figure></div>
+          <div class="field-atlas-cameras" hidden role="group" aria-label="Caméra du plateau">
+            <button type="button" data-atlas-camera="player" aria-pressed="true">Joueur</button>
+            <button type="button" data-atlas-camera="diagonal-left" aria-pressed="false">Gauche</button>
+            <button type="button" data-atlas-camera="diagonal-right" aria-pressed="false">Droite</button>
+            <button type="button" data-atlas-camera="overview" aria-pressed="false">Globale</button>
+            <button type="button" data-atlas-camera="console" aria-pressed="false">Console</button>
+          </div>
+          <div class="field-atlas-fx" hidden>
+            <button type="button" class="btn" id="field-atlas-play">Voir l’activation</button>
+            <input id="field-atlas-time" type="range" min="0" max="100" step="1" value="0" aria-label="Progression de l’effet d’activation">
+          </div>
           <div class="field-atlas-angles" role="group" aria-label="Angle de la vue 3D"><button type="button" class="btn" data-atlas-angle="0">FACE</button><button type="button" class="btn" data-atlas-angle="0.65">TROIS QUARTS</button><button type="button" class="btn" data-atlas-angle="1.57">CÔTÉ</button></div>
+          <div class="field-atlas-stats"><span id="field-atlas-limit"></span><span id="field-atlas-scenarios"></span></div>
           <p id="field-atlas-model-status" class="config-description"></p><h4 id="field-atlas-rule-status"></h4><p id="field-atlas-effect"></p><a id="field-atlas-rules-link" target="_blank" rel="noopener noreferrer">Texte officiel Konami</a>
         </article>
         <p id="field-atlas-empty" hidden>Aucun Terrain ne correspond à cette recherche.</p>

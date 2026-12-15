@@ -30,6 +30,7 @@ function examples() {
     ...native({ ...chain, sequence: 5 }, { type: 72, chain_size: 1 }, { type: 73, chain_size: 1 }),
     ...native(move(32), move(16), move(64), move(4), { ...move(16, 0x4000), from: { ...main, location: 2 } }),
     ...native({ type: 55, card1: { ...main, code: 123 }, card2: { ...other, code: 234 } }),
+    ...native({ ...move(4), to:other }, { type:39, player:1 }, { type:42, cards:[{ ...main, location:64, code:123 }] }),
     ...native({ type: 32, player: 0 }, { type: 30, cards: [{ ...main, location: 1, code: 123 }] }),
     ...native({ type: 130, player: 0, results: [true] }, { type: 131, player: 1, results: [3] }, { type: 133, results: [2, 3] }),
     ...native({ type: 41, phase: 8 }, { type: 41, phase: 512 }),
@@ -39,7 +40,31 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 33);
+  assert.equal(DUEL_SOUND_IDS.length, 36);
+});
+
+test('public transfers and Deck actions are heard at their real destination, with no card or pile data', () => {
+  const secret = () => assert.fail('private field read');
+  const to = { owner:'opponent', zoneType:'main', zoneIndex:0 };
+  const from = { ...to, owner:'player' };
+  const move = { type:'move', from, to, hidden:false, faceDown:false };
+  assert.deepEqual(resolveDuelSoundCue({ ...move, get card(){ return secret(); } }),{ id:'control', pitch:1, pan:.7 });
+  assert.deepEqual(ids([{ ...move, from:{ ...to, zoneIndex:3 } }, { ...move,type:'swap' }]), ['relocate','swap']);
+  for(const type of ['swap','move']) {
+    assert.deepEqual(ids([{ ...move,type,from:to },{ ...move,type,hidden:true },{ ...move,type,from:{ ...from,private:true } },
+      { ...move,type,to:{...to,zoneIndex:5} },{ ...move,type,from:{ ...from,zoneType:'hand',get zoneIndex(){return secret();} } }]),[]);
+  }
+  for (const type of ['shuffle','reveal']) {
+    for (const target of ['opponent','player']) {
+      const targetPan = target === 'player' ? .68 : -.68;
+      const signal = zoneType => ({ type,target,zoneType,publicReveal:true,
+        get zoneIndex(){ return secret(); }, get card(){ return secret(); } });
+      assert.deepEqual(resolveDuelSoundCue(signal('deck')), { id:type,pitch:1,pan:targetPan });
+      assert.deepEqual(resolveDuelSoundCue(signal('extra-deck')), { id:type+'-extra',pitch:1,pan:-targetPan });
+    }
+  }
+  assert.deepEqual(ids([{ type:'reveal',target:'player',zoneType:'deck' },
+    { type:'shuffle',target:'opponent',zoneType:'extra-deck',private:true }]),[]);
 });
 
 test('pile sounds use the destination side and a confirmed discard, never a hidden source or pile index', () => {

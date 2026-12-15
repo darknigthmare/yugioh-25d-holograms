@@ -47,6 +47,23 @@ const surfaces = {
   'tide-jaws': { bodyMetalness: .28, bodyRoughness: .41, darkMetalness: .33 },
   imp: { bodyMetalness: .07, bodyRoughness: .56, darkMetalness: .04 }
 };
+// Shoulder height, head height, head width, forward stride and jaw excursion.
+// The anchors travel with the profile so the loft and its rig share a hinge.
+const stances = {
+  silver:      [1.31, 2.05, .459, .19, .49],
+  timber:      [1.19, 1.81, .428, .27, .42],
+  watchdog:    [1.25, 1.93, .531, .08, .54],
+  foxfire:     [1.06, 1.69, .391, .16, .34],
+  lion:        [.672, 1.22, .533, .04, .18],
+  'snow-tiger':[1.11, 1.68, .518, .28, .45],
+  'blaze-tiger':[1.24, 1.87, .502, .23, .51],
+  'rose-wolf': [1.21, 1.87, .434, .14, .38],
+  leonine:     [1.36, 2.02, .574, .07, .53]
+};
+function predatorStance(motif) {
+  const [shoulder, head, width, stride, gape] = stances[motif];
+  return Object.freeze({ shoulder, head, width, stride, gape, hingeY: head - .155, hingeZ: .846 });
+}
 const groups = [
   ...coastGroups, ...landGroups,
   ...skyGroups,
@@ -230,6 +247,7 @@ export const WILDLIFE_PROFILES = Object.freeze(Object.fromEntries(
     id, Object.freeze({
       id: 'nature-' + motif, family, anatomy: motif, wildlifeGroup: group, body, accent, eye: '#ffe586',
       attack: effect || attack,
+      ...(group === 'predator' ? { stance: predatorStance(motif) } : {}),
       ...(illustrated.has(group) ? surfaces[motif] : {}),
       ...(id === 65170459 || digital ? { digital: true } : {}),
       ...(id === 98978921 ? { referenceArt: '/tokens/duel-cropped/98978921.jpg', digital: true } : {}),

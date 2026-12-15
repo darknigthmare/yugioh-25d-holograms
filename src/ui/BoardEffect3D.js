@@ -12,6 +12,11 @@ const profiles = Object.freeze({
   graveyard: ['#679bff', '#bcf8ff', 1060],
   discard: ['#ffad52', '#fff6ac', 830],
   'extra-return': ['#47f5be', '#f5ffcb', 940],
+  relocate: ['#51ccff', '#bdefff', 860],
+  control: ['#ffad49', '#fff3b4', 1060],
+  swap: ['#dd6eff', '#ffdefc', 990],
+  shuffle: ['#789dff', '#c3ecff', 880],
+  reveal: ['#4cf6bf', '#fff8a4', 1080],
   banish: ['#7754ff', '#ff9fff', 1050]
 });
 const phase = (t, start, end) => THREE.MathUtils.smoothstep(t, start, end);
@@ -23,8 +28,10 @@ const point = value => Array.isArray(value) && value.length === 3 && value.every
 export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion } = {}) {
   if (reducedMotion || typeof kind !== 'string' || !Object.hasOwn(profiles, kind)
     || !point(anchor) || (source !== undefined && !point(source))) return null;
-  const connection = kind === 'equip' || kind === 'cancel-target';
+  const transfer = ['relocate', 'control', 'swap'].includes(kind);
+  const connection = transfer || kind === 'equip' || kind === 'cancel-target';
   if (connection && !source || (source && !connection && kind !== 'target')) return null;
+  if (transfer && kind !== 'control' && source.every((x,i) => x === anchor[i])) return null;
   if (kind.startsWith('counter-') && (!Number.isInteger(amount) || amount < 1 || amount > 65535)) return null;
   const [colour, light, duration] = profiles[kind];
   const group = new THREE.Group();
@@ -117,6 +124,11 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     const start = new THREE.Vector3(...source).sub(new THREE.Vector3(...anchor));
     const length = start.length();
     if (length > .1) {
+      if (transfer) {
+        const origin = rim('departure',.96,.063,bright,group);
+        origin.position.copy(start);
+        animated.push(t => origin.scale.setScalar(1-.87*phase(t,.2,.82)));
+      }
       const control = start.clone().multiplyScalar(.5);
       control.y += Math.min(5.2, 2.1 + length*.35);
       const path = new THREE.QuadraticBezierCurve3(start, control, new THREE.Vector3());
@@ -127,16 +139,91 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         const fraction = exit ? 1-phase(t,.08,.87) : phase(t,0,.42);
         beam.geometry.setDrawRange(0, Math.round(36*fraction)*30);
       });
-      repeat('connection-sparks', new THREE.OctahedronGeometry(.105), bright, group, 5, (obj,i,t) => {
-        const u = THREE.MathUtils.clamp((t-i*.054)/.76,0,1);
-        path.getPoint(exit ? 1-u : u, obj.position);
+      // For exchanges a second stream flows back toward the first slot.
+      const swap = kind === 'swap';
+      repeat('connection-sparks', new THREE.OctahedronGeometry(.105), bright, group, swap ? 10 : 5, (obj,i,t) => {
+        const u = THREE.MathUtils.clamp((t-(i%5)*.054)/.76,0,1);
+        const returning = i>=5;
+        path.getPoint(exit || returning ? 1-u : u, obj.position);
+        if (swap) obj.position.y += (returning ? -1 : 1)*.27*Math.sin(Math.PI*u);
         obj.scale.setScalar(Math.sin(u*Math.PI)*1.3);
         obj.rotation.y = u*TAU;
       });
     }
   }
 
-  if (kind === 'target' || kind === 'cancel-target') {
+  if (transfer) {
+    mesh('glyph-shadow',new THREE.CircleGeometry(.73,32),ink);
+    rim('arrival-ring',.76,.071,primary);
+    if (kind === 'control') {
+      const crown = new THREE.Shape();
+      crown.moveTo(-.45,-.23);
+      for (const [x,y] of [[-.57,.25],[-.24,.05],[0,.43],[.24,.05],[.57,.25],[.45,-.23]]) crown.lineTo(x,y);
+      crown.closePath();
+      const emblem = mesh('control-crown',new THREE.ShapeGeometry(crown),bright);
+      const base = bar('control-base',0,.83,.082,primary);
+      base.position.y = -.35;
+      animated.push(t => {
+        emblem.position.y = .46*(1-phase(t,.08,.43));
+        emblem.rotation.y = Math.PI*(1-phase(t,.02,.48));
+        base.scale.x = phase(t,.16,.43);
+      });
+    } else {
+      const arrow = new THREE.Shape();
+      arrow.moveTo(-.49,-.082);
+      for (const [x,y] of [[.16,-.082],[.16,-.225],[.5,0],[.16,.225],[.16,.082],[-.49,.082]]) arrow.lineTo(x,y);
+      arrow.closePath();
+      const swap = kind === 'swap';
+      // The arrow points to the arrival, even on the opponent's row or
+      // after the camera rotates. Use glyph-local camera coordinates.
+      const direction = new THREE.Vector3(...anchor).sub(new THREE.Vector3(...source));
+      const rotation = new THREE.Quaternion(), projected = new THREE.Vector3();
+      repeat('transfer-arrows',new THREE.ShapeGeometry(arrow),bright,glyph,swap?2:1,(obj,i,t) => {
+        projected.copy(direction).applyQuaternion(rotation.copy(glyph.quaternion).invert());
+        const angle = Math.atan2(projected.y,projected.x) + i*Math.PI;
+        const offset = .19*(phase(t,.04,.53)-.63), lane = swap ? .22 : 0;
+        obj.position.set(offset*Math.cos(angle)-lane*Math.sin(angle),offset*Math.sin(angle)+lane*Math.cos(angle),0);
+        obj.rotation.z = angle;
+        obj.scale.setScalar(swap ? .87 : 1.12);
+      });
+    }
+  } else if (kind === 'shuffle') {
+    // A fixed-size fan is independent of the actual pile size and order.
+    const panel = new THREE.BoxGeometry(.72,.98,.046);
+    repeat('shuffle-fan',panel,primary,glyph,3,(obj,i,t) => {
+      const side = i-1;
+      const spread = phase(t,0,.25)*(1-phase(t,.47,.87));
+      obj.position.set(side*.43*spread,-Math.abs(side)*.1*spread,i*.08);
+      obj.rotation.set(0,.19*side*spread,-side*.34*spread);
+    });
+    repeat('shuffle-streaks',new THREE.BoxGeometry(.75,.059,.04),bright,glyph,8,(obj,i,t) => {
+      const u = phase(t,i*.045,.49+i*.056);
+      obj.position.set((i%2 ? 1 : -1)*(u*1.88-.94),(i-3.5)*.182,.3);
+      obj.scale.x = Math.sin(u*Math.PI);
+    });
+    const orbit = rim('shuffle-orbit',1.01,.058,bright,glyph,TAU*.74);
+    animated.push(t => { orbit.rotation.z = -t*TAU; });
+  } else if (kind === 'reveal') {
+    mesh('reveal-shadow',new THREE.CircleGeometry(.7,32),ink).scale.y = .67;
+    const iris = rim('reveal-iris',.297,.095,bright);
+    for (const side of sides) {
+      const lid = rim('reveal-lid',.95,.081,primary,glyph,2.1);
+      lid.rotation.z = side*Math.PI/2-1.05;
+      animated.push(t => {
+        const open = .06+.94*phase(t,.01,.35)*(1-phase(t,.72,.98));
+        lid.scale.y = open;
+        lid.position.y = -side*.45*open;
+        iris.scale.y = open;
+      });
+    }
+    repeat('reveal-rays',new THREE.OctahedronGeometry(.1),bright,glyph,10,(obj,i,t) => {
+      const a = (i+.5)*TAU/10;
+      const d = 1.11+.14*phase(t,.3,.77);
+      obj.position.set(Math.cos(a)*d,.72*Math.sin(a)*d,0);
+      obj.scale.set(.52,1.62*phase(t,.12,.4),.55);
+      obj.rotation.z = a-Math.PI/2;
+    });
+  } else if (kind === 'target' || kind === 'cancel-target') {
     const release = kind === 'cancel-target';
     // The brackets converge on a point or drift apart; neither motion
     // suggests destruction, negation or a new effect on the occupant.
