@@ -48,7 +48,8 @@ export class MonsterGallery {
             <input type="search" id="mg-query" placeholder="Nom ou numéro" aria-label="Nom ou numéro de carte">
             <select id="mg-mode" aria-label="Modèles et format">
               <option value="individual">3D individuelle</option>
-              <option value="recent">Nouveautés V11</option><option value="reference">Carte et modèle 3D</option>
+              <option value="recent">Nouveautés V12</option><option value="previous">Ajouts V11</option>
+              <option value="reference">Carte et modèle 3D</option>
               <option value="all">Tout le catalogue</option>
               <option value="tcg">Jouables en TCG</option><option value="shared">3D partagée</option>
             </select>
@@ -94,6 +95,11 @@ export class MonsterGallery {
           </label>
           <div class="mg-stats"><span id="mg-type"></span><strong id="mg-atk"></strong><strong id="mg-def"></strong></div>
           <div id="mg-controls"><button id="mg-pose">Défense</button><button id="mg-summon">Invocation</button><button id="mg-attack">Attaque</button></div>
+          <div id="mg-timeline">
+            <label id="mg-action" for="mg-time">Attaque</label>
+            <input id="mg-time" type="range" min="0" max="100" value="0" aria-label="Décomposer l’animation">
+            <button id="mg-stop" disabled>Repos</button>
+          </div>
           <details id="mg-text"><summary>Texte de la carte</summary><p id="mg-description"></p></details>
           <div class="mg-actions"><span id="mg-format"></span><button id="mg-add">+ Ajouter au Deck</button></div>
           <div id="mg-note" role="status"></div>
@@ -174,11 +180,25 @@ export class MonsterGallery {
     };
     $('zoom').oninput = () => this.preview?.zoom(Number($('zoom').value));
     $('pose').onclick = () => this.togglePose();
+    $('time').oninput = () => {
+      const value = Number($('time').value);
+      if (this.action === 'attack' && this.preview?.defense) this.togglePose();
+      this.preview?.seek(this.action, value / 100);
+    };
+    $('stop').onclick = () => {
+      this.preview?.stopAnimation();
+      this.preview?.render();
+    };
     for (const kind of ['attack', 'summon']) {
       $(kind).onclick = () => {
+        this.action = kind;
+        this.progress(null);
         if (kind === 'attack' && this.preview?.defense) this.togglePose();
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) this.preview?.animate(kind);
-        else $('note').textContent = 'Animations désactivées par le réglage de mouvement réduit.';
+        else {
+          this.preview?.seek(kind, .5);
+          $('note').textContent = 'Mouvement réduit · Faites glisser le curseur pour explorer la pose.';
+        }
         actions[kind]?.(resolveCombatVisualProfile({ kind, card: this.selection.card }).id);
       };
     }
@@ -195,6 +215,16 @@ export class MonsterGallery {
         if (current()) $('add').disabled = false;
       }
     };
+  }
+
+  progress(value) {
+    const $ = this.$;
+    const percent = Math.round(100 * (value ?? 0));
+    const label = this.action === 'summon' ? 'Invocation' : 'Attaque';
+    $('action').textContent = label;
+    $('time').value = String(percent);
+    $('time').setAttribute('aria-valuetext', label + ' · ' + percent + ' %');
+    $('stop').disabled = value == null;
   }
 
   open() {
@@ -277,6 +307,8 @@ export class MonsterGallery {
     const $ = this.$;
     const { card, individual, limit } = item;
     this.selection = { card };
+    this.action = 'attack';
+    this.progress(null);
     this.lastId = card.id;
     $('back').disabled = this.results[0] === item;
     $('forward').disabled = this.results.at(-1) === item;
@@ -320,7 +352,8 @@ export class MonsterGallery {
         this.preview.setAvatar(card);
         this.preview.setVisible(true);
       }
-      $('controls').hidden = $('zoom').parentElement.hidden = false;
+      this.preview.onProgress = value => this.progress(value);
+      $('controls').hidden = $('timeline').hidden = $('zoom').parentElement.hidden = false;
       this.compare(this.comparing);
     } catch { this.fallback(); }
   }
@@ -408,7 +441,7 @@ export class MonsterGallery {
     if (!this.selection) return;
     this.compare(false);
     $('comparison').hidden = true;
-    $('controls').hidden = $('zoom').parentElement.hidden = true;
+    $('controls').hidden = $('timeline').hidden = $('zoom').parentElement.hidden = true;
     $('host').replaceChildren();
     const fallback = document.createElement('span');
     fallback.className = 'mg-portrait';

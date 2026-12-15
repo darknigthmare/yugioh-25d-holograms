@@ -43,7 +43,16 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
     super(host, { presentationId: card });
     this.background = studio(this.document);
     this.scene.background = this.background;
-    this.renderer.toneMappingExposure = 1.18;
+    // A single shadow map for the actual mesh, shared across camera angles.
+    this.key = this.scene.children.find(light => light.isDirectionalLight);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(1024, 1024);
+    this.key.shadow.normalBias = .012;
+    this.key.shadow.bias = -.0002;
+    this.key.shadow.intensity = .65;
+    this.key.shadow.radius = 2;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.toneMappingExposure = 1.09;
     this.renderer.domElement.removeAttribute('data-token-atlas-canvas');
     this.render();
   }
@@ -129,37 +138,70 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
     this.pose?.dispose();
     this.effect?.dispose();
     this.pose = this.effect = null;
+    this.onProgress?.(null);
     delete this.host.dataset.effect;
   }
 
-  animate(kind) {
+  showFrame(progress) {
+    if (!this.effect) return;
+    const p = Math.min(.999, Math.max(0, progress));
+    this.effect.update(p);
+    this.pose.update(p);
+    this.onProgress?.(p);
+    this.render();
+  }
+
+  // Scrubbing never requests animation frames or replays the sound.
+  seek(kind, progress) {
+    if (!this.effect || this.pose.kind !== kind) this.prepare(kind);
+    if (this.frame != null) this.window.cancelAnimationFrame(this.frame);
+    this.frame = null;
+    this.showFrame(progress);
+  }
+
+  prepare(kind) {
     if (!this._canRender()) return;
     this.stopAnimation();
     const y = this.target.y;
     const source = kind === 'attack' ? [0, y, .3] : [0, .15, 0];
+    const card = this.presentationId;
+    // Only the printed Level, Rank or Link arrows are known in this studio.
+    // No Fusion materials or successful duel procedure are inferred.
+    const summonDetail = card.extra_type === 'synchro' ? { level: card.level }
+      : card.extra_type === 'xyz' ? { rank: card.rank }
+        : card.extra_type === 'link' ? { markers: card.nativeLinkMarkers } : null;
     this.effect = createCombatVisualEffect({
-      kind, card: this.presentationId, source, target: kind === 'attack' ? [1.1, y + .22, 1.6] : source
+      kind, card, source, galleryPreview: true, summonDetail,
+      target: kind === 'attack' ? [1.1, y + .22, 1.6] : source
     });
     this.scene.add(this.effect.group);
     this.host.dataset.effect = this.effect.profile.id;
     this.pose = createHologramPoseAnimation(this.model, { kind });
+  }
+
+  animate(kind) {
+    this.prepare(kind);
+    if (!this.effect) return;
     const start = this.window.performance.now();
     const duration = Math.max(this.pose.duration, this.effect.duration);
     const tick = now => {
       const p = Math.max(0, (now - start) / duration);
-      if (p >= 1 || !this._canRender()) this.stopAnimation();
+      if (p >= 1 || !this._canRender()) {
+        this.stopAnimation();
+        this.render();
+      }
       else {
-        this.effect.update(p);
-        this.pose.update(p);
+        this.showFrame(p);
         this.frame = this.window.requestAnimationFrame(tick);
       }
-      this.render();
     };
     tick(start);
   }
 
   dispose() {
+    if (this.disposed) return;
     this.stopAnimation();
+    this.key?.shadow.dispose();
     this.background?.dispose();
     super.dispose();
   }

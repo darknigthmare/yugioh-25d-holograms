@@ -68,6 +68,54 @@ def check_geometry(layout):
     assert not layout['bodyOverflow'] and layout['fits'], layout
 
 
+def drag_attack(page, monster, out, view):
+    touch = view['touch']
+    direct = view['scenario'] == 'direct'
+    cdp = page.context.new_cdp_session(page) if touch else None
+    def center(selector):
+        r = page.locator(selector).bounding_box()
+        return (r['x'] + r['width']/2, r['y'] + r['height']/2)
+
+    def send(action, x=0, y=0):
+        if touch:
+            cdp.send('Input.dispatchTouchEvent', dict(type=action,
+                touchPoints=[] if action in ('touchEnd', 'touchCancel') else [dict(x=x, y=y)]))
+        elif action == 'touchStart':
+            page.mouse.move(x, y)
+            page.mouse.down()
+        elif action == 'touchMove':
+            page.mouse.move(x, y, steps=4)
+        else:
+            if action == 'touchCancel':
+                page.keyboard.press('Escape')
+            page.mouse.up()
+
+    for cancel in (True, False):
+        page.locator(monster).scroll_into_view_if_needed()
+        x, y = center(monster)
+        send('touchStart', x, y)
+        send('touchMove', x+24, y-15)
+        page.locator('.attack-guide').wait_for(timeout=3000)
+        if cancel:
+            send('touchCancel')
+            assert not page.locator('.attack-guide, .attacker-active, .can-target').count()
+            assert page.locator('#opponent-lp').inner_text() == '8000'
+            continue
+        dest = DIRECT if direct else TARGET
+        if touch and not direct:
+            # A finger can pan the board at its edges while the destination
+            # remains outside the narrow screen. Stop with the target in view.
+            page.locator(dest).scroll_into_view_if_needed()
+        send('touchMove', *center(dest))
+        page.locator('.attack-guide.aimed').wait_for(timeout=3000)
+        assert page.locator(dest).evaluate("el=>el.classList.contains('attack-drop')")
+        board.capture(page, out, view['scenario'] + '-aimed', view)
+        send('touchEnd')
+        assert not page.locator('.attack-guide, .attack-drop').count()
+    if cdp:
+        cdp.detach()
+
+
 def run(page, url, out, view, sweep):
     scenario, touch = view['scenario'], view['touch']
     attacker = NORMAL if scenario == 'normal' else JINZO
@@ -147,7 +195,11 @@ def run(page, url, out, view, sweep):
         for layout in [view['layout'], *view.get('geometry', [])]:
             check_geometry(layout)
     capture('selected')
-    click(DIRECT if scenario == 'direct' else TARGET)
+    if view['drag']:
+        click(monster)
+        drag_attack(page, monster, out, view)
+    else:
+        click(DIRECT if scenario == 'direct' else TARGET)
     # No second yes/no or target prompt should intervene. Never supply one.
     ui.wait_until(page, """expected => ['player','opponent'].every((side, index) =>
         Number(document.querySelector('#'+side+'-lp').textContent) === expected[index])
@@ -185,6 +237,7 @@ def main():
     parser.add_argument('--width', type=int, action='append')
     parser.add_argument('--scenario', choices=LIFE, action='append')
     parser.add_argument('--sweep', action='store_true')
+    parser.add_argument('--drag', action='store_true')
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
@@ -198,7 +251,7 @@ def main():
             for scenario in args.scenario or LIFE:
                 for width in args.width or [1440, 390]:
                     height, touch = (844, True) if width < 500 else (1000, False)
-                    view = {'scenario': scenario, 'width': width, 'height': height, 'touch': touch,
+                    view = {'scenario': scenario, 'width': width, 'height': height, 'touch': touch, 'drag': args.drag,
                             'stages': [], 'trace': [], 'errors': []}
                     report['viewports'].append(view)
                     context = browser.new_context(viewport={'width': width, 'height': height},

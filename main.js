@@ -64,6 +64,8 @@ import {
 import { escapeHtml, safeImageUrl } from './src/security.js';
 import { BROWSE_PILE, nativePileActions } from './src/ui/NativePileActions.js';
 import { createCardPrint } from './src/ui/CardPrint.js';
+import { bindAttackDrag, markAttackSources, monsterSlot } from './src/ui/BoardAttackDrag.js';
+import { publicSummonSound } from './src/ui/SummonSounds.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
 import { createBoardAnnouncement, isBoardAnnouncement } from './src/ui/BoardAnnouncement.js';
 import { boardSequenceRequest, createSequenceEditor } from './src/ui/BoardSequenceEditor.js';
@@ -515,7 +517,7 @@ galleryTrigger.addEventListener('click', async () => {
     gallery ??= new MonsterGallery(galleryDialog, galleryCatalogue(resources, nativeCatalogueToolkit), {
       close: closeMonsterGallery, addCard: addSealedCard,
       muted: () => uiMuted, toggle: () => muteBtn.click(),
-      attack: motif => playAttack(-.35, .35, motif), summon: () => playSummon(0)
+      attack: motif => playAttack(-.35, .35, motif), summon: motif => playSummon(0, motif.replace(/-summon$/, ''))
     });
     gallery.open();
     openDialog(galleryDialog, galleryDialog.querySelector('#mg-close'));
@@ -3073,6 +3075,7 @@ function updateUI(gameState) {
   syncBoardZones(gameState);
 
   // 6. Highlight active attacker or targetable zones in Battle Phase
+  markAttackSources(boardEl, gameState, phaseActions);
   updateBattleHighlights();
 
   // 7. Interactive Tribute Summon UI Highlights
@@ -3513,6 +3516,22 @@ async function openSetCardActionMenu(zoneType, zoneIndex) {
   if (zoneType === 'field') await actionGame.activateSetFieldSpell('player');
   else await actionGame.activateSetSpellTrap(zoneIndex);
 }
+
+bindAttackDrag({
+  board: boardEl, currentGame: () => game,
+  blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
+    || document.body.classList.contains('duel-ended'),
+  begin(zone) {
+    boardEl.querySelector('.attacker-active')?.classList.remove('attacker-active');
+    selectedAttackerIndex = monsterSlot(zone);
+    zone.classList.add('attacker-active');
+    updateBattleHighlights();
+  },
+  end() {
+    selectedAttackerIndex = null;
+    updateBattleHighlights();
+  }
+});
 
 // Set up Drop Zones event listeners
 document.querySelectorAll('.card-zone').forEach(zone => {
@@ -5087,7 +5106,9 @@ function handleGameAnimations(event) {
   // (no card), or a hand/GY effect whose index is not a Spell/Trap slot.
   if (event.type === 'summon' && event.nativeSummonConfirmed === true) {
     if (event.hidden || event.faceDown || !event.card) return;
-    playSummon(getZonePan(event.target, event.zoneIndex));
+    const procedure = publicSummonSound(event);
+    if (!procedure) return;
+    playSummon(getZonePan(event.target, event.zoneIndex), procedure);
     if (rendered3D || !getMotionDuration(800)) return;
     const zone = findMonsterZoneElement(boardEl, event.target, event);
     const holo = zone?.querySelector('.monster-hologram-entity[data-card-visible="true"]');

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
 import { DUEL_SOUND_IDS, resolveDuelSoundCue } from '../src/ui/DuelSoundCues.js';
 import { ATTACK_SOUND_IDS, synthesizeAttack } from '../src/ui/AttackSounds.js';
+import { publicSummonSound, SUMMON_ARPEGGIOS, synthesizeSummon } from '../src/ui/SummonSounds.js';
 import { SUPPORTED_HOLOGRAM_MODEL_IDS, resolveCombatVisualProfile } from '../src/ui/CombatVisualProfiles.js';
 
 const main = { controller: 0, location: 4, sequence: 0, position: 1 };
@@ -170,6 +171,49 @@ test('all 31 projectile motifs have distinct, bounded two-voice scores routed to
     assert.equal(synthesizeAttack(ctx, ctx.destination, id), false);
   }
   assert.equal(ctx.nodes.length, 0);
+});
+
+test('only a public successful procedure selects a summoning chord, including a Fusion returning from the GY', () => {
+  const base = { type: 'summon', nativeSummonConfirmed: true, card: { type: 'Fusion Monster' } };
+  for (const flag of ['private', 'hidden', 'faceDown', 'negated']) {
+    assert.equal(publicSummonSound({ ...base, [flag]: true, get card() { assert.fail('hidden'); } }), null);
+  }
+  for (const summonType of ['special', 'tribute', 'link', 'pendulum', 'xyz', 'fusion', 'synchro', 'ritual']) {
+    assert.equal(publicSummonSound({ ...base, summonType }), summonType);
+  }
+  assert.equal(publicSummonSound({ ...base, nativeSummonConfirmed: false }), null);
+  assert.equal(publicSummonSound({ ...base, summonType: 'revival' }), 'normal');
+  assert.equal(publicSummonSound({ ...base, summonType: 'special', nativeRevivalConfirmed: true,
+    revivalFrom: { zoneType: 'graveyard' } }), 'revival');
+});
+
+test('summoning chords differ in pitch and time, end in one second and respect SFX and mute', async t => {
+  const { audio, contexts, Context } = await audioMock(t);
+  const signatures = new Set();
+  for (const type of SUMMON_ARPEGGIOS) {
+    const ctx = new Context();
+    ctx.currentTime = 2;
+    assert.equal(synthesizeSummon(ctx, ctx.destination, type), true);
+    assert.ok(ctx.oscillators.length >= 4 && ctx.oscillators.length <= 6);
+    for (const voice of ctx.oscillators) {
+      assert.equal(voice.out.out, ctx.destination);
+      assert.ok(voice.startAt >= 2 && voice.stopAt > voice.startAt && voice.stopAt <= 3);
+      assert.ok(voice.frequency.value >= 60 && voice.frequency.value <= 1600);
+      assert.ok(voice.out.gain.events[1][1] <= .1);
+    }
+    signatures.add(JSON.stringify(ctx.oscillators.map(o => o.frequency.events)));
+  }
+  assert.equal(signatures.size, 9);
+  audio.setAudioMix({ sfx: .5 });
+  audio.playSummon(0, 'link');
+  const current = contexts.at(-1);
+  assert.equal(current.oscillators.length, 4);
+  audio.setAudioMix({ sfx: 0 });
+  audio.playSummon(0, 'ritual');
+  audio.setAudioMix({ sfx: .5 });
+  audio.toggleMute();
+  audio.playSummon(0, 'fusion');
+  assert.equal(current.oscillators.length, 4);
 });
 
 test('playAttack sends the water sweep through SFX and stays silent while muted or at zero volume', async t => {

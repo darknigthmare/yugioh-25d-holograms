@@ -1,3 +1,8 @@
+import { dawnGroups } from './HologramWildlifeDawnProfiles.js';
+import { duskGroups } from './HologramWildlifeDuskProfiles.js';
+import { cryptGroups } from './HologramWildlifeCryptProfiles.js';
+import { clanGroups } from './HologramWildlifeClanProfiles.js';
+import { psionGroups } from './HologramWildlifePsionProfiles.js';
 import { turbineGroups } from './HologramWildlifeTurbineProfiles.js';
 import { pistonGroups } from './HologramWildlifePistonProfiles.js';
 import { engineGroups } from './HologramWildlifeEngineProfiles.js';
@@ -31,6 +36,11 @@ const groups = [
   ...skyGroups,
   ...mechaGroups,
   ...groveGroups, ...reefGroups,
+  ...dawnGroups,
+  ...duskGroups,
+  ...cryptGroups,
+  ...clanGroups,
+  ...psionGroups,
   ...turbineGroups,
   ...pistonGroups,
   ...engineGroups,

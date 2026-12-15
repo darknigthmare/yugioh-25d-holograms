@@ -29,7 +29,8 @@ function star() {
  * combat effect manages their clock, visibility and disposal. */
 export function populateSummonProcedure({ options, profile, group, animated, mesh, circle,
   material, brightMaterial, dimMaterial }) {
-  if (options.kind !== 'summon' || options.nativeSummonConfirmed !== true || !options.summonDetail) return false;
+  if (options.kind !== 'summon' || !options.summonDetail) return false;
+  if (options.nativeSummonConfirmed !== true && options.galleryPreview !== true) return false;
   const detail = options.summonDetail;
   const pose = new THREE.Object3D();
   const origin = new THREE.Vector3();

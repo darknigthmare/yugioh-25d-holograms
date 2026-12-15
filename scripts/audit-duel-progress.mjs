@@ -13,6 +13,7 @@ import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
 import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
 import { getCardImageUrl } from '../src/cards.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
+import { SUMMON_ARPEGGIOS } from '../src/ui/SummonSounds.js';
 import { referenceView } from '../src/ui/MonsterGalleryReferences.js';
 import portraits from '../src/ui/ProxyPortraits.json' with { type: 'json' };
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
@@ -39,6 +40,7 @@ assert.equal(tcg.length, getNativeTcgCardCatalogueCount(resources));
 const monsters = cards.filter(c => c.card_type === 'monster');
 const individual = c => !profile(c).id.startsWith('generic-');
 const types = [...new Set(monsters.map(c => c.race))].sort();
+const procedures = ['special', 'tribute', 'fusion', 'synchro', 'xyz', 'link', 'ritual', 'pendulum', 'revival'];
 const shapes = new Set();
 function geometry(card) {
   const mesh = createHologramMonsterModel(card);
@@ -135,6 +137,7 @@ const data = {
     ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
     ['types', 'Silhouettes génériques distinctes par Type', shapes.size, types.length],
+    ['summonSounds', 'Procédures avec un arpège d’invocation dédié', procedures.filter(id => SUMMON_ARPEGGIOS.includes(id)).length, procedures.length],
     ['individual', 'Monstres avec un modèle individuel', coded.length, monsters.length],
     ['tcgIndividual', 'Monstres jouables en TCG avec un modèle individuel', tcgMonsters.filter(individual).length, tcgMonsters.length],
     ['completeTypes', 'Types où chaque monstre possède un modèle individuel', [...coverage.values()].filter(v => v.count === v.total).length, types.length],
@@ -143,6 +146,10 @@ const data = {
       ['thunder', 'Thunder', 'Tonnerres'], ['pyro', 'Pyro', 'Pyros'],
       ['machine', 'Machine', 'Machines'], ['cyberse', 'Cyberse', 'Cyberse'],
       ['rock', 'Rock', 'Rochers'], ['wingedBeast', 'Winged Beast', 'Bêtes Ailées'],
+      ['fairy', 'Fairy', 'Elfes'], ['psychic', 'Psychic', 'Psychiques'],
+      ['zombie', 'Zombie', 'Zombies'], ['beastWarrior', 'Beast-Warrior', 'Bêtes-Guerriers'],
+      ['warrior', 'Warrior', 'Guerriers'], ['fiend', 'Fiend', 'Démons'],
+      ['spellcaster', 'Spellcaster', 'Magiciens'], ['dragon', 'Dragon', 'Dragons'],
       ['fish', 'Fish', 'Poissons'], ['dinosaur', 'Dinosaur', 'Dinosaures'],
       ['seaSerpent', 'Sea Serpent', 'Serpents de Mer'], ['wyrm', 'Wyrm', 'Wyrms'],
       ['insect', 'Insect', 'Insectes'], ['plant', 'Plant', 'Plantes'],

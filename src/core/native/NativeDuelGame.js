@@ -365,6 +365,72 @@ export class NativeDuelGame {
     return nativeCardTypeLabel(type);
   }
 
+  _identityFor(previous, code) {
+    return previous?.code === code ? previous : { code, uid: `native_${this._duelGeneration}_${++this._nextCardId}` };
+  }
+
+  // field::reset_sequence closes gaps in a pile, unlike a Monster or
+  // Spell/Trap Zone. Each MOVE is relative to the state after the last one.
+  // Shift only the existing identities, without looking up any card codes.
+  _shiftPile(ref, delta) {
+    const L = this.runtime.constants.OcgLocation;
+    if (![L.HAND, L.EXTRA, L.GRAVE, L.REMOVED, L.DECK].includes(ref.location)) return;
+    const { controller, location } = ref;
+    const prefix = `${controller}:${location}:`;
+    const moved = [];
+    for (const [key, identity] of this._slotIds) {
+      if (!key.startsWith(prefix)) continue;
+      const sequence = Number(key.split(':')[2]);
+      if (sequence < ref.sequence) continue;
+      this._slotIds.delete(key);
+      moved.push([slotKey({ controller, location, sequence: sequence + delta }), identity]);
+    }
+    for (const [key, identity] of moved) this._slotIds.set(key, identity);
+  }
+
+  _takeIdentity(ref) {
+    if (ref.overlay_sequence != null) {
+      const { controller, location, sequence } = ref;
+      const host = this._slotIds.get(slotKey({ controller, location, sequence }));
+      return host?.materials?.splice(ref.overlay_sequence, 1)[0];
+    }
+    const key = slotKey(ref);
+    const identity = this._slotIds.get(key);
+    this._slotIds.delete(key);
+    this._annotations.delete(key);
+    this._fieldActivations.delete(key);
+    this._shiftPile(ref, -1);
+    return identity;
+  }
+
+  _putIdentity(ref, identity) {
+    if (!ref.location) return; // A Token that left the field no longer exists.
+    if (ref.overlay_sequence != null) {
+      // An Xyz Summon attaches its materials while the host is still in
+      // the Extra Deck. They travel with the host and compact on detach.
+      const { controller, location, sequence } = ref;
+      const host = this._slotIds.get(slotKey({ controller, location, sequence }));
+      if (host) (host.materials ??= [])[ref.overlay_sequence] = identity;
+      return;
+    }
+    this._shiftPile(ref, 1);
+    const key = slotKey(ref);
+    if (identity) {
+      identity.faceUpExtra = ref.location === this.runtime.constants.OcgLocation.EXTRA
+        && Boolean(ref.position & this.runtime.constants.OcgPosition.FACEUP);
+      this._slotIds.set(key, identity);
+    } else this._slotIds.delete(key);
+  }
+
+  _forgetPile(controller, location, preserveFaceUp = false) {
+    const prefix = `${controller}:${location}:`;
+    for (const [key, identity] of this._slotIds) {
+      if (!key.startsWith(prefix) || (preserveFaceUp && identity.faceUpExtra)) continue;
+      this._slotIds.delete(key);
+      this._annotations.delete(key);
+    }
+  }
+
   _projectCard(query, controller, location, sequence) {
     if (!query || !query.code) return null;
     const { OcgType: T, OcgLocation: L, OcgPosition: P } = this.runtime.constants;
@@ -382,11 +448,8 @@ export class NativeDuelGame {
     const faceDown = Boolean(position & (P.FACEDOWN_ATTACK | P.FACEDOWN_DEFENSE));
     const nativeRef = frozen({ controller, location, sequence, code: Number(query.code) });
     const key = slotKey(nativeRef);
-    let identity = this._slotIds.get(key);
-    if (!identity || identity.code !== Number(query.code)) {
-      identity = { code: Number(query.code), uid: `native_${this._duelGeneration}_${++this._nextCardId}` };
-      this._slotIds.set(key, identity);
-    }
+    const identity = this._identityFor(this._slotIds.get(key), Number(query.code));
+    this._slotIds.set(key, identity);
     const card = new NativeCardProjection({
       ...metadata, uid: identity.uid, id,
       name: currentName.name || printedName, name_en: currentName.name_en || currentName.name || printedNameEn,
@@ -441,12 +504,15 @@ export class NativeDuelGame {
     card.rightScale = Number(query.rightScale ?? data.rscale ?? 0);
     card.isPendulumScale = scale;
     card.isFaceUpInExtraDeck = location === L.EXTRA && !faceDown;
+    identity.faceUpExtra = card.isFaceUpInExtraDeck;
     card.linkArrows = frozen(Object.entries(this.runtime.constants.OcgLinkMarker || {})
       .filter(([, marker]) => (query.link?.marker ?? data.link_marker ?? 0) & marker)
       .map(([name]) => name.toLowerCase().replaceAll('_', '-')));
-    card.xyzMaterials = frozen((query.overlayCards || []).map((code, index) => frozen({
+    identity.materials = (query.overlayCards || []).map((code, index) =>
+      this._identityFor(identity.materials?.[index], code));
+    card.xyzMaterials = frozen(identity.materials.map(({ code, uid }) => frozen({
       ...this._getMetadata(code), id: this._canonicalCode(code),
-      uid: `${identity.uid}:material:${index}`, nativeCode: code, location: 'overlay'
+      uid, nativeCode: code, location: 'overlay'
     })));
     card.counters = frozen({ ...(query.counters || {}) });
     card.effectNegated = Boolean(card.nativeStatus & this._statusFlag('DISABLED'));
@@ -516,6 +582,9 @@ export class NativeDuelGame {
       // Display zero and wait for MSG_WIN to establish the actual winner.
       if (Number.isInteger(lp)) this[`${side}LP`] = Math.max(0, lp | 0);
     }
+    // DRAW removes cards from the Deck without emitting a MOVE. Never let
+    // an emptied slot lend its identity to a future duplicate.
+    for (const key of this._slotIds.keys()) if (!cardsByRef.has(key)) this._slotIds.delete(key);
     this._cardsByRef = cardsByRef;
     this.field = this._freezeField(field);
     const links = frozen((nativeField.chain || []).map(link => frozen({ ...link })));
@@ -584,30 +653,27 @@ export class NativeDuelGame {
         // zone opens again. Unlike SELECT_PLACE, the halves are absolute.
         this._disabledFieldMask = message.field_mask >>> 0;
       } else if (message.type === M.MOVE) {
-        const from = slotKey(message.from), to = slotKey(message.to);
-        const identity = this._slotIds.get(from);
-        this._slotIds.delete(from);
-        this._annotations.delete(from);
-        this._fieldActivations.delete(from);
-        if (identity) this._slotIds.set(to, identity);
+        const identity = this._takeIdentity(message.from);
+        this._putIdentity(message.to, identity);
         this._observeFieldArrival(message.to);
-      } else if (message.type === M.SET || message.type === M.REMOVE_CARDS) {
-        for (const location of message.type === M.SET ? [message] : message.cards ?? []) {
-          this._fieldActivations.delete(slotKey(location));
-        }
+      } else if (message.type === M.SET) {
+        this._fieldActivations.delete(slotKey(message));
+      } else if (message.type === M.REMOVE_CARDS) {
+        // The core writes every original location before removing the group.
+        const removed = [...(message.cards ?? [])].sort((a, b) => b.sequence - a.sequence);
+        for (const ref of removed) this._takeIdentity(ref);
+      } else if (message.type === M.SWAP_GRAVE_DECK) {
+        // This bulk exchange also redirects eligible Graveyard cards to the
+        // Extra Deck without emitting individual MOVE records.
+        for (const location of [L.DECK, L.GRAVE, L.EXTRA]) this._forgetPile(message.player, location);
+      } else if (message.type === M.REVERSE_DECK) {
+        for (const controller of [0, 1]) this._forgetPile(controller, L.DECK);
       } else if ([M.SHUFFLE_HAND, M.SHUFFLE_DECK, M.SHUFFLE_EXTRA].includes(message.type)) {
         // Do not follow a shuffled copy even if its passcode did not change.
         // The core shuffles the face-down part of the Extra Deck only.
         const location = message.type === M.SHUFFLE_HAND ? L.HAND
           : message.type === M.SHUFFLE_EXTRA ? L.EXTRA : L.DECK;
-        const prefix = `${message.player}:${location}:`;
-        for (const [key, identity] of this._slotIds) {
-          if (!key.startsWith(prefix)) continue;
-          const prior = location === L.EXTRA && this._cardsByRef?.get(key);
-          if (prior?.isFaceUpInExtraDeck && prior.uid === identity.uid) continue;
-          this._slotIds.delete(key);
-          this._annotations.delete(key);
-        }
+        this._forgetPile(message.player, location, location === L.EXTRA);
       } else if (message.type === M.SHUFFLE_SET_CARD) {
         // A masked destination deliberately conceals the permutation. Forget
         // projection identities so old references cannot follow hidden cards.
@@ -1108,10 +1174,10 @@ export class NativeDuelGame {
       scale: true, place: zoneIndex == null ? null : this._placement(side, this.runtime.constants.OcgLocation.SZONE, zoneIndex) });
   }
   async activateMonsterEffect(reference, side = 'player') {
-    return this._submitCommand('SELECT_ACTIVATE', 'activates', this.getMonsterEntry(side, reference)?.card, side);
+    return this._submitCommand('SELECT_ACTIVATE', 'activates', this._commandMonster(side, reference), side);
   }
   async toggleMonsterPosition(reference, side = 'player') {
-    return this._submitCommand('SELECT_POS_CHANGE', 'pos_changes', this.getMonsterEntry(side, reference)?.card, side);
+    return this._submitCommand('SELECT_POS_CHANGE', 'pos_changes', this._commandMonster(side, reference), side);
   }
   async summonExtraDeck(uid, side = 'player') {
     const card = [...this.getSideState(side).extraDeck, ...this.getSideState(side).faceUpExtraDeck].find(card => card.uid === uid);
@@ -1128,9 +1194,10 @@ export class NativeDuelGame {
     return this._submitCommand('SELECT_SPECIAL_SUMMON', 'special_summons', this._resolveCard(reference), side,
       { pendulumCards: requestedUids?.slice() });
   }
-  _attackMonster(side, reference) {
+  _commandMonster(side, reference) {
     // Reject malformed clicks before any non-refundable cost. Normalizing
     // e.g. false or an empty string with Number() would pick zone zero.
+    if (!SIDES.includes(side)) return null;
     if (reference && typeof reference === 'object') {
       if (reference.zoneType != null && !['main', 'extra', 'extra_monster'].includes(reference.zoneType)) return null;
       const index = reference.zoneIndex ?? reference.index;
@@ -1142,7 +1209,7 @@ export class NativeDuelGame {
     return uid == null || uid === card?.uid ? card : null;
   }
   async executeAttack(attackerReference, defenderReference) {
-    const attacker = this._attackMonster('player', attackerReference);
+    const attacker = this._commandMonster('player', attackerReference);
     if (!attacker) return false;
     // Omission lets the core ask for a target. An explicit null requests a
     // direct attack, which only SELECT_BATTLECMD can authorize for this card.
@@ -1151,7 +1218,7 @@ export class NativeDuelGame {
       if (!this.getAvailableActions().directAttackCardUids.includes(attacker.uid)) return false;
       intent = { attackTarget: null };
     } else if (defenderReference !== undefined) {
-      const defender = this._attackMonster('opponent', defenderReference);
+      const defender = this._commandMonster('opponent', defenderReference);
       if (!defender) return false;
       const { controller, location, sequence } = defender.nativeRef;
       intent = { attackTarget: { uid: defender.uid, nativeRef: { controller, location, sequence } } };

@@ -1,5 +1,6 @@
 import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js';
 import { synthesizeAttack } from './ui/AttackSounds.js';
+import { synthesizeSummon } from './ui/SummonSounds.js';
 
 let audioCtx = null;
 let humNode = null;
@@ -244,11 +245,12 @@ function drawCardSound(ctx, pan) {
   osc.stop(ctx.currentTime + 0.25);
 }
 
-export function playSummon(pan = 0) {
-  playEffect(summonSound, pan);
+export function playSummon(pan = 0, procedure = 'normal') {
+  playEffect(summonSound, pan, procedure);
 }
 
-function summonSound(ctx, pan) {
+function summonSound(ctx, pan, procedure) {
+  if (procedure !== 'normal' && synthesizeSummon(ctx, pannedOutput(ctx, pan), procedure)) return;
   const now = ctx.currentTime;
 
   const osc1 = ctx.createOscillator();

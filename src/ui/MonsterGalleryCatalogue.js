@@ -16,7 +16,8 @@ export function galleryCatalogue(resources, toolkit) {
     cards.push({
       card, limit: strict?.tcgCopyLimit ?? null,
       individual: !profile.id.startsWith('generic-'),
-      recent: /^(aerie|circuit|crag|engine|piston|turbine)11-/.test(profile.wildlifeGroup),
+      recent: /^(dawn|dusk|clan|crypt|psion)12-/.test(profile.wildlifeGroup),
+      previous: /^(aerie|circuit|crag|engine|piston|turbine)11-/.test(profile.wildlifeGroup),
       search: fold([card.name, card.name_en, card.type, card.race, card.id.padStart(8, '0')].join(' '))
     });
   }
@@ -29,6 +30,7 @@ export function galleryResults(cards, { query, race, attribute, mode }) {
   return cards.filter(entry =>
     (mode !== 'individual' || entry.individual) && (mode !== 'shared' || !entry.individual)
     && (mode !== 'recent' || entry.recent)
+    && (mode !== 'previous' || entry.previous)
     && (mode !== 'tcg' || entry.limit > 0)
     && (mode !== 'reference' || entry.individual && referenceView(entry.card.id))
     && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)

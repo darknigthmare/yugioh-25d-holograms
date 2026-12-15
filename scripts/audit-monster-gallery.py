@@ -38,10 +38,13 @@ def check(page, url, width, out):
 
     capture('galerie')
     page.select_option('#mg-mode', value='recent')
-    assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith('1501')
+    assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith('1322')
     capture('nouveautes')
+    page.select_option('#mg-mode', value='previous')
+    assert ''.join(page.inner_text('#mg-count').split()).startswith('1501')
     page.select_option('#mg-mode', value='individual')
-    for race, count in [('Machine', 1060), ('Cyberse', 297), ('Winged Beast', 338), ('Rock', 275),
+    for race, count in [('Fairy', 581), ('Psychic', 218), ('Zombie', 275), ('Beast-Warrior', 269),
+                        ('Machine', 1060), ('Cyberse', 297), ('Winged Beast', 338), ('Rock', 275),
                         ('Beast', 431), ('Thunder', 153), ('Pyro', 162), ('Aqua', 293)]:
         page.select_option('#mg-race', value=race)
         assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith(str(count))
@@ -175,6 +178,16 @@ def check(page, url, width, out):
     page.wait_for_selector('[data-monster="98978921"]')
     assert page.is_disabled('#mg-pose') and page.inner_text('#mg-def') == ''
     capture('lien')
+    click('#mg-summon')
+    page.locator('#mg-time').fill('42')
+    assert page.get_attribute('#mg-host', 'data-effect') == 'link-summon'
+    click('#mg-right')
+    page.wait_for_timeout(180)
+    assert page.input_value('#mg-time') == '42'
+    capture('invocation')
+    click('#mg-stop')
+    assert page.get_attribute('#mg-host', 'data-effect') is None
+    assert page.input_value('#mg-time') == '0' and page.is_disabled('#mg-stop')
     field.fill('88264978')
     page.wait_for_selector('[data-monster="88264978"]')
     assert page.get_attribute(canvas, 'data-monster') == '88264978'

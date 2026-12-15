@@ -2283,6 +2283,30 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
 }
 
+.card-zone.attack-drag-source, .card-zone.attack-drag-source * {
+  touch-action: none;
+  -webkit-user-drag: none;
+  cursor: grab;
+}
+.attack-guide {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9500;
+  color: #77f1ff;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+.attack-guide.aimed { color: #ffd472; }
+.attack-guide path:first-child { fill: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 9 5; }
+.attack-guide.aimed path:first-child { stroke-dasharray: none; }
+.attack-guide path:last-child { fill: currentColor; }
+.card-zone.can-target.attack-drop, #btn-attack-direct.attack-drop:not([hidden]) {
+  outline: 3px solid #ffd472;
+  outline-offset: 2px;
+  box-shadow: 0 0 24px #ffc75e8f !important;
+}
 .opponent-m-zone.can-target {
   border: 1.5px solid var(--neon-red) !important;
   box-shadow: 0 0 15px rgba(255, 51, 0, 0.4);

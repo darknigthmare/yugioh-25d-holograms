@@ -93,21 +93,27 @@
       26
     ],
     [
+      "summonSounds",
+      "Procédures avec un arpège d’invocation dédié",
+      9,
+      9
+    ],
+    [
       "individual",
       "Monstres avec un modèle individuel",
-      4409,
+      5731,
       9375
     ],
     [
       "tcgIndividual",
       "Monstres jouables en TCG avec un modèle individuel",
-      4204,
+      5459,
       8894
     ],
     [
       "completeTypes",
       "Types où chaque monstre possède un modèle individuel",
-      18,
+      22,
       26
     ],
     [
@@ -157,6 +163,54 @@
       "Bêtes Ailées avec un modèle individuel",
       338,
       338
+    ],
+    [
+      "fairy",
+      "Elfes avec un modèle individuel",
+      581,
+      581
+    ],
+    [
+      "psychic",
+      "Psychiques avec un modèle individuel",
+      218,
+      218
+    ],
+    [
+      "zombie",
+      "Zombies avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "beastWarrior",
+      "Bêtes-Guerriers avec un modèle individuel",
+      269,
+      269
+    ],
+    [
+      "warrior",
+      "Guerriers avec un modèle individuel",
+      12,
+      1169
+    ],
+    [
+      "fiend",
+      "Démons avec un modèle individuel",
+      6,
+      920
+    ],
+    [
+      "spellcaster",
+      "Magiciens avec un modèle individuel",
+      9,
+      813
+    ],
+    [
+      "dragon",
+      "Dragons avec un modèle individuel",
+      51,
+      820
     ],
     [
       "fish",
@@ -257,13 +311,13 @@
     [
       "portraits",
       "Modèles individuels sans image de carte avec portrait 3D",
-      4358,
-      4358
+      5680,
+      5680
     ],
     [
       "illustrated",
       "Cartes avec image locale ou portrait 3D",
-      4764,
+      6086,
       14356
     ],
     [

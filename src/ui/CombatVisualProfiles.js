@@ -201,7 +201,9 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     if (kind === 'summon') id = /fusion/i.test(card.type || '') ? 'fusion-summon'
       : /synchro/i.test(card.type || '') ? 'synchro-summon'
         : /xyz/i.test(card.type || '') ? 'xyz-summon'
-          : /link/i.test(card.type || '') ? 'link-summon' : 'summon';
+          : /link/i.test(card.type || '') ? 'link-summon'
+            : card.isRitualMonster || /ritual/i.test(card.type || '') ? 'ritual-summon'
+              : card.isPendulumMonster || /pendulum/i.test(card.type || '') ? 'pendulum-summon' : 'summon';
     else if (kind === 'destroy') id = 'shatter';
     else if (kind === 'shield' || kind === 'negate' || (kind !== 'attack' && (cardId === '44095762' || cardId === '40640057'
       || /PREVENT|NEGATE|MIRROR_FORCE/.test(effectCode)))) id = 'shield';

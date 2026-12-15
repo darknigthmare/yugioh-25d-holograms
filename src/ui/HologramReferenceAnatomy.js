@@ -488,12 +488,12 @@ export function buildReferenceMonsterAnatomy(profile, build) {
   }
 
   if (profile.id === 'lanphorhynchus') {
-    const silver = '#d7dee6', dark = '#353948', seam = '#8797a8';
+    const silver = '#e5eff1', dark = '#474a63', seam = '#a5bbca';
     // Read from tail tip to nape. The hooked tip turns back under the first
     // loop. Its pale ventral plating follows the body even through the turn.
-    const path = [[-.52,.54,-.25,.009],[-.92,.249,-.36,.079],[-1.04,.63,-.53,.103],
+    const path = [[-.581,.52,-.25,.009],[-.998,.249,-.36,.099],[-1.12,.63,-.53,.139],
       [-.71,1.024,-.482,.136],[-.307,1.079,-.41,.152],[-.037,.696,-.374,.169],
-      [.527,.789,-.194,.183],[.933,1.297,-.087,.226],[.85,1.834,-.116,.235],
+      [.557,.706,-.194,.231],[1.062,1.326,-.087,.267],[.923,1.834,-.116,.252],
       [.459,2.218,-.169,.264],[.022,2.298,-.082,.269],[-.109,2.608,.278,.189],[-.2,2.845,.416,.153]];
     sweep('lan-continuous-dark-cyber-serpent','dark',path,dark,14,56);
     const curve = new THREE.CatmullRomCurve3(path.map(([x,y,z]) => new THREE.Vector3(x,y,z)));
@@ -508,6 +508,17 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       const r = THREE.MathUtils.lerp(path[j][3],path[j+1][3],u-j);
       band('lan-segmented-silver-cyber-collar-' + i,'body',curve.getPoint(t).toArray(),curve.getTangent(t),r,.022,silver);
     }
+    // Crossing the bend, the tail changes from overlapping pale plates
+    // to exposed graphite. Section normals follow the actual centreline.
+    for(let i=0;i<8;i++) {
+      const t=.033+i*.048;
+      const u=t*(path.length-1), j=Math.floor(u);
+      const r=THREE.MathUtils.lerp(path[j][3],path[j+1][3],u-j);
+      band('lan-tail-inset-'+i,'body',curve.getPoint(t).toArray(),curve.getTangent(t),
+        r+.006,.014,i%2?seam:silver,12);
+    }
+    sweep('lan-inner-tail-silver-laminate','body',path.slice(1,6).map(([x,y,z,r])=>
+      [x,y+.013,z+r*.449,r*.764]),silver,10,28);
     // A pitched, offset snout remains legible head-on. Only the lower beak
     // carries the jaw transform, with the hinge on the rig's rotation axis.
     part('lan-long-angular-pterosaur-skull',skullLoft([[.14,2.775,.167,.149],[.341,2.946,.245,.211],
@@ -520,7 +531,11 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       const root = [s*.28,2.25,-.2], hinge = [s*.99,3.249,-.154], tip = [s*2.145,3.771,-.17];
       const eye = -.326 + s*.158;
       sphere('lan-recessed-socket-' + s,'dark',[eye,2.814,.687],[.081,.068,.119],1,dark);
-      sphere('lan-small-recessed-red-eye-' + s,'eye',[eye,2.809,.78],[.052,.032,.061],1,'#b92537');
+      sphere('lan-small-recessed-red-eye-' + s,'eye',[eye,2.809,.78],[.065,.039,.069],1,'#e3293c');
+      sweep('lan-cyber-brow-'+s,'dark',[[eye+s*.104,2.891,.576,.037],
+        [eye+s*.04,2.847,.762,.026],[eye-.033,2.811,.834,.009]],dark);
+      sweep('lan-beak-bevel-'+s,'body',[[-.317+s*.151,2.869,.674,.04],
+        [-.403+s*.108,2.563,.896,.032],[-.525+s*.012,2.124,1.191,.006]],seam);
       sweep('lan-angular-cheek-silver-panel-' + s,'body',[[s*.21-.19,2.785,.367,.101],
         [s*.225-.288,2.929,.632,.074],[s*.14-.405,2.728,.994,.022]],silver);
       for (let i=0; i<3; i++) {
@@ -531,15 +546,42 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       rod(wing + 'long-silver-upper-spar','body',root,hinge,.142,.082,silver);
       rod(wing + 'long-outer-finger','body',hinge,tip,.083,.018,silver);
       sculptedPlate(wing + 'dark-cyber-membrane','dark',
-        [[s*.262,2.264],[s*.976,3.26],[s*2.134,3.762],[s*1.878,2.881],
-          [s*1.394,2.345],[s*.893,2.077],[s*.276,1.94]], [0,0,-.224],.039,dark);
+        [[s*.262,2.264],[s*.976,3.26],[s*2.134,3.762],[s*1.978,2.881],
+          [s*1.394,2.345],[s*.893,2.077],[s*.276,1.94]], [0,0,-.224],.063,'#555975');
+      for (let j=0;j<2;j++) {
+        const y=2.391+j*.267;
+        sculptedPlate(wing+'root-panel-'+j,'body',[[s*.049,.113],[s*.232,.052],[s*.257,-.107],
+          [s*.127,-.196],[s*-.092,-.064]],[s*(.278+j*.214),y,.024],.054,j?seam:silver);
+        rod(wing+'panel-engraving-'+j,'dark',[s*(.31+j*.214),y+.066,.076],
+          [s*(.452+j*.214),y-.03,.083],.014,.007,dark);
+      }
+      sweep(wing+'ulnar-ridge','body',[[s*.931,3.228,-.127,.038],[s*1.107,3.34,-.081,.062],
+        [s*1.362,3.43,-.081,.023],[s*1.59,3.537,-.091,.009]],silver);
+      sculptedPlate(wing+'reflective-membrane','dark',
+        [[s*.416,2.341],[s*.978,3.216],[s*1.222,2.483],[s*.845,2.146]],
+        [0,0,-.181],.027,'#626983');
+      sweep(wing+'trailing-metal-lip','body',[[s*.26,1.969,-.173,.053],
+        [s*.846,2.081,-.162,.047],[s*1.367,2.351,-.181,.047],
+        [s*1.946,2.872,-.164,.039],[s*2.131,3.731,-.17,.01]],seam);
+      sweep(wing+'blade-root','body',[[s*.102,2.254,.049,.173],
+        [s*.449,2.457,.036,.151],[s*.826,2.991,-.084,.094],[s*.984,3.244,-.129,.032]],silver);
+      sweep(wing+'sternal-spur','body',[[s*.244,2.207,.032,.111],
+        [s*.414,1.947,.092,.104],[s*.43,1.584,.184,.012]],silver);
+      sweep(wing+'ventral-dark-joint','dark',[[s*.28,2.14,.176,.026],
+        [s*.427,1.862,.199,.022],[s*.43,1.603,.206,.006]],dark);
+      for(let row=0;row<4;row++){
+        const t=.56+row*.073;
+        const x=.28+t*.71, y=2.25+t*.999;
+        rod(wing+'shoulder-inlay-'+row,'dark',[s*(x-.067),y+.055,-.013],
+          [s*(x+.074),y-.042,-.012],.013,.008,dark);
+      }
       const axis = new THREE.Vector3(...hinge).sub(new THREE.Vector3(...root));
       for (let i=0; i<3; i++) {
         const center = new THREE.Vector3(...root).addScaledVector(axis,.19+i*.32);
         band(wing + 'spar-seam-' + i,'accent',center.toArray(),axis,.132-i*.017,.017,seam);
         sculptedPlate(wing + 'outer-silver-edge-tab-' + i,'body',
           [[0,.045],[s*.32,.128],[s*.49,.062],[s*.483,-.006],[s*.237,-.077],[s*-.032,-.064]],
-          [s*(1.224+i*.191),2.512+i*.388,-.183],.072,silver);
+          [s*(1.186+i*.193),2.45+i*.369,-.158],.072,silver);
       }
       for (const [i,x,y] of [[0,1.795,2.831],[1,1.347,2.349]])
         rod(wing + 'silver-finger-' + i,'dark',hinge,[s*x,y,-.189],.026,.013,'#4e5367');
@@ -1393,6 +1435,8 @@ export function buildReferenceMonsterAnatomy(profile, build) {
     const silver = '#9bc9b9', gold = '#e8c75a', gem = '#eca22a', navy = '#242e59', light = '#b3fff4';
     // A compressed airborne stance: the higher knee and opposite open palm
     // are brought forward. The armour plates overlap across the bent waist.
+    sweep('sparkman-chest-mantle','body',[[-.279,2.406,.331,.047],
+      [.132,2.183,.367,.069],[.412,2.483,.307,.038]],'#e5edcc',10);
     sphere('sparkman-torso','body',[.069,2.064,-.072],[.488,.663,.333],2,navy);
     sphere('sparkman-pelvis','body',[-.147,1.51,-.119],[.386,.304,.318],2,navy);
     sculptedPlate('sparkman-chest-chevron','accent',[[0,-.416],[-.466,.245],[-.344,.344],[0,.151],[.451,.327],[.541,.163]],
@@ -1424,8 +1468,15 @@ export function buildReferenceMonsterAnatomy(profile, build) {
         [.122+s*.237,3.351,.184,.041],[.135+s*.305,3.839,.051,.009]],gold);
       sweep('sparkman-helmet-edge-' + s,'accent',[[.123+s*.236,3.19,.362,.039],[.123+s*.188,2.917,.512,.031],
         [.111,2.652,.548,.014]],gold);
+      sweep('sparkman-visor-slit-'+s,'eye',[[.116+s*.022,2.852,.574,.009],
+        [.108+s*.123,2.902,.583,.021],[.113+s*.182,2.967,.566,.006]],light);
+      sweep('sparkman-crown-ridge-'+s,'accent',[[.115+s*.206,3.121,.504,.022],
+        [.132+s*.097,3.336,.358,.055],[.141+s*.023,3.601,.232,.008]],gold);
       sphere('sparkman-shoulder-' + s,'accent',shoulder,[.36,.396,.361],2,silver);
       const [a,b] = shoulder;
+      sweep('sparkman-shoulder-ridge-'+s,'accent',[[a+s*.297,b-.125,.168,.018],
+        [a+s*.291,b+.144,.222,.032],[a+s*.164,b+.303,.216,.039],
+        [a+s*.093,b+.479,.117,.009]],gold);
       compactRing('sparkman-shoulder-rim-' + s,'accent',[a,b+.051,.261],.215,[0,0,0],gold);
       sphere('sparkman-shoulder-gem-' + s,'accent',[a,b+.079,.314],[.142,.126,.077],1,gem);
       sphere('sparkman-shoulder-flare-' + s,'eye',[a-.052,b+.112,.385],[.041,.027,.013],0,'#fffbbf');
@@ -1436,7 +1487,14 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       band('gauntlet-' + s + '-gold-band','accent',wrist,axis,.174,.046,gold);
       band('gauntlet-' + s + '-elbow-band','accent',elbow,axis,.213,.031,gold);
       sphere(hand,'body',palm,[.19,.21,.121],2,navy);
-      sphere(hand + '-palm-energy','eye',at(0,0,.119),[.081,.089,.042],1,'#ffffff');
+      sphere(hand + '-palm-energy','eye',at(0,0,.119),[.119,.132,.082],1,'#ffffff');
+      sphere(hand+'-palm-falloff','glow',at(0,0,.139),[.288,.273,.174],1,'#3bceec');
+      for(let ray=0;ray<5;ray++) {
+        const a=(ray+.35)*Math.PI*2/5;
+        const star=(r)=>at(r*Math.cos(a),r*Math.sin(a),.254);
+        sweep(hand+'-discharge-'+ray,'eye',[[...star(.026),.031],[...star(.128),.024],
+          [...star(.31+.114*(ray%2)),.003]],'#a6ffff',5,4);
+      }
       compactRing(hand + '-palm-corona','glow',at(0,0,.149),.144,[0,0,0],light);
       for (let finger=0; finger<4; finger++) {
         const t=finger-1.5, projection = .566-.034*t*t;
@@ -1459,6 +1517,10 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       const [x,y,z] = ankle;
       rod('sparkman-thigh-' + s,'body',[-.148+s*.174,1.443,-.041],knee,.248,.196,navy);
       sphere('sparkman-knee-' + s,'body',knee,[.203,.214,.227],2,navy);
+      sweep('sparkman-greave-'+s,'accent',[[...knee,.115],
+        [x+.06,y+.282,z+.119,.143],[x,y-.078,z+.326,.034]],silver,10);
+      sweep('sparkman-knee-border-'+s,'accent',[[knee[0]-.163,knee[1]-.073,knee[2]+.132,.019],
+        [knee[0],knee[1]+.101,knee[2]+.22,.032],[knee[0]+.134,knee[1]+.177,knee[2]+.067,.007]],gold);
       rod('sparkman-shin-' + s,'body',knee,ankle,.192,.124,navy);
       sphere('sparkman-boot-' + s,'body',[x,y-.072,z+.141],[.166,.169,.313],1,navy);
       const shin = new THREE.Vector3(...knee).sub(new THREE.Vector3(...ankle));
@@ -1475,12 +1537,17 @@ export function buildReferenceMonsterAnatomy(profile, build) {
   }
   if (profile.anatomy === 'slime-toad') {
     const deep = '#08412e', edge = '#0b6d4d', ink = '#061914', skin = '#178a5d';
-    sphere('slime-toad-body','body',[0,1.067,-.085],[1.094,.91,.79],2,skin);
-    sphere('slime-toad-throat','accent',[0,.942,.449],[.872,.573,.386],2,'#419e72');
+    sphere('slime-toad-body','body',[0,1.067,-.085],[1.112,.951,.792],2,skin);
+    sweep('slime-toad-belly-underside','body',[[-1.383,.274,.094,.064],[-.942,.279,.482,.118],
+      [-.461,.183,.699,.116],[0,.159,.831,.112],[.467,.183,.707,.117],
+      [.937,.285,.471,.118],[1.381,.277,.115,.064]],skin,12);
+    sweep('slime-toad-wet-highlight','accent',[[-.691,.35,.746,.007],
+      [-.179,.271,.914,.03],[.247,.289,.923,.019],[.576,.365,.814,.005]],'#72c593');
+    sphere('slime-toad-throat','accent',[0,.942,.449],[.882,.632,.393],2,'#288559');
     // The black mouth bends back down at the centre and deepens towards
     // both corners. The lower ridge is continuous with the cheeks.
-    const mouth = [[-.864,.998,.536,.071],[-.728,1.281,.638,.123],[-.339,1.468,.769,.086],
-      [0,1.405,.789,.051],[.339,1.468,.769,.086],[.728,1.281,.638,.123],[.864,.998,.536,.071]];
+    const mouth = [[-.86,.922,.63,.076],[-.728,1.232,.742,.152],[-.339,1.46,.817,.106],
+      [0,1.397,.844,.058],[.339,1.46,.817,.106],[.728,1.232,.742,.152],[.86,.922,.63,.076]];
     sweep('slime-toad-downturned-mouth','dark',mouth,ink,12,36);
     const lip = mouth.map(([x,y,z]) => [x,y-.162,z+.022,.106]);
     sweep('slime-toad-lower-lip','body',lip,skin,12,36);
@@ -1488,9 +1555,17 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       [-.6,.438,.565,.197],[0,.344,.662,.189],[.656,.426,.589,.183],[1.031,.497,.351,.224],
       [1.27,.322,.011,.09]],edge,14);
     for (const s of [-1,1]) {
+      sweep('slime-toad-forehead-furrow-'+s,'body',[[s*.058,1.834,.496,.031],
+        [s*.271,1.974,.479,.049],[s*.484,2.131,.394,.032],[s*.709,2.154,.374,.011]],deep);
+      sweep('slime-toad-orbital-highlight-'+s,'accent',[[s*.46,2.116,.484,.009],
+        [s*.654,2.177,.418,.024],[s*.826,2.083,.376,.008]],'#5eb587');
+      sweep('slime-toad-wattle-fold-'+s,'body',[[s*.202,.472,.866,.022],[s*.63,.348,.758,.097],
+        [s*1.018,.391,.592,.119],[s*1.323,.567,.276,.124],[s*1.415,.65,.136,.047]],skin,10);
+      sweep('slime-toad-nasal-shadow-'+s,'dark',[[s*.061,1.558,.785,.009],
+        [s*.092,1.633,.744,.044],[s*.152,1.673,.696,.012]],ink);
       sphere('slime-toad-eye-brow-' + s,'body',[s*.571,1.881,.271],[.401,.341,.341],2,skin);
       sphere('slime-toad-orbit-' + s,'dark',[s*.584,1.881,.503],[.323,.187,.119],1,ink);
-      sphere('slime-toad-eye-' + s,'eye',[s*.612,1.893,.581],[.179,.121,.073],2,'#e8d350');
+      sphere('slime-toad-eye-' + s,'eye',[s*.612,1.893,.581],[.164,.098,.071],2,'#e8d350');
       sweep('slime-toad-eye-slit-' + s,'dark',[[s*.466,1.845,.616,.019],
         [s*.59,1.889,.654,.029],[s*.764,1.949,.61,.011]],ink);
       sweep('slime-toad-raised-lid-' + s,'body',[[s*.179,1.794,.563,.058],[s*.412,2.017,.571,.099],
@@ -1514,45 +1589,50 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       for (let i=0; i<3; i++) sphere('slime-toad-skin-spot-' + s + '-' + i,'dark',
         [s*(.417+i*.193),1.591-i*.157,-.677],[.065,.074,.029],0,deep);
     }
-    sphere('slime-toad-forehead-mark','body',[0,1.921,.213],[.106,.116,.149],1,deep);
+    sphere('slime-toad-forehead-mark','body',[0,1.895,.378],[.073,.088,.099],1,deep);
     return true;
   }
   if (profile.anatomy === 'shine-ball') {
-    const pearl = new THREE.SphereGeometry(.781, 36, 24);
+    const pearl = new THREE.SphereGeometry(.781, 48, 28);
     const colors = new Float32Array(pearl.attributes.position.count * 3);
-    const a = new THREE.Color('#d7bee2');
-    const b = new THREE.Color('#a4e1dd');
+    const a = new THREE.Color('#b698d3');
+    const b = new THREE.Color('#56c7d0');
     const c = new THREE.Color('#f8faf0');
-    const tint = new THREE.Color(), core = new THREE.Color('#577cbe');
+    const tint = new THREE.Color(), core = new THREE.Color('#354989');
     for (let i = 0; i < pearl.attributes.position.count; i += 1) {
       const x = pearl.attributes.position.getX(i);
       const y = pearl.attributes.position.getY(i);
       const z = pearl.attributes.position.getZ(i);
-      const iridescence = (Math.sin(x*7+y*6+z*4) + 1)*.5;
+      // Keep the dark channel separating the three white reflections.
+      const iridescence = (Math.sin(x*7+y*6+z*4+1.6*Math.sin(y*8)) + 1)*.5;
       const rim = 1 - Math.abs(z)/.781;
 
-      tint.copy(core).lerp(y>0 ? a : b, .37 + .47*iridescence)
-        .lerp(c, Math.min(1, .07 + rim**3*.92 + .34*Math.max(0,Math.sin(x*8+y*3))));
+      tint.copy(core).lerp(y>0 ? a : b, .12 + .78*iridescence)
+        .lerp(c, Math.min(1, .013 + rim**3*.99 + .21*Math.max(0,Math.sin(x*8+y*3))));
       colors[i * 3] = tint.r; colors[i * 3 + 1] = tint.g; colors[i * 3 + 2] = tint.b;
     }
     pearl.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    part('shine-ball-pearl-rim',new THREE.TorusGeometry(.782,.017,5,44),'eye',[0,1.835,0],
+      undefined,undefined,'#edfffb');
     part('shine-ball-opalescent-core', pearl, 'eye', [0,1.835,0]);
-    sphere('shine-ball-aura','glow',[0,1.835,0],[.841,.841,.841],2,'#ccedff');
-    for (const [i,x,y,r] of [[0,-.361,-.209,.211],[1,.386,.143,.191],[2,-.214,.315,.141],
-      [3,.258,-.387,.115],[4,.037,.008,.044],[5,.121,.407,.062]]) {
+    sphere('shine-ball-aura','glow',[0,1.835,0],[.804,.804,.804],2,'#193459');
+    for (const [i,x,y,r] of [[0,-.426,-.177,.232],[1,.424,.192,.205],[2,-.246,.376,.153],
+      [3,.251,-.396,.189],[4,.037,.008,.044],[5,.121,.407,.062]]) {
       const z=Math.sqrt(.781**2 - x*x-y*y);
       sphere('shine-ball-reflection-' + i,'eye',[x,1.835+y,z-.031],[r,r,.082],1,'#fffcf1');
-      sphere('shine-ball-scatter-' + i,'glow',[x,1.835+y,z],[r*1.21,r*1.18,.131],1,'#aefaff');
+      sphere('shine-ball-scatter-' + i,'glow',[x,1.835+y,z],[r*1.18,r*1.17,.104],1,'#4ebace');
     }
     for (let i=0; i<3; i++) {
       const points=[];
       for(let j=0;j<=18;j++) {
-        const angle=j*Math.PI/9+i*1.82;
+        // Leave the front of the pearl exposed. The middle cloud bank
+        // disappears behind it and reappears at the opposite edge.
+        const angle=i===1 ? Math.PI-.612+j*(Math.PI+1.224)/18 : j*Math.PI/9+i*1.82;
         const r=1.424-i*.227+.068*Math.sin(3*angle+i);
-        points.push([r*Math.cos(angle), 1.27+i*.771+.134*Math.cos(2*angle),r*Math.sin(angle),.036+.016*Math.sin(5*angle)]);
+        points.push([r*Math.cos(angle), 1.175+i*.749+.113*Math.cos(2*angle),r*Math.sin(angle),.036+.016*Math.sin(5*angle)]);
       }
-      sweep('shine-ball-cloud-orbit-' + i,'glow',points,'#f4ffff',6,40);
-      sweep('shine-ball-mist-' + i,'glow',points.map(([x,y,z,r])=>[x,y,z,r*2.31]),'#c4efff',5,40);
+      sweep('shine-ball-cloud-orbit-' + i,'glow',points,'#8fbfd3',6,40);
+      sweep('shine-ball-mist-' + i,'glow',points.map(([x,y,z,r])=>[x,y,z,r*(1.94+.36*Math.sin(x*8))]),'#5a95bb',5,40);
     }
     return true;
   }
@@ -1725,7 +1805,37 @@ export function buildReferenceMonsterAnatomy(profile, build) {
     return true;
   }
   if (profile.anatomy === 'emerald-genie') {
-    const gold = '#e0bf59', pale = '#bbd994', deep = '#116943';
+    const gold = '#efb747', pale = '#d9f3ae', deep = '#0a5839';
+    const emerald='#08834e', ink='#071911';
+    // Mantle of the trapezius rises from the near shoulder towards the
+    // neck. The tilted face projects in front of the far pectoral.
+    for(const s of [-1,1]) {
+      sweep('genie-trapezius-'+s,'body',[[s*.143,2.64,.031,.225],[s*.404,2.599,-.119,.245],
+        [s*.795,2.463,-.103,.227]],emerald,14);
+      sweep('genie-collarbone-'+s,'body',[[s*.132,2.56,.211,.048],
+        [s*.28,2.611,.338,.066],[s*.465,2.559,.377,.016]],emerald);
+      sweep('genie-latissimus-'+s,'body',[[s*.538,2.41,-.176,.165],
+        [s*.558,2.089,-.148,.152],[s*.371,1.645,-.111,.126],[s*.249,1.508,.026,.036]],emerald,10);
+      sweep('genie-pectoral-fold-'+s,'dark',[[s*.038,2.097,.411,.009],
+        [s*.263,2.017,.389,.026],[s*.481,2.081,.331,.013],[s*.618,2.224,.323,.008]],deep);
+      sweep('genie-rib-edge-'+s,'body',[[s*.383,2.138,.261,.063],
+        [s*.426,1.949,.21,.092],[s*.349,1.713,.124,.024]],deep);
+      sweep('genie-ear-fold-'+s,'dark',[[s*.302,3.053,.161,.007],
+        [s*.336,3.161,.147,.019],[s*.383,3.143,.103,.007]],deep);
+      sweep('genie-closed-lid-'+s,'dark',[[s*.037,3.093,.347,.008],[s*.117,3.074,.343,.021],
+        [s*.19,3.09,.315,.017],[s*.264,3.141,.245,.005]],ink);
+      sweep('genie-cheek-plane-'+s,'body',[[s*.067,3.027,.317,.034],[s*.128,2.991,.331,.058],
+        [s*.229,2.973,.206,.039],[s*.269,3.068,.113,.019]],emerald);
+      sweep('genie-nostril-'+s,'dark',[[s*.018,2.966,.438,.009],[s*.083,2.983,.416,.018],[s*.109,2.968,.382,.008]],ink);
+      sweep('genie-mouth-corner-'+s,'dark',[[0,2.881,.43,.019],[s*.12,2.835,.419,.016],
+        [s*.174,2.849,.355,.008]],ink);
+      sweep('genie-temple-crease-'+s,'dark',[[s*.061,3.151,.341,.006],[s*.115,3.183,.332,.015],
+        [s*.148,3.241,.312,.005]],deep);
+    }
+    sweep('genie-smoke-plume','accent',[[.643,2.814,-.342,.041],[.682,3.089,-.307,.056],
+      [.528,3.167,-.26,.046],[.586,3.285,-.311,.045],[.782,3.23,-.312,.021],[.665,3.199,-.325,.006]],pale,10,28);
+    sweep('genie-spiral-tail-mist','accent',[[.098,.291,.223,.057],[-.14,.394,.279,.053],
+      [-.029,.568,.348,.046],[.149,.564,.276,.051],[.259,.453,.346,.031],[.111,.438,.407,.007]],pale,10,23);
     sphere('genie-muscular-trunk', 'body', [0, 2.01, -0.01], [0.63, 0.77, 0.37]);
     for (const side of [-1, 1]) {
       sphere(`genie-pectoral-${side}`, 'body', [side * 0.28, 2.3, 0.25], [0.4, 0.34, 0.24]);
@@ -1745,6 +1855,15 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       band('gauntlet-' + side + '-genie-gold-cuff','accent',wrist,axis,.213,.032,gold);
       band('gauntlet-' + side + '-genie-gold-cuff-rim','accent',near,axis,.247,.022,'#f0d878');
       sphere('hand-' + side + '-genie-fist','body',fist,[.263,.251,.244],2);
+      sweep('gauntlet-'+side+'-genie-flexor','body',[[elbow[0],elbow[1],elbow[2]+.148,.061],
+        [elbow[0]*.58+wrist[0]*.42,elbow[1]*.58+wrist[1]*.42,elbow[2]*.58+wrist[2]*.42+.173,.105],
+        [wrist[0],wrist[1],wrist[2]+.157,.021]],emerald,10);
+      const gemCenter=forward?[-1.178,1.731,.782]:[.877,1.478,.232];
+      sphere('gauntlet-'+side+'-genie-cuff-inlay','dark',gemCenter,[.042,.102,.071],1,'#905225');
+      sphere('gauntlet-'+side+'-genie-cuff-stone','accent',
+        [gemCenter[0]-.029,gemCenter[1],gemCenter[2]+.024],[.032,.071,.053],1,'#f4d174');
+      sweep('upper-arm-'+side+'-genie-muscle-fold','body',[[side*.748,2.331,.289,.014],
+        [bicep[0],bicep[1],bicep[2]+.229,.039],[elbow[0],elbow[1]+.032,elbow[2]+.181,.009]],deep);
       const [x,y,z]=fist;
       for(let finger=0;finger<4;finger++) {
         const dx=(finger-1.5)*.104;
@@ -1762,25 +1881,25 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       compactRing(`genie-ear-gold-hoop-${side}`, 'accent', [side * 0.32, 2.99, 0.14], 0.058, [0, 0, 0], gold);
       ribbon(`genie-narrow-closed-eye-${side}`, 'dark', [[side * 0.05, 3.11, 0.313], [side * 0.14, 3.08, 0.32], [side * 0.23, 3.13, 0.275]], 0.014, '#10291e');
       sweep('genie-downward-moustache-' + side,'dark',[[side*.025,2.904,.414,.041],[side*.131,2.887,.406,.035],
-        [side*.216,2.669,.435,.029],[side*.277,2.217,.619,.014],[side*.31,2.04,.591,.005]],'#14291e');
+        [side*.216,2.669,.435,.029],[side*.247,2.227,.589,.016],[side*.306,1.943,.603,.004]],'#081a14');
       sweep('genie-profile-brow-' + side,'body',[[side*.038,3.121,.361,.037],[side*.154,3.169,.324,.035],
         [side*.263,3.143,.186,.017]],deep);
     }
     for (let row = 0; row < 3; row += 1) sphere(`genie-abdominal-volume-${row}`, 'body', [0, 1.59 + row * 0.21, 0.29], [0.29 - row * 0.025, 0.18, 0.12]);
     rod('genie-neck', 'body', [0, 2.54, 0], [0, 2.88, 0.05], 0.24, 0.2);
-    sphere('genie-bald-head', 'body', [0, 3.12, 0.05], [0.31, 0.4, 0.29]);
-    sphere('genie-prominent-chin', 'body', [0, 2.82, 0.19], [0.22, 0.21, 0.22]);
-    const nose = new THREE.Shape();nose.moveTo(-0.055, 3.16);nose.lineTo(0.045, 3.14);nose.lineTo(0.085, 2.99);nose.lineTo(-0.075, 2.98);nose.closePath();
-    part('genie-long-angular-nose', new THREE.ExtrudeGeometry(nose, { depth: 0.17, bevelEnabled: false }), 'body', [0, 0, 0.27]);
+    sphere('genie-bald-head', 'body', [0, 3.12, 0.05], [0.31, 0.4, 0.29],2,emerald);
+    sphere('genie-prominent-chin', 'body', [0, 2.82, 0.19], [0.22, 0.183, 0.22],2,emerald);
+    part('genie-long-angular-nose',skullLoft([[.248,3.061,.097,.152],[.334,3.047,.067,.13],
+      [.421,3.014,.068,.06],[.525,2.979,.025,.017]]),'body',[0,0,0],undefined,undefined,emerald);
     ribbon('genie-narrow-black-goatee', 'dark', [[0, 2.82, 0.396], [0.015, 2.65, 0.37], [0.01, 2.42, 0.32]], 0.026, '#12291f');
-    sphere('genie-blue-red-gold-cap', 'dark', [0, 3.48, -0.015], [0.28, 0.15, 0.23], 1, '#193f75');
-    compactRing('genie-cap-red-band', 'dark', [0, 3.43, 0], 0.25, undefined, '#ab4027', [1, 1, 0.82]);
+    sphere('genie-blue-red-gold-cap', 'dark', [0, 3.48, -0.015], [0.26, 0.13, 0.235], 2, '#193f75');
+    compactRing('genie-cap-red-band', 'dark', [0, 3.43, 0], 0.278, undefined, '#ab4027', [1, 1, 0.91]);
     compactRing('genie-cap-gold-rim', 'accent', [0, 3.47, -0.015], 0.26, undefined, gold, [1, 1, 0.82]);
     sphere('genie-cap-gold-button', 'accent', [0, 3.64, 0], [0.043, 0.026, 0.043], 0, gold);
     sweep('genie-tapered-green-mist-tail','body',[[0,1.548,0,.356],[-.238,1.197,.07,.265],
       [.18,.93,.043,.184],[.452,.578,-.04,.113],[.1,.319,.1,.084],[-.19,.215,.04,.009]],profile.body,14,32);
-    sweep('genie-raised-vapour','accent',[[.647,2.612,.415,.025],[.443,2.843,.518,.051],
-      [.633,3.134,.348,.04],[.918,3.028,.224,.041],[.791,2.921,.184,.009]],pale);
+    sweep('genie-raised-vapour','accent',[[.714,2.582,-.217,.025],[.514,2.83,-.329,.042],
+      [.64,3.131,-.368,.04],[.917,3.019,-.368,.041],[.788,2.931,-.351,.009]],pale);
     ribbon('genie-pale-mist-curl', 'accent', [[-0.19, 0.22, 0.07], [-0.44, 0.39, 0.03], [-0.32, 0.58, 0.04], [-0.1, 0.54, 0.05], [-0.15, 0.4, 0.07]], 0.043, pale);
     ribbon('genie-pale-shoulder-mist-curl', 'accent', [[0.18, 2.67, -0.2], [0.38, 2.98, -0.22], [0.22, 3.23, -0.24], [0.02, 3.19, -0.25], [0.03, 3.03, -0.24], [0.16, 3.08, -0.24]], 0.034, pale);
     return true;
@@ -1884,6 +2003,31 @@ export function buildReferenceMonsterAnatomy(profile, build) {
 
   if (profile.anatomy === 'blue-armored-rodent') {
     const fur = '#9883a5', armor = '#377bb3', rim = '#78b2d1', shield = '#8b9d8a', ivory = '#e5ebda';
+    // The helmet has a dark recessed band behind the silver-blue brow,
+    // with a swept ridge from the crown to the cheeks.
+    for (const s of [-1,1]) {
+      sweep('beaver-helmet-brow-liner-'+s,'dark',[[0,3.297,.436,.039],
+        [s*.209,3.258,.428,.061],[s*.414,3.191,.319,.038],[s*.512,3.19,.14,.016]],'#1a2548');
+      sweep('beaver-helmet-crest-'+s,'accent',[[0,3.473,.381,.012],
+        [s*.237,3.435,.352,.038],[s*.383,3.354,.313,.044],[s*.559,3.368,.068,.012]],armor);
+      sweep('beaver-frown-'+s,'dark',[[s*.116,2.988,.49,.012],
+        [s*.217,3.012,.498,.027],[s*.334,3.06,.456,.022],[s*.443,3.113,.314,.007]],'#241831');
+      sweep('beaver-cheek-'+s,'body',[[s*.192,2.754,.558,.1],[s*.317,2.671,.429,.139],
+        [s*.417,2.68,.199,.087]],fur);
+      sweep('beaver-mouth-line-'+s,'dark',[[0,2.586,.752,.014],
+        [s*.181,2.573,.682,.021],[s*.313,2.659,.652,.013],[s*.362,2.666,.53,.005]],'#3a293e');
+      sculptedPlate('beaver-ear-inset-'+s,'dark',[[s*.465,3.196],[s*.843,3.531],[s*.637,3.127]],
+        [0,0,.124],.03,'#643e68');
+      sweep('beaver-boot-seam-'+s,'accent',[[s*.193,.417,.664,.014],
+        [s*.514,.437,.721,.021],[s*.737,.337,.514,.013],[s*.806,.247,.497,.006]],rim);
+      sweep('beaver-hip-tab-edge-'+s,'accent',[[s*.167,1.451,.348,.012],
+        [s*.499,1.487,.342,.031],[s*.542,1.158,.346,.023],[s*.222,.998,.369,.009]],rim);
+      for(let i=0;i<3;i++){
+        const x=.239+.075*i;
+        sweep('beaver-cheek-fur-'+s+'-'+i,'body',[[s*x,2.711,.572-.116*i,.036],
+          [s*(x+.043),2.574,.493-.086*i,.073],[s*(x+.107),2.513,.389-.077*i,.007]],'#83618f');
+      }
+    }
     sphere('beaver-round-purple-body', 'body', [0, 1.61, -0.05], [0.6, 0.71, 0.39], 1, fur);
     sphere('beaver-blue-chest-cuirass', 'accent', [0, 1.96, 0.08], [0.62, 0.61, 0.43], 1, armor);
     sphere('beaver-blue-chest-front-plate', 'accent', [0, 2.023, 0.468], [.498,.356,.143], 1, '#5794c1');
@@ -1893,7 +2037,7 @@ export function buildReferenceMonsterAnatomy(profile, build) {
     for (const side of [-1, 1]) {
       sphere(`beaver-purple-haunch-${side}`, 'body', [side * 0.32, 1.05, 0], [0.31, 0.35, 0.32], 1, fur);
       rod(`beaver-short-fur-shin-${side}`, 'body', [side * 0.34, 0.87, 0.05], [side * 0.39, 0.44, 0.13], 0.21, 0.17, '#879581');
-      sphere(`beaver-blue-rounded-boot-${side}`, 'accent', [side * 0.39, 0.31, 0.23], [0.41, 0.22, 0.59], 1, armor);
+      sphere(`beaver-blue-rounded-boot-${side}`, 'accent', [side * 0.431, 0.293, 0.23], [0.461, 0.215, 0.548], 2, armor);
       for (let i=0;i<3;i++) {
         const y=2.782-i*.065;
         sweep('beaver-whisker-' + side + '-' + i,'dark',[[side*.217,y,.698,.012],
@@ -1937,7 +2081,7 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       rod(`beaver-pale-cheekguard-rim-${side}`, 'accent', [side * 0.52, 3.14, 0.2], [side * 0.48, 2.54, 0.25], 0.035, 0.029, rim);
     }
     sphere('beaver-rounded-purple-head', 'body', [0, 2.98, 0], [0.5, 0.55, 0.42], 1, fur);
-    sphere('beaver-projecting-rodent-muzzle', 'body', [0, 2.72, 0.42], [0.4, 0.26, 0.35], 1, '#ac9bba');
+    sphere('beaver-projecting-rodent-muzzle', 'body', [0, 2.72, 0.42], [0.413, 0.258, 0.36], 2, '#bea6cb');
     sphere('beaver-black-rodent-nose', 'dark', [0, 2.84, 0.756], [0.16, 0.105, 0.077], 1, '#15212a');
     ribbon('beaver-dark-muzzle-smile', 'dark', [[-0.26, 2.66, 0.633], [-0.13, 2.6, 0.736], [0, 2.59, 0.761], [0.13, 2.6, 0.736], [0.26, 2.66, 0.633]], 0.012, '#513d5b');
     for (const side of [-1, 1]) box(`beaver-large-incisor-${side}`, 'accent', [side * 0.063, 2.51, 0.744], [0.111, 0.2, 0.07], [0, 0, -side * 0.07], ivory);
@@ -1952,6 +2096,12 @@ export function buildReferenceMonsterAnatomy(profile, build) {
     rod('sword-beaver-greenish-crossguard', 'accent', [-1.36, 2.25, 0.54], [-0.6, 2.25, 0.54], 0.06, 0.06, '#899f85');
     compactRing('sword-beaver-hilt-gem-rim', 'accent', [-0.98, 2.25, 0.575], 0.13, [0, 0, 0], '#b4c5b1');
     sphere('sword-beaver-emerald-hilt-gem', 'eye', [-0.98, 2.25, 0.62], [0.075, 0.075, 0.05], 1, '#439b45');
+    sweep('beaver-back-tail-ridge','body',tail.map(([x,y,z],i)=>
+      [x,y,z+.016,.12-.015*i]),'#89a380',10,32);
+    sweep('beaver-cuirass-lip','accent',[[-.478,1.657,.401,.019],[-.288,1.576,.51,.039],
+      [0,1.549,.529,.039],[.303,1.579,.514,.042],[.494,1.652,.409,.015]],'#234673');
+    sphere('beaver-nose-gloss','accent',[-.048,2.895,.815],[.057,.021,.012],0,'#79728b');
+    sphere('sword-beaver-hilt-glint','eye',[-1.003,2.289,.671],[.021,.017,.013],0,'#c3f6bd');
     const shieldShape = new THREE.Shape();shieldShape.moveTo(-0.48, 0.64);shieldShape.quadraticCurveTo(0, 0.88, 0.49, 0.63);shieldShape.lineTo(0.57, 0.05);shieldShape.lineTo(0.35, -0.56);shieldShape.lineTo(0, -0.78);shieldShape.lineTo(-0.4, -0.52);shieldShape.lineTo(-0.57, 0.06);shieldShape.closePath();
     for (const side of [-1, 1]) { const hole = new THREE.Path();hole.moveTo(side * 0.12, 0.33);hole.lineTo(side * 0.39, 0.27);hole.lineTo(side * 0.23, -0.37);hole.lineTo(side * 0.09, -0.18);hole.closePath();shieldShape.holes.push(hole); }
     part('beaver-thick-kite-shield-with-cutouts', new THREE.ExtrudeGeometry(shieldShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1, curveSegments: 6 }), 'dark', [1.04, 1.94, 0.5], undefined, [0, -0.2, 0], shield);
@@ -1959,6 +2109,19 @@ export function buildReferenceMonsterAnatomy(profile, build) {
     for (const [index, x, y] of [[0, .78, 2.55], [1, 1.18, 2.6], [2, 1.44, 2.42], [3, 1.05, 1.31]]) sphere(`beaver-shield-raised-stud-${index}`, 'accent', [x, y, 0.73], [0.055, 0.065, 0.04], 0, '#bfcebb');
     rod('beaver-shield-ivory-horn', 'accent', [1.12, 2.68, 0.52], [1.28, 3.17, 0.4], 0.077, 0.006, '#c2d4bd');
 
+    for (const s of [-1,1]) {
+      const x=1.009, y=1.948, z=.702;
+      const aperture=[[.116,.323],[.38,.27],[.228,-.355],[.102,-.174]];
+      const rim=aperture.map(([u,v])=>[x+s*u,y+v,z+s*.202*u,.024]);
+      sweep('beaver-shield-window-'+s,'dark',[...rim,rim[0]],'#31473b',8,18);
+      for(let i=0;i<3;i++){
+        const u=x+s*(.084+.123*i);
+        sphere('beaver-shield-stud-seat-'+s+'-'+i,'dark',[u,2.481-i*.018,z+.054+s*.037*i],
+          [.041,.071,.027],0,'#253c31');
+        sphere('beaver-shield-stud-inset-'+s+'-'+i,'accent',[u,2.488-i*.018,z+.073+s*.037*i],
+          [.026,.053,.023],0,'#a6bf9a');
+      }
+    }
     sculptedPlate('beaver-front-waist-guard','accent',[[-.221,.219],[.221,.219],[.307,-.125],[0,-.298],[-.307,-.125]],
       [0,1.291,.396],.069,armor);
     sweep('beaver-hip-guard-trim','accent',[[-.212,1.522,.457,.025],[-.288,1.182,.452,.022],
@@ -2378,6 +2541,18 @@ export function buildReferenceMonsterAnatomy(profile, build) {
       sphere(`wing-${side}-curse-red-oval-vent`, 'accent', [side * 1.08, 2.81, -.125], [.22, .045, .022], 1, vent);
       for (let rib = 0; rib < 5; rib += 1) rod(`wing-${side}-curse-black-vent-rib-${rib}`, 'dark', [side * (.91 + rib * .073), 2.77, -.095], [side * (.91 + rib * .073), 2.85, -.095], .008, .008, dark);
       const prefix='wing-' + s + '-curse-';
+      sweep(prefix+'elbow-shading','dark',[[s*.818,2.746,-.108,.008],
+        [s*1.006,2.997,-.106,.043],[s*1.388,3.076,-.093,.037],[s*1.765,3.268,-.088,.009]],'#404721');
+      sweep(prefix+'trailing-lip','body',[[s*.656,2.406,-.131,.009],
+        [s*1.048,2.377,-.085,.039],[s*1.274,2.196,-.074,.042],[s*1.317,2.051,-.061,.009]],light);
+      sweep(prefix+'rib-hook','body',[[s*1.593,2.685,-.111,.021],
+        [s*1.822,2.491,-.08,.044],[s*2.133,2.447,-.067,.019],[s*2.273,2.513,-.07,.008]],light);
+      headSweep('curse-eye-flare-'+s,'eye',[[s*.245,3.162,.72,.009],
+        [s*.303,3.183,.662,.024],[s*.273,3.197,.551,.006]],'#fb5932');
+      headSweep('curse-chin-socket-'+s,'dark',[[s*.257,3.14,.542,.012],
+        [s*.282,3.039,.409,.032],[s*.222,2.974,.694,.02],[s*.198,3.002,.916,.009]],dark);
+      headSweep('curse-horn-ridge-'+s,'body',[[s*.213,3.292,.364,.066],
+        [s*.343,3.484,.191,.042],[s*.396,3.822,.047,.026],[s*.46,4.143,-.074,.004]],'#a4aa60');
       sweep(prefix + 'pale-hook','body',[[s*1.019,3.119,-.125,.058],
         [s*1.473,3.147,-.137,.109],[s*1.909,3.548,-.146,.083],
         [s*1.998,3.835,-.107,.018],[s*1.942,4.006,-.066,.006]],light,10);
