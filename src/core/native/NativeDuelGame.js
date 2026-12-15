@@ -1,3 +1,4 @@
+import { keepNativeHandTrap, reserveNativeResponse } from './NativeDisruptionStrategy.js';
 import { chooseBattleCommand, chooseBattleTarget } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
@@ -1042,8 +1043,11 @@ export class NativeDuelGame {
   _chooseAICommand(prompt) {
     const { OcgMessageType: M, OcgResponseType: R, SelectIdleCMDAction: I, SelectBattleCMDAction: B } = this.runtime.constants;
     const pick = (type, action, index = null) => ({ type, action, index });
-    const best = list => list.map((card, index) => ({ index, value: this._resolveCard(card)?.currentAtk || 0 }))
-      .sort((a, b) => b.value - a.value)[0]?.index ?? 0;
+    const best = (list, reserve = false) => list
+      .map((card, index) => ({ card, index, value: this._resolveCard(card)?.currentAtk || 0 }))
+      .filter(({ card }) => !reserve || this.aiDifficulty === 'easy'
+        || !keepNativeHandTrap(card, this.runtime.options?.cardReader))
+      .sort((a, b) => b.value - a.value)[0]?.index;
     if (prompt.type === M.SELECT_BATTLECMD) {
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
       const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP);
@@ -1057,20 +1061,30 @@ export class NativeDuelGame {
     } else {
       this._aiActionCount += 1;
       if (this._aiActionCount <= 16) {
-        if (prompt.summons.length) return pick(R.SELECT_IDLECMD, I.SELECT_SUMMON, best(prompt.summons));
+        // Preserve the original wire index when keeping hand traps available.
+        const summon = best(prompt.summons, true);
+        if (summon != null) return pick(R.SELECT_IDLECMD, I.SELECT_SUMMON, summon);
         if (prompt.special_summons.length) {
           const index = best(prompt.special_summons);
           this._summonProcedure = this._resolveCard(prompt.special_summons[index])?.isPendulumScale ? 'pendulum' : null;
           return pick(R.SELECT_IDLECMD, I.SELECT_SPECIAL_SUMMON, index);
         }
-        if (prompt.activates.length) return pick(R.SELECT_IDLECMD, I.SELECT_ACTIVATE, 0);
-        if (prompt.monster_sets.length) return pick(R.SELECT_IDLECMD, I.SELECT_MONSTER_SET, best(prompt.monster_sets));
+        const opposingBackRow = Boolean(this.playerFieldSpell || this.playerSpells.some(Boolean));
+        const activation = prompt.activates.findIndex(ref =>
+          !reserveNativeResponse(ref, opposingBackRow, this.runtime.options?.cardReader));
+        if (activation >= 0) return pick(R.SELECT_IDLECMD, I.SELECT_ACTIVATE, activation);
+        const set = best(prompt.monster_sets, true);
+        if (set != null) return pick(R.SELECT_IDLECMD, I.SELECT_MONSTER_SET, set);
         if (prompt.spell_sets.length) return pick(R.SELECT_IDLECMD, I.SELECT_SPELL_SET, 0);
       }
       if (prompt.to_bp) return pick(R.SELECT_IDLECMD, I.TO_BP);
       if (prompt.to_ep) return pick(R.SELECT_IDLECMD, I.TO_EP);
       // When a phase change is unavailable, choose an offered action even after
       // the heuristic budget. The core decides whether it is repeatable.
+      if (prompt.summons.length) return pick(R.SELECT_IDLECMD, I.SELECT_SUMMON, best(prompt.summons));
+      if (prompt.special_summons.length) return pick(R.SELECT_IDLECMD, I.SELECT_SPECIAL_SUMMON, best(prompt.special_summons));
+      if (prompt.monster_sets.length) return pick(R.SELECT_IDLECMD, I.SELECT_MONSTER_SET, best(prompt.monster_sets));
+      if (prompt.spell_sets.length) return pick(R.SELECT_IDLECMD, I.SELECT_SPELL_SET, 0);
       if (prompt.pos_changes.length) return pick(R.SELECT_IDLECMD, I.SELECT_POS_CHANGE, 0);
       if (prompt.activates.length) return pick(R.SELECT_IDLECMD, I.SELECT_ACTIVATE, 0);
     }

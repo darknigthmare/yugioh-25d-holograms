@@ -64,6 +64,10 @@ def run_case(page, url, output, case, captures):
         page.evaluate('() => document.fonts.ready')
 
     def verify_header():
+        score = page.locator('#match-status')
+        case['sideCounts'] = score.get_attribute('data-side-counts')
+        assert case['sideCounts'] == 'Side · Vous 5 · IA 5'
+        assert case['sideCounts'] in score.evaluate('node => getComputedStyle(node, "::after").content')
         assert page.locator('#match-clock').is_visible() == timed
         metrics = page.evaluate("""timed => {
           const box = selector => document.querySelector(selector).getBoundingClientRect();
@@ -81,7 +85,20 @@ def run_case(page, url, output, case, captures):
         assert not metrics['clipped'] and not metrics['overlap'], metrics
         return metrics
 
-    def verify_side():
+    summary = page.locator('.side-deck-summary')
+    reset = '.side-deck-summary [data-reset="active"]'
+
+    def verify_side(changed=True):
+        assert summary.locator('strong').inner_text() == 'Side Deck · Vous 5 · IA 5'
+        assert page.locator(reset).count() == int(changed)
+        assert summary.locator('[data-reset="registered"]').count() == 0
+        if changed:
+            assert '1 échange depuis le dernier Duel' in summary.inner_text()
+            changes = summary.locator('.side-deck-changes').inner_text()
+            assert f"Sorties — {case['sidedOut']} · Entrées — {case['sidedIn']}" in changes
+        else:
+            assert 'Même composition qu’au dernier Duel' in summary.inner_text()
+            assert summary.locator('.side-deck-changes').count() == 0
         assert page.locator(MAIN).inner_text() == case['sidedIn']
         assert page.locator(SIDE).inner_text() == case['sidedOut']
         assert page.locator(STARTER).is_checked()
@@ -151,6 +168,8 @@ def run_case(page, url, output, case, captures):
     if not cutoff:
         capture('order')
     click(MAIN)
+    assert page.locator(SIDE).get_attribute('data-destination') == 'Main'
+    assert page.locator(SIDE).evaluate("el => el.classList.contains('compatible')")
     click(SIDE)
     verify_side()
     before = page.evaluate(f'() => JSON.parse({SAVED}).clock')
@@ -197,10 +216,10 @@ def run_case(page, url, output, case, captures):
         click(MAIN)
         click(SIDE)
         case['sidedIn'], case['sidedOut'] = case['sidedOut'], case['sidedIn']
-        verify_side()
+        verify_side(changed=False)
         page.reload(wait_until='domcontentloaded')
         page.locator('#side-deck-alert').wait_for(state='visible')
-        verify_side()
+        verify_side(changed=False)
         page.clock.fast_forward(50 * 60 * 1000)
         page.locator('#gameover-modal').wait_for(state='visible')
         case['final'] = page.locator('#gameover-title').inner_text()
@@ -209,6 +228,23 @@ def run_case(page, url, output, case, captures):
         assert 'Vous 0 — 1 Adversaire' in case['detail']
         capture('expired')
     else:
+        summary.scroll_into_view_if_needed()
+        capture('review')
+        click(reset)
+        assert page.locator(MAIN).inner_text() == case['sidedOut']
+        assert page.locator(SIDE).inner_text() == case['sidedIn']
+        case['reset'] = summary.inner_text()
+        assert 'Même composition qu’au dernier Duel' in case['reset']
+        assert page.locator(STARTER).is_checked()
+        restored = page.evaluate(f'() => JSON.parse({SAVED})')
+        assert 'player' not in json.loads(restored['controller'])['controller']['stagedDecks']
+        if timed:
+            assert restored['clock']['sideEndsAtRemainingMs'] == before['sideEndsAtRemainingMs']
+        click(SIDE)
+        assert page.locator(MAIN).evaluate("el => el.classList.contains('compatible')")
+        assert page.locator('.side-deck-card[data-section="extraDeck"].incompatible').count() == 3
+        click(MAIN)
+        verify_side()
         if not mobile:
             # Intercept only the first import of the native engine after reload.
             page.route('**/assets/NativeDuelGame-*.js', lambda route: route.abort('failed'), times=1)

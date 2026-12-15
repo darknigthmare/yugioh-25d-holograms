@@ -318,14 +318,10 @@ test('a Swiss cutoff before the Side launch click stays between Duels and cannot
   assert.equal(writes.has('active'), false);
 });
 
-test('the Side editor ignores detached buttons and stops an exchange at the exact Swiss deadline', () => {
-  const { payload } = betweenGamesSave({ swiss: true });
-  const { context, clockState, writes } = sideFixture({
-    ...payload, clock: { version: 1, deadlineEpochMs: 1_001_000 }
-  });
-  assert.equal(context.restorePersistedMatchBetweenDuels(), true);
+function renderSideFixture(context) {
   const node = () => ({
     ...element(), children: [], dataset: {},
+    focus() { context.document.activeElement = this; },
     appendChild(child) { this.children.push(child); },
     append(...children) { this.children.push(...children); },
     addEventListener(name, listener) { this[name] = listener; },
@@ -333,10 +329,21 @@ test('the Side editor ignores detached buttons and stops an exchange at the exac
   });
   const editor = node();
   Object.defineProperty(editor, 'innerHTML', { set() { this.children = []; } });
+  editor.querySelector = selector => selector === '.side-deck-summary' ? editor.children[2] : null;
   context.sideDeckEditor = editor;
   context.document.createElement = node;
   vm.runInContext(productionFunction('renderSideDeckEditor'), context);
   context.renderSideDeckEditor();
+  return editor;
+}
+
+test('the Side editor ignores detached buttons and stops an exchange at the exact Swiss deadline', () => {
+  const { payload } = betweenGamesSave({ swiss: true });
+  const { context, clockState, writes } = sideFixture({
+    ...payload, clock: { version: 1, deadlineEpochMs: 1_001_000 }
+  });
+  assert.equal(context.restorePersistedMatchBetweenDuels(), true);
+  const editor = renderSideFixture(context);
   const original = structuredClone(context.sideDeckDraft);
   const firstMain = editor.children[0].children[0].children[1].children[0];
   const sideButton = () => editor.children[1].children[1].children[0];
@@ -351,6 +358,48 @@ test('the Side editor ignores detached buttons and stops an exchange at the exac
   clockState.mono += 1000;
   sideButton().click();
   assert.deepEqual(context.sideDeckDraft, original);
+  assert.equal(context.matchController.getViewModel().isDoubleLoss, true);
+  assert.equal(writes.has('active'), false);
+});
+
+test('Duel 3 editor resets only the intended swaps and rejects stale or late reset clicks', () => {
+  const { controller, deck, payload } = betweenGamesSave({ swiss: true });
+  const duel2 = structuredClone(deck);
+  [duel2.mainDeck[0], duel2.sideDeck[0]] = [duel2.sideDeck[0], duel2.mainDeck[0]];
+  controller.chooseFirstPlayer('player', 'opponent');
+  assert.ok(controller.prepareNextDuel({ player: duel2 }).valid);
+  controller.recordDuelResult('player');
+  controller.chooseFirstPlayer('opponent', 'player');
+  const draft = structuredClone(duel2);
+  [draft.extraDeck[0], draft.sideDeck[1]] = [draft.sideDeck[1], draft.extraDeck[0]];
+  assert.ok(controller.stageSideDeck('player', draft).valid);
+  const { context, clockState, writes } = sideFixture({
+    ...payload, controller: controller.serialize(), clock: { version: 1, deadlineEpochMs: 1_001_000 }
+  });
+  assert.equal(context.restorePersistedMatchBetweenDuels(), true);
+  const editor = renderSideFixture(context);
+  const summary = () => editor.querySelector('.side-deck-summary');
+  const reset = baseline => summary().children.find(child => child.dataset.reset === baseline);
+  const persisted = () => MatchController.deserialize(JSON.parse(writes.get('active')).controller);
+  const stale = reset('registered');
+  assert.ok(stale);
+  reset('active').click();
+  assert.deepEqual(context.sideDeckDraft, duel2);
+  assert.equal(context.document.activeElement, summary());
+  assert.equal(reset('active'), undefined);
+  stale.click();
+  assert.deepEqual(context.sideDeckDraft, duel2);
+  assert.equal(persisted().getSideDeckEditorModel('player').hasStagedChanges, false);
+  reset('registered').click();
+  assert.equal(reset('registered'), undefined);
+  assert.deepEqual(context.sideDeckDraft, deck);
+  assert.deepEqual(persisted().getSideDeckEditorModel('player').draftDeck, deck);
+  assert.deepEqual(persisted().getSideDeckEditorModel('player').activeDeck, duel2);
+  assert.equal(persisted().getViewModel().nextDuel.firstPlayerId, 'player');
+  clockState.wall += 1000;
+  clockState.mono += 1000;
+  reset('active').click();
+  assert.deepEqual(context.sideDeckDraft, deck);
   assert.equal(context.matchController.getViewModel().isDoubleLoss, true);
   assert.equal(writes.has('active'), false);
 });

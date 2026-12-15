@@ -29,12 +29,13 @@ DEFENDER = f'.opponent-m-zone .card-entity[data-id="{TIMEGAZER}"]'
 TARGET = '.opponent-m-zone.can-target'
 PROMPTS = '#decision-modal, #board-decision-prompt, #action-modal'
 # Direct Jinzo #7, Jinzo #7 into Timegazer Magician, La Jinn into Timegazer.
-LIFE = {'direct': [8000, 7500], 'target': [7300, 8000], 'normal': [8000, 7400]}
+LIFE = {'direct': [8000, 7500], 'target': [7300, 8000], 'normal': [8000, 7400], 'mirror': [8000, 8000]}
 
 
-def fixture():
+def fixture(scenario):
     deck = piles.fixture(False)
-    for index, code in zip([11, 14, 18, 4, 25, 24], OPENING):
+    indices = [11, 14, 18, 4, 25, 24] if scenario == 'mirror' else [29, 28, 33, 36, 20, 30]
+    for index, code in zip(indices, OPENING):
         deck['main'][index] = code
     assert len(deck['main']) == 40 and max(Counter(deck['main']).values()) <= 3
     return deck
@@ -70,7 +71,7 @@ def check_geometry(layout):
 
 def drag_attack(page, monster, out, view):
     touch = view['touch']
-    direct = view['scenario'] == 'direct'
+    direct = view['scenario'] in ('direct', 'mirror')
     cdp = page.context.new_cdp_session(page) if touch else None
     def center(selector):
         r = page.locator(selector).bounding_box()
@@ -110,7 +111,7 @@ def drag_attack(page, monster, out, view):
         page.locator('.attack-guide.aimed').wait_for(timeout=3000)
         caption = page.locator('.attack-readout')
         view['readout'] = caption.inner_text()
-        assert view['readout'] == {'direct': 'ATK 500 → Attaque directe',
+        assert view['readout'] == {'direct': 'ATK 500 → Attaque directe', 'mirror': 'ATK 500 → Attaque directe',
                                   'target': 'ATK 500 → ATK 1200',
                                   'normal': 'ATK 1800 → ATK 1200'}[view['scenario']], view['readout']
         assert caption.evaluate('e => e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth')
@@ -129,8 +130,10 @@ def run(page, url, out, view, sweep):
     page.on('pageerror', lambda error: view['errors'].append(str(error)[:500]))
     page.on('requestfailed', lambda r: view['errors'].append(urlsplit(r.url).path)
             if '/native/' in r.url else None)
-    page.add_init_script(ui.RNG_FIXTURE)
-    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(fixture()))});")
+    # The original shuffle gives the opponent Mirror Force. A second seed
+    # keeps Timegazer in play without interrupting the normal damage step.
+    page.add_init_script(ui.RNG_FIXTURE if scenario == 'mirror' else ui.RNG_FIXTURE.replace('0x9e3779b9', '571'))
+    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(fixture(scenario)))});")
     response = page.goto(url, wait_until='domcontentloaded')
     assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
     assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
@@ -201,11 +204,64 @@ def run(page, url, out, view, sweep):
         for layout in [view['layout'], *view.get('geometry', [])]:
             check_geometry(layout)
     capture('selected')
-    if view['drag']:
+    if view['aim']:
+        bar = page.locator('.battle-aim')
+        source = page.locator('.attacker-active')
+        stats = bar.locator('.battle-aim-stats')
+        previous = bar.locator('.battle-aim-prev')
+        step = bar.locator('.battle-aim-next')
+        attack = bar.locator('.battle-aim-attack')
+        expected = 'ATK 1800 → ATK 1200' if scenario == 'normal' else 'ATK 500 → ATK 1200'
+        assert stats.inner_text() == expected
+        assert page.locator(TARGET + '.battle-aimed').count() == 1
+        assert step.is_visible() == previous.is_visible() == (scenario != 'normal')
+        assert page.locator(TARGET).evaluate("""e=>{
+            const r=e.getBoundingClientRect(),p=e.closest('#parallax-container').getBoundingClientRect();
+            return r.left>=p.left && r.right<=p.right && r.top>=p.top && r.bottom<=p.bottom;
+        }""")
+        assert bar.evaluate("""e=>[...e.querySelectorAll('button:not([hidden])')].every(b=>{
+            const r=b.getBoundingClientRect();
+            return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth
+              && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+        })""")
+        if touch:
+            click('.battle-aim-cancel')
+        else:
+            source.focus()
+            page.keyboard.press('Escape')
+        assert not bar.is_visible() and not page.locator('.attacker-active, .battle-aimed').count()
+        assert page.locator('#opponent-lp').inner_text() == '8000'
+        if touch:
+            click(monster)
+        else:
+            assert page.locator('.player-m-zone').filter(has=page.locator('[data-id="' + attacker + '"]')).evaluate(
+                'e=>e===document.activeElement')
+            page.keyboard.press('Enter')
+            page.keyboard.press('Home')
+            assert attack.evaluate('e=>e===document.activeElement')
+        if scenario != 'normal':
+            click('.battle-aim-next') if touch else page.keyboard.press('ArrowRight')
+            assert stats.inner_text() == 'ATK 500 → Attaque directe'
+            assert page.locator(DIRECT + '.battle-aimed').count() == 1
+            capture('preview-direct')
+            click('.battle-aim-prev') if touch else page.keyboard.press('ArrowLeft')
+            assert stats.inner_text() == expected
+            if scenario in ('direct', 'mirror'):
+                click('.battle-aim-next') if touch else page.keyboard.press('End')
+        view['aimReadout'] = stats.inner_text()
+        assert page.locator('#opponent-lp').inner_text() == '8000'
+        assert page.locator('#player-lp').inner_text() == '8000'
+        click('.battle-aim-attack') if touch else page.keyboard.press('Enter')
+        assert not bar.is_visible() and not page.locator('.battle-aimed').count()
+    elif view['drag']:
         click(monster)
         drag_attack(page, monster, out, view)
     else:
-        click(DIRECT if scenario == 'direct' else TARGET)
+        click(DIRECT if scenario in ('direct', 'mirror') else TARGET)
+    if scenario == 'mirror':
+        page.locator('#log-content .log-entry').filter(has_text='Attaque interrompue').last.wait_for(state='attached')
+        view['interruption'] = board.facts(page)['publicLog']
+        assert any('activation Force de Miroir' in line for line in view['interruption'])
     # No second yes/no or target prompt should intervene. Never supply one.
     ui.wait_until(page, """expected => ['player','opponent'].every((side, index) =>
         Number(document.querySelector('#'+side+'-lp').textContent) === expected[index])
@@ -217,7 +273,7 @@ def run(page, url, out, view, sweep):
     hidden()
     assert not page.locator('.can-target, .attacker-active').count()
     assert page.locator(DEFENDER).count() == (scenario != 'normal')
-    assert page.locator(monster).count() == (scenario != 'target')
+    assert page.locator(monster).count() == (scenario not in ('target', 'mirror'))
     if scenario == 'direct':
         click(monster)
         hidden()
@@ -243,7 +299,9 @@ def main():
     parser.add_argument('--width', type=int, action='append')
     parser.add_argument('--scenario', choices=LIFE, action='append')
     parser.add_argument('--sweep', action='store_true')
-    parser.add_argument('--drag', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--drag', action='store_true')
+    mode.add_argument('--aim', action='store_true', help='Use the touch controls or keyboard to compare and choose targets')
     args = parser.parse_args()
     out = args.output
     out.mkdir(parents=True, exist_ok=True)
@@ -257,7 +315,7 @@ def main():
             for scenario in args.scenario or LIFE:
                 for width in args.width or [1440, 390]:
                     height, touch = (844, True) if width < 500 else (1000, False)
-                    view = {'scenario': scenario, 'width': width, 'height': height, 'touch': touch, 'drag': args.drag,
+                    view = {'scenario': scenario, 'width': width, 'height': height, 'touch': touch, 'drag': args.drag, 'aim': args.aim,
                             'stages': [], 'trace': [], 'errors': []}
                     report['viewports'].append(view)
                     context = browser.new_context(viewport={'width': width, 'height': height},
@@ -265,7 +323,7 @@ def main():
                     page = context.new_page()
                     try:
                         run(page, f'http://127.0.0.1:{server.server_port}', out, view, args.sweep)
-                        assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture()
+                        assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture(scenario)
                         view['cspViolations'] = page.evaluate('window.__auditCspViolations||[]')
                         assert not view['errors'] and not view['cspViolations']
                     except Exception as error:

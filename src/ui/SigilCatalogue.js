@@ -1,3 +1,5 @@
+import { getCardCroppedImageUrl, getCardImageUrl } from '../cards.js';
+import { artworkOrigin } from './LocalArtwork.js';
 import { proxySigil } from './ProxySigils.js';
 import { spellTrapSubtype } from './CardPrint.js';
 
@@ -24,6 +26,25 @@ export function sigilCatalogue(resources, toolkit) {
   return cards.sort((a,b) => order.compare(a.card.name,b.card.name) || a.card.id-b.card.id);
 }
 
+// Some original cards have a complete local scan but no cropped file.
+// These are public catalogue templates, never duel instances.
+export function sigilImagePath(id) {
+  const crop = getCardCroppedImageUrl(id);
+  return crop === '/custom-card-back.png' ? getCardImageUrl(id) : crop;
+}
+
+export function sigilArtwork(card) {
+  return artworkOrigin(card.id) || (proxySigil(card.id,card.card_type) ? 'emblem' : 'image');
+}
+
+function matchesSource(card, source) {
+  if (!source) return true;
+  // The emblem inventory includes proxies kept as fallbacks for imported scans.
+  if (source === 'proxy') return !!proxySigil(card.id, card.card_type);
+  const origin = sigilArtwork(card);
+  return source === 'illustrated' ? origin !== 'emblem' : source === origin;
+}
+
 export function sigilResults(cards, {query='', family='', race='', format='', source=''}) {
   const text = normalize(query);
   const words = text.split(/\s+/);
@@ -31,7 +52,7 @@ export function sigilResults(cards, {query='', family='', race='', format='', so
     (!family || card.card_type === family) && (!race || card.race === race)
     && (!format || (format === 'legal' && limit > 0) || (format === 'out' && limit === null)
       || (format === 'banned' && limit === 0) || (format === 'limited' && (limit === 1 || limit === 2)))
-    && (!source || !!proxySigil(card.id,card.card_type) === (source === 'proxy'))
+    && matchesSource(card, source)
     && words.every(word => search.includes(word)));
   if (text) {
     const exact = matches.findIndex(({card}) => card.id === text || printedId(card) === text

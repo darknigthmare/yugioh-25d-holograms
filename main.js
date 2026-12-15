@@ -67,6 +67,7 @@ import { BROWSE_PILE, nativePileActions } from './src/ui/NativePileActions.js';
 import { createCardPrint } from './src/ui/CardPrint.js';
 import { animateBoardActivation, publicActivation } from './src/ui/SpellTrapEffects.js';
 import { bindAttackDrag, markAttackSources, monsterSlot } from './src/ui/BoardAttackDrag.js';
+import { bindBattleTargeting } from './src/ui/BattleTargeting.js';
 import { bindHandDrag } from './src/ui/BoardHandDrag.js';
 import { handLimitExcess, requestHandLimitDiscard } from './src/ui/BoardHandLimit.js';
 import { publicSummonSound } from './src/ui/SummonSounds.js';
@@ -84,6 +85,7 @@ import { DuelistAvatarPicker } from './src/ui/DuelistAvatarPicker.js';
 import './src/ui/TokenModelAtlas.css';
 import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
 import './src/ui/BoardDuelEvents.css';
+import { refreshArtwork } from './src/ui/ArtworkStorage.js';
 import progress from './src/ui/DuelProgressSnapshot.json';
 import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
 import './src/ui/DuelHUD.css';
@@ -260,6 +262,7 @@ function getDialogFocusableElements(dialog) {
 
 function openDialog(dialog, preferredFocus = null) {
   if (!dialog) return;
+  duelHUD.closeRecap?.();
   if (activeDialog !== dialog) dialogNavigationRevision += 1;
 
   if (activeDialog && activeDialog !== dialog) {
@@ -312,6 +315,10 @@ function closeDialog(dialog, { restoreFocus = true } = {}) {
 function dismissActiveDialog() {
   if (!activeDialog || activeDialog.dataset.dismissible !== 'true') return;
 
+  if (activeDialog.id === 'artwork-modal') {
+    artworkLibrary?.dismiss();
+    return;
+  }
   if (activeDialog.id === 'sealed-modal') {
     sealedRoom?.dismiss();
     return;
@@ -505,6 +512,45 @@ sealedTrigger.addEventListener('click', async () => {
     sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
   } finally { sealedTrigger.disabled = false; }
 });
+const artworkDialog = document.getElementById('artwork-modal');
+const artworkTrigger = document.getElementById('btn-open-artwork');
+const artworkStatus = document.getElementById('artwork-status');
+let artworkLibrary;
+function artworkCount(personal) {
+  const [, , supplied, total] = progress.metrics.find(([key]) => key === 'art');
+  artworkStatus.textContent = (supplied + personal).toLocaleString('fr-FR') + ' images disponibles sur '
+    + total.toLocaleString('fr-FR') + ' cartes. Recherche, import local et ajout au Deck.';
+}
+artworkCount(0);
+const artworkReady = refreshArtwork().then(count => {
+  artworkCount(count);
+  if (count && currentSelectedDeckId === 'custom') initDeckBuilderUI();
+  return true;
+}, () => false);
+artworkTrigger.addEventListener('click', async () => {
+  const revision = dialogNavigationRevision;
+  artworkTrigger.disabled = true;
+  try {
+    const [{ openLibrary }, resources, storageReady] = await Promise.all([
+      import('./src/ui/ArtworkLibrary.js'), ensureNativeCatalogue(), artworkReady
+    ]);
+    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    artworkLibrary = openLibrary(artworkDialog, resources, nativeCatalogueToolkit, {
+      addCard:addSealedCard, storageReady, updateCount:artworkCount,
+      deck:() => [...customDeckMainIds,...customDeckExtraIds,...customDeckSideIds],
+      close:() => {
+        artworkLibrary = null;
+        if (currentSelectedDeckId === 'custom') initDeckBuilderUI();
+        openDialog(startModal,artworkTrigger);
+        requestAnimationFrame(() => artworkTrigger.scrollIntoView({block:'center'}));
+      }
+    });
+    openDialog(artworkDialog,artworkDialog.querySelector('#al-search'));
+  } catch {
+    artworkStatus.textContent = 'Bibliothèque indisponible. Réessayez après le chargement du catalogue.';
+  } finally { artworkTrigger.disabled = false; }
+});
+
 const galleryDialog = document.getElementById('monster-gallery-modal');
 const galleryTrigger = document.getElementById('btn-open-gallery');
 let gallery = null;
@@ -1135,6 +1181,7 @@ const boardDecision = new DuelBoardDecisionController({
 function finishDecision(value) {
   const resolver = pendingDecisionResolver;
   pendingDecisionResolver = null;
+  duelHUD.decision?.(null);
   boardDecision.clear();
   closeDialog(decisionModal);
   syncPendingDecisionControls();
@@ -1189,6 +1236,7 @@ function requestUiDecision(request, options = {}) {
       if (pendingDecisionResolver) finishDecision(undefined);
       pendingDecisionResolver = resolve;
     }
+    duelHUD.decision?.(request.nativeKind || request.type);
     boardDecision.clear({ restoreFocus: false });
     decisionOptions.replaceChildren();
     if (!forceModal && game && request.type !== 'select-first-player' && boardDecision.show(request, selection)) {
@@ -2915,6 +2963,14 @@ function updateMatchScoreboard() {
   const line = view && view.status !== 'idle' ? view.label : '';
   matchStatus.classList.toggle('hidden', !line);
   if (matchStatus.textContent !== line) matchStatus.textContent = line;
+  const sides = line ? matchController.getSideDeckCountLabel() : '';
+  if (sides && matchStatus.dataset.sideCounts !== sides) {
+    matchStatus.dataset.sideCounts = sides;
+    matchStatus.title = sides.replace('Side', 'Side Deck');
+  } else if (!sides && matchStatus.dataset.sideCounts) {
+    delete matchStatus.dataset.sideCounts;
+    matchStatus.title = '';
+  }
 }
 
 function updateUI(gameState) {
@@ -2942,7 +2998,7 @@ function updateUI(gameState) {
     campaignStatus.title = `${technical.label} ${campaignMission.objectives[1].label}`;
   }
   updateMatchScoreboard();
-  duelHUD.update(gameState);
+  duelHUD.update(gameState, phaseActions);
 
   // 1. Life points counters
   animateLpChange('player-lp', gameState.playerLP);
@@ -3546,6 +3602,16 @@ const cancelHandDrag = bindHandDrag({
   end: clearSelectedHandCard
 });
 
+const battleTargeting = bindBattleTargeting({
+  board: boardEl, currentGame: () => game,
+  blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
+    || document.body.classList.contains('duel-ended'),
+  cancel() {
+    selectedAttackerIndex = null;
+    updateBattleHighlights();
+  }
+});
+
 bindAttackDrag({
   board: boardEl, currentGame: () => game,
   blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
@@ -3554,7 +3620,7 @@ bindAttackDrag({
     boardEl.querySelector('.attacker-active')?.classList.remove('attacker-active');
     selectedAttackerIndex = monsterSlot(zone);
     zone.classList.add('attacker-active');
-    updateBattleHighlights();
+    updateBattleHighlights(true);
   },
   end() {
     selectedAttackerIndex = null;
@@ -3920,7 +3986,7 @@ function updateBoardZoneAccessibility() {
   });
 }
 
-function updateBattleHighlights() {
+function updateBattleHighlights(dragging = false) {
   const directButton = document.getElementById('btn-attack-direct');
   if (directButton) {
     directButton.hidden = true;
@@ -3935,6 +4001,7 @@ function updateBattleHighlights() {
     && !game.isResolvingAction && selectedAttackerIndex !== null && !pendingDecisionResolver;
   const attacker = choosing && game.getMonsterEntry?.('player', selectedAttackerIndex)?.card;
   if (!attacker || game.hasMonsterAttacked?.(selectedAttackerIndex)) {
+    battleTargeting.clear();
     selectedAttackerIndex = null;
     document.querySelectorAll('.player-m-zone, .extra-m-zone.player-controlled')
       .forEach(zone => zone.classList.remove('attacker-active'));
@@ -3967,6 +4034,8 @@ function updateBattleHighlights() {
     });
   }
   updateBoardZoneAccessibility();
+  if (dragging) battleTargeting.clear();
+  else battleTargeting.refresh();
 }
 
 document.getElementById('btn-attack-direct')?.addEventListener('click', async event => {
@@ -4389,6 +4458,18 @@ window.addEventListener('pagehide', () => {
 function renderSideDeckEditor() {
   if (!sideDeckEditor || !sideDeckDraft) return;
   const draft = sideDeckDraft;
+  const review = matchController.getSideDeckReview('player');
+  if (!review) return;
+  const scroll = new Map();
+  for (const list of sideDeckEditor.querySelectorAll?.('.side-deck-card-list') || []) {
+    scroll.set(list.dataset.section, list.scrollTop);
+  }
+  const canEdit = button => {
+    if (!sideDeckEditor.contains(button) || sideDeckDraft !== draft
+      || !matchController?.getViewModel().actions.canEditSideDeck) return false;
+    if (matchClock?.expired) { finishMatchAtTime(); return false; }
+    return true;
+  };
   const previousFocus = document.activeElement?.classList?.contains('side-deck-card')
     ? {
       section: document.activeElement.dataset.section,
@@ -4408,10 +4489,18 @@ function renderSideDeckEditor() {
       selectedSideDeckCard?.section === section && selectedSideDeckCard?.index === index
     );
     button.textContent = card.name;
+    const targetSection = isExtraDeckCard(card) ? 'extraDeck' : 'mainDeck';
+    const destination = targetSection === 'extraDeck' ? 'Extra' : 'Main';
+    const inSide = section === 'sideDeck';
+    if (inSide) button.dataset.destination = destination;
+    if (selectedSideDeckCard && (selectedSideDeckCard.section === 'sideDeck') !== inSide) {
+      const selected = draft[selectedSideDeckCard.section][selectedSideDeckCard.index];
+      button.classList.add(isExtraDeckCard(selected) === isExtraDeckCard(card) ? 'compatible' : 'incompatible');
+    }
     button.title = `${card.name} — ${card.type}`;
     button.setAttribute(
       'aria-label',
-      `${card.name}, ${card.type || 'carte'}, ${section === 'sideDeck' ? 'Side Deck' : section === 'extraDeck' ? 'Extra Deck' : 'Main Deck'}. Sélectionner pour échanger.`
+      `${card.name}, ${card.type || 'carte'}, ${inSide ? 'Side Deck vers ' + destination + ' Deck' : destination + ' Deck'}. Sélectionner pour échanger.`
     );
     button.setAttribute('aria-describedby', 'side-deck-feedback');
     button.setAttribute(
@@ -4422,9 +4511,7 @@ function renderSideDeckEditor() {
     );
     button.addEventListener('click', () => {
       // A detached button may still receive a queued click after a swap.
-      if (!sideDeckEditor.contains(button) || sideDeckDraft !== draft
-        || !matchController?.getViewModel().actions.canEditSideDeck) return;
-      if (matchClock?.expired) { finishMatchAtTime(); return; }
+      if (!canEdit(button)) return;
       const current = { section, index };
       if (
         selectedSideDeckCard?.section === current.section
@@ -4438,7 +4525,8 @@ function renderSideDeckEditor() {
 
       if (!selectedSideDeckCard) {
         selectedSideDeckCard = current;
-        sideDeckFeedback.textContent = 'Choisissez maintenant la carte à échanger dans l’autre section.';
+        const target = inSide ? destination + ' Deck' : 'Side Deck';
+        sideDeckFeedback.textContent = `${card.name} sélectionnée. Choisissez une carte compatible dans le ${target}.`;
         renderSideDeckEditor();
         return;
       }
@@ -4496,6 +4584,7 @@ function renderSideDeckEditor() {
     heading.textContent = `${title} (${cards.length})`;
     const list = document.createElement('div');
     list.className = 'side-deck-card-list';
+    list.dataset.section = section;
     cards.forEach((card, index) => list.appendChild(createCardButton(card, section, index)));
     wrapper.append(heading, list);
     return wrapper;
@@ -4511,6 +4600,55 @@ function renderSideDeckEditor() {
     registered,
     createSection('SIDE DECK', 'sideDeck', sideDeckDraft.sideDeck)
   );
+
+  // Public counts stay separate from this private comparison. Derive it
+  // again after a reload, including older saves with no exchange history.
+  const summary = document.createElement('section');
+  summary.className = 'side-deck-summary';
+  summary.setAttribute('aria-label', 'Bilan des échanges du Side Deck');
+  const sizes = document.createElement('strong');
+  sizes.textContent = matchController.getSideDeckCountLabel().replace('Side', 'Side Deck');
+  const compare = document.createElement('span');
+  const count = review.active.count;
+  compare.textContent = count
+    ? `${count} échange${count === 1 ? '' : 's'} depuis le dernier Duel`
+    : 'Même composition qu’au dernier Duel';
+  summary.append(sizes, compare);
+  for (const { section, removed, added } of review.active.sections) {
+    const changes = document.createElement('p');
+    changes.className = 'side-deck-changes';
+    const names = cards => cards.map(c => c.name).join(', ');
+    const zone = section === 'mainDeck' ? 'Main' : 'Extra';
+    changes.textContent = `${zone} · Sorties — ${names(removed)} · Entrées — ${names(added)}`;
+    summary.appendChild(changes);
+  }
+  const addReset = (baseline, label) => {
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.dataset.reset = baseline;
+    reset.textContent = label;
+    reset.addEventListener('click', () => {
+      if (!canEdit(reset)) return;
+      sideDeckDraft = matchController.resetSideDeckDraft('player', baseline);
+      selectedSideDeckCard = null;
+      const saved = persistMatchBetweenDuels();
+      sideDeckFeedback.textContent = baseline === 'registered'
+        ? 'Deck du Duel 1 rétabli.' : 'Échanges de cette préparation annulés.';
+      if (!saved) sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
+      renderSideDeckEditor();
+      sideDeckEditor.querySelector('.side-deck-summary')?.focus();
+    });
+    summary.appendChild(reset);
+  };
+  summary.tabIndex = -1;
+  if (count) addReset('active', 'Annuler les échanges');
+  if (review.canRestoreRegistration) {
+    addReset('registered', 'Reprendre le Deck du Duel 1');
+  }
+  sideDeckEditor.appendChild(summary);
+  for (const list of sideDeckEditor.querySelectorAll?.('.side-deck-card-list') || []) {
+    list.scrollTop = scroll.get(list.dataset.section) ?? 0;
+  }
 
   if (previousFocus) {
     sideDeckEditor

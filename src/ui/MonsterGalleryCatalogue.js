@@ -1,4 +1,5 @@
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
+import { artworkOrigin, hasArtwork } from './LocalArtwork.js';
 import { referenceView } from './MonsterGalleryReferences.js';
 
 const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -44,6 +45,20 @@ export function galleryCatalogue(resources, toolkit) {
   return cards.sort(({ card: a }, { card: b }) => sort.compare(a.name, b.name) || a.id - b.id);
 }
 
+// The calibrated camera is only valid for its exact, built-in reference.
+// Resolve imports at display time, including when a saved gallery is reopened.
+export function monsterArtwork(id) {
+  return artworkOrigin(id) || (referenceView(id) ? 'reference' : 'portrait');
+}
+
+function matchesArtwork(entry, mode) {
+  if (mode === 'illustrated') return entry.individual && (hasArtwork(entry.card.id) || !!referenceView(entry.card.id));
+  if (mode === 'reference' || mode === 'bundled' || mode === 'personal') {
+    return entry.individual && monsterArtwork(entry.card.id) === mode;
+  }
+  return mode !== 'portrait' || monsterArtwork(entry.card.id) === 'portrait';
+}
+
 export function galleryResults(cards, { query, race, attribute, mode }) {
   const terms = fold(query).split(/\s+/);
   return cards.filter(entry =>
@@ -55,7 +70,7 @@ export function galleryResults(cards, { query, race, attribute, mode }) {
     && (mode !== 'extra' || entry.card.extra_type)
     && (mode !== 'forbidden' || entry.limit === 0)
     && (mode !== 'outside' || entry.limit === null)
-    && (mode !== 'reference' || entry.individual && referenceView(entry.card.id))
+    && matchesArtwork(entry, mode)
     && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)
     && terms.every(term => entry.search.includes(term)));
 }

@@ -1,3 +1,5 @@
+import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { hasArtwork, isPersonalScan, mountArtwork } from './LocalArtwork.js';
 import { applyPortrait } from './ProxyPortraits.js';
 import { applySigil } from './ProxySigils.js';
 import { applyTokenFace } from './TokenPortraits.js';
@@ -105,6 +107,12 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
   const face = span('card-print');
   face.dataset.family = family;
   face.setAttribute('aria-hidden', 'true');
+  const localFront = imageUrl && family !== 'token' && getLocalCardImagePath(card.id, 'small');
+  if (localFront) {
+    face.dataset.front = 'true';
+    face.style.backgroundImage = 'url("' + localFront + '")';
+    return face;
+  }
   const title = span('card-print-title', card.name);
   if (card.name.length > 22) title.dataset.fit = card.name.length > 38 ? 'compact' : 'long';
   if (card.name.length > 62) title.dataset.fit = 'extended';
@@ -137,5 +145,11 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
   face.appendChild(gem);
   face.appendChild(title);
   face.appendChild(footer);
+  // The face is still usable if the local image cannot be decoded. Only
+  // a complete scan covers the frame, ATK/DEF and Link markers.
+  if (family !== 'token' && hasArtwork(card.id)) {
+    const scan = isPersonalScan(card.id);
+    mountArtwork(scan ? face : gem, card.id, { crop: false });
+  }
   return face;
 }

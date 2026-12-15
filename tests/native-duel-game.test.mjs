@@ -404,3 +404,119 @@ test('native compound races retain official labels and select the matching publi
     assert.deepEqual(game.runtime.errors, []);
   } finally { game.dispose(); }
 });
+
+for (const level of ['normal', 'hard']) test(level + ' AI holds Crow on its first turn and answers the declared revival target', async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    const L = C.OcgLocation;
+    game.setAIDifficulty(level);
+    add(24508238, 'opponent', L.HAND);
+    add(83764718, 'player', L.HAND);
+    add(89631139, 'player', L.GRAVE);
+    assert.equal(await game.start(), true);
+    assert.equal(game.currentTurn, 'player');
+    assert.deepEqual(game.opponentHand.map(c => c.id), [24508238]);
+    assert.ok(game.opponentMonsters.every(c => !c));
+    assert.equal(await game.playSpellTrap(game.playerHand[0].uid, 0), true);
+    assert.deepEqual(game.opponentGraveyard.map(c => c.id), [24508238]);
+    assert.deepEqual(game.playerBanished.map(c => c.id), [89631139]);
+    assert.ok(game.playerMonsters.every(c => !c));
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+    assert.deepEqual(game.runtime.graveTargets, []);
+  } finally { game.dispose(); }
+});
+
+test('the AI keeps Effect Veiler and summons the second offered monster without shifting the native index', async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    const L = C.OcgLocation;
+    add(97268402, 'opponent', L.HAND);
+    add(23635815, 'opponent', L.HAND);
+    add(40044918, 'player', L.HAND);
+    add(21844576, 'player', L.DECK);
+    assert.equal(await game.start(), true);
+    assert.equal(game.opponentMonsters[0].id, 23635815);
+    assert.deepEqual(game.opponentHand.map(c => c.id), [97268402]);
+    assert.equal(await game.summonMonster(game.playerHand[0].uid, 0), true);
+    assert.deepEqual(game.opponentGraveyard.map(c => c.id), [97268402]);
+    assert.equal(game.playerMonsters[0].effectNegated, true);
+    assert.deepEqual(game.playerHand, []);
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+  } finally { game.dispose(); }
+});
+
+test('without opposing back row, AI sets Typhoon and spends it only when an opposing Field activates', async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    const L = C.OcgLocation;
+    add(44095762, 'opponent', L.SZONE, 0, C.OcgPosition.FACEDOWN_DEFENSE);
+    add(5318639, 'opponent', L.HAND);
+    add(4064256, 'player', L.HAND);
+    assert.equal(await game.start(), true);
+    assert.deepEqual(game.opponentSpells.filter(Boolean).map(c => c.id), [44095762, 5318639]);
+    assert.equal(await game.activateFieldSpellFromHand(game.playerHand[0].uid), true);
+    assert.deepEqual(game.opponentSpells.filter(Boolean).map(c => c.id), [44095762]);
+    assert.deepEqual(game.opponentGraveyard.map(c => c.id), [5318639]);
+    assert.deepEqual(game.playerGraveyard.map(c => c.id), [4064256]);
+    assert.equal(game.playerFieldSpell, null);
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+  } finally { game.dispose(); }
+});
+
+test('the AI activates Cosmic Cyclone against the opposing Field even with its own Set card in the first slot', async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    const L = C.OcgLocation;
+    add(44095762, 'opponent', L.SZONE, 0, C.OcgPosition.FACEDOWN_DEFENSE);
+    add(8267140, 'opponent', L.HAND);
+    add(2084239, 'player', L.SZONE, 5);
+    assert.equal(await game.start(), true);
+    assert.deepEqual(game.opponentSpells.filter(Boolean).map(c => c.id), [44095762]);
+    assert.deepEqual(game.playerBanished.map(c => c.id), [2084239]);
+    assert.equal(game.opponentLP, 7000);
+    assert.equal(game.playerLP, 8000);
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+  } finally { game.dispose(); }
+});
+
+for (const [code, playerLP, destroyed] of [
+  [44095762, 8000, true], [62279055, 5000, false], [14315573, 8000, false]
+]) test('a Trap Set by the AI during play responds to an attack next turn, card ' + code, async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    add(code, 'opponent', C.OcgLocation.HAND);
+    add(89631139, 'player', C.OcgLocation.MZONE);
+    assert.equal(await game.start(), true);
+    assert.equal(game.opponentSpells[0].nativePosition, C.OcgPosition.FACEDOWN);
+    assert.equal(await game.changePhase('battle'), true);
+    assert.equal(await game.executeAttack(0, null), true);
+    assert.deepEqual(game.opponentGraveyard.map(c => c.id), [code]);
+    assert.equal(game.playerLP, playerLP);
+    assert.equal(game.opponentLP, 8000);
+    assert.equal(game.playerMonsters[0] == null, destroyed);
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+  } finally { game.dispose(); }
+});
+
+test('Impermanence responds after being Set in play and negates the summoned monster', async () => {
+  const { game, C, add } = await fixture({ startingPlayer: 'opponent' });
+  try {
+    const L = C.OcgLocation;
+    add(10045474, 'opponent', L.HAND);
+    add(40044918, 'player', L.HAND);
+    add(21844576, 'player', L.DECK);
+    assert.equal(await game.start(), true);
+    assert.equal(game.opponentSpells[0].nativePosition, C.OcgPosition.FACEDOWN);
+    assert.equal(await game.summonMonster(game.playerHand[0].uid, 1), true);
+    assert.equal(game.playerMonsters[1].effectNegated, true);
+    assert.deepEqual(game.opponentGraveyard.map(c => c.id), [10045474]);
+    assert.deepEqual(game.playerHand, []);
+    assert.equal(game.nativeError, null);
+    assert.deepEqual(game.runtime.errors, []);
+  } finally { game.dispose(); }
+});

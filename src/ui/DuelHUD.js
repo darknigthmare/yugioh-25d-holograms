@@ -1,5 +1,6 @@
 import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 import { publicBoardEffect, boardEffectKey } from './PublicBoardEffect.js';
+import { DuelRecap } from './DuelRecap.js';
 
 const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
@@ -123,6 +124,7 @@ export class DuelHUD {
   constructor(doc) {
     this.doc = doc;
     this.win = doc.defaultView;
+    this.recap = new DuelRecap(doc);
     this.record = doc.getElementById('duel-record');
     this.history = this.record.querySelector('ol');
     this.announcer = doc.getElementById('board-fx-announcer');
@@ -148,6 +150,7 @@ export class DuelHUD {
   }
 
   reset() {
+    this.recap.reset();
     this.stopEffects();
     this.history.replaceChildren();
     this.zoneHistory.replaceChildren();
@@ -177,10 +180,14 @@ export class DuelHUD {
     }
   }
 
-  update(state) {
+  closeRecap() { this.recap.close(); }
+  decision(kind) { this.recap.decision(kind); }
+
+  update(state, actions) {
     const turn = this.doc.getElementById('duel-turn');
     const side = state.currentTurn;
     this.turn = Number.isInteger(state.turnCount) && state.turnCount > 0 ? state.turnCount : 0;
+    this.recap.update(state,actions,this.turn);
     turn.dataset.side = this.turn && sides.includes(side) ? side : '';
     const phase = phases[state.currentPhase] ?? '';
     // Styling follows the confirmed state. A request to end a turn can
@@ -221,6 +228,7 @@ export class DuelHUD {
 
   present(result) {
     const { title, values, kind } = result;
+    this.recap.record('result',title,[values.join(' · ')],result.reason || kind);
     const line = this.doc.createElement('li');
     line.dataset.outcome = result.reason || kind;
     const heading = this.doc.createElement('b');
@@ -257,6 +265,7 @@ export class DuelHUD {
   handle(event, rendered3D) {
     if (!event || typeof event !== 'object' || event.private || event.type === 'inspect' || this.seen.has(event)) return;
     this.seen.add(event);
+    this.recap.handle(event);
     if (event.type === 'chain-end') {
       this.keys.clear();
       this.sequence++;
@@ -307,6 +316,7 @@ export class DuelHUD {
     }
     if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
     this.pendingCaption.add(label);
+    this.recap.record('zone',title,[position]);
     const row = this.doc.createElement('li');
     const heading = this.doc.createElement('b');
     heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;

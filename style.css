@@ -514,6 +514,7 @@ body.modal-open {
   overflow-wrap: anywhere;
 }
 
+.private-inspection-illustration { position:relative; width:68px; height:99px; }
 .private-card-inspection-card img { width: 68px; height: 99px; object-fit: contain; }
 .private-card-inspection-card[aria-pressed="true"] { border-color: var(--neon-cyan); }
 .private-card-inspection-close:focus-visible,
@@ -5869,3 +5870,113 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
 }
 #field-atlas-play { padding:9px 12px; font-size:12px; letter-spacing:0; }
 #field-atlas-time { flex:1; min-width:48px; height:32px; accent-color:#7df1e6; }
+
+/* The battle controls share the field's grid cell. Leave the actual targets
+   and the opponent's Life Point button available to tap. */
+.battle-aim:not([hidden]) {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  z-index: 30;
+  align-self: end;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: min(610px, calc(100% - 16px));
+  min-width: 0;
+  margin-bottom: 10px;
+  padding: 7px;
+  background: #071224fa;
+  border: 1px solid #f5c86d;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #000b, 0 0 16px #ffc65d20;
+}
+body:is(.modal-open, .duel-ended, .duel-decision-pending, .board-action-active) .battle-aim { display: none; }
+.battle-aim button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #446b83;
+  border-radius: 7px;
+  background: #112539;
+  color: #bafaff;
+  font: 650 1.45rem/1 var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.battle-aim button:is(:focus-visible, :hover) { outline: 2px solid white; outline-offset: 1px; }
+.battle-aim .battle-aim-attack {
+  padding: 0 14px;
+  color: #161220;
+  background: #ffce73;
+  border-color: #ffdf95;
+  font: 800 .72rem/1.2 var(--font-display);
+}
+.battle-aim-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+}
+.battle-aim-target {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #cde4f7;
+  font: 600 .78rem/1.25 var(--font-ui);
+}
+.battle-aim-stats {
+  color: #ffdc90;
+  font: 800 .9rem/1.2 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.card-zone.can-target.battle-aimed, #btn-attack-direct.battle-aimed:not([hidden]) {
+  outline: 3px solid #ffd472;
+  outline-offset: 2px;
+  box-shadow: 0 0 20px #ffbb638c !important;
+}
+@media (max-width: 1050px) {
+  .battle-aim:not([hidden]) { grid-column: 1; }
+  .app-container.real-duel-view-active .battle-aim:not([hidden]) {
+    align-self: start;
+    margin-top: 54px;
+  }
+}
+@media (max-width: 600px) {
+  .app-container:has(.battle-aim:not([hidden])) .mobile-board-help { visibility: hidden; }
+  .app-container:not(.real-duel-view-active) .battle-aim:not([hidden]) {
+    grid-row: 3;
+    align-self: start;
+    margin-top: 4px;
+  }
+  .battle-aim:not([hidden]) {
+    width: calc(100% - 12px);
+    padding: 4px;
+    gap: 4px;
+  }
+  .battle-aim .battle-aim-attack {
+    min-width: 60px;
+    padding: 0 5px;
+    font-size: .58rem;
+  }
+  .battle-aim .battle-aim-summary { min-width: 0; }
+  .battle-aim-stats { font-size: .76rem; }
+  .battle-aim-target { font-size: .69rem; }
+}
+@media (max-width: 450px) {
+  .battle-aim:not([hidden]) {
+    padding-top: 23px;
+  }
+  .battle-aim-target {
+    position: absolute;
+    top: 5px;
+    inset-inline: 6px;
+    color: var(--neon-cyan);
+    font-size: .75rem;
+  }
+  .battle-aim-stats { text-wrap: balance; }
+  .app-container:not(.real-duel-view-active):has(.battle-aim:not([hidden])) .bottom-bar {
+    padding-top: 28px;
+  }
+}

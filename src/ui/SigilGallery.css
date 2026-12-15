@@ -93,13 +93,14 @@
   color: var(--accent);
 }
 .sg-picture {
+  position: relative;
   display: block;
   width: 100%;
   aspect-ratio: 1;
   background-repeat: no-repeat;
   overflow: hidden;
 }
-.sg-picture img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sg-picture > img { width: 100%; height: 100%; object-fit: contain; display: block; }
 #sg-grid button > span:last-child {
   margin: 7px;
   display: -webkit-box;
@@ -135,6 +136,8 @@
 }
 #sg-art .sg-picture { border-radius: inherit; }
 .sg-caption { justify-content: space-between; color: #bbcde7; font-size: 13px; }
+#sg-credit[data-origin="personal"] { color: #ffe5a5; }
+#sg-credit[data-origin="bundled"] { color: var(--accent); }
 .sg-caption strong { color: #ffe5a5; text-align: right; }
 .sg-actions { margin-top: 18px; }
 .sg-actions button { flex: 1; font-weight: 750; }

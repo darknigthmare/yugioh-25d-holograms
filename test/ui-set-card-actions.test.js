@@ -421,6 +421,7 @@ function decisionUiFixture({ spatial = false } = {}) {
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
   const context = vm.createContext({ duelPhaseActions, game, boardDecision: board, pendingDecisionResolver: null,
+    duelHUD: { decision() {} },
     isBoardAnnouncement, createBoardAnnouncement, getCardImageUrl: () => null,
     isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),

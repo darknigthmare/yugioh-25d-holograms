@@ -1,8 +1,8 @@
 import './SigilGallery.css';
-import { getCardCroppedImageUrl } from '../cards.js';
+import { mountArtwork } from './LocalArtwork.js';
 import { applySigil, proxySigil } from './ProxySigils.js';
 import { activationKind, showActivation } from './SpellTrapEffects.js';
-import { familyName, printedId, statusLabel, sigilResults } from './SigilCatalogue.js';
+import { familyName, printedId, statusLabel, sigilArtwork, sigilImagePath, sigilResults } from './SigilCatalogue.js';
 export { sigilCatalogue } from './SigilCatalogue.js';
 
 const size = 12;
@@ -14,10 +14,14 @@ function art(host,card) {
   host.replaceChildren();
   const el = document.createElement('span');
   el.className = 'sg-picture';
-  if (!applySigil(el, card.id, card.card_type)) {
+  if (mountArtwork(el, card.id)) {
+    el.addEventListener('artwork-unavailable', () => {
+      if (el.isConnected) applySigil(el, card.id, card.card_type);
+    }, { once: true });
+  } else if (!applySigil(el, card.id, card.card_type)) {
     const img = document.createElement('img');
     img.alt = '';
-    img.src = getCardCroppedImageUrl(card.id);
+    img.src = sigilImagePath(card.id);
     el.append(img);
   }
   host.append(el);
@@ -47,7 +51,12 @@ export class SigilGallery {
             <select id="sg-format" aria-label="Restrictions"><option value="">Toutes les cartes</option><option value="legal">Jouables en TCG</option>
               <option value="limited">Limitées à 1 ou 2</option><option value="banned">Interdites</option><option value="out">Hors TCG</option></select>
             <select id="sg-source" aria-label="Visuel"><option value="">Tous les visuels</option>
-              <option value="proxy">Emblèmes V14</option><option value="image">Images locales</option></select>
+              <option value="illustrated">Illustrations</option>
+              <option value="image">D’origine</option>
+              <option value="bundled">Ajouts locaux</option>
+              <option value="personal">Mes imports</option>
+              <option value="emblem">Emblèmes seuls</option>
+              <option value="proxy">Avec emblème</option></select>
           </div>
           <div class="sg-nav"><output id="sg-count"></output>
             <button id="sg-prev" aria-label="Page précédente">‹</button>
@@ -70,6 +79,12 @@ export class SigilGallery {
       </div>`;
     for (const [value,label] of Object.entries(races)) $('race').add(new Option(label,value));
     $('close').onclick = actions.close;
+    $('art').addEventListener('artwork-unavailable', () => {
+      const { card } = this.results[this.index];
+      $('credit').dataset.origin = 'emblem';
+      $('credit').textContent = 'Proxy · ' + proxySigil(card.id, card.card_type).motif;
+      $('note').textContent = 'Import personnel indisponible.';
+    });
     $('close').hidden = !actions.close;
     $('add').hidden = !actions.addCard;
     $('sound').onclick = () => { actions.toggle(); this.soundLabel(); };
@@ -137,22 +152,23 @@ export class SigilGallery {
   open() {
     this.active = true;
     this.soundLabel();
-    if (!this.results) this.filter();
-    else this.draw(this.index);
+    this.filter(this.results?.[this.index]?.card.id);
   }
 
   close() {
     this.active = false;
     this.version++;
     this.$('art').replaceChildren();
+    this.$('grid').replaceChildren();
   }
 
-  filter() {
+  filter(previousId) {
     const $ = this.$;
     const filters = Object.fromEntries(['query','family','race','format','source'].map(k => [k,$(k).value]));
     this.results = sigilResults(this.cards,filters);
     this.page = -1;
-    this.draw(0);
+    const index = previousId ? this.results.findIndex(entry => entry.card.id === previousId) : 0;
+    this.draw(Math.max(0, index));
   }
 
   draw(index) {
@@ -199,8 +215,12 @@ export class SigilGallery {
     $('meta').textContent = familyName(card)+' · '+subtype+'    /    Nº '+printedId(card);
     $('name').textContent = card.name;
     art($('art'),card);
-    const emblem = proxySigil(card.id,card.card_type);
-    $('credit').textContent = emblem ? 'Proxy · '+emblem.motif : 'Illustration locale';
+    const source = sigilArtwork(card);
+    $('credit').dataset.origin = source;
+    $('credit').textContent = source === 'emblem' ? 'Proxy · ' + proxySigil(card.id,card.card_type).motif
+      : source === 'personal' ? 'Import personnel'
+      : source === 'bundled' ? 'Illustration fournie'
+      : 'Illustration locale';
     $('status').textContent = statusLabel(limit);
     $('add').disabled = !limit;
     $('text').textContent = card.desc || 'Texte indisponible dans le catalogue.';

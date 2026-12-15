@@ -313,3 +313,15 @@ body:not(.board-decision-active) .hand-card-wrapper:has(.hand-card-actions) .car
   border-radius: 13%;
   border-style: double;
 }
+
+.local-artwork {
+  position:absolute; inset:0; display:block; pointer-events:none; overflow:hidden;
+  background:center / contain no-repeat;
+}
+.local-artwork > img {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.local-artwork[data-crop] > img {inset:-34% auto auto -16%;width:132%;height:192%;object-fit:fill}
+.card-print[data-front] {border:none;background:#070a16 center/100% 100% no-repeat}
+.card-print-gem > .local-artwork:is([data-source="bundled"], :has(img)) {background-color:#080d18}
+.card-print-gem:has(> .local-artwork:is([data-source="bundled"], :has(img))) > :is(.card-print-portrait,.card-print-sigil) {visibility:hidden}
+.card-print > .local-artwork:has(img) {z-index:2;background:#060a11}
+.card-print > .local-artwork > img {object-fit:fill}

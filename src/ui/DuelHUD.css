@@ -401,3 +401,77 @@
   .app-container.real-duel-view-active #action-modal.board-action-prompt { max-height: min(250px, 46dvh); }
   body.board-action-active { padding-bottom: min(260px, calc(46dvh + 10px)); }
 }
+
+/* Keep the existing live turn status for assistive technology. The adjacent
+   command opens the journal without advancing a phase or changing a choice. */
+.turn-command { position:relative; min-width:0; }
+.turn-command:has(.duel-recap-button:not([hidden])) .turn-status {
+  position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+  padding:0; margin:0; white-space:nowrap; border:0;
+}
+.duel-recap-button:not([hidden]) {
+  --hint:#87f5ef;
+  display:grid; flex:1; min-width:0; min-height:44px; padding:5px 8px;
+  grid-template-columns:minmax(0,1fr) 16px; align-content:center; column-gap:5px;
+  background:linear-gradient(110deg,#0c2634,#10192c);
+  border:1px solid #3c6577; border-radius:7px; cursor:pointer; text-align:left;
+  color:#d4dfef; font:550 .68rem/1.33 var(--font-ui);
+}
+.duel-recap-button[data-pending=true] { --hint:#ffdb8a; border-color:#ae8649; }
+.duel-recap-button:hover { border-color:var(--hint); }
+.duel-recap-button strong { color:var(--hint); font-size:.73rem; }
+.duel-recap-icon { grid-area:1/2/3/3; align-self:center; color:var(--hint); font:700 1rem/1 var(--font-ui); }
+.app-container:has(.battle-aim:not([hidden])) .duel-recap-button strong { display:none; }
+.duel-recap {
+  position:fixed; margin:auto; padding:0; color:#edf6ff; background:#091223;
+  border:1px solid #426080; border-radius:16px;
+  width:min(30rem,calc(100vw - 20px)); max-width:none;
+  max-height:min(80vh,44rem); max-height:min(88dvh,44rem);
+  font:500 .87rem/1.45 var(--font-ui); box-shadow:0 22px 80px #000a;
+  font-variant-numeric:tabular-nums; overflow:hidden;
+}
+.duel-recap[open] { display:flex; flex-direction:column; }
+.duel-recap::backdrop { background:#040814c9; }
+.duel-recap > header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 15px; }
+.duel-recap h2 { margin:0; color:#f3f8ff; text-transform:none; letter-spacing:0; font:720 1.14rem/1.15 var(--font-ui); }
+.duel-recap p { margin:2px 0 0; }
+.duel-recap button {
+  color:#cbdcee; border:1px solid #425774; border-radius:8px; padding:6px 10px;
+  background:#111e33; font:650 .78rem/1.25 var(--font-ui); min-height:44px; cursor:pointer;
+}
+.duel-recap button:hover { border-color:#98f6ff; }
+.duel-recap button[aria-pressed=true] { background:#85ede9; border-color:#85ede9; color:#081729; }
+.duel-recap-button:focus-visible,.duel-recap :focus-visible { outline:2px solid #ffe59e; outline-offset:2px; }
+.duel-recap-context { padding:10px 14px; margin-inline:14px; border-radius:9px; background:#102d39; }
+.duel-recap-context strong { color:#93fbec; }
+.duel-recap-tabs { display:flex; flex-wrap:wrap; gap:5px; padding:12px 14px; }
+.duel-recap-tabs button { flex:auto; }
+.duel-recap-list {
+  list-style:none; padding:0 14px 12px; margin:0; overflow:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:#65849d #101a2e;
+}
+.duel-recap-list:focus-visible { outline-offset:-3px; }
+.duel-recap-list > li {
+  --mark:#93c0f4; padding:10px 12px; border-inline-start:3px solid var(--mark);
+  background:#131f35; border-radius:4px 9px 9px 4px; overflow-wrap:anywhere;
+}
+.duel-recap-list > li + li { margin-top:7px; }
+.duel-recap-list [data-tone=battle], .duel-recap-list [data-tone=cost] { --mark:#ffcb7d; }
+.duel-recap-list [data-tone=cancel], .duel-recap-list [data-tone=damage] { --mark:#ff989e; }
+.duel-recap-list [data-tone=recover], .duel-recap-list [data-tone=zone] { --mark:#85edd5; }
+.duel-recap-list [data-tone=chain] { --mark:#c4adff; }
+.duel-recap-list small { float:right; color:#c6d4e7; font-size:.72rem; margin:2px 0 4px 10px; }
+.duel-recap-list strong { color:var(--mark); display:block; font-size:.92rem; }
+.duel-recap-list p { clear:both; }
+@media (max-width:420px) {
+  .duel-recap-tabs { padding:9px; gap:4px; }
+  .duel-recap-tabs button { padding-inline:5px; font-size:.73rem; }
+  .duel-recap-context { padding:8px 10px; margin-inline:10px; }
+  .duel-recap-list { padding-inline:10px; }
+  .duel-recap-list > li { padding:8px; }
+}
+@media (max-height:480px) {
+  .duel-recap { max-height:95dvh; overflow:auto; }
+  .duel-recap-list { overflow:visible; }
+  .duel-recap > header { position:sticky; top:0; background:#091223; }
+}

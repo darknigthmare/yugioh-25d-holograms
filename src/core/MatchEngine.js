@@ -631,6 +631,13 @@ export class MatchEngine {
     };
   }
 
+  // Side Deck counts are public under KDE-E v2.5, pp. 29 and 50.
+  // The legal pool and section sizes do not change between Duels.
+  getSideDeckSizes() {
+    const { playerIds, registeredDecks } = this._state;
+    return Object.fromEntries(playerIds.map(id => [id, registeredDecks[id]?.sideDeck.length ?? null]));
+  }
+
   getActiveDeck(playerId) {
     const deck = this._state.activeDecks[playerId];
     return deck ? this._cloneDeck(deck) : null;

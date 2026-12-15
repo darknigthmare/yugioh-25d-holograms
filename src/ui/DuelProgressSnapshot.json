@@ -346,19 +346,31 @@
     ],
     [
       "art",
-      "Cartes avec une image locale dédiée",
+      "Cartes avec illustration ou face complète incluse",
+      497,
+      14356
+    ],
+    [
+      "scans",
+      "Cartes avec face complète incluse",
       406,
       14356
     ],
     [
+      "tcgArt",
+      "Cartes du catalogue TCG avec illustration incluse",
+      482,
+      13848
+    ],
+    [
       "portraits",
-      "Modèles individuels sans image de carte avec portrait 3D",
+      "Monstres sans scan complet avec portrait 3D",
       9324,
       9324
     ],
     [
       "sigils",
-      "Magies et Pièges sans image locale avec emblème de proxy",
+      "Magies et Pièges sans scan complet avec emblème de proxy",
       4626,
       4626
     ],

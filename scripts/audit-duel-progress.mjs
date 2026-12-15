@@ -1,5 +1,6 @@
 // Offline counters with explicit denominators, all taken from the same checkout.
 // No card-name matching, scraped estimates or combined "overall" percentage.
+import bundled from '../src/ui/BundledArtwork.json' with { type: 'json' };
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -111,6 +112,10 @@ const reference = card => {
   const url = getCardImageUrl(card.id);
   return url !== '/custom-card-back.png' && local(url);
 };
+const hasLocalArt = card => reference(card) || local(bundled[card.id]);
+const art = cards.filter(hasLocalArt);
+assert.equal(art.length, cards.filter(reference).length + Object.keys(bundled).length,
+  'Every crop must be readable, unique and distinct from an existing card front');
 const missingScan = coded.filter(c => !reference(c));
 const withPortrait = missingScan.filter(c => local(proxyPortrait(c.id)?.path));
 const spells = cards.filter(c => c.card_type === 'spell');
@@ -196,9 +201,11 @@ const data = {
     ['tokenRenders', 'Jetons sans illustration propre avec un portrait 3D', tokenRenders.length, unillustratedTokens.length],
     ['tokenFaces', 'Jetons avec illustration ou portrait 3D', tokens.filter(c => local(tokenFace(c.id)?.path)).length, tokens.length],
     ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
-    ['art', 'Cartes avec une image locale dédiée', cards.filter(reference).length, cards.length],
-    ['portraits', 'Modèles individuels sans image de carte avec portrait 3D', withPortrait.length, missingScan.length],
-    ['sigils', 'Magies et Pièges sans image locale avec emblème de proxy', illustrated.length, emblems.length],
+    ['art', 'Cartes avec illustration ou face complète incluse', art.length, cards.length],
+    ['scans', 'Cartes avec face complète incluse', cards.filter(reference).length, cards.length],
+    ['tcgArt', 'Cartes du catalogue TCG avec illustration incluse', tcg.filter(hasLocalArt).length, tcg.length],
+    ['portraits', 'Monstres sans scan complet avec portrait 3D', withPortrait.length, missingScan.length],
+    ['sigils', 'Magies et Pièges sans scan complet avec emblème de proxy', illustrated.length, emblems.length],
     ['spellArt', 'Magies avec illustration ou emblème', spells.filter(visibleFace).length, spells.length],
     ['trapArt', 'Pièges avec illustration ou emblème', traps.filter(visibleFace).length, traps.length],
     ['activations', 'Animations sonores et visuelles par type de Magie ou Piège', activationKinds.filter(k => activationCues.has(k)).length, activationKinds.length],

@@ -171,8 +171,11 @@ test('an adjustment discard triggers Cerburrel and does not trigger Broww, which
 
 test('AI uses White Stone of Ancients in the End Phase even alongside a Quick-Play Spell', async t => {
   const s = await session(t, [[43898403, 0, 2], [71039903, 0, 2], [5318639, 0, 2],
-    [94163677, 1, 8, 0, 1], [26022485, 1, 8, 1, 1]], 0);
+    [94163677, 1, 8, 0, 1], [26022485, 1, 8, 1, 1], [44095762, 1, 8, 2]], 0);
   await s.activate(43898403);
+  // Twin Twisters removes both public targets. A third Set card keeps
+  // Typhoon available at the End Phase alongside the Stone trigger.
+  assert.deepEqual(s.zone(1, 8), [44095762]);
   assert.deepEqual(s.zone(0, 16), [71039903, 43898403]);
   await s.endTurn();
   assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === 71039903)
@@ -586,4 +589,166 @@ test('a duplicate alternate illustration shares the discard rank of its name and
     { selectionHint: 501n, cardReader: code => resources.cards.get(code) }).indicies;
   assert.deepEqual(discard(2), [0, 2]);
   assert.deepEqual(discard(4), [0, 1, 2, 5]);
+});
+
+const crow = 24508238, called = 24224830, reborn = 83764718, blue = 89631139, dark = 46986414;
+const mst = 5318639, cosmic = 8267140, twisters = 43898403;
+const graveInteractions = [
+  ['Monster Reborn', reborn, 2, crow],
+  ['alternate Monster Reborn', 83764719, 2, called],
+  ['Call of the Haunted', 97077563, 8, crow],
+  ['alternate Call of the Haunted', 97077564, 8, 24224831],
+  ['Back to the Front', 59919307, 8, crow],
+  ['Back to the Front', 59919307, 8, called]
+];
+
+for (const [name, effect, zone, defense] of graveInteractions) {
+  test(name + ' loses precisely its declared target to ' + defense + ' without activation negation', async t => {
+    const s = await session(t, [[effect, 0, zone], [blue, 0, 16], [dark, 0, 16], [defense, 1, defense === crow ? 2 : 8]]);
+    await s.activate(effect, (request, prompt) => {
+      if (prompt.type === M.SELECT_CARD) {
+        assert.deepEqual(prompt.selects.map(c => c.code), [dark, blue]);
+        return ['1'];
+      }
+    });
+    assert.deepEqual(chainCards(s), [effect, defense]);
+    assert.deepEqual(solvedLinks(s), [2, 1]);
+    const offered = s.messages.find(m => m.type === M.SELECT_CARD && m.player === 1);
+    assert.deepEqual(offered.selects.map(c => c.code), [dark, blue]);
+    assert.deepEqual(s.messages.filter(m => m.type === M.BECOME_TARGET)
+      .flatMap(m => m.cards.map(c => c.sequence)), [0, 0]);
+    assert.deepEqual(s.zone(0, 32), [blue]);
+    assert.ok(s.zone(0, 16).includes(dark));
+    assert.deepEqual(s.zone(0, 4), []);
+    assert.deepEqual(s.zone(1, 16), [defense]);
+    assert.ok(!s.messages.some(m => m.type === M.CHAIN_DISABLED || m.type === M.CHAIN_NEGATED));
+    assert.deepEqual(s.runtime.graveTargets, []);
+  });
+}
+
+test('Crow is held when Reborn targets the AI graveyard despite an opposing decoy', async t => {
+  const s = await session(t, [[reborn, 0, 2], [dark, 0, 16], [blue, 1, 16], [crow, 1, 2]]);
+  await s.activate(reborn, (request, p) => {
+    if (p.type === M.SELECT_CARD) return [String(p.selects.findIndex(c => c.controller === 1))];
+  });
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === crow)));
+  assert.deepEqual(chainCards(s), [reborn]);
+  assert.deepEqual(s.zone(1, 2), [crow]);
+  assert.deepEqual(s.zone(0, 4), [blue]);
+  assert.ok(s.zone(0, 16).includes(dark));
+});
+
+for (const defense of [called, crow]) test('Sangan GY search with response ' + defense, async t => {
+  const s = await session(t, [[darkHole, 0, 2], [sangan, 0, 4], [40640057, 0, 1],
+    [blue, 0, 16], [defense, 1, defense === crow ? 2 : 8]]);
+  await s.activate(darkHole);
+  assert.deepEqual(chainCards(s), defense === called ? [darkHole, sangan, called] : [darkHole, sangan]);
+  assert.deepEqual(s.zone(0, 2), defense === called ? [] : [40640057]);
+  assert.deepEqual(s.zone(0, 32), defense === called ? [sangan] : []);
+  assert.deepEqual(s.zone(1, 2), defense === called ? [] : [crow]);
+  assert.equal(s.messages.some(m => m.type === M.CHAIN_DISABLED), defense === called);
+});
+
+test('Crow stops Falco from reviving itself without negating its GY trigger', async t => {
+  const s = await session(t, [[darkHole, 0, 2], [falco, 0, 4], [blue, 0, 16], [crow, 1, 2]]);
+  await s.activate(darkHole);
+  assert.deepEqual(chainCards(s), [darkHole, falco, crow]);
+  assert.deepEqual(s.zone(0, 32), [falco]);
+  assert.deepEqual(s.zone(0, 4), []);
+  assert.ok(s.zone(0, 16).includes(blue));
+  assert.ok(!s.messages.some(m => m.type === M.CHAIN_DISABLED || m.type === M.CHAIN_NEGATED));
+});
+
+test('Called by the Grave counters Ash as link 3 while Foolish Burial still sends its monster', async t => {
+  const ash = 14558127, foolish = 81439173;
+  const s = await session(t, [[foolish, 0, 2], [called, 0, 2], [ash, 1, 2], [dark, 1, 16]], 0);
+  await s.activate(foolish, (request, p) => {
+    if (p.type === M.SELECT_CHAIN && p.selects.some(c => c.code === ash)) return 0;
+  });
+  assert.deepEqual(chainCards(s), [foolish, ash, called]);
+  assert.deepEqual(solvedLinks(s), [3, 2, 1]);
+  assert.deepEqual(s.messages.filter(m => m.type === M.CHAIN_DISABLED).map(m => m.chain_size), [2]);
+  assert.deepEqual(s.zone(1, 32), [ash]);
+  assert.deepEqual(s.zone(1, 16), [dark]);
+  assert.ok(s.zone(0, 16).includes(blue));
+});
+
+const stadium = 12931061, midfielder = 72491806, mirror = 44095762;
+for (const removal of [mst, cosmic, twisters]) test('Field removal ' + removal + ' pays once and protects the friendly Set card', async t => {
+  const s = await session(t, [[stadium, 0, 2], [midfielder, 0, 1], [mirror, 0, 8],
+    [mirror, 1, 8], [removal, 1, 8, 1], [dark, 1, 2]]);
+  await s.activate(stadium);
+  assert.deepEqual(chainCards(s), [stadium, removal]);
+  assert.deepEqual(solvedLinks(s), [2, 1]);
+  assert.deepEqual(s.zone(0, 2), []);
+  assert.ok(s.zone(0, 1).includes(midfielder));
+  assert.ok(s.zone(0, removal === cosmic ? 32 : 16).includes(stadium));
+  assert.deepEqual(s.zone(1, 8), [mirror]);
+  assert.deepEqual(s.zone(0, 8), removal === twisters ? [] : [mirror]);
+  assert.deepEqual(s.zone(1, 2), removal === twisters ? [] : [dark]);
+  assert.equal(s.runtime.queryField().players[1].lp, removal === cosmic ? 7000 : 8000);
+  assert.ok(!s.messages.some(m => m.type === M.CHAIN_NEGATED || m.type === M.CHAIN_DISABLED));
+});
+
+test('Twin Twisters pays a beneficial discard without spending its spare target on a friendly card', async t => {
+  const cerburrel = 82888408;
+  const s = await session(t, [[stadium, 0, 2], [midfielder, 0, 1], [mirror, 1, 8],
+    [twisters, 1, 8, 1], [veiler, 1, 2], [cerburrel, 1, 2]]);
+  await s.activate(stadium);
+  assert.deepEqual(chainCards(s), [stadium, twisters, cerburrel]);
+  assert.deepEqual(s.zone(1, 4), [cerburrel]);
+  assert.deepEqual(s.zone(1, 8), [mirror]);
+  assert.deepEqual(s.zone(1, 2), [veiler]);
+  assert.deepEqual(s.zone(0, 16), [stadium]);
+  assert.equal(s.messages.filter(m => m.type === M.BECOME_TARGET).length, 1);
+});
+
+for (const [name, effect, extras] of [
+  ['Continuous Trap', 97077563, [[blue, 0, 16]]],
+  ['Equip Spell', 40619825, [[blue, 0, 4]]]
+]) test('MST destroys the activating ' + name + ' instead of another face-up card', async t => {
+  const s = await session(t, [[effect, 0, effect === 97077563 ? 8 : 2], ...extras,
+    [94163677, 0, 8, 1, 1], [mst, 1, 8]]);
+  await s.activate(effect);
+  assert.deepEqual(chainCards(s), [effect, mst]);
+  assert.deepEqual(s.zone(0, 8), [94163677]);
+  assert.ok(s.zone(0, 16).includes(effect));
+  assert.deepEqual(s.zone(0, 4), effect === 97077563 ? [] : [blue]);
+});
+
+for (const removal of [mst, cosmic, twisters]) test('do not spend ' + removal + ' on Upstart Goblin', async t => {
+  const upstart = 70368879;
+  const s = await session(t, [[upstart, 0, 2], [removal, 1, 8], [dark, 1, 2]]);
+  await s.activate(upstart);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === removal)));
+  assert.deepEqual(chainCards(s), [upstart]);
+  assert.deepEqual(s.zone(1, 8), [removal]);
+  assert.deepEqual(s.zone(1, 2), [dark]);
+  assert.deepEqual(s.zone(0, 2), [blue]);
+  assert.equal(s.runtime.queryField().players[1].lp, 9000);
+});
+
+test('an opponent’s concealed target and a stale GY target cannot reveal a name or authorize a response', async () => {
+  const hidden = () => assert.fail('Hidden identity lookup');
+  const source = { triggering_controller: 0, triggering_location: 8, triggering_sequence: 0,
+    controller: 0, location: 8, sequence: 0, position: 10, get code() { return hidden(); } };
+  const ref = { controller: 1, location: 8, sequence: 1, position: 10,
+    code: mst, description: BigInt(mst) << 20n, client_mode: 0 };
+  const chain = { type: M.SELECT_CHAIN, player: 1, forced: false, selects: [ref] };
+  const reader = code => resources.cards.get(code);
+  const pass = { type: R.SELECT_CHAIN, index: null };
+  assert.deepEqual(chooseNativeAIResponse(chain, { chain: [source], cardReader: reader }), pass);
+  const select = { type: M.SELECT_CARD, player: 1, min: 1, max: 1, selects: [ref, source] };
+  const own = { ...ref, position: 5, triggering_controller: 1, triggering_location: 8 };
+  assert.deepEqual(chooseNativeAIResponse(select, { chain: [own], cardReader: reader, selectionHint: 502n }),
+    { type: R.SELECT_CARD, indicies: [1] });
+  const gravePrompt = { ...chain, selects: [{ ...ref, location: 2, code: crow, description: BigInt(crow) << 20n }] };
+  const revival = { code: reborn, controller: 0, triggering_controller: 0, triggering_location: 8, location: 8, position: 5 };
+  const graveTargets = [[{ controller: 0, location: 16, sequence: 0 }]];
+  assert.deepEqual(chooseNativeAIResponse(gravePrompt, { chain: [revival, revival], graveTargets, cardReader: reader }), pass);
+  const runtime = { pendingPrompt: gravePrompt, graveTargets, queryField: () => ({ chain: [revival] }) };
+  assert.deepEqual(await resolveNativeDuelPrompt({ runtime, prompt: gravePrompt, cardReader: reader }),
+    { type: R.SELECT_CHAIN, index: 0 });
+  assert.deepEqual(await resolveNativeDuelPrompt({ runtime, prompt: gravePrompt, cardReader: reader,
+    legalAI: () => null }), pass);
 });

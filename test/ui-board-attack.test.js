@@ -71,6 +71,7 @@ async function fixture({ startingPlayer = 'opponent', defender, extraAttacker = 
   const field = { addEventListener: (name, listener) => fieldListeners.set(name, listener),
     dispatch: event => fieldListeners.get('click')?.(event) };
   const context = vm.createContext({ game, selectedHandUid: null, selectedAttackerIndex: null,
+    battleTargeting: { clear() {}, refresh() {} },
     activeDialog: null, pendingDecisionResolver: null,
     document: {
       getElementById: id => id === 'parallax-container' ? field : null,

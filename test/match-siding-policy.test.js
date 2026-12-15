@@ -158,3 +158,95 @@ test('missing history entries and missing chooser records cannot silently advanc
   assert.throws(() => match.restore(missingGame), /game entry/);
   assert.equal(match.serialize(), before);
 });
+
+// KDE-E v2.5, pp. 29 and 50: only the counts are public at the table.
+test('public Side Deck sizes are stable, independent of seating and safe to show during play', () => {
+  const match = new MatchController();
+  assert.equal(match.getSideDeckCountLabel(), '');
+  const player = registration(), opponent = registration();
+  player.sideDeck = [];
+  match.startMatch({ playerIds: ['opponent', 'player'], decks: { opponent, player } });
+  assert.deepEqual(match.engine.getSideDeckSizes(), { opponent: 2, player: 0 });
+  match.engine.getSideDeckSizes().opponent = 15;
+  match.recordDuelResult('opponent');
+  assert.ok(match.stageSideDeck('opponent', exchange(opponent)).valid);
+  match.engine.getMatchState = () => assert.fail('HUD should not request private decks');
+  assert.equal(match.getSideDeckCountLabel(), 'Side · Vous 0 · IA 2');
+});
+
+test('Side review ignores reordering and counts each net difference once, including duplicates', () => {
+  const match = new MatchController(), player = registration();
+  match.startMatch({ decks: { player } });
+  match.recordDuelResult('player');
+  const draft = exchange(exchange(player), 'extraDeck');
+  // The first two registered Main cards are identical. A move within Main
+  // and a rearranged Side must not be reported as additional exchanges.
+  draft.mainDeck.reverse();
+  draft.sideDeck.reverse();
+  assert.ok(match.stageSideDeck('player', draft).valid);
+  const review = match.getSideDeckReview('player');
+  assert.equal(review.active.count, 2);
+  assert.deepEqual(review.active, review.registered);
+  assert.equal(review.canRestoreRegistration, false);
+  for (const [i, section] of ['mainDeck', 'extraDeck'].entries()) {
+    const change = review.active.sections[i];
+    assert.equal(change.section, section);
+    assert.deepEqual(change.removed.map(c => c.name), [player[section][0].name]);
+    assert.deepEqual(change.added.map(c => c.name), [player.sideDeck[i].name]);
+  }
+  draft.mainDeck.reverse();
+  draft.sideDeck.reverse();
+  const original = exchange(exchange(draft), 'extraDeck');
+  original.mainDeck.reverse();
+  original.extraDeck.reverse();
+  assert.ok(match.stageSideDeck('player', original).valid);
+  assert.deepEqual(match.getSideDeckReview('player').active, { count: 0, sections: [] });
+});
+
+test('Duel 3 supports undo or returning to registration, preserving starter, score and opponent swaps', () => {
+  const match = new MatchController(), player = registration(), opponent = registration();
+  const duel2 = exchange(player);
+  match.startMatch({ decks: { player, opponent } });
+  match.recordDuelResult('opponent');
+  match.chooseFirstPlayer('player', 'opponent');
+  assert.ok(match.prepareNextDuel({ player: duel2 }).valid);
+  match.recordDuelResult('player');
+  match.chooseFirstPlayer('opponent', 'player');
+  assert.equal(match.getSideDeckReview('player').active.count, 0);
+  assert.ok(match.getSideDeckReview('player').canRestoreRegistration);
+  assert.ok(match.stageSideDeck('player', exchange(duel2, 'extraDeck')).valid);
+  assert.ok(match.stageSideDeck('opponent', exchange(opponent, 'extraDeck')).valid);
+  const restored = MatchController.deserialize(match.serialize());
+  const before = restored.getSideDeckReview('player');
+  assert.equal(before.active.count, 1);
+  assert.equal(before.registered.count, 2);
+  assert.ok(before.canRestoreRegistration);
+  assert.deepEqual(restored.resetSideDeckDraft('player', 'active'), duel2);
+  assert.equal(restored.getSideDeckEditorModel('player').hasStagedChanges, false);
+  assert.deepEqual(restored.resetSideDeckDraft('player', 'registered'), player);
+  const after = restored.getSideDeckReview('player');
+  assert.equal(after.active.count, 1);
+  assert.equal(after.registered.count, 0);
+  assert.equal(after.canRestoreRegistration, false);
+  assert.deepEqual(restored.engine.getActiveDeck('player'), duel2);
+  const reloaded = MatchController.deserialize(restored.serialize());
+  assert.deepEqual(reloaded.engine.getScore(), { player: 1, opponent: 1 });
+  const { launch } = reloaded.prepareNextDuel();
+  assert.equal(launch.gameNumber, 3);
+  assert.equal(launch.decisionPlayerId, 'opponent');
+  assert.equal(launch.firstPlayerId, 'player');
+  assert.deepEqual(launch.decks, { player, opponent: exchange(opponent, 'extraDeck') });
+});
+
+test('resetting an unavailable Side Deck or an invalid baseline never changes the Match', () => {
+  const match = new MatchController(), player = registration();
+  match.startMatch({ decks: { player } });
+  assert.equal(match.getSideDeckReview('player'), null);
+  assert.throws(() => match.resetSideDeckDraft('player', 'active'), /between Duels/);
+  match.recordDuelResult('player');
+  assert.ok(match.stageSideDeck('player', exchange(player)).valid);
+  const before = match.serialize();
+  assert.throws(() => match.resetSideDeckDraft('player', 'missing'), /baseline/);
+  assert.throws(() => match.resetSideDeckDraft('opponent', 'registered'));
+  assert.equal(match.serialize(), before);
+});

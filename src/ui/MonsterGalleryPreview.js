@@ -63,7 +63,7 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
     this.presentationId = card;
     if (card.extra_type === 'link') this.defense = false;
     const preset = this.comparing && referenceView(card.id);
-    this.model = createHologramMonsterModel(card, { defense: this.defense, projection: !preset });
+    this.model = createHologramMonsterModel(card, { defense: this.defense, projection: !this.comparing });
     this.frameModel();
     this.floor.visible = false;
     this.baseRadius = this.radius;

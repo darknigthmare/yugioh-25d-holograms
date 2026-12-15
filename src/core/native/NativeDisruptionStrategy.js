@@ -1,0 +1,122 @@
+// Only rank activations and targets the engine has actually offered.
+// No queries against the opponent's hand, Deck or concealed identities.
+const MST = 5318639, COSMIC = 8267140, TWISTERS = 43898403;
+const CALLED = 24224830, CROW = 24508238;
+const HAND = 2, MONSTER_ZONE = 4, SPELL_TRAP = 8, GRAVE = 16;
+const PERSISTENT_TYPES = 0x20000 | 0x40000 | 0x80000; // Continuous, Equip and Field
+const HAND_TRAPS = new Set([CROW, 14558127, 73642296, 67750322, 40640057, 97268402]);
+const removals = new Set([MST, COSMIC, TWISTERS]);
+const revivalSpells = new Set([83764718, 97077563, 59919307]); // Reborn, Call, Back to the Front
+const selfRevival = new Map([[37445295, 1], [99745551, 1], [14785765, 0]]); // Falco, Tsuchinoko, Zephyros
+// The core uses FACEDOWN (10) for an ordinary Spell/Trap Set. A card
+// initialized in FACEDOWN_DEFENSE (8) can also be offered from this zone.
+export const setSpellTrap = ref => ref.location === SPELL_TRAP && (ref.position === 8 || ref.position === 10);
+const faceUp = position => position === 1 || position === 4 || position === 5;
+const stringId = (code, index = 0) => (BigInt(code) << 20n) + BigInt(index);
+const sameSlot = (ref, target) => ref.controller === target.controller
+  && ref.location === target.location && ref.sequence === target.sequence && ref.overlay_sequence == null;
+
+// Alternate illustrations keep the physical code on the wire while Lua
+// uses the nearby CDB alias in Stringid. Distant name aliases (e.g. Umi)
+// have separate scripts. Call only for public or own cards.
+export function scriptCode(code, cardReader) {
+  if (!Number.isSafeInteger(code) || code < 1 || typeof cardReader !== 'function') return code;
+  const alias = cardReader(code)?.alias;
+  return Number.isSafeInteger(alias) && alias > 0 && Math.abs(code - alias) < 10 ? alias : code;
+}
+
+function disruptionCode(ref, cardReader) {
+  const code = scriptCode(ref.code, cardReader);
+  if (code === CROW || code === MST) return ref.description === stringId(code) ? code : null;
+  if (code === CALLED || code === COSMIC || code === TWISTERS) return ref.description === 0n ? code : null;
+  return null;
+}
+
+export function keepNativeHandTrap(ref, cardReader) {
+  return ref.location === HAND && HAND_TRAPS.has(scriptCode(ref.code, cardReader));
+}
+
+export function valuableHandResponse(code) {
+  return HAND_TRAPS.has(code) || code === CALLED || code === 10045474; // Infinite Impermanence
+}
+
+// A proactive activation would force the AI to destroy its own back row or
+// spend the only copy of a response before an opposing GY effect is on chain.
+export function reserveNativeResponse(ref, opposingBackRow, cardReader) {
+  if (ref.location !== HAND && ref.location !== SPELL_TRAP) return false;
+  const code = disruptionCode(ref, cardReader);
+  return code === CROW || code === CALLED || (removals.has(code) && !opposingBackRow);
+}
+
+function opposingContinuousSource(link, player, cardReader) {
+  if (link?.triggering_controller !== 1 - player || link.controller !== 1 - player
+    || link.triggering_location !== SPELL_TRAP || link.location !== SPELL_TRAP
+    || !faceUp(link.position) || link.overlay_sequence != null || link.sequence !== link.triggering_sequence) return false;
+  // Removing a Normal or Quick-Play Spell generally does not stop its effect.
+  // Fields, Equip and Continuous cards need to remain face-up at resolution.
+  const type = cardReader?.(link.code)?.type;
+  return Boolean(type & PERSISTENT_TYPES);
+}
+
+function graveTarget(code, link, player, targets, cardReader) {
+  if (link?.triggering_controller !== 1 - player || link.controller !== 1 - player
+    || link.overlay_sequence != null || !faceUp(link.position)) return null;
+  if (link.location === SPELL_TRAP && link.triggering_location === SPELL_TRAP
+    && revivalSpells.has(scriptCode(link.code, cardReader))) {
+    // Only the last link's declared GY target. If Reborn targets our own
+    // graveyard neither response can remove that card.
+    return targets?.find(target => target.controller === 1 - player && target.location === GRAVE) ?? null;
+  }
+  if (link.location !== GRAVE || ![HAND, MONSTER_ZONE, GRAVE].includes(link.triggering_location)) return null;
+  // Called by the Grave negates by original name, including cards paid as
+  // cost. Crow only removes a card and cannot stop an ordinary GY search.
+  if (code === CALLED) return (cardReader?.(link.code)?.type & 1) ? link : null;
+  const original = scriptCode(link.code, cardReader);
+  const index = selfRevival.get(original);
+  return link.triggering_location === GRAVE && index != null && link.description === stringId(original, index)
+    ? link : null;
+}
+
+export function shouldChainDisruption(ref, player, { chain, graveTargets, cardReader }) {
+  if (!Array.isArray(chain) || !chain.length || ref.controller !== player || ref.client_mode !== 0 || ref.overlay_sequence != null
+    || (ref.location !== HAND && !setSpellTrap(ref))) return false;
+  const code = disruptionCode(ref, cardReader);
+  if (!code || (code === CROW && ref.location !== HAND)) return false;
+  const link = chain.at(-1);
+  return removals.has(code) ? opposingContinuousSource(link, player, cardReader)
+    : Boolean(graveTarget(code, link, player, graveTargets?.[chain.length - 1], cardReader));
+}
+
+export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, cardReader }) {
+  if (!Array.isArray(chain) || !chain.length || prompt.min !== 1) return null;
+  const own = chain.at(-1);
+  const player = prompt.player;
+  if (own?.controller !== player || own.triggering_controller !== player
+    || own.overlay_sequence != null || !faceUp(own.position)) return null;
+  const code = disruptionCode(own, cardReader);
+  if (!code) return null;
+  if (code === CROW) {
+    if (own.triggering_location !== HAND || own.location !== GRAVE) return null;
+  } else if (own.triggering_location !== SPELL_TRAP || own.location !== SPELL_TRAP) return null;
+  const prior = chain.at(-2);
+  if (code === CROW || code === CALLED) {
+    if (![503, 503n].includes(selectionHint) || prompt.max !== 1) return null;
+    const target = graveTarget(code, prior, player, graveTargets?.[chain.length - 2], cardReader);
+    const index = target && prompt.selects.findIndex(ref => sameSlot(ref, target));
+    return index != null && index >= 0 ? [index] : null;
+  }
+  const hint = code === COSMIC ? 503 : 502;
+  if (selectionHint !== hint && selectionHint !== BigInt(hint)) return null;
+  const source = opposingContinuousSource(prior, player, cardReader) ? prior : null;
+  // Target an opposing resolving source first, then face-up cards. For
+  // Twin Twisters, a second opposing target is optional. Never fill a spare
+  // slot by sacrificing a friendly card.
+  const targets = prompt.selects.flatMap((ref, index) => {
+    if (ref.controller !== 1 - player || ref.location !== SPELL_TRAP || ref.overlay_sequence != null) return [];
+    const rank = source && sameSlot(ref, source) ? 0 : faceUp(ref.position) ? 1 : 2;
+    return [{ index, rank }];
+  });
+  if (!targets.length) return null;
+  const count = code === TWISTERS ? Math.min(2, prompt.max) : 1;
+  return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
+}

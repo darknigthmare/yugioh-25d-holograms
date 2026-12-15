@@ -766,6 +766,7 @@ export function translateNativeVisualEvents(message, context = {}) {
         const card = existingPublicCard(loc, context);
         const stats = exactStats(loc);
         add({ type: 'battle-stats', ...refFields(destination), participant,
+          ...(loc.position === 1 || loc.position === 4 ? { position:pose(loc.position) } : {}),
           ...(card ? { card } : {}), nativeStats: stats, destroyed: loc.destroyed === true });
       }
       break;

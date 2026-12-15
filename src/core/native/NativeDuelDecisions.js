@@ -1,3 +1,4 @@
+import { scriptCode, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
@@ -891,17 +892,7 @@ const GRAVE_TRIGGERS = new Map([
   [50720316, 1]                             // Elemental HERO Shadow Mist
 ]);
 const VEILER = 97268402, IMPERMANENCE = 10045474;
-const MONSTER_RESPONSES = new Set([VEILER, IMPERMANENCE]);
 const END_PHASE_TRIGGERS = new Set([71039903, 84764038]); // White Stone of Ancients, Scarm
-
-// Alternate illustrations keep the physical code on the wire while Lua
-// uses the nearby CDB alias in Stringid. A distant name alias such as Umi
-// is a different script. Consult only the chooser's own offered passcodes.
-function scriptCode(code, cardReader) {
-  if (!integer(code, 1) || typeof cardReader !== 'function') return code;
-  const alias = cardReader(code)?.alias;
-  return integer(alias, 1) && Math.abs(code - alias) < 10 ? alias : code;
-}
 
 function chooseDiscardIndices(prompt, cardReader) {
   // Only evaluate identities explicitly offered from the choosing side's
@@ -919,7 +910,7 @@ function chooseDiscardIndices(prompt, cardReader) {
     const value = DISCARD_SUMMONS.has(code) ? 0
       : DANGER_TRIGGERS.has(code) && !duplicate ? 1
       : duplicate ? 2
-      : HAND_NEGATES.has(code) || MONSTER_RESPONSES.has(code) || code === 40640057 ? 4 : 3;
+      : valuableHandResponse(code) ? 4 : 3;
     return { index, value };
   });
   return ranked.sort((a, b) => a.value - b.value).slice(0, prompt.min)
@@ -960,7 +951,8 @@ function negationTarget(prompt, { chain, selectionHint, cardReader }) {
   return index < 0 ? null : [index];
 }
 
-function optionalChainIndex(prompt, { chain, cardReader }) {
+function optionalChainIndex(prompt, options) {
+  const { chain, cardReader } = options;
   if (!Array.isArray(chain)) return null;
   const opposingLink = chain.at(-1)?.triggering_controller === 1 - prompt.player;
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
@@ -973,12 +965,13 @@ function optionalChainIndex(prompt, { chain, cardReader }) {
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
     if (triggers) return graveTrigger(ref, code);
+    if (opposingLink && shouldChainDisruption(ref, prompt.player, options)) return true;
     if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
       return END_PHASE_TRIGGERS.has(code) && ref.description === (BigInt(code) << 20n) + 1n;
     }
     if (opposingMonsterLink(chain.at(-1), prompt.player)) {
       if (ref.location === 2 && code === VEILER && ref.description === (BigInt(VEILER) << 20n)) return true;
-      if ((ref.location === 2 || (ref.location === 8 && ref.position === 8))
+      if ((ref.location === 2 || setSpellTrap(ref))
         && code === IMPERMANENCE && ref.description === 0n) return true;
     }
     if (ref.location === 2) {
@@ -988,8 +981,8 @@ function optionalChainIndex(prompt, { chain, cardReader }) {
       return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
     }
     // Spend at most one protection in the opposing attack declaration window.
-    return !chain.length && (timing & 0x1000) !== 0 && ref.location === 8
-      && ref.position === 8 && ref.description === 0n && ATTACK_TRAPS.has(code);
+    return !chain.length && (timing & 0x1000) !== 0 && setSpellTrap(ref)
+      && ref.description === 0n && ATTACK_TRAPS.has(code);
   });
   return index < 0 ? null : index;
 }
@@ -1016,7 +1009,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
-      response = { type, indicies: discard ?? negationTarget(prompt, options)
+      response = { type, indicies: discard ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
     }
@@ -1093,10 +1086,11 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     }
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
-    const target = kind === 'SELECT_CARD' && [514, 514n, 575, 575n].includes(options.selectionHint);
+    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 514, 514n, 575, 575n].includes(options.selectionHint);
     if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target)
       && runtime?.pendingPrompt === prompt) {
       options.chain = runtime.queryField?.()?.chain;
+      options.graveTargets = runtime.graveTargets;
     }
     return current() ? chooseNativeAIResponse(prompt, options) : null;
   }

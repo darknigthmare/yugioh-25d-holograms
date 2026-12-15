@@ -319,6 +319,53 @@ export class MatchController {
     };
   }
 
+  // This HUD path must never clone (or expose) the opponent’s Deck.
+  getSideDeckCountLabel() {
+    const { player, opponent } = this.engine.getSideDeckSizes();
+    return Number.isInteger(player) && Number.isInteger(opponent)
+      ? `Side · Vous ${player} · IA ${opponent}` : '';
+  }
+
+  /** Recompute the private draft differences from the validated save. The
+   * preceding Duel and the initial registration can differ after Duel 2. */
+  getSideDeckReview(playerId) {
+    const editor = this.getSideDeckEditorModel(playerId);
+    if (!editor.enabled) return null;
+    const compare = (base, target = editor.draftDeck) => {
+      const sections = ['mainDeck', 'extraDeck'].map(section => ({
+        section,
+        removed: unmatchedCards(base[section], target[section]),
+        added: unmatchedCards(target[section], base[section])
+      }));
+      return {
+        count: sections.reduce((total, entry) => total + entry.added.length, 0),
+        sections: sections.filter(entry => entry.added.length)
+      };
+    };
+    const registered = compare(editor.registeredDeck);
+    return {
+      active: compare(editor.activeDeck),
+      registered,
+      canRestoreRegistration: registered.count > 0 && compare(editor.registeredDeck, editor.activeDeck).count > 0
+    };
+  }
+
+  /** Undo the current preparation or return to the Duel 1 registration.
+   * Only this player's draft changes. The choice of starter is independent. */
+  resetSideDeckDraft(playerId, baseline) {
+    const editor = this.getSideDeckEditorModel(playerId);
+    if (!editor.enabled) throw new Error('Side Deck drafts can only be reset between Duels.');
+    if (baseline === 'active') {
+      this.clearStagedSideDeck(playerId);
+    } else if (baseline === 'registered') {
+      const result = this.stageSideDeck(playerId, editor.registeredDeck);
+      if (!result.valid) throw new Error('Le Deck inscrit ne peut pas être rétabli.');
+    } else {
+      throw new RangeError('Unknown Side Deck baseline.');
+    }
+    return this.getSideDeckEditorModel(playerId).draftDeck;
+  }
+
   /** Keep the solo score in player-first order even when the AI goes first.
    * The full editor view includes private Deck data and isn't needed here. */
   getScoreboard() {
@@ -724,6 +771,24 @@ export class MatchController {
       sideDeck: Array.isArray(deck.sideDeck) ? deck.sideDeck.length : 0
     };
   }
+}
+
+// Match exact registered passcodes, including repeated copies. Shuffling a
+// section or rotating cards through a single Side slot creates no extra swaps.
+function unmatchedCards(cards, other) {
+  const key = card => String(card.id).trim().replace(/^0+(?=\d+$)/, '');
+  const counts = new Map();
+  for (const card of other) {
+    const id = key(card);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  const remainder = [];
+  for (const card of cards) {
+    const id = key(card);
+    if (counts.get(id)) counts.set(id, counts.get(id) - 1);
+    else remainder.push({ id, name: card.name || id });
+  }
+  return remainder;
 }
 
 // A missing optional section is a legal empty section. The editor and

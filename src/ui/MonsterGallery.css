@@ -95,7 +95,7 @@
   border-color: var(--mg-gold);
   background: #352e26;
 }
-#mg-grid button span:last-child {
+#mg-grid button > span:last-child {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -105,6 +105,7 @@
   height: 2.46em;
 }
 .mg-portrait {
+  position: relative;
   display: grid;
   width: 100%;
   aspect-ratio: 1;
@@ -114,8 +115,15 @@
   background: radial-gradient(circle, #29527b, #111a2b 70%);
   color: #c5e7ff;
 }
-.mg-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.mg-portrait > img { width: 100%; height: 100%; object-fit: cover; }
 #mg-view { min-width: 0; }
+#mg-credit {
+  font-size: 13px;
+  color: var(--mg-muted);
+  margin-bottom: 8px;
+}
+#mg-credit[data-origin="personal"] { color: var(--mg-gold); }
+#mg-credit[data-origin="bundled"] { color: var(--mg-cyan); }
 .mg-bar { align-items: start; justify-content: space-between; margin-bottom: 12px; }
 #mg-attribute-tag { color: var(--mg-gold); background: #312920; border: 1px solid #825e30; padding: 5px 10px; border-radius: 20px; font-size: 12px; }
 .mg-stage {
@@ -234,7 +242,7 @@
   aspect-ratio: 1;
   position: relative;
 }
-.mg-pair #mg-host canvas, #mg-source img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.mg-pair #mg-host canvas, #mg-source > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .mg-pair:not(.mg-overlay) :is(#mg-source, #mg-host)::after {
   content: 'Carte';
   position: absolute;
@@ -281,4 +289,17 @@
 @media (max-width: 400px) {
   .mg-pair #mg-zoom { width: min(87px, 22vw); }
   .mg-pair .mg-view-tools button { width: 32px; }
+}
+/* Manual framing needs two more tilt controls. Keep them clear of the
+   previous / next buttons on narrow screens, even in split view. */
+@media (max-width: 900px) {
+  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) {
+    padding: 1px 2px;
+    gap: 0;
+  }
+  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) button { width: 30px; }
+  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) #mg-zoom { width: 54px; margin-left: 0; }
+}
+@media (max-width: 360px) {
+  #mg-mode { font-size: 12px; padding-inline: 5px; }
 }

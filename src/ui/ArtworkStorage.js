@@ -1,0 +1,149 @@
+import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
+import { artworkOrigin, registerArtwork } from './LocalArtwork.js';
+
+const DB = 'duel-local-artwork';
+const MAX_BYTES = 12 * 1024 * 1024;
+const MAX_PIXELS = 16_000_000;
+const maxEdge = 6000;
+const validSize = (w,h) => Number.isInteger(w) && Number.isInteger(h)
+  && Math.min(w,h) >= 128 && Math.max(w,h) <= maxEdge && w*h <= MAX_PIXELS;
+
+export function officialSearch(card) {
+  const url = new URL('https://www.db.yugioh-card.com/yugiohdb/card_search.action');
+  url.search = new URLSearchParams({ ope:'1', keyword:card.name_en || card.name, stype:'1', request_locale:'en' });
+  return url.href;
+}
+
+export function artworkCatalogue(resources, toolkit) {
+  const entries = new Map();
+  for (const code of resources.cards.keys()) {
+    const card = toolkit.createNativeCardTemplate(resources, code);
+    if (!card || entries.has(Number(card.id))) continue;
+    const tcg = toolkit.createNativeTcgCardTemplate(resources, card.id);
+    const art = getNativeCardReferenceArt(card.id);
+    const front = art?.full.assetPath || getLocalCardImagePath(card.id,'small');
+    entries.set(Number(card.id), { id:Number(card.id), card, limit:tcg?.tcgCopyLimit ?? null, front,
+      thumb:art?.small.assetPath || front, key:normalizeSearch(card.name + ' ' + (card.name_en || '')) });
+  }
+  return entries;
+}
+
+export const normalizeSearch = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+export const sourceOf = item => item.front ? 'front' : artworkOrigin(item.id) || 'missing';
+export function artworkFileId(name) {
+  return Number(/^(\d{1,9})\.(?:jpe?g|png|webp)$/i.exec(name)?.[1]) || null;
+}
+export function imageType(bytes) {
+  const match = (offset, ...values) => values.every((v,i) => bytes[offset+i] === v);
+  if (match(0,255,216,255)) return 'image/jpeg';
+  if (match(0,137,80,78,71,13,10,26,10)) return 'image/png';
+  if (match(0,82,73,70,70) && match(8,87,69,66,80)) return 'image/webp';
+  return null;
+}
+
+export async function inspectArtwork(file, kind = 'auto', decode = createImageBitmap) {
+  if (!file?.size || file.size > MAX_BYTES || !['auto','scan','art'].includes(kind)) return null;
+  const type = imageType(new Uint8Array(await file.slice(0,12).arrayBuffer()));
+  if (!type) return null;
+  const data = file.slice(0,file.size,type);
+  const image = await decode(data);
+  const {width,height} = image;
+  image.close();
+  if (!validSize(width,height)) return null;
+  const scan = width/height >= .60 && width/height <= .78;
+  return { data, info:{width,height,size:data.size,kind:kind === 'auto' ? (scan ? 'scan' : 'art') : kind} };
+}
+
+// Keep the small index separate from the images. Startup never reads image bytes.
+let pending;
+function connect() {
+  pending ??= new Promise((resolve,reject) => {
+    const req = indexedDB.open(DB, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('index',{keyPath:'id'});
+      req.result.createObjectStore('images');
+    };
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); pending = null; };
+      resolve(req.result);
+    };
+  }).catch(error => { pending = null; throw error; });
+  return pending;
+}
+async function request(store, action) {
+  const db = await connect();
+  return new Promise((resolve,reject) => {
+    const op = action(db.transaction(store).objectStore(store));
+    op.onsuccess = () => resolve(op.result);
+    op.onerror = () => reject(op.error);
+  });
+}
+export async function refreshArtwork() {
+  const rows = await request('index', store => store.getAll());
+  const valid = rows.filter(r => Number.isSafeInteger(r.id) && r.id > 0 && r.id <= 999999999
+    && validSize(r.width,r.height) && ['scan','art'].includes(r.kind)
+    && !getLocalCardImagePath(r.id,'small') && !getNativeCardReferenceArt(r.id)
+    && artworkOrigin(r.id) !== 'bundled');
+  registerArtwork(valid, id => request('images', store => store.get(id)));
+  return valid.length;
+}
+
+// A committed entry always has its image. A racing tab may already have it.
+async function update(id, entry) {
+  const db = await connect();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction(['index','images'],'readwrite');
+    const index = tx.objectStore('index'), images = tx.objectStore('images');
+    tx.oncomplete = () => resolve(true);
+    tx.onabort = () => tx.error?.name === 'ConstraintError' ? resolve(false) : reject(tx.error);
+    if (entry) {
+      index.add({id,...entry.info});
+      images.add(entry.data,id);
+    } else {
+      index.delete(id);
+      images.delete(id);
+    }
+  });
+}
+export async function removeArtwork(id) {
+  if (artworkOrigin(id) !== 'personal') return;
+  await update(id,null);
+  await refreshArtwork();
+}
+
+export async function importArtwork(files, catalogue, {kind='auto', signal, progress=()=>{}} = {}) {
+  const report = { processed:0, added:0, existing:0, unknown:0, invalid:0, stopped:false };
+  const saved = new Set();
+  for (const file of files) {
+    if (signal?.aborted) { report.stopped=true; break; }
+    const id = artworkFileId(file.name);
+    const row = catalogue.get(id);
+    if (!row) report.unknown++;
+    else if (sourceOf(row) !== 'missing' || saved.has(id)) report.existing++;
+    else {
+      const entry = await inspectArtwork(file,kind).catch(() => null);
+      if (signal?.aborted) { report.stopped=true; break; }
+      if (!entry) report.invalid++;
+      else if (await update(id,entry)) { saved.add(id); report.added++; }
+      else report.existing++;
+    }
+    report.processed++;
+    if (report.processed % 25 === 0 || report.processed === 1) progress(report);
+    if (report.processed % 250 === 0) await new Promise(resolve => setTimeout(resolve,0));
+  }
+  return report;
+}
+
+export function missingCsv(items) {
+  const quote = value => {
+    const text = String(value);
+    return '"' + (/^[\s\uFEFF]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
+  };
+  const rows = [['Identifiant','Nom','Fichier attendu','Recherche officielle']];
+  for (const {id,card} of items.filter(item => sourceOf(item) === 'missing')) {
+    rows.push([id,card.name,id + '.jpg',officialSearch(card)]);
+  }
+  return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
+}

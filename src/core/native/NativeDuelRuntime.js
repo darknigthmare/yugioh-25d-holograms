@@ -110,6 +110,7 @@ export class NativeDuelRuntime {
     this.pendingPrompt = null;
     this.promptGeneration = 0;
     this.selectionHint = null;
+    this.graveTargets = [];
     this.errors = [];
   }
 
@@ -199,6 +200,21 @@ export class NativeDuelRuntime {
       // the last hint until the next prompt, never across a response. The
       // caller still receives the untouched protocol stream and prompt.
       for (const message of batch) {
+        // queryField().chain omits targets. Preserve only the publicly
+        // declared graveyard coordinates per link, across process yields.
+        const M = this.constants.OcgMessageType;
+        if (message.type === M?.CHAINING && Number.isInteger(message.chain_size) && message.chain_size > 0) {
+          if (message.chain_size === 1) this.graveTargets = [];
+          this.graveTargets[message.chain_size - 1] = [];
+        } else if (message.type === M?.BECOME_TARGET && this.graveTargets.length) {
+          for (const ref of message.cards) {
+            if (ref.location === this.constants.OcgLocation.GRAVE && ref.overlay_sequence == null) {
+              const { controller, location, sequence } = ref;
+              this.graveTargets.at(-1).push({ controller, location, sequence });
+            }
+          }
+        } else if (message.type === M?.CHAIN_SOLVING || message.type === M?.CHAIN_END
+          || message.type === M?.NEW_TURN) this.graveTargets = [];
         if (message.type === this.constants.OcgMessageType?.NEW_TURN
           || message.type === this.constants.OcgMessageType?.NEW_PHASE) this.selectionHint = null;
         if (message.type === this.constants.OcgMessageType?.HINT
@@ -210,6 +226,7 @@ export class NativeDuelRuntime {
       this.options.onMessages?.(batch);
       if (status === OcgProcessResult.END) {
         this.selectionHint = null;
+        this.graveTargets = [];
         this.ended = true;
         return { status, prompt: null, messages };
       }
@@ -268,6 +285,7 @@ export class NativeDuelRuntime {
     this.handle = null;
     this.pendingPrompt = null;
     this.selectionHint = null;
+    this.graveTargets = [];
     this.closed = true;
   }
 }
