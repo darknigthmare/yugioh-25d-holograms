@@ -101,19 +101,19 @@
     [
       "individual",
       "Monstres avec un modèle individuel",
-      5731,
+      9375,
       9375
     ],
     [
       "tcgIndividual",
       "Monstres jouables en TCG avec un modèle individuel",
-      5459,
+      8894,
       8894
     ],
     [
       "completeTypes",
       "Types où chaque monstre possède un modèle individuel",
-      22,
+      26,
       26
     ],
     [
@@ -191,25 +191,25 @@
     [
       "warrior",
       "Guerriers avec un modèle individuel",
-      12,
+      1169,
       1169
     ],
     [
       "fiend",
       "Démons avec un modèle individuel",
-      6,
+      920,
       920
     ],
     [
       "spellcaster",
       "Magiciens avec un modèle individuel",
-      9,
+      813,
       813
     ],
     [
       "dragon",
       "Dragons avec un modèle individuel",
-      51,
+      820,
       820
     ],
     [
@@ -311,13 +311,13 @@
     [
       "portraits",
       "Modèles individuels sans image de carte avec portrait 3D",
-      5680,
-      5680
+      9324,
+      9324
     ],
     [
       "illustrated",
       "Cartes avec image locale ou portrait 3D",
-      6086,
+      9730,
       14356
     ],
     [

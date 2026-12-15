@@ -2299,6 +2299,22 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   filter: drop-shadow(0 0 5px currentColor);
 }
 .attack-guide.aimed { color: #ffd472; }
+.attack-readout:not([hidden]) {
+  position: fixed;
+  z-index: 9501;
+  transform: translateX(-50%);
+  pointer-events: none;
+  max-width: calc(100vw - 16px);
+  padding: 8px 13px;
+  border: 1px solid #ffda8a;
+  border-radius: 8px;
+  background: #0c1325f5;
+  box-shadow: 0 4px 13px #0009;
+  color: #ffdc90;
+  font: 700 clamp(12px, 2vw, 15px) var(--font-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
 .attack-guide path:first-child { fill: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 9 5; }
 .attack-guide.aimed path:first-child { stroke-dasharray: none; }
 .attack-guide path:last-child { fill: currentColor; }

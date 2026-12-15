@@ -37,13 +37,33 @@ def check(page, url, width, out):
         page.screenshot(path=out / f'{name}-{width}.png', animations='disabled')
 
     capture('galerie')
+    assert ''.join(total.split()).startswith('9375')
+    page.fill('#mg-page', '782')
+    page.press('#mg-page', 'Enter')
+    assert page.locator('#mg-grid button').count() == 3 and page.is_disabled('#mg-next')
+    page.fill('#mg-page', '783')
+    page.press('#mg-page', 'Enter')
+    assert page.input_value('#mg-page') == '782'
+    for mode in ('forbidden', 'outside'):
+        page.select_option('#mg-mode', value=mode)
+        assert page.is_disabled('#mg-add')
     page.select_option('#mg-mode', value='recent')
-    assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith('1322')
+    assert page.inner_text('#mg-count').replace(' ', '').replace(' ', '').startswith('3644')
     capture('nouveautes')
+    click('#mg-up')
+    assert page.get_attribute('#mg-host', 'data-elevation') == '15'
+    click('#mg-up')
+    capture('plongee')
+    click('#mg-down')
+    page.locator('#mg-host').press('ArrowDown')
+    assert page.get_attribute('#mg-host', 'data-elevation') == '0'
     page.select_option('#mg-mode', value='previous')
+    assert ''.join(page.inner_text('#mg-count').split()).startswith('1322')
+    page.select_option('#mg-mode', value='v11')
     assert ''.join(page.inner_text('#mg-count').split()).startswith('1501')
     page.select_option('#mg-mode', value='individual')
-    for race, count in [('Fairy', 581), ('Psychic', 218), ('Zombie', 275), ('Beast-Warrior', 269),
+    for race, count in [('Dragon', 820), ('Warrior', 1169), ('Spellcaster', 813), ('Fiend', 920),
+                        ('Fairy', 581), ('Psychic', 218), ('Zombie', 275), ('Beast-Warrior', 269),
                         ('Machine', 1060), ('Cyberse', 297), ('Winged Beast', 338), ('Rock', 275),
                         ('Beast', 431), ('Thunder', 153), ('Pyro', 162), ('Aqua', 293)]:
         page.select_option('#mg-race', value=race)
@@ -51,9 +71,7 @@ def check(page, url, width, out):
         assert page.locator('#mg-meter').evaluate('el => el.value') == 1
         assert f'{count}/{count}' in ''.join(page.inner_text('#mg-coverage').split())
     capture('aqua')
-    page.select_option('#mg-mode', value='shared')
-    assert not page.locator('#mg-grid button').count()
-    assert page.locator('#mg-meter').evaluate('el => el.value') == 1
+    assert not page.locator('#mg-mode [value=shared]').count()
     page.select_option('#mg-race', value='')
     page.select_option('#mg-mode', value='individual')
     first = page.get_attribute(canvas, 'data-monster')
@@ -72,6 +90,7 @@ def check(page, url, width, out):
     page.select_option('#mg-mode', value='reference')
     assert page.inner_text('#mg-count').startswith('51 ')
     assert page.locator('#mg-stage.mg-pair').count() == 1
+    assert not page.is_visible('#mg-up') and not page.is_visible('#mg-down')
 
     def compare_source():
         code = page.get_attribute(canvas, 'data-monster')

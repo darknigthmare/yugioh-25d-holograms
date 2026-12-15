@@ -59,6 +59,8 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
 
   setAvatar(card) {
     if (this.disposed) return false;
+    this.elevation = 0;
+    this.host.dataset.elevation = '0';
     this.stopAnimation();
     this._disposeCurrentModel();
     this.presentationId = card;
@@ -84,8 +86,17 @@ export class MonsterGalleryPreview extends TokenModelAtlasPreview {
   }
 
   recenter() {
+    this.elevation = 0;
+    this.host.dataset.elevation = '0';
     if (!this.referenceCamera) return super.recenter();
     this.angle = referenceView(this.presentationId.id).yaw;
+    this.render();
+  }
+
+  tilt(degrees) {
+    if (this.disposed || this.referenceCamera || !Number.isFinite(degrees)) return;
+    this.elevation = Math.min(75, Math.max(-60, this.elevation + degrees));
+    this.host.dataset.elevation = String(this.elevation);
     this.render();
   }
 

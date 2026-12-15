@@ -98,7 +98,7 @@ def drag_attack(page, monster, out, view):
         page.locator('.attack-guide').wait_for(timeout=3000)
         if cancel:
             send('touchCancel')
-            assert not page.locator('.attack-guide, .attacker-active, .can-target').count()
+            assert not page.locator('.attack-guide, .attack-readout, .attacker-active, .can-target').count()
             assert page.locator('#opponent-lp').inner_text() == '8000'
             continue
         dest = DIRECT if direct else TARGET
@@ -108,10 +108,16 @@ def drag_attack(page, monster, out, view):
             page.locator(dest).scroll_into_view_if_needed()
         send('touchMove', *center(dest))
         page.locator('.attack-guide.aimed').wait_for(timeout=3000)
+        caption = page.locator('.attack-readout')
+        view['readout'] = caption.inner_text()
+        assert view['readout'] == {'direct': 'ATK 500 → Attaque directe',
+                                  'target': 'ATK 500 → ATK 1200',
+                                  'normal': 'ATK 1800 → ATK 1200'}[view['scenario']], view['readout']
+        assert caption.evaluate('e => e.getBoundingClientRect().left >= 0 && e.getBoundingClientRect().right <= innerWidth')
         assert page.locator(dest).evaluate("el=>el.classList.contains('attack-drop')")
         board.capture(page, out, view['scenario'] + '-aimed', view)
         send('touchEnd')
-        assert not page.locator('.attack-guide, .attack-drop').count()
+        assert not page.locator('.attack-guide, .attack-drop, .attack-readout').count()
     if cdp:
         cdp.detach()
 

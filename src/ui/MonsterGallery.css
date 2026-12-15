@@ -67,7 +67,8 @@
 #mg-meter::-moz-meter-bar { background: var(--mg-cyan); }
 .mg-pager { margin: 14px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
 .mg-pager button { font-size: 20px; width: 39px; height: 36px; padding: 0; }
-#mg-page { min-width: 58px; text-align: center; }
+.mg-jump { display: flex; gap: 5px; align-items: center; white-space: nowrap; }
+#mg-page { width: 46px; height: 36px; padding: 0; text-align: center; cursor: text; }
 #mg-count { color: var(--mg-muted); margin-right: auto; }
 #mg-grid {
   display: grid;
@@ -143,7 +144,11 @@
   gap: 1px;
 }
 .mg-view-tools button { padding: 0; width: 37px; height: 36px; background: none; border: 0; font-size: 20px; }
-#mg-zoom { padding: 0; width: 104px; margin: 0 0 0 6px; height: 34px; background: transparent; accent-color: var(--mg-cyan); }
+#mg-zoom { padding: 0; width: clamp(64px, 20vw, 104px); margin: 0 0 0 6px; height: 34px; background: transparent; accent-color: var(--mg-cyan); }
+@media (max-width: 390px) {
+  .mg-pager { gap: 5px; font-size: 12px; }
+  .mg-view-tools button { width: 33px; }
+}
 .mg-stats { padding-block: 13px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 #mg-type { margin-right: auto; color: var(--mg-muted); }
 #mg-atk { color: var(--mg-gold); }

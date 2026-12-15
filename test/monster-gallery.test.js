@@ -4,12 +4,21 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
-import { galleryCatalogue, galleryResults } from '../src/ui/MonsterGalleryCatalogue.js';
+import { galleryCatalogue, galleryResults, galleryPage, galleryType } from '../src/ui/MonsterGalleryCatalogue.js';
 import { getCardImageUrl, getCardCroppedImageUrl } from '../src/cards.js';
 import { SEALED_CARD_IDS } from '../src/sealed/Products.js';
 import { referenceView } from '../src/ui/MonsterGalleryReferences.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
 import index from '../src/ui/ProxyPortraits.json' with { type: 'json' };
+
+test('gallery jumps only to valid pages and translates types without changing the native key', () => {
+  assert.equal(galleryPage(' 782 ', 782), 781);
+  assert.equal(galleryPage(1, 782), 0);
+  for (const value of ['', '0', '78e1', '7.5', '-2', '783', '12x', null]) assert.equal(galleryPage(value, 782), null);
+  assert.equal(galleryPage(1, 0), null);
+  assert.equal(galleryType('Fiend'), 'Démon');
+  assert.equal(galleryType('Machine'), 'Machine');
+});
 
 test('gallery enumerates canonical monsters, including every playable individual without invented artwork', async () => {
   const { resources } = await loadNativeAuditInputs();
@@ -20,8 +29,12 @@ test('gallery enumerates canonical monsters, including every playable individual
   assert.ok(cards.every(({card}) => card.card_type === 'monster' && !card.isToken));
   const individual = galleryResults(cards, { mode: 'individual' });
   const shared = galleryResults(cards, { mode: 'shared' });
-  assert.equal(individual.length, 5731);
+  assert.equal(individual.length, 9375);
   for (const [race, count] of [
+    ['Dragon', 820],
+    ['Fiend', 920],
+    ['Warrior', 1169],
+    ['Spellcaster', 813],
     ['Beast', 431],
     ['Aqua', 293],
     ['Thunder', 153],
@@ -49,9 +62,24 @@ test('gallery enumerates canonical monsters, including every playable individual
     assert.equal(galleryResults(cards, { race, mode: 'individual' }).length, count);
   }
   const additions = galleryResults(cards, { mode: 'recent' });
-  assert.equal(galleryResults(cards, { mode: 'previous' }).length, 1501);
+  assert.equal(galleryResults(cards, { mode: 'previous' }).length, 1322);
+  assert.equal(galleryResults(cards, { mode: 'v11' }).length, 1501);
+  assert.equal(shared.length, 0);
+  for (const [mode, predicate] of [
+    ['outside', e => e.limit === null], ['forbidden', e => e.limit === 0],
+    ['extra', e => Boolean(e.card.extra_type)]
+  ]) {
+    const filtered = galleryResults(cards, { mode });
+    assert.ok(filtered.length > 0);
+    assert.deepEqual(filtered, cards.filter(predicate));
+  }
+  assert.equal(galleryResults(cards, { query: 'demon', race: 'Fiend' }).length, 920);
+  assert.equal(additions.filter(e => e.limit > 0).length, 3435);
+  assert.equal(additions.filter(e => e.limit === 0).length, 28);
+  assert.equal(additions.filter(e => e.limit === null).length, 181);
+  assert.equal(additions.filter(e => e.card.extra_type === 'link').length, 146);
   assert.ok(additions.every(card => !card.previous));
-  assert.equal(additions.length, 1322);
+  assert.equal(additions.length, 3644);
   assert.ok(additions.every(entry => entry.individual));
   const compared = galleryResults(cards, { mode: 'reference' });
   assert.equal(compared.length, 51);
@@ -76,7 +104,7 @@ test('gallery enumerates canonical monsters, including every playable individual
 
   const needed = individual.filter(e => getCardImageUrl(e.card.id) === '/custom-card-back.png');
   const extended = needed.filter(({ card }) => card.id.length === 9);
-  assert.equal(extended.length, 50);
+  assert.equal(extended.length, 85);
   for (const { card, limit } of extended) {
     assert.equal(limit, null);
     assert.ok(proxyPortrait(card.id));

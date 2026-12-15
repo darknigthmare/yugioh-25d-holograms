@@ -39,6 +39,22 @@ export function dropTarget(doc, x, y) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+// Compare public battle stats only. No prediction about damage, responses,
+// piercing or redirection. Never consult the front of a concealed monster.
+export function attackReadout(game, zone, hit) {
+  const source = game.getMonsterEntry('player', monsterSlot(zone))?.card;
+  if (!source || source.isSetFaceDown || !hit) return '';
+  const stat = (name, value) => name + ' ' + (Number.isInteger(value) && value >= 0 ? value : '?');
+  const start = stat('ATK', source.currentAtk ?? source.atk);
+  if (hit.id === 'btn-attack-direct' || hit.dataset.directTarget === 'true') return start + ' → Attaque directe';
+  const target = game.getMonsterEntry('opponent', monsterSlot(hit))?.card;
+  if (!target) return '';
+  if (target.isSetFaceDown) return start + ' → Carte face cachée';
+  const opposing = target.position === 'defense'
+    ? stat('DEF', target.currentDef ?? target.def) : stat('ATK', target.currentAtk ?? target.atk);
+  return start + ' → ' + opposing;
+}
+
 function arrow(doc) {
   const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('aria-hidden', 'true');
@@ -47,19 +63,30 @@ function arrow(doc) {
   const tip = doc.createElementNS(svg.namespaceURI, 'path');
   tip.setAttribute('d', 'M -17 -8 L 0 0 L -17 8 L -12 0 Z');
   svg.append(path, tip);
-  doc.body.append(svg);
+  const readout = doc.createElement('output');
+  readout.className = 'attack-readout';
+  readout.hidden = true;
+  doc.body.append(svg, readout);
   return {
-    move(zone, x, y, hit) {
+    move(zone, x, y, hit, label) {
       const r = zone.getBoundingClientRect();
       const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
       const dx = x - sx, dy = y - sy;
       const bend = Math.min(66, Math.hypot(dx, dy) * .19);
       const cx = sx + dx / 2, cy = sy + dy / 2 - bend;
       svg.classList.toggle('aimed', hit);
+      if (readout.textContent !== label) readout.textContent = label;
+      readout.hidden = !label;
+      if (label) {
+        const { innerWidth, innerHeight } = doc.defaultView;
+        const half = readout.offsetWidth / 2;
+        readout.style.left = Math.max(half + 7, Math.min(innerWidth - half - 7, x)) + 'px';
+        readout.style.top = Math.max(5, Math.min(innerHeight - 45, y < 90 ? y + 47 : y - 84)) + 'px';
+      }
       path.setAttribute('d', `M ${sx} ${sy} Q ${cx} ${cy} ${x} ${y}`);
       tip.setAttribute('transform', `translate(${x} ${y}) rotate(${Math.atan2(y - cy, x - cx) * 180 / Math.PI})`);
     },
-    remove() { svg.remove(); }
+    remove() { svg.remove(); readout.remove(); }
   };
 }
 
@@ -80,7 +107,7 @@ export function bindAttackDrag({ board, currentGame, begin, end, blocked }) {
       drag.hit = hit;
       hit?.classList.add('attack-drop');
     }
-    guide.move(zone, x, y, Boolean(hit));
+    guide.move(zone, x, y, Boolean(hit), attackReadout(drag.game, zone, hit));
     return hit;
   };
   function scroll() {

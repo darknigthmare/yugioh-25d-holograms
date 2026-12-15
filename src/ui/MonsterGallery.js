@@ -1,7 +1,7 @@
 import './MonsterGallery.css';
 import { getCardCroppedImageUrl } from '../cards.js';
 import { applyPortrait } from './ProxyPortraits.js';
-import { galleryResults } from './MonsterGalleryCatalogue.js';
+import { galleryPage, galleryResults, galleryType } from './MonsterGalleryCatalogue.js';
 import { MonsterGalleryPreview } from './MonsterGalleryPreview.js';
 import { referenceView } from './MonsterGalleryReferences.js';
 import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
@@ -48,10 +48,13 @@ export class MonsterGallery {
             <input type="search" id="mg-query" placeholder="Nom ou numéro" aria-label="Nom ou numéro de carte">
             <select id="mg-mode" aria-label="Modèles et format">
               <option value="individual">3D individuelle</option>
-              <option value="recent">Nouveautés V12</option><option value="previous">Ajouts V11</option>
+              <option value="recent">Nouveautés V13</option><option value="previous">Ajouts V12</option>
+              <option value="v11">Ajouts V11</option>
               <option value="reference">Carte et modèle 3D</option>
               <option value="all">Tout le catalogue</option>
-              <option value="tcg">Jouables en TCG</option><option value="shared">3D partagée</option>
+              <option value="tcg">Jouables en TCG</option>
+              <option value="extra">Extra Deck</option>
+              <option value="forbidden">Interdites en TCG</option><option value="outside">Hors TCG</option>
             </select>
             <select id="mg-race" aria-label="Type"><option value="">Tous les Types</option></select>
             <select id="mg-attribute" aria-label="Attribut"><option value="">Tous les Attributs</option></select>
@@ -61,7 +64,9 @@ export class MonsterGallery {
             <meter id="mg-meter" min="0" max="1" value="0" aria-labelledby="mg-coverage"></meter>
           </div>
           <div class="mg-pager"><output id="mg-count"></output>
-            <button id="mg-prev" aria-label="Page précédente">‹</button><span id="mg-page"></span>
+            <button id="mg-prev" aria-label="Page précédente">‹</button>
+            <label class="mg-jump"><input type="text" inputmode="numeric" id="mg-page" aria-label="Aller à la page">
+              <span id="mg-pages"></span></label>
             <button id="mg-next" aria-label="Page suivante">›</button></div>
           <div id="mg-grid"></div>
           <button id="mg-reset" hidden>Effacer les filtres et voir tout le catalogue</button>
@@ -76,7 +81,7 @@ export class MonsterGallery {
           <div class="mg-stage" id="mg-stage">
             <div class="mg-frames">
               <div id="mg-source" hidden></div>
-              <div id="mg-host" tabindex="0" aria-label="Rotation à la souris, au doigt ou avec les flèches du clavier"></div>
+              <div id="mg-host" tabindex="0" aria-label="Rotation au doigt ou à la souris. Flèches du clavier pour tourner et incliner."></div>
               <div id="mg-divider" hidden aria-hidden="true"></div>
             </div>
             <small id="mg-model"></small>
@@ -86,6 +91,8 @@ export class MonsterGallery {
               <button id="mg-left" aria-label="Tourner à gauche">↶</button>
               <button id="mg-center" aria-label="Recentrer et réinitialiser le zoom">◎</button>
               <button id="mg-right" aria-label="Tourner à droite">↷</button>
+              <button id="mg-up" aria-label="Voir de plus haut" title="Voir de plus haut">↑</button>
+              <button id="mg-down" aria-label="Voir de plus bas" title="Voir de plus bas">↓</button>
               <input id="mg-zoom" aria-label="Zoom" type="range" value="1" min=".75" max="1.8" step=".05">
             </div>
           </div>
@@ -146,8 +153,10 @@ export class MonsterGallery {
       this.framing();
     };
     for (const key of ['race', 'attribute']) {
-      for (const name of [...new Set(catalogue.map(({ card }) => card[key]))].filter(Boolean).sort()) {
-        $(key).add(new Option(key === 'attribute' ? attributes[name] || name : name, name));
+      const display = name => key === 'attribute' ? attributes[name] || name : galleryType(name);
+      const values = [...new Set(catalogue.map(({ card }) => card[key]))].filter(Boolean);
+      for (const name of values.sort((a, b) => display(a).localeCompare(display(b), 'fr'))) {
+        $(key).add(new Option(display(name), name));
       }
     }
     for (const key of ['query', 'mode', 'race', 'attribute']) {
@@ -170,9 +179,30 @@ export class MonsterGallery {
     };
     $('next').onclick = () => this.draw(this.page + 1);
     $('prev').onclick = () => this.draw(this.page - 1);
+    $('page').onfocus = () => $('page').select();
+    $('page').onchange = () => {
+      const value = galleryPage($('page').value, Math.ceil(this.results.length / size));
+      if (value !== null && value !== this.page) this.draw(value);
+      else $('page').value = String(this.page + 1);
+    };
+    $('page').onkeydown = event => {
+      if (!['Enter', 'Escape'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') $('page').value = String(this.page + 1);
+      else $('page').onchange();
+      $('page').blur();
+    };
     $('host').addEventListener('token-atlas-preview-unavailable', () => this.fallback());
     $('left').onclick = () => this.preview?.rotateBy(-Math.PI / 6);
     $('right').onclick = () => this.preview?.rotateBy(Math.PI / 6);
+    $('up').onclick = () => this.preview?.tilt(15);
+    $('down').onclick = () => this.preview?.tilt(-15);
+    $('host').addEventListener('keydown', e => {
+      if (this.comparing || e.altKey || e.ctrlKey || e.metaKey || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      this.preview?.tilt(e.key === 'ArrowUp' ? 15 : -15);
+    });
     $('center').onclick = () => {
       $('zoom').value = '1';
       this.preview?.zoom(1);
@@ -251,8 +281,7 @@ export class MonsterGallery {
     clearTimeout(this.searchDelay);
     const $ = this.$;
     this.stopDrag();
-    // Keep the denominator independent of the display mode, including when
-    // a fully modelled Type has no hits in the shared-model list.
+    // Coverage always uses the full Type and Attribute search.
     const pool = galleryResults(this.catalogue, {
       query: $('query').value, race: $('race').value, attribute: $('attribute').value
     });
@@ -275,7 +304,9 @@ export class MonsterGallery {
     const items = this.results.slice(start, start + size);
     $('grid').replaceChildren();
     $('count').textContent = count(this.results.length) + (this.results.length === 1 ? ' monstre' : ' monstres');
-    $('page').textContent = pages ? (this.page + 1) + ' / ' + pages : '0 / 0';
+    $('page').value = String(pages ? this.page + 1 : 0);
+    $('page').disabled = pages <= 1;
+    $('pages').textContent = '/ ' + pages;
     $('prev').disabled = !this.page;
     $('next').disabled = this.page + 1 >= pages;
     $('view').hidden = !items.length;
@@ -322,7 +353,7 @@ export class MonsterGallery {
       }
     }
     $('name').textContent = card.name;
-    $('code').textContent = 'Nº ' + card.id.padStart(8, '0') + '   /   ' + card.race;
+    $('code').textContent = 'Nº ' + card.id.padStart(8, '0') + '   /   ' + galleryType(card.race);
     $('attribute-tag').textContent = attributes[card.attribute] || card.attribute;
     $('model').textContent = !individual ? 'Silhouette partagée'
       : referenceView(card.id) ? 'Modèle avec référence' : 'Interprétation sans image locale';
@@ -379,6 +410,7 @@ export class MonsterGallery {
     $('compare').setAttribute('aria-pressed', String(active));
     $('compare').textContent = active ? 'Modèle seul' : 'Comparer à la carte';
     $('overlay').hidden = !active;
+    $('up').hidden = $('down').hidden = active;
     $('model').hidden = active;
     $('source').hidden = !active;
     $('zoom').value = '1';

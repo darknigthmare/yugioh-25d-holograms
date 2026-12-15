@@ -262,7 +262,10 @@ export class TokenModelAtlasPreview {
       const vertical = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
       const distance = this.radius * 1.13 / Math.sin(Math.min(vertical, horizontal));
-      this.camera.position.set(0, this.target.y + distance * .075, distance);
+      const tilt = (this.elevation || 0) * Math.PI / 180;
+      this.camera.position.set(0,
+        this.target.y + distance * (Math.sin(tilt) + .075 * Math.cos(tilt)),
+        distance * (Math.cos(tilt) - .075 * Math.sin(tilt)));
       this.camera.far = distance + this.radius + 15;
       this.camera.lookAt(this.target);
     }

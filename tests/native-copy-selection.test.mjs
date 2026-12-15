@@ -40,8 +40,8 @@ async function duel(t, { setup, decide, first = 'player' }) {
   const deck = [{ id: 46986414 }];
   assert.equal(await game.initDecks(deck, deck, [], [], { startingPlayer: first }), true);
   // Ordinary pre-start cards. All subsequent movement comes from the native engine.
-  setup((code, location = L.HAND, sequence = 0, position = P.FACEDOWN_DEFENSE) =>
-    game.runtime.addCard({ code, controller: game.playerController, location, sequence, position }));
+  setup((code, location = L.HAND, sequence = 0, position = P.FACEDOWN_DEFENSE, side = 'player') =>
+    game.runtime.addCard({ code, controller: game.controllerForSide(side), location, sequence, position }));
   assert.equal(await game.start(), true);
   return { game, messages };
 }
@@ -246,4 +246,226 @@ test('bulk Deck operations retire ambiguous identities and preserve unaffected z
   game._processMessages([{ type: M.REVERSE_DECK }]);
   assert.equal(game._slotIds.has(key(0, L.DECK)), false);
   for (const controller of [0, 1]) assert.equal(game._slotIds.has(key(controller, L.HAND)), true);
+});
+
+test('Normal Set spends the ordinary action, a Trap Set does not, and Double Summon still grants its action', async t => {
+  const { game, messages } = await duel(t, {
+    setup(add) { add(celtic); add(celtic); add(12607053); add(43422537); }
+  });
+  const [first, second, trap, double] = game.playerHand;
+  assert.equal(await game.setSpellTrapFaceDown(trap.uid, 3), true);
+  assert.equal(game.normalSummonedThisTurn, false);
+  assert.equal(game.playerSpells[3].turnSet, game.turnCount);
+  assert.equal(await game.setMonsterFaceDown(first.uid, 2), true);
+  assert.equal(game.normalSummonedThisTurn, true);
+  const set = game.playerMonsters[2];
+  assert.equal(set.turnSet, game.turnCount);
+  assert.equal(set.turnSummoned, game.turnCount);
+  assert.equal(set.summonType, null);
+  assert.equal(set.hasChangedPositionThisTurn, false);
+  assert.equal(messages.some(m => m.type === M.SUMMONING), false);
+  assert.equal(await game.summonMonster(second.uid, 0), false);
+  assert.equal(await game.toggleMonsterPosition(2), false);
+  assert.equal(await game.playSpellTrap(double.uid, 1), true);
+  assert.equal(await game.summonMonster(second.uid, 0), true);
+  assert.equal(game.playerMonsters[0].uid, second.uid);
+  assert.equal(messages.filter(m => m.type === M.SUMMONING).length, 1);
+});
+
+test('Earthquake changes position by effect, then a manual change spends the one native action', async t => {
+  const { game } = await duel(t, { setup(add) { add(celtic, L.MZONE, 1, P.FACEUP_ATTACK); add(82828051); } });
+  assert.equal(await game.playSpellTrap(game.playerHand[0].uid, 0), true);
+  const moved = game.playerMonsters[1];
+  assert.equal(moved.position, 'defense');
+  assert.equal(moved.hasChangedPositionThisTurn, false);
+  assert.deepEqual(game.getAvailableActions().positionChangeCardUids, [moved.uid]);
+  const change = game.getAvailableActions().nativeActions.find(a => a.kind === 'SELECT_POS_CHANGE');
+  assert.equal(await game.activateNativeAction(change.id), true);
+  assert.equal(game.playerMonsters[1].hasChangedPositionThisTurn, true);
+  assert.equal(await game.toggleMonsterPosition(1), false);
+});
+
+test('Book of Moon allows a previously eligible monster to Flip Summon once', async t => {
+  const { game } = await duel(t, {
+    setup(add) { add(celtic, L.MZONE, 0, P.FACEUP_ATTACK); add(14087893); },
+    decide(prompt) { if (prompt.type === M.SELECT_CARD) return ['0']; }
+  });
+  assert.equal(await game.playSpellTrap(game.playerHand[0].uid, 0), true);
+  assert.equal(game.normalSummonedThisTurn, false);
+  assert.equal(game.playerMonsters[0].hasChangedPositionThisTurn, false);
+  assert.equal(game.playerMonsters[0].turnSet, game.turnCount);
+  assert.equal(await game.toggleMonsterPosition(0), true);
+  assert.equal(game.playerMonsters[0].summonType, 'flip');
+  assert.equal(game.playerMonsters[0].hasChangedPositionThisTurn, true);
+  assert.equal(game.normalSummonedThisTurn, false);
+  assert.equal(await game.toggleMonsterPosition(0), false);
+});
+
+test('Senet Switch preserves the attack and summon of this copy through Main Phase 2, then clears turn flags', async t => {
+  const { game } = await duel(t, {
+    first: 'opponent',
+    setup(add) { add(celtic); add(63394872); },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_CARD) return ['0'];
+      if (prompt.type === M.SELECT_DISFIELD) return [request.candidates[0].uid];
+    }
+  });
+  const [monster, senet] = game.playerHand;
+  assert.equal(await game.summonMonster(monster.uid, 0), true);
+  assert.equal(await game.changePhase('battle'), true);
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.equal(await game.changePhase('main2'), true);
+  assert.equal(await game.playSpellTrap(senet.uid, 3), true);
+  assert.equal(await game.activateSetSpellTrap(3), true);
+  const moved = game.playerMonsters[1];
+  assert.equal(moved.uid, monster.uid);
+  assert.equal(moved.turnSummoned, game.turnCount);
+  assert.equal(moved.summonType, 'normal');
+  assert.equal(moved.hasAttacked, true);
+  assert.equal(moved.attacksDeclaredThisTurn, 1);
+  assert.equal(await game.toggleMonsterPosition(1), false);
+  assert.equal(await game.changePhase('end'), true);
+  assert.equal(game.playerMonsters[1].hasAttacked, false);
+  assert.equal(game.playerMonsters[1].attacksDeclaredThisTurn, 0);
+  assert.equal(game.playerMonsters[1].turnSummoned, moved.turnSummoned);
+  assert.equal(game.normalSummonedThisTurn, false);
+});
+
+test('Creature Swap exchanges the histories of two identical cards in matching columns', async t => {
+  const { game, messages } = await duel(t, {
+    setup(add) { add(celtic); add(31036355); add(celtic, L.MZONE, 0, P.FACEUP_ATTACK, 'opponent'); },
+    decide(prompt) { if (prompt.type === M.SELECT_CARD) return ['0']; }
+  });
+  const [own, swap] = game.playerHand;
+  const enemy = game.opponentMonsters[0];
+  assert.equal(await game.summonMonster(own.uid, 0), true);
+  assert.equal(await game.playSpellTrap(swap.uid, 3), true);
+  assert.ok(messages.some(m => m.type === M.SWAP));
+  assert.equal(game.playerMonsters[0].uid, enemy.uid);
+  assert.equal(game.playerMonsters[0].turnSummoned, -1);
+  assert.equal(game.opponentMonsters[0].uid, own.uid);
+  assert.equal(game.opponentMonsters[0].turnSummoned, game.turnCount);
+  assert.equal(game.opponentMonsters[0].summonType, 'normal');
+});
+
+for (const option of [0, 1]) {
+  test(`C39 procedure ${option} uses one actual option prompt and the selected second Extra Deck copy`, async t => {
+    const utopia = 84013237, ray = 56840427, alexandrite = 43096270;
+    const { game, messages } = await duel(t, {
+      setup(add) {
+        add(ray, L.EXTRA); add(ray, L.EXTRA);
+        add(utopia, L.MZONE, 0, P.FACEUP_ATTACK);
+        for (let i = 1; i <= 3; i++) add(alexandrite, L.MZONE, i, P.FACEUP_ATTACK);
+      },
+      decide(prompt) {
+        if (prompt.type === M.SELECT_OPTION) return option;
+        if (prompt.type === M.SELECT_CARD) return ['0'];
+      }
+    });
+    const [first, second] = game.playerExtraDeck;
+    const actions = game.getAvailableActions();
+    const commands = actions.nativeActions.filter(a => a.kind === 'SELECT_SPECIAL_SUMMON');
+    assert.equal(game.pendingNativeDecision.special_summons.length, 4);
+    assert.deepEqual(actions.specialSummonCardUids, [first.uid, second.uid]);
+    assert.deepEqual(actions.xyzExtraUids, [first.uid, second.uid]);
+    assert.deepEqual(commands.map(a => a.index), [0, 2]);
+    const materials = ids(option ? game.playerMonsters.slice(0, 1) : game.playerMonsters.slice(1, 4));
+    assert.equal(option ? await game.activateNativeAction(commands[1].id) : await game.summonExtraDeck(second.uid), true);
+    assert.equal(messages.filter(m => m.type === M.SELECT_OPTION).length, 1);
+    assert.deepEqual(ids(game.playerExtraDeck), [first.uid]);
+    const summoned = game.playerMonsters.find(c => c?.uid === second.uid);
+    assert.deepEqual(ids(summoned.xyzMaterials), materials);
+  });
+}
+
+test('successive Utopia upgrades keep all transferred materials without a synthetic effect choice', async t => {
+  const { game, messages } = await duel(t, {
+    setup(add) {
+      for (const code of [84013237, 56840427, 56832966]) add(code, L.EXTRA);
+      for (const i of [0, 1]) add(celtic, L.MZONE, i, P.FACEUP_ATTACK);
+    },
+    decide(prompt) { if (prompt.type === M.SELECT_CARD) return ['0']; }
+  });
+  const materials = ids(game.playerMonsters.slice(0, 2));
+  for (const card of game.playerExtraDeck) {
+    assert.equal(await game.summonExtraDeck(card.uid), true);
+    assert.equal(game.playerMonsters[0].uid, card.uid);
+    assert.deepEqual(ids(game.playerMonsters[0].xyzMaterials), materials);
+    materials.push(card.uid);
+  }
+  assert.equal(messages.some(m => m.type === M.SELECT_OPTION), false);
+});
+
+test('Shifting Shadows retires both hidden identities while keeping the publicly relocated Xyz materials', async t => {
+  const { game, messages } = await duel(t, { setup(add) {
+    add(cowboy, L.EXTRA); add(59237154); add(35480699);
+    for (const i of [0, 1]) add(celtic, L.MZONE, i, P.FACEUP_ATTACK);
+    add(celtic, L.MZONE, 4);
+  } });
+  const materials = ids(game.playerMonsters.slice(0, 2));
+  const [shadows, eclipse] = game.playerHand;
+  assert.equal(await game.summonExtraDeck(game.playerExtraDeck[0].uid), true);
+  assert.equal(await game.playSpellTrap(shadows.uid, 0), true);
+  assert.equal(await game.playSpellTrap(eclipse.uid, 1), true);
+  const before = ids(game.playerMonsters.filter(Boolean));
+  assert.equal(await game.activateSetSpellTrap(0), true);
+  assert.equal(game.playerLP, 7700);
+  const shuffle = messages.find(m => m.type === M.SHUFFLE_SET_CARD);
+  const destinations = shuffle.cards.filter(c => c.to.location === L.MZONE);
+  assert.equal(destinations.length, 1);
+  assert.notEqual(destinations[0].from.sequence, destinations[0].to.sequence);
+  for (const card of game.playerMonsters.filter(Boolean)) {
+    assert.equal(card.isSetFaceDown, true);
+    assert.equal(before.includes(card.uid), false);
+  }
+  assert.deepEqual(ids(game.playerMonsters[destinations[0].to.sequence].xyzMaterials), materials);
+});
+
+test('malformed placement clicks never start a Tribute, spend a spell or activate the card in zone zero', async t => {
+  const blueEyes = 89631139, kaiser = 17444133, earthquake = 82828051;
+  const { game, messages } = await duel(t, {
+    setup(add) {
+      add(blueEyes); add(earthquake);
+      add(kaiser, L.MZONE, 0, P.FACEUP_ATTACK);
+      add(celtic, L.MZONE, 1, P.FACEUP_ATTACK);
+      add(earthquake, L.SZONE, 0);
+    },
+    decide(prompt) {
+      if (prompt.type === M.SELECT_TRIBUTE) return [String(prompt.selects.findIndex(c => c.code === kaiser))];
+    }
+  });
+  const [monster, spell] = game.playerHand;
+  const prompt = game.pendingNativeDecision, before = messages.length;
+  for (const index of [false, null, '', ' ', [], [0], '0.0', -1, 1.5, 5, NaN, {}, Symbol()]) {
+    assert.equal(await game.summonMonster(monster.uid, index), false);
+    assert.equal(await game.setMonsterFaceDown(monster.uid, index), false);
+    assert.equal(await game.playSpellTrap(spell.uid, index), false);
+    assert.equal(await game.setSpellTrapFaceDown(spell.uid, index), false);
+    assert.equal(await game.activateSetSpellTrap(index), false);
+  }
+  assert.equal(game.pendingNativeDecision, prompt);
+  assert.equal(messages.length, before);
+  assert.equal(game.playerGraveyard.length, 0);
+  assert.deepEqual(ids(game.playerHand), [monster.uid, spell.uid]);
+  assert.equal(await game.summonMonster(monster.uid, '0'), true);
+  assert.equal(game.playerMonsters[0].uid, monster.uid);
+  assert.equal(game.playerGraveyard[0].id, kaiser);
+  assert.equal(await game.activateSetSpellTrap('0'), true);
+});
+
+test('an omitted placement delegates the choice to the native zone prompt', async t => {
+  let asked = 0;
+  const { game } = await duel(t, {
+    setup(add) { add(celtic); },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_PLACE) {
+        asked++;
+        return [request.candidates.at(-1).uid];
+      }
+    }
+  });
+  const [monster] = game.playerHand;
+  assert.equal(await game.summonMonster(monster.uid), true);
+  assert.equal(asked, 1);
+  assert.equal(game.playerMonsters[4].uid, monster.uid);
 });
