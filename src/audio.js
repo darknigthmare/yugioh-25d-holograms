@@ -1,4 +1,5 @@
 import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js';
+import { activationKinds, playActivationNotes } from './ui/SpellTrapEffects.js';
 import { synthesizeAttack } from './ui/AttackSounds.js';
 import { synthesizeSummon } from './ui/SummonSounds.js';
 
@@ -191,6 +192,14 @@ function playEffect(sound, ...params) {
     const ctx = effectContext(sound, sound !== clickSound && sound !== drawCardSound);
     if (ctx) sound(ctx, ...params);
   } catch { /* Optional audio cannot block a duel action. */ }
+}
+
+export function playActivation(kind, pan = 0) {
+  if (!activationKinds.includes(kind)) return;
+  try {
+    const ctx = effectContext('activate:' + kind);
+    if (ctx) playActivationNotes(ctx, pannedOutput(ctx, pan), kind);
+  } catch { /* An unavailable audio device must not interrupt play. */ }
 }
 
 export function playClick(pan = 0) {

@@ -1,3 +1,4 @@
+import { chooseBattleCommand, chooseBattleTarget } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
 import { MatchEngine } from '../MatchEngine.js';
@@ -144,6 +145,7 @@ export class NativeDuelGame {
     this._promptSerial = 0;
     this.pendingNativeDecision = null;
     this._aiActionCount = 0;
+    this._aiAttacker = null;
     this._duelEnded = false;
     this._gameOverNotified = false;
     this.nativeError = null;
@@ -869,7 +871,8 @@ export class NativeDuelGame {
       if (!batch.prompt) { await Promise.resolve(); continue; }
       const side = this.sideForPlayer(batch.prompt.player);
       if (command && side === 'player') { this._intent = null; this._summonProcedure = null; return true; }
-      const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : null;
+      if (command) this._aiAttacker = null;
+      const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
         isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
@@ -944,7 +947,14 @@ export class NativeDuelGame {
       // rejected location before asking for its replacement, so later effects
       // cannot reuse the original wish after that location becomes available.
       this._intent = { ...intent, place: null };
-      response = { type: R.SELECT_PLACE, places: [intent.place] };
+      // A hand effect can place a different card from the Deck. The core
+      // sends the card being placed as the immediately preceding SELECTMSG.
+      // Never apply this click to another card's placement or a stale prompt.
+      const hint = this.runtime.selectionHint;
+      if (prompt === this.runtime.pendingPrompt && hint?.player === this.playerController
+        && prompt.player === this.playerController && Number(hint.id) === intent.placeCode) {
+        response = { type: R.SELECT_PLACE, places: [intent.place] };
+      }
     } else if (prompt.type === M.SELECT_POSITION && intent.position) {
       const position = intent.position === 'defense' ? P.FACEUP_DEFENSE : P.FACEUP_ATTACK;
       if (prompt.positions & position) response = { type: R.SELECT_POSITION, position };
@@ -994,13 +1004,35 @@ export class NativeDuelGame {
     return response && this._validateResponse(prompt, response) ? response : null;
   }
 
+  _aiAttackTarget(prompt) {
+    const { OcgMessageType: M, OcgResponseType: R, OcgLocation: L } = this.runtime.constants;
+    const hint = this.runtime.selectionHint;
+    // Costs, effects, and requests to choose a target for the other
+    // player's attack all belong to independent decisions.
+    if (!this._aiAttacker || this.aiDifficulty === 'easy' || this.currentTurn !== 'opponent'
+      || prompt !== this.runtime.pendingPrompt || prompt.type !== M.SELECT_CARD
+      || prompt.player !== this.controllerForSide('opponent') || hint?.player !== prompt.player
+      || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
+      || !prompt.selects.every(ref => ref.controller === this.playerController
+        && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
+    const attacker = this.getMonsterEntries('opponent').find(entry => entry.card.uid === this._aiAttacker)?.card;
+    if (!attacker) return null;
+    const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP);
+    return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
+  }
+
   _chooseAICommand(prompt) {
     const { OcgMessageType: M, OcgResponseType: R, SelectIdleCMDAction: I, SelectBattleCMDAction: B } = this.runtime.constants;
     const pick = (type, action, index = null) => ({ type, action, index });
     const best = list => list.map((card, index) => ({ index, value: this._resolveCard(card)?.currentAtk || 0 }))
       .sort((a, b) => b.value - a.value)[0]?.index ?? 0;
     if (prompt.type === M.SELECT_BATTLECMD) {
-      if (prompt.attacks.length) return pick(R.SELECT_BATTLECMD, B.SELECT_BATTLE, best(prompt.attacks));
+      const defenders = this.getMonsterEntries('player').map(entry => entry.card);
+      const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP);
+      if (index != null) {
+        this._aiAttacker = this._resolveCard(prompt.attacks[index])?.uid;
+        return pick(R.SELECT_BATTLECMD, B.SELECT_BATTLE, index);
+      }
       if (prompt.to_m2) return pick(R.SELECT_BATTLECMD, B.TO_M2);
       if (prompt.to_ep) return pick(R.SELECT_BATTLECMD, B.TO_EP);
       if (prompt.chains.length) return pick(R.SELECT_BATTLECMD, B.SELECT_CHAIN, 0);
@@ -1185,7 +1217,7 @@ export class NativeDuelGame {
     const response = { type: idle ? R.SELECT_IDLECMD : R.SELECT_BATTLECMD,
       action: idle ? I[kind] : kind === 'SELECT_ACTIVATE' ? B.SELECT_CHAIN : B[kind], index };
     if (!this._validateResponse(prompt, response)) return false;
-    this._intent = intent;
+    this._intent = intent?.place ? { ...intent, placeCode: card.nativeCode } : intent;
     this._summonProcedure = kind === 'SELECT_SPECIAL_SUMMON' && card.isPendulumScale ? 'pendulum' : null;
     if (!this._respondIfCurrent(response)) return false;
     this._prompt = this.pendingNativeDecision = null;

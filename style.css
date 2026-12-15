@@ -2277,10 +2277,43 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
 }
 
 /* Special hover state for board card drops */
-.card-zone.drag-over {
-  background: rgba(0, 255, 255, 0.15) !important;
-  border: 2.5px solid var(--neon-cyan) !important;
-  box-shadow: 0 0 20px rgba(0, 255, 255, 0.4);
+.card-zone.active-zone.drag-over {
+  background: rgba(255, 197, 88, .18) !important;
+  outline: 3px solid #ffd472;
+  outline-offset: 2px;
+  box-shadow: 0 0 24px #ffc75e8f !important;
+}
+#player-hand .hand-drag-source, #player-hand .hand-drag-source * {
+  touch-action: pan-x;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.placement-guide, .placement-guide * { pointer-events: none !important; }
+.placement-guide {
+  position: fixed;
+  z-index: 9501;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  color: #77f1ff;
+}
+.placement-guide.aimed { color: #ffd472; }
+.placement-guide .card-front {
+  position: relative;
+  width: clamp(44px, 7vw, 70px);
+  height: auto;
+  aspect-ratio: 59 / 86;
+  box-shadow: 0 3px 15px #0009, 0 0 0 2px currentColor;
+}
+.placement-guide > span {
+  font: 700 12px var(--font-ui, sans-serif);
+  background: #0c1325f5;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  padding: 6px 10px;
+  text-align: center;
 }
 
 .card-zone.attack-drag-source, .card-zone.attack-drag-source * {

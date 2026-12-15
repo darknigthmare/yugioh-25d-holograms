@@ -13,6 +13,9 @@ import { getFieldSpellCoverageSummary } from '../src/ui/FieldSpellCoverage.js';
 import { NATIVE_FIELD_COVERAGE_SNAPSHOT as snapshot } from '../src/ui/NativeFieldCoverageSnapshot.js';
 import { getCardImageUrl } from '../src/cards.js';
 import { proxyPortrait } from '../src/ui/ProxyPortraits.js';
+import { proxySigil } from '../src/ui/ProxySigils.js';
+import { activationKinds, activationKind } from '../src/ui/SpellTrapEffects.js';
+import sigils from '../src/ui/ProxySigils.json' with { type: 'json' };
 import { SUMMON_ARPEGGIOS } from '../src/ui/SummonSounds.js';
 import { referenceView } from '../src/ui/MonsterGalleryReferences.js';
 import portraits from '../src/ui/ProxyPortraits.json' with { type: 'json' };
@@ -97,6 +100,14 @@ const reference = card => {
 };
 const missingScan = coded.filter(c => !reference(c));
 const withPortrait = missingScan.filter(c => local(proxyPortrait(c.id)?.path));
+const spells = cards.filter(c => c.card_type === 'spell');
+const traps = cards.filter(c => c.card_type === 'trap');
+const emblems = [...spells, ...traps].filter(c => !reference(c));
+const illustrated = emblems.filter(c => local(proxySigil(c.id,c.card_type)?.path));
+assert.equal(illustrated.length, sigils.sheets.flatMap(sheet => sheet.ids).length,
+  'Each spell or trap emblem must match one canonical card without an illustration');
+const activationCues = new Set([...spells,...traps].map(activationKind));
+const visibleFace = c => reference(c) || local(proxySigil(c.id,c.card_type)?.path);
 assert.equal(withPortrait.length, portraits.sheets.flatMap(sheet => sheet.ids).length,
   'Every portrait must map to a distinct native model without a reference image');
 const sealedCards = new Set(SEALED_CARD_IDS);
@@ -163,7 +174,11 @@ const data = {
     ['avatars', 'Avatars du catalogue avec un modèle 3D', avatars.length, DUELIST_AVATARS.length],
     ['art', 'Cartes avec une image locale dédiée', cards.filter(reference).length, cards.length],
     ['portraits', 'Modèles individuels sans image de carte avec portrait 3D', withPortrait.length, missingScan.length],
-    ['illustrated', 'Cartes avec image locale ou portrait 3D', cards.filter(reference).length + withPortrait.length, cards.length],
+    ['sigils', 'Magies et Pièges sans image locale avec emblème de proxy', illustrated.length, emblems.length],
+    ['spellArt', 'Magies avec illustration ou emblème', spells.filter(visibleFace).length, spells.length],
+    ['trapArt', 'Pièges avec illustration ou emblème', traps.filter(visibleFace).length, traps.length],
+    ['activations', 'Animations sonores et visuelles par type de Magie ou Piège', activationKinds.filter(k => activationCues.has(k)).length, activationKinds.length],
+    ['illustrated', 'Cartes avec image locale, portrait 3D ou emblème de proxy', cards.filter(reference).length + withPortrait.length + illustrated.length, cards.length],
     ['vfx', 'Effets de zone du HUD aussi construits en 3D', vfx.length, DUEL_BOARD_EFFECTS.length]
   ]
 };

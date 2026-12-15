@@ -469,3 +469,25 @@ test('an omitted placement delegates the choice to the native zone prompt', asyn
   assert.equal(asked, 1);
   assert.equal(game.playerMonsters[4].uid, monster.uid);
 });
+
+test('a hand effect does not choose a different Spell’s placement during resolution', async t => {
+  const simoon = 81470373, bora = 49003716, whirlwind = 91351370;
+  const placements = [];
+  const { game } = await duel(t, {
+    setup(add) { add(simoon); add(bora); add(whirlwind, L.DECK); },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_CARD) return ['0'];
+      if (prompt.type === M.SELECT_PLACE) {
+        placements.push(request.candidates.map(c => c.boardRef.zoneType));
+        return [request.candidates.at(-1).uid];
+      }
+      if (prompt.type === M.SELECT_OPTION) return 0;
+      if (prompt.type === M.SELECT_YESNO || prompt.type === M.SELECT_EFFECTYN) return false;
+    }
+  });
+  assert.equal(await game.playSpellTrap(game.playerHand[0].uid, 1), true);
+  assert.ok(placements.some(zones => zones.length === 5 && zones.every(zone => zone === 'spell')));
+  assert.equal(game.playerSpells[1], null);
+  assert.equal(game.playerSpells[4]?.id, whirlwind);
+  assert.equal(game.playerBanished[0]?.id, bora);
+});

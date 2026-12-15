@@ -1,4 +1,5 @@
 import { applyPortrait } from './ProxyPortraits.js';
+import { applySigil } from './ProxySigils.js';
 
 // Public, printed characteristics only. No script, remote image or lookup of
 // the duel instance. The caller decides whether a card is being shown.
@@ -32,7 +33,7 @@ function familyOf(card) {
   return /Normal/i.test(card.type) ? 'normal' : 'monster';
 }
 
-function subtype(card) {
+export function spellTrapSubtype(card) {
   if (card.isFieldSpell || card.race === 'Field') return 'Terrain';
   if (card.isRitualSpell || card.race === 'Ritual') return 'Rituelle';
   for (const [flag, kind, text] of spellKinds) {
@@ -119,11 +120,19 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
       footer.appendChild(span('card-print-defense', 'DEF ' + points(card.baseDef ?? card.def)));
     }
   } else if (family === 'spell' || family === 'trap') {
-    footer.textContent = subtype(card);
+    footer.textContent = spellTrapSubtype(card);
   }
   face.appendChild(header);
   const gem = span('card-print-gem');
   if (card.card_type === 'monster') monsterDetails(gem, card, family, span);
+  if (family === 'spell' || family === 'trap') {
+    const emblem = span('card-print-sigil');
+    if (applySigil(emblem, card.id, family)) {
+      gem.dataset.sigil = 'true';
+      gem.appendChild(emblem);
+      header.appendChild(span('card-print-badge', 'Proxy'));
+    }
+  }
   face.appendChild(gem);
   face.appendChild(title);
   face.appendChild(footer);

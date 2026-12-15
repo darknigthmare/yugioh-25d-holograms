@@ -20,11 +20,21 @@ Depuis la préparation de partie, **Ouvrir les packs** propose 50 produits origi
 
 Le mode **Raretés répertoriées**, actif par défaut, associe chaque carte à une rareté documentée pour son numéro. La fiche du proxy indique les références connues. **Logo et tirages** permet aussi de choisir les finitions libres des anciens packs. Les 50 séries et leurs probabilités sont propres au jeu. Voir le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) et les [contrôles des cartes et des impressions](docs/audits/cartes-et-impressions-2026-12-14.md).
 
-## Galerie des monstres
+## Jouer sur le plateau
+
+En Main Phase, faites glisser une carte depuis votre main vers une zone éclairée. Sur écran tactile, démarrez le geste vers le haut. Un balayage horizontal fait défiler la main. Le repère identifie la zone de Monstre, de Magie et Piège, de Terrain ou l’Échelle Pendule. Relâchez hors cible ou appuyez sur Échap pour annuler. Les éventuels coûts et choix restent à confirmer selon la demande du moteur.
 
 Sur le plateau, la phase actuelle est soulignée en bleu. Les cases dorées permettent de passer directement en **BP** (combat), **M2** (Main Phase 2) ou **EP** (fin du tour). Le moteur vérifie chaque transition. Les cases se verrouillent pendant les choix de cartes et les réponses aux chaînes. Lors d’une sélection multiple, les numéros sur les cartes indiquent leur ordre. Le compteur de chaque pile indique combien de cartes sont sélectionnées. Vous pouvez retirer le dernier choix avant de confirmer.
 
 En **Battle Phase**, faites glisser un monstre autorisé à attaquer vers une carte ciblable ou le bouton d’attaque directe près des points de vie adverses. La flèche devient dorée sur une cible. Le repère compare l’ATK de l’attaquant à la valeur publique en ATK ou DEF de la cible. Une cible cachée reste masquée. Le moteur résout les effets et les dégâts après déclaration. Relâchez ailleurs ou appuyez sur Échap pour annuler. Les commandes au clic et au clavier restent disponibles.
+
+## Magies et Pièges
+
+Sur l’écran de préparation, ouvrez **Magies et Pièges** avec **Voir les cartes**. Recherchez un numéro, un nom ou un extrait du texte anglais. Les filtres permettent de choisir une famille, un type, une restriction de Deck et l’origine du visuel. **Emblèmes V14** regroupe les 4 626 proxies. Chaque carte garde son numéro et son effet du catalogue. **Jouer l’effet** donne un aperçu de l’animation et du son associés à une déclaration. **Ajouter au Deck** utilise le format TCG intégré.
+
+Le [bilan V14](docs/audits/galerie-3d-v14-2026-12-15.md) détaille les 355 images locales de Magies et Pièges, les nouveaux emblèmes, les changements de comportement de l’IA et les essais sur le plateau.
+
+## Galerie des monstres
 
 Depuis la préparation du duel, choisissez **Galerie 3D**. Les 9 375 monstres des 26 Types disposent chacun d’un modèle. Le filtre **Nouveautés V13** affiche les 3 644 ajouts pour les Guerriers, Démons, Magiciens et Dragons. Retrouvez les ajouts V11 et V12 ou filtrez les cartes de l’Extra Deck, jouables, interdites ou hors TCG. Recherchez une carte par nom ou numéro, choisissez le Type et l’Attribut ou saisissez directement le numéro de page.
 

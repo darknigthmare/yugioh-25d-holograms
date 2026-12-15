@@ -315,9 +315,33 @@
       9324
     ],
     [
+      "sigils",
+      "Magies et Pièges sans image locale avec emblème de proxy",
+      4626,
+      4626
+    ],
+    [
+      "spellArt",
+      "Magies avec illustration ou emblème",
+      2894,
+      2894
+    ],
+    [
+      "trapArt",
+      "Pièges avec illustration ou emblème",
+      2087,
+      2087
+    ],
+    [
+      "activations",
+      "Animations sonores et visuelles par type de Magie ou Piège",
+      9,
+      9
+    ],
+    [
       "illustrated",
-      "Cartes avec image locale ou portrait 3D",
-      9730,
+      "Cartes avec image locale, portrait 3D ou emblème de proxy",
+      14356,
       14356
     ],
     [

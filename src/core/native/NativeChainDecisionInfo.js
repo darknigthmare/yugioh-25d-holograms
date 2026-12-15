@@ -18,8 +18,13 @@ const TIMINGS = Object.freeze([
 ]);
 
 export function nativeChainDecisionInfo(prompt) {
-  const mask = Number.isSafeInteger(prompt?.hint_timing) ? prompt.hint_timing >>> 0 : 0;
-  const windowLabel = TIMINGS.find(([bit]) => (mask & bit) !== 0)?.[1] ?? '';
+  // SelectChain serializes the chooser's timing first, then the other
+  // player's. Attack declarations commonly set only the second mask.
+  // Missing timing is distinct from the core's explicit zero.
+  const valid = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+  const mask = valid(prompt?.hint_timing) ? prompt.hint_timing : 0;
+  const other = prompt?.hint_timing === 0 && valid(prompt.hint_timing_other) ? prompt.hint_timing_other : 0;
+  const windowLabel = TIMINGS.find(([bit]) => ((mask | other) & bit) !== 0)?.[1] ?? '';
   const forced = prompt?.forced === true;
   const count = Array.isArray(prompt?.selects) ? prompt.selects.length : 0;
   const description = forced

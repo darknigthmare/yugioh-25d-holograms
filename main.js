@@ -45,6 +45,7 @@ import {
   playExplosion,
   playLpLoss,
   playDuelCue,
+  playActivation,
   getAudioMix,
   setAudioMix,
   startHologramHum,
@@ -64,7 +65,9 @@ import {
 import { escapeHtml, safeImageUrl } from './src/security.js';
 import { BROWSE_PILE, nativePileActions } from './src/ui/NativePileActions.js';
 import { createCardPrint } from './src/ui/CardPrint.js';
+import { animateBoardActivation, publicActivation } from './src/ui/SpellTrapEffects.js';
 import { bindAttackDrag, markAttackSources, monsterSlot } from './src/ui/BoardAttackDrag.js';
+import { bindHandDrag } from './src/ui/BoardHandDrag.js';
 import { publicSummonSound } from './src/ui/SummonSounds.js';
 import { PublicCardConfirmation } from './src/ui/PublicCardConfirmation.js';
 import { createBoardAnnouncement, isBoardAnnouncement } from './src/ui/BoardAnnouncement.js';
@@ -113,7 +116,6 @@ let matchClockInterval = null;
 let sideDeckDraft = null;
 let selectedSideDeckCard = null;
 let selectedAttackerIndex = null;
-let currentDraggedUid = null;
 let selectedHandUid = null;
 let pendingAction = null;
 let previousPendulumAvailable = false;
@@ -315,6 +317,10 @@ function dismissActiveDialog() {
   }
   if (activeDialog.id === 'monster-gallery-modal') {
     closeMonsterGallery();
+    return;
+  }
+  if (activeDialog.id === 'sigil-modal') {
+    closeSigilGallery();
     return;
   }
 
@@ -526,6 +532,33 @@ galleryTrigger.addEventListener('click', async () => {
     gallery = null;
     galleryTrigger.previousElementSibling.querySelector('p').textContent = 'Galerie indisponible. Réessayez pour charger le catalogue.';
   } finally { galleryTrigger.disabled = false; }
+});
+const sigilDialog = document.getElementById('sigil-modal');
+const sigilTrigger = document.getElementById('btn-open-sigils');
+let sigilGallery;
+function closeSigilGallery() {
+  sigilGallery?.close();
+  openDialog(startModal, sigilTrigger);
+  requestAnimationFrame(() => sigilTrigger.scrollIntoView({block: 'center'}));
+}
+sigilTrigger.addEventListener('click', async () => {
+  const revision = dialogNavigationRevision;
+  sigilTrigger.disabled = true;
+  try {
+    const [{ SigilGallery, sigilCatalogue }, resources] = await Promise.all([
+      import('./src/ui/SigilGallery.js'), ensureNativeCatalogue()
+    ]);
+    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    sigilGallery ??= new SigilGallery(sigilDialog, sigilCatalogue(resources, nativeCatalogueToolkit), {
+      close: closeSigilGallery, addCard: addSealedCard, sound: playActivation,
+      muted: () => uiMuted, toggle: () => muteBtn.click()
+    });
+    sigilGallery.open();
+    openDialog(sigilDialog, sigilDialog.querySelector('#sg-close'));
+  } catch {
+    sigilGallery = null;
+    sigilTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour afficher les cartes.';
+  } finally { sigilTrigger.disabled = false; }
 });
 const fieldAtlasDialog = document.getElementById('field-atlas-modal');
 let fieldAtlas = null;
@@ -2590,7 +2623,6 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   closeDialog(document.getElementById('side-deck-modal'), { restoreFocus: false });
 
   selectedAttackerIndex = null;
-  currentDraggedUid = null;
   selectedHandUid = null;
   pendingAction = null;
   previousPendulumAvailable = false;
@@ -3199,6 +3231,7 @@ function triggerLPLossAnimation(target, damage) {
  * Render player's hand cards fanned out
  */
 function renderHand(handCards) {
+  cancelHandDrag();
   const handContainer = document.getElementById('player-hand');
   const focusedHandCard = document.activeElement?.closest?.('#player-hand .card-entity');
   const focusedUid = focusedHandCard?.dataset.uid || null;
@@ -3263,28 +3296,13 @@ function renderHand(handCards) {
     cardEl.classList.toggle('selected-hand-card', selectedHandUid === card.uid);
     cardEl.classList.toggle('discard-candidate', Boolean(game?.isDiscarding));
     cardEl.setAttribute('aria-pressed', selectedHandUid === card.uid ? 'true' : 'false');
-    cardEl.draggable = isActionable && !game?.isDiscarding && !battleEffect;
-
-    // Bind Drag & Drop Events
-    cardEl.addEventListener('dragstart', (e) => {
-      if (game?.isDiscarding) {
-        e.preventDefault();
-        return;
-      }
-      currentDraggedUid = card.uid;
-      cardEl.classList.add('dragging');
-      e.dataTransfer.setData('text/plain', card.uid);
-      e.dataTransfer.effectAllowed = 'move';
-
-      // Highlight correct drop zones on board
-      highlightValidDropZones(card);
-    });
-
-    cardEl.addEventListener('dragend', () => {
-      currentDraggedUid = null;
-      cardEl.classList.remove('dragging');
-      clearDropZoneHighlights();
-    });
+    // Use the same pointer path for touch, pen and mouse. Native HTML drops
+    // cannot provide a trustworthy reference to a current card in this hand.
+    cardEl.draggable = false;
+    const canDrag = canUseHand && !game.isDiscarding && isActionable && (card.card_type === 'monster'
+      ? legalNormalSummons.has(String(card.uid)) || canActivateHandPendulumScale(card)
+      : typeof game.activateNativeAction !== 'function' || game.canSetSpell(card, 'player') || game.canActivateSpell(card, 'player'));
+    cardEl.classList.toggle('hand-drag-source', canDrag);
 
     // A single activation works equally with mouse, touch, Enter, and Space.
     cardEl.addEventListener('click', () => {
@@ -3316,17 +3334,8 @@ function renderHand(handCards) {
         return;
       }
 
-      selectedHandUid = selectedHandUid === card.uid ? null : card.uid;
-      document.querySelectorAll('#player-hand .card-entity').forEach(element => {
-        const isSelected = element.dataset.uid === selectedHandUid;
-        element.classList.toggle('selected-hand-card', isSelected);
-        element.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-      });
-
-      clearDropZoneHighlights();
-      if (selectedHandUid) {
-        highlightValidDropZones(card);
-      }
+      if (selectedHandUid === card.uid) clearSelectedHandCard();
+      else selectHandCard(cardEl, card.uid);
     });
 
     cardEl.addEventListener('keydown', event => {
@@ -3370,7 +3379,9 @@ function renderHand(handCards) {
  * Drag and drop zone highlighting helper
  */
 function canPlaceHandCard(options) {
-  if (options.locked) return false;
+  if (options.locked || !options.card || !Number.isInteger(options.zoneIndex)
+    || options.zoneIndex < 0 || options.zoneIndex > 4
+    || (options.zoneType === 'field' && options.zoneIndex !== 0)) return false;
   if (typeof game?.activateNativeAction !== 'function') return isHandPlacementDestinationLegal(options);
   const { card, zoneType, zoneIndex, occupied } = options;
   const actions = game.getAvailableActions('player');
@@ -3422,6 +3433,16 @@ function clearSelectedHandCard() {
     element.classList.remove('selected-hand-card');
     element.setAttribute('aria-pressed', 'false');
   });
+}
+
+function selectHandCard(element, uid) {
+  const card = game?.playerHand.find(candidate => candidate.uid === uid);
+  if (!card || !element.isConnected || element.dataset.uid !== String(uid)) return;
+  clearSelectedHandCard();
+  selectedHandUid = uid;
+  element.classList.add('selected-hand-card');
+  element.setAttribute('aria-pressed', 'true');
+  highlightValidDropZones(card);
 }
 
 async function openMonsterActionMenu(zoneReference) {
@@ -3517,6 +3538,14 @@ async function openSetCardActionMenu(zoneType, zoneIndex) {
   else await actionGame.activateSetSpellTrap(zoneIndex);
 }
 
+const cancelHandDrag = bindHandDrag({
+  board: document.getElementById('player-hand'), currentGame: () => game,
+  blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
+    || document.body.classList.contains('duel-ended'),
+  begin: selectHandCard,
+  end: clearSelectedHandCard
+});
+
 bindAttackDrag({
   board: boardEl, currentGame: () => game,
   blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
@@ -3553,52 +3582,6 @@ document.querySelectorAll('.card-zone').forEach(zone => {
     : `Zone ${zoneTypeLabel} ${zoneSideLabel} ${Number(zone.dataset.index) + 1}`;
   zone.dataset.baseAriaLabel = initialZoneLabel;
   zone.setAttribute('aria-label', initialZoneLabel);
-
-  zone.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    if (zone.classList.contains('active-zone')) {
-      zone.classList.add('drag-over');
-    }
-  });
-
-  zone.addEventListener('dragleave', () => {
-    zone.classList.remove('drag-over');
-  });
-
-  zone.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    zone.classList.remove('drag-over');
-
-    const uid = e.dataTransfer.getData('text/plain') || currentDraggedUid;
-    if (!uid || !game) return;
-
-    const zoneType = zone.dataset.zoneType;
-    const side = zone.dataset.side;
-    const index = parseInt(zone.dataset.index);
-
-    if (side !== 'player' || zone.dataset.zoneLocked === 'true' || !zone.classList.contains('active-zone')) return;
-
-    // Check if Link Monster (cannot be Set face-down)
-    const cardInstance = game.playerHand.find(c => c.uid === uid);
-
-    if (cardInstance && cardInstance.type && cardInstance.type.includes('Link')) {
-      // Direct face-up summon for Link Monsters
-      await game.summonMonster(uid, index);
-    } else {
-      // Set pending action and show choices modal
-      pendingAction = {
-        uid,
-        zoneType,
-        index,
-        isPendulumScale: Boolean(cardInstance?.isPendulumMonster && zoneType === 'spell')
-      };
-      prepareActionDialog(cardInstance, pendingAction);
-      const actionChoiceModal = document.getElementById('action-modal');
-      openDialog(actionChoiceModal, getActionDialogInitialFocus());
-    }
-
-    clearDropZoneHighlights();
-  });
 
   // Card zone click handler (handles Battle attacks, Tribute selections, and Synchro selections)
   zone.addEventListener('click', async () => {
@@ -5119,6 +5102,13 @@ function handleGameAnimations(event) {
     return;
   }
   if (event.type === 'activate' && (event.nativeChain === true || event.nativeAction === 'set')) {
+    if (event.nativeChain && ['spell', 'field'].includes(event.zoneType)) {
+      const kind = publicActivation(event);
+      if (kind) {
+        playActivation(kind, getZonePan(event.target, event.zoneIndex));
+        if (!rendered3D) animateBoardActivation(boardEl, event, !!getMotionDuration(740));
+      }
+    }
     if (!event.nativeChain && !event.hidden && !event.faceDown) playClick(['spell', 'field'].includes(event.zoneType)
       ? getZonePan(event.target, event.zoneIndex) : 0);
     return;
