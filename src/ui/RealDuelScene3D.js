@@ -7,6 +7,7 @@ import {
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
+import { createBoardEffect3D } from './BoardEffect3D.js';
 import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
 import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
@@ -357,7 +358,7 @@ export class RealDuelScene3D {
       this._reducedMotion = event.matches === true;
       this._duelistAnimationLastNow = null;
       if (this._reducedMotion) {
-        this._clearDuelistGestures();
+        this.clearCombatEffects();
         this._duelistAvatars.forEach((avatar, owner) => {
           if (this._duelistOutcome) this._applyDuelistOutcome(owner);
           else avatar.resetPose();
@@ -1358,6 +1359,55 @@ export class RealDuelScene3D {
     return [(zoneIndex - (zoneType === 'extra' ? 0.5 : 2)) * (zoneType === 'extra' ? 4.5 : 2.25), 2.2, zoneType === 'extra' ? 0 : owner === 'player' ? 3.4 : -3.4];
   }
 
+  // Empty slots use the board plane, never a new hologram at the same index.
+  // The live DOM supplies world coordinates. The reference fallback preserves
+  // mirrored rows and shared Extra Monster Zones until the DOM is mounted.
+  _destructionEndpoint(slot) {
+    const world = this._validatedWorldPosition(slot);
+    if (world) return world;
+    if (!['player', 'opponent'].includes(slot?.owner) || !Number.isInteger(slot.zoneIndex)) return null;
+    const sign = slot.owner === 'player' ? 1 : -1;
+    const y = RealDuelScene3D.ARENA_TOP_Y;
+    if (slot.zoneType === 'field' && slot.zoneIndex === 0) return [-6.8 * sign, y, 3.4 * sign];
+    if (slot.zoneType === 'extra' && [0, 1].includes(slot.zoneIndex)) return [(slot.zoneIndex - .5) * 4.5, y, 0];
+    if (!['main', 'spell'].includes(slot.zoneType) || slot.zoneIndex < 0 || slot.zoneIndex > 4) return null;
+    return [(slot.zoneIndex - 2) * 2.25 * sign, y, (slot.zoneType === 'spell' ? 6.8 : 3.4) * sign];
+  }
+
+  // Share the six-effect budget and render clock. Replacing a marker must not
+  // remove a queued attack, change a monster's stance or trigger an avatar.
+  playBoardEffect(event = {}) {
+    if (this.disposed || !this.active || !this.scene?.add || !this.webglAvailable
+      || this.publicSummary?.duelEnded || this._duelistOutcome || this.documentRef?.hidden
+      || this._reducedMotion || this.windowRef?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      || event.hidden || event.faceDown || event.private) return false;
+    const anchor = this._validatedWorldPosition(event.anchor);
+    const source = 'source' in event ? this._validatedWorldPosition(event.source) : undefined;
+    if (!anchor || ('source' in event && !source)) return false;
+    const { kind, amount } = event;
+    // Several independent messages for a slot can arrive in one native batch.
+    // Keep the latest status within its family and avoid stacking two glyphs.
+    const slot = anchor.join(':');
+    const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
+      : ['counter-add', 'counter-remove'].includes(kind) ? 'counter' : kind;
+    let retire = this._combatEffects.findIndex(other => other.boardSlot === slot && other.boardFamily === family);
+    if (retire < 0 && this._combatEffects.length >= 6) {
+      retire = this._combatEffects.findIndex(other => other.boardKind);
+      if (retire < 0) return false;
+    }
+    const effect = createBoardEffect3D({ kind, anchor, source, amount });
+    if (!effect) return false;
+    if (retire >= 0) this._retireCombatEffect(this._combatEffects.splice(retire, 1)[0]);
+    this._resumeCombatEffectClock();
+    effect.boardSlot = slot;
+    effect.boardFamily = family;
+    effect.startedAt = this._now();
+    this._combatEffects.push(effect);
+    this.scene.add(effect.group);
+    this.start();
+    return true;
+  }
+
   playCombatEffect(event = {}, duelistReaction = null) {
     if (this.disposed || !this.active || !this.scene?.add || !this.webglAvailable
       || this.publicSummary?.duelEnded || event.hidden === true) return false;
@@ -1365,6 +1415,9 @@ export class RealDuelScene3D {
     // confirmed public attack result may retire that attack's travel/impact.
     const cancelledAttack = event.kind === 'negate' && event.nativeAttackNegated === true
       && this._cancelAttackEffects(event.sourceRef || event.source, duelistReaction?.attackId);
+    if (event.kind === 'attack' && event.attackStage === 'impact') {
+      this._cancelAttackEffects(null, duelistReaction?.attackId, { preserveGesture: true });
+    }
     // The accessible DOM already shows action feedback with reduced motion.
     // Avoid flashes, camera motion and a hidden animation loop in this mode.
     if (this.documentRef?.hidden === true
@@ -1374,33 +1427,51 @@ export class RealDuelScene3D {
     }
     const owner = (event.sourceRef?.owner || event.source?.owner) === 'opponent' ? 'opponent' : 'player';
     const aimAtMonster = event.kind === 'attack';
-    const source = this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
+    let destructionSlots;
+    if (event.destructionSlots) {
+      if (!Array.isArray(event.destructionSlots) || !event.destructionSlots.length || event.destructionSlots.length > 24) return false;
+      destructionSlots = event.destructionSlots.map(slot => this._destructionEndpoint(slot));
+      if (destructionSlots.includes(null)) return false;
+    }
+    const source = destructionSlots || event.nativeSummonConfirmed === true ? this._destructionEndpoint(event.source)
+      : this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
+    if (!source) return false;
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
-      const retired = this._combatEffects.shift();
-      this._clearDuelistGestures(retired);
-      retired.dispose();
+      const marker = this._combatEffects.findIndex(effect => effect.boardKind);
+      this._retireCombatEffect(this._combatEffects.splice(Math.max(0, marker), 1)[0]);
     }
-    const effect = createCombatVisualEffect({ ...event, source, target });
+    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
     if (event.kind === 'attack' && this._isPublicAttackId(duelistReaction?.attackId)) effect.publicAttackId = duelistReaction.attackId;
-    effect.startedAt = this._now();
+    // Multiple Pendulum placements are delivered individually from a single
+    // SPSUMMONED. Phase-lock the first swing and gesture to that one success.
+    const pendulum = event.nativeSummonConfirmed === true && event.profile === 'pendulum-summon'
+      && Number.isInteger(event.summonDetail?.group) && event.summonDetail.group > 0;
+    const sibling = pendulum && this._combatEffects.find(other => other.pendulumGroup === event.summonDetail.group
+      && other.pendulumOwner === owner);
+    if (pendulum) {
+      effect.pendulumGroup = event.summonDetail.group;
+      effect.pendulumOwner = owner;
+    }
+    effect.startedAt = sibling ? sibling.startedAt : this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     const sourceRef = event.sourceRef || event.source;
     const targetRef = event.targetRef || event.target;
-    const defaultPoseKind = event.kind === 'attack' ? 'attack'
+    const charging = event.kind === 'attack' && event.attackStage === 'charge';
+    const defaultPoseKind = charging ? 'casting' : event.kind === 'attack' ? 'attack'
       : event.kind === 'summon' ? 'summon'
         : event.kind === 'destroy' ? 'recoil' : 'casting';
     const poseKind = ['attack', 'summon', 'recoil', 'casting'].includes(event.poseKind)
       ? event.poseKind : defaultPoseKind;
     const poseRef = event.poseTarget === 'target' ? targetRef : sourceRef;
     this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
-    if (event.kind === 'attack') {
+    if (event.kind === 'attack' && !charging) {
       this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * 0.55, 360, effect);
     }
-    if (duelistReaction && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
+    if (duelistReaction && !sibling && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
       const expected = event.kind === 'attack' ? 'attack' : event.kind === 'summon' ? 'summon'
         : ['activate', 'shield'].includes(event.kind) ? 'casting' : null;
       if (duelistReaction.kind === expected && expected) {
@@ -1434,7 +1505,17 @@ export class RealDuelScene3D {
     return cancelled;
   }
 
-  _cancelAttackEffects(reference, attackId) {
+  _retireCombatEffect(effect, preserveGesture = false) {
+    // A later effect may already own the pose on this monster. Retire
+    // only this effect's poses, including a recoil that has not begun yet.
+    for (const [object, pose] of this._monsterPoses) {
+      if (pose.combatEffect === effect) this._cancelMonsterPose(object);
+    }
+    if (!preserveGesture) this._clearDuelistGestures(effect);
+    effect.dispose();
+  }
+
+  _cancelAttackEffects(reference, attackId, { preserveGesture = false } = {}) {
     const source = this._combatSourceReference(reference);
     const hasPublicId = this._isPublicAttackId(attackId);
     if (!source && !hasPublicId) return false;
@@ -1443,16 +1524,19 @@ export class RealDuelScene3D {
       const attack = effect.attackSourceRef;
       if (!attack || (source && (attack.owner !== source.owner || attack.zoneType !== source.zoneType
         || attack.zoneIndex !== source.zoneIndex)) || (hasPublicId && effect.publicAttackId !== attackId)) return true;
-      // A later effect may already own a pose on the same monster. Restore
-      // only this attack's poses, including a recoil that has not begun yet.
-      for (const [object, pose] of this._monsterPoses) {
-        if (pose.combatEffect === effect) this._cancelMonsterPose(object);
-      }
-      this._clearDuelistGestures(effect);
-      effect.dispose();
+      this._retireCombatEffect(effect, preserveGesture);
       cancelled = true;
       return false;
     });
+    // Gesture time is capped per frame. A slow device can still be playing
+    // the avatar's gesture after the charge mesh has reached its lifetime.
+    if (hasPublicId && !preserveGesture) {
+      for (const { combatEffect } of this._duelistGestures.values()) {
+        if (combatEffect?.publicAttackId === attackId) {
+          cancelled = this._clearDuelistGestures(combatEffect) || cancelled;
+        }
+      }
+    }
     if (cancelled && !this._requiresAnimationFrame()) this._stopFrameLoop();
     return cancelled;
   }
@@ -1494,7 +1578,7 @@ export class RealDuelScene3D {
   _updateCombatEffects(now) {
     if (!this._combatEffects.length) return false;
     this._combatEffects = this._combatEffects.filter(effect => {
-      if (effect.update((now - effect.startedAt) / effect.duration)) return true;
+      if (effect.update((now - effect.startedAt) / effect.duration, this.camera)) return true;
       effect.dispose();
       return false;
     });

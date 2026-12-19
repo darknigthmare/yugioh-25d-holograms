@@ -1,3 +1,8 @@
+import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js';
+import { activationKinds, playActivationNotes } from './ui/SpellTrapEffects.js';
+import { synthesizeAttack } from './ui/AttackSounds.js';
+import { synthesizeSummon } from './ui/SummonSounds.js';
+
 let audioCtx = null;
 let humNode = null;
 let humGain = null;
@@ -7,7 +12,6 @@ let isMuted = false;
 let bgmInterval = null;
 let bgmTempo = 95;
 let bgmStep = 0;
-let bgmIsRunning = false;
 let bgmRequested = false;
 let bgmStyle = 'normal'; // 'normal', 'battle', 'danger'
 let resumePending = false;
@@ -20,7 +24,8 @@ function getAudioContext() {
       const AudioContext = globalThis.window?.AudioContext || globalThis.window?.webkitAudioContext;
       if (typeof AudioContext !== 'function') return null;
       stopBGMScheduler();
-      stopHologramHum();
+      releaseHum();
+      releaseBus('sfx');
       noiseBuffer = null;
       resumePending = false;
       audioCtx = new AudioContext();
@@ -46,7 +51,7 @@ let noiseBuffer = null;
 function getNoiseBuffer(ctx) {
   if (noiseBuffer) return noiseBuffer;
 
-  const bufferSize = ctx.sampleRate * 1.5;
+  const bufferSize = Math.ceil(ctx.sampleRate * 1.5);
   noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < bufferSize; i++) {
@@ -55,39 +60,153 @@ function getNoiseBuffer(ctx) {
   return noiseBuffer;
 }
 
-/**
- * Connects a node to destination with a StereoPannerNode if supported
- */
-function connectWithPan(sourceNode, ctx, pan = 0) {
-  if (ctx.createStereoPanner) {
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(pan, ctx.currentTime);
-    sourceNode.connect(panner);
-    panner.connect(ctx.destination);
-    return panner;
-  } else {
-    sourceNode.connect(ctx.destination);
-    return null;
+const buses = { music: null, sfx: null };
+const mix = { music: 1, sfx: 1 };
+let humRequested = false;
+let cueWindow = -Infinity;
+const recentCues = new Set();
+
+export function getAudioMix() {
+  return { ...mix };
+}
+
+function releaseBus(channel) {
+  try { buses[channel]?.disconnect(); } catch { /* The device may already be gone. */ }
+  buses[channel] = null;
+  // Do not resurrect sounds queued before a mute, tab switch or device loss.
+  if (channel === 'sfx') {
+    cueWindow = -Infinity;
+    recentCues.clear();
   }
+}
+
+function bus(ctx, channel) {
+  if (!buses[channel]) {
+    const output = ctx.createGain();
+    output.gain.setValueAtTime(mix[channel], ctx.currentTime);
+    output.connect(ctx.destination);
+    buses[channel] = output;
+  }
+  return buses[channel];
+}
+
+function syncMix() {
+  for (const channel of ['music', 'sfx']) {
+    if (isMuted || !mix[channel]) {
+      releaseBus(channel);
+    } else if (buses[channel]) {
+      const param = buses[channel].gain;
+      try {
+        if (param.setTargetAtTime) param.setTargetAtTime(mix[channel], audioCtx.currentTime, .012);
+        else param.setValueAtTime(mix[channel], audioCtx.currentTime);
+      } catch { releaseBus(channel); }
+    }
+  }
+  if (isMuted || !mix.music) stopBGMScheduler();
+  else if (bgmRequested) startBGM();
+  if (isMuted || !mix.sfx) releaseHum();
+  else if (humRequested && !humNode) startHologramHum();
+  else if (humGain) {
+    try { humGain.gain.setValueAtTime(.05 * mix.sfx, audioCtx.currentTime); }
+    catch { releaseHum(); }
+  }
+}
+
+/** Linear channel gains. The UI owns persistence. Changing stored settings in
+ * the menu must not create an AudioContext or start a soundtrack. */
+export function setAudioMix(levels = {}) {
+  for (const key of ['music', 'sfx']) {
+    const value = levels?.[key];
+    if (Number.isFinite(value)) mix[key] = Math.max(0, Math.min(1, value));
+  }
+  syncMix();
+  return getAudioMix();
 }
 
 export function toggleMute() {
   isMuted = !isMuted;
-  if (humGain) {
-    humGain.gain.setValueAtTime(isMuted ? 0 : 0.05, audioCtx ? audioCtx.currentTime : 0);
-  }
-  if (isMuted) {
-    stopBGMScheduler();
-  } else if (bgmRequested) {
-    startBGM();
-  }
+  syncMix();
   return isMuted;
 }
 
-export function playClick(pan = 0) {
-  if (isMuted) return;
+function panValue(pan) {
+  return Number.isFinite(pan) ? Math.max(-1, Math.min(1, pan)) : 0;
+}
+
+function pannedOutput(ctx, pan, destinationPan) {
+  const output = bus(ctx, 'sfx');
+  // Safari and WebViews can expose the method yet fail to create the node.
+  try {
+    if (ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(panValue(pan), ctx.currentTime);
+      if (destinationPan !== undefined) panner.pan.linearRampToValueAtTime(panValue(destinationPan), ctx.currentTime + .4);
+      panner.connect(output);
+      return panner;
+    }
+  } catch { /* Keep the sound centered when panning is unsupported. */ }
+  return output;
+}
+
+const hidden = () => typeof document !== 'undefined' && document.hidden;
+
+// A batch can contain many simultaneous targets, destructions or draws.
+// Coalesce repetitions on the audio clock. Always leave room for outcomes.
+function effectContext(key, priority = false) {
+  if (isMuted || !mix.sfx || hidden()) return null;
   const ctx = getAudioContext();
-  if (!ctx) return;
+  if (!ctx) return null;
+  if (ctx.currentTime - cueWindow >= .055) {
+    recentCues.clear();
+    cueWindow = ctx.currentTime;
+  }
+  if (recentCues.has(key) || (!priority && recentCues.size >= 6)) return null;
+  recentCues.add(key);
+  return ctx;
+}
+
+// Keep opening sounds on the same device and mixer as the duel. Acquire
+// the bus for each gesture since mute and tab changes detach the old one.
+export function getPackSoundOutput(cue) {
+  const ctx = effectContext('pack:' + cue);
+  return ctx ? bus(ctx, 'sfx') : null;
+}
+
+/** Returns the motif scheduled, or null for a silent/unsupported event. */
+export function playDuelCue(event) {
+  try {
+    const cue = resolveDuelSoundCue(event);
+    if (!cue) return null;
+    const priority = ['win', 'loss', 'tie', 'activation-negated', 'effect-negated', 'attack-negated'].includes(cue.id);
+    const ctx = effectContext(cue.id + ':' + cue.pitch, priority);
+    if (!ctx) return null;
+    // Separate short motifs emitted in the same synchronous native batch.
+    const delay = Math.min(recentCues.size - 1, 5) * .027;
+    synthesizeDuelSound(ctx, pannedOutput(ctx, cue.pan), cue, ctx.currentTime + delay);
+    return cue.id;
+  } catch { return null; }
+}
+
+function playEffect(sound, ...params) {
+  try {
+    const ctx = effectContext(sound, sound !== clickSound && sound !== drawCardSound);
+    if (ctx) sound(ctx, ...params);
+  } catch { /* Optional audio cannot block a duel action. */ }
+}
+
+export function playActivation(kind, pan = 0) {
+  if (!activationKinds.includes(kind)) return;
+  try {
+    const ctx = effectContext('activate:' + kind);
+    if (ctx) playActivationNotes(ctx, pannedOutput(ctx, pan), kind);
+  } catch { /* An unavailable audio device must not interrupt play. */ }
+}
+
+export function playClick(pan = 0) {
+  playEffect(clickSound, pan);
+}
+
+function clickSound(ctx, pan) {
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
 
@@ -99,16 +218,17 @@ export function playClick(pan = 0) {
   gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.05);
 
   osc.connect(gain);
-  connectWithPan(gain, ctx, pan);
+  gain.connect(pannedOutput(ctx, pan));
 
   osc.start();
   osc.stop(ctx.currentTime + 0.05);
 }
 
 export function playDrawCard(pan = 0) {
-  if (isMuted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+  playEffect(drawCardSound, pan);
+}
+
+function drawCardSound(ctx, pan) {
   const osc = ctx.createOscillator();
   const filter = ctx.createBiquadFilter();
   const gain = ctx.createGain();
@@ -128,16 +248,18 @@ export function playDrawCard(pan = 0) {
 
   osc.connect(filter);
   filter.connect(gain);
-  connectWithPan(gain, ctx, pan);
+  gain.connect(pannedOutput(ctx, pan));
 
   osc.start();
   osc.stop(ctx.currentTime + 0.25);
 }
 
-export function playSummon(pan = 0) {
-  if (isMuted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+export function playSummon(pan = 0, procedure = 'normal') {
+  playEffect(summonSound, pan, procedure);
+}
+
+function summonSound(ctx, pan, procedure) {
+  if (procedure !== 'normal' && synthesizeSummon(ctx, pannedOutput(ctx, pan), procedure)) return;
   const now = ctx.currentTime;
 
   const osc1 = ctx.createOscillator();
@@ -164,39 +286,39 @@ export function playSummon(pan = 0) {
   osc1.connect(filter);
   osc2.connect(filter);
   filter.connect(gain);
-  connectWithPan(gain, ctx, pan);
+  gain.connect(pannedOutput(ctx, pan));
 
   osc1.start(now);
   osc2.start(now);
   osc1.stop(now + 0.8);
   osc2.stop(now + 0.8);
 
-  setTimeout(() => {
-    if (isMuted || ctx !== audioCtx || ctx.state === 'closed'
-      || (typeof document !== 'undefined' && document.hidden)) return;
-    const chimeOsc = ctx.createOscillator();
-    const chimeGain = ctx.createGain();
+  const chimeAt = now + .35;
+  const chimeOsc = ctx.createOscillator();
+  const chimeGain = ctx.createGain();
 
-    chimeOsc.type = 'sine';
-    chimeOsc.frequency.setValueAtTime(1200, ctx.currentTime);
-    chimeOsc.frequency.setValueAtTime(1500, ctx.currentTime + 0.08);
-    chimeOsc.frequency.setValueAtTime(1800, ctx.currentTime + 0.16);
+  chimeOsc.type = 'sine';
+  chimeOsc.frequency.setValueAtTime(1200, chimeAt);
+  chimeOsc.frequency.setValueAtTime(1500, chimeAt + 0.08);
+  chimeOsc.frequency.setValueAtTime(1800, chimeAt + 0.16);
 
-    chimeGain.gain.setValueAtTime(0.08, ctx.currentTime);
-    chimeGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+  chimeGain.gain.setValueAtTime(0.08, chimeAt);
+  chimeGain.gain.exponentialRampToValueAtTime(0.001, chimeAt + 0.4);
 
-    chimeOsc.connect(chimeGain);
-    connectWithPan(chimeGain, ctx, pan);
+  chimeOsc.connect(chimeGain);
+  chimeGain.connect(pannedOutput(ctx, pan));
 
-    chimeOsc.start();
-    chimeOsc.stop(ctx.currentTime + 0.4);
-  }, 350);
+  chimeOsc.start(chimeAt);
+  chimeOsc.stop(chimeAt + 0.4);
 }
 
-export function playAttack(pan = 0, destPan = pan) {
-  if (isMuted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+export function playAttack(pan = 0, destPan = pan, motif) {
+  playEffect(attackSound, pan, destPan, motif);
+}
+
+function attackSound(ctx, pan, destPan, motif) {
+  const output = pannedOutput(ctx, pan, destPan);
+  if (motif && synthesizeAttack(ctx, output, motif)) return;
   const now = ctx.currentTime;
 
   const osc = ctx.createOscillator();
@@ -218,24 +340,17 @@ export function playAttack(pan = 0, destPan = pan) {
   osc.connect(filter);
   filter.connect(gain);
 
-  if (ctx.createStereoPanner) {
-    const panner = ctx.createStereoPanner();
-    panner.pan.setValueAtTime(pan, now);
-    panner.pan.linearRampToValueAtTime(destPan, now + 0.4);
-    gain.connect(panner);
-    panner.connect(ctx.destination);
-  } else {
-    gain.connect(ctx.destination);
-  }
+  gain.connect(output);
 
   osc.start(now);
   osc.stop(now + 0.45);
 }
 
 export function playExplosion(pan = 0) {
-  if (isMuted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+  playEffect(explosionSound, pan);
+}
+
+function explosionSound(ctx, pan) {
   const now = ctx.currentTime;
 
   const noiseSource = ctx.createBufferSource();
@@ -252,7 +367,7 @@ export function playExplosion(pan = 0) {
 
   noiseSource.connect(filter);
   filter.connect(gain);
-  connectWithPan(gain, ctx, pan);
+  gain.connect(pannedOutput(ctx, pan));
 
   const metallicOsc = ctx.createOscillator();
   const metallicGain = ctx.createGain();
@@ -265,7 +380,7 @@ export function playExplosion(pan = 0) {
   metallicGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
 
   metallicOsc.connect(metallicGain);
-  connectWithPan(metallicGain, ctx, pan);
+  metallicGain.connect(pannedOutput(ctx, pan));
 
   noiseSource.start(now);
   metallicOsc.start(now);
@@ -275,9 +390,10 @@ export function playExplosion(pan = 0) {
 }
 
 export function playLpLoss(pan = 0) {
-  if (isMuted) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+  playEffect(lpLossSound, pan);
+}
+
+function lpLossSound(ctx, pan) {
   const now = ctx.currentTime;
 
   const duration = 0.5;
@@ -296,14 +412,15 @@ export function playLpLoss(pan = 0) {
   gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
   osc.connect(gain);
-  connectWithPan(gain, ctx, pan);
+  gain.connect(pannedOutput(ctx, pan));
 
   osc.start(now);
   osc.stop(now + duration);
 }
 
 export function startHologramHum() {
-  if (isMuted) return;
+  humRequested = true;
+  if (isMuted || !mix.sfx || hidden()) return;
   try {
     const ctx = getAudioContext();
     if (!ctx || humNode) return;
@@ -325,23 +442,27 @@ export function startHologramHum() {
     lfoGain.connect(osc.frequency);
 
     humGain = ctx.createGain();
-    humGain.gain.setValueAtTime(0.05, now);
+    humGain.gain.setValueAtTime(.05 * mix.sfx, now);
 
     osc.connect(humGain);
     humGain.connect(ctx.destination);
 
+    humNode = { osc, lfo, lfoGain };
     lfo.start(now);
     osc.start(now);
-
-    humNode = { osc, lfo, lfoGain };
-  } catch (e) {
-    console.error('Failed to start ambient hum:', e);
+  } catch {
+    releaseHum();
   }
 }
 
 export function stopHologramHum() {
+  humRequested = false;
+  releaseHum();
+}
+
+function releaseHum() {
   if (!humNode) return;
-  const now = audioCtx ? audioCtx.currentTime : 0;
+  const now = audioCtx?.currentTime ?? 0;
   for (const source of [humNode.osc, humNode.lfo]) {
     try { source.stop(now); } catch { /* Already stopped or device closed. */ }
   }
@@ -358,27 +479,29 @@ export function stopHologramHum() {
 
 export function startBGM() {
   bgmRequested = true;
-  if (isMuted || bgmIsRunning || (typeof document !== 'undefined' && document.hidden)) return;
+  if (isMuted || !mix.music || hidden() || (bgmInterval !== null && audioCtx?.state !== 'closed')) return;
   const ctx = getAudioContext();
   if (!ctx) return;
-  bgmIsRunning = true;
   let nextNoteTime = ctx.currentTime;
 
   function schedule() {
-    if (ctx !== audioCtx || ctx.state === 'closed') {
+    if (bgmInterval !== handle || ctx !== audioCtx) return;
+    if (ctx.state === 'closed' || hidden()) {
       stopBGMScheduler();
       return;
     }
     // A stalled tab must not synthesize minutes of missed notes on one tick.
     nextNoteTime = Math.max(nextNoteTime, ctx.currentTime);
     while (nextNoteTime < ctx.currentTime + 0.1) {
-      playBgmStep(ctx, nextNoteTime);
+      try { playBgmStep(ctx, nextNoteTime); }
+      catch { stopBGMScheduler(); return; }
       const stepDuration = 60.0 / bgmTempo / 2; // Eighth notes scheduler
       nextNoteTime += stepDuration;
     }
   }
 
-  bgmInterval = setInterval(schedule, 50);
+  const handle = setInterval(schedule, 50);
+  bgmInterval = handle;
 }
 
 export function stopBGM() {
@@ -387,23 +510,21 @@ export function stopBGM() {
 }
 
 function stopBGMScheduler() {
+  releaseBus('music');
   if (bgmInterval !== null) {
     clearInterval(bgmInterval);
     bgmInterval = null;
   }
-  bgmIsRunning = false;
 }
 
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopBGMScheduler();
+      releaseBus('sfx');
+      releaseHum();
       try { audioCtx?.suspend?.().catch?.(() => {}); } catch { /* Optional audio device. */ }
-    } else if (bgmRequested && !isMuted) {
-      startBGM();
-    } else if (humNode && !isMuted) {
-      getAudioContext();
-    }
+    } else syncMix();
   });
 }
 
@@ -448,7 +569,7 @@ function playBgmStep(ctx, time) {
 
   osc.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(bus(ctx, 'music'));
 
   osc.start(time);
   osc.stop(time + 0.25);
@@ -468,7 +589,7 @@ function playBgmStep(ctx, time) {
 
     snSource.connect(snFilter);
     snFilter.connect(snGain);
-    snGain.connect(ctx.destination);
+    snGain.connect(bus(ctx, 'music'));
 
     snSource.start(time);
     snSource.stop(time + 0.1);
@@ -486,7 +607,7 @@ function playBgmStep(ctx, time) {
     hhGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.03);
 
     hhOsc.connect(hhGain);
-    hhGain.connect(ctx.destination);
+    hhGain.connect(bus(ctx, 'music'));
 
     hhOsc.start(time);
     hhOsc.stop(time + 0.04);
@@ -504,7 +625,7 @@ function playBgmStep(ctx, time) {
     beepGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.2);
 
     beepOsc.connect(beepGain);
-    beepGain.connect(ctx.destination);
+    beepGain.connect(bus(ctx, 'music'));
 
     beepOsc.start(time);
     beepOsc.stop(time + 0.22);

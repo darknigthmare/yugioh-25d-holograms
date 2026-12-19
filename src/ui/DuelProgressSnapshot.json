@@ -1,0 +1,354 @@
+{
+  "format": "2026-09-21",
+  "asOf": "2026-10-08",
+  "catalogue": {
+    "native": 14356,
+    "tcg": 13848,
+    "tcgDeckEligible": 13727
+  },
+  "soundSignatures": 32,
+  "metrics": [
+    [
+      "sealed",
+      "Produits avec illustration et tirage complet",
+      50,
+      50
+    ],
+    [
+      "finishes",
+      "Finitions proposées par les produits",
+      20,
+      20
+    ],
+    [
+      "prints",
+      "Cartes des packs avec image locale",
+      394,
+      394
+    ],
+    [
+      "verified",
+      "Cartes avec identité TCG, texte et impression répertoriée",
+      394,
+      394
+    ],
+    [
+      "associations",
+      "Paires carte et rareté répertoriées dans les recettes",
+      1057,
+      1057
+    ],
+    [
+      "documented",
+      "Produits garantissant des raretés répertoriées en mode standard",
+      50,
+      50
+    ],
+    [
+      "samples",
+      "Raretés avec exemple d’impression répertorié",
+      20,
+      20
+    ],
+    [
+      "sealed3d",
+      "Monstres des packs avec modèle individuel",
+      51,
+      51
+    ],
+    [
+      "referenceFrames",
+      "Monstres des packs comparables à leur illustration locale",
+      51,
+      51
+    ],
+    [
+      "banlist",
+      "Limites de copies vérifiées dans la liste embarquée",
+      231,
+      231
+    ],
+    [
+      "fields",
+      "Terrains avec illustration et géométrie",
+      339,
+      339
+    ],
+    [
+      "rules",
+      "Terrains avec un effet testé par le moteur",
+      339,
+      339
+    ],
+    [
+      "scenarios",
+      "Scénarios de Terrain réussis dans le relevé natif",
+      406,
+      406
+    ],
+    [
+      "types",
+      "Silhouettes génériques distinctes par Type",
+      26,
+      26
+    ],
+    [
+      "summonSounds",
+      "Procédures avec un arpège d’invocation dédié",
+      9,
+      9
+    ],
+    [
+      "individual",
+      "Monstres avec un modèle individuel",
+      9375,
+      9375
+    ],
+    [
+      "tcgIndividual",
+      "Monstres jouables en TCG avec un modèle individuel",
+      8894,
+      8894
+    ],
+    [
+      "completeTypes",
+      "Types où chaque monstre possède un modèle individuel",
+      26,
+      26
+    ],
+    [
+      "beast",
+      "Bêtes avec un modèle individuel",
+      431,
+      431
+    ],
+    [
+      "aqua",
+      "Aqua avec un modèle individuel",
+      293,
+      293
+    ],
+    [
+      "thunder",
+      "Tonnerres avec un modèle individuel",
+      153,
+      153
+    ],
+    [
+      "pyro",
+      "Pyros avec un modèle individuel",
+      162,
+      162
+    ],
+    [
+      "machine",
+      "Machines avec un modèle individuel",
+      1060,
+      1060
+    ],
+    [
+      "cyberse",
+      "Cyberse avec un modèle individuel",
+      297,
+      297
+    ],
+    [
+      "rock",
+      "Rochers avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "wingedBeast",
+      "Bêtes Ailées avec un modèle individuel",
+      338,
+      338
+    ],
+    [
+      "fairy",
+      "Elfes avec un modèle individuel",
+      581,
+      581
+    ],
+    [
+      "psychic",
+      "Psychiques avec un modèle individuel",
+      218,
+      218
+    ],
+    [
+      "zombie",
+      "Zombies avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "beastWarrior",
+      "Bêtes-Guerriers avec un modèle individuel",
+      269,
+      269
+    ],
+    [
+      "warrior",
+      "Guerriers avec un modèle individuel",
+      1169,
+      1169
+    ],
+    [
+      "fiend",
+      "Démons avec un modèle individuel",
+      920,
+      920
+    ],
+    [
+      "spellcaster",
+      "Magiciens avec un modèle individuel",
+      813,
+      813
+    ],
+    [
+      "dragon",
+      "Dragons avec un modèle individuel",
+      820,
+      820
+    ],
+    [
+      "fish",
+      "Poissons avec un modèle individuel",
+      147,
+      147
+    ],
+    [
+      "dinosaur",
+      "Dinosaures avec un modèle individuel",
+      151,
+      151
+    ],
+    [
+      "seaSerpent",
+      "Serpents de Mer avec un modèle individuel",
+      107,
+      107
+    ],
+    [
+      "wyrm",
+      "Wyrms avec un modèle individuel",
+      100,
+      100
+    ],
+    [
+      "insect",
+      "Insectes avec un modèle individuel",
+      275,
+      275
+    ],
+    [
+      "plant",
+      "Plantes avec un modèle individuel",
+      258,
+      258
+    ],
+    [
+      "reptile",
+      "Reptiles avec un modèle individuel",
+      194,
+      194
+    ],
+    [
+      "illusion",
+      "Illusions avec un modèle individuel",
+      62,
+      62
+    ],
+    [
+      "divineBeast",
+      "Bêtes Divines avec un modèle individuel",
+      6,
+      6
+    ],
+    [
+      "creatorGod",
+      "Dieux Créateurs avec un modèle individuel",
+      1,
+      1
+    ],
+    [
+      "attackSounds",
+      "Effets d’attaque avec un son associé",
+      31,
+      31
+    ],
+    [
+      "tokens",
+      "Jetons du catalogue avec une géométrie 3D",
+      240,
+      240
+    ],
+    [
+      "tokenShapes",
+      "Formes 3D distinctes parmi les Jetons",
+      229,
+      240
+    ],
+    [
+      "tokenArt",
+      "Jetons avec une illustration de référence locale",
+      143,
+      240
+    ],
+    [
+      "avatars",
+      "Avatars du catalogue avec un modèle 3D",
+      192,
+      192
+    ],
+    [
+      "art",
+      "Cartes avec une image locale dédiée",
+      406,
+      14356
+    ],
+    [
+      "portraits",
+      "Modèles individuels sans image de carte avec portrait 3D",
+      9324,
+      9324
+    ],
+    [
+      "sigils",
+      "Magies et Pièges sans image locale avec emblème de proxy",
+      4626,
+      4626
+    ],
+    [
+      "spellArt",
+      "Magies avec illustration ou emblème",
+      2894,
+      2894
+    ],
+    [
+      "trapArt",
+      "Pièges avec illustration ou emblème",
+      2087,
+      2087
+    ],
+    [
+      "activations",
+      "Animations sonores et visuelles par type de Magie ou Piège",
+      9,
+      9
+    ],
+    [
+      "illustrated",
+      "Cartes avec image locale, portrait 3D ou emblème de proxy",
+      14356,
+      14356
+    ],
+    [
+      "vfx",
+      "Effets de zone du HUD aussi construits en 3D",
+      8,
+      8
+    ]
+  ]
+}

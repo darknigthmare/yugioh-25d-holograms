@@ -14,15 +14,65 @@ La [reprise avec références croisées du 13 octobre](docs/audits/multireferenc
 
 La [continuation des compositions du 15 octobre](docs/audits/illustration-compositions-wave-2026-10-15.md) conserve les différents sujets et leur disposition sur les cartes : poses et vêtements propres à chaque édition, cadrage frontal réinitialisable, halos et charges attachées aux bouches des dragons. Les Jetons Farce-Gamins et Cristal reprennent leurs groupes visibles, dont les sept gemmes distinctes. Les volumes restent stylisés ; les éléments cachés et les petits personnages partiellement visibles sont interprétés.
 
+## Boosters et collection
+
+Depuis la préparation de partie, **Ouvrir les packs** propose 50 produits originaux. Déchirez le haut du sachet ou appuyez sur **Ouvrir**. Les ouvertures gratuites alimentent un classeur local. Examinez les cartes et leurs reflets, comparez 20 finitions et faites tourner les 51 modèles de monstres disponibles dans les packs. Les Decks se chargent dans le constructeur TCG après confirmation si vous avez déjà un Deck personnalisé.
+
+Le mode **Raretés répertoriées**, actif par défaut, associe chaque carte à une rareté documentée pour son numéro. La fiche du proxy indique les références connues. **Logo et tirages** permet aussi de choisir les finitions libres des anciens packs. Les 50 séries et leurs probabilités sont propres au jeu. Voir le [guide des produits scellés](docs/audits/produits-scelles-2026-12-14.md) et les [contrôles des cartes et des impressions](docs/audits/cartes-et-impressions-2026-12-14.md).
+
+## Jouer sur le plateau
+
+En Main Phase, faites glisser une carte depuis votre main vers une zone éclairée. Sur écran tactile, démarrez le geste vers le haut. Un balayage horizontal fait défiler la main. Le repère identifie la zone de Monstre, de Magie et Piège, de Terrain ou l’Échelle Pendule. Relâchez hors cible ou appuyez sur Échap pour annuler. Les éventuels coûts et choix restent à confirmer selon la demande du moteur.
+
+Sur le plateau, la phase actuelle est soulignée en bleu. Les cases dorées permettent de passer directement en **BP** (combat), **M2** (Main Phase 2) ou **EP** (fin du tour). Le moteur vérifie chaque transition. Les cases se verrouillent pendant les choix de cartes et les réponses aux chaînes. Lors d’une sélection multiple, les numéros sur les cartes indiquent leur ordre. Le compteur de chaque pile indique combien de cartes sont sélectionnées. Vous pouvez retirer le dernier choix avant de confirmer.
+
+En **Battle Phase**, faites glisser un monstre autorisé à attaquer vers une carte ciblable ou le bouton d’attaque directe près des points de vie adverses. La flèche devient dorée sur une cible. Le repère compare l’ATK de l’attaquant à la valeur publique en ATK ou DEF de la cible. Une cible cachée reste masquée. Le moteur résout les effets et les dégâts après déclaration. Relâchez ailleurs ou appuyez sur Échap pour annuler. Les commandes au clic et au clavier restent disponibles.
+
+## Magies et Pièges
+
+Sur l’écran de préparation, ouvrez **Magies et Pièges** avec **Voir les cartes**. Recherchez un numéro, un nom ou un extrait du texte anglais. Les filtres permettent de choisir une famille, un type, une restriction de Deck et l’origine du visuel. **Emblèmes V14** regroupe les 4 626 proxies. Chaque carte garde son numéro et son effet du catalogue. **Jouer l’effet** donne un aperçu de l’animation et du son associés à une déclaration. **Ajouter au Deck** utilise le format TCG intégré.
+
+Le [bilan V14](docs/audits/galerie-3d-v14-2026-12-15.md) détaille les 355 images locales de Magies et Pièges, les nouveaux emblèmes, les changements de comportement de l’IA et les essais sur le plateau.
+
+## Galerie des monstres
+
+Depuis la préparation du duel, choisissez **Galerie 3D**. Les 9 375 monstres des 26 Types disposent chacun d’un modèle. Le filtre **Nouveautés V13** affiche les 3 644 ajouts pour les Guerriers, Démons, Magiciens et Dragons. Retrouvez les ajouts V11 et V12 ou filtrez les cartes de l’Extra Deck, jouables, interdites ou hors TCG. Recherchez une carte par nom ou numéro, choisissez le Type et l’Attribut ou saisissez directement le numéro de page.
+
+Faites tourner le modèle au doigt, à la souris ou au clavier. Les flèches ↑ et ↓ changent la hauteur de la caméra. Les boutons latéraux passent d’un monstre à l’autre. Les animations utilisent les effets de combat du plateau avec 31 sons d’attaque associés aux motifs visuels et respectent le réglage de mouvement réduit. Neuf motifs sonores distinguent les procédures d’invocation et le retour du Cimetière. Faites glisser le curseur sous les commandes pour examiner une pose, puis choisissez **Repos**. Un Lien ne peut pas prendre la position de Défense.
+
+Choisissez **Carte et modèle 3D** pour comparer les 51 monstres des packs à leurs illustrations locales. **Superposer** révèle le volume en faisant glisser la séparation directement sur l’image ou avec le curseur accessible au clavier. La jauge de couverture indique la proportion de modèles individuels pour le nom, le Type et l’Attribut recherchés, tous modes d’affichage confondus. **Vue entière** permet de quitter un cadrage rapproché. Les modèles sans illustration locale sont signalés comme des interprétations. Pour conserver l’angle de comparaison, les commandes de hauteur sont désactivées dans ce mode. La couverture mesure la présence d’un modèle par carte. La ressemblance à l’illustration se juge séparément.
+
+**Ajouter au Deck** utilise les limites TCG et choisit la section Main ou Extra. Le jeu emploie 9 324 portraits issus des modèles 3D pour les proxies visibles sans image. Les [mesures et limites de la galerie](docs/audits/galerie-3d-v13-2026-12-15.md) distinguent ces rendus des 406 images de cartes locales.
+
+Dans l’Atlas des Jetons, recherchez aussi les cartes génératrices. La comparaison distingue le visuel du Jeton de celui de sa génératrice.
+
+## Couverture du jeu
+
+Depuis la préparation, ouvrez **Couverture du jeu · règles, cartes et modèles 3D** pour consulter les nombres et pourcentages par catégorie. Le [relevé détaillé du 14 décembre](docs/audits/duel-hud-et-couverture-2026-12-14.md) distingue modèles individuels, silhouettes partagées et effets testés. Vérifiez-le avec `npm run audit:progress`.
+
+## Jouer depuis le plateau
+
+L’en-tête indique le joueur actif, le tour, la phase, le nombre de cartes en main et les LP. Ouvrez **LP et lancers** dans le Journal pour retrouver les derniers coûts, dégâts, soins, dés et pièces. Dans **Options**, réglez séparément le volume des effets et de la musique.
+
+Pendant une Chaîne, **M1** indique la source du premier Maillon et **◎ 1** sa cible. Touchez une réponse ou passez la priorité, puis ouvrez la dernière Chaîne dans le Journal de combat. Les zones hachurées en rouge sont condamnées. Le [guide des Chaînes et des modèles 3D](docs/audits/duel-chaines-modeles-2026-12-14.md) explique aussi les coûts, les commandes Gémeau et Pendule, le rappel du Side Deck et les changements de géométrie.
+
+En combat, choisissez votre attaquant, puis touchez un monstre ou le bouton **Attaque directe** sur les points de vie adverses quand il apparaît. Pour jouer depuis l’Extra Deck ou le Cimetière, touchez la pile éclairée et choisissez l’exemplaire voulu. Les annonces de carte, de Type, d’Attribut et de nombre se confirment sur le plateau. Le [guide du 14 décembre](docs/audits/duel-actions-combat-2026-12-14.md) présente ces choix et les cinq effets d’Invocation de la Vue Réelle.
+
+Quand une pile s’éclaire, touchez le Deck, l’Extra Deck, le Cimetière ou les cartes bannies pour consulter les choix autorisés. Vous pouvez filtrer les grandes piles, sélectionner plusieurs exemplaires, passer en liste et revenir au terrain en conservant vos choix. En fin de tour, jouez une réponse depuis la main ou le terrain, ou passez la priorité. Le moteur confirme l’impact des attaques et le remplacement des décors.
+
+Pour détacher un Matériel Xyz, touchez le monstre éclairé. Pour retirer des compteurs, touchez chaque source et ajustez les quantités avant de confirmer. Pour classer des cartes, touchez-les dans l’ordre souhaité. Les numéros sur les vignettes indiquent leur rang. Le [guide des choix sur le terrain](docs/audits/duel-board-advanced-2026-12-13.md) détaille ces gestes, les corrections en Défense et les sept effets de destruction de la Vue Réelle.
+
+La [vérification du 13 décembre 2026](docs/audits/duel-fidelity-2026-12-13.md) décrit les contrôles de règles, le cadrage des cinq caméras, les effets des 339 Terrains et la reprise du Match entre deux duels.
+
 ## Modes et bibliothèque
 
 | Mode | Moteur et cartes | Validation du Deck |
 | --- | --- | --- |
-| **TCG Advanced strict**, par défaut | Moteur natif ; recherche dans **13 847 cartes TCG** du catalogue local, dont les Terrains admissibles. | Main 40–60, Extra/Side 0–15, copies cumulées et liste Advanced complète du 21 septembre 2026 (dates particulières incluses). Les interdits restent consultables ; OCG et prépublications non confirmées sont exclus du catalogue strict. |
+| **TCG Advanced strict**, par défaut | Moteur natif ; recherche dans **13 848 cartes TCG** du catalogue local, dont les Terrains admissibles. | Main 40–60, Extra/Side 0–15, copies cumulées et liste Advanced complète du 21 septembre 2026 (dates particulières incluses). Les interdits restent consultables ; OCG et prépublications non confirmées sont exclus du catalogue strict. |
 | **Duel libre** | Même moteur natif ; les 339 Terrains, y compris OCG et annoncés, et recherche dans le catalogue CDB local après son chargement. | Même taille et sections ; trois copies combinées par nom, sans liste Forbidden/Limited. Les véritables alias de nom et d’illustration partagent cette limite. |
-| **Anime Sandbox** | Moteur JavaScript historique, pool local de **80 cartes** et recherche API pour l’expérimentation. | Les cartes distantes consultées ne reçoivent pas automatiquement un effet exécutable. Les **29 scripts de Terrain JavaScript** restent distincts des scripts natifs. |
+| **Anime Sandbox** | Moteur JavaScript historique, 80 cartes de départ et recherche dans le catalogue local. L’API peut suggérer des numéros si une recherche par nom échoue. | Le jeu vérifie chaque numéro et récupère les caractéristiques locales. Certains effets restent simplifiés, avec **29 scripts de Terrain JavaScript**. |
 
-Le catalogue de Duel libre contient **14 355 identités de cartes** après normalisation des illustrations alternatives et des doublons provisoires. Il accepte les cartes ordinaires dont les données et scripts sont présents, ainsi que les monstres Normal sans script nécessaire. Les jetons restent créés par le moteur pendant le Duel. Cette présence technique ne certifie pas toutes leurs interactions. Dix cartes hors bibliothèque historique disposent de leurs références JPEG exactes locales, dont les trois Dieux égyptiens, Cyber Dragon, Néos, Utopie, Black Luster Soldier et Floraison de Cendres. Les partenaires sans référence locale utilisent le repli explicitement inconnu.
+Le catalogue de Duel libre contient **14 356 identités de cartes** après normalisation des illustrations alternatives et des doublons provisoires. Il accepte les cartes ordinaires dont les données et scripts sont présents, ainsi que les monstres Normal sans script nécessaire. Les jetons restent créés par le moteur pendant le Duel. Cette présence technique ne certifie pas toutes leurs interactions. Dix cartes hors bibliothèque historique disposent de leurs références JPEG exactes locales, dont les trois Dieux égyptiens, Cyber Dragon, Néos, Utopie, Black Luster Soldier et Floraison de Cendres. Les partenaires sans référence locale utilisent le repli explicitement inconnu.
 
 Le moteur natif décide des phases, Invocations, coûts, cibles, matériaux, zones, chaînes et résultats du combat. L’interface affiche ses décisions et les statistiques qu’il retourne. Les procédures particulières, dont Contact Fusion ou Invocations alternatives, appartiennent aux scripts amont ; leur présence dans le moteur ne vaut pas preuve d’un parcours UI complet pour chaque carte.
 

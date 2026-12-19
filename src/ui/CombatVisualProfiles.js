@@ -1,6 +1,8 @@
 import { FIELD_SPELL_REFERENCE_ART_PALETTES } from './FieldSpellReferenceArtPalettes.js';
 import { getFieldSpellEnvironmentCatalogEntry } from './FieldSpellEnvironmentCatalog.js';
 import { POPULAR_GOD_MODEL_PROFILES } from './HologramPopularGodModels.js';
+import { SOLAR_MOTIFS } from './HologramSolarMotifs.js';
+import { WILDLIFE_PROFILES } from './HologramWildlifeProfiles.js';
 import { POPULAR_STAPLE_PROFILES } from './HologramPopularStapleModels.js';
 import { getTokenMonsterModelProfile, TOKEN_MONSTER_MODEL_PROFILES } from './TokenMonsterModelProfiles.js';
 import { applyReviewedTokenVisualReference } from './ReviewedTokenVisualReferences.js';
@@ -8,6 +10,19 @@ import { applyReviewedTokenVisualReference } from './ReviewedTokenVisualReferenc
 const ATTRIBUTE_COLORS = Object.freeze({
   LIGHT: '#87eaff', DARK: '#ae75ff', FIRE: '#ff7944', WATER: '#38d8ee',
   WIND: '#7fe6a8', EARTH: '#d7b574', DIVINE: '#ffe58a'
+});
+
+// The scene reuses geometry by profile ID. In particular, a Fish replacing
+// an Aqua of the same Attribute must replace the model, even in one batch.
+const GENERIC_ANATOMY = Object.freeze({
+  'winged beast': 'plume-hawk', beast: 'tufted-lynx', plant: 'lantern-bloom',
+  aqua: 'bell-jelly', fish: 'sail-fish', 'sea serpent': 'reef-serpent',
+  fairy: 'prism-moth', reptile: 'frilled-lizard',
+  thunder: 'storm-ram', pyro: 'ember-core', psychic: 'orbit-sage', illusion: 'ocellus-fan',
+  cyberse: 'relay-fox', machine: 'survey-walker', zombie: 'shroud-wraith',
+  'beast-warrior': 'mane-guard', dinosaur: 'ridge-raptor', wyrm: 'jade-wyrm',
+  'divine-beast': 'star-stag', 'divine beast': 'star-stag',
+  'creator-god': 'celestial-loom', 'creator god': 'celestial-loom'
 });
 
 const CARD_PROFILES = Object.freeze({
@@ -24,7 +39,7 @@ const CARD_PROFILES = Object.freeze({
   '13039848': { id: 'stone-soldier', family: 'rock', body: '#658181', accent: '#9bbbb4', eye: '#b8f3ff', attack: 'impact', anatomy: 'carved-stone-giant', referenceArt: '/cards/cropped/13039848.jpg' },
   '71625222': { id: 'time-wizard', family: 'clock', body: '#e87867', accent: '#f2d378', eye: '#82c9ff', attack: 'time-magic', anatomy: 'golden-geared-time-wizard', referenceArt: '/cards/cropped/71625222.jpg' },
   '44508094': { id: 'stardust-dragon', family: 'dragon', body: '#a8d6d9', accent: '#65f5ea', eye: '#68dbff', attack: 'stardust', anatomy: 'silver-feathered-stardust-dragon', referenceArt: '/cards/cropped/44508094.jpg' },
-  '54652250': { id: 'man-eater-bug', family: 'insect', body: '#547b3c', accent: '#a6b758', eye: '#ffcf73', attack: 'pincer' },
+  '54652250': { id: 'man-eater-bug', family: 'insect', body: '#547b3c', accent: '#a6b758', eye: '#ffcf73', attack: 'pincer', referenceArt: '/cards/cropped/54652250.jpg' },
   '31560081': { id: 'magician-of-faith', family: 'faith', body: '#ad343f', accent: '#665791', eye: '#7472bc', hair: '#a54186', skin: '#ebcfb5', attack: 'faith-light', anatomy: 'crimson-robed-faith-mage', referenceArt: '/cards/cropped/31560081.jpg' },
   '26202165': { id: 'sangan', family: 'sangan', body: '#976246', accent: '#c28d60', eye: '#f3d7f0', attack: 'impact', referenceArt: '/cards/cropped/26202165.jpg' },
   '77637979': { id: 'lanphorhynchus', family: 'dragon', digital: true, body: '#d7dee6', accent: '#8ba4b0', hair: '#353948', eye: '#b92537', attack: 'cyber-beam', anatomy: 'cyber-winged-serpent', referenceArt: '/cards/cropped/77637979.jpg' },
@@ -39,6 +54,8 @@ const CARD_PROFILES = Object.freeze({
   '66602787': { id: 'saggi-dark-clown', family: 'magician', bodyMetalness: 0.05, bodyRoughness: 0.62, accentMetalness: 0.08, accentRoughness: 0.55, darkMetalness: 0.08, body: '#17799c', accent: '#dc3b4a', eye: '#e8e66b', attack: 'dark-magic', anatomy: 'asymmetric-jester', referenceArt: '/cards/cropped/66602787.jpg' },
   '28279543': { id: 'curse-of-dragon', family: 'dragon', bodyMetalness: 0.24, bodyRoughness: 0.5, darkMetalness: 0.15, body: '#879451', accent: '#d6d98b', eye: '#e04025', attack: 'dragon-burst', anatomy: 'olive-winged-serpent', referenceArt: '/cards/cropped/28279543.jpg' },
   '39552864': { id: 'mystical-shine-ball', family: 'orb', body: '#e3eef1', accent: '#c6eeff', eye: '#f8fffa', attack: 'faith-light', anatomy: 'shine-ball', referenceArt: '/cards/cropped/39552864.jpg' },
+  ...WILDLIFE_PROFILES,
+  ...SOLAR_MOTIFS,
   ...POPULAR_GOD_MODEL_PROFILES,
   ...POPULAR_STAPLE_PROFILES
 });
@@ -100,16 +117,58 @@ export function resolveHologramMonsterProfile(card = {}) {
       : family === 'warrior' ? 'blade'
         : attribute === 'LIGHT' && family === 'fiend' ? 'lightning'
           : family === 'aquatic' ? 'water' : family === 'insect' ? 'pincer' : 'impact';
-  return Object.freeze({ id: `generic-${digital ? 'link-' : ''}${family}-${attribute.toLowerCase() || 'neutral'}`, family, digital, body: digital ? '#35518e' : accent, accent, eye: '#efffff', attack });
+  const anatomy = Object.hasOwn(GENERIC_ANATOMY, race) ? GENERIC_ANATOMY[race] : null;
+  return Object.freeze({ id: `generic-${digital ? 'link-' : ''}${anatomy || family}-${attribute.toLowerCase() || 'neutral'}`,
+    family, ...(anatomy ? { anatomy } : {}), digital, body: digital ? '#35518e' : accent, accent, eye: '#efffff', attack });
 }
 
-// Explicit presentation motifs for inspected illustrations. These mappings
-// describe source scenery, never a card effect, target, bonus or damage result.
+// Scenery families are already assigned in the visual catalogue. Never
+// interpret the card's name, effect text, current stats or controller here.
+const FIELD_FAMILY_MOTIFS = Object.freeze({
+  umi: 'field-water', swamp: 'field-water',
+  forest: 'field-growth', sogen: 'field-growth',
+  yami: 'field-gloom', graveyard: 'field-gloom',
+  'celestial-light': 'field-radiance', 'temple-sanctuary': 'field-radiance',
+  mountain: 'field-ridges', wasteland: 'field-ridges',
+  cave: 'field-crystal', ice: 'field-crystal',
+  volcanic: 'field-eruption',
+  'city-modern': 'field-skyline',
+  'city-fantasy': 'field-arches', 'castle-palace': 'field-arches',
+  'arena-stadium': 'field-stage', 'theater-amusement': 'field-stage',
+  'industrial-lab': 'field-turbine', 'mechanical-fortress': 'field-turbine',
+  'digital-cyber': 'field-grid',
+  'cosmic-dimensional': 'field-orbits',
+  'toon-world': 'field-story',
+  generic: 'field-seal'
+});
+
+// The inspected landmarks in FieldEnvironment*References take precedence
+// over the family (e.g. Gaia Power's oak, Salamangreat Sanctuary's craters).
+// Keep these exceptions local to avoid bundling the entire 3D scenery here.
 const FIELD_ACTIVATION_MOTIFS = Object.freeze(Object.fromEntries([
-  ['field-water', ['22702055', '82999629', '2084239', '34103656', '26534688', '91027843', '2819435', '77103950']],
-  ['field-growth', ['56594520', '87430998', '87624166', '71645242', '5050644', '76869711', '10080320', '17228908']],
-  ['field-gloom', ['47355498', '59160188', '76871889', '33017655', '84171830', '81788994', '59197169', '93729896']],
-  ['field-radiance', ['56433456', '24382602', '95658967', '80921533', '92107604', '58406094', '675319', '27813661']]
+  ['field-water', ['23213239', '79698395', '94317736', '35546670', '39210885']],
+  ['field-growth', ['56594520', '67616300', '82460246', '5414777', '60514625', '20212491']],
+  ['field-gloom', ['84171830', '63883999', '70122149', '67831115', '86809440', '78082039', '33814281']],
+  ['field-radiance', ['92107604', '13035077', '54250060', '69039982', '26493435', '22829942']],
+  ['field-ridges', ['39730727', '56787189', '5697558', '3129133']],
+  ['field-crystal', ['69408987', '64230128', '12397569', '30761649', '33900648', '66059345', '20720928']],
+  ['field-eruption', ['1295111', '3055018', '3576031', '44352516', '71817640', '72043279', '79555535',
+    '84792926', '28388296', '33700664', '6909330', '25163979', '43338320', '53639887', '69299029']],
+  ['field-skyline', ['26232916', '32353566', '67237709', '77584012', '44139064', '37654623', '17621695']],
+  ['field-arches', ['15388353', '16269385', '67331360', '7617062', '49568943', '34771947', '66750703',
+    '2906939', '39513225', '52518793', '32391631', '26984177', '63017368', '4215636', '46273941']],
+  ['field-stage', ['3875465', '59054773', '36742774', '78710386', '18890039']],
+  ['field-turbine', ['75041269', '4663194', '45383307', '72772445', '32999573', '1127737']],
+  ['field-grid', ['17000165', '11808215', '44710391', '59687381', '18114794', '48015771', '3113667',
+    '12215894', '53039326', '50005218', '91880660', '71832012', '9989792', '27564031', '54631665',
+    '34822850', '1061200', '32354768', '75952542', '13764602']],
+  ['field-orbits', ['8794055', '19162134', '38053381', '22198672', '43912676', '62314831', '15306543',
+    '23377425', '18161786', '71650854']],
+  ['field-story', ['24793135', '56074358', '35550352']],
+  ['field-seal', ['12644061', '48179391', '69296555', '70422863', '55276522', '38057522', '95477924',
+    '53819808', '41371602', '9547962']],
+  ['field-current', ['15854426', '7917970', '92223430', '64213017', '76473843', '59048135', '81777047',
+    '45778932', '50433147', '91002901', '39838559', '1003840', '41128647', '1801154', '40005099']]
 ].flatMap(([shape, ids]) => ids.map(id => [id, shape]))));
 
 /** One source-art palette per published Field Spell; no rule is inferred. */
@@ -124,7 +183,7 @@ export function resolveFieldSourceVisualProfile(kind, card = {}) {
     color: palette[1], secondary: palette[3], accent: palette[4] ?? palette[0],
     duration: kind === 'destroy' ? 700 : 900,
     shape: kind === 'destroy' ? 'shatter' : kind === 'negate' ? 'shield'
-      : FIELD_ACTIVATION_MOTIFS[entry.cardId] || 'rune' });
+      : FIELD_ACTIVATION_MOTIFS[entry.cardId] ?? FIELD_FAMILY_MOTIFS[entry.environmentId] ?? 'rune' });
 }
 
 /** Select effects from public identity/rules identifiers, never card prose. */
@@ -142,7 +201,9 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     if (kind === 'summon') id = /fusion/i.test(card.type || '') ? 'fusion-summon'
       : /synchro/i.test(card.type || '') ? 'synchro-summon'
         : /xyz/i.test(card.type || '') ? 'xyz-summon'
-          : /link/i.test(card.type || '') ? 'link-summon' : 'summon';
+          : /link/i.test(card.type || '') ? 'link-summon'
+            : card.isRitualMonster || /ritual/i.test(card.type || '') ? 'ritual-summon'
+              : card.isPendulumMonster || /pendulum/i.test(card.type || '') ? 'pendulum-summon' : 'summon';
     else if (kind === 'destroy') id = 'shatter';
     else if (kind === 'shield' || kind === 'negate' || (kind !== 'attack' && (cardId === '44095762' || cardId === '40640057'
       || /PREVENT|NEGATE|MIRROR_FORCE/.test(effectCode)))) id = 'shield';
@@ -163,6 +224,13 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     'dark-magic': { color: '#ae55ff', secondary: '#f287e7', duration: 950, shape: 'orb' },
     'time-magic': { color: '#ffdd72', secondary: '#64e5ff', duration: 1000, shape: 'rune' },
     lightning: { color: '#edcfff', secondary: '#ffffff', duration: 780, shape: 'lightning' },
+    raigeki: { color: '#9272ff', secondary: '#fff7b5', duration: 970, shape: 'forked-bolts' },
+    'lightning-storm': { color: '#449fff', secondary: '#efffff', duration: 1080, shape: 'storm-bolts' },
+    'dark-hole': { color: '#8135ce', secondary: '#72f1ff', duration: 1200, shape: 'gravity-wells' },
+    'feather-duster': { color: '#71ebc7', secondary: '#fffbd7', duration: 1150, shape: 'feather-gusts' },
+    'heavy-storm': { color: '#97a1e9', secondary: '#d9ffe4', duration: 1160, shape: 'tornadoes' },
+    'mirror-force': { color: '#697bff', secondary: '#fdceff', duration: 960, shape: 'mirror-rays' },
+    'torrential-tribute': { color: '#0582ed', secondary: '#b5fffa', duration: 1120, shape: 'surges' },
     blade: { color: '#d8fff2', secondary: '#f5ffcf', duration: 640, shape: 'slash' },
     impact: { color: '#ffc979', secondary: '#fff3da', duration: 650, shape: 'impact' },
     water: { color: '#2ebeff', secondary: '#b1ffff', duration: 850, shape: 'orb' },

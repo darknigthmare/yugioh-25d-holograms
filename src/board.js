@@ -1,6 +1,7 @@
 import { playClick } from './audio.js';
 import { getCardCroppedImageUrl, getCardImageUrl } from './cards.js';
 import { escapeHtml, safeImageUrl } from './security.js';
+import { createCardPrint } from './ui/CardPrint.js';
 
 const boardAnimationTimeouts = new Map();
 let boardAnimationGeneration = 0;
@@ -117,6 +118,13 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
     cardFront.style.backgroundImage = `url("${frontImage}")`;
   }
 
+  // Some catalogue entries have rules and no local scan. Keep their front
+  // legible without ever printing the face or name of a hidden card.
+  if (!faceDown && !concealIdentity) {
+    const print = createCardPrint(card, frontImage);
+    if (print) cardFront.appendChild(print);
+  }
+
   const glow = document.createElement('div');
   glow.className = 'card-glow-effect';
   cardFront.appendChild(glow);
@@ -144,6 +152,20 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   });
 
   return cardEl;
+}
+
+// Keep the labels and the live numbers separate. In a narrow projection
+// the values can use the full width without dropping ATK/DEF from the DOM.
+export function updateHologramStats(holo, atk, def) {
+  if (holo.dataset.concealed === 'true') return;
+  for (const [stat, value] of [['atk', atk], ['def', def]]) {
+    const number = holo.querySelector(`.stat-badge.${stat} .holo-value`);
+    if (!number) continue;
+    const text = String(value ?? '—');
+    if (number.textContent === text) continue;
+    number.textContent = text;
+    number.classList.toggle('wide-value', text.length > 4);
+  }
 }
 
 /**
@@ -214,12 +236,13 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     <div class="holo-stats">
       <div class="holo-stat-name">${cardName}</div>
       <div class="holo-stat-atkdef">
-        <span class="stat-badge atk">ATK ${atk}</span>
-        <span class="stat-badge def">DEF ${def !== null ? def : '—'}</span>
+        <span class="stat-badge atk"><span class="holo-label">ATK </span><span class="holo-value"></span></span>
+        <span class="stat-badge def"><span class="holo-label">DEF </span><span class="holo-value"></span></span>
       </div>
     </div>
   `;
 
+  updateHologramStats(holo, atk, def);
   return holo;
 }
 
@@ -380,10 +403,15 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
     const srcY = srcCoords.y;
     const destX = destCoords.x;
     const destY = destCoords.y;
+    const dx = destX - srcX;
+    const dy = destY - srcY;
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
 
     // Create projectile element
     const proj = document.createElement('div');
     proj.className = `attack-projectile ${projType}`;
+    proj.style.setProperty('--shot-color', color);
+    proj.style.setProperty('--shot-heading', `${angle}deg`);
     proj.style.left = `${srcX}px`;
     proj.style.top = `${srcY}px`;
     proj.style.background = `radial-gradient(circle, ${color} 0%, rgba(255,255,255,0.8) 20%, transparent 70%)`;
@@ -401,15 +429,9 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
 
     // Trigger projectile movement using requestAnimationFrame & CSS transitions
     requestAnimationFrame(() => {
-      // Calculate angle and distance for the tail stretching
-      const dx = destX - srcX;
-      const dy = destY - srcY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-      tail.style.width = `${dist}px`;
-      // Rotate tail to point towards destination
-      tail.style.transform = `rotateZ(${angle}deg)`;
+      // Start at the moving core and trail back toward the attacker.
+      tail.style.width = `${Math.min(165, Math.hypot(dx, dy))}px`;
+      tail.style.transform = `translateY(-50%) rotateZ(${angle + 180}deg)`;
 
       // Animate projectile position
       proj.style.transition = boardMotionDuration(500) === 0

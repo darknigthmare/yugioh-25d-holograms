@@ -8,14 +8,18 @@ const indexIn = (value, maximum) => Number.isSafeInteger(value) && value >= 0 &&
 
 export function nativeBoardReference(ref, { choosingPlayer, side, sideForPlayer } = {}) {
   if (![0, 1].includes(ref?.controller) || ![0, 1].includes(choosingPlayer)) return null;
-  // Material order does not identify a separate card on the playmat.
-  if (Number.isSafeInteger(ref.overlay_sequence) || (Number.isSafeInteger(ref.location) && (ref.location & 128))) return null;
+  // The native reader splits OVERLAY into the host zone and the material
+  // offset. The host identifies the clickable pile, never the wire answer.
+  const material = ref.overlay_sequence != null;
+  if (material && (ref.location !== 4 || !indexIn(ref.overlay_sequence, 0xffffffff))) return null;
   const choosingSide = SIDES.has(side) ? side : choosingPlayer === 1 ? 'opponent' : 'player';
   const ownerSide = typeof sideForPlayer === 'function' ? sideForPlayer(ref.controller)
     : ref.controller === choosingPlayer ? choosingSide : choosingSide === 'player' ? 'opponent' : 'player';
   if (!SIDES.has(ownerSide)) return null;
   const target = zoneType => Object.freeze({ side: ownerSide, zoneType });
-  const zone = (zoneType, zoneIndex) => Object.freeze({ side: ownerSide, zoneType, zoneIndex });
+  const zone = (zoneType, zoneIndex) => Object.freeze({
+    side: ownerSide, zoneType, zoneIndex, ...(material ? { material: true } : {})
+  });
   switch (ref.location) {
     case 1: return target('deck'); // No Deck order, including one's own Deck.
     case 2: return ownerSide === 'player' && indexIn(ref.sequence, 0xffff)
@@ -39,7 +43,7 @@ export function nativeBoardReference(ref, { choosingPlayer, side, sideForPlayer 
 
 /** Returns selectors composed only from validated public enums and integers. */
 export function nativeBoardTargetSelector(ref) {
-  if (!SIDES.has(ref?.side)) return null;
+  if (!SIDES.has(ref?.side) || (ref.material && !['monster', 'extra-monster'].includes(ref.zoneType))) return null;
   switch (ref.zoneType) {
     case 'hand': return ref.side === 'player' && indexIn(ref.zoneIndex, 0xffff)
       ? `#player-hand .card-entity[data-hand-index="${ref.zoneIndex}"]` : null;

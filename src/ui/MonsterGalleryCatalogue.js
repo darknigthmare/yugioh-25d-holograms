@@ -1,0 +1,61 @@
+import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
+import { referenceView } from './MonsterGalleryReferences.js';
+
+const fold = text => String(text || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+const types = {
+  'Beast-Warrior': 'Bête-Guerrier', 'Divine-Beast': 'Bête Divine', 'Sea Serpent': 'Serpent de Mer',
+  'Winged Beast': 'Bête Ailée', 'Creator God': 'Dieu Créateur', Beast: 'Bête', Dinosaur: 'Dinosaure',
+  Fairy: 'Elfe', Fiend: 'Démon', Fish: 'Poisson', Insect: 'Insecte', Plant: 'Plante', Psychic: 'Psychique',
+  Rock: 'Rocher', Spellcaster: 'Magicien', Thunder: 'Tonnerre', Warrior: 'Guerrier'
+};
+
+export const galleryType = race => types[race] ?? race;
+
+export function galleryPage(value, pages) {
+  const input = String(value).trim();
+  if (!/^[1-9]\d*$/.test(input)) return null;
+  const number = Number(input);
+  return number <= pages ? number - 1 : null;
+}
+
+export function galleryCatalogue(resources, toolkit) {
+  const seen = new Set();
+  const cards = [];
+  for (const id of resources.cards.keys()) {
+    const native = toolkit.createNativeCardTemplate(resources, id);
+    if (!native || native.card_type !== 'monster' || seen.has(native.id)) continue;
+    seen.add(native.id);
+    const strict = toolkit.createNativeTcgCardTemplate(resources, native);
+    const card = strict ?? native;
+    const profile = resolveHologramMonsterProfile(card);
+    cards.push({
+      card, limit: strict?.tcgCopyLimit ?? null,
+      individual: !profile.id.startsWith('generic-'),
+      recent: /^(guard|blade|abyss|inferno|arcana|draco)13-/.test(profile.wildlifeGroup),
+      previous: /^(dawn|dusk|clan|crypt|psion)12-/.test(profile.wildlifeGroup),
+      v11: /^(aerie|circuit|crag|engine|piston|turbine)11-/.test(profile.wildlifeGroup),
+      search: fold([card.name, card.name_en, card.type, card.race, galleryType(card.race),
+        card.extra_type === 'link' ? 'Lien' : '', card.isPendulumMonster ? 'Pendule' : '',
+        card.isRitualMonster ? 'Rituel' : '', card.id.padStart(8, '0')].join(' '))
+    });
+  }
+  const sort = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+  return cards.sort(({ card: a }, { card: b }) => sort.compare(a.name, b.name) || a.id - b.id);
+}
+
+export function galleryResults(cards, { query, race, attribute, mode }) {
+  const terms = fold(query).split(/\s+/);
+  return cards.filter(entry =>
+    (mode !== 'individual' || entry.individual) && (mode !== 'shared' || !entry.individual)
+    && (mode !== 'recent' || entry.recent)
+    && (mode !== 'previous' || entry.previous)
+    && (mode !== 'v11' || entry.v11)
+    && (mode !== 'tcg' || entry.limit > 0)
+    && (mode !== 'extra' || entry.card.extra_type)
+    && (mode !== 'forbidden' || entry.limit === 0)
+    && (mode !== 'outside' || entry.limit === null)
+    && (mode !== 'reference' || entry.individual && referenceView(entry.card.id))
+    && (!race || entry.card.race === race) && (!attribute || entry.card.attribute === attribute)
+    && terms.every(term => entry.search.includes(term)));
+}

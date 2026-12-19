@@ -131,6 +131,13 @@ export class DuelViewController {
 
   update(gameState) {
     if (this._disposed) return null;
+    // Load the public visual catalogue on entering a Duel. The deck editor
+    // need not download the 3D modules, and audio never delays a game action.
+    if (gameState && !this._profiles) {
+      this._profiles = import('./CombatVisualProfiles.js').then(module => {
+        this._resolveProfile = module.resolveCombatVisualProfile;
+      }).catch(() => { this._profiles = null; });
+    }
     // Preserve identity: this is the live game object shared by every view.
     this.gameState = gameState;
     try {
@@ -156,6 +163,11 @@ export class DuelViewController {
     const currentIndex = DUEL_VIEW_MODES.indexOf(this.mode);
     const nextMode = DUEL_VIEW_MODES[(currentIndex + 1) % DUEL_VIEW_MODES.length];
     return this.setMode(nextMode);
+  }
+
+  attackProfile(card) {
+    if (this._disposed || !card || card.faceDown || card.isFaceDown === true || card.private) return null;
+    return this._resolveProfile?.({ kind: 'attack', card }) ?? null;
   }
 
   playAnimation(event) {

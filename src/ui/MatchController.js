@@ -19,6 +19,7 @@ export class MatchController {
     }
 
     this.engine = options.engine || new MatchEngine(options.engineOptions);
+    this._resolveCard = options.engineOptions?.resolveCard;
     this._playerLabels = {};
     this._duelDecisions = [];
     this._pendingFirstPlayerDecision = null;
@@ -60,11 +61,14 @@ export class MatchController {
       throw new Error('A rematch requires a fresh random-method winner and first-player decision.');
     }
     return this.startMatch({
-      playerIds: state.playerIds, playerLabels: this._playerLabels,
-      decks: state.registeredDecks, formatId: state.formatId,
-      banlistId: CURRENT_TCG_BANLIST_ID,
+      playerLabels: this._playerLabels,
       ...(state.tournamentPolicy ? { tournamentPolicy: state.tournamentPolicy, timeLimitMinutes: state.timeLimitMinutes } : {}),
-      ...options
+      ...options,
+      // A fresh choice never carries a sided Duel layout into Duel 1.
+      // A different registration or format requires a new startMatch.
+      playerIds: state.playerIds,
+      decks: state.registeredDecks, formatId: state.formatId,
+      banlistId: CURRENT_TCG_BANLIST_ID
     });
   }
 
@@ -190,7 +194,7 @@ export class MatchController {
       };
     }
 
-    this._stagedDecks[playerId] = clonePlain(sidedDeck);
+    this._stagedDecks[playerId] = cloneSideDraft(sidedDeck);
     return {
       valid: true,
       issues: [],
@@ -315,6 +319,38 @@ export class MatchController {
     };
   }
 
+  /** Keep the solo score in player-first order even when the AI goes first.
+   * The full editor view includes private Deck data and isn't needed here. */
+  getScoreboard() {
+    const { status, gameNumber, playerIds, scores, winnerId, doubleLoss, lastDuelDrawn } = this.engine.getScoreboard();
+    if (status === 'idle') return { status, label: '', summary: '', next: '' };
+
+    const solo = playerIds.includes('player') && playerIds.includes('opponent');
+    const [left, right] = solo ? ['player', 'opponent'] : playerIds;
+    const name = id => solo ? (id === left ? 'Vous' : 'IA') : this._playerLabels[id];
+    const score = `${name(left)} ${scores[left]}-${scores[right]} ${name(right)}`;
+    const title = status === 'complete'
+      ? doubleLoss ? 'DOUBLE DÉFAITE' : winnerId === left ? 'MATCH GAGNÉ' : 'MATCH PERDU'
+      : `MATCH · DUEL ${gameNumber}`;
+    const label = `${title}\n${score}`;
+    if (status !== 'between_games') return { status, label, summary: '', next: '' };
+
+    // A drawn Duel changes the next Duel number and the chooser, never the
+    // score. Even at 1-1 there may be more than one Duel left to play.
+    let stakes = 'Deux victoires pour gagner le Match';
+    if (scores[left] && scores[right]) stakes = 'La prochaine victoire décide du Match';
+    else if (scores[left]) stakes = solo ? 'Balle de Match pour vous' : `Balle de Match pour ${name(left)}`;
+    else if (scores[right]) stakes = solo ? 'Balle de Match pour l’IA' : `Balle de Match pour ${name(right)}`;
+    const summary = `${score}\n${lastDuelDrawn ? 'Duel nul · ' : ''}${stakes}`;
+    const { randomDecisionRequired, chooserPlayerId, firstPlayerId } = this._pendingFirstPlayerDecision;
+    const subject = id => solo && id === right ? 'L’IA' : name(id);
+    let order;
+    if (randomDecisionRequired) order = 'Nouveau tirage au sort';
+    else if (firstPlayerId) order = solo && firstPlayerId === left ? 'Vous commencez' : `${subject(firstPlayerId)} commence`;
+    else order = solo && chooserPlayerId === left ? 'Choisissez qui commence' : `${subject(chooserPlayerId)} choisit qui commence`;
+    return { status, label, summary, next: `Duel ${gameNumber + 1} · ${order}` };
+  }
+
   /**
    * Stable presentation model: no DOM assumptions and no live engine objects.
    */
@@ -379,7 +415,7 @@ export class MatchController {
         gameNumber: currentDecision.gameNumber,
         firstPlayerId: currentDecision.firstPlayerId,
         decisionPlayerId: currentDecision.decisionPlayerId,
-        completed: state.status !== 'active',
+        completed: state.status !== 'active' && !state.timedOutDuringDuel,
         ...(state.timedOutDuringDuel ? { interrupted: true } : {})
       } : null,
       nextDuel: state.status === 'between_games' ? {
@@ -456,6 +492,29 @@ export class MatchController {
       throw new RangeError(`Unsupported match controller version: ${payload.version}`);
     }
 
+    // A save can alter both copies of a card identically. Rebuild all card
+    // definitions before comparing pools, applying restrictions or rendering.
+    if (this._resolveCard) {
+      const state = payload.engine?.state;
+      if (!state) throw new TypeError('Serialized match state is missing.');
+      for (const decks of [state.registeredDecks, state.activeDecks, payload.controller?.stagedDecks]) {
+        if (!decks || typeof decks !== 'object' || Array.isArray(decks) || Object.keys(decks).length > 2) {
+          throw new TypeError('Serialized match decks are invalid.');
+        }
+        for (const deck of Object.values(decks)) {
+          for (const section of ['mainDeck', 'extraDeck', 'sideDeck']) {
+            if (!Array.isArray(deck?.[section])) continue;
+            if (deck[section].length > (section === 'mainDeck' ? 60 : 15)) throw new RangeError('Deck section too large.');
+            deck[section] = Array.from(deck[section], saved => {
+              const card = this._resolveCard(saved?.id);
+              if (!card) throw new RangeError('Unknown saved card.');
+              return card;
+            });
+          }
+        }
+      }
+    }
+
     const trialEngine = new MatchEngine(this.engine.getValidationOptions());
     trialEngine.formats = clonePlain(this.engine.formats);
     trialEngine.banlists = clonePlain(this.engine.banlists);
@@ -501,7 +560,7 @@ export class MatchController {
       throw new RangeError('Serialized Duel decision history has an invalid length.');
     }
 
-    const duelDecisions = raw.duelDecisions.map((decision, index) => {
+    const duelDecisions = Array.from(raw.duelDecisions, (decision, index) => {
       if (!decision || typeof decision !== 'object' || Array.isArray(decision)) {
         throw new TypeError('Serialized Duel decision is invalid.');
       }
@@ -522,11 +581,11 @@ export class MatchController {
         throw new RangeError('A completed Duel first-player decision is inconsistent.');
       }
       if (
-        state.status === 'active'
+        (state.status === 'active' || state.timedOutDuringDuel)
         && index === state.gameNumber - 1
         && decision.firstPlayerId !== state.currentFirstPlayerId
       ) {
-        throw new RangeError('The active Duel first-player decision is inconsistent.');
+        throw new RangeError('The current Duel first-player decision is inconsistent.');
       }
 
       if (index > 0) {
@@ -617,7 +676,7 @@ export class MatchController {
       if (!validation.valid) {
         throw new RangeError(`Serialized Side Deck draft for ${playerId} is illegal.`);
       }
-      stagedDecks[playerId] = clonePlain(deck);
+      stagedDecks[playerId] = cloneSideDraft(deck);
     }
 
     return {
@@ -665,6 +724,12 @@ export class MatchController {
       sideDeck: Array.isArray(deck.sideDeck) ? deck.sideDeck.length : 0
     };
   }
+}
+
+// A missing optional section is a legal empty section. The editor and
+// launch always receive all three arrays, including for older saves.
+function cloneSideDraft(deck) {
+  return clonePlain({ mainDeck: deck.mainDeck, extraDeck: deck.extraDeck ?? [], sideDeck: deck.sideDeck ?? [] });
 }
 
 function clonePlain(value, seen = new WeakSet(), depth = 0) {

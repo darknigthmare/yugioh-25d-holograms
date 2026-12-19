@@ -1,6 +1,7 @@
 import { getNativeCardReferenceArt } from './NativeCardReferenceArt.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
 import { createTcgFormatPolicy } from '../tcg/TcgCardLegality.js';
+import { RED_EYES_METAL, nativeRedEyesMetalScript } from './NativeRedEyesMetalScript.js';
 import { OcgType as T, OcgScope as S, OcgRace, OcgAttribute, OcgLinkMarker } from './vendor/ocgcore/index.js';
 
 export const NATIVE_UNKNOWN_CARD_IMAGE = '/cards/native-unknown.png';
@@ -30,6 +31,7 @@ function scriptFor(resources, code) {
   for (const path of [filename, `official/${filename}`, `pre-release/${filename}`]) {
     if (typeof resources.scripts.get(path) === 'string') return path;
   }
+  if (filename === RED_EYES_METAL.filename && nativeRedEyesMetalScript(resources.scripts)) return RED_EYES_METAL.source;
   return null;
 }
 
@@ -118,7 +120,8 @@ function convertTemplate(resources, code, data, metadata, sourceScript, deckElig
     image_url_cropped: referenceArt?.cropped.assetPath ?? NATIVE_UNKNOWN_CARD_IMAGE,
     nativeEngine: true, supportedInNative: true, supportedInStrict: false, nativeCatalogueOnly: true,
     nativeDeckEligible: deckEligible,
-    scriptCode: data.code, scriptStatus: sourceScript ? 'bundled' : 'normal-no-script-needed',
+    scriptCode: data.code, scriptStatus: sourceScript === RED_EYES_METAL.source && data.code === 88264978
+      ? 'local-erratum' : sourceScript ? 'bundled' : 'normal-no-script-needed',
     nativeType: data.type, nativeCode: data.code, nativeAlias: data.alias, nativeOT: metadata.ot,
     nativeRace: data.race, nativeAttribute: data.attribute, nativeSetcodes: setcodes,
     setcodes, nativeLinkMarkers: data.link_marker, nativeLevel: data.level, nativeMetadata,
@@ -265,6 +268,21 @@ export function createNativeTcgCardTemplate(resources, cardOrCode) {
 
 export function getNativeTcgCardCatalogueCount(resources) {
   return tcgCatalogue(resources).templates.size;
+}
+
+/** Public names from the selected format. The core still applies the exact
+ * declaration opcodes, including whether it accepts aliases and Tokens. A
+ * Forbidden card can be named even though it cannot be placed in a Deck. */
+export function isPublicNativeDeclaration(resources, rulesMode, code) {
+  const data = lookup(resources.cards, code);
+  const metadata = lookup(resources.metadata, code);
+  if (data?.code !== code || !metadata?.name || (metadata.ot & excludedScopes)) return false;
+  // Two internal token-only rows ("Unknown" and "Prince of Fairies") have
+  // no Monster type. Real Token Monsters can be enabled by ALLOW_TOKENS.
+  if (data.type & T.TOKEN) return Boolean((data.type & T.MONSTER)
+    && (metadata.ot & (rulesMode === 'strict' ? S.TCG : S.TCG | S.OCG)));
+  if (rulesMode === 'strict') return Boolean(createNativeTcgCardTemplate(resources, code));
+  return Boolean(createNativeCardTemplate(resources, code));
 }
 
 export function searchNativeTcgCardCatalogue(resources, query = '', options = {}) {

@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { DuelHUD, publicDuelResult, connectDuelMix, DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
+import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
+import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
+
+const trap = () => assert.fail('A private card or an unconfirmed result was queried');
+const life = { type:'lp-loss', reason:'damage', target:'player', cost:false, previousLP:500,
+  lp:0, delta:-500, amount:800, nativeLPConfirmed:true };
+const dice = { type:'dice-roll', target:'opponent', results:[4, 1], nativeRollId:1, nativeRollConfirmed:true };
+
+test('lethal damage, LP cost, fixed values and recovery have distinct, validated HUD receipts', () => {
+  const detail = publicDuelResult({ ...life, get card() { return trap(); } });
+  assert.deepEqual(detail.values, ['500 → 0 LP', '−500', '800 dégâts']);
+  assert.equal(publicDuelResult({ ...life, cost:true, reason:'cost', amount:500 }).title, 'Vous · Coût');
+  assert.equal(publicDuelResult({ ...life, type:'lp-gain', reason:'recover', lp:1300, delta:800 }).signed, '+800');
+  assert.equal(publicDuelResult({ ...life, type:'lp-update', reason:'update', lp:50, delta:-450, amount:0 }).signed, '−450');
+  for (const patch of [{ private:true }, { nativeLPConfirmed:false }, { cost:true, reason:'cost' },
+    { type:'lp-gain' }, { delta:0 }, { lp:0xffffffff }, { reason:'toString' }]) {
+    assert.equal(publicDuelResult({ ...life, ...patch }), null);
+  }
+});
+
+test('only public, ordered die, coin and simultaneous hand results can reach the log', () => {
+  assert.deepEqual(publicDuelResult(dice).values, ['4','1']);
+  assert.deepEqual(publicDuelResult({ ...dice, type:'coin-toss', results:[false,true] }).values, ['Pile','Face']);
+  assert.deepEqual(publicDuelResult({ type:'hand-result', nativeHandConfirmed:true, player:3, opponent:2 }).values,
+    ['Vous · Feuille', 'Adversaire · Pierre']);
+  for (const patch of [{ type:'inspect', get results() { return trap(); } }, { nativeRollId:0 }, { results:[7] },
+    { nativeRollConfirmed:false }, { results:new Array(2) }, { type:'hand-result', player:1, opponent:2 },
+    { type:'coin-toss', results:[1] }, { type:'coin-toss', results:Array(6).fill(true) }]) {
+    assert.equal(publicDuelResult(Object.assign(Object.create(patch), { target:'opponent',
+      nativeRollConfirmed:patch.nativeRollConfirmed ?? true, nativeRollId:patch.nativeRollId ?? 1,
+      type:patch.type ?? 'dice-roll' })), null);
+  }
+  assert.equal(publicDuelResult({ ...dice, private:true, get results() { return trap(); } }), null);
+});
+
+function fixture() {
+  function node() {
+    return {
+      dataset:{}, children:[], style:{ removeProperty() {} }, removeAttribute() {},
+      setAttribute(k,v) { this[k]=v; }, append(...items) { this.children.push(...items); },
+      prepend(v) { this.children.unshift(v); }, replaceChildren() { this.children=[]; },
+      querySelector(selector) {
+        if (selector === '.duel-fx') return this.children.find(e=>!e.removed);
+        return this[selector] ??= node();
+      },
+      classList:{ contains: k => k === 'duel-fx' }, remove() { this.removed=true; }
+    };
+  }
+  const timers = new Map(), nodes = {}, zone = node();
+  const win = { setTimeout(f) { timers.set(f, f); return f; }, clearTimeout(id) { timers.delete(id); },
+    matchMedia() { return {matches: !!this.reduced}; } };
+  const doc = { defaultView:win, createElement:node, getElementById(id) { return nodes[id] ??= node(); },
+    querySelector(selector) { assert.ok(!selector.includes('hand')); return zone; } };
+  for (const s of ['player','opponent']) doc.getElementById(s+'-life-fill').parentNode = {parentNode:node()};
+  return { doc, win, timers, nodes, zone, hud:new DuelHUD(doc) };
+}
+
+test('public indicators survive the next state projection and reset their timers between duels', () => {
+  const { hud, timers, nodes } = fixture();
+  hud.update({ turnCount:3, currentTurn:'opponent', currentPhase:'battle', playerLP:8200, opponentLP:2000,
+    playerHand:[], opponentHand:{ length:4, get 0(){ return trap(); } } });
+  assert.equal(nodes['player-life-fill'].style.width, '100%');
+  assert.equal(nodes['player-life-fill'].dataset.level, 'bonus');
+  assert.equal(nodes['opponent-life-fill'].dataset.level, 'low');
+  assert.equal(nodes['opponent-hand-total'].textContent, 'Main · 4');
+  hud.handle(life);
+  hud.handle(dice);
+  hud.handle({ ...dice });
+  hud.handle({ ...dice, nativeRollId:2 });
+  assert.equal(hud.history.children.length, 3);
+  assert.equal(timers.size, 2);
+  hud.reset();
+  assert.equal(timers.size, 0);
+  assert.equal(hud.record.hidden, true);
+  assert.equal(hud.history.children.length, 0);
+  hud.handle(dice);
+  assert.equal(hud.history.children.length, 1);
+});
+
+test('compact board and arena consume all eight mapped effects without double rendering, movement or leaks', () => {
+  const { hud, win, zone, timers } = fixture();
+  const loc = { owner:'player', zoneType:'main', zoneIndex:0 };
+  const source = { owner:'player', zoneType:'spell', zoneIndex:1 };
+  const target = { type:'target', ...loc, linkNumber:1 };
+  const events = [target, { type:'cancel-target', source, to:loc }, { type:'equip', source, to:loc },
+    ...[1,-1].map(delta=>({ ...loc, type:'counter-change', delta, count:1, counterType:4 })),
+    { type:'move', to:{owner:'player', zoneType:'banished'}, hidden:false, faceDown:false, card:{} },
+    ...['activation','effect'].map((negation,i)=>({ ...source, type:'chain-negated', negation, negated:true,
+      stage:'negated', card:{}, linkNumber:i+1 }))];
+  for (const e of events) { hud.handle(e, false); hud.handle(e, false); }
+  assert.deepEqual(zone.children.map(x=>x.dataset.fx).sort(), [...DUEL_BOARD_EFFECTS].sort());
+  assert.equal(timers.size, 1);
+  hud.handle({ ...target });
+  hud.handle({ type:'chain-end' });
+  hud.handle({ ...target }, true);
+  hud.handle({ ...target }, false);
+  win.reduced = true;
+  hud.handle({ ...target, linkNumber:2 }, false);
+  assert.equal(zone.children.length, 8);
+  hud.reset();
+  assert.equal(timers.size, 0);
+  assert.equal(zone.children.every(x=>x.removed), true);
+});
+
+test('mix honours a saved zero, ignores out of range values and survives unavailable browser storage', () => {
+  const values = { music:1, sfx:1 }, saved = [];
+  const inputs = {};
+  const doc = { getElementById(id) { return inputs[id] ??= { setAttribute() {}, nextElementSibling:{},
+    addEventListener(name, callback) { this[name] = callback; } }; } };
+  const mix = connectDuelMix(doc, { saved:{music:0, sfx:7}, setAudioMix: input=>Object.assign(values,input),
+    getAudioMix:()=>({...values}), save:v=>{ saved.push(v); return false; } });
+  assert.deepEqual(values, { music:0, sfx:1 });
+  inputs['mix-sfx'].value = '55';
+  inputs['mix-sfx'].input();
+  mix.setMuted(true);
+  assert.deepEqual(saved, [{ music:0, sfx:.55 }]);
+  assert.match(inputs['mix-note'].textContent, /coupé.*indisponible/);
+});
+
+test('progress counters have unique keys, explicit totals, and matching 3D and audio inventories', () => {
+  const snapshot = JSON.parse(readFileSync(new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url)));
+  assert.equal(snapshot.soundSignatures, new Set(DUEL_SOUND_IDS).size);
+  assert.equal(new Set(snapshot.metrics.map(row => row[0])).size, snapshot.metrics.length);
+  for (const [, , n, total] of snapshot.metrics) assert.ok(n >= 0 && n <= total && total > 0);
+  const effects = snapshot.metrics.find(row => row[0] === 'vfx');
+  const count = DUEL_BOARD_EFFECTS.filter(kind => {
+    const fx = createBoardEffect3D({ kind, anchor:[1,0,1], amount:1,
+      source:['cancel-target','equip'].includes(kind) ? [0,0,0] : undefined });
+    fx?.dispose();
+    return !!fx;
+  }).length;
+  assert.deepEqual(effects.slice(2), [count, DUEL_BOARD_EFFECTS.length]);
+});

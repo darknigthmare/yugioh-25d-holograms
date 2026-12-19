@@ -180,18 +180,7 @@ export class TokenModelAtlasPreview {
         for (const material of Array.isArray(object.material) ? object.material : [object.material]) if (material) material.clippingPlanes = clippingPlanes;
       });
     }
-    this.scene.add(this.model);
-    this.model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(this.model);
-    const size = bounds.getSize(new THREE.Vector3());
-    this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
-    this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
-      size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
-    this.floor.position.y = bounds.min.y - .025;
-    this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
-    this.floor.visible = !this.illustrationFrame;
-    this.camera = this.illustrationFrame ? new THREE.OrthographicCamera(-2.2, 2.2, 4.3, -.1, .1, 100)
-      : new THREE.PerspectiveCamera(37, 1, .1, 80);
+    this.frameModel();
     this.renderer.domElement.setAttribute('aria-label', this.compositionModel
       ? `Composition 3D de l’illustration : ${this.compositionModel.subjects.map(subject => subject.name).join(' et ')}`
       : `Modèle 3D du Jeton : ${profile.name}`);
@@ -213,6 +202,21 @@ export class TokenModelAtlasPreview {
     this.host.dataset.tokenPose = avatarId ? 'illustration' : this.defense ? 'defense' : 'attack';
     this.recenter();
     return true;
+  }
+
+  frameModel() {
+    this.scene.add(this.model);
+    this.model.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(this.model);
+    const size = bounds.getSize(new THREE.Vector3());
+    this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
+    this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
+      size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
+    this.floor.position.y = bounds.min.y - .025;
+    this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
+    this.floor.visible = !this.illustrationFrame;
+    this.camera = this.illustrationFrame ? new THREE.OrthographicCamera(-2.2, 2.2, 4.3, -.1, .1, 100)
+      : new THREE.PerspectiveCamera(37, 1, .1, 80);
   }
 
   setPose(pose) {
@@ -238,7 +242,9 @@ export class TokenModelAtlasPreview {
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
     if (width !== this.lastWidth || height !== this.lastHeight) { this.renderer.setSize(width, height, false); this.lastWidth = width; this.lastHeight = height; }
-    if (this.illustrationFrame) {
+    if (this.referenceCamera) {
+      this.referenceCamera(width / height);
+    } else if (this.illustrationFrame) {
       const frame = this.illustrationFrame;
       const aspect = width / height;
       const halfHeight = Math.max((frame.top - frame.bottom) / 2, (frame.right - frame.left) / (2 * aspect)) * 1.05;
@@ -256,7 +262,10 @@ export class TokenModelAtlasPreview {
       const vertical = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const horizontal = Math.atan(Math.tan(vertical) * this.camera.aspect);
       const distance = this.radius * 1.13 / Math.sin(Math.min(vertical, horizontal));
-      this.camera.position.set(0, this.target.y + distance * .075, distance);
+      const tilt = (this.elevation || 0) * Math.PI / 180;
+      this.camera.position.set(0,
+        this.target.y + distance * (Math.sin(tilt) + .075 * Math.cos(tilt)),
+        distance * (Math.cos(tilt) - .075 * Math.sin(tilt)));
       this.camera.far = distance + this.radius + 15;
       this.camera.lookAt(this.target);
     }

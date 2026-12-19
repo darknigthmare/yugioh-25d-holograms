@@ -275,6 +275,7 @@ test('later native query identities cannot reveal cards before their own public 
 });
 
 test('all 339 field sources have activation/destruction/negation profiles from their archived source palettes', () => {
+  const activationShapes = new Set();
   for (const entry of FIELD_SPELL_ENVIRONMENT_CATALOG) {
     const palette = FIELD_SPELL_REFERENCE_ART_PALETTES[entry.cardId];
     for (const kind of ['activate', 'destroy', 'negate']) {
@@ -282,10 +283,15 @@ test('all 339 field sources have activation/destruction/negation profiles from t
       assert.equal(profile.sourceCardId, entry.cardId);
       assert.equal(profile.color, palette[1]);
       assert.equal(profile.secondary, palette[3]);
-      if (kind === 'activate') assert.ok(['rune', 'field-water', 'field-growth', 'field-gloom', 'field-radiance'].includes(profile.shape));
+      if (kind === 'activate') activationShapes.add(profile.shape);
       else assert.equal(profile.shape, kind === 'destroy' ? 'shatter' : 'shield');
     }
   }
+  assert.deepEqual(activationShapes, new Set([
+    'field-water', 'field-growth', 'field-gloom', 'field-radiance', 'field-ridges', 'field-crystal',
+    'field-eruption', 'field-skyline', 'field-arches', 'field-stage', 'field-turbine', 'field-grid',
+    'field-orbits', 'field-story', 'field-seal', 'field-current'
+  ]));
   assert.equal(resolveFieldSourceVisualProfile('activate', { id: '101403071' }), null);
   assert.equal(resolveCombatVisualProfile({ kind: 'activate', card: { id: String(fieldCode) }, profile: 'ancient-forest-destruction' }).shape, 'roots');
 });

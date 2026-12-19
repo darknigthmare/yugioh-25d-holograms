@@ -23,7 +23,7 @@ const freeOptions = { native: true, format: 'ALL',
 
 test('full CDB search preserves the local 390 catalogue and existing original templates', () => {
   assert.equal(NATIVE_CARDS.length, 390);
-  assert.equal(getNativeCardCatalogueCount(resources), 14355);
+  assert.equal(getNativeCardCatalogueCount(resources), 14356);
   assert.equal(createNativeCardTemplate(resources, 89631139), getNativeCardTemplate(89631139));
   assert.equal(createNativeCardTemplate(resources, 62265044), getNativeCardTemplate(62265044));
   assert.equal(NATIVE_CARDS.length, 390, 'search does not register the full CDB in strict mode');

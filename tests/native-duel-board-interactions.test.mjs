@@ -69,9 +69,10 @@ test('public spatial mapping never reads a hidden identity, Deck order or opposi
   }
 });
 
-test('hidden hands and non-rendered material or legacy zones force complete fallback', () => {
+test('hidden hands and malformed material or legacy zones force complete fallback', () => {
   for (const card of [ref(0, { controller: 1, location: 2, position: 8 }),
-    ref(0, { overlay_sequence: 0 }), ref(0, { location: 132 }), ref(6, { location: 8 })]) {
+    ref(0, { overlay_sequence: -1 }), ref(0, { overlay_sequence: 0, location: 8 }),
+    ref(0, { overlay_sequence: 0.5 }), ref(0, { location: 132 }), ref(6, { location: 8 })]) {
     const request = translateNativePrompt({ type: 15, player: 0, min: 1, max: 1, selects: [ref(0), card] }).request;
     const model = nativeBoardDecisionTargets(request);
     assert.equal(model.unresolved, true);
@@ -134,4 +135,21 @@ test('selector construction rejects malformed sides, oversized zones and selecto
     { side: 'opponent', zoneType: 'hand', zoneIndex: 0 },
     { side: 'player', zoneType: 'spell', zoneIndex: '0"] *' },
     { side: 'player', zoneType: 'deck"] *' }]) assert.equal(nativeBoardTargetSelector(value), null);
+});
+
+test('a Material points to its physical host, independently of the core response and material indices', () => {
+  for (const player of [0, 1]) {
+    const translated = translateNativePrompt({ type: 15, player, min: 1, max: 1,
+      selects: [ref(4, { controller: player, overlay_sequence: 1 }),
+        ref(4, { controller: player, overlay_sequence: 0 }),
+        ref(5, { controller: 1 - player, overlay_sequence: 0 })]
+    }, { side: 'player', sideForPlayer: controller => controller === player ? 'player' : 'opponent' });
+    const model = nativeBoardDecisionTargets(translated.request);
+    assert.equal(model.unresolved, false);
+    assert.deepEqual(model.targets[0].boardRef, { side: 'player', zoneType: 'monster', zoneIndex: 4, material: true });
+    assert.deepEqual(model.targets[1].boardRef, model.targets[0].boardRef);
+    assert.deepEqual(model.targets[2].boardRef, { side: 'opponent', zoneType: 'extra-monster', zoneIndex: 1, material: true });
+    assert.equal(model.targets[2].selector, '.card-zone[data-zone-type="extra-monster"][data-index="1"]');
+    assert.deepEqual(translated.toResponse([model.targets[1].value]), { type: 5, indicies: [1] });
+  }
 });

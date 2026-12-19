@@ -1,3 +1,5 @@
+import { buildIllustratedTokenStudy } from './HologramTokenStudies.js';
+import { buildTokenMotif, withTokenFinish } from './HologramTokenMotifs.js';
 import * as THREE from 'three';
 import { buildTokenBotanicalAnatomy } from './HologramTokenBotanicalModels.js';
 import { buildTokenCreatureAnatomy } from './HologramTokenCreatureModels.js';
@@ -23,7 +25,15 @@ export const TOKEN_RENDER_ANATOMIES = Object.freeze([
  */
 export function buildTokenMonsterAnatomy(profile, helpers) {
   if (profile?.family !== 'token') return false;
+  const finished = withTokenFinish(profile);
+  buildAnatomy(finished, helpers);
+  if (finished !== profile) buildTokenMotif(finished, helpers);
+  return true;
+}
+
+function buildAnatomy(profile, helpers) {
   if (buildTokenIllustratedGroups(profile, helpers)
+      || buildIllustratedTokenStudy(profile, helpers)
       || buildTokenBotanicalAnatomy(profile, helpers)
       || buildTokenCreatureAnatomy(profile, helpers)
       || buildTokenIllustratedExceptions(profile, helpers)

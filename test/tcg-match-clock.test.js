@@ -74,3 +74,40 @@ test('an expired saved round remains expired and cannot regain time after rollba
   assert.ok(saved.deadlineEpochMs <= wall);
   assert.equal(new TCGMatchClock({ ...options, snapshot: saved }).expired, true);
 });
+
+test('a clock adjustment after saving cannot add time on reload, including after expiration', () => {
+  let wall = 10_000_000, mono = 0;
+  const options = { wallNow: () => wall, monotonicNow: () => mono };
+  const original = new TCGMatchClock(options);
+  wall += 30 * 60_000;
+  mono += 30 * 60_000;
+  const snapshot = original.serialize();
+  wall -= 3 * 60_000;
+  const restored = new TCGMatchClock({ ...options, snapshot });
+  assert.equal(restored.label(), '20:00');
+  wall += 20 * 60_000;
+  const expired = restored.serialize();
+  wall -= 5 * 60_000;
+  assert.equal(new TCGMatchClock({ ...options, snapshot: expired }).expired, true);
+});
+
+test('legacy v1 clocks retain their deadline and malformed remaining budgets are rejected', () => {
+  const wallNow = () => 5_000_000;
+  const snapshot = { version: 1, deadlineEpochMs: 5_060_000 };
+  assert.equal(new TCGMatchClock({ wallNow, snapshot }).label(), '01:00');
+  for (const remainingMs of [null, '60000', -1, 3_000_001, NaN, Infinity]) {
+    assert.throws(() => new TCGMatchClock({ wallNow, snapshot: { ...snapshot, remainingMs } }), TypeError);
+  }
+});
+
+test('a pagehide save cannot extend the previous deadline when wall and monotonic samples round differently', () => {
+  let wall = 10_000, mono = 0;
+  const clock = new TCGMatchClock({ wallNow: () => wall, monotonicNow: () => mono });
+  mono = 0.75;
+  const edit = clock.serialize();
+  wall += 1;
+  mono = 1.1;
+  const pagehide = clock.serialize();
+  assert.ok(pagehide.deadlineEpochMs <= edit.deadlineEpochMs);
+  assert.ok(pagehide.remainingMs <= edit.remainingMs);
+});

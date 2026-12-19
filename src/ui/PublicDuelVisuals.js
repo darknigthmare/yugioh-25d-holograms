@@ -1,4 +1,11 @@
 const SIDES = ['player', 'opponent'];
+const MASS_PROFILES = Object.freeze({
+  12580477: 'raigeki', 12580478: 'raigeki', 53129443: 'dark-hole',
+  18144506: 'feather-duster', 18144507: 'feather-duster', 18144508: 'feather-duster',
+  14532163: 'lightning-storm', 14532164: 'lightning-storm', 19613556: 'heavy-storm',
+  44095762: 'mirror-force', 53582587: 'torrential-tribute'
+});
+const BOARD_SLOT_COUNTS = Object.freeze({ main: 5, spell: 5, extra: 2, field: 1 });
 const SUMMON_VISUAL_PROFILES = Object.freeze({
   fusion: 'fusion-summon', synchro: 'synchro-summon', xyz: 'xyz-summon',
   link: 'link-summon', ritual: 'ritual-summon', pendulum: 'pendulum-summon',
@@ -43,6 +50,48 @@ function publicCard(card) {
   ));
 }
 
+/** Project only the one public quantity relevant to this successful procedure.
+ * Never inspect the identities of materials or a later occupant of this slot. */
+function publicSummonDetail(event) {
+  const bounded = (n, max) => Number.isInteger(n) && n > 0 && n <= max;
+  switch (event.summonType) {
+    case 'fusion':
+      return bounded(event.fusionMaterialCount, 12) ? { strands: event.fusionMaterialCount } : null;
+    case 'synchro': {
+      const value = event.card.nativeStats?.level;
+      return bounded(value, 13) ? { level: value } : null;
+    }
+    case 'xyz': {
+      const value = event.card.nativeStats?.rank;
+      return bounded(value, 13) ? { rank: value } : null;
+    }
+    case 'link': {
+      const markers = event.card.nativeStats?.linkMarkers;
+      return bounded(markers, 0x1ef) && !(markers & 0x10) ? { markers } : null;
+    }
+    case 'pendulum':
+      return bounded(event.pendulumGroup, 1e9) ? { group: event.pendulumGroup } : null;
+    default: return null;
+  }
+}
+
+function publicDestructionSlots(slots) {
+  // Two rows of five per side, two Field Zones and two shared Extra Zones.
+  if (!Array.isArray(slots) || !slots.length || slots.length > 24) return null;
+  const refs = [];
+  const seen = new Set();
+  for (const slot of slots) {
+    const { owner, zoneType, zoneIndex } = slot ?? {};
+    if (!SIDES.includes(owner) || !Object.hasOwn(BOARD_SLOT_COUNTS, zoneType)
+      || !Number.isInteger(zoneIndex) || zoneIndex < 0 || zoneIndex >= BOARD_SLOT_COUNTS[zoneType]) return null;
+    const key = publicMonsterVisualKey(zoneType === 'extra' ? 'shared' : owner, zoneType, zoneIndex);
+    if (seen.has(key)) return null;
+    seen.add(key);
+    refs.push(Object.freeze({ owner, zoneType, zoneIndex }));
+  }
+  return refs;
+}
+
 function monsterEntries(game, side) {
   if (typeof game?.getMonsterEntries === 'function') return game.getMonsterEntries(side);
   const main = (game?.[`${side}Monsters`] || []).flatMap((card, zoneIndex) => (
@@ -81,7 +130,7 @@ export function createPublicFieldHolograms(game, positionResolver = () => undefi
 
 /** Animation payloads are reconstructed, never forwarded with live card state. */
 export function createPublicCombatVisual(event, game, positionResolver = () => undefined) {
-  if (!event || event.faceDown === true) return null;
+  if (!event || event.faceDown === true || event.hidden === true || event.private === true) return null;
   const type = event.type;
   let owner = event.attackerSide || event.target;
   let kind;
@@ -91,28 +140,43 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   let targetCard = null;
   let profile;
   let targetPoseKind;
+  let destructionSlots = null;
+  let summonDetail = null;
   let ruleChange = null;
   const zoneRef = (side, zoneType, zoneIndex) => ({ owner: side, zoneType: zoneType || 'main', zoneIndex });
-  if (type === 'attack-direct' || type === 'attack-monster') {
-    owner = type === 'attack-direct' ? (event.target === 'player' ? 'opponent' : 'player') : event.attackerSide;
+  const impact = type === 'attack-impact';
+  const declaration = (type === 'attack-direct' || type === 'attack-monster') && Boolean(event.nativeAttackId);
+  if (type === 'attack-direct' || type === 'attack-monster' || impact) {
+    if (impact && (event.nativeBattleConfirmed !== true || !event.nativeAttackId
+      || typeof event.direct !== 'boolean')) return null;
+    const direct = impact ? event.direct : type === 'attack-direct';
+    owner = direct ? (event.target === 'player' ? 'opponent' : 'player') : event.attackerSide;
     source = zoneRef(owner, event.atkZoneType, event.atkZoneIndex);
-    const entry = monsterEntries(game, owner).find(item => item.zoneType === source.zoneType && item.zoneIndex === source.zoneIndex);
+    // A native batch may already have replaced the attacker in this slot.
+    // Its public declaration is the authority for this attack's palette.
+    const entry = !declaration && !impact && monsterEntries(game, owner)
+      .find(item => item.zoneType === source.zoneType && item.zoneIndex === source.zoneIndex);
     card = publicCard(entry?.card || event.card);
     if (!card) return null;
     const opponent = owner === 'player' ? 'opponent' : 'player';
-    target = type === 'attack-direct' ? { owner: opponent, direct: true } : zoneRef(opponent, event.defZoneType, event.defZoneIndex);
+    target = direct ? { owner: opponent, direct: true } : zoneRef(opponent, event.defZoneType, event.defZoneIndex);
     kind = 'attack';
   } else if (['summon', 'flip-summon', 'destroy', 'reborn-cinematic'].includes(type)) {
+    if (type === 'destroy' && event.nativeMassDestruction === true) return null;
     source = zoneRef(owner, event.zoneType, event.zoneIndex);
     kind = type === 'destroy' ? 'destroy' : 'summon';
+    if (kind === 'summon' && (event.nativeSummonConfirmed === false || event.negated === true)) return null;
     card = publicCard(event.card);
     if (kind === 'summon') {
       // A revived Fusion is an ordinary Special Summon. Printed card type
       // alone cannot identify the procedure that actually succeeded.
       if (event.nativeSummonConfirmed === true) {
+        if (!card || !['main', 'extra'].includes(source.zoneType) || !Number.isInteger(source.zoneIndex)
+          || source.zoneIndex < 0 || source.zoneIndex >= BOARD_SLOT_COUNTS[source.zoneType]) return null;
         profile = event.summonType === 'special' && event.nativeRevivalConfirmed === true
           && event.revivalFrom?.zoneType === 'graveyard' ? 'revival'
           : SUMMON_VISUAL_PROFILES[event.summonType] || 'summon';
+        if (type === 'summon') summonDetail = publicSummonDetail(event);
       } else if (type === 'reborn-cinematic') profile = 'revival';
       else if (type === 'flip-summon') profile = 'flip-summon';
     }
@@ -154,6 +218,29 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     ({ kind, profile, poseKind: targetPoseKind } = fieldVisual);
     ruleChange = publicFieldRuleChange(event, fieldVisual.changeKind);
     if (fieldVisual.changeKind && !ruleChange) return null;
+  } else if (type === 'native-mass-destruction') {
+    if (event.resolved !== true || event.negated === true || !SIDES.includes(event.sourceSide)
+      || !Number.isInteger(event.sourceZoneIndex) || event.sourceZoneIndex < 0 || event.sourceZoneIndex >= 5
+      || !Number.isInteger(event.linkNumber) || event.linkNumber < 1 || event.linkNumber > 256) return null;
+    card = publicCard(event.card);
+    profile = MASS_PROFILES[Number(card?.id)];
+    if (!profile) return null;
+    destructionSlots = publicDestructionSlots(event.slots);
+    if (!destructionSlots) return null;
+    kind = 'activate';
+    owner = event.sourceSide;
+    source = zoneRef(owner, 'spell', event.sourceZoneIndex);
+  } else if (type === 'native-spell-result') {
+    if (event.resolved !== true || event.negated === true || !SIDES.includes(event.target)) return null;
+    card = publicCard(event.card);
+    if (!card) return null;
+    if (Number(card.id) === 5318639 && ['spell', 'field'].includes(event.zoneType)) profile = 'typhoon';
+    else if (Number(card.id) === 14087893 && ['main', 'extra'].includes(event.zoneType)) profile = 'moon';
+    else return null;
+    kind = 'activate';
+    owner = event.sourceSide;
+    source = zoneRef(owner, 'spell', event.sourceZoneIndex);
+    target = zoneRef(event.target, event.zoneType, event.zoneIndex);
   } else if (['mystical-space-typhoon-cinematic', 'book-of-moon-cinematic'].includes(type)) {
     kind = 'activate';
     source = zoneRef(owner, event.zoneType, event.zoneIndex);
@@ -172,7 +259,11 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     card = publicCard(event.card);
     // A native declaration starts a Chain. Its larger Field motif belongs to
     // the subsequent successful field-source-change, after resolution.
-    if (type === 'activate' && event.nativeChain === true && source.zoneType === 'field') profile = 'spell-rune';
+    if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
+      || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
+    if (type === 'activate' && event.nativeChain === true && MASS_PROFILES[Number(card?.id)]) {
+      profile = [44095762, 53582587].includes(Number(card.id)) ? 'trap-rune' : 'spell-rune';
+    }
     // Cinematic callbacks follow actual effect resolution, not text heuristics.
     if (type === 'raigeki-cinematic') card = Object.freeze({ id: '12580477', race: 'Normal', type: 'Spell Card' });
   } else {
@@ -180,7 +271,15 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   }
   if (!SIDES.includes(owner)) return null;
   const locate = ref => {
-    if (!ref || ref.direct || !Number.isInteger(ref.zoneIndex)) return ref;
+    if (!ref || ref.direct) return ref;
+    // A pile has one visible anchor, irrespective of the card's ordinal.
+    // Hand effects originate at the controller's console, even if a hand
+    // index happened to coincide with an occupied Monster Zone.
+    if (ref.zoneType === 'hand') return { owner: ref.owner, direct: true };
+    if (['deck', 'graveyard', 'banished', 'extra-deck'].includes(ref.zoneType)) {
+      return positionResolver({ owner: ref.owner, zoneType: ref.zoneType }) || { owner: ref.owner, direct: true };
+    }
+    if (!Number.isInteger(ref.zoneIndex)) return ref;
     const position = positionResolver(ref);
     return Array.isArray(position) && kind === 'attack'
       ? [position[0], position[1] + 1.5, position[2]] : position || ref;
@@ -198,9 +297,14 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     && Number.isInteger(target.zoneIndex)
       ? Object.freeze({ ...target }) : undefined;
   return Object.freeze({ kind, source: locate(source), ...(sourceRef ? { sourceRef } : {}),
+    ...(kind === 'summon' && event.nativeSummonConfirmed === true ? { nativeSummonConfirmed: true } : {}),
+    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(locate)) } : {}),
+    ...(summonDetail ? { summonDetail: Object.freeze(summonDetail) } : {}),
     ...(target ? { target: locate(target) } : {}), ...(targetRef ? { targetRef } : {}),
     ...(card ? { card } : {}), ...(profile ? { profile } : {}),
     ...(targetCard ? { targetCard } : {}),
+    ...(declaration ? { attackStage: 'charge' } : {}),
+    ...(impact ? { attackStage: 'impact' } : {}),
     ...(type === 'attack-negated' && event.nativeAttackNegated === true ? { nativeAttackNegated: true } : {}),
     ...(ruleChange ? { ruleChange } : {}),
     ...(targetPoseKind ? { poseTarget: 'target', poseKind: targetPoseKind } : {}) });

@@ -135,12 +135,15 @@ def run(page,url,out,report,draft):
     report['checks']['summonAndFieldThroughRealControls']=True
 
     # The formerly fullscreen End Phase list must now decorate the actual Hand.
-    click(page,'#btn-end-turn',mobile);wait_dock(page,'RÉPONDRE À LA CHAÎNE')
+    assert page.locator('#phase-end').is_enabled()
+    assert page.locator('#phase-battle').is_disabled()
+    click(page,'#phase-end',mobile);wait_dock(page,'RÉPONDRE À LA CHAÎNE')
     assert not page.locator('#decision-modal').is_visible()
     mst='#player-hand .card-entity[data-id="5318639"]'
     assert 'board-decision-target' in page.locator(mst).get_attribute('class')
     assert page.locator('#btn-end-turn').is_disabled()
     assert page.locator('#btn-next-phase').is_disabled()
+    assert not page.locator('button.phase-step:enabled').count()
     capture(page,out,'end-turn-spatial-chain',report)
     report['checks']['endPhaseCardsSelectableWithoutModalAndPhaseButtonsSuspended']=True
     click(page,mst,mobile)
@@ -219,6 +222,10 @@ def run(page,url,out,report,draft):
         report['battleTargetLabel']=targets.first.get_attribute('aria-label')
         before_log=page.locator('#log-content .log-entry').count()
         before_lp=int(page.locator('#opponent-lp').inner_text())
+        # Normal AI keeps its 1200 ATK monster against La Jinn rather
+        # than attacking into 1800 on the previous turn.
+        assert before_lp == 8000
+        assert targets.first.locator('.card-entity[data-id="20409757"]').count() == 1
         page.evaluate("""()=>{window.__auditBattleClicks=[];document.addEventListener('click',event=>{const z=event.target.closest?.('.card-zone');window.__auditBattleClicks.push({tag:event.target.tagName,id:event.target.id,className:String(event.target.className),zone:z?{side:z.dataset.side,type:z.dataset.zoneType,index:z.dataset.index}:null});},{capture:true});}""")
         targets.first.tap() if mobile else targets.first.click()
         # The core's async advance starts before its first stateChanged paint.
@@ -228,14 +235,15 @@ def run(page,url,out,report,draft):
         report['battleClickTargets']=page.evaluate('window.__auditBattleClicks')
         report['battleLp']=page.evaluate("()=>({player:document.querySelector('#player-lp').textContent,opponent:document.querySelector('#opponent-lp').textContent})")
         report['battlePublicLog']=page.locator('#log-content .log-entry').all_inner_texts()[-8:]
-        ui.wait_until(page,"expected=>Number(document.querySelector('#opponent-lp').textContent)===expected",before_lp-1800)
+        ui.wait_until(page,"expected=>Number(document.querySelector('#opponent-lp').textContent)===expected",before_lp-600)
+        assert page.locator('.opponent-m-zone .card-entity[data-id="20409757"]').count() == 0
         report['battleLp']=page.evaluate("()=>({player:document.querySelector('#player-lp').textContent,opponent:document.querySelector('#opponent-lp').textContent})")
         # A second click on an already-used attacker must neither offer targets
         # nor apply another native attack or damage this turn.
         click(page,'.player-m-zone .card-entity[data-id="97590747"]',mobile)
         assert page.locator('.player-m-zone.attacker-active').count()==0
-        assert int(page.locator('#opponent-lp').inner_text())==before_lp-1800
-        report['checks']['real1800DamageAndAttackerSpentThisTurn']=True
+        assert int(page.locator('#opponent-lp').inner_text())==before_lp-600
+        report['checks']['real600DamageAndAttackerSpentThisTurn']=True
         capture(page,out,'native-battle-after-real-target',report)
         report['checks']['actualAttackThroughOfferedOpposingZoneAndNativeResponseWindows']=True
     else:

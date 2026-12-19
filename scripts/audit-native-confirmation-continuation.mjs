@@ -101,8 +101,14 @@ export async function auditNativeConfirmationContinuation() {
     s.add(23635815, 1 - caster, L.DECK).start(); if (caster) endTurn(s);
     perform(s, 'special', 15521027); perform(s, 'activate', 15521027); requireChain(s, 15521027);
     assert.ok(s.messages.some(m => m.type === 30));
-    for (const viewer of [0, 1]) assert.deepEqual(get('after', viewer).events.filter(e => e.type === 'reveal'), get('before', viewer).events.filter(e => e.type === 'reveal'));
-    return { publicExcavationEventsUnchanged: true };
+    for (const viewer of [0, 1]) {
+      const archived = get('before', viewer).events.filter(e => e.type === 'reveal');
+      const reveals = get('after', viewer).events.filter(e => e.type === 'reveal');
+      assert.ok(reveals.length > 0 && reveals.every(e => e.zoneType === 'deck' && !Object.hasOwn(e, 'zoneIndex')));
+      // A public excavation reveals the cards in order, without the internal Deck offsets.
+      assert.deepEqual(reveals, archived.map(({ zoneIndex, ...publicEvent }) => publicEvent));
+    }
+    return { publicExcavationCardsUnchanged: true, deckOrdinalOmitted: true };
   });
   for (const caster of [0, 1]) await run(`public-gaia-cost-and-search-${caster}`, [2106266], (s, get) => {
     const L = s.C.OcgLocation;

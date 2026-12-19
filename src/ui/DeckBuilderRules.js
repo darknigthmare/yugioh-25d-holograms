@@ -22,7 +22,7 @@ function allCards(deck) {
 function copyIdentity(card, mode, options = {}) {
   const trustedStrictCatalogue = mode === 'strict' && options.native === true
     && typeof options.isSupportedCard === 'function' && typeof options.getCardEligibility === 'function';
-  return (mode === 'native' || trustedStrictCatalogue) && typeof options.getCopyIdentity === 'function'
+  return (mode === 'native' || mode === 'sandbox' || trustedStrictCatalogue) && typeof options.getCopyIdentity === 'function'
     ? normalizeStrictCardId(options.getCopyIdentity(card))
     : mode === 'sandbox' ? getDeckCopyIdentity(card) : getTcgSnapshotCopyIdentity(card);
 }
@@ -57,11 +57,15 @@ function isSupportedInSection(card, section, native = false, cataloguePredicate 
 }
 
 export function canAddDeckBuilderCard(deck, card, section, mode = 'strict', options = {}) {
+  if (options.resolveCard) {
+    card = options.resolveCard(card?.id);
+    if (!card) return { allowed: false, message: 'Numéro absent du catalogue de ce mode.' };
+  }
   const native = mode === 'native' || options.native === true;
   const cataloguePredicate = (mode === 'native' || (native && typeof options.getCardEligibility === 'function')) && typeof options.isSupportedCard === 'function'
     ? options.isSupportedCard : null;
   if (!sections.includes(section)) return { allowed: false, message: 'Choisissez une section du Deck.' };
-  if (mode === 'strict' && options.banlistId && !validator.banlists[options.banlistId]) {
+  if (mode === 'strict' && options.banlistId != null && !validator.hasBanlist(options.banlistId)) {
     return { allowed: false, code: 'UNKNOWN_BANLIST', message: 'La liste Advanced sélectionnée est inconnue.' };
   }
   if (!card || (mode !== 'sandbox' && !isSupportedInSection(card, section, native, cataloguePredicate))) {
@@ -112,8 +116,24 @@ function issueMessage(issue, deck, mode, options) {
 
 /** Uses the same section and combined copy rules as Match registration. */
 export function validateCustomDeck(deck, mode = 'strict', options = {}) {
+  if (options.resolveCard) {
+    const verified = { ...deck };
+    for (const section of sections) {
+      if (!Array.isArray(deck?.[section])) continue;
+      verified[section] = Array.from(deck[section], card => options.resolveCard(card?.id));
+      const index = verified[section].indexOf(null);
+      if (index !== -1) {
+        const id = deck[section][index]?.id;
+        return { valid: false, issues: [{ code: 'UNKNOWN_CARD', section, index }],
+          message: `Numéro ${id ?? 'absent'} non vérifié pour ce mode. Retirez cette entrée pour continuer.` };
+      }
+    }
+    deck = verified;
+  }
   const native = mode === 'native' || options.native === true;
-  if (native && mode !== 'sandbox') return validateNativeCustomDeck(deck, mode, options);
+  if ((native && mode !== 'sandbox') || (mode === 'sandbox' && options.resolveCard && options.isSupportedCard)) {
+    return validateNativeCustomDeck(deck, mode, options);
+  }
   const validation = mode === 'sandbox'
     ? validator.validateDeck(deck, 'TCG_ADVANCED', 'BUILDER_SANDBOX_UNLIMITED')
     : validator.validateDeck(deck, 'TCG_ADVANCED', options.banlistId);
@@ -139,12 +159,12 @@ function validateNativeCustomDeck(deck, mode, options) {
   // below using the native field snapshot and existing non-field Advanced list.
   const validation = validator.validateDeck(deck, 'TCG_ADVANCED', 'BUILDER_SANDBOX_UNLIMITED');
   const issues = validation.issues.filter(issue => issue.code !== 'COPY_LIMIT_EXCEEDED');
-  if (mode === 'strict' && options.banlistId && !validator.banlists[options.banlistId]) {
+  if (mode === 'strict' && options.banlistId != null && !validator.hasBanlist(options.banlistId)) {
     issues.push({ code: 'UNKNOWN_BANLIST', message: 'La liste Advanced sélectionnée est inconnue.' });
   }
   const counts = new Map();
   const allowedByIdentity = new Map();
-  const cataloguePredicate = (mode === 'native' || typeof options.getCardEligibility === 'function') && typeof options.isSupportedCard === 'function'
+  const cataloguePredicate = (mode === 'native' || mode === 'sandbox' || typeof options.getCardEligibility === 'function') && typeof options.isSupportedCard === 'function'
     ? options.isSupportedCard : null;
   for (const section of sections) {
     cardsIn(deck, section).forEach((card, index) => {

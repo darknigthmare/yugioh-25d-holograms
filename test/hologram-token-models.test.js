@@ -148,3 +148,21 @@ test('all Token geometry, visible materials and owned depth/distance materials a
     assert.equal(model.userData.poseRig.disposed,true);assert.equal(model.userData.poseRig.dispose(),false);assert.equal(animation.update(.8),false);animation.dispose();
   }
 });
+
+test('shared token illustrations keep their sculpted accessories and effects', () => {
+  for (const [ids, part] of [
+    [['11050416', '18027139', '18027140', '18027141'], 'token-hippo-balloon-1-0'],
+    [['21770261', '79387393'], 'token-slime-vortex-1'],
+    [['25415053', '52900001'], 'token-shinobird-water-scroll-1'],
+    [['48068379', '85243785'], 'token-link-track-1-1'],
+    [['53855410', '53855411'], 'token-doppel-echo-head'],
+    [['64382840', '64382841'], 'hand-1-eva-pearl'],
+    [['67284108', '67284109', '67284110', '67284111'], 'token-shadow-split-tuft-1']
+  ]) {
+    for (const id of ids) {
+      const model = create(id);
+      assert.ok(model.userData.partNames.includes(part), `${id} is missing ${part}`);
+      release(model);
+    }
+  }
+});

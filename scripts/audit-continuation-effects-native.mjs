@@ -52,7 +52,7 @@ for (const scenario of scenarios) {
   });
   const events = scenario.messages.flatMap(message => translateNativeVisualEvents(message, context).events);
   scenario.publicEvents = clone(events);
-  const attack = events.find(event => event.type === 'attack-monster');
+  const attack = events.find(event => event.type === 'attack-impact' && event.nativeBattleConfirmed && !event.direct);
   assert.ok(attack); assert.equal(attack.card.id, scenario.id.split('-').at(-1));
   const visual = createPublicCombatVisual(attack, {}, aim);
   assert.equal(visual.kind, 'attack');
