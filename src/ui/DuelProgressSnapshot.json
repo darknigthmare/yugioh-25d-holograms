@@ -69,14 +69,32 @@
       256
     ],
     [
+      "fieldCatalogue",
+      "Fiches consultables dans l’Atlas des Terrains",
+      344,
+      344
+    ],
+    [
+      "fieldEffects",
+      "Terrains avec trois scénarios distincts vérifiés",
+      344,
+      344
+    ],
+    [
+      "fieldImages",
+      "Terrains du catalogue avec image incluse",
+      339,
+      344
+    ],
+    [
       "fields",
-      "Terrains avec illustration fournie",
+      "Cartes et illustrations dans l’Atlas illustré",
       339,
       339
     ],
     [
       "rules",
-      "Terrains avec un effet testé par le moteur",
+      "Effet vérifié dans l’Atlas illustré",
       339,
       339
     ],
@@ -95,20 +113,20 @@
     [
       "fieldMultiple",
       "Terrains avec au moins deux scénarios d’effet",
-      339,
-      339
+      344,
+      344
     ],
     [
       "fieldTriple",
-      "Terrains avec au moins trois séquences de jeu distinctes",
+      "Terrains illustrés avec au moins trois séquences de jeu distinctes",
       339,
       339
     ],
     [
       "fieldSet",
       "Terrains testés en remplacement face cachée",
-      339,
-      339
+      344,
+      344
     ],
     [
       "summonSounds",
@@ -133,6 +151,12 @@
       "Effets d’attaque avec un son associé",
       31,
       31
+    ],
+    [
+      "tokenCreators",
+      "Jetons reliés aux fiches de leurs cartes génératrices",
+      240,
+      240
     ],
     [
       "tokenArt",
@@ -171,6 +195,42 @@
       14356
     ],
     [
+      "frEditionNames",
+      "Fiches avec un code -FR et un titre français publié ou annoncé",
+      13949,
+      13949
+    ],
+    [
+      "frAnnouncedSearch",
+      "Recherche en français, annonces et alias du jeu vidéo inclus",
+      14234,
+      14356
+    ],
+    [
+      "jpEditionNames",
+      "Titres japonais pour les fiches liées à la base japonaise",
+      290,
+      290
+    ],
+    [
+      "jaSearch",
+      "Titres du catalogue japonais indexés dans le jeu",
+      14324,
+      14356
+    ],
+    [
+      "printSearch",
+      "Associations entre carte et code retrouvées par recherche exacte",
+      73585,
+      73585
+    ],
+    [
+      "historicalSearch",
+      "Cartes sans code retrouvées par identifiant de produit japonais",
+      116,
+      116
+    ],
+    [
       "printCoverage",
       "Entrées avec édition codée ou tirage japonais sans numéro",
       14356,
@@ -178,8 +238,8 @@
     ],
     [
       "printNumbers",
-      "Entrées avec numéro imprimé répertorié",
-      14349,
+      "Numéros documentés, sources communautaires incluses",
+      14350,
       14356
     ],
     [

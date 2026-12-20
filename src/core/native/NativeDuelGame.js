@@ -1,5 +1,5 @@
 import { keepNativeHandTrap, reserveNativeResponse } from './NativeDisruptionStrategy.js';
-import { chooseBattleCommand, chooseBattleTarget, continueNativeAttack } from './NativeBattleStrategy.js';
+import { chooseBattleCommand, chooseBattleTarget, continueNativeAttack, nativeAttackDefenses } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
 import { MatchEngine } from '../MatchEngine.js';
@@ -898,7 +898,7 @@ export class NativeDuelGame {
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
         battle: side === 'opponent' && batch.prompt.type === M.SELECT_CHAIN ? this._aiDamageStep() : null,
-        attack: side === 'opponent' && [M.SELECT_CHAIN, M.SELECT_EFFECTYN].includes(batch.prompt.type)
+        attack: side === 'opponent' && [M.SELECT_CHAIN, M.SELECT_EFFECTYN, M.SELECT_CARD].includes(batch.prompt.type)
           ? this._aiAttackDeclaration() : null,
         isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
         resolveCard: reference => this._resolveCard(reference),
@@ -1041,7 +1041,11 @@ export class NativeDuelGame {
     const visible = target && !target.isSetFaceDown && target.controllerId === 'opponent';
     const offensive = this.getMonsterEntries('player', { faceUpOnly: true })
       .filter(({ card }) => card.position === 'attack');
+    const slot = card => ({ controller: card.nativeRef.controller, sequence: card.nativeRef.sequence });
     return {
+      ...nativeAttackDefenses(attacker, [...this.playerSpells, ...this.opponentSpells],
+        this._statusFlag('EFFECT_ENABLED'), this.runtime.options.cardReader),
+      attackerSlot: slot(attacker), defenderSlot: visible ? slot(target) : null,
       defending: true, direct: !pair.target, atk: attacker.currentAtk, opposingLP: this.playerLP,
       inAttackPosition: attacker.position === 'attack',
       canSet: !attacker.isLinkMonster && !attacker.isToken,

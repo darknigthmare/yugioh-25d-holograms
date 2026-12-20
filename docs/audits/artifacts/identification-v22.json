@@ -1,0 +1,353 @@
+{
+  "date": "2026-12-20",
+  "base": "V21 206524b",
+  "controlePositif": {
+    "db-us-Blue-Eyes": 4007,
+    "db-control": 23554,
+    "db-set-test": 23554
+  },
+  "avertissement": "Une recherche négative ne prouve pas l’absence permanente d’une fiche. YGOJSON et Yugipedia peuvent partager leurs données. Les numéros communautaires ne sont pas une confirmation officielle par KONAMI.",
+  "cartes": {
+    "10000100": {
+      "id": "10000100",
+      "en": "Black Luster Soldier",
+      "cid": 19092,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "bls-konami",
+        "yam-s",
+        "ritual-konami"
+      ],
+      "edition": "YAC1-JP026",
+      "passcodeSource": "sans numéro répertorié",
+      "motif": "YAML Yugi signale 10000100 dans fake_password. Le Normal 19092 ne doit pas recevoir le numéro de l’homonyme Rituel 4370."
+    },
+    "20240828": {
+      "id": "20240828",
+      "en": "Decoy",
+      "cid": null,
+      "passcodeV21": null,
+      "passcode": "20240828",
+      "sources": [
+        "decoy-ygojson",
+        "decoy-set",
+        "ygodeck-decoy",
+        "wiki-decoy",
+        "db-20240828",
+        "db-decoy-code"
+      ],
+      "passcodeSource": "communauté",
+      "edition": "DKPN-JP001",
+      "date": "2025-06-24",
+      "produit": "Gift for Shohei Ohtani",
+      "motif": "Numéro documenté dans les champs dédiés de YGOJSON et YGOPRODeck. Les sources communautaires peuvent partager leurs données."
+    },
+    "68811206": {
+      "id": "68811206",
+      "en": "Tyler the Great Warrior",
+      "cid": null,
+      "passcodeV21": "68811206",
+      "passcode": "68811206",
+      "sources": [
+        "tyler-ygojson",
+        "tyler-set",
+        "ygodeck-tyler",
+        "db-68811206",
+        "db-tyler-code"
+      ],
+      "passcodeSource": "communauté",
+      "edition": "TYL-EN001",
+      "date": "2005-08-05",
+      "produit": "Make-A-Wish Foundation",
+      "motif": "Numéro documenté dans les champs dédiés de YGOJSON et YGOPRODeck. Les sources communautaires peuvent partager leurs données."
+    },
+    "100461000": {
+      "id": "100461000",
+      "en": "Diabellstar, the Seeker of Sinful Spoils",
+      "cid": null,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "yaml-1226094",
+        "page-1226094",
+        "db-100461000",
+        "db-set-100461000"
+      ],
+      "passcodeSource": "non confirmé",
+      "edition": "CF02-JP000",
+      "dateAnnoncee": "2027-03",
+      "nomJaponais": "“罪宝狩りの悪魔”ディアベルスター",
+      "motif": "Carte annoncée pour une sortie ultérieure. Vérifier de nouveau à sa sortie."
+    },
+    "100461001": {
+      "id": "100461001",
+      "en": "Buster Blader, the One Who Surpasses the Limits",
+      "cid": null,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "yaml-1231435",
+        "page-1231435",
+        "db-100461001",
+        "db-set-100461001",
+        "db-bb"
+      ],
+      "passcodeSource": "non confirmé",
+      "edition": "SJRY-JP001",
+      "dateAnnoncee": "2027-03",
+      "nomJaponais": "極限を超えし者－バスター・ブレイダー",
+      "motif": "Carte annoncée pour une sortie ultérieure. Vérifier de nouveau à sa sortie.",
+      "aliasEn": "Buster Blader, the Breaker of Limits"
+    },
+    "100461002": {
+      "id": "100461002",
+      "en": "Wicked Canon",
+      "cid": null,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "yaml-1223665",
+        "page-1223665",
+        "db-100461002",
+        "db-set-100461002"
+      ],
+      "passcodeSource": "non confirmé",
+      "edition": "TFGX-JP002",
+      "dateAnnoncee": "2027-02-16",
+      "nomJaponais": "邪心教典",
+      "motif": "Carte annoncée pour une sortie ultérieure. Vérifier de nouveau à sa sortie.",
+      "editionAnnonceeEn": "TFGX-EN002"
+    },
+    "100461003": {
+      "id": "100461003",
+      "en": "Hope for the Future",
+      "cid": null,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "yaml-1223667",
+        "page-1223667",
+        "db-100461003",
+        "db-set-100461003"
+      ],
+      "passcodeSource": "non confirmé",
+      "edition": "TFGX-JP003",
+      "dateAnnoncee": "2027-02-16",
+      "nomJaponais": "未来への希望－フューチャーヴィジョン",
+      "motif": "Carte annoncée pour une sortie ultérieure. Vérifier de nouveau à sa sortie.",
+      "editionAnnonceeEn": "TFGX-EN003"
+    },
+    "101403030": {
+      "id": "101403030",
+      "en": "The Winged Dragon of Ra, Sun God of Darkness",
+      "cid": 23841,
+      "passcodeV21": null,
+      "passcode": null,
+      "sources": [
+        "ra-konami",
+        "yam-ra",
+        "ra"
+      ],
+      "editionSupplementaire": "IMPH-SC030",
+      "dateSupplementaire": "2026-11-14",
+      "edition": "IMPH-JP030",
+      "passcodeSource": "imprimée sans numéro",
+      "motif": "Le numéro moteur 101403030 ne constitue pas un mot de passe imprimé."
+    }
+  },
+  "sources": {
+    "db-us-Blue-Eyes": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Blue-Eyes+White+Dragon&stype=1",
+      "sha256": "ae261dadcf90aa193762927f8a5e4a55bc3b3a0794deef428f292cea18977686",
+      "received": "2026-12-20T11:20:43Z"
+    },
+    "db-control": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E8%99%9A%E3%83%8E%E7%95%B0%E8%A7%A3%E2%96%B3%E3%82%B2%E3%83%98%E3%83%8A&stype=1",
+      "sha256": "a15450b9e9e509e3e68140b43d29ee712690f2678c92f51920e84fa95d557fca",
+      "received": "2026-12-20T11:20:10Z"
+    },
+    "db-set-test": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=DBGV-JP031&stype=4",
+      "sha256": "eda2e1df81a5f0b3ea00261d3163e434db466f0cbaaa1995134703eeed6df075",
+      "received": "2026-12-20T11:20:44Z"
+    },
+    "decoy-index": {
+      "url": "https://db.ygoresources.com/data/idx/card/name/ja",
+      "sha256": "e30ae6f89caa5f11b8f1f8ec247ad46831e1a18da31601cbe8a11594023366ea",
+      "received": "2026-12-20T11:19:47Z"
+    },
+    "en": {
+      "url": "https://db.ygoresources.com/data/idx/card/name/en",
+      "sha256": "b3de243410481d3225aa8d364a285866ec7e8dfcece90e9e113ba8477b141710",
+      "received": "2026-12-20T11:20:09Z"
+    },
+    "bls-konami": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=19092&request_locale=ja",
+      "sha256": "ab57b5a86112393e10453509cddaf7b8d261d9304f0ee4fcbb316523b7d65575",
+      "received": "2026-12-20T11:19:47Z"
+    },
+    "yam-s": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/kdb19092.json",
+      "sha256": "4668b09009c245c6d9e40330c255ccd25d7b51a1f2e222a7f4d0d279d7776c0d",
+      "received": "2026-12-20T09:17:38Z"
+    },
+    "ritual-konami": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=4370&request_locale=ja",
+      "sha256": "30daac7749bce43e7a7a857530b636dda05f0cee4fa7123de320387b2497e254",
+      "received": "2026-12-20T11:20:45Z"
+    },
+    "decoy-ygojson": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/ff2f0569-e7a1-4025-ad3d-ca36917294f2.json",
+      "sha256": "3c76f283e311d18e93ce7d1417939b1dc002b038d54622f42d4b13ecb4cd6d99",
+      "received": "2026-12-20T11:19:46Z"
+    },
+    "decoy-set": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/sets/11e26d50-de60-4dfa-9082-376190f6b9df.json",
+      "sha256": "a88d63ca495c01c1ad12dab6297a0d0aead397d2e21ba5ebaf089d2b9aac67ad",
+      "received": "2026-12-20T11:20:45Z"
+    },
+    "ygodeck-decoy": {
+      "url": "https://ygoprodeck.com/card/decoy-15148",
+      "sha256": "db3dddee2a5bf44a926d80f79f307efad12a76f96f87e383192f601def6c9bb2"
+    },
+    "wiki-decoy": {
+      "url": "https://yugipedia.com/index.php?curid=1133636",
+      "sha256": "908280d15cbe067157d42ebb8a74f0a3ba276b6140ad76f1b10c52e29fa19056"
+    },
+    "db-20240828": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E3%83%87%E3%82%B3%E3%83%94%E3%83%B3&stype=1",
+      "sha256": "4a081d9f12d0aa3058b93a119ea29f21828da8131d8b51a5fd3ea7eba2810045",
+      "received": "2026-12-20T11:20:11Z"
+    },
+    "db-decoy-code": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=DKPN-JP001&stype=4",
+      "sha256": "ead4675458b80371bac1f289a5f160373ccd8db6a0b4c3c39efe0072f8ddb75c",
+      "received": "2026-12-20T11:20:09Z"
+    },
+    "tyler-ygojson": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/34b31a90-7966-4c22-b104-2a3e5ee3c05f.json",
+      "sha256": "58e3c6219cbc14e835efb683c46ac56aa8167b1a8c65efc024e34e871800442c",
+      "received": "2026-12-20T11:20:08Z"
+    },
+    "tyler-set": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/sets/27bb12de-16ce-4a4f-b216-2e5747bd762b.json",
+      "sha256": "74be7726790f4a453c701791f2045aac1944aaa8645796f4819617e8902bafa0",
+      "received": "2026-12-20T11:20:44Z"
+    },
+    "ygodeck-tyler": {
+      "url": "https://ygoprodeck.com/card/tyler-the-great-warrior-5779",
+      "sha256": "02c14e987d4db467aa85d29ea318f7bcb360ed505ec31684e28eb7d944f507f5"
+    },
+    "db-68811206": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Tyler+the+Great+Warrior&stype=1",
+      "sha256": "d34402e1512afab8ff291e2241263019da656827834b50241005c7ed7ba6c9da",
+      "received": "2026-12-20T11:20:11Z"
+    },
+    "db-tyler-code": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=TYL-EN001&stype=4",
+      "sha256": "5b606eb561cebda254db04d562403d723c39f45988193a8fbbf7511a3e2ee457",
+      "received": "2026-12-20T11:20:10Z"
+    },
+    "yaml-1226094": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1226094.json",
+      "sha256": "183726830a68590ca0a67fc4e000f24a64eab4dfb8207852e2dd597d043e60e9",
+      "received": "2026-12-20T09:17:40Z"
+    },
+    "page-1226094": {
+      "url": "https://yugipedia.com/index.php?curid=1226094",
+      "sha256": "a05010c3136c1d1170a89ea90107a48811ba37b09c76b498cbc4321db25df0a0",
+      "received": "2026-12-20T09:17:39Z"
+    },
+    "db-100461000": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E2%80%9C%E7%BD%AA%E5%AE%9D%E7%8B%A9%E3%82%8A%E3%81%AE%E6%82%AA%E9%AD%94%E2%80%9D%E3%83%87%E3%82%A3%E3%82%A2%E3%83%99%E3%83%AB%E3%82%B9%E3%82%BF%E3%83%BC&stype=1",
+      "sha256": "7dd6096b80b5a9840504ac2d212435f70e748b1dccd46a9fef16602c8898edc9",
+      "received": "2026-12-20T11:20:10Z"
+    },
+    "db-set-100461000": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=CF02-JP000&stype=4",
+      "sha256": "b0da3727ec3b04d8576bc0ee33869d774881d6dd59473984dd6c8fc78c113261",
+      "received": "2026-12-20T11:20:43Z"
+    },
+    "yaml-1231435": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1231435.json",
+      "sha256": "57568b430ee7ac675c4bd0c2fbe87bc6172d59b2a39c4128b365c3247f2f21de",
+      "received": "2026-12-20T09:17:40Z"
+    },
+    "page-1231435": {
+      "url": "https://yugipedia.com/index.php?curid=1231435",
+      "sha256": "b6a936a378af44ddbd516c30e521bd49dbbae90a431850f4cc9bc5ce786734cd",
+      "received": "2026-12-20T09:17:39Z"
+    },
+    "db-100461001": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E6%A5%B5%E9%99%90%E3%82%92%E8%B6%85%E3%81%88%E3%81%97%E8%80%85%EF%BC%8D%E3%83%90%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%BB%E3%83%96%E3%83%AC%E3%82%A4%E3%83%80%E3%83%BC&stype=1",
+      "sha256": "18f8f222570f48f1c9aef1cca6816e9f3fa9e3a21fcbddccef8b1342e805456d",
+      "received": "2026-12-20T11:20:11Z"
+    },
+    "db-set-100461001": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=SJRY-JP001&stype=4",
+      "sha256": "bd1f86692cf893943c02d6d374fade53ebececf75f32104cf1174308f8a714a5",
+      "received": "2026-12-20T11:20:44Z"
+    },
+    "db-bb": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Buster+Blader%2C+the+Breaker+of+Limits&stype=1",
+      "sha256": "bf37f096b362023cb9e39d93e54694ab27abc11b81a2b120c9f4584bb8b0da57",
+      "received": "2026-12-20T11:20:09Z"
+    },
+    "yaml-1223665": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1223665.json",
+      "sha256": "67fbc1a324802928fcf81ebb646fa6d60996b6b595da90b055b8836508afd0ed",
+      "received": "2026-12-20T09:17:40Z"
+    },
+    "page-1223665": {
+      "url": "https://yugipedia.com/index.php?curid=1223665",
+      "sha256": "cf1dbf8e6c5bbcbdf8b323f8943ba6ad9cbee32b6558e846a403c910c1e96c17",
+      "received": "2026-12-20T09:17:39Z"
+    },
+    "db-100461002": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E9%82%AA%E5%BF%83%E6%95%99%E5%85%B8&stype=1",
+      "sha256": "6bc25c867606b070c84ee53290e2bbb25833a38ccd802dd6919ce9914e57c000",
+      "received": "2026-12-20T11:20:10Z"
+    },
+    "db-set-100461002": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=TFGX-JP002&stype=4",
+      "sha256": "6a6c461e3f55f6cd7c809fa8328c68bb88960ce173fe64776ca2a6fd9f1582c0",
+      "received": "2026-12-20T11:20:45Z"
+    },
+    "yaml-1223667": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1223667.json",
+      "sha256": "f7db1205c9f30bd1117b814c1988cf6d0251501afff865ed6976a70736245f46",
+      "received": "2026-12-20T09:17:40Z"
+    },
+    "page-1223667": {
+      "url": "https://yugipedia.com/index.php?curid=1223667",
+      "sha256": "42401685a9b6ce2f2e6ffb9dba571a9e5e9ac0e53b51df618744290557b2ed16",
+      "received": "2026-12-20T09:17:39Z"
+    },
+    "db-100461003": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E6%9C%AA%E6%9D%A5%E3%81%B8%E3%81%AE%E5%B8%8C%E6%9C%9B%EF%BC%8D%E3%83%95%E3%83%A5%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC%E3%83%B4%E3%82%A3%E3%82%B8%E3%83%A7%E3%83%B3&stype=1",
+      "sha256": "83d2b5843aa25cae107a977179edbbb57d09ee2739fbf2fe61aa44d87a5a70ac",
+      "received": "2026-12-20T11:20:11Z"
+    },
+    "db-set-100461003": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=TFGX-JP003&stype=4",
+      "sha256": "83371aed0a83b30d3cbcebe32d3d49c53eeac927264a8d7c0497903b89f8fbe3",
+      "received": "2026-12-20T11:20:45Z"
+    },
+    "ra-konami": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23841&request_locale=ja",
+      "sha256": "65eb92dad449216db767028134672f5569e0a60d42c43b251e4e41df26797568",
+      "received": "2026-12-20T11:19:47Z"
+    },
+    "yam-ra": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/kdb23841.json",
+      "sha256": "fed6bb0542143d32d3e888f4bad745d73e897a1da0da842ba7ad85e9598fcb5f",
+      "received": "2026-12-20T09:17:38Z"
+    },
+    "ra": {
+      "url": "https://yugipedia.com/index.php?curid=1210963",
+      "sha256": "3ea2db8c5e2ddfb098ff04d0b3291343477df8c82bec65f86820867b3d45bc8f",
+      "received": "2026-12-20T09:17:38Z"
+    }
+  }
+}

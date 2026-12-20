@@ -88,7 +88,7 @@ import { DuelistAvatarPicker } from './src/ui/DuelistAvatarPicker.js';
 import './src/ui/TokenModelAtlas.css';
 import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
 import './src/ui/BoardDuelEvents.css';
-import { builderMatches, cardIdentity, cardReference } from './src/ui/CardIdentity.js';
+import { builderMatches, cardIdentity, cardReference, loadJapaneseNames } from './src/ui/CardIdentity.js';
 import { deckArtwork, refreshArtwork } from './src/ui/ArtworkStorage.js';
 import progress from './src/ui/DuelProgressSnapshot.json';
 import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
@@ -523,7 +523,7 @@ let artworkLibrary;
 function artworkCount(personal) {
   const [, , supplied, total] = progress.metrics.find(([key]) => key === 'art');
   artworkStatus.textContent = (supplied + personal).toLocaleString('fr-FR') + ' images disponibles sur '
-    + total.toLocaleString('fr-FR') + ' cartes. Noms français et anglais, éditions et fiches Konami.';
+    + total.toLocaleString('fr-FR') + ' cartes. Recherche par titre français, anglais ou japonais, numéro et édition.';
 }
 artworkCount(0);
 const artworkReady = refreshArtwork().then(count => {
@@ -629,10 +629,12 @@ document.getElementById('btn-open-field-atlas').addEventListener('click', async 
   openDialog(fieldAtlasDialog, document.getElementById('field-atlas-search'));
   try {
     fieldAtlasLoader ||= import('./src/ui/FieldSpellAtlas.js');
-    const { FieldSpellAtlas } = await fieldAtlasLoader;
+    const [{ FieldSpellAtlas }] = await Promise.all([fieldAtlasLoader, loadJapaneseNames()]);
     if (activeDialog !== fieldAtlasDialog) return;
     fieldAtlas ||= new FieldSpellAtlas(fieldAtlasDialog, {
-      addCard: addSealedCard, sound: () => playActivation('field', -.65)
+      loadCatalogue: async () => ({ resources: await ensureNativeCatalogue(), toolkit: nativeCatalogueToolkit }),
+      isFreeMode: () => selectedGameMode === 'native',
+      addCard: addFieldCard, sound: () => playActivation('field', -.65)
     });
     fieldAtlas.open();
   } catch {
@@ -656,10 +658,11 @@ async function openTokenModelAtlas(button) {
   button.setAttribute('aria-busy', 'true');
   try {
     tokenModelAtlasLoader ||= import('./src/ui/TokenModelAtlas.js');
-    const { TokenModelAtlas } = await tokenModelAtlasLoader;
+    const [{ TokenModelAtlas }] = await Promise.all([tokenModelAtlasLoader, loadJapaneseNames()]);
     if (request !== tokenModelAtlasRequest || activeDialog !== sourceDialog
       || dialogNavigationRevision !== sourceNavigationRevision) return;
     tokenModelAtlas ||= new TokenModelAtlas({
+      loadCatalogue: async () => ({ resources: await ensureNativeCatalogue(), toolkit: nativeCatalogueToolkit }),
       dialogElement: document.getElementById('token-atlas-modal'),
       audio: {
         muted: () => uiMuted, toggle: () => muteBtn.click(),
@@ -1969,7 +1972,7 @@ async function ensureNativeCatalogue() {
   if (nativeCataloguePromise) return nativeCataloguePromise;
   nativeCataloguePromise = (async () => {
     const [toolkit, resources] = await Promise.all([
-      import('./src/core/native/NativeCardCatalogue.js'), loadNativeCardResources()
+      import('./src/core/native/NativeCardCatalogue.js'), loadNativeCardResources(), loadJapaneseNames()
     ]);
     nativeCatalogueToolkit = toolkit;
     nativeCatalogueResources = resources;
@@ -2308,7 +2311,7 @@ function updateModeControls() {
       ? (matchMode
         ? 'Match TCG Advanced : Side Deck, choix du premier joueur et premier à deux victoires.'
         : 'TCG Advanced : catalogue natif et liste complète des cartes interdites, limitées et semi-limitées.')
-      : selectedGameMode === 'native' ? 'Duel libre : les 339 Terrains TCG, OCG et annoncés, avec leurs effets complets. Trois copies par nom ; Main Deck de 40 à 60 cartes.' : 'Anime Sandbox : recherche par nom ou numéro parmi les cartes du catalogue. Certains effets sont simplifiés.';
+      : selectedGameMode === 'native' ? 'Le Duel libre inclut les 344 Terrains du catalogue. Jusqu’à trois exemplaires par nom et 40 à 60 cartes dans le Main Deck.' : 'Anime Sandbox : recherche par nom ou numéro parmi les cartes du catalogue. Certains effets sont simplifiés.';
   }
 }
 
@@ -2417,14 +2420,24 @@ function importSealedDeck(batch) {
   return null;
 }
 
-async function addSealedCard(id, isCurrent) {
+function addSealedCard(id, isCurrent) {
+  return addCatalogueCard(id, isCurrent, 'strict');
+}
+
+function addFieldCard(id, isCurrent) {
+  return addCatalogueCard(id, isCurrent, selectedGameMode === 'native' ? 'native' : 'strict');
+}
+
+async function addCatalogueCard(id, isCurrent, mode) {
   await ensureNativeCatalogue();
   if (!isCurrent()) return;
-  const card = nativeCatalogueToolkit.createNativeTcgCardTemplate(nativeCatalogueResources, id);
-  if (!card) return 'Cette carte est indisponible en TCG.';
+  const free = mode === 'native';
+  const card = free ? nativeCatalogueToolkit.createNativeCardTemplate(nativeCatalogueResources, id)
+    : nativeCatalogueToolkit.createNativeTcgCardTemplate(nativeCatalogueResources, id);
+  if (!card || (free && !card.isFieldSpell)) return free ? 'Terrain indisponible.' : 'Cette carte est indisponible en TCG.';
   const extra = isTemplateExtraDeckCard(card);
   const permission = canAddDeckBuilderCard(getCustomDeckCards(), card, extra ? 'extraDeck' : 'mainDeck',
-    'strict', nativeBuilderOptions('strict'));
+    mode, nativeBuilderOptions(mode));
   if (!permission.allowed) return permission.message;
   knownCardTemplates.set(String(card.id), card);
   canonicalCardTemplates.set(normalizeStrictCardId(card.id), card);

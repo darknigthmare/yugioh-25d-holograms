@@ -1,6 +1,11 @@
 // Offline counters with explicit denominators, all taken from the same checkout.
 // No card-name matching, scraped estimates or combined "overall" percentage.
-import { cardIdentity } from '../src/ui/CardIdentity.js';
+import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
+import { inspectSupplementaryFields } from './audit-supplementary-fields.mjs';
+import { supplementaryFields } from '../src/ui/FieldSpellAtlas.js';
+import { TOKEN_MONSTER_PROFILES } from '../src/ui/TokenMonsterProfiles.js';
+import { tokenAtlasCreators, tokenCreatorEffect } from '../src/ui/TokenModelAtlas.js';
+import { cardIdentity, loadJapaneseNames, isFrenchEdition, identityResults } from '../src/ui/CardIdentity.js';
 import bundled from '../src/ui/BundledArtwork.json' with { type: 'json' };
 import { readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -31,6 +36,7 @@ import { hasPrintReference, printDescription } from '../src/sealed/PrintReferenc
 
 const path = new URL('../src/ui/DuelProgressSnapshot.json', import.meta.url);
 const local = asset => asset?.startsWith('/') && existsSync(new URL('../public' + asset, import.meta.url));
+assert.ok(await loadJapaneseNames());
 const inputs = await loadNativeAuditInputs();
 const { resources } = inputs;
 const core = await inputs.coreModule.default({ ...inputs.initializer, sync: true });
@@ -100,6 +106,20 @@ const verified = SEALED_CARD_IDS.filter(id => {
   return template && Number(template.id) === id && card.name === template.name
     && printDescription(card) === template.desc && referenced(id);
 });
+const tokenCreators = TOKEN_MONSTER_PROFILES.filter(profile => {
+  const links = tokenAtlasCreators(profile);
+  return links.length && links.every(({code,identity}) => identity?.cid && tokenCreatorEffect(profile,code,{resources,toolkit}));
+});
+const extra = supplementaryFields(resources,toolkit);
+const more = await inspectSupplementaryFields(inputs,core);
+assert.ok(more.ok);
+const allFields = cards.filter(c => c.isFieldSpell);
+assert.equal(fields.total + extra.length, allFields.length);
+const identities = cards.map(c => ({ id:Number(c.id), ...cardIdentity(c.id) }));
+const frenchEditions = identities.filter(c => c.editions.some(isFrenchEdition));
+const japaneseLinks = identities.filter(c => c.locale === 'ja');
+const oldSets = identities.filter(c => !c.editions.length);
+const printed = identities.flatMap(c => c.editions.map(code => [code,c.id]));
 const data = {
   format: format.effectiveDate, asOf: format.asOf,
   catalogue: { native: cards.length, tcg: tcg.length, tcgDeckEligible: tcg.filter(c => c.tcgCopyLimit > 0).length },
@@ -115,17 +135,21 @@ const data = {
     ['productGuide', 'Emplacements avec raretés, probabilités et cartes référencées', referencedSlots.length, PRODUCTS.reduce((n,p) => n + p.count, 0)],
     ['sealedMonsters', 'Monstres de la collection avec carte complète', sealedMonsters.filter(reference).length, sealedMonsters.length],
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
-    ['fields', 'Terrains avec illustration fournie', fields.sourceArt, fields.total],
-    ['rules', 'Terrains avec un effet testé par le moteur', fields.nativeEffectTested, fields.total],
+    ['fieldCatalogue', 'Fiches consultables dans l’Atlas des Terrains', fields.total + extra.filter(c => c.effectText && c.reference).length, allFields.length],
+    ['fieldEffects', 'Terrains avec trois scénarios distincts vérifiés', evidence.triple + Object.values(more.catalogue).filter(n => n >= 3).length, allFields.length],
+    ['fieldImages', 'Terrains du catalogue avec image incluse', fields.sourceArt, allFields.length],
+    ['fields', 'Cartes et illustrations dans l’Atlas illustré', fields.sourceArt, fields.total],
+    ['rules', 'Effet vérifié dans l’Atlas illustré', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
     ['fieldBranches', 'Scénarios supplémentaires de Terrain rejoués dans le moteur', evidence.additional, evidence.additional],
-    ['fieldMultiple', 'Terrains avec au moins deux scénarios d’effet', evidence.multiple, evidence.total],
-    ['fieldTriple', 'Terrains avec au moins trois séquences de jeu distinctes', evidence.triple, evidence.total],
-    ['fieldSet', 'Terrains testés en remplacement face cachée', replacements.passed, replacements.total],
+    ['fieldMultiple', 'Terrains avec au moins deux scénarios d’effet', evidence.multiple + Object.values(more.catalogue).filter(n => n >= 2).length, allFields.length],
+    ['fieldTriple', 'Terrains illustrés avec au moins trois séquences de jeu distinctes', evidence.triple, evidence.total],
+    ['fieldSet', 'Terrains testés en remplacement face cachée', replacements.passed + more.replacement.passed, replacements.total + more.replacement.total],
     ['summonSounds', 'Procédures avec un arpège d’invocation dédié', procedures.filter(id => SUMMON_ARPEGGIOS.includes(id)).length, procedures.length],
     ['monsterArt', 'Monstres avec image incluse', monsters.filter(hasLocalArt).length, monsters.length],
     ['tcgMonsterArt', 'Monstres autorisés en Deck TCG avec image incluse', tcgMonsters.filter(hasLocalArt).length, tcgMonsters.length],
     ['attackSounds', 'Effets d’attaque avec un son associé', [...attackIds].filter(id => ATTACK_SOUND_IDS.includes(id)).length, attackIds.size],
+    ['tokenCreators', 'Jetons reliés aux fiches de leurs cartes génératrices', tokenCreators.length, TOKEN_MONSTER_PROFILES.length],
     ['tokenArt', 'Jetons avec leur propre illustration fournie', tokenImages.length, tokens.length],
     ['avatars', 'Profils de duellistes disponibles à la sélection ou au déblocage', avatars.size, DUELIST_AVATARS.length],
     ['officialLinks', 'Entrées avec fiche Konami identifiée', cards.filter(c => cardIdentity(c.id)?.cid).length, cards.length],
@@ -135,11 +159,17 @@ const data = {
       const row = cardIdentity(c.id);
       return row?.fr || row?.masterDuel;
     }).length, cards.length],
+    ['frEditionNames', 'Fiches avec un code -FR et un titre français publié ou annoncé', frenchEditions.filter(c => c.fr || c.announced).length, frenchEditions.length],
+    ['frAnnouncedSearch', 'Recherche en français, annonces et alias du jeu vidéo inclus', identities.filter(c => c.fr || c.masterDuel || c.announced).length, identities.length],
+    ['jpEditionNames', 'Titres japonais pour les fiches liées à la base japonaise', japaneseLinks.filter(c => c.ja).length, japaneseLinks.length],
+    ['jaSearch', 'Titres du catalogue japonais indexés dans le jeu', identities.filter(c => c.ja).length, identities.length],
+    ['printSearch', 'Associations entre carte et code retrouvées par recherche exacte', printed.filter(([code,id]) => identityResults(code).includes(id)).length, printed.length],
+    ['historicalSearch', 'Cartes sans code retrouvées par identifiant de produit japonais', oldSets.filter(c => c.unnumbered.some(p => identityResults('PID '+p.pid, cards.length).includes(c.id))).length, oldSets.length],
     ['printCoverage', 'Entrées avec édition codée ou tirage japonais sans numéro', cards.filter(c => {
       const row = cardIdentity(c.id);
       return row?.editions.length || row?.unnumbered.length;
     }).length, cards.length],
-    ['printNumbers', 'Entrées avec numéro imprimé répertorié', cards.filter(c => cardIdentity(c.id)?.passcode).length, cards.length],
+    ['printNumbers', 'Numéros documentés, sources communautaires incluses', cards.filter(c => cardIdentity(c.id)?.passcode).length, cards.length],
     ['editionCodes', 'Entrées avec au moins une référence d’édition', cards.filter(c => cardIdentity(c.id)?.editions.length).length, cards.length],
     ['tcgCodes', 'Entrées TCG avec au moins une référence d’édition', tcg.filter(c => cardIdentity(c.id)?.editions.length).length, tcg.length],
     ['art', 'Cartes avec illustration ou face complète incluse', art.length, cards.length],

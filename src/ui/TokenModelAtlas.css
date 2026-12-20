@@ -54,7 +54,16 @@
 .token-atlas-actions .token-atlas-button { padding: 8px 10px; }
 .token-atlas-subjects, .token-atlas-editions, .token-atlas-creators { margin-top: 12px; border-top: 1px solid #35566a; padding-top: 11px; font-size: 12px; line-height: 1.5; color: #cde0ed; }
 .token-atlas-subjects { margin-bottom: 10px; color: #e9f4fc; }
-.token-atlas-creators li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
+.token-atlas-related { margin-top: 9px; color: #b6cede; font-size: 11px; line-height: 1.5; }
+.token-atlas-creators li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; }
+.token-atlas-creators li + li { margin-top: 5px; border-top: 1px solid #35566a; padding-top: 10px; }
+.token-atlas-creators .token-atlas-button { margin-left: auto; }
+.token-atlas-effect { flex: 1 1 100%; min-width: 0; margin-top: 5px; padding: 12px; background: #0c1928; border-radius: 9px; }
+.token-atlas-effect img { float: right; max-width: 32%; max-height: 154px; margin: 0 0 6px 12px; }
+.token-atlas-effect-status { color: #9ee5f5; font-weight: 600; }
+.token-atlas-effect-text { white-space: pre-line; user-select: text; margin-top: 6px; }
+.token-atlas-effect details { clear: both; padding-top: 8px; color: #b3ccd9; }
+.token-atlas-effect details p { margin-top: 7px; user-select: text; }
 .token-atlas-creators a { color: #9ee5f5; font-weight: 600; text-underline-offset: 3px; }
 .token-atlas-creators span { font-size: 11px; color: #b3ccd9; }
 #token-atlas-creator { margin-top: 9px; }

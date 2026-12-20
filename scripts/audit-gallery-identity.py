@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the bilingual card galleries without opening or contacting external sites."""
+"""Verify the multilingual card galleries without opening or contacting external sites."""
 import importlib.util
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs
@@ -72,6 +72,9 @@ def check(page, url, width, output):
     selected('38578076', '100459002', 23566, 'missing', 'code-imprime')
     selected('68811206', '68811206', None, 'missing', 'sans-cid')
     selected('Blue–Eyes White Dragon', '89631139', 4007, 'front')
+    selected('青眼の白龍', '89631139', 4007, 'front')
+    selected('Helpoemer, Choriste du Dieu du Soleil', '101403001', 23812, 'missing')
+    assert 'annoncé' in page.inner_text('#mg-name')
     page.fill('#mg-query', 'CID 4041')
     page.wait_for_function("() => document.querySelector('#mg-count').innerText.startsWith('2 ')")
     assert set(page.locator('#mg-grid button').evaluate_all('nodes=>nodes.map(el=>el.dataset.id)')) == {'36996508','46986414'}
@@ -90,6 +93,9 @@ def check(page, url, width, output):
     selected('CID 21470','00000483',21470,'missing')
     selected('DUAD-FR059','00000483',21470,'missing')
     selected('Double Summon','43422537',7219,'front')
+    selected('パラレル・テレポート','00000483',21470,'missing')
+    selected('Temple Salamangrande','101403062',23873,'missing')
+    assert 'annoncé' in page.inner_text('#sg-name')
     selected('Duo Ojama','14470845',13296,'bundled','piege')
     clear()
     assert not errors and not page.evaluate('csp'), [errors,page.evaluate('csp')]

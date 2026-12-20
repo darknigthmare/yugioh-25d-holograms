@@ -59,8 +59,34 @@ def check(page, url, width, output):
     search.fill('69811711')
     assert not modal.locator('img').count() and not page.locator('#token-atlas-creator').count()
     assert 'World Legacy Token' in detail.inner_text()
+    assert '46647145' in detail.locator('.token-atlas-related').inner_text()
+    assert detail.locator('[data-creator-code]').count() == 2
+    assert 'cid=15010' in detail.locator('a').last.get_attribute('href')
+    click('[data-creator-code="69811710"]')
+    effect = detail.locator('#token-atlas-effect-69811710')
+    effect.locator('.token-atlas-effect-text').wait_for(state='visible')
+    assert 'World Legacy Token' in effect.inner_text()
+    assert 'TCG' in effect.inner_text() and not modal.locator('img').count()
+    click('#token-atlas-effect-69811710 summary')
+    assert 'ETCO-FR024' in effect.inner_text()
     check_layout('sans-image')
+    click('[data-creator-code="69811710"]')
+    assert effect.is_hidden()
+    for query in ['Girsu', 'CID 15010', 'ETCO-FR024']:
+        search.fill(query)
+        assert page.locator('#token-atlas-list button').count() == 2
+    search.fill('98596597')
+    image('/tokens/reference/98596597.jpg')
+    click('[data-creator-code="23116808"]')
+    effect = detail.locator('#token-atlas-effect-23116808')
+    effect.locator('.token-atlas-effect-text').wait_for(state='visible')
+    assert 'Fireball Token' in effect.inner_text()
+    assert effect.locator('img').get_attribute('src') == '/tokens/generators/23116808.jpg'
+    effect.locator('img').evaluate('e => e.decode()')
+    image('/tokens/reference/98596597.jpg')
+    check_layout('variante')
     search.fill('CID 4818')
+    assert not effect.count()
     assert page.locator('#token-atlas-list button').count() == 4
     page.locator('#token-atlas-list button').first.press('ArrowDown')
     assert detail.get_attribute('data-token-card-id') == '73915053'
@@ -82,13 +108,14 @@ def check(page, url, width, output):
     search.fill('LDK2-ENT01')
     image('/tokens/commemorative/LDK2-ENT01.png')
     assert not page.locator('.token-atlas-stats').count()
+    assert not detail.locator('[data-creator-code]').count()
     check_layout('edition')
     click('#token-atlas-close')
     assert modal.is_hidden()
     assert not [u for u in requests if '/tokens/portraits/' in u]
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
     return {'width': width, 'duel': 240, 'printed': 124, 'missing': 97, 'creatorSeparated': True,
-            'portraitRequests': 0, 'errors': errors}
+            'relatedVariants': [69811711, 98596597], 'portraitRequests': 0, 'errors': errors}
 
 
 if __name__ == '__main__':

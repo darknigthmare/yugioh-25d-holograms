@@ -1,5 +1,34 @@
 import supplement from './CardSupplement.json' with { type: 'json' };
 import entries from './CardIdentity.json' with { type: 'json' };
+import announcements from './AnnouncedCardNames.json' with { type: 'json' };
+
+// Load the Japanese index with the catalogue, never on a cold menu visit.
+// A missing optional chunk must not prevent a saved Duel from opening.
+let japanese, loading;
+export async function loadJapaneseNames() {
+  if (japanese) return true;
+  loading ??= import('./JapaneseCardNames.js').then(data => {
+    japanese = data.default;
+    index = undefined;
+    return true;
+  }).catch(() => { loading = undefined; return false; });
+  return loading;
+}
+
+const scheduled = new Map([
+  [100461000,'2027-03'], [100461001,'2027-03'], [100461002,'2027-02-16'], [100461003,'2027-02-16']
+]);
+export const isFrenchEdition = code => /^[A-Z0-9]+-FR[A-Z0-9]+$/.test(code);
+export function releaseDate(id, code) {
+  if (/^IMPH-(FR|EN)/.test(code)) return announcements.release;
+  return scheduled.get(Number(id)) ?? null;
+}
+export function releaseLabel(date) {
+  if (!date) return '';
+  const [year, month, day] = date.split('-');
+  return day ? [day, month, year].join('/') : [month, year].join('/');
+}
+
 
 // A database entry, a printed passcode and a Konami CID have different
 // namespaces. Two passcodes can refer to one CID. Keep both game IDs intact.
@@ -28,7 +57,15 @@ export function cardIdentity(id) {
   const row = entries[native];
   if (!row) return null;
   const [cid,fr,en,passcode,editions,locale] = row;
-  return { cid, fr, en, passcode, editions, locale,
+  const [ja, reading] = japanese?.[native] ?? empty;
+  const announced = announcements.names[native] ?? null;
+  const numberSource = passcode ? (cid ? 'Répertorié' : 'Communauté')
+    : (native === 10000100 || native === 101403030 ? 'Non attribué' : 'Non confirmé');
+  return { cid, fr, en, passcode, editions, locale, numberSource, announced,
+    announcementUrl: announced ? announcements.source : null,
+    announcementDate: announced ? announcements.release : null,
+    aliasEn: native === 100461001 ? 'Buster Blader, the Breaker of Limits' : null,
+    ja: ja ?? null, reading: reading ?? null,
     masterDuel: supplement.aliases[native] ?? null, unnumbered: historical.get(native) ?? empty };
 }
 
@@ -41,14 +78,29 @@ export function officialSearch(card) {
   return url.href;
 }
 
-export const normalizeCardSearch = text => String(text ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
+export const normalizeCardSearch = text => String(text ?? '').normalize('NFKD')
+  .replace(/(\p{Script=Latin})\p{M}+/gu,'$1').normalize('NFC')
   .toLowerCase().replaceAll('œ','oe').replaceAll('æ','ae').replace(/['’‘ʼ‐‑–—-]/gu,' ').replace(/\s+/g,' ').trim();
 
 // Build only on demand. Searching a CID never hands its value to the engine
 // as a passcode. Exact identifiers retain every matching printing.
 // File associations must be unambiguous. Names are unsuitable file keys,
 // and an arbitrary partial match never selects a card for an import.
-let index, printIndex;
+let index, printIndex, seriesIndex;
+export function historicalPrintIds(query) {
+  const match = /^pid\s*[:#]?\s*(\d+)$/i.exec(String(query).trim());
+  if (!match) return [];
+  if (!seriesIndex) {
+    seriesIndex = new Map();
+    for (const [id, products] of historical) for (const {pid} of products) {
+      if (!seriesIndex.has(pid)) seriesIndex.set(pid, []);
+      seriesIndex.get(pid).push(id);
+    }
+  }
+  return (seriesIndex.get(match[1]) || empty).slice();
+}
+export const isNumberedQuery = text => /^(?:cid|pid)\s*[:#]?\s*\d+$/i.test(text.trim());
+
 export function exactPrintIds(key) {
   const clean = String(key).trim().toUpperCase();
   if (!printIndex) {
@@ -73,17 +125,21 @@ export function identityResults(value, limit = 100) {
     if (entries[id]) return [id];
     if (query !== '7') return []; // A Continuous Spell has this exact title.
   }
-  index ??= Object.keys(entries).map(key => {
-    const {fr,en,masterDuel,unnumbered} = cardIdentity(key);
-    return { id:Number(key), names:[fr,en,masterDuel,...unnumbered.map(p=>p.name)].filter(Boolean).map(normalizeCardSearch) };
-  });
   const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(query);
-  if (cid) return exactPrintIds('CID ' + Number(cid[1]));
+  if (cid) return exactPrintIds('CID ' + Number(cid[1])).slice(0,limit);
+  if (isNumberedQuery(query)) return historicalPrintIds(query).slice(0,limit);
   const print = query.replaceAll(' ','').toUpperCase();
-  const byEdition = new Set(/^[A-Z0-9]{3,}$/.test(print) ? exactPrintIds(print) : []);
+  if (/^[A-Z0-9]{3,}$/.test(print)) {
+    const ids = exactPrintIds(print);
+    if (ids.length) return ids.slice(0,limit);
+  }
+  index ??= Object.keys(entries).map(key => {
+    const {fr,en,masterDuel,unnumbered,announced,ja,reading,aliasEn} = cardIdentity(key);
+    return { id:Number(key), names:[fr,en,masterDuel,announced,ja,reading,aliasEn,...unnumbered.map(p=>p.name)].filter(Boolean).map(normalizeCardSearch) };
+  });
   const exact = [], partial = [];
   for (const row of index) {
-    if (row.names.includes(query) || byEdition.has(row.id)) exact.push(row.id);
+    if (row.names.includes(query)) exact.push(row.id);
     else if (partial.length < limit && row.names.some(n=>n.includes(query))) partial.push(row.id);
   }
   return exact.concat(partial).slice(0,limit);
@@ -98,7 +154,7 @@ export function builderMatches(toolkit, resources, query, strict, limit=100) {
     if (card) matches.set(card.id,card);
     if (matches.size === limit) break;
   }
-  if (matches.size < limit && !/^cid\s*[:#]?\s*\d+$/i.test(query.trim())) {
+  if (matches.size < limit && !isNumberedQuery(query)) {
     for (const card of search(resources,query,{limit})) matches.set(card.id,card);
   }
   return [...matches.values()].slice(0,limit);

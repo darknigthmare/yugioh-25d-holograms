@@ -2,6 +2,8 @@ import { TOKEN_PRESENTATION_CATALOG, getTokenPresentationProfile } from './Token
 import { escapeHtml } from '../security.js';
 import { tokenFace } from './TokenPortraits.js';
 import { cardIdentity, normalizeCardSearch, officialSearch } from './CardIdentity.js';
+import { getInspectionImageUrl } from '../cards.js';
+import bundled from './BundledArtwork.json' with { type: 'json' };
 
 export const TOKEN_ATLAS_PAGE_SIZE = 24;
 const KIND_LABELS = Object.freeze({ duel: 'Jeton de Duel', decorative: 'Carte Jeton imprimée' });
@@ -68,10 +70,38 @@ export function tokenAtlasPrint(presentationId) {
   return { path: `/tokens/cards/${printed.imageId}.jpg`, caption: 'Carte Jeton complète', kind: 'card' };
 }
 
-const generatorIndex = new Map();
-function generator(code) {
-  if (!generatorIndex.has(code)) generatorIndex.set(code, cardIdentity(code));
-  return generatorIndex.get(code);
+// These two print records have no CDB alias. The CDB text and characteristics
+// match the Tokens named by the effects, and the scripts instantiate
+// TOKEN_WORLD_LEGACY and TOKEN_FIREBALL. Never substitute the other print's art.
+const relatedTokens = new Map([[69811711, 46647145], [98596597, 23116809]]);
+const creatorsByToken = new Map();
+const empty = Object.freeze([]);
+for (const token of records) {
+  if (token.kind !== 'duel') continue;
+  const tokenCode = token.directlyCreatedByArchivedScripts ? token.code
+    : token.nativeAliasCode || relatedTokens.get(token.code);
+  const summoned = getTokenPresentationProfile('duel:' + tokenCode);
+  if (!summoned?.directlyCreatedByArchivedScripts) continue;
+  const creators = summoned.generatorCodes.map(code => {
+    const identity = cardIdentity(code);
+    if (!identity?.cid) return null;
+    return Object.freeze({ code, tokenCode, identity: Object.freeze(identity),
+      path: getInspectionImageUrl(code) || bundled[code] || '' });
+  }).filter(Boolean);
+  creatorsByToken.set(token.code, Object.freeze(creators));
+}
+
+export function tokenAtlasCreators(profile) {
+  if (!profile || getTokenPresentationProfile(profile.presentationId) !== profile) return empty;
+  return creatorsByToken.get(profile.code) || empty;
+}
+
+export function tokenCreatorEffect(profile, code, { resources, toolkit }) {
+  if (!tokenAtlasCreators(profile).some(entry => entry.code === code)) return null;
+  const card = toolkit.createNativeCardTemplate(resources, code);
+  if (!card || Number(card.id) !== code || !card.desc) return null;
+  const tcg = toolkit.createNativeTcgCardTemplate(resources, code);
+  return { text: card.desc, limit: tcg?.tcgCopyLimit ?? null };
 }
 
 function printSets(profile) {
@@ -79,9 +109,7 @@ function printSets(profile) {
 }
 
 function searchable(profile) {
-  const creators = profile.generatorCodes.flatMap(code => {
-    const identity = generator(code);
-    if (!identity) return [code];
+  const creators = tokenAtlasCreators(profile).flatMap(({ code, identity }) => {
     return [code, identity.passcode, identity.fr, identity.en, identity.masterDuel, ...identity.editions];
   });
   const sets = printSets(profile).flatMap(set => [set.code, set.name]);
@@ -105,10 +133,11 @@ export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all
     if (kind !== 'all' && profile.kind !== kind) return false;
     if (race !== 'all' && profile.race !== race) return false;
     if (attribute !== 'all' && profile.attribute !== attribute) return false;
-    if (cid) return profile.generatorCodes.some(code => generator(code)?.cid === Number(cid[1]));
+    if (cid) return tokenAtlasCreators(profile).some(entry => entry.identity.cid === Number(cid[1]));
     if (/^\d{6,9}$/.test(normalized)) {
       return (profile.cardId != null && Number(profile.cardId) === Number(normalized))
-        || profile.generatorCodes.some(code => code === Number(normalized) || (generator(code)?.passcode && Number(generator(code).passcode) === Number(normalized)));
+        || tokenAtlasCreators(profile).some(({ code, identity }) => code === Number(normalized)
+          || (identity.passcode && Number(identity.passcode) === Number(normalized)));
     }
     const text = searchIndex.get(profile.presentationId);
     return terms.every(term => text.includes(term));
@@ -116,16 +145,21 @@ export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all
 }
 
 function creatorDetails(profile) {
-  if (!profile.generatorCodes.length) return '';
-  const links = profile.generatorCodes.map((code, index) => {
-    const identity = generator(code);
-    if (!identity?.cid) return `<li>${escapeHtml(profile.generatorNames[index])} · ${escapeHtml(code)}</li>`;
+  const creators = tokenAtlasCreators(profile);
+  if (!creators.length) return '';
+  const tokenCode = creators[0].tokenCode;
+  const note = tokenCode === profile.code ? '' : `<p class="token-atlas-related">Cette variante représente le Jeton ${tokenCode} invoqué par le moteur.</p>`;
+  const links = creators.map(({ code, identity }) => {
+    const name = escapeHtml(identity.fr || identity.en);
     const link = officialSearch({ id: code });
-    return `<li><a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(identity.fr || identity.en)} ↗</a>
-      <span>${escapeHtml(identity.passcode || code)} · CID ${escapeHtml(identity.cid)}</span></li>`;
+    return `<li><a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>
+      <span>${escapeHtml(identity.passcode || code)} · CID ${escapeHtml(identity.cid)}</span>
+      <button type="button" class="token-atlas-button" data-creator-code="${code}"
+        aria-label="Fiche de ${name}" aria-expanded="false" aria-controls="token-atlas-effect-${code}">Voir la fiche</button>
+      <div id="token-atlas-effect-${code}" class="token-atlas-effect" hidden></div></li>`;
   });
-  if (links.length === 1) return `<div class="token-atlas-creators">Carte génératrice · Konami<ul>${links[0]}</ul></div>`;
-  return `<details class="token-atlas-creators"><summary>${links.length} cartes génératrices · Konami</summary><ul>${links.join('')}</ul></details>`;
+  if (links.length === 1) return note + `<div class="token-atlas-creators">Carte génératrice · Konami<ul>${links[0]}</ul></div>`;
+  return note + `<details class="token-atlas-creators"${links.length <= 2 ? ' open' : ''}><summary>${links.length} cartes génératrices · Konami</summary><ul>${links.join('')}</ul></details>`;
 }
 
 function editionDetails(profile) {
@@ -233,11 +267,12 @@ function information(profile) {
 
 /** Read-only catalogue. It never needs a live duel snapshot or a 3D renderer. */
 export class TokenModelAtlas {
-  constructor({ dialogElement, openDialog, closeDialog } = {}) {
+  constructor({ dialogElement, openDialog, closeDialog, loadCatalogue } = {}) {
     if (!dialogElement) throw new TypeError('L’Atlas des Jetons nécessite une fenêtre.');
     this.dialogElement = dialogElement;
     this.openDialog = openDialog;
     this.closeDialog = closeDialog;
+    this.loadCatalogue = loadCatalogue;
     this.selectedId = null;
     this._reset();
     dialogElement.innerHTML = layout();
@@ -292,6 +327,7 @@ export class TokenModelAtlas {
       return;
     }
     const profile = getTokenPresentationProfile(this.selectedId);
+    if (button.dataset.creatorCode) return this._toggleCreator(button, profile);
     switch (button.id) {
       case 'token-atlas-close': this.close(); break;
       case 'token-atlas-prev': this.page--; this.render(); break;
@@ -325,6 +361,39 @@ export class TokenModelAtlas {
         this._element('media').scrollIntoView({ block: 'nearest' });
         break;
       }
+    }
+  }
+
+  async _toggleCreator(button, profile) {
+    const code = Number(button.dataset.creatorCode);
+    const entry = tokenAtlasCreators(profile).find(item => item.code === code);
+    if (!entry) return;
+    const panel = this._element('effect-' + code);
+    const show = panel.hidden;
+    panel.hidden = !show;
+    button.setAttribute('aria-expanded', String(show));
+    button.textContent = show ? 'Masquer la fiche' : 'Voir la fiche';
+    if (!show) { panel.replaceChildren(); return; }
+    // The existing opt-in creator image for an unillustrated Token stays
+    // separate. The effect panel can also show other supplied card fronts.
+    const image = entry.path && profile.referenceSourceCardCode !== code
+      ? `<img alt="Carte génératrice · ${escapeHtml(entry.identity.fr || entry.identity.en)}" src="${escapeHtml(entry.path)}">` : '';
+    const editions = entry.identity.editions.map(escapeHtml).join(' · ');
+    panel.innerHTML = `${image}<p class="token-atlas-effect-status" role="status">Chargement de l’effet…</p>
+      <p class="token-atlas-effect-text"></p>
+      <details><summary>Éditions (${entry.identity.editions.length})</summary><p>${editions}</p></details>`;
+    const status = panel.querySelector('.token-atlas-effect-status');
+    status.scrollIntoView({ block: 'nearest' });
+    try {
+      const effect = tokenCreatorEffect(profile, code, await this.loadCatalogue());
+      if (!effect) throw new Error();
+      if (!this.visible || !status.isConnected) return;
+      const { limit, text } = effect;
+      status.textContent = limit === null ? 'Hors catalogue TCG' : limit === 0 ? 'Interdite en TCG'
+        : `TCG · ${limit} exemplaire${limit > 1 ? 's' : ''}`;
+      panel.querySelector('.token-atlas-effect-text').textContent = text;
+    } catch {
+      status.textContent = 'Effet indisponible. Rouvrez la fiche pour réessayer.';
     }
   }
 

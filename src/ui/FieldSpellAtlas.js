@@ -1,16 +1,69 @@
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
-import { getFieldSpellCoverageSummary, filterFieldSpellCoverage } from './FieldSpellCoverage.js';
+import { FIELD_SPELL_COVERAGE, getFieldSpellCoverageSummary, filterFieldSpellCoverage } from './FieldSpellCoverage.js';
 import { getFieldEnvironmentForCardId } from './FieldEnvironmentRegistry.js';
+import { cardIdentity, cardReference } from './CardIdentity.js';
 
 const PAGE_SIZE = 12;
 const limits = ['Interdit en TCG', 'TCG · 1 exemplaire', 'TCG · 2 exemplaires', 'TCG · 3 exemplaires'];
 const formatLimit = card => limits[card.tcgLimit] ?? 'Hors catalogue TCG';
+const illustrated = new Set(FIELD_SPELL_COVERAGE.map(card => card.cardId));
+// Scenarios verified separately from the illustrated snapshot. Each key is
+// exercised in scripts/audit-supplementary-fields.mjs against the bundled core.
+export const supplementaryChecks = Object.freeze({
+  24056179: Object.freeze({
+    'continuous': 'Le monstre ciblé devient une Magie Continue face recto.',
+    'opponent': 'Seul le joueur du tour utilise son propre Cimetière.',
+    'promotion': 'En End Phase, envoyer un monstre de Niveau 6 au Cimetière permet d’invoquer un monstre de Niveau 7 du même Type et du même Attribut.'
+  }),
+  101403056: Object.freeze({
+    'dragon': 'Un Dragon de la main permet de chercher un Insecte du même Niveau.',
+    'same-name': 'Le jeu exclut les monstres du même nom ou d’un Niveau différent.',
+    'disrupted': 'Le coût reste payé quand le Terrain est retiré en Chaîne.'
+  }),
+  101403059: Object.freeze({
+    'search': 'L’activation ajoute un monstre autorisé et interdit une seconde activation.',
+    'protection': 'Le Terrain protège les monstres de la série contre un effet de destruction.',
+    'trap': 'Le Piège est posé depuis le Cimetière en End Phase.'
+  }),
+  101403062: Object.freeze({
+    'draw': 'Deux cartes de la série sont mélangées dans le Deck avant la pioche de deux cartes.',
+    'link': 'Une Invocation Lien utilise comme unique Matériel un monstre Lien de même nom.',
+    'fire': 'Le monstre de la série résiste à l’effet activé par un monstre FEU adverse.'
+  }),
+  101403071: Object.freeze({
+    'seasons': 'Le nombre de compteurs correspond à la main adverse.',
+    'transfer': 'La nouvelle saison reçoit les compteurs au début de la Battle Phase.',
+    'substitution': 'Le Terrain au Cimetière est banni pour éviter une destruction.'
+  }),
+});
+
+export function supplementaryFields(resources, toolkit) {
+  const cards = toolkit.searchNativeCardCatalogue(resources, '', {
+    limit: 1000, predicate: card => card.isFieldSpell && !illustrated.has(card.id)
+  });
+  return cards.map(card => {
+    const identity = cardIdentity(card.id);
+    const checks = Object.values(supplementaryChecks[card.id] ?? {});
+    return {
+      cardId: card.id, identity, reference: cardReference(card),
+      name: identity?.fr || identity?.en || card.name, localizedName: card.name,
+      effectText: card.desc, textOnly: true, sourceArtUrl: null, hasSourceArt: false,
+      checks, scenarioCount: checks.length, nativeEffectTested: checks.length > 0,
+      nativeGameplayAvailable: toolkit.isSupportedNativeCatalogueCard(resources, card, 'main'),
+      tcgLimit: toolkit.createNativeTcgCardTemplate(resources, card.id)?.tcgCopyLimit ?? null
+    };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+const mayAdd = (card, free) => free ? card?.nativeGameplayAvailable : card?.tcgLimit > 0;
 
 export async function addAtlasField(view) {
   const card = view.selection;
-  if (!view.visible || !(card?.tcgLimit > 0) || !view.addCard || view.add.disabled) return;
+  const free = Boolean(view.isFreeMode?.());
+  if (!view.visible || !mayAdd(card, free) || !view.addCard || view.add.disabled) return;
   const revision = view.generation;
-  const current = () => view.visible && view.generation === revision && view.selection === card;
+  const current = () => view.visible && view.generation === revision && view.selection === card
+    && Boolean(view.isFreeMode?.()) === free;
   view.add.disabled = true;
   view.feedback.textContent = 'Vérification du Deck…';
   try {
@@ -25,7 +78,7 @@ export async function addAtlasField(view) {
 
 
 export class FieldSpellAtlas {
-  constructor(dialog, { engine = 'native', addCard = null, sound = null } = {}) {
+  constructor(dialog, { engine = 'native', addCard = null, sound = null, loadCatalogue = null, isFreeMode = () => false } = {}) {
     this.dialog = dialog;
     this.engine = engine;
     this.mode = 'study';
@@ -44,6 +97,7 @@ export class FieldSpellAtlas {
       this.preview.seek(t);
     });
     this.addCard = addCard;
+    this.isFreeMode = isFreeMode;
     this.add = dialog.querySelector('#field-atlas-add');
     this.feedback = dialog.querySelector('#field-atlas-feedback');
     this.add.addEventListener('click', () => void addAtlasField(this));
@@ -56,13 +110,10 @@ export class FieldSpellAtlas {
     };
     for (const button of dialog.querySelectorAll('[data-atlas-mode]')) {
       button.addEventListener('click', () => {
-        if (!this.selection || (this.mode === button.dataset.atlasMode && (this.mode === 'study' || this.preview))) return;
+        if (!this.selection || this.selection.textOnly || (this.mode === button.dataset.atlasMode && (this.mode === 'study' || this.preview))) return;
         this.mode = button.dataset.atlasMode;
         this.control('data-atlas-mode', this.mode);
         this.detail.dataset.mode = this.mode;
-        const duel = this.mode === 'duel';
-        dialog.querySelector('.field-atlas-cameras').hidden = !duel;
-        dialog.querySelector('.field-atlas-focus').hidden = duel;
         void this.select(this.selection);
       });
     }
@@ -79,8 +130,25 @@ export class FieldSpellAtlas {
     this.preview = null;
     this.generation = 0;
     this.visible = false;
+    this.loadCatalogue = loadCatalogue;
+    this.scope = dialog.querySelector('#field-atlas-scope');
+    this.scope.parentElement.hidden = !loadCatalogue;
+    this.expand = dialog.querySelector('#field-atlas-expand');
+    this.emptyMessage = dialog.querySelector('#field-atlas-empty-message');
     this.query = dialog.querySelector('#field-atlas-search');
     this.filter = dialog.querySelector('#field-atlas-filter');
+    this.scope.addEventListener('change', () => {
+      this.page = 0;
+      this.filter.value = 'all';
+      this.render();
+    });
+    this.expand.addEventListener('click', () => {
+      this.scope.value = 'complete';
+      this.filter.value = 'all';
+      this.page = 0;
+      this.query.focus();
+      this.render();
+    });
     this.query.addEventListener('input', () => { this.page = 0; this.render(); });
     this.filter.addEventListener('change', () => { this.page = 0; this.render(); });
     dialog.querySelector('#field-atlas-prev').addEventListener('click', () => { this.page--; this.render(); });
@@ -97,7 +165,8 @@ export class FieldSpellAtlas {
     const effects = this.engine === 'native'
       ? `${count.nativeAvailable} effets disponibles · ${count.nativeEffectTested} Terrains vérifiés en scénarios`
       : `${count.implementedRules} effets jouables`;
-    this.dialog.querySelector('#field-atlas-summary').textContent = `${count.total} Terrains · ${count.sourceArt} illustrations originales · ${count.total} cartes complètes · ${effects}`;
+    this.illustratedSummary = `Atlas illustré · ${count.total} Terrains · ${count.sourceArt} illustrations originales · ${count.total} cartes complètes · ${effects}`;
+    this.dialog.querySelector('#field-atlas-summary').textContent = this.illustratedSummary;
     const playableOption = this.filter.querySelector?.('option[value="playable"]');
     if (playableOption) playableOption.textContent = this.engine === 'native' ? 'Effets disponibles' : 'Effets jouables';
     this.render();
@@ -110,14 +179,51 @@ export class FieldSpellAtlas {
     this.preview = null;
   }
 
+  async loadSupplement() {
+    const revision = this.generation;
+    try {
+      const { resources, toolkit } = await this.loadCatalogue();
+      if (!this.visible || revision !== this.generation) return;
+      this.supplement = supplementaryFields(resources, toolkit);
+      this.complete = [...FIELD_SPELL_COVERAGE, ...this.supplement].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    } catch {
+      if (!this.visible || revision !== this.generation) return;
+      this.dialog.querySelector('#field-atlas-results').textContent = 'Catalogue indisponible';
+      this.emptyMessage.textContent = 'Les fiches supplémentaires n’ont pas pu être chargées. L’Atlas illustré reste accessible.';
+      this.expand.textContent = 'Réessayer dans le catalogue complet';
+      this.expand.hidden = false;
+      return;
+    }
+    this.render();
+  }
+
   render() {
-    const cards = filterFieldSpellCoverage({ query: this.query.value, status: this.filter.value, engine: this.engine });
+    const scope = this.scope.value;
+    const list = this.dialog.querySelector('#field-atlas-list');
+    const results = this.dialog.querySelector('#field-atlas-results');
+    const summary = this.dialog.querySelector('#field-atlas-summary');
+    this.expand.hidden = true;
+    list.replaceChildren();
+    if (scope !== 'illustrated' && !this.supplement) {
+      this.clearSelection();
+      summary.textContent = '';
+      this.emptyMessage.textContent = '';
+      results.textContent = 'Chargement des fiches…';
+      this.dialog.querySelector('#field-atlas-prev').disabled = true;
+      this.dialog.querySelector('#field-atlas-next').disabled = true;
+      void this.loadSupplement();
+      return;
+    }
+    const entries = scope === 'illustrated' ? FIELD_SPELL_COVERAGE : scope === 'text' ? this.supplement : this.complete;
+    summary.textContent = scope === 'illustrated' ? this.illustratedSummary : scope === 'text'
+      ? `${entries.length} fiches sans image · Éditions, effets et scénarios en Duel libre`
+      : `${entries.length} Terrains · ${illustrated.size} illustrés · ${this.supplement.length} fiches sans image`;
+    const cards = filterFieldSpellCoverage({ query: this.query.value, status: this.filter.value, engine: this.engine }, entries);
     const pages = Math.max(1, Math.ceil(cards.length / PAGE_SIZE));
     this.page = Math.max(0, Math.min(pages - 1, this.page));
     const visible = cards.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE);
-    const list = this.dialog.querySelector('#field-atlas-list');
-    list.replaceChildren();
-    this.dialog.querySelector('#field-atlas-results').textContent = `${cards.length} Terrain${cards.length > 1 ? 's' : ''} · page ${this.page + 1}/${pages}`;
+    list.classList.toggle('field-atlas-text-list', visible.length > 0 && visible.every(card => card.textOnly));
+    results.textContent = `${cards.length} Terrain${cards.length > 1 ? 's' : ''} · page ${this.page + 1}/${pages}`;
     this.dialog.querySelector('#field-atlas-prev').disabled = this.page === 0;
     this.dialog.querySelector('#field-atlas-next').disabled = this.page === pages - 1;
     visible.forEach(card => {
@@ -126,20 +232,28 @@ export class FieldSpellAtlas {
       button.className = 'field-atlas-card';
       button.dataset.fieldId = card.cardId;
       button.setAttribute('aria-pressed', String(card.cardId === this.selectedId));
-      const image = document.createElement('img');
-      image.src = card.sourceArtUrl;
-      image.alt = '';
-      image.loading = 'lazy';
-      image.width = 160;
-      image.height = 160;
+      if (card.sourceArtUrl) {
+        const image = document.createElement('img');
+        image.src = card.sourceArtUrl;
+        image.alt = '';
+        image.loading = 'lazy';
+        image.width = 160;
+        image.height = 160;
+        button.append(image);
+      } else {
+        const edition = document.createElement('span');
+        edition.textContent = card.identity?.editions[0] || 'Fiche texte';
+        button.append(edition);
+      }
       const name = document.createElement('strong');
       name.textContent = card.name;
       const status = document.createElement('span');
       const available = this.engine === 'native' ? card.nativeGameplayAvailable : card.gameplayImplemented;
       status.textContent = available ? (this.engine === 'native' ? 'Effet disponible' : 'Effet jouable') : 'Effet à intégrer';
       if (this.engine === 'native' && available) status.textContent = formatLimit(card);
+      if (card.textOnly) status.textContent = 'Sans image · ' + formatLimit(card);
       status.className = available ? 'atlas-playable' : 'atlas-pending';
-      button.append(image, name, status);
+      button.append(name, status);
       button.addEventListener('click', () => {
         if (this.selectedId !== card.cardId || !this.preview) void this.select(card);
         if (window.matchMedia('(max-width: 860px)').matches) {
@@ -151,7 +265,12 @@ export class FieldSpellAtlas {
     });
     if (!visible.some(card => card.cardId === this.selectedId)) {
       if (visible[0]) void this.select(visible[0]);
-      else this.clearSelection();
+      else {
+        this.clearSelection();
+        this.emptyMessage.textContent = 'Aucun Terrain ne correspond à cette recherche.';
+        this.expand.textContent = 'Rechercher dans les 344 fiches';
+        this.expand.hidden = !this.loadCatalogue || (scope === 'complete' && this.filter.value === 'all');
+      }
     } else if (!this.preview && this.visible) {
       void this.select(visible.find(card => card.cardId === this.selectedId));
     }
@@ -175,7 +294,11 @@ export class FieldSpellAtlas {
     this.dialog.querySelector('#field-atlas-empty').hidden = true;
     this.dialog.querySelectorAll('[data-field-id]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.fieldId === card.cardId)));
     this.dialog.querySelector('#field-atlas-name').textContent = card.name;
-    this.dialog.querySelector('#field-atlas-passcode').textContent = `Passcode ${card.cardId.padStart(8, '0')}`;
+    const passcode = card.textOnly ? card.identity?.passcode : card.cardId.padStart(8, '0');
+    this.dialog.querySelector('#field-atlas-passcode').textContent = [
+      passcode && 'Passcode ' + passcode, card.identity?.cid && 'CID ' + card.identity.cid,
+      card.textOnly && Number(passcode) !== Number(card.cardId) && 'ID du jeu ' + card.cardId
+    ].filter(Boolean).join(' · ');
     this.dialog.querySelector('#field-atlas-publication').textContent = card.publication
       ? `${card.publication.formats.join(' / ')} · ${card.publication.status === 'announced' ? 'Sortie annoncée' : 'Publié le'} ${card.publication.regionalReleaseDates?.TCG_EU || card.publication.releaseDate}` : '';
     this.dialog.querySelector('#field-atlas-limit').textContent = formatLimit(card);
@@ -183,13 +306,56 @@ export class FieldSpellAtlas {
       ? '1 scénario vérifié' : card.scenarioCount + ' scénarios vérifiés';
     if (this.add) {
       this.add.hidden = !this.addCard;
-      this.add.disabled = !(card.tcgLimit > 0);
+      const free = this.isFreeMode();
+      this.add.disabled = !mayAdd(card, free);
+      this.add.textContent = free ? 'Ajouter au Deck libre' : 'Ajouter au Deck';
       this.feedback.textContent = '';
     }
     const image = this.dialog.querySelector('#field-atlas-source');
+    const scan = this.dialog.querySelector('#field-atlas-scan');
+    const textOnly = Boolean(card.textOnly);
+    this.dialog.querySelector('.field-atlas-mode').hidden = textOnly;
+    this.dialog.querySelector('.field-atlas-comparison').hidden = textOnly;
+    this.dialog.querySelector('.field-atlas-cameras').hidden = textOnly || this.mode !== 'duel';
+    this.dialog.querySelector('.field-atlas-focus').hidden = textOnly || this.mode === 'duel';
+    const reference = this.dialog.querySelector('#field-atlas-reference');
+    reference.hidden = !textOnly;
+    const cases = this.dialog.querySelector('#field-atlas-checks');
+    cases.hidden = !card.checks?.length;
+    cases.open = false;
+    if (textOnly) {
+      this.preview?.dispose();
+      this.preview = null;
+      this.effects.hidden = true;
+      this.status.textContent = '';
+      this.dialog.querySelector('#field-atlas-canvas').replaceChildren();
+      for (const node of [image, scan]) {
+        node.removeAttribute('src');
+        node.alt = '';
+      }
+      const edition = card.identity?.editions.join(' · ');
+      const announced = card.identity?.announced && 'Nom français annoncé par KONAMI · ' + card.identity.announced;
+      const sourceName = card.name !== card.localizedName ? 'Nom utilisé par le moteur · ' + card.localizedName : '';
+      this.dialog.querySelector('#field-atlas-publication').textContent = [edition, announced, sourceName].filter(Boolean).join('\n');
+      cases.querySelector('ul').replaceChildren(...card.checks.map(text => {
+        const item = document.createElement('li');
+        item.textContent = text;
+        return item;
+      }));
+      reference.textContent = 'Magie de Terrain · Fiche sans illustration'
+        + (card.nativeGameplayAvailable ? ' · Jouable en Duel libre' : '');
+      this.dialog.querySelector('#field-atlas-model-status').textContent = '';
+      this.dialog.querySelector('#field-atlas-rule-status').textContent = 'Effet en anglais';
+      this.dialog.querySelector('#field-atlas-effect').textContent = card.effectText;
+      const link = this.dialog.querySelector('#field-atlas-rules-link');
+      link.hidden = !card.reference;
+      link.textContent = card.reference ? 'Fiche ' + card.reference.provider + ' ↗' : '';
+      if (card.reference) link.href = card.reference.url;
+      else link.removeAttribute('href');
+      return;
+    }
     image.src = card.sourceArtUrl;
     image.alt = `Illustration originale de ${card.name}`;
-    const scan = this.dialog.querySelector('#field-atlas-scan');
     scan.src = getLocalCardImagePath(card.cardId, 'small');
     scan.alt = 'Carte complète de ' + card.name;
     this.dialog.querySelector('#field-atlas-model-status').textContent = this.mode === 'duel'

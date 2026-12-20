@@ -12,7 +12,7 @@ import snapshot from '../src/ui/DuelProgressSnapshot.json' with { type:'json' };
 const { resources } = await loadNativeAuditInputs();
 test('the card index resolves only catalogue entries, has no extra game cards and never grants TCG status', () => {
   const digest = createHash('sha256').update(readFileSync(new URL('../src/ui/CardIdentity.json',import.meta.url))).digest('hex');
-  assert.equal(digest,'494200357a1bbb1ce3b961a70a97c0800a4e3e6e1c039cd1d5b759ee9404fe9e');
+  assert.equal(digest,'3b09a2b873eadccc01e0ac9152b761d2d4d57114d4ea7554509b64a55c5bdcd8');
   const ids = new Set(), cids = new Set(), passwords = new Set(), editions = new Set();
   let total=0, official=0, tcgOfficial=0, french=0, printed=0, custom=0, tcgEditions=0;
   for (const id of resources.cards.keys()) {
@@ -64,7 +64,7 @@ test('the card index resolves only catalogue entries, has no extra game cards an
   }
   assert.equal(ids.size,Object.keys(rows).length);
   assert.deepEqual([ids.size,official,cids.size,tcgOfficial,french,passwords.size,custom,printed,tcgEditions,total,editions.size],
-    [14356,14350,14348,13848,14016,14349,125,14240,13849,73582,73494]);
+    [14356,14350,14348,13848,14016,14350,125,14240,13849,73585,73497]);
   for (const [k,n] of Object.entries({officialLinks:official,tcgLinks:tcgOfficial,frNames:french,
     printNumbers:passwords.size,editionCodes:printed,tcgCodes:tcgEditions,art:498,scans:406})) {
     assert.equal(snapshot.metrics.find(row=>row[0]===k)[2],n);
@@ -105,7 +105,7 @@ test('new printed numbers are public aliases only, and cannot bypass native Deck
   assert.equal(builderMatches(toolkit,resources,'pot de cupidite',true)[0].tcgCopyLimit,0);
   assert.equal(cardIdentity('68798161').cid,6631);
   assert.equal(cardIdentity('100200292').passcode,'68798161');
-  assert.equal(cardIdentity('20240828').passcode,null);
+  assert.equal(cardIdentity('20240828').passcode,'20240828');
   assert.equal(cardIdentity(68811206).cid,null);
   assert.match(missingCsv([{id:68811206,card:toolkit.createNativeCardTemplate(resources,68811206)}]),/ygoprodeck\.com\/card\/5779/);
   for (const id of [null,undefined,'1e4','../483',[],[483],{id:483},'__proto__',-483,0,'0000000483']) {
@@ -135,5 +135,5 @@ test('numberless OCG sets and Master Duel aliases remain distinct from printed d
   assert.equal(identityResults('Horloge Pyro de la Destinée')[0],1082946);
   assert.equal(cardIdentity(1082946).fr,null);
   assert.equal(identityResults('DKPN-JP001')[0],20240828);
-  assert.equal(cardIdentity(20240828).passcode,null);
+  assert.equal(cardIdentity(20240828).numberSource,'Communauté');
 });

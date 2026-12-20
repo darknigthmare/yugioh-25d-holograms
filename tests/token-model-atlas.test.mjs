@@ -7,6 +7,9 @@ import { TokenModelAtlasPreview, disposeTokenAtlasModel, prepareTokenAtlasPresen
 import { existsSync, readFileSync } from 'node:fs';
 import { applyTokenFace, tokenFace } from '../src/ui/TokenPortraits.js';
 import { cardIdentity } from '../src/ui/CardIdentity.js';
+import { tokenAtlasCreators, tokenCreatorEffect } from '../src/ui/TokenModelAtlas.js';
+import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
+import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 
 const localFile = path => existsSync(new URL('../public' + path, import.meta.url));
 
@@ -103,7 +106,11 @@ test('generator CID, French title, printed number and edition select existing id
     const identity = cardIdentity(code);
     assert.ok(identity?.cid);
     const result = filterTokenAtlasProfiles({ query: 'CID ' + identity.cid, kind: 'duel' });
-    assert.deepEqual(result, duel.filter(p => p.generatorCodes.some(c => cardIdentity(c).cid === identity.cid)));
+    const linked = { 69811711: 46647145, 98596597: 23116809 };
+    assert.deepEqual(result, duel.filter(p => {
+      const source = linked[p.code] ? getTokenPresentationProfile('duel:' + linked[p.code]) : p;
+      return source.generatorCodes.some(c => cardIdentity(c).cid === identity.cid);
+    }));
   }
   for (const query of ['Transcigale', 'Transcicada', 'CID 14839', 'CID:14839', 'IGAS-FR030', '01799464', '1799465']) {
     assert.deepEqual(filterTokenAtlasProfiles({ query }).map(p => p.cardId), ['1799465'], query);
@@ -112,6 +119,68 @@ test('generator CID, French title, printed number and edition select existing id
   assert.equal(filterTokenAtlasProfiles({ query: '00000000' }).length, 0);
   assert.equal(filterTokenAtlasProfiles({ query: 'CID 99999999' }).length, 0);
   assert.ok(filterTokenAtlasProfiles({ query: 'LC04-EN004', kind: 'duel' }).some(p => p.cardId === '73915052'));
+});
+
+test('all Token generator links lead to an archived creation site and a real catalogue entry', async () => {
+  const { resources } = await loadNativeAuditInputs();
+  const inventory = JSON.parse(readFileSync(new URL('../docs/audits/artifacts/token-monster-inventory-2026-10-11/lua-token-generators.json', import.meta.url)));
+  const sites = new Map(inventory.tokenCodeSources.map(({nativeCard, creationSites}) =>
+    [nativeCard.code, new Set(creationSites.map(site => site.generatorCode))]));
+  const duel = filterTokenAtlasProfiles({ kind: 'duel' });
+  const cards = new Set(), illustrated = new Set();
+  let pairs = 0, direct = 0, aliases = 0, variants = 0, withImages = 0;
+  for (const token of duel) {
+    const links = tokenAtlasCreators(token);
+    assert.ok(links.length);
+    if (sites.has(token.code)) direct++;
+    else if (token.nativeAliasCode) aliases++;
+    else variants++;
+    const code = sites.has(token.code) ? token.code : token.nativeAliasCode || ({69811711: 46647145, 98596597: 23116809})[token.code];
+    assert.deepEqual(new Set(links.map(entry => entry.code)), sites.get(code));
+    if (links.some(link => link.path)) withImages++;
+    for (const entry of links) {
+      pairs++;
+      cards.add(entry.code);
+      assert.equal(entry.tokenCode, code);
+      assert.equal(Number(entry.identity.passcode), entry.code);
+      assert.ok(entry.identity.cid && entry.identity.editions.length);
+      if (entry.path) {
+        assert.ok(localFile(entry.path));
+        assert.ok(entry.path.endsWith('/' + entry.code + '.jpg'));
+        illustrated.add(entry.code);
+      }
+      const effect = tokenCreatorEffect(token, entry.code, { resources, toolkit });
+      assert.ok(effect.text.length);
+      assert.equal(effect.text, toolkit.createNativeCardTemplate(resources, entry.code).desc);
+      assert.equal(effect.limit, toolkit.createNativeTcgCardTemplate(resources, entry.code)?.tcgCopyLimit ?? null);
+    }
+  }
+  assert.deepEqual({ direct, aliases, variants, pairs, withImages }, { direct: 223, aliases: 15, variants: 2, pairs: 429, withImages: 129 });
+  assert.deepEqual([cards.size, illustrated.size], [243, 107]);
+  assert.equal(filterTokenAtlasProfiles({ kind: 'decorative' }).filter(p => tokenAtlasCreators(p).length).length, 120);
+});
+
+test('two compatible Token variants expose related creators without borrowing art or overriding their IDs', () => {
+  for (const [id, summonedCode, names] of [
+    [69811711, 46647145, ['Girsu', 'CID 15010', 'ETCO-FR024', '69811710']],
+    [98596597, 23116809, ['Goka', 'CID 6864', 'DUOV-FR043', '23116808']]
+  ]) {
+    const token = getTokenPresentationProfile('duel:' + id);
+    const summoned = getTokenPresentationProfile('duel:' + summonedCode);
+    assert.equal(token.nativeAliasCode, 0);
+    assert.equal(token.directlyCreatedByArchivedScripts, false);
+    for (const k of ['name','race','attribute','level','atk','def']) assert.equal(token[k], summoned[k]);
+    assert.deepEqual(tokenAtlasCreators(token).map(entry => entry.code), summoned.generatorCodes);
+    assert.deepEqual(tokenAtlasCreators({ ...token }), []);
+    assert.equal(tokenCreatorEffect(token, 89631139, {}), null);
+    for (const query of names) {
+      const result = filterTokenAtlasProfiles({query, kind:'duel'});
+      assert.ok(result.includes(token) && result.includes(summoned), query);
+    }
+  }
+  assert.equal(tokenAtlasComparison('duel:69811711', true), null);
+  assert.equal(tokenAtlasComparison('duel:98596597').path, '/tokens/reference/98596597.jpg');
+  assert.deepEqual(tokenAtlasCreators(getTokenPresentationProfile('commemorative:LDK2-ENT01')), []);
 });
 
 test('the public Atlas never loads 3D previews, synthetic portraits or native placeholders', () => {

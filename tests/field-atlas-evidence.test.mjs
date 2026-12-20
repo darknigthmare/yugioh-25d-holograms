@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { filterFieldSpellCoverage as search } from '../src/ui/FieldSpellCoverage.js';
-import { addAtlasField } from '../src/ui/FieldSpellAtlas.js';
+import { addAtlasField, supplementaryChecks } from '../src/ui/FieldSpellAtlas.js';
 import atlas from '../src/ui/FieldAtlasEvidence.json' with { type: 'json' };
 import progress from '../src/ui/DuelProgressSnapshot.json' with { type: 'json' };
 import { countFieldScenarios, distinctFieldRuns } from '../scripts/field-atlas-evidence.mjs';
@@ -23,8 +23,15 @@ test('each field has three distinct effect sequences and replacement checks stay
   assert.equal(search({ status:'three-plus' }).length, 339);
   assert.equal(atlas.summary.multiple, list.length);
   const metrics = new Map(progress.metrics.map(([id,,n,total]) => [id, [n,total]]));
-  assert.deepEqual(metrics.get('fieldSet'), [339,339]);
-  assert.deepEqual(metrics.get('fieldMultiple'), [339,339]);
+  const supplement = Object.keys(supplementaryChecks);
+  assert.equal(supplement.length,5);
+  assert.ok(supplement.every(id => !atlas.catalogue[id]));
+  const total = list.length + supplement.length;
+  assert.equal(total,344);
+  for (const key of ['fieldCatalogue','fieldEffects','fieldSet','fieldMultiple']) {
+    assert.deepEqual(metrics.get(key), [total,total],key);
+  }
+  assert.deepEqual(metrics.get('fieldImages'), [list.length,total]);
   assert.equal(metrics.get('scenarios')[0] + metrics.get('fieldBranches')[0], atlas.summary.scenarios);
   assert.deepEqual(metrics.get('fieldTriple'), [339,339]);
   assert.deepEqual(metrics.get('productGuide'), [1349,1349]);

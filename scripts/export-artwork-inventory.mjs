@@ -14,9 +14,10 @@ import {
 import { TCG_FORMAT_SNAPSHOT_DATE } from '../src/core/tcg/TcgAdvancedFormat.js';
 import { getNativeCardReferenceArt } from '../src/core/native/NativeCardReferenceArt.js';
 import { getLocalCardImagePath } from '../src/LocalCardImagePaths.js';
-import { cardIdentity, cardReference, officialSearch } from '../src/ui/CardIdentity.js';
+import { cardIdentity, cardReference, officialSearch, loadJapaneseNames, releaseDate } from '../src/ui/CardIdentity.js';
 import artwork from '../src/ui/BundledArtwork.json' with { type: 'json' };
 
+assert.ok(await loadJapaneseNames(), 'Japanese title index unavailable');
 const categories = { monster: 'Monstre', spell: 'Magie', trap: 'Piège' };
 const restrictions = ['Interdite', 'Limitée', 'Semi-limitée', 'Non limitée'];
 const fields = {
@@ -24,7 +25,9 @@ const fields = {
   statutTcg: 'Statut TCG', limiteTcg: 'Exemplaires max. TCG', dateTcg: 'Date du catalogue TCG',
   illustration: 'Illustration', fichierAttendu: 'Fichier attendu', cheminLocal: 'Image fournie', nomFr:'Nom français', nomActuel:'Nom anglais de référence',
   cid:'CID', editions:'Éditions répertoriées', lien:'Type de lien', konami:'Konami', source:'Source de la fiche', fiche:'Fiche de référence',
-  aliasFr:'Nom français Master Duel', tiragesSansNumero:'Tirages japonais sans numéro'
+  aliasFr:'Nom français Master Duel', tiragesSansNumero:'Tirages japonais sans numéro',
+  annonceFr:'Nom français annoncé', nomJa:'Titre japonais', lectureJa:'Lecture japonaise', lienAnnonce:'Annonce KONAMI',
+  sourceNumero:'Statut du numéro', editionAnnoncee:'Éditions annoncées'
 };
 
 export function artworkInventory(resources) {
@@ -48,7 +51,7 @@ export function artworkInventory(resources) {
       const file = statSync(new URL('../public' + path, import.meta.url));
       assert.ok(file.isFile() && file.size > 0, 'Image invalide ' + path);
     }
-    const {cid,fr,en,passcode,editions,masterDuel,unnumbered} = cardIdentity(id);
+    const {cid,fr,en,passcode,editions,masterDuel,unnumbered,announced,ja,reading,announcementUrl,numberSource} = cardIdentity(id);
     return {
       id, passcode,
       categorie: categories[card.card_type], nom: card.name, nomAnglais: card.name_en || card.name,
@@ -59,7 +62,9 @@ export function artworkInventory(resources) {
       nomFr:fr, nomActuel:en, cid, editions:editions.join(' · '),
       lien:cid ? 'Fiche' : 'Recherche', konami:officialSearch(card),
       source:cardReference(card).provider, fiche:cardReference(card).url,
-      aliasFr:masterDuel, tiragesSansNumero:unnumbered.map(p => p.name).join(' · ')
+      aliasFr:masterDuel, tiragesSansNumero:unnumbered.map(p => p.name).join(' · '),
+      annonceFr:announced, nomJa:ja, lectureJa:reading, lienAnnonce:announcementUrl,
+      sourceNumero:numberSource, editionAnnoncee:editions.filter(code => releaseDate(id,code)).join(' · ')
     };
   });
   assert.equal(cards.filter(c => c.limiteTcg !== null).length, getNativeTcgCardCatalogueCount(resources));

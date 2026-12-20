@@ -1,4 +1,4 @@
-import { nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -1021,6 +1021,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
       response = { type, indicies: discard ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
+        ?? attackDefenseTarget(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
     }

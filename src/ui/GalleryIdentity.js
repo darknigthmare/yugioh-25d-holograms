@@ -1,4 +1,4 @@
-import { cardIdentity, cardReference, exactPrintIds, normalizeCardSearch } from './CardIdentity.js';
+import { cardIdentity, cardReference, exactPrintIds, normalizeCardSearch, historicalPrintIds, isNumberedQuery } from './CardIdentity.js';
 
 // Search aliases belong only to the public galleries. Leave the native names,
 // passcodes and rules objects untouched.
@@ -6,15 +6,17 @@ export const galleryText = normalizeCardSearch;
 
 export function galleryIdentity(card) {
   const identity = cardIdentity(card.id);
-  const fr = identity?.fr;
+  const fr = identity?.fr || identity?.announced;
   const en = identity?.en || card.name_en;
   const name = fr || en || card.name;
   const other = fr && en && en !== fr ? en : '';
   const code = card.id.padStart(8,'0');
-  const aliases = new Set([fr, en, card.name, card.name_en, identity?.passcode, identity?.cid && 'cid ' + identity.cid, identity?.masterDuel, ...(identity?.unnumbered || []).map(p=>p.name), ...(identity?.editions || [])].filter(Boolean).map(galleryText));
-  const printed = identity?.passcode ? 'Nº ' + identity.passcode : 'ID ' + code;
+  const aliases = new Set([fr, en, card.name, card.name_en, identity?.passcode, identity?.cid && 'cid ' + identity.cid, identity?.masterDuel, identity?.ja, identity?.reading, identity?.aliasEn, ...(identity?.unnumbered || []).map(p=>p.name), ...(identity?.editions || [])].filter(Boolean).map(galleryText));
+  const printed = identity?.passcode
+    ? (identity.numberSource === 'Communauté' ? 'Nº communautaire ' : 'Nº ') + identity.passcode
+    : 'ID ' + code;
   const numberLabel = identity?.passcode && identity.passcode !== code ? printed + ' · ID ' + code : printed;
-  return { name, other, numberLabel, lang: fr ? 'fr' : en ? 'en' : '', code, cid: identity?.cid,
+  return { name, other, announced:Boolean(identity?.announced), numberLabel, lang: fr ? 'fr' : en ? 'en' : '', code, cid: identity?.cid,
     names: [...aliases], label: [name, other, numberLabel].filter(Boolean).join(' · ') };
 }
 
@@ -23,6 +25,10 @@ export function galleryIdentity(card) {
 export function galleryMatcher(text) {
   const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(text);
   if (cid) return ({identity}) => Number(identity.cid) === Number(cid[1]) && !!identity.cid;
+  if (isNumberedQuery(text)) {
+    const ids = new Set(historicalPrintIds(text));
+    return ({card}) => ids.has(Number(card.id));
+  }
   const code = text.replaceAll(' ', '');
   if (/^[a-z0-9]{3,}$/.test(code) && /[a-z]/.test(code) && /\d/.test(code)) {
     const ids = exactPrintIds(code);
@@ -51,6 +57,12 @@ export function showGalleryIdentity($, {card, identity}) {
     english.lang = 'en';
     english.textContent = other;
     title.append(english);
+  }
+  if (identity.announced) {
+    const notice = title.ownerDocument.createElement('span');
+    notice.className = 'gallery-alias';
+    notice.textContent = 'Titre français annoncé par KONAMI';
+    title.append(notice);
   }
   const link = $('official');
   const reference = cardReference(card);

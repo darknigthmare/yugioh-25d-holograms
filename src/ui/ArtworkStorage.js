@@ -33,7 +33,7 @@ export function artworkCatalogue(resources, toolkit) {
     const art = getNativeCardReferenceArt(card.id);
     const front = art?.full.assetPath || getLocalCardImagePath(card.id,'small');
     const identity = cardIdentity(card.id);
-    const title = identity?.fr || identity?.en || card.name;
+    const title = identity?.fr || identity?.announced || identity?.en || card.name;
     entries.set(Number(card.id), { id:Number(card.id), card, title, identity, limit:tcg?.tcgCopyLimit ?? null, front,
       thumb:art?.small.assetPath || front, key:normalizeSearch([title,identity?.en,card.name,card.name_en].filter(Boolean).join(' ')) });
   }

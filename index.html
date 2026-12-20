@@ -51,7 +51,7 @@
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
       <div class="campaign-entry field-atlas-entry">
-        <div><strong>CATALOGUE DES TERRAINS</strong><p>Comparez la carte et son illustration, puis découvrez sa projection sur le plateau.</p></div>
+        <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches, dont 339 avec une illustration à comparer et à projeter sur le plateau.</p></div>
         <button type="button" id="btn-open-field-atlas" class="btn">EXPLORER LES TERRAINS</button>
       </div>
       <div class="campaign-entry token-atlas-entry">
@@ -71,7 +71,7 @@
           </label>
           <label class="config-option">
             <input type="radio" name="game-mode" value="native" aria-describedby="mode-description">
-            <span><strong>Duel libre • tous les Terrains</strong><small>339 Terrains, y compris OCG et cartes annoncées. Sans liste de restrictions.</small></span>
+            <span><strong>Duel libre • tous les Terrains</strong><small>344 Terrains, y compris OCG et cartes annoncées. Sans liste de restrictions.</small></span>
           </label>
           <label class="config-option">
             <input type="radio" name="game-mode" value="sandbox" aria-describedby="mode-description">
@@ -208,8 +208,9 @@
       <div class="field-atlas-header"><h2 id="field-atlas-title" class="modal-title">CATALOGUE DES TERRAINS</h2><button type="button" id="btn-close-field-atlas" class="btn">RETOUR</button></div>
       <p id="field-atlas-summary" class="config-description">Chargement du catalogue…</p>
       <div class="field-atlas-tools">
+        <label>Catalogue<select id="field-atlas-scope" class="search-input"><option value="illustrated">Atlas illustré · 339</option><option value="text">Fiches sans image · 5</option><option value="complete">Tous les Terrains · 344</option></select></label>
         <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom, numéro ou texte d’effet" autocomplete="off"></label>
-        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option></select></label>
+        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les statuts</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option></select></label>
       </div>
       <div class="field-atlas-body">
         <div class="field-atlas-browser"><p id="field-atlas-results" role="status" aria-live="polite"></p><div id="field-atlas-list" class="field-atlas-list"></div><div class="field-atlas-pagination"><button type="button" id="field-atlas-prev" class="btn">PRÉCÉDENT</button><button type="button" id="field-atlas-next" class="btn">SUIVANT</button></div></div>
@@ -219,6 +220,7 @@
             <button type="button" class="btn" id="field-atlas-add" hidden>Ajouter au Deck</button>
           </div>
           <p id="field-atlas-publication"></p>
+          <p id="field-atlas-reference" hidden></p>
           <p id="field-atlas-feedback" role="status"></p>
           <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
             <button type="button" data-atlas-mode="study" aria-pressed="true">Carte et illustration</button>
@@ -242,9 +244,13 @@
             <button type="button" class="btn" data-atlas-focus="card" aria-pressed="false">Carte seule</button>
           </div>
           <div class="field-atlas-stats"><span id="field-atlas-limit"></span><span id="field-atlas-scenarios"></span></div>
+          <details id="field-atlas-checks" hidden><summary>Scénarios vérifiés en Duel libre</summary><ul></ul></details>
           <p id="field-atlas-model-status" class="config-description"></p><h4 id="field-atlas-rule-status"></h4><p id="field-atlas-effect"></p><a id="field-atlas-rules-link" target="_blank" rel="noopener noreferrer">Texte officiel Konami</a>
         </article>
-        <p id="field-atlas-empty" hidden>Aucun Terrain ne correspond à cette recherche.</p>
+        <div id="field-atlas-empty" hidden>
+          <p id="field-atlas-empty-message"></p>
+          <button type="button" class="btn" id="field-atlas-expand" hidden>Rechercher dans les 344 fiches</button>
+        </div>
       </div>
     </div>
   </div>

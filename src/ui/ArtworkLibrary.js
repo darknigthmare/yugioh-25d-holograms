@@ -3,7 +3,7 @@ import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
-import { identityResults, nativeArtworkId, cardReference } from './CardIdentity.js';
+import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
 import { createCardPrint } from './CardPrint.js';
 
@@ -40,14 +40,19 @@ const layout = `
     </details>
     <div id="al-info" role="status"></div>
     <div class="al-filters">
-      <input id="al-search" aria-label="Nom français ou anglais, numéro, CID ou édition" type="search" placeholder="Nom, numéro, CID ou édition" autocomplete="off">
+      <input id="al-search" aria-label="Nom français, anglais ou japonais, numéro, CID, PID ou édition" type="search" placeholder="Nom, numéro, CID, PID ou édition" autocomplete="off">
       <select id="al-filter" aria-label="Source des images">
         <option value="all">Toutes les cartes</option><option value="local">Images disponibles</option>
         <option value="variants">Avec variantes</option><option value="front">Cartes complètes</option><option value="bundled">Illustrations seules</option>
         <option value="personal">Mes imports</option><option value="missing">Images manquantes</option>
       </select>
       <select id="al-family" aria-label="Type de carte"><option value="all">Tous les types</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
-      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
+      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
+        <option value="announced">Titres français annoncés</option>
+        <option value="frEditions">Éditions avec un code -FR</option>
+        <option value="ja">Titres japonais</option>
+        <option value="missingFr">Sans titre ni alias français</option>
+        <option value="noNumber">Numéro non attribué ou non confirmé</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
     </div>
     <div class="al-split">
       <section>
@@ -82,6 +87,9 @@ const layout = `
         <div id="al-reading">
           <div id="al-reference"></div>
           <div id="al-alias"></div>
+          <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
+          <div id="al-japanese" lang="ja"></div>
+          <div id="al-other" lang="en"></div>
           <div id="al-history"></div>
           <details id="al-text"><summary>Consulter le texte du jeu</summary><p id="al-description"></p></details>
         </div>
@@ -136,7 +144,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   const cards = [...items.values()].sort((a,b) =>
     Number(!a.front) - Number(!b.front) || sort.compare(a.title,b.title) || a.id-b.id);
   $('coverage').textContent = fmt(cards.filter(row => row.identity?.cid).length) + ' entrées reliées à Konami · '
-    + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français';
+    + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français · '
+    + fmt(cards.filter(row => row.identity?.announced).length) + ' titres annoncés';
   const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
   const current = () => !closed && !root.classList.contains('hidden');
@@ -165,29 +174,56 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     const {fr,en,passcode,cid,editions,locale} = row.identity;
     $('code').textContent = families[card.card_type] + '  /  ' + (passcode || 'ID ' + id);
     $('name').textContent = row.title;
-    $('name').lang = fr ? 'fr' : 'en';
-    $('en').textContent = fr && en !== fr ? en : '';
+    $('name').lang = fr || row.identity.announced ? 'fr' : 'en';
+    $('en').textContent = en !== row.title ? en : '';
     $('stats').textContent = card.card_type === 'monster' ? 'ATK ' + (card.atk < 0 ? '?' : card.atk)
       + (card.extra_type === 'link' ? ' · LIEN ' + card.linkRating : ' · DEF ' + (card.def < 0 ? '?' : card.def)) : '';
     $('reference').textContent = [cid ? 'CID ' + cid : 'Fiche Konami non confirmée',
       passcode && Number(passcode) !== id ? 'ID du jeu ' + id : '',
-      !passcode ? 'Numéro imprimé non confirmé' : ''].filter(Boolean).join(' · ');
+      row.identity.numberSource === 'Communauté' ? 'Numéro de source communautaire'
+        : !passcode ? (row.identity.numberSource === 'Non attribué' ? 'Sans numéro imprimé répertorié' : 'Numéro imprimé non confirmé') : ''
+    ].filter(Boolean).join(' · ');
+    const { ja, reading, aliasEn, announced, announcementUrl, announcementDate } = row.identity;
+    $('japanese').textContent = [ja,reading].filter(Boolean).join('  ·  ');
+    $('other').textContent = aliasEn || '';
+    const announcement = $('announcement');
+    announcement.hidden = !announced;
+    announcement.removeAttribute('href');
+    announcement.textContent = '';
+    if (announced) {
+      announcement.href = announcementUrl;
+      announcement.textContent = 'Titre français annoncé par KONAMI · Sortie prévue le ' + releaseLabel(announcementDate) + ' ↗';
+    }
     const {masterDuel, unnumbered} = row.identity;
     $('alias').textContent = masterDuel && masterDuel !== fr ? 'Nom français dans Master Duel · ' + masterDuel : '';
-    $('history').replaceChildren(...unnumbered.map(({name,date,url}) => {
+    $('history').replaceChildren(...unnumbered.map(({name,date,url,pid}) => {
       const link = document.createElement('a');
       link.textContent = name + ' · Japon · ' + date.split('-').reverse().join('/') + ' · Sans numéro ↗';
       link.href = url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      return link;
+      const series = document.createElement('button');
+      series.type = 'button';
+      series.textContent = 'Voir les cartes de cette série · PID ' + pid;
+      series.onclick = () => {
+        $('scope').value = $('family').value = $('filter').value = 'all';
+        $('search').value = 'PID ' + pid;
+        filter();
+        $('search').focus();
+      };
+      const group = document.createElement('div');
+      group.append(link, series);
+      return group;
     }));
     $('description').textContent = card.desc || '';
     $('text').hidden = !card.desc;
     $('text').open = false;
     $('prints').hidden = !editions.length;
     $('editions-label').textContent = quantity(editions.length,'référence d’édition','références d’édition');
-    $('edition').replaceChildren(...editions.map(v => new Option(v,v)));
+    $('edition').replaceChildren(...editions.map(v => {
+      const date = releaseDate(id,v);
+      return new Option(date ? v + ' · Annoncée ' + releaseLabel(date) : v,v);
+    }));
     const ref = normalizeSearch($('search').value).replaceAll(' ','');
     const exact = editions.find(v => normalizeSearch(v).replaceAll(' ','') === ref);
     if (exact) $('edition').value = exact;
@@ -268,9 +304,14 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       if (family !== 'all' && family !== row.card.card_type) return false;
       if (scope === 'cid' && !row.identity.cid || scope === 'noCid' && row.identity.cid
         || scope === 'fr' && !row.identity.fr || scope === 'md' && !row.identity.masterDuel
+        || scope === 'announced' && !row.identity.announced
+        || scope === 'frEditions' && !row.identity.editions.some(isFrenchEdition)
+        || scope === 'ja' && !row.identity.ja
+        || scope === 'missingFr' && (row.identity.fr || row.identity.masterDuel || row.identity.announced)
+        || scope === 'noNumber' && row.identity.passcode
         || scope === 'history' && !row.identity.unnumbered.length
         || scope === 'noCode' && row.identity.editions.length) return false;
-      if (q && !ranked.has(row.id) && (/^\d+$/.test(q) || !row.key.includes(q))) return false;
+      if (q && !ranked.has(row.id) && (isNumberedQuery(q) || /^\d+$/.test(q) || !row.key.includes(q))) return false;
       if (source === 'variants') return Object.hasOwn(artworkVariants,row.id);
       return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
     });

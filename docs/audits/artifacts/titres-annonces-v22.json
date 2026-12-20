@@ -1,0 +1,201 @@
+{
+  "release": "2027-01-28",
+  "status": "Titre annoncé par KONAMI",
+  "tcgChange": false,
+  "sources": {
+    "imphfr": {
+      "url": "https://www.yugioh-card.com/eu/fr/product/immortal-phoenix/",
+      "sha256": "ef680c10102952c23bb68a76d1472a73a517310e00ae9c282040683915f06519",
+      "size": 120554,
+      "fetchedUTC": "2026-12-20T11:20:25Z"
+    },
+    "imphen": {
+      "url": "https://www.yugioh-card.com/eu/product/immortal-phoenix/",
+      "sha256": "93a3dadc912b5bed106fab8cc56f942826d8cd59e3a5d75a91f592b14c7c691a",
+      "size": 118036,
+      "fetchedUTC": "2026-12-20T11:20:26Z"
+    }
+  },
+  "announced": 19,
+  "frPrintNumbersWithAnnouncedTitle": [
+    "101403001",
+    "101403002",
+    "101403012",
+    "101403031",
+    "101403034",
+    "101403048"
+  ],
+  "matches": {
+    "101403001": {
+      "id": "101403001",
+      "cid": 23812,
+      "fr": "Helpoemer, Choriste du Dieu du Soleil",
+      "en": "Helpoemer, Chanter of the Sun God",
+      "passcode": "82951145",
+      "editions": "IMPH-FR001 · IMPH-EN001 · IMPH-JP001",
+      "categorie": "Monstre"
+    },
+    "101403002": {
+      "id": "101403002",
+      "cid": 23813,
+      "fr": "Makyura, Destructeur du Dieu du Soleil",
+      "en": "Makyura, Destructor of the Sun God",
+      "passcode": "18446859",
+      "editions": "IMPH-FR002 · IMPH-EN002 · IMPH-JP002",
+      "categorie": "Monstre"
+    },
+    "101403003": {
+      "id": "101403003",
+      "cid": 23814,
+      "fr": "Gil Garth, Exterminateur du Dieu du Soleil",
+      "en": "Gil Garth, Exterminator of the Sun God",
+      "passcode": "45430558",
+      "editions": "IMPH-JP003",
+      "categorie": "Monstre"
+    },
+    "101403004": {
+      "id": "101403004",
+      "cid": 23815,
+      "fr": "Choc de Viser Des, Tourmenteur du Dieu du Soleil",
+      "en": "Viser Des Shock, Tormentor of the Sun God",
+      "passcode": "81839663",
+      "editions": "IMPH-JP004",
+      "categorie": "Monstre"
+    },
+    "101403009": {
+      "id": "101403009",
+      "cid": 23820,
+      "fr": "Purifeu de la Forêt du Corbeau d’Hiver",
+      "en": "Purifire of the Winter Raven’s Forest",
+      "passcode": "43596329",
+      "editions": "IMPH-JP009",
+      "categorie": "Monstre"
+    },
+    "101403010": {
+      "id": "101403010",
+      "cid": 23821,
+      "fr": "Mart, Chevalier du Corbeau d’Hiver",
+      "en": "Mart, Knight of the Winter Raven",
+      "passcode": "79980427",
+      "editions": "IMPH-JP010",
+      "categorie": "Monstre"
+    },
+    "101403011": {
+      "id": "101403011",
+      "cid": 23822,
+      "fr": "Anu, Chevalière du Corbeau d’Hiver",
+      "en": "Anu, Knight of the Winter Raven",
+      "passcode": "16389132",
+      "editions": "IMPH-JP011",
+      "categorie": "Monstre"
+    },
+    "101403012": {
+      "id": "101403012",
+      "cid": 23823,
+      "fr": "Butin du Péché de la Forêt du Corbeau d’Hiver",
+      "en": "Sinful Spoils of the Winter Raven’s Forest",
+      "passcode": "42373771",
+      "editions": "IMPH-FRSP1 · IMPH-FR012 · IMPH-ENSP1 · IMPH-EN012 · IMPH-JP012",
+      "categorie": "Monstre"
+    },
+    "101403013": {
+      "id": "101403013",
+      "cid": 23824,
+      "fr": "Salamangrande Markhor",
+      "en": "Salamangreat Markhor",
+      "passcode": "79768885",
+      "editions": "IMPH-JP013",
+      "categorie": "Monstre"
+    },
+    "101403014": {
+      "id": "101403014",
+      "cid": 23825,
+      "fr": "Salamangrande Bastella",
+      "en": "Salamangreat Bastella",
+      "passcode": "05266584",
+      "editions": "IMPH-JP014",
+      "categorie": "Monstre"
+    },
+    "101403030": {
+      "id": "101403030",
+      "cid": 23841,
+      "fr": "Le Dragon Ailé de Râ, Dieu du Soleil des Ténèbres",
+      "en": "The Winged Dragon of Ra, Sun God of Darkness",
+      "passcode": null,
+      "editions": "IMPH-JP030",
+      "categorie": "Monstre"
+    },
+    "101403031": {
+      "id": "101403031",
+      "cid": 23842,
+      "fr": "Golem de Lave, Cage d’Acier du Dieu du Soleil",
+      "en": "Lava Golem, Steelcage of the Sun God",
+      "passcode": "64740385",
+      "editions": "IMPH-FR031 · IMPH-EN031 · IMPH-JP031",
+      "categorie": "Monstre"
+    },
+    "101403034": {
+      "id": "101403034",
+      "cid": 23845,
+      "fr": "Diabellze, Héritière de la Forêt du Corbeau d’Hiver",
+      "en": "Diabellze, Heiress of the Winter Raven’s Forest",
+      "passcode": "63928793",
+      "editions": "IMPH-FR034 · IMPH-EN034 · IMPH-JP034",
+      "categorie": "Monstre"
+    },
+    "101403037": {
+      "id": "101403037",
+      "cid": 23848,
+      "fr": "Zaltys, Chevalier du Corbeau d’Hiver",
+      "en": "Zaltys, Knight of the Winter Raven",
+      "passcode": "52806255",
+      "editions": "IMPH-JP037",
+      "categorie": "Monstre"
+    },
+    "101403038": {
+      "id": "101403038",
+      "cid": 23849,
+      "fr": "Aitvaras, Chevalier du Corbeau d’Hiver",
+      "en": "Aitvaras, Knight of the Winter Raven",
+      "passcode": "95294854",
+      "editions": "IMPH-JP038",
+      "categorie": "Monstre"
+    },
+    "101403048": {
+      "id": "101403048",
+      "cid": 23859,
+      "fr": "Roi des Bêtes, Ressurgi de la Vallée des Flammes",
+      "en": "King of Beasts, Risen from the Valley of Flames",
+      "passcode": "59128241",
+      "editions": "IMPH-FR048 · IMPH-EN048 · IMPH-JP048",
+      "categorie": "Monstre"
+    },
+    "101403051": {
+      "id": "101403051",
+      "cid": 23862,
+      "fr": "Le Dieu du Soleil Immortel",
+      "en": "The Immortal Sun God",
+      "passcode": "58406693",
+      "editions": "IMPH-JP051",
+      "categorie": "Magie"
+    },
+    "101403059": {
+      "id": "101403059",
+      "cid": 23870,
+      "fr": "Forêt Profonde du Corbeau d’Hiver",
+      "en": "Deep Forest of the Winter Raven",
+      "passcode": "19954877",
+      "editions": "IMPH-JP059",
+      "categorie": "Magie"
+    },
+    "101403062": {
+      "id": "101403062",
+      "cid": 23873,
+      "fr": "Temple Salamangrande",
+      "en": "Salamangreat Shrine",
+      "passcode": "19832229",
+      "editions": "IMPH-JP062",
+      "categorie": "Magie"
+    }
+  }
+}

@@ -77,6 +77,32 @@ body.modal-open {
 .field-atlas-card img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #060b10; border-radius: 5px; }
 .field-atlas-card strong { font-size: 12px; overflow-wrap: anywhere; }
 .field-atlas-card span { font-size: 11px; }
+.field-atlas-content .field-atlas-text-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px;
+}
+.field-atlas-text-list .field-atlas-card {
+  padding: 12px 14px;
+  gap: 4px;
+}
+.field-atlas-text-list .field-atlas-card strong { font-size: 15px; }
+.field-atlas-text-list .field-atlas-card span:first-child { color: #b7c9df; letter-spacing: .04em; }
+#field-atlas-reference {
+  padding: 12px;
+  margin: 15px 0;
+  background: #0b2b35;
+  border-inline-start: 3px solid #5ae1d8;
+  color: #d3efef;
+  font: 500 14px/1.5 var(--font-ui);
+}
+#field-atlas-expand { margin-top: 12px; white-space: normal; }
+#field-atlas-publication { white-space: pre-line; line-height: 1.55; overflow-wrap: anywhere; }
+#field-atlas-checks { margin-block: 14px; font-size: 14px; line-height: 1.5; }
+#field-atlas-checks summary { cursor: pointer; color: #85ecea; padding-block: 6px; }
+#field-atlas-checks ul { padding-inline-start: 22px; color: #d3efef; }
+#field-atlas-checks li + li { margin-top: 6px; }
 .atlas-playable { color: #83f3b0; }
 .atlas-pending { color: #f4c67b; }
 .field-atlas-pagination { justify-content: space-between; margin-top: 14px; }
