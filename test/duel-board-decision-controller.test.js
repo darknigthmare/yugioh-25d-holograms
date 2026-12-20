@@ -1295,3 +1295,28 @@ test('name declarations match local French names, CIDs, sets and printed numbers
   f.host.querySelector('.board-decision-confirm').click();
   assert.deepEqual(f.results, [101402095]);
 });
+
+test('the mobile camera shortcut leaves the chain response open and expires with its prompt', () => {
+  const f = fixture();
+  const camera = f.make('button', f.document.body, { id:'btn-toggle-view' });
+  let toggles = 0;
+  camera.addEventListener('click', () => { toggles++; f.controller.refresh(); });
+  const held = f.card('a');
+  const decision = translateNativePrompt({ type:16, player:0, forced:false,
+    selects:[{ controller:0, code:70046172, location:2, sequence:0 }] });
+  const chainRows = [{ n:1, name:'Livre de la Lune', status:'pending', targets:[], source:{side:'player'} }];
+  assert.ok(f.controller.show({...decision.request, chainRows}));
+  const shortcut = f.host.querySelector('.board-chain-view');
+  shortcut.click();
+  assert.equal(toggles, 1);
+  assert.deepEqual(f.results, []);
+  assert.ok(f.controller.active);
+  held.click();
+  assert.deepEqual(f.results,[0]);
+  assert.ok(f.controller.show(decision.request));
+  assert.equal(f.host.querySelector('.board-chain-view'), null);
+  shortcut.click();
+  assert.equal(toggles, 1);
+  f.host.querySelector('.board-priority-pass').click();
+  assert.deepEqual(f.results,[0,null]);
+});

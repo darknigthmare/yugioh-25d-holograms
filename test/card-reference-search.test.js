@@ -47,7 +47,17 @@ test('each French print is named and announced names remain separate from releas
 test('the Japanese index keeps the two Black Luster Soldiers separate and preserves kana voicing', () => {
   assert.equal(createHash('sha256').update(readFileSync(new URL('../src/ui/JapaneseCardNames.json',import.meta.url))).digest('hex'),audit.index);
   assert.equal(audit.cards,14324);
-  assert.equal(ids.filter(i=>cardIdentity(i).ja).length,audit.cards);
+  assert.equal(ids.filter(i=>cardIdentity(i).ja).length,audit.cards + 1);
+  assert.equal(cardIdentity(37301660).ja, 'WINDS OF VICTORY');
+  assert.equal(cardIdentity(68811206).ja, null);
+  assert.equal(cardIdentity(68811206).aliasJa, '偉大なる戦士タイラー');
+  assert.equal(cardIdentity(68811206).cid, null);
+  assert.equal(ids.filter(i=>cardIdentity(i).aliasJa).length, 1);
+  for (const q of ['偉大なる戦士タイラー', 'いだいなるせんしタイラー']) {
+    assert.deepEqual(identityResults(q), [68811206]);
+    assert.equal(find(q,true)[0],68811206);
+    assert.ok(galleryMatcher(q)({search:galleryIdentity({id:'68811206'}).names.join(' ')}));
+  }
   assert.equal(ids.filter(i=>cardIdentity(i).reading).length,audit.reading);
   assert.ok(ids.map(cardIdentity).filter(c=>c.locale==='ja').every(c=>c.ja));
   assert.notEqual(normalizeCardSearch('ブルー'),normalizeCardSearch('フルー'));

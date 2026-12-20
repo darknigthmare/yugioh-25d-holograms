@@ -1,0 +1,1033 @@
+{
+  "base": "07bb77c",
+  "date": "2026-12-20",
+  "titresV22": 14324,
+  "titresAvecAjouts": 14326,
+  "entrees": 14356,
+  "titres": {
+    "11876803": {
+      "nom": "Lunalight Scarlet Tiger",
+      "cid": 23421,
+      "edition": "LAVD-FRL13",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype.",
+      "preuves": [
+        "23421",
+        "wiki-1207784",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "12845564": {
+      "nom": "Angelechy Endgame Problem",
+      "cid": 23527,
+      "edition": "BETB-FR095",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23527",
+        "wiki-1228927",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "15415552": {
+      "nom": "Mortilux Heruvur",
+      "cid": 23304,
+      "edition": "CORI-FR089",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23304",
+        "wiki-1202421",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "17782288": {
+      "nom": "Angelechy Problem",
+      "cid": 23309,
+      "edition": "CORI-FR094",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23309",
+        "wiki-1202398",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "28904860": {
+      "nom": "Angelechy Bastion",
+      "cid": 23306,
+      "edition": "CORI-FR091",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23306",
+        "wiki-1202392",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "37301660": {
+      "nom": "WINDS OF VICTORY",
+      "cid": 21580,
+      "edition": "NKC1-EN001",
+      "source": "KONAMI JA",
+      "titre": "WINDS OF VICTORY",
+      "lecture": null,
+      "motif": "La fiche japonaise emploie le nom anglais, y compris dans le champ de lecture. Édition NKC1-EN001.",
+      "preuves": [
+        "21580",
+        "wiki-1136887",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "42410161": {
+      "nom": "Angelechy Shatranga",
+      "cid": 23305,
+      "edition": "CORI-FR090",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23305",
+        "wiki-1202389",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "43632709": {
+      "nom": "Cerynemesia, Mystical Beast of the Forest",
+      "cid": 23302,
+      "edition": "CORI-FR087",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype. Le champ de titre japonais de Master Duel est vide.",
+      "preuves": [
+        "23302",
+        "wiki-1202416",
+        "index-ja",
+        "index-en",
+        "mdcery"
+      ]
+    },
+    "54171327": {
+      "nom": "Angelechy Disturbance",
+      "cid": 23310,
+      "edition": "CORI-FR095",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23310",
+        "wiki-1202400",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "54577949": {
+      "nom": "Witness of the Ancient",
+      "cid": 23296,
+      "edition": "CORI-FR081",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23296",
+        "wiki-1202383",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "55393975": {
+      "nom": "Angelechy Destrier",
+      "cid": 23307,
+      "edition": "CORI-FR092",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23307",
+        "wiki-1202394",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "63028558": {
+      "nom": "Anotherverse Solaria",
+      "cid": 20691,
+      "edition": "YCSW-EN015",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype.",
+      "preuves": [
+        "20691",
+        "wiki-1076369",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "68811206": {
+      "nom": "Tyler the Great Warrior",
+      "cid": null,
+      "edition": "TYL-EN001",
+      "source": "YGOJSON, Yugipedia et Project Ignis",
+      "titre": "偉大なる戦士タイラー",
+      "lecture": "いだいなるせんしタイラー",
+      "motif": "Nom communautaire et lecture attestés. Aucune édition japonaise confirmée.",
+      "preuves": [
+        "tyler-ygojson",
+        "wiki-15713",
+        "scriptTyler"
+      ]
+    },
+    "80565021": {
+      "nom": "Angelechy Opening to e4",
+      "cid": 23311,
+      "edition": "CORI-FR096",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23311",
+        "wiki-1202403",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "81797573": {
+      "nom": "Angelechy Enlisted",
+      "cid": 23308,
+      "edition": "CORI-FR093",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23308",
+        "wiki-1202396",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "85482105": {
+      "nom": "Speedroid Darumaknocker",
+      "cid": 23420,
+      "edition": "LAVD-FRS15",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype.",
+      "preuves": [
+        "23420",
+        "wiki-1207797",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "86893702": {
+      "nom": "Anotherverse Gluttonia",
+      "cid": 19359,
+      "edition": "YCSW-EN014",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype.",
+      "preuves": [
+        "19359",
+        "wiki-1008693",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402082": {
+      "nom": "Tigress in Silent Repose",
+      "cid": 23514,
+      "edition": "BETB-FR082",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23514",
+        "wiki-1228940",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402083": {
+      "nom": "Just Flip a Coin",
+      "cid": 23515,
+      "edition": "BETB-FR083",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23515",
+        "wiki-1228937",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402084": {
+      "nom": "Kumenyo, the Nine-Hued Deer",
+      "cid": 23516,
+      "edition": "BETB-FR084",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23516",
+        "wiki-1228918",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402085": {
+      "nom": "Kerolia the Frolicsome",
+      "cid": 23517,
+      "edition": "BETB-FR085",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23517",
+        "wiki-1228959",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402086": {
+      "nom": "Archidux, the Squid Sorcerer",
+      "cid": 23518,
+      "edition": "BETB-FR086",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23518",
+        "wiki-1228949",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402087": {
+      "nom": "Skyborne Blue Cularsaw",
+      "cid": 23519,
+      "edition": "BETB-FR087",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23519",
+        "wiki-1228922",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402088": {
+      "nom": "Half Slice of Nickeline",
+      "cid": 23520,
+      "edition": "BETB-FR088",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23520",
+        "wiki-1228924",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402089": {
+      "nom": "Chaospawn Bishop",
+      "cid": 23521,
+      "edition": "BETB-FR089",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé. La mention japonaise concerne un archétype.",
+      "preuves": [
+        "23521",
+        "wiki-1228951",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402090": {
+      "nom": "Angelechy Castellan",
+      "cid": 23522,
+      "edition": "BETB-FR090",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23522",
+        "wiki-1228955",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402091": {
+      "nom": "Angelechy Seneschal",
+      "cid": 23523,
+      "edition": "BETB-FR091",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23523",
+        "wiki-1228953",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402092": {
+      "nom": "Angelechy Strategy Score",
+      "cid": 23524,
+      "edition": "BETB-FR092",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23524",
+        "wiki-1228974",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402093": {
+      "nom": "Angelechy Brilliant Move",
+      "cid": 23525,
+      "edition": "BETB-FR093",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23525",
+        "wiki-1228969",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402094": {
+      "nom": "Angelechy Opposition",
+      "cid": 23526,
+      "edition": "BETB-FR094",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23526",
+        "wiki-1228943",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402096": {
+      "nom": "Angelechy Verdict",
+      "cid": 23528,
+      "edition": "BETB-FR096",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23528",
+        "wiki-1228933",
+        "index-ja",
+        "index-en"
+      ]
+    },
+    "101402101": {
+      "nom": "Audhumla, Progenitor of the Frozen Expanse",
+      "cid": 23513,
+      "edition": "BETB-FR081",
+      "source": "KONAMI JA et Yugipedia",
+      "titre": null,
+      "lecture": null,
+      "motif": "La fiche KONAMI JA indique « カード情報がありません。 ». Aucun titre de carte japonais trouvé.",
+      "preuves": [
+        "23513",
+        "wiki-1202146",
+        "index-ja",
+        "index-en"
+      ]
+    }
+  },
+  "cidNonConfirmes": {
+    "20240828": {
+      "nom": "Decoy",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "デコピン",
+        "DKPN-JP001"
+      ],
+      "preuves": [
+        "db-20240828",
+        "db-decoy-code",
+        "decoy-ygojson"
+      ]
+    },
+    "68811206": {
+      "nom": "Tyler the Great Warrior",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "Tyler the Great Warrior",
+        "TYL-EN001"
+      ],
+      "preuves": [
+        "db-68811206",
+        "db-tyler-code",
+        "tyler-ygojson"
+      ]
+    },
+    "100461000": {
+      "nom": "Diabellstar, the Seeker of Sinful Spoils",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "“罪宝狩りの悪魔”ディアベルスター",
+        "CF02-JP000"
+      ],
+      "preuves": [
+        "db-100461000",
+        "db-set-100461000",
+        "yaml-1226094"
+      ]
+    },
+    "100461001": {
+      "nom": "Buster Blader, the One Who Surpasses the Limits",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "極限を超えし者－バスター・ブレイダー",
+        "SJRY-JP001",
+        "Buster Blader, the Breaker of Limits"
+      ],
+      "preuves": [
+        "db-100461001",
+        "db-set-100461001",
+        "yaml-1231435",
+        "db-bb"
+      ]
+    },
+    "100461002": {
+      "nom": "Wicked Canon",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "邪心教典",
+        "TFGX-JP002"
+      ],
+      "preuves": [
+        "db-100461002",
+        "db-set-100461002",
+        "yaml-1223665"
+      ]
+    },
+    "100461003": {
+      "nom": "Hope for the Future",
+      "cid": null,
+      "motif": "Aucune fiche trouvée par titre et édition.",
+      "recherches": [
+        "未来への希望－フューチャーヴィジョン",
+        "TFGX-JP003"
+      ],
+      "preuves": [
+        "db-100461003",
+        "db-set-100461003",
+        "yaml-1223667"
+      ]
+    }
+  },
+  "temoins": {
+    "db-us-Blue-Eyes": 4007,
+    "db-control": 23554,
+    "db-set-test": 23554
+  },
+  "sources": {
+    "index-ja": {
+      "url": "https://db.ygoresources.com/data/idx/card/name/ja",
+      "sha256": "e30ae6f89caa5f11b8f1f8ec247ad46831e1a18da31601cbe8a11594023366ea",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "index-en": {
+      "url": "https://db.ygoresources.com/data/idx/card/name/en",
+      "sha256": "b3de243410481d3225aa8d364a285866ec7e8dfcece90e9e113ba8477b141710",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "4007": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=4007&request_locale=ja",
+      "sha256": "65090cdd88ebbfecedd685129e215f45f85c3464a49810c594072e6ad2eaab5f",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "23421": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23421&request_locale=ja",
+      "sha256": "9aabbc2ed486d3574ebbe8f92b96a1c351bb668402880a9cb12e91b8066a9c2b",
+      "received": "2026-12-20T11:49:51Z"
+    },
+    "wiki-1207784": {
+      "url": "https://yugipedia.com/index.php?curid=1207784",
+      "sha256": "a5b6d8a74780e1e3b98e12a6f0c49878c1d119dca7e24f10968fa3d2c021c06e",
+      "received": "2026-12-20T11:51:43Z"
+    },
+    "23527": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23527&request_locale=ja",
+      "sha256": "b6295289a168efe0e309aaf562ad0505bf32a07b0a1f213de447b95eb7c6bbd9",
+      "received": "2026-12-20T11:49:51Z"
+    },
+    "wiki-1228927": {
+      "url": "https://yugipedia.com/index.php?curid=1228927",
+      "sha256": "4f7975019f31422b90dcab17001da209747855460e4b421ca96e204c1127b06c",
+      "received": "2026-12-20T11:51:50Z"
+    },
+    "23304": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23304&request_locale=ja",
+      "sha256": "3602cac9769b4669d3d981546f12aac2021e05a08bdb3783df2c646c151e9b24",
+      "received": "2026-12-20T11:49:51Z"
+    },
+    "wiki-1202421": {
+      "url": "https://yugipedia.com/index.php?curid=1202421",
+      "sha256": "e70d3936160a37494ffd51b38e27489609d6163bcbd53cec4034083855452b80",
+      "received": "2026-12-20T11:51:55Z"
+    },
+    "23309": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23309&request_locale=ja",
+      "sha256": "3eb3074645eebe43871f20460ddd67ea6ba1f7e8220a01394d712e58cd9c20c3",
+      "received": "2026-12-20T11:49:51Z"
+    },
+    "wiki-1202398": {
+      "url": "https://yugipedia.com/index.php?curid=1202398",
+      "sha256": "1c71f5bfbd754baaad0f50c44ce5ba5ba727369a8bfe4294d4dabef1f89b3c57",
+      "received": "2026-12-20T11:51:54Z"
+    },
+    "23306": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23306&request_locale=ja",
+      "sha256": "40749ed8773fdb106c3536a0d8794733a7784abe691f7209e25d66312b147a9d",
+      "received": "2026-12-20T11:49:51Z"
+    },
+    "wiki-1202392": {
+      "url": "https://yugipedia.com/index.php?curid=1202392",
+      "sha256": "53f48764c4f9bd466b4c7e3067b6e31a8fe7b4f5d383cfc0948c49da49db7a15",
+      "received": "2026-12-20T11:51:56Z"
+    },
+    "21580": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=21580&request_locale=ja",
+      "sha256": "21a3c683575bdd691e639c5cf9426f484dd77b3bc465458d0e622cdd1bb729fa",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1136887": {
+      "url": "https://yugipedia.com/index.php?curid=1136887",
+      "sha256": "92d9d4333781bfc8024a42d3f4e34f77ab9652b5a1a4deab4c825496474dbb1d",
+      "received": "2026-12-20T11:51:53Z"
+    },
+    "23305": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23305&request_locale=ja",
+      "sha256": "a6150f3411edd807841fc36e16fdd72b4c05bef60601cd24fc3e47756ec792a7",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202389": {
+      "url": "https://yugipedia.com/index.php?curid=1202389",
+      "sha256": "1f170f6b8e52ecaf453465d33048c65082f99702b8df184ae9672447c83e144e",
+      "received": "2026-12-20T11:51:46Z"
+    },
+    "23302": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23302&request_locale=ja",
+      "sha256": "a5c918cf0bac3679dc51dd9e783a20f0e706b95d82962b70d8b09cd13f9380f8",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202416": {
+      "url": "https://yugipedia.com/index.php?curid=1202416",
+      "sha256": "6c372106303850e0396a6e214c4dd747c7c9a92c3487dddbd9eb7989d5e50ee2",
+      "received": "2026-12-20T11:51:51Z"
+    },
+    "mdcery": {
+      "url": "https://yugipedia.com/index.php?curid=1245400",
+      "sha256": "665329ac11e8defc98fa95032d60073cb8d33feabad817be1ed6eda50198c9b3"
+    },
+    "23310": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23310&request_locale=ja",
+      "sha256": "dc7ea2724aee8bcccb02226bb6e040a185acda834eded16cf0d5ac9d1b2ffb39",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202400": {
+      "url": "https://yugipedia.com/index.php?curid=1202400",
+      "sha256": "4fe44c4879fb1dfa010b66be70c4a6e9b197e3d4b09fb53610e20c2d1bdc9fe9",
+      "received": "2026-12-20T11:51:45Z"
+    },
+    "23296": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23296&request_locale=ja",
+      "sha256": "b5724a31e0ae382853297e7c562a018127c0ad0754265ac7d882cc044a8f1136",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202383": {
+      "url": "https://yugipedia.com/index.php?curid=1202383",
+      "sha256": "acc9fd06a54bd103f3069af69fc016e030aa6c74cde32bb6587a415578a09d7b",
+      "received": "2026-12-20T11:51:55Z"
+    },
+    "23307": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23307&request_locale=ja",
+      "sha256": "38cb96fcfa31cae25ab1608d969940c4ac481c414f452f5d32af435c5113c2b7",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202394": {
+      "url": "https://yugipedia.com/index.php?curid=1202394",
+      "sha256": "e3dcdf068c385d019ac7a847684cf1e44e5f7215411b80ef38f1465df284f43a",
+      "received": "2026-12-20T11:51:48Z"
+    },
+    "20691": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=20691&request_locale=ja",
+      "sha256": "1ec68fe2176ddd7deff82e2f6bdc287f373a8749b5f81e8abbd0d2710bbdbb7f",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1076369": {
+      "url": "https://yugipedia.com/index.php?curid=1076369",
+      "sha256": "922df0ec06fb08a95e1b127ba82b3005fd97cc101548f1ddd97e1d6ad8118522",
+      "received": "2026-12-20T11:51:47Z"
+    },
+    "tyler-ygojson": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/34b31a90-7966-4c22-b104-2a3e5ee3c05f.json",
+      "sha256": "58e3c6219cbc14e835efb683c46ac56aa8167b1a8c65efc024e34e871800442c",
+      "received": "2026-12-20T11:50:45Z"
+    },
+    "wiki-15713": {
+      "url": "https://yugipedia.com/index.php?curid=15713",
+      "sha256": "a5cd762a84b9893b14f69c6de422811964b6457bdbb3f520ed40a5d9f1ac6ea9",
+      "received": "2026-12-20T11:51:58Z"
+    },
+    "scriptTyler": {
+      "source": "public/native/scripts.json 07bb77c, c68811206.lua",
+      "commitAmont": "37f270dc813a12d123707ae255f2bda7922999c4",
+      "sha256": "ae8e799883b75ffa920da54d61945120ba7e3659456fac593b3e2ef746f349fc"
+    },
+    "23311": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23311&request_locale=ja",
+      "sha256": "485dc946169d4efe5e1e414da75d529569904ea9f41f97ebef4bc90df7dc4f68",
+      "received": "2026-12-20T11:49:52Z"
+    },
+    "wiki-1202403": {
+      "url": "https://yugipedia.com/index.php?curid=1202403",
+      "sha256": "30fc52696765c1912d7d4bb9ff13f9e49408f850c426c6333ba19db042eaf619",
+      "received": "2026-12-20T11:51:47Z"
+    },
+    "23308": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23308&request_locale=ja",
+      "sha256": "55e26d7f914ca81415159d9bd8b29b6df7b949cee3f5ba41efc417128ae2f5a3",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1202396": {
+      "url": "https://yugipedia.com/index.php?curid=1202396",
+      "sha256": "392ee7f2b1fce8aecd89e2ff27fe2e3f86d6f28bd2ab4f670efb7b6d1228ed4b",
+      "received": "2026-12-20T11:51:49Z"
+    },
+    "23420": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23420&request_locale=ja",
+      "sha256": "043cdf567c34f43f467dab402ba0e52817118033c1c7d0bb3bb49fc0e45f2f0f",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1207797": {
+      "url": "https://yugipedia.com/index.php?curid=1207797",
+      "sha256": "5645304c434e2b028aee819cb8b875a03ce2cb6a48da87a8f579f5a378e505a8",
+      "received": "2026-12-20T11:51:44Z"
+    },
+    "19359": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=19359&request_locale=ja",
+      "sha256": "a323295f875c0f13f9122e854f699daa991a679409a892afb1565774efeb222a",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1008693": {
+      "url": "https://yugipedia.com/index.php?curid=1008693",
+      "sha256": "be6a405ad972866bad90c5320fdf65309927fcd6618733b7722541491187cd38",
+      "received": "2026-12-20T11:51:52Z"
+    },
+    "23514": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23514&request_locale=ja",
+      "sha256": "45e5ab32d5c321170dd9e739ca824cd46f4cb2a7a423d07cd747a9fa6d41c91d",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1228940": {
+      "url": "https://yugipedia.com/index.php?curid=1228940",
+      "sha256": "8fa55263372aaef90ee31e0024ba9da59e4e298584978429fbff704e694903fc",
+      "received": "2026-12-20T11:51:57Z"
+    },
+    "23515": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23515&request_locale=ja",
+      "sha256": "c34050dff0479e2788136fdc682bc8e57b3b7513ae149f087be4420601bd247d",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1228937": {
+      "url": "https://yugipedia.com/index.php?curid=1228937",
+      "sha256": "853297af785e0800d2671728f64708619236a3644e65b19f72a133a0940118ad",
+      "received": "2026-12-20T11:51:58Z"
+    },
+    "23516": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23516&request_locale=ja",
+      "sha256": "86082338bbab38c607ed707b2d435f8902957fb88893042abd901575f3bac768",
+      "received": "2026-12-20T11:49:53Z"
+    },
+    "wiki-1228918": {
+      "url": "https://yugipedia.com/index.php?curid=1228918",
+      "sha256": "09f14678ff8b0c93484fa7f1562bfc859a157f607f95728859bf5a987975c970",
+      "received": "2026-12-20T11:51:56Z"
+    },
+    "23517": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23517&request_locale=ja",
+      "sha256": "2d7c3bd43422040566e5116a5802a05df35304dfe79ee07b9a90c30996e16f85",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228959": {
+      "url": "https://yugipedia.com/index.php?curid=1228959",
+      "sha256": "9573480c92e6eaa4cb33b612042e84419e0d199d37de3be34c93911090738012",
+      "received": "2026-12-20T11:51:54Z"
+    },
+    "23518": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23518&request_locale=ja",
+      "sha256": "f4d6d434e868d2c3a3cbebc6d62882d3adc33f63f283520f8e251ba368cd2b24",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228949": {
+      "url": "https://yugipedia.com/index.php?curid=1228949",
+      "sha256": "1c1fe2bcd01aac024f3bae8e58fd8d38d20641aeffe634bee066fc901258a2d4",
+      "received": "2026-12-20T11:51:57Z"
+    },
+    "23519": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23519&request_locale=ja",
+      "sha256": "31b4b4e3bde0a5646480ab10c07225a58bd25a06fedd95243cb5c7e626d50575",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228922": {
+      "url": "https://yugipedia.com/index.php?curid=1228922",
+      "sha256": "2138d5fd41ff1a828db852e3947895e0571bf6aa47a7208749ed08ef08e6cc34",
+      "received": "2026-12-20T11:51:53Z"
+    },
+    "23520": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23520&request_locale=ja",
+      "sha256": "6b605d180cc2586bc219e19dc7540712d23ec13fed8f735eb53789b0900f61a5",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228924": {
+      "url": "https://yugipedia.com/index.php?curid=1228924",
+      "sha256": "b94a973330a632790d665a4cc453b11421f08266dddb1d426aeb1f3af16132cb",
+      "received": "2026-12-20T11:51:43Z"
+    },
+    "23521": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23521&request_locale=ja",
+      "sha256": "539e0aead5e21d0510303eaeccdd782107a22c30a30631a7279551f8f8c8ccd4",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228951": {
+      "url": "https://yugipedia.com/index.php?curid=1228951",
+      "sha256": "25a87d900ba5342d6b71dbecd6ed1c317596695ab9979294ad7e95306a93e4db",
+      "received": "2026-12-20T11:51:46Z"
+    },
+    "23522": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23522&request_locale=ja",
+      "sha256": "855e9b894af00d5dd365720f93ab8f3de4637bf31f3628f9504e7649042d4353",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228955": {
+      "url": "https://yugipedia.com/index.php?curid=1228955",
+      "sha256": "e28af71f10ce24a02cd5121b8758cdfd28f206ffbb9d50fe8e671bfe3186688c",
+      "received": "2026-12-20T11:51:49Z"
+    },
+    "23523": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23523&request_locale=ja",
+      "sha256": "d1c1c7f7ceba67d7079020451fce7f86c9f63e23656983c0d54bc3450b81fe7a",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228953": {
+      "url": "https://yugipedia.com/index.php?curid=1228953",
+      "sha256": "c5b1b0439de13fd8163b644f30e40d9e9d8061a959eee2e8ed1ae3eaba9b4cbd",
+      "received": "2026-12-20T11:51:50Z"
+    },
+    "23524": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23524&request_locale=ja",
+      "sha256": "e9e02b539fe11997aa145ec6cf9f806f13f4821347416ef69d486fac54ecdafa",
+      "received": "2026-12-20T11:49:54Z"
+    },
+    "wiki-1228974": {
+      "url": "https://yugipedia.com/index.php?curid=1228974",
+      "sha256": "d94c94725ce2af18513f60e5ef789c121d430399b77fba05507a544a0738a02e",
+      "received": "2026-12-20T11:51:48Z"
+    },
+    "23525": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23525&request_locale=ja",
+      "sha256": "b185f62f3d5ce99b3b547a61a76a13023bcbe5eecb1105cb3abe845c468946d8",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "wiki-1228969": {
+      "url": "https://yugipedia.com/index.php?curid=1228969",
+      "sha256": "01ce88796ab469c9d1d589e32853770923a05ff48ca5a01667f7de328de39b3d",
+      "received": "2026-12-20T11:51:44Z"
+    },
+    "23526": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23526&request_locale=ja",
+      "sha256": "f15b6612d7e82efe00fa239b4e872f6ac0017963de2ba5c673f2a766ffd3e726",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "wiki-1228943": {
+      "url": "https://yugipedia.com/index.php?curid=1228943",
+      "sha256": "c28ce44d3e9e54e10049b8400057eed9f9e23d8d13d2470041363834fb0d05b9",
+      "received": "2026-12-20T11:51:45Z"
+    },
+    "23528": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23528&request_locale=ja",
+      "sha256": "af52726c830f6ae10d3022e4b175e800ba0ff7f126456bb40574e20ffb95b2b7",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "wiki-1228933": {
+      "url": "https://yugipedia.com/index.php?curid=1228933",
+      "sha256": "17f94ec01957e97cf450468ffbfe9c4bd7a068dc3ec9dda259c058b9e7f4771f",
+      "received": "2026-12-20T11:51:51Z"
+    },
+    "23513": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23513&request_locale=ja",
+      "sha256": "ad5860f304f35acd3c54915327f41ef4f34c2f7adb96fcdd1f78291e4298766e",
+      "received": "2026-12-20T11:49:55Z"
+    },
+    "wiki-1202146": {
+      "url": "https://yugipedia.com/index.php?curid=1202146",
+      "sha256": "c449bf2336bf681693d5cc9fc6bf613313b2952e8144e6e17497259086cf125d",
+      "received": "2026-12-20T11:51:52Z"
+    },
+    "db-us-Blue-Eyes": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Blue-Eyes+White+Dragon&stype=1",
+      "sha256": "04bb4da642ec90f88da410b431a0986c7969c57abde0991a988d31d7368a9671",
+      "received": "2026-12-20T11:50:44Z"
+    },
+    "db-control": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E8%99%9A%E3%83%8E%E7%95%B0%E8%A7%A3%E2%96%B3%E3%82%B2%E3%83%98%E3%83%8A&stype=1",
+      "sha256": "917f90bcfc9b27facd2904155c582bd7163a74d21783fd73f4aa68c122f1aeb2",
+      "received": "2026-12-20T11:50:44Z"
+    },
+    "db-set-test": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=DBGV-JP031&stype=4",
+      "sha256": "361334a15d227153fff919f69979d0731d8932cce40bc7fba2dcd6a845d8c320",
+      "received": "2026-12-20T11:50:45Z"
+    },
+    "decoy-ygojson": {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/ff2f0569-e7a1-4025-ad3d-ca36917294f2.json",
+      "sha256": "3c76f283e311d18e93ce7d1417939b1dc002b038d54622f42d4b13ecb4cd6d99",
+      "received": "2026-12-20T11:50:45Z"
+    },
+    "db-20240828": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E3%83%87%E3%82%B3%E3%83%94%E3%83%B3&stype=1",
+      "sha256": "5eb03d7f87150ce0be918534eb3fe9f89a1c4c14d2b5f1c109de52bf0d43ff5e",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "db-decoy-code": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=DKPN-JP001&stype=4",
+      "sha256": "47fb18416f863ba7e35db20cd582fcb8598db6e4e484bfe0e5234b40ef9863e3",
+      "received": "2026-12-20T11:50:42Z"
+    },
+    "db-68811206": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Tyler+the+Great+Warrior&stype=1",
+      "sha256": "fb110fea7c9b9c8ba0d24ffa8d46e1a86a84558d70721a5d2b27fcf38eddff36",
+      "received": "2026-12-20T11:50:44Z"
+    },
+    "db-tyler-code": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=TYL-EN001&stype=4",
+      "sha256": "515dc4e0de2ae4e8be6eee7906ac6e3f3dfdfa0a8b84ede0a60b52fbdd502430",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "yaml-1226094": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1226094.json",
+      "sha256": "183726830a68590ca0a67fc4e000f24a64eab4dfb8207852e2dd597d043e60e9",
+      "received": "2026-12-20T11:50:46Z"
+    },
+    "db-100461000": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E2%80%9C%E7%BD%AA%E5%AE%9D%E7%8B%A9%E3%82%8A%E3%81%AE%E6%82%AA%E9%AD%94%E2%80%9D%E3%83%87%E3%82%A3%E3%82%A2%E3%83%99%E3%83%AB%E3%82%B9%E3%82%BF%E3%83%BC&stype=1",
+      "sha256": "fad4d1e1a027a1e2919a1ca23a39d9358466a3154cf9e95f275ca75381b23e7b",
+      "received": "2026-12-20T11:50:41Z"
+    },
+    "db-set-100461000": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=CF02-JP000&stype=4",
+      "sha256": "1fb05c885e499047b2d4c20667551008542f88c5e702e0446848d76b5ca34eaf",
+      "received": "2026-12-20T11:50:45Z"
+    },
+    "yaml-1231435": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1231435.json",
+      "sha256": "57568b430ee7ac675c4bd0c2fbe87bc6172d59b2a39c4128b365c3247f2f21de",
+      "received": "2026-12-20T11:50:45Z"
+    },
+    "db-100461001": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E6%A5%B5%E9%99%90%E3%82%92%E8%B6%85%E3%81%88%E3%81%97%E8%80%85%EF%BC%8D%E3%83%90%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%BB%E3%83%96%E3%83%AC%E3%82%A4%E3%83%80%E3%83%BC&stype=1",
+      "sha256": "b4f344494bba77b4c1c5049031ebdc1f595f9fbbd981405c58ae175879755c77",
+      "received": "2026-12-20T11:50:41Z"
+    },
+    "db-set-100461001": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=SJRY-JP001&stype=4",
+      "sha256": "4f8e1c05dc17234b9f29ec17e0198130b129e9dd960ee32cf55fba0fde8a8357",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "db-bb": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=en&keyword=Buster+Blader%2C+the+Breaker+of+Limits&stype=1",
+      "sha256": "3d9c7d0c69034c2d839c1096198ef470cadda00799364e7f1bea6b25bf379e67",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "yaml-1223665": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1223665.json",
+      "sha256": "67fbc1a324802928fcf81ebb646fa6d60996b6b595da90b055b8836508afd0ed",
+      "received": "2026-12-20T11:50:46Z"
+    },
+    "db-100461002": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E9%82%AA%E5%BF%83%E6%95%99%E5%85%B8&stype=1",
+      "sha256": "f3664ea6ce93920b99b9d95a2718a7184b4b4bb5d3283a7c44650fa4b3077996",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "db-set-100461002": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=TFGX-JP002&stype=4",
+      "sha256": "af456b06c86bc5eb7f26b838e22676aba962df2befdb677260b7af6444e1db3b",
+      "received": "2026-12-20T11:50:42Z"
+    },
+    "yaml-1223667": {
+      "url": "https://raw.githubusercontent.com/DawnbrandBots/yaml-yugi/master/data/cards/yugipedia1223667.json",
+      "sha256": "f7db1205c9f30bd1117b814c1988cf6d0251501afff865ed6976a70736245f46",
+      "received": "2026-12-20T11:50:46Z"
+    },
+    "db-100461003": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=%E6%9C%AA%E6%9D%A5%E3%81%B8%E3%81%AE%E5%B8%8C%E6%9C%9B%EF%BC%8D%E3%83%95%E3%83%A5%E3%83%BC%E3%83%81%E3%83%A3%E3%83%BC%E3%83%B4%E3%82%A3%E3%82%B8%E3%83%A7%E3%83%B3&stype=1",
+      "sha256": "1c12bc395d4728983c4e19c131c8e95aeb7b4e5bc164ff89f5e40f558e358e29",
+      "received": "2026-12-20T11:50:43Z"
+    },
+    "db-set-100461003": {
+      "url": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&rp=10&sort=1&request_locale=ja&keyword=TFGX-JP003&stype=4",
+      "sha256": "13c6d2ac19bc3c9e02b468361431c6f91d3e486cb62ec6e80c4ab10dad57f79f",
+      "received": "2026-12-20T11:50:45Z"
+    }
+  }
+}

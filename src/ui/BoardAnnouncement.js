@@ -1,11 +1,10 @@
-import { cardIdentity } from './CardIdentity.js';
+import { cardIdentity, normalizeCardSearch } from './CardIdentity.js';
 
 // Only the core's offered domain is indexed. Never search the current Deck,
 // the opponent's cards or the general catalogue to expand a restricted list.
 const kinds = new Set(['ANNOUNCE_CARD', 'ANNOUNCE_NUMBER', 'ANNOUNCE_RACE', 'ANNOUNCE_ATTRIB']);
 const PAGE = 24;
-const normalize = text => String(text ?? '').normalize('NFKD').replace(/\p{M}/gu, '')
-  .toLowerCase().replace(/œ/g, 'oe').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const normalize = text => normalizeCardSearch(text).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const compare = new Intl.Collator('fr', { sensitivity: 'base', numeric: true }).compare;
 const indexed = new WeakMap();
 
@@ -30,7 +29,8 @@ function indexChoices(choices) {
     const name = primary?.fr || choice.name_fr || choice.name || choice.label;
     const terms = [name, choice.name, choice.name_en, choice.name_fr, choice.label, ...(choice.aliases || [])];
     const item = { name, code, printed: primary?.passcode, value: choice.value, artId: choice.artId || code, records,
-      text: normalize(terms.concat(records.flatMap(row => [row.fr, row.en, row.masterDuel])).join(' ')) };
+      text: normalize(terms.concat(records.flatMap(row => [row.fr, row.en, row.masterDuel, row.announced, row.aliasEn,
+        row.ja, row.reading, row.aliasJa, row.aliasReading])).join(' ')) };
     for (const id of [...codes, ...records.map(row => row.passcode)]) {
       if (!id || !/^\d+$/.test(id)) continue;
       const key = numberKey(id);
@@ -61,9 +61,11 @@ export function findAnnounceCards(choices, query) {
   }
   const cid = /^cid\s*(\d+)$/.exec(needle);
   if (cid) return rows.filter(item => item.records.some(row => row.cid && row.cid === Number(cid[1])));
+  const pid = /^pid\s*(\d+)$/.exec(needle);
+  if (pid) return rows.filter(item => item.records.some(row => row.unnumbered.some(p => Number(p.pid) === Number(pid[1]))));
   if (/^[a-z0-9]{2,} ?[a-z]*\d+$/i.test(needle) && /[a-z]/i.test(needle)) {
     const ref = needle.replaceAll(' ', '').toUpperCase();
-    const matches = rows.filter(item => item.records.some(row => row.editions.some(e => e.replace('-', '') === ref)));
+    const matches = rows.filter(item => item.records.some(row => row.editions.some(e => e.replace('-', '').toUpperCase() === ref)));
     if (matches.length) return matches;
   }
   const terms = needle.split(' ');
@@ -108,9 +110,9 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
     search = node('input', 'board-announce-search');
     search.type = 'search';
     search.value = typeof selection?.query === 'string' ? selection.query : '';
-    search.placeholder = 'Nom, numéro, CID ou édition';
+    search.placeholder = 'Nom, numéro, CID, PID ou édition';
     search.autocomplete = 'off';
-    search.setAttribute('aria-label', 'Rechercher parmi les cartes autorisées par nom, numéro, CID ou édition');
+    search.setAttribute('aria-label', 'Rechercher parmi les cartes autorisées par nom, numéro, CID, PID ou édition');
     results = findAnnounceCards(request.choices, search.value);
   }
   const list = node('div', 'board-announce-grid' + (cards ? ' board-announce-cards' : ''));

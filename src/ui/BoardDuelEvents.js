@@ -1,3 +1,4 @@
+import { ChainTargetGuide } from './ChainTargetGuide.js';
 import { nativeBoardReference, nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 
 // FIELD_DISABLED is an absolute bit set for player 0, then player 1. This is
@@ -145,12 +146,14 @@ export class BoardDuelEvents {
     this.doc = doc;
     this.history = doc.getElementById('duel-chain-history');
     this.chain = new PublicChain();
+    this.guide = new ChainTargetGuide(doc);
     this.marked = new Set();
     this.locks = new Set();
   }
 
   reset() {
     this.chain.reset();
+    this.guide.clear();
     this._clearMarkers();
     this._applyLocks([]);
     this.history.hidden = true;
@@ -187,6 +190,7 @@ export class BoardDuelEvents {
     }
     if (!this.chain.receive(event)) return;
     const rows = this.chain.rows();
+    this.guide.show(rows);
     const mark = (loc, type, n) => {
       if (!loc?.selector) return;
       const zone = this.doc.querySelector(loc.selector);

@@ -180,7 +180,7 @@ def run(page, url, out, case, baseline):
                 for query in ['CID 5387', 'SD4-FR020']:
                     search.fill(query)
                     assert page.locator(OPTION).get_attribute('data-code') == UMI
-                for query in ['CID 4007', 'LDD-F001']:
+                for query in ['CID 4007', 'LDD-F001', '青眼の白龍', 'ブルーアイズ・ホワイト・ドラゴン']:
                     search.fill(query)
                     assert page.locator(OPTION).get_attribute('data-code') == BLUE
                 search.fill('a legendary ocean')
@@ -248,6 +248,12 @@ def run(page, url, out, case, baseline):
             for number in ['55144522', '88264978']:
                 search.fill(number)
                 assert codes() == [number], (number, codes())
+            search.fill('いだいなるせんしタイラー')
+            assert codes() == ['68811206']
+            search.fill('PID 3301001')
+            assert codes()
+            search.fill('PID 99999999')
+            assert not codes()
             search.fill('dark hole')
             assert page.locator(f'{OPTION}[data-code="{code}"]').count() == 1
         if not baseline:

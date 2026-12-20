@@ -365,6 +365,7 @@ def run(page, url, out, view, scenario):
             assert page.locator(held(code) + '[data-board-response="EFFET"]').count() == 1
         assert page.locator('.board-priority-pass').is_visible()
         assert not page.locator('.board-trigger-decline').count()
+        assert page.locator('.chain-guide [data-link="1"] .chain-guide-beam').count() == 1
         capture('chain1')
         click(held(RUSH) + '.board-decision-target')
         dock()
@@ -378,7 +379,38 @@ def run(page, url, out, view, scenario):
         assert page.locator('.player-m-zone[data-chain-target="2·1"]').count() == 1
         assert page.locator('.player-s-zone[data-chain-source]').count() == 2
         assert page.locator(held(LANCE) + '.board-decision-target').count() == 1
+        def guides():
+            page.wait_for_function('''() => {
+              const svg = document.querySelector('.chain-guide')
+              if (!svg || getComputedStyle(svg).pointerEvents !== 'none') return false
+              const lines = [...svg.querySelectorAll('.chain-guide-beam')]
+              const end = document.querySelector('[data-chain-target="2·1"]').getBoundingClientRect()
+              const inside = (p, r) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom
+              return lines.length === 2 && lines.every(path => {
+                const source = document.querySelector('[data-chain-source="' + path.parentNode.dataset.link + '"]')
+                const point = t => path.getPointAtLength(t * path.getTotalLength()).matrixTransform(path.getScreenCTM())
+                return source && path.getTotalLength() > 5 &&
+                  inside(point(0), source.getBoundingClientRect()) && inside(point(1), end)
+              })
+            }''', timeout=6500)
+        guides()
         capture('chain2')
+        view['projectedLinks'] = 2
+        view['guideViews'] = []
+        for mode in ('arena','real','compact'):
+            click('.board-chain-view' if touch else '#btn-toggle-view')
+            ui.wait_until(page, '''mode => {
+              const toggle = document.querySelector('#btn-toggle-view')
+              return toggle.dataset.viewMode === mode && toggle.getAttribute('aria-busy') !== 'true'
+            }''', mode, timeout=60)
+            page.wait_for_function('''() => !document.querySelector('#duel-board')
+              .getAnimations({subtree:true}).some(a => a.transitionProperty === 'height' && a.playState === 'running')''')
+            guides()
+            assert page.locator(held(LANCE) + '.board-decision-target').count() == 1
+            assert page.locator('.duel-chain-current .duel-link-index').all_text_contents() == ['2', '1']
+            view['guideViews'].append(mode)
+            if mode != 'compact':
+                capture('chain-' + mode)
         click('.board-priority-pass:has-text("PASSER LA PRIORITÉ")')
         settle()
         click('#duel-chain-history summary')
@@ -387,7 +419,7 @@ def run(page, url, out, view, scenario):
         view['history'] = history.inner_text()
         assert history.locator('[data-resolution=resolved]').count() == 2
         assert history.locator('.duel-link-index').all_text_contents() == ['2', '1']
-        assert not page.locator('[data-chain-source], [data-chain-target], .duel-chain-current, [data-board-response]').count()
+        assert not page.locator('[data-chain-source], [data-chain-target], .duel-chain-current, [data-board-response], .chain-guide').count()
         assert page.locator('.player-m-zone .placed-facedown').count() == 1
         assert hand()[LANCE] == 1 and count('gy') == 2
         return

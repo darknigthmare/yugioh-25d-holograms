@@ -4,6 +4,7 @@ import { tokenFace } from './TokenPortraits.js';
 import { cardIdentity, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 import { getInspectionImageUrl } from '../cards.js';
 import bundled from './BundledArtwork.json' with { type: 'json' };
+import frenchNames from './TokenFrenchNames.json' with { type: 'json' };
 
 export const TOKEN_ATLAS_PAGE_SIZE = 24;
 const KIND_LABELS = Object.freeze({ duel: 'Jeton de Duel', decorative: 'Carte Jeton imprimée' });
@@ -18,6 +19,13 @@ const illustratedCharacterNames = profile => (profile.illustratedCharacters || [
 
 // The three internal placeholders have no corresponding playable or printed Token.
 const records = TOKEN_PRESENTATION_CATALOG.filter(p => Object.hasOwn(KIND_LABELS, p.kind));
+const modernNames = Object.freeze({ 3129528:'Sacrificial Sheep Token', 41458362:'Dwimmered Stone Token', 52768391:'Lord of Darkness Token' });
+const printNames = Object.freeze({ 28355719:'Jeton Double Je', 46173680:'Jeton Feu Noir',
+  46173681:'Jeton Feu Noir', 47658965:'Jeton Laval', 75732623:'Jeton Broyeur' });
+export function tokenFrenchName(profile) {
+  if (!profile || getTokenPresentationProfile(profile.presentationId) !== profile) return null;
+  return frenchNames[profile.code] ?? null;
+}
 const printedCards = new Map(records.filter(p => p.kind === 'decorative' && p.imageId)
   .map(p => [p.referenceArtPath, p]));
 
@@ -96,6 +104,62 @@ export function tokenAtlasCreators(profile) {
   return creatorsByToken.get(profile.code) || empty;
 }
 
+// Index the reverse direction once for duel identities only. Decorative
+// prints and aliases are never counted as additional script creations.
+const byCreator = new Map();
+const creatorEditions = new Map();
+const creatorSearch = new Map();
+const compact = value => normalizeCardSearch(value).replace(/[^\p{L}\p{N}]+/gu, '');
+const titleOf = identity => identity.fr || identity.announced || identity.en;
+for (const token of records) {
+  if (token.kind !== 'duel') continue;
+  for (const {code, identity, path, tokenCode} of tokenAtlasCreators(token)) {
+    if (!byCreator.has(code)) {
+      byCreator.set(code, { code, identity, path, links: [] });
+      for (const edition of identity.editions) {
+        const key = compact(edition);
+        if (!creatorEditions.has(key)) creatorEditions.set(key, new Set());
+        creatorEditions.get(key).add(code);
+      }
+      creatorSearch.set(code, [identity.fr, identity.en, identity.announced, identity.aliasEn,
+        identity.masterDuel, identity.ja, identity.reading, token.generatorNames[token.generatorCodes.indexOf(code)]]
+        .filter(Boolean).map(normalizeCardSearch));
+    }
+    const kind = token.code === tokenCode ? 'direct' : token.nativeAliasCode ? 'alias' : 'variant';
+    byCreator.get(code).links.push(Object.freeze({ tokenId: token.code, createdId: tokenCode, kind, name: token.name }));
+  }
+}
+const allCreators = Object.freeze([...byCreator.values()].sort((a,b) =>
+  titleOf(a.identity).localeCompare(titleOf(b.identity), 'fr') || a.code - b.code));
+for (const entry of allCreators) {
+  entry.links.sort((a,b) => Number(a.kind !== 'direct') - Number(b.kind !== 'direct') || a.tokenId - b.tokenId);
+  Object.freeze(entry.links);
+  Object.freeze(entry);
+}
+const relationCount = allCreators.reduce((count, row) => count + row.links.length, 0);
+
+export function tokenAtlasGenerators(query = '') {
+  const search = normalizeCardSearch(query);
+  if (!search) return allCreators;
+  const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(search);
+  if (cid) return allCreators.filter(g => g.identity.cid === Number(cid[1]));
+  if (/^\d+$/.test(search)) return allCreators.filter(g => g.code === Number(search)
+    || Number(g.identity.passcode) === Number(search));
+  const key = compact(search);
+  if (!key) return empty;
+  const codes = creatorEditions.get(key);
+  if (codes) return allCreators.filter(g => codes.has(g.code));
+  const terms = search.split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
+  const exact = [], partial = [];
+  for (const creator of allCreators) {
+    const names = creatorSearch.get(creator.code);
+    if (names.includes(search)) exact.push(creator);
+    else if (names.some(name => terms.every(term => name.includes(term)))
+      || (key.length >= 3 && creator.identity.editions.some(edition => compact(edition).startsWith(key)))) partial.push(creator);
+  }
+  return exact.length ? exact : partial;
+}
+
 export function tokenCreatorEffect(profile, code, { resources, toolkit }) {
   if (!tokenAtlasCreators(profile).some(entry => entry.code === code)) return null;
   const card = toolkit.createNativeCardTemplate(resources, code);
@@ -113,7 +177,7 @@ function searchable(profile) {
     return [code, identity.passcode, identity.fr, identity.en, identity.masterDuel, ...identity.editions];
   });
   const sets = printSets(profile).flatMap(set => [set.code, set.name]);
-  return normalizeCardSearch([profile.name, ...(profile.aliases || []), profile.cardId, profile.presentationId,
+  return normalizeCardSearch([profile.name, tokenFrenchName(profile), modernNames[profile.code], printNames[profile.code], ...(profile.aliases || []), profile.cardId, profile.presentationId,
     profile.race, RACE_LABELS[profile.race], profile.attribute, ATTRIBUTE_LABELS[profile.attribute], KIND_LABELS[profile.kind],
     /\bsheep\b/i.test(profile.name) ? 'mouton' : '', ...profile.generatorNames, ...creators, ...sets,
     profile.referenceSet, profile.physicalSetCode, ...(profile.illustratedCharacters || []),
@@ -121,11 +185,22 @@ function searchable(profile) {
 }
 
 const searchIndex = new Map(records.map(p => [p.presentationId, searchable(p)]));
+const exactTitles = new Map();
+for (const profile of records) {
+  for (const name of [profile.name, tokenFrenchName(profile), modernNames[profile.code], printNames[profile.code]]) {
+    if (!name) continue;
+    const key = normalizeCardSearch(name);
+    if (!exactTitles.has(key)) exactTitles.set(key, new Set());
+    exactTitles.get(key).add(profile);
+  }
+}
 
 export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all', attribute = 'all', source = 'all' } = {}) {
   const normalized = normalizeCardSearch(query);
   const terms = normalized.split(/\s+/).filter(Boolean);
   const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(normalized);
+  const editionCodes = creatorEditions.get(compact(query));
+  const titles = exactTitles.get(normalized);
   return records.filter(profile => {
     if (source === 'missing') {
       if (profile.kind !== 'duel' || tokenAtlasSource(profile) === 'direct') return false;
@@ -133,7 +208,9 @@ export function filterTokenAtlasProfiles({ query = '', kind = 'all', race = 'all
     if (kind !== 'all' && profile.kind !== kind) return false;
     if (race !== 'all' && profile.race !== race) return false;
     if (attribute !== 'all' && profile.attribute !== attribute) return false;
+    if (titles) return titles.has(profile);
     if (cid) return tokenAtlasCreators(profile).some(entry => entry.identity.cid === Number(cid[1]));
+    if (editionCodes) return tokenAtlasCreators(profile).some(entry => editionCodes.has(entry.code));
     if (/^\d{6,9}$/.test(normalized)) {
       return (profile.cardId != null && Number(profile.cardId) === Number(normalized))
         || tokenAtlasCreators(profile).some(({ code, identity }) => code === Number(normalized)
@@ -154,12 +231,50 @@ function creatorDetails(profile) {
     const link = officialSearch({ id: code });
     return `<li><a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${name} ↗</a>
       <span>${escapeHtml(identity.passcode || code)} · CID ${escapeHtml(identity.cid)}</span>
+      <button type="button" class="token-atlas-button" data-related-creator="${code}"
+        aria-label="Tous les Jetons de ${name}">Jetons liés (${byCreator.get(code).links.length})</button>
       <button type="button" class="token-atlas-button" data-creator-code="${code}"
         aria-label="Fiche de ${name}" aria-expanded="false" aria-controls="token-atlas-effect-${code}">Voir la fiche</button>
       <div id="token-atlas-effect-${code}" class="token-atlas-effect" hidden></div></li>`;
   });
   if (links.length === 1) return note + `<div class="token-atlas-creators">Carte génératrice · Konami<ul>${links[0]}</ul></div>`;
   return note + `<details class="token-atlas-creators"${links.length <= 2 ? ' open' : ''}><summary>${links.length} cartes génératrices · Konami</summary><ul>${links.join('')}</ul></details>`;
+}
+
+function creatorTile(creator, selected) {
+  const { identity, code, links } = creator;
+  return `<button type="button" class="token-atlas-card" data-generator-id="${code}" aria-pressed="${selected}">
+    <span class="token-atlas-card-copy"><strong>${escapeHtml(titleOf(identity))}</strong>
+      <span>${escapeHtml(identity.passcode)} · CID ${identity.cid}</span></span>
+    <span class="token-atlas-count">${links.length} fiche${links.length === 1 ? '' : 's'}</span>
+  </button>`;
+}
+
+function creatorInformation({ identity, code, links }, query) {
+  const names = [identity.en, identity.aliasEn, identity.masterDuel].filter(n => n && n !== titleOf(identity));
+  const edition = identity.editions.find(id => compact(id) === compact(query));
+  const buttons = links.map(link => {
+    const profile = getTokenPresentationProfile('duel:' + link.tokenId);
+    const label = link.kind === 'direct' ? 'Jeton invoqué' : `Variante du ${link.createdId}`;
+    return `<button class="token-atlas-card" type="button" data-related-token="${link.tokenId}">
+      <span class="token-atlas-card-copy">
+        <strong>${escapeHtml(tokenFrenchName(profile) || link.name)}</strong>
+        <span>${link.tokenId} · ${label}</span>
+      </span><span class="token-atlas-count" aria-hidden="true">→</span>
+    </button>`;
+  }).join('');
+  return `<div class="token-atlas-eyebrow">Carte génératrice · ${identity.passcode}</div>
+    <h3>${escapeHtml(titleOf(identity))}</h3>
+    ${names.length ? `<p class="token-atlas-secondary">${escapeHtml(names.join(' · '))}</p>` : ''}
+    ${edition ? `<p class="token-atlas-secondary">Édition trouvée · ${escapeHtml(edition)}</p>` : ''}
+    <div class="token-atlas-generator-actions">
+      <a href="${escapeHtml(officialSearch({ id: code }))}" target="_blank" rel="noopener noreferrer">Konami · CID ${identity.cid} ↗</a>
+      <button class="token-atlas-button" type="button" data-creator-code="${code}"
+        aria-expanded="false" aria-controls="token-atlas-effect-${code}">Voir la fiche</button>
+    </div>
+    <div id="token-atlas-effect-${code}" class="token-atlas-effect" hidden></div>
+    <h4>${links.length} fiche${links.length === 1 ? '' : 's'} de Jeton</h4>
+    <div class="token-atlas-links">${buttons}</div>`;
 }
 
 function editionDetails(profile) {
@@ -185,7 +300,7 @@ function tile(profile, selected) {
   return `<button type="button" class="token-atlas-card" data-token-presentation-id="${escapeHtml(profile.presentationId)}"
     data-token-card-id="${escapeHtml(profile.cardId)}" aria-pressed="${selected}">
     <span class="token-atlas-card-icon" aria-hidden="true">${thumbnail}</span>
-    <span class="token-atlas-card-copy"><strong>${escapeHtml(profile.name)}</strong><span>${escapeHtml(label)}</span></span>
+    <span class="token-atlas-card-copy"><strong>${escapeHtml(tokenFrenchName(profile) || profile.name)}</strong><span>${escapeHtml(label)}</span></span>
     ${view ? '' : '<span class="token-atlas-missing">Sans image</span>'}</button>`;
 }
 
@@ -201,16 +316,24 @@ function layout() {
   const direct = duel.filter(p => tokenAtlasSource(p) === 'direct');
   return `<div class="modal-content token-atlas-dialog" tabindex="-1">
     <header class="token-atlas-heading"><div><h2 id="token-atlas-title">Atlas des Jetons</h2>
-      <p id="token-atlas-summary" class="token-atlas-summary">${duel.length} Jetons de Duel, dont ${direct.length} illustrés · ${records.length - duel.length} présentations imprimées</p></div>
+      <p id="token-atlas-summary" class="token-atlas-summary">${duel.length} Jetons de Duel, dont ${direct.length} illustrés · ${records.length - duel.length} présentations imprimées<br>${allCreators.length} cartes génératrices · ${relationCount} liens avec les fiches de Duel</p></div>
       <button id="token-atlas-close" class="token-atlas-button" type="button">Fermer <span aria-hidden="true">×</span></button>
     </header>
+    <nav class="token-atlas-modes" aria-label="Parcourir l’Atlas">
+      <button type="button" class="token-atlas-button" id="token-atlas-by-token" aria-pressed="true">Par Jeton</button>
+      <button type="button" class="token-atlas-button" id="token-atlas-by-creator" aria-pressed="false">Par génératrice</button>
+    </nav>
     <div class="token-atlas-tools">
-      <label class="token-atlas-search-label">Jeton ou carte génératrice<input id="token-atlas-search" type="search" maxlength="120" placeholder="Nom, numéro, CID, édition…" autocomplete="off"></label>
+      <label class="token-atlas-search-label"><span id="token-atlas-search-label">Jeton ou carte génératrice</span><input id="token-atlas-search" type="search" maxlength="120" placeholder="Nom, numéro, CID, édition…" autocomplete="off"></label>
       <label>Présentation<select id="token-atlas-kind"><option value="all">Toutes</option><option value="duel">Jetons de Duel</option><option value="decorative">Cartes imprimées</option></select></label>
       <label>Illustration<select id="token-atlas-source"><option value="all">Toutes les fiches</option><option value="direct">Jeton illustré</option>
         <option value="missing">Jeton sans image</option><option value="generator">Génératrice seule</option><option value="none">Aucune image</option></select></label>
       <label>Type de monstre<select id="token-atlas-race"><option value="all">Tous les types</option>${options('race',RACE_LABELS)}</select></label>
       <label>Attribut<select id="token-atlas-attribute"><option value="all">Tous</option>${options('attribute',ATTRIBUTE_LABELS)}</select></label>
+      <label id="token-atlas-scope-label" hidden>Fiches associées<select id="token-atlas-scope">
+        <option value="all">Toutes</option><option value="multiple">Plusieurs fiches</option>
+        <option value="variants">Avec variantes</option><option value="illustrated">Génératrice illustrée</option>
+      </select></label>
     </div>
     <div class="token-atlas-body">
       <section class="token-atlas-collection" aria-label="Liste des Jetons">
@@ -254,7 +377,9 @@ function information(profile) {
     : 'Ce repère imprimé ne peut pas être ajouté à un Deck.';
   const source = tokenAtlasSource(profile);
   return `<div class="token-atlas-eyebrow">${KIND_LABELS[profile.kind]} · ${escapeHtml(name)}${profile.referenceSet ? ' · ' + escapeHtml(profile.referenceSet) : ''}</div>
-    <h3>${escapeHtml(profile.name)}</h3>
+    <h3${tokenFrenchName(profile) ? ' title="Nom dans l’effet français"' : ''}>${escapeHtml(tokenFrenchName(profile) || profile.name)}</h3>
+    ${tokenFrenchName(profile) ? `<p class="token-atlas-secondary">${escapeHtml([modernNames[profile.code],profile.name].filter(Boolean).join(' · '))}</p>` : ''}
+    ${printNames[profile.code] ? `<p class="token-atlas-secondary">Nom imprimé · ${escapeHtml(printNames[profile.code])}</p>` : ''}
     <div id="token-atlas-media">${referenceMarkup(profile, !duel)}</div>
     ${subjects.length ? `<p class="token-atlas-subjects">${escapeHtml(subjects.join(' · '))}</p>` : ''}
     ${stats(profile)}
@@ -286,7 +411,7 @@ export class TokenModelAtlas {
         this.render();
       },
       change: event => {
-        const key = filters.find(field => this._element(field) === event.target);
+        const key = [...filters,'scope'].find(field => this._element(field) === event.target);
         if (!key) return;
         this[key] = event.target.value;
         this.page = 0;
@@ -310,7 +435,38 @@ export class TokenModelAtlas {
   _reset() {
     this.query = '';
     this.page = 0;
+    this.byCreator = false;
+    this.scope = 'all';
+    this.otherView = null;
+    this.generatorId = null;
     for (const field of filters) this[field] = 'all';
+  }
+
+  _switch(byCreatorMode, code = null) {
+    if (this.byCreator === byCreatorMode) return;
+    const saved = this.otherView;
+    this.otherView = { query: this.query, page: this.page, scope: this.scope,
+      ...Object.fromEntries(filters.map(field => [field, this[field]])) };
+    this.byCreator = byCreatorMode;
+    if (code !== null) {
+      this.query = String(code);
+      this.page = 0;
+      this.scope = 'all';
+      for (const field of filters) this[field] = 'all';
+      if (!byCreatorMode) this.kind = 'duel';
+    } else {
+      Object.assign(this, saved || { query: '', page: 0 });
+    }
+    this.render();
+    if (code !== null) {
+      const current = this._element('info').querySelector('h3');
+      if (!current) return;
+      current.tabIndex = -1;
+      current.focus({ preventScroll: true });
+      this._element('detail').scrollIntoView({ block: 'start' });
+    } else {
+      this.searchElement.focus();
+    }
   }
 
   _element(id) {
@@ -319,21 +475,30 @@ export class TokenModelAtlas {
 
   _click(button) {
     if (!button || this.disposed) return;
-    if (button.dataset.tokenPresentationId) {
+    if (button.dataset.relatedCreator) return this._switch(true, button.dataset.relatedCreator);
+    if (button.dataset.relatedToken) return this._switch(false, button.dataset.relatedToken);
+    if (button.dataset.tokenPresentationId || button.dataset.generatorId) {
       this._select(button);
       if (this.dialogElement.ownerDocument.defaultView.matchMedia('(max-width: 700px)').matches) {
         this._element('detail').scrollIntoView({ block: 'start' });
       }
       return;
     }
-    const profile = getTokenPresentationProfile(this.selectedId);
+    const profile = this.byCreator
+      ? getTokenPresentationProfile('duel:' + byCreator.get(this.generatorId)?.links[0].tokenId)
+      : getTokenPresentationProfile(this.selectedId);
     if (button.dataset.creatorCode) return this._toggleCreator(button, profile);
     switch (button.id) {
+      case 'token-atlas-by-token': this._switch(false); break;
+      case 'token-atlas-by-creator': this._switch(true); break;
       case 'token-atlas-close': this.close(); break;
       case 'token-atlas-prev': this.page--; this.render(); break;
       case 'token-atlas-next': this.page++; this.render(); break;
       case 'token-atlas-reset-filters':
-        this._reset();
+        this.query = '';
+        this.page = 0;
+        if (this.byCreator) this.scope = 'all';
+        else for (const field of filters) this[field] = 'all';
         this.render();
         this.searchElement.focus();
         break;
@@ -376,7 +541,7 @@ export class TokenModelAtlas {
     if (!show) { panel.replaceChildren(); return; }
     // The existing opt-in creator image for an unillustrated Token stays
     // separate. The effect panel can also show other supplied card fronts.
-    const image = entry.path && profile.referenceSourceCardCode !== code
+    const image = entry.path && (this.byCreator || profile.referenceSourceCardCode !== code)
       ? `<img alt="Carte génératrice · ${escapeHtml(entry.identity.fr || entry.identity.en)}" src="${escapeHtml(entry.path)}">` : '';
     const editions = entry.identity.editions.map(escapeHtml).join(' · ');
     panel.innerHTML = `${image}<p class="token-atlas-effect-status" role="status">Chargement de l’effet…</p>
@@ -404,7 +569,7 @@ export class TokenModelAtlas {
       this.close();
       return;
     }
-    if (!event.target.dataset.tokenPresentationId) return;
+    if (!event.target.dataset.tokenPresentationId && !event.target.dataset.generatorId) return;
     const list = this._element('list');
     const target = {
       ArrowUp: event.target.previousElementSibling, ArrowDown: event.target.nextElementSibling,
@@ -424,9 +589,19 @@ export class TokenModelAtlas {
     const list = this._element('list');
     list.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
     button?.setAttribute('aria-pressed', 'true');
+    const detail = this._element('detail');
+    if (this.byCreator) {
+      this.generatorId = button ? Number(button.dataset.generatorId) : null;
+      const card = byCreator.get(this.generatorId);
+      detail.hidden = !card;
+      detail.dataset.generatorId = this.generatorId || '';
+      detail.dataset.tokenPresentationId = detail.dataset.tokenCardId = '';
+      this._element('info').innerHTML = card ? creatorInformation(card, this.query) : '';
+      return;
+    }
+    delete detail.dataset.generatorId;
     this.selectedId = button?.dataset.tokenPresentationId || null;
     const profile = getTokenPresentationProfile(this.selectedId);
-    const detail = this._element('detail');
     detail.hidden = !profile;
     detail.dataset.tokenPresentationId = this.selectedId || '';
     detail.dataset.tokenCardId = profile?.cardId || '';
@@ -435,21 +610,38 @@ export class TokenModelAtlas {
 
   render() {
     if (this.disposed) return;
-    const profiles = filterTokenAtlasProfiles(this);
+    const creators = this.byCreator;
+    this._element('by-token').setAttribute('aria-pressed', String(!creators));
+    this._element('by-creator').setAttribute('aria-pressed', String(creators));
+    this._element('search-label').textContent = creators ? 'Carte génératrice' : 'Jeton ou carte génératrice';
+    this._element('detail').setAttribute('aria-label', creators ? 'Génératrice sélectionnée' : 'Jeton sélectionné');
+    this._element('scope-label').hidden = !creators;
+    this._element('scope').value = this.scope;
+    this.searchElement.closest('.token-atlas-tools').classList.toggle('by-creator', creators);
+    for (const key of filters) this._element(key).closest('label').hidden = creators;
+    const profiles = creators ? tokenAtlasGenerators(this.query).filter(row => {
+      if (this.scope === 'variants') return row.links.some(link => link.kind !== 'direct');
+      if (this.scope === 'multiple') return row.links.length > 1;
+      if (this.scope === 'illustrated') return Boolean(row.path);
+      return true;
+    }) : filterTokenAtlasProfiles(this);
     const pages = Math.max(1, Math.ceil(profiles.length / TOKEN_ATLAS_PAGE_SIZE));
     this.page = Math.max(0, Math.min(pages - 1, this.page));
     const visible = profiles.slice(this.page * TOKEN_ATLAS_PAGE_SIZE, (this.page + 1) * TOKEN_ATLAS_PAGE_SIZE);
     if (this.searchElement.value !== this.query) this.searchElement.value = this.query;
     for (const key of filters) this._element(key).value = this[key];
-    this._element('results').textContent = `${profiles.length} fiche${profiles.length > 1 ? 's' : ''}`;
+    this._element('results').textContent = `${profiles.length} ${creators ? 'carte' : 'fiche'}${profiles.length > 1 ? 's' : ''}`;
     this._element('page').textContent = `${this.page + 1} / ${pages}`;
     this._element('prev').disabled = this.page === 0;
     this._element('next').disabled = this.page + 1 >= pages;
     this._element('empty').hidden = profiles.length > 0;
     const list = this._element('list');
-    list.innerHTML = visible.map(p => tile(p, p.presentationId === this.selectedId)).join('');
+    list.closest('section').setAttribute('aria-label', creators ? 'Liste des génératrices' : 'Liste des Jetons');
+    list.previousElementSibling.setAttribute('aria-label', creators ? 'Pages de génératrices' : 'Pages de Jetons');
+    list.innerHTML = visible.map(p => creators ? creatorTile(p, p.code === this.generatorId) : tile(p, p.presentationId === this.selectedId)).join('');
     this._select(list.querySelector('[aria-pressed="true"]') || list.firstElementChild);
-    list.scrollTop = 0;
+    const active = list.querySelector('[aria-pressed="true"]');
+    list.scrollTop = active ? Math.max(0, active.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 6) : 0;
   }
 
   open({ cardId, presentationId } = {}) {

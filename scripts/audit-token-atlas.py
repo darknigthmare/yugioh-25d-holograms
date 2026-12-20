@@ -40,7 +40,43 @@ def check(page, url, width, output):
         assert img.evaluate('e => e.naturalWidth > 0 && e.naturalHeight > 0')
 
     assert '364' in page.inner_text('#token-atlas-results')
+    assert '429' in page.inner_text('#token-atlas-summary')
     page.select_option('#token-atlas-kind', 'duel')
+    search.fill('jeton fantome')
+    assert page.locator('#token-atlas-list button').count() == 2
+    click('#token-atlas-by-creator')
+    assert '243' in page.inner_text('#token-atlas-results')
+    page.select_option('#token-atlas-scope', 'variants')
+    assert '22' in page.inner_text('#token-atlas-results')
+    page.select_option('#token-atlas-scope', 'all')
+    for query in ['Girsu', 'CID 15010', 'etcofr024', '69811710']:
+        search.fill(query)
+        assert detail.get_attribute('data-generator-id') == '69811710'
+        assert detail.locator('[data-related-token]').count() == 2
+    search.fill('ETCO-FR024')
+    assert 'ETCO-FR024' in detail.inner_text()
+    check_layout('generatrices')
+    click('[data-related-token="69811711"]')
+    assert 'Jeton Héritage du Monde' in detail.inner_text()
+    assert not media.locator('img').count()
+    click('#token-atlas-by-creator')
+    assert search.input_value() == 'ETCO-FR024'
+    search.fill('Bouc Emissaire')
+    assert detail.locator('[data-related-token]').count() == 4
+    click('[data-related-token="73915053"]')
+    assert detail.get_attribute('data-token-card-id') == '73915053'
+    click('[data-related-creator="73915051"]')
+    assert detail.get_attribute('data-generator-id') == '73915051'
+    click('[data-creator-code="73915051"]')
+    detail.locator('.token-atlas-effect-text').wait_for(state='visible')
+    check_layout('retour')
+    search.fill('CID 99999999')
+    assert detail.is_hidden()
+    click('#token-atlas-reset-filters')
+    assert '243' in page.inner_text('#token-atlas-results')
+    click('#token-atlas-by-token')
+    assert search.input_value() == '73915053'
+    search.fill('')
     page.select_option('#token-atlas-source', 'missing')
     assert '97' in page.inner_text('#token-atlas-results')
     assert not modal.locator('img').count()
@@ -115,7 +151,8 @@ def check(page, url, width, output):
     assert not [u for u in requests if '/tokens/portraits/' in u]
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
     return {'width': width, 'duel': 240, 'printed': 124, 'missing': 97, 'creatorSeparated': True,
-            'relatedVariants': [69811711, 98596597], 'portraitRequests': 0, 'errors': errors}
+            'relatedVariants': [69811711, 98596597], 'portraitRequests': 0, 'errors': errors,
+            'generators': 243, 'links': 429, 'reverseNavigation': True}
 
 
 if __name__ == '__main__':

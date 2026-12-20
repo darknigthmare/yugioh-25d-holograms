@@ -2701,6 +2701,10 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     if (matchClock?.expired) { finishMatchAtTime(); return false; }
     return !launchMatch || (matchController === launchMatch && launchMatch.getViewModel().status === 'active');
   };
+  // Include the optional title index in native name declarations, even
+  // when the player starts straight from a prebuilt Deck.
+  if (selectedGameMode !== 'sandbox') await loadJapaneseNames();
+  if (!currentLaunch()) return;
   const campaignMission = getMission(activeCampaignMissionId);
   campaignTracker = null;
   // Every Duel starts in the unchanged compact presentation.  Switching views

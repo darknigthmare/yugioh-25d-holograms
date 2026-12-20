@@ -50,7 +50,8 @@ const layout = `
       <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
         <option value="announced">Titres français annoncés</option>
         <option value="frEditions">Éditions avec un code -FR</option>
-        <option value="ja">Titres japonais</option>
+        <option value="ja">Titres et alias japonais</option>
+        <option value="missingJa">Sans titre ni alias japonais</option>
         <option value="missingFr">Sans titre ni alias français</option>
         <option value="noNumber">Numéro non attribué ou non confirmé</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
     </div>
@@ -183,8 +184,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       row.identity.numberSource === 'Communauté' ? 'Numéro de source communautaire'
         : !passcode ? (row.identity.numberSource === 'Non attribué' ? 'Sans numéro imprimé répertorié' : 'Numéro imprimé non confirmé') : ''
     ].filter(Boolean).join(' · ');
-    const { ja, reading, aliasEn, announced, announcementUrl, announcementDate } = row.identity;
-    $('japanese').textContent = [ja,reading].filter(Boolean).join('  ·  ');
+    const { ja, reading, aliasJa, aliasReading, aliasEn, announced, announcementUrl, announcementDate } = row.identity;
+    $('japanese').textContent = aliasJa
+      ? 'Alias japonais communautaire · ' + [aliasJa,aliasReading].filter(Boolean).join(' · ')
+      : [ja,reading].filter(Boolean).join('  ·  ');
     $('other').textContent = aliasEn || '';
     const announcement = $('announcement');
     announcement.hidden = !announced;
@@ -306,7 +309,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope === 'fr' && !row.identity.fr || scope === 'md' && !row.identity.masterDuel
         || scope === 'announced' && !row.identity.announced
         || scope === 'frEditions' && !row.identity.editions.some(isFrenchEdition)
-        || scope === 'ja' && !row.identity.ja
+        || scope === 'ja' && !(row.identity.ja || row.identity.aliasJa)
+        || scope === 'missingJa' && (row.identity.ja || row.identity.aliasJa)
         || scope === 'missingFr' && (row.identity.fr || row.identity.masterDuel || row.identity.announced)
         || scope === 'noNumber' && row.identity.passcode
         || scope === 'history' && !row.identity.unnumbered.length

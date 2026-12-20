@@ -1,3 +1,4 @@
+import { loadJapaneseNames } from '../src/ui/CardIdentity.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -119,6 +120,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
         ...(mode === 'strict' ? trustedTcgPolicy : {}),
         isSupportedCard: (card, section) => isSupportedNativeCatalogueCard(trustedResources, card, section) };
     },
+    loadJapaneseNames,
     ensureNativeCatalogue: async () => { loads.nativeCatalogue += 1; await catalogueGate?.(); return trustedResources; },
     activeLibraryTemplates: () => context.selectedGameMode === 'sandbox' ? [...STARTER_CARDS, ...EXTRA_DECK_CARDS] : NATIVE_CARDS,
     loadNativeDuelModule: async () => { loads.nativeModule += 1; return { NativeDuelGame: InitialHandNativeDuel }; },

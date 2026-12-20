@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { chainCurve, chainRoutes, ChainTargetGuide } from '../src/ui/ChainTargetGuide.js';
 import assert from 'node:assert/strict';
 import { disabledBoardZones, PublicChain, BoardDuelEvents } from '../src/ui/BoardDuelEvents.js';
 import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
@@ -114,4 +115,55 @@ test('a zero mask releases every formerly locked zone, a malformed event cannot 
   assert.equal(locked.size, 1);
   update(0);
   assert.equal(locked.size, 0);
+});
+
+
+test('a public chain draws only live source-target pairs and invalidates a moved target immediately', () => {
+  const { chain, project, link } = protocol();
+  link(1, 0, 3);
+  const target = { location:4, controller:1, sequence:1, position:8 };
+  project({ type:83, cards:[target,target,{location:2,controller:1,sequence:1}] });
+  project({ type:71, chain_size:1 });
+  link(2, 1, 2);
+  project({ type:83, cards:[target] });
+  const routes = () => chainRoutes(chain.rows());
+  assert.deepEqual(routes().map(r => [r.n,r.side]), [[2,'opponent'],[1,'player']]);
+  assert.equal(routes()[0].to,routes()[1].to);
+  project({type:76, chain_size:2});
+  assert.deepEqual(routes().map(r=>r.n),[1]);
+  chain.receive({type:'move', from:{owner:'opponent',zoneType:'main',zoneIndex:1}});
+  assert.deepEqual(routes(),[]);
+  assert.equal(chain.rows()[0].targets[0].name,'Monstre 2');
+  project({type:74});
+  assert.deepEqual(routes(),[]);
+});
+
+test('projected targeting curves distinguish links and skip concealed or collapsed rectangles', () => {
+  const a = {left:4,top:15,width:40,height:60};
+  const b = {left:100,top:15,width:40,height:60};
+  assert.notEqual(chainCurve(a,b,1).d,chainCurve(a,b,2).d);
+  assert.match(chainCurve(a,b,1).tip,/^translate\(1/);
+  for (const other of [null,a,{...b,height:0},{...b,left:NaN}]) assert.equal(chainCurve(a,other,1),null);
+});
+
+test('the last projected connection stops its camera tracking on reset, end or negation', () => {
+  const nodes = new Set(), frames = new Set();
+  const rect = left => ({ getBoundingClientRect:()=>({width:90,height:60,left,top:100}),isConnected:true });
+  const doc = {getElementById:()=>rect(0), querySelector:s=>rect(s==='a'?100:260),
+    createElementNS:()=>({isConnected:true, setAttribute(){},removeAttribute(){},appendChild(){},style:{},
+      remove(){ nodes.delete(this); this.isConnected = false; }}),
+    body:{appendChild:n=>nodes.add(n)}, defaultView:{
+      requestAnimationFrame:cb=>{frames.add(cb);return cb;},cancelAnimationFrame:cb=>frames.delete(cb)
+    }};
+  const layer = new ChainTargetGuide(doc);
+  const active = {live:true,n:1,source:{selector:'a'},targets:[{selector:'b'}],status:'pending'};
+  for (const patch of [{live:false},{status:'activation'},{status:'effect'},{targets:[]},{source:null}]) {
+    layer.show([active]);
+    assert.deepEqual([nodes.size,frames.size],[1,1]);
+    layer.show([{...active,...patch}]);
+    assert.deepEqual([nodes.size,frames.size],[0,0]);
+  }
+  layer.show([active]);
+  layer.clear();
+  assert.deepEqual([nodes.size,frames.size],[0,0]);
 });

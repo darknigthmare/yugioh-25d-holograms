@@ -123,6 +123,12 @@
       339
     ],
     [
+      "fieldCoexistence",
+      "Terrains testés avec la Zone Terrain adverse occupée",
+      344,
+      344
+    ],
+    [
       "fieldSet",
       "Terrains testés en remplacement face cachée",
       344,
@@ -151,6 +157,24 @@
       "Effets d’attaque avec un son associé",
       31,
       31
+    ],
+    [
+      "tokenCreatorsSearch",
+      "Liens retrouvés depuis la fiche de la génératrice",
+      429,
+      429
+    ],
+    [
+      "tokenFrench",
+      "Jetons nommés dans les effets français",
+      239,
+      240
+    ],
+    [
+      "tokenFrenchTcg",
+      "Jetons marqués TCG nommés dans les effets français",
+      235,
+      235
     ],
     [
       "tokenCreators",
@@ -214,8 +238,8 @@
     ],
     [
       "jaSearch",
-      "Titres du catalogue japonais indexés dans le jeu",
-      14324,
+      "Titres japonais indexés, alias communautaire inclus",
+      14326,
       14356
     ],
     [

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate, isPublicNativeDeclaration } from '../src/core/native/NativeCardCatalogue.js';
+import { loadJapaneseNames, historicalPrintIds, cardIdentity } from '../src/ui/CardIdentity.js';
 import { findAnnounceCards } from '../src/ui/BoardAnnouncement.js';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS } from '../src/core/native/NativeDuelGame.js';
 import { chooseNativeAIResponse, nativeCardMatchesAnnounceOpcode, resolveNativeDuelPrompt,
@@ -10,6 +11,7 @@ import { chooseNativeAIResponse, nativeCardMatchesAnnounceOpcode, resolveNativeD
 
 const resources = await loadNativeCardResources({ fetch: async path =>
   new Response(await readFile(new URL('../public' + path, import.meta.url))) });
+await loadJapaneseNames();
 const opcode = index => 0x4000000000000000n + (BigInt(index) << 32n);
 
 test('declarations reject malformed masks, counts and u64 lists before displaying or sending anything', () => {
@@ -138,6 +140,19 @@ test('declaration passcodes resolve to the permitted name, never to a disallowed
   for (const code of [55144522, 88264978, 101402095, 78734254, 13203964]) assert.equal(valid(code), true);
   assert.deepEqual(findAnnounceCards(tcg.request.choices, '12845564').map(c => c.value), [101402095]);
   assert.deepEqual(findAnnounceCards(tcg.request.choices, '101402095'), []);
+  const search = (q, choices = tcg.request.choices) => findAnnounceCards(choices, q).map(item => item.value);
+  for (const q of ['青眼の白龍','ブルーアイズ・ホワイト・ドラゴン']) {
+    assert.ok(search(q).includes(89631139));
+    assert.deepEqual(search(q,restricted.request.choices), []);
+  }
+  assert.ok(!search('フルーアイズ・ホワイト・ドラゴン').includes(89631139));
+  assert.deepEqual(search('いだいなるせんしタイラー'),[68811206]);
+  const firstSet = new Set(historicalPrintIds('PID 3301001'));
+  const allowed = tcg.request.choices.filter(c => [c.passcode, ...(c.aliasPasscodes ?? [])].some(v=>firstSet.has(Number(v))));
+  assert.ok(allowed.length);
+  assert.deepEqual(new Set(search('PID #3301001')),new Set(allowed.map(c => c.value)));
+  assert.deepEqual(search('PID 99999999'),[]);
+  assert.deepEqual(search(cardIdentity(101403001).announced),[]);
   const explicit = select([1n, opcode(20), opcode(21)]);
   for (const code of [71645243, 295517]) assert.deepEqual(explicit.toResponse(code), { type: 18, card: code });
   for (const code of [10000110, 10000120, 9995767]) assert.equal(explicit.toResponse(code), null);

@@ -81,7 +81,7 @@ def check(page, url, width, output):
     page.fill('#al-search','PID 99999999')
     assert page.is_visible('#al-empty')
     page.fill('#al-search','')
-    for label, amount in [('announced',19),('frEditions',13949),('ja',14324),('missingFr',122),('noNumber',6)]:
+    for label, amount in [('announced',19),('frEditions',13949),('ja',14326),('missingJa',30),('missingFr',122),('noNumber',6)]:
         page.select_option('#al-scope',label)
         n = ''.join(page.inner_text('#al-results').split())
         assert n.endswith('sur'+str(amount)), (label,n)
@@ -95,6 +95,11 @@ def check(page, url, width, output):
     page.locator('#al-detail').evaluate("e => e.scrollIntoView({block:'start'})")
     check_layout()
     page.screenshot(path=output / f'annonce-{width}.png')
+    page.fill('#al-search','いだいなるせんしタイラー')
+    assert '68811206' in page.inner_text('#al-code')
+    assert 'communautaire' in page.inner_text('#al-japanese') and page.is_visible('#al-community')
+    page.fill('#al-search','NKC1-EN001')
+    assert page.inner_text('#al-japanese') == 'WINDS OF VICTORY'
     page.fill('#al-search','ブルーアイズ・ホワイト・ドラゴン')
     assert '青眼の白龍' in page.inner_text('#al-japanese')
     assert '89631139' in page.inner_text('#al-code')

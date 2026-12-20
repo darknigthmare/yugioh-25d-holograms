@@ -27,7 +27,8 @@ const fields = {
   cid:'CID', editions:'Éditions répertoriées', lien:'Type de lien', konami:'Konami', source:'Source de la fiche', fiche:'Fiche de référence',
   aliasFr:'Nom français Master Duel', tiragesSansNumero:'Tirages japonais sans numéro',
   annonceFr:'Nom français annoncé', nomJa:'Titre japonais', lectureJa:'Lecture japonaise', lienAnnonce:'Annonce KONAMI',
-  sourceNumero:'Statut du numéro', editionAnnoncee:'Éditions annoncées'
+  sourceNumero:'Statut du numéro', editionAnnoncee:'Éditions annoncées',
+  aliasJa:'Alias japonais communautaire', lectureAliasJa:'Lecture de l’alias japonais'
 };
 
 export function artworkInventory(resources) {
@@ -51,7 +52,7 @@ export function artworkInventory(resources) {
       const file = statSync(new URL('../public' + path, import.meta.url));
       assert.ok(file.isFile() && file.size > 0, 'Image invalide ' + path);
     }
-    const {cid,fr,en,passcode,editions,masterDuel,unnumbered,announced,ja,reading,announcementUrl,numberSource} = cardIdentity(id);
+    const {cid,fr,en,passcode,editions,masterDuel,unnumbered,announced,ja,reading,aliasJa,aliasReading,announcementUrl,numberSource} = cardIdentity(id);
     return {
       id, passcode,
       categorie: categories[card.card_type], nom: card.name, nomAnglais: card.name_en || card.name,
@@ -64,7 +65,8 @@ export function artworkInventory(resources) {
       source:cardReference(card).provider, fiche:cardReference(card).url,
       aliasFr:masterDuel, tiragesSansNumero:unnumbered.map(p => p.name).join(' · '),
       annonceFr:announced, nomJa:ja, lectureJa:reading, lienAnnonce:announcementUrl,
-      sourceNumero:numberSource, editionAnnoncee:editions.filter(code => releaseDate(id,code)).join(' · ')
+      sourceNumero:numberSource, editionAnnoncee:editions.filter(code => releaseDate(id,code)).join(' · '),
+      aliasJa, lectureAliasJa:aliasReading
     };
   });
   assert.equal(cards.filter(c => c.limiteTcg !== null).length, getNativeTcgCardCatalogueCount(resources));

@@ -395,6 +395,14 @@ export class DuelBoardDecisionController {
     this.host.setAttribute('aria-labelledby', 'board-decision-title');
     this.documentRef.body.classList.add('board-decision-active');
     const optionalEffect = OPTIONAL_EFFECT_TYPES.has(this._request.type);
+    // On touch screens a hand response can cover the normal camera control.
+    // Forward only the view action, never an answer to the pending prompt.
+    const camera = this._request.chainRows?.length && this.documentRef.getElementById?.('btn-toggle-view');
+    if (camera) {
+      const shortcut = this._button('VUE', 'board-chain-view', () => camera.click(), this.host);
+      shortcut.setAttribute('aria-label','Changer la vue du terrain sans répondre à la Chaîne');
+      shortcut.setAttribute('aria-controls','parallax-container');
+    }
     const heading = this._append('h2', 'board-decision-heading', this._request.title
       || (optionalEffect ? 'ACTIVER UN EFFET ?' : 'À VOUS DE JOUER'));
     heading.id = 'board-decision-title';

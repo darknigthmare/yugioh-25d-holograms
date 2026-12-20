@@ -7,11 +7,46 @@ import { TokenModelAtlasPreview, disposeTokenAtlasModel, prepareTokenAtlasPresen
 import { existsSync, readFileSync } from 'node:fs';
 import { applyTokenFace, tokenFace } from '../src/ui/TokenPortraits.js';
 import { cardIdentity } from '../src/ui/CardIdentity.js';
-import { tokenAtlasCreators, tokenCreatorEffect } from '../src/ui/TokenModelAtlas.js';
+import { tokenAtlasCreators, tokenAtlasGenerators, tokenCreatorEffect, tokenFrenchName } from '../src/ui/TokenModelAtlas.js';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 
 const localFile = path => existsSync(new URL('../public' + path, import.meta.url));
+
+test('all 429 reverse associations preserve the precise duel identity including every alias and variant', () => {
+  const rows = tokenAtlasGenerators();
+  const duel = filterTokenAtlasProfiles({kind:'duel'});
+  const links = rows.flatMap(card => card.links);
+  assert.equal(rows.length, 243);
+  assert.equal(links.length, 429);
+  assert.equal(new Set(links.map(l => l.tokenId)).size, 240);
+  assert.equal(new Set(links.map(l => l.createdId)).size, 223);
+  assert.deepEqual(['direct','alias','variant'].map(kind => links.filter(l => l.kind === kind).length), [264,161,4]);
+  for (const row of rows) {
+    const expected = duel.filter(t => tokenAtlasCreators(t).some(g => g.code === row.code));
+    assert.deepEqual(new Set(row.links.map(l => l.tokenId)), new Set(expected.map(t => t.code)));
+    for (const query of [row.identity.fr,row.identity.en,'CID '+row.identity.cid,row.identity.passcode,
+      ...row.identity.editions.flatMap(id=>[id,id.replace('-','')])].filter(Boolean)) {
+      assert.ok(tokenAtlasGenerators(query).includes(row),query);
+    }
+  }
+  assert.deepEqual(tokenAtlasGenerators('Bouc Emissaire')[0].links.map(l=>l.tokenId),[73915052,73915053,73915054,73915055]);
+  assert.deepEqual(tokenAtlasGenerators('etcofr024')[0].links.map(l=>l.kind),['direct','variant']);
+  for (const query of ['0','CID 0000','123456789','__proto__']) assert.deepEqual(tokenAtlasGenerators(query),[]);
+});
+
+test('French Token names preserve separate identities, verified print variants and unknown translations', () => {
+  const duel = filterTokenAtlasProfiles({kind:'duel'});
+  assert.deepEqual(duel.filter(t=>!tokenFrenchName(t)).map(t=>t.code),[18905770]);
+  assert.equal(duel.filter(t=>(t.ot & 2) && tokenFrenchName(t)).length,235);
+  const lookup = query => filterTokenAtlasProfiles({kind:'duel',query});
+  for (const token of duel.filter(tokenFrenchName)) assert.ok(lookup(tokenFrenchName(token)).includes(token));
+  assert.deepEqual(lookup('Jeton fantome').map(x=>x.code),[35268888,69890968]);
+  assert.deepEqual(lookup('Jeton Feu Noir').map(x=>x.code),[46173680,46173681]);
+  assert.deepEqual(lookup('Jeton Double Je').map(x=>x.code),[28355719]);
+  assert.deepEqual(lookup('Lord of Darkness Token'),lookup('Dark Creator Token'));
+  assert.equal(tokenFrenchName({ ...duel[0] }),null);
+});
 
 test('all Token faces are pinned direct illustrations, with no synthetic fallback', () => {
   const sources = { direct: 0, generator: 0, none: 0 };

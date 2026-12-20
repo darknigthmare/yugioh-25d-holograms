@@ -9,6 +9,7 @@ import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
 import { resolveNativeDuelPrompt, validateNativeDuelResponse } from './NativeDuelDecisions.js';
+import { createFieldTargetTracker } from './NativeFieldProtection.js';
 import { createNativeVisualContext, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -135,6 +136,7 @@ export class NativeDuelGame {
     this._nextCardId = 0;
     this._annotations = new Map();
     this._fieldActivations = new Map();
+    this._fieldTargets = createFieldTargetTracker();
     this._fieldActivationSequence = 0;
     this._disabledFieldMask = 0;
     this._statusFlags = new Map();
@@ -663,6 +665,7 @@ export class NativeDuelGame {
   _processMessages(messages) {
     const { OcgMessageType: M, OcgPhase: P, OcgLocation: L } = this.runtime.constants;
     for (const message of messages) {
+      this._fieldTargets.observe(message, this.runtime.constants);
       const battle = observeNativeBattleLifecycle(this._nativeBattleLifecycle, message);
       this.nativeBattleStep = this._nativeBattleLifecycle.battleStep;
       if (!this._nativeBattleLifecycle.activeAttacker) this._battlePair = null;
@@ -897,6 +900,9 @@ export class NativeDuelGame {
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        fieldProtection: side === 'opponent' && batch.prompt.type === M.SELECT_EFFECTYN
+          ? { occupied:Boolean(this.opponentFieldSpell), targets:this._fieldTargets.targets(this._resolvingLink) }
+          : null,
         battle: side === 'opponent' && batch.prompt.type === M.SELECT_CHAIN ? this._aiDamageStep() : null,
         attack: side === 'opponent' && [M.SELECT_CHAIN, M.SELECT_EFFECTYN, M.SELECT_CARD].includes(batch.prompt.type)
           ? this._aiAttackDeclaration() : null,

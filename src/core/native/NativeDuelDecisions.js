@@ -1,5 +1,7 @@
 import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
-import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
+import { fieldProtectionChoice } from './NativeFieldProtection.js';
+import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
+  valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
@@ -887,6 +889,7 @@ const DANGER_TRIGGERS = new Set([99745551, 43694650, 16209941, 43316238, 9080719
 // Match the specific GY effect, never a Flip, hand or granted effect.
 const GRAVE_TRIGGERS = new Map([
   [3717252, 1], [4939890, 1], [37445295, 1], // Shaddoll Beast, Hedgehog, Falco
+  [30328508, 1], [51023024, 1],             // Shaddoll Squamata, Reeshaddoll Wendi
   [20758643, 1], [57143342, 1],             // Graff and Cir
   [61901281, 0], [99234526, 0],             // Collapserpent and Wyverburster
   [50720316, 1]                             // Elemental HERO Shadow Mist
@@ -985,6 +988,14 @@ function optionalChainIndex(prompt, options) {
     return false;
   });
   if (index >= 0) return index;
+  // Let the actual trigger group open with Deck effects before adding
+  // GY recovery links. Closing this window would decline the entire group.
+  if (triggers) {
+    const recovery = prompt.selects.findIndex(ref => ref.controller === prompt.player && ref.client_mode === 0
+      && ref.location === 16 && [1, 4, 5].includes(ref.position) && ref.overlay_sequence == null
+      && isShaddollRecovery(ref, scriptCode(ref.code, cardReader)));
+    if (recovery >= 0) return recovery;
+  }
   const defense = nativeAttackResponse(prompt, options, triggers);
   if (defense !== null || triggers) return defense;
   if (opposingLink) return counterActivationIndex(prompt, options);
@@ -1013,7 +1024,9 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   const type = responseType(kind, options.constants);
   let response;
   switch (kind) {
-    case 'SELECT_EFFECTYN': response = { type, yes: useNativeAttackTrigger(prompt, options) }; break;
+    case 'SELECT_EFFECTYN':
+      response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection) ?? useNativeAttackTrigger(prompt, options) };
+      break;
     case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
     case 'ANNOUNCE_NUMBER': response = { type, value: 0 }; break;
@@ -1021,6 +1034,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
       response = { type, indicies: discard ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
+        ?? recoveryTarget(prompt, options)
         ?? attackDefenseTarget(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
@@ -1098,7 +1112,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     }
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
-    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 514, 514n, 575, 575n].includes(options.selectionHint);
+    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 575, 575n].includes(options.selectionHint);
     if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();

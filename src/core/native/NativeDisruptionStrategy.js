@@ -9,6 +9,12 @@ const HAND_TRAPS = new Set([CROW, 14558127, 73642296, 67750322, 40640057, 972684
 const removals = new Set([MST, COSMIC, TWISTERS]);
 const revivalSpells = new Set([83764718, 97077563, 59919307]); // Reborn, Call, Back to the Front
 const selfRevival = new Map([[37445295, 1], [99745551, 1], [14785765, 0]]); // Falco, Tsuchinoko, Zephyros
+// The six El Shaddoll Fusion GY effects that target one Shaddoll Spell/Trap.
+// Apkallone searches at resolution and does not declare this target.
+const shaddollRecovery = new Map([
+  [20366274, 2], [94977269, 0], [74009824, 1], // Construct, Winda, Wendigo
+  [74822425, 1], [48424886, 1], [19261966, 0] // Shekhinaga, Grysta, Anoyatyllis
+]);
 // The core uses FACEDOWN (10) for an ordinary Spell/Trap Set. A card
 // initialized in FACEDOWN_DEFENSE (8) can also be offered from this zone.
 export const setSpellTrap = ref => ref.location === SPELL_TRAP && (ref.position === 8 || ref.position === 10);
@@ -24,6 +30,28 @@ export function scriptCode(code, cardReader) {
   if (!Number.isSafeInteger(code) || code < 1 || typeof cardReader !== 'function') return code;
   const alias = cardReader(code)?.alias;
   return Number.isSafeInteger(alias) && alias > 0 && Math.abs(code - alias) < 10 ? alias : code;
+}
+
+export function isShaddollRecovery(ref, code) {
+  const index = shaddollRecovery.get(code);
+  return index !== undefined && ref.location === GRAVE && faceUp(ref.position)
+    && ref.overlay_sequence == null && ref.description === stringId(code, index);
+}
+
+// Each target belongs to its link. Two copies of the same Spell remain
+// different targets, so compare GY slots instead of codes. Nothing is
+// reserved after resolution and nothing changes the human player's choices.
+export function recoveryTarget(prompt, { chain, graveTargets, selectionHint, cardReader }) {
+  if (![506, 506n].includes(selectionHint) || prompt.min !== 1 || prompt.max !== 1
+    || !Array.isArray(chain) || chain.length < 2 || !Array.isArray(graveTargets)) return null;
+  const ours = link => link?.controller === prompt.player && link.triggering_controller === prompt.player
+    && link.triggering_location === GRAVE && link.location === GRAVE && faceUp(link.position)
+    && isShaddollRecovery(link, scriptCode(link.code, cardReader));
+  if (!ours(chain.at(-1))) return null;
+  const claimed = chain.slice(0, -1).flatMap((link, i) => ours(link) ? graveTargets[i] ?? [] : []);
+  const index = prompt.selects.findIndex(ref => ref.controller === prompt.player && ref.location === GRAVE
+    && faceUp(ref.position) && ref.overlay_sequence == null && !claimed.some(slot => sameSlot(ref, slot)));
+  return index < 0 ? null : [index];
 }
 
 function disruptionCode(ref, cardReader) {
@@ -73,6 +101,11 @@ function graveTarget(code, link, player, targets, cardReader) {
   // cost. Crow only removes a card and cannot stop an ordinary GY search.
   if (code === CALLED) return (cardReader?.(link.code)?.type & 1) ? link : null;
   const original = scriptCode(link.code, cardReader);
+  // Crow removes the declared Spell/Trap. Banishing the Fusion itself
+  // would leave its recovery effect live, unlike Called by the Grave.
+  if (link.triggering_location === GRAVE && isShaddollRecovery(link, original)) {
+    return targets?.find(target => target.controller === 1 - player && target.location === GRAVE) ?? null;
+  }
   const index = selfRevival.get(original);
   return link.triggering_location === GRAVE && index != null && link.description === stringId(original, index)
     ? link : null;

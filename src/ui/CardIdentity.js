@@ -4,11 +4,12 @@ import announcements from './AnnouncedCardNames.json' with { type: 'json' };
 
 // Load the Japanese index with the catalogue, never on a cold menu visit.
 // A missing optional chunk must not prevent a saved Duel from opening.
-let japanese, loading;
+let japanese, japaneseAliases, loading;
 export async function loadJapaneseNames() {
   if (japanese) return true;
   loading ??= import('./JapaneseCardNames.js').then(data => {
     japanese = data.default;
+    japaneseAliases = data.aliases;
     index = undefined;
     return true;
   }).catch(() => { loading = undefined; return false; });
@@ -58,6 +59,7 @@ export function cardIdentity(id) {
   if (!row) return null;
   const [cid,fr,en,passcode,editions,locale] = row;
   const [ja, reading] = japanese?.[native] ?? empty;
+  const [aliasJa, aliasReading] = japaneseAliases?.[native] ?? empty;
   const announced = announcements.names[native] ?? null;
   const numberSource = passcode ? (cid ? 'Répertorié' : 'Communauté')
     : (native === 10000100 || native === 101403030 ? 'Non attribué' : 'Non confirmé');
@@ -65,7 +67,7 @@ export function cardIdentity(id) {
     announcementUrl: announced ? announcements.source : null,
     announcementDate: announced ? announcements.release : null,
     aliasEn: native === 100461001 ? 'Buster Blader, the Breaker of Limits' : null,
-    ja: ja ?? null, reading: reading ?? null,
+    ja: ja ?? null, reading: reading ?? null, aliasJa: aliasJa ?? null, aliasReading: aliasReading ?? null,
     masterDuel: supplement.aliases[native] ?? null, unnumbered: historical.get(native) ?? empty };
 }
 
@@ -134,8 +136,8 @@ export function identityResults(value, limit = 100) {
     if (ids.length) return ids.slice(0,limit);
   }
   index ??= Object.keys(entries).map(key => {
-    const {fr,en,masterDuel,unnumbered,announced,ja,reading,aliasEn} = cardIdentity(key);
-    return { id:Number(key), names:[fr,en,masterDuel,announced,ja,reading,aliasEn,...unnumbered.map(p=>p.name)].filter(Boolean).map(normalizeCardSearch) };
+    const {fr,en,masterDuel,unnumbered,announced,ja,reading,aliasJa,aliasReading,aliasEn} = cardIdentity(key);
+    return { id:Number(key), names:[fr,en,masterDuel,announced,ja,reading,aliasJa,aliasReading,aliasEn,...unnumbered.map(p=>p.name)].filter(Boolean).map(normalizeCardSearch) };
   });
   const exact = [], partial = [];
   for (const row of index) {

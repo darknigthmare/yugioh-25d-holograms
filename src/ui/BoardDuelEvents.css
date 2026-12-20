@@ -144,3 +144,40 @@
   .board-decision-prompt .duel-chain-current:has(.duel-link:only-child) { grid-auto-columns: 100%; }
   .board-decision-prompt:has(.duel-chain-current) .board-decision-status:empty { display: none; }
 }
+
+/* The overlay follows the projected zones and never intercepts an answer. */
+.chain-guide {
+  position: fixed;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 8;
+  color: #7efaff;
+}
+.chain-guide [data-side=opponent] { color: #ffa8cf; }
+.chain-guide-edge, .chain-guide-beam { fill: none; stroke-linecap: round; }
+.chain-guide-edge { stroke: #081522dc; stroke-width: 6; }
+.chain-guide-beam { stroke: currentColor; stroke-width: 2.8; stroke-dasharray: 9 6; }
+.chain-guide-tip { fill: #ffe294; stroke: #170f08; stroke-linejoin: round; }
+@media (prefers-reduced-motion: no-preference) {
+  .chain-guide-beam { animation: chain-direction .85s linear infinite; }
+}
+@keyframes chain-direction { to { stroke-dashoffset: -30; } }
+
+.board-decision-prompt .board-chain-view { display: none; }
+@media (max-width: 1050px) {
+  .board-decision-prompt .board-chain-view {
+    display: block;
+    float: right;
+    min-width: 48px;
+    min-height: 44px;
+    padding: 5px;
+    margin: 0 0 3px 8px;
+    font-size: .68rem;
+    color: #a4faff;
+    border: 1px solid #458caa;
+    border-radius: 6px;
+    background: #102b41;
+  }
+  .board-decision-prompt .board-chain-view:focus-visible { outline: 2px solid #ffdc92; }
+  .board-decision-prompt .board-chain-view ~ .duel-chain-current { clear: both; }
+}
