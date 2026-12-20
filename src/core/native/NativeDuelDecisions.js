@@ -1,9 +1,10 @@
 import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice } from './NativeFieldProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
-  valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
+  singleRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
+import { cardIdentity } from '../../ui/CardIdentity.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
 import { nativeChainDecisionInfo, nativeTriggerOrder } from './NativeChainDecisionInfo.js';
 import { nativeNumberLabel, nativeSelectionHint, nativeSystemOption, nativeSystemQuestion } from './NativeSelectionHints.js';
@@ -467,7 +468,11 @@ function declarationChoices(prompt, options) {
     const { name_en, name_fr, passcode } = declarationChoice(code, card);
     // Distinct printed cards treated as another name retain their own
     // passcodes. Adjacent CDB codes are alternate illustrations, not prints.
-    if (passcode.length <= 8 && Math.abs(data.alias - code) >= 10) (target.aliasPasscodes ??= []).push(passcode);
+    // Some prerelease IDs have nine digits and a verified public number.
+    // The alternate artwork row must not inherit that print's identity.
+    if (Math.abs(data.alias - code) >= 10 && (passcode.length <= 8 || cardIdentity(passcode)?.passcode)) {
+      (target.aliasPasscodes ??= []).push(passcode);
+    }
     for (const alias of [name_en, name_fr]) {
       if (alias && alias !== target.name_en && alias !== target.name_fr
         && !target.aliases.includes(alias)) target.aliases.push(alias);
@@ -995,6 +1000,9 @@ function optionalChainIndex(prompt, options) {
       && ref.location === 16 && [1, 4, 5].includes(ref.position) && ref.overlay_sequence == null
       && isShaddollRecovery(ref, scriptCode(ref.code, cardReader)));
     if (recovery >= 0) return recovery;
+    const removal = prompt.selects.findIndex(ref => ref.client_mode === 0
+      && useRemovalTrigger(ref, prompt.player, options));
+    if (removal >= 0) return removal;
   }
   const defense = nativeAttackResponse(prompt, options, triggers);
   if (defense !== null || triggers) return defense;
@@ -1025,7 +1033,9 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   let response;
   switch (kind) {
     case 'SELECT_EFFECTYN':
-      response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection) ?? useNativeAttackTrigger(prompt, options) };
+      response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection)
+        ?? useRemovalTrigger(prompt, prompt.player, options, true)
+        ?? useNativeAttackTrigger(prompt, options) };
       break;
     case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
@@ -1113,10 +1123,12 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 575, 575n].includes(options.selectionHint);
-    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target)
+    const removal = kind === 'SELECT_EFFECTYN' && singleRemovalTrigger(prompt, options.cardReader);
+    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();
       options.chain = field?.chain;
+      options.opposingZones = field?.players?.[1 - prompt.player];
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.graveTargets = runtime.graveTargets;
       options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;

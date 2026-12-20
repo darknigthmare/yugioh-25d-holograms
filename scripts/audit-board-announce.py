@@ -248,6 +248,16 @@ def run(page, url, out, case, baseline):
             for number in ['55144522', '88264978']:
                 search.fill(number)
                 assert codes() == [number], (number, codes())
+            for title, top in [('Umi', UMI), ('7', '67048711'), ('Dragon blanc aux yeux bleus', BLUE)]:
+                search.fill(title)
+                assert codes()[0] == top and page.locator(CONFIRM).is_disabled(), (title, codes())
+            for edition in ('BLAR-FR10K', 'blaren10k'):
+                search.fill(edition)
+                assert codes() == ['10000'], (edition, codes())
+            for printed, effective in [('59128241', '41463181'), ('19832229', '1295111')]:
+                search.fill(printed)
+                assert codes() == ([] if strict else [effective]), (printed, codes())
+            case['trace'].append({'exactNames': 3, 'editions': 2, 'filteredAliases': 2})
             search.fill('いだいなるせんしタイラー')
             assert codes() == ['68811206']
             search.fill('PID 3301001')

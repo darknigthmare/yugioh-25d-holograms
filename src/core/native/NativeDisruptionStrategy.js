@@ -111,6 +111,59 @@ function graveTarget(code, link, player, targets, cardReader) {
     ? link : null;
 }
 
+const DRAGON = 77723643, ARIEL = 97518132;
+
+function removalTrigger(ref, player, cardReader, single) {
+  if (ref.controller !== player || ref.location !== GRAVE || !faceUp(ref.position)
+    || ref.overlay_sequence != null) return null;
+  const code = scriptCode(ref.code, cardReader);
+  if (code !== DRAGON && code !== ARIEL) return null;
+  // A lone optional "if sent" trigger uses the core's generic question.
+  if (ref.description !== (single ? 221n : stringId(code, 1))) return null;
+  return code;
+}
+
+export function singleRemovalTrigger(prompt, cardReader) {
+  return removalTrigger(prompt, prompt.player, cardReader, true) !== null;
+}
+
+// A legal optional activation may leave only friendly targets. Public zone
+// counts rule out an empty opposing zone before committing to the effect.
+// The core alone determines which occupied slots can actually be targeted.
+export function useRemovalTrigger(ref, player, { cardReader, opposingZones }, single = false) {
+  if (!opposingZones) return null;
+  const code = removalTrigger(ref, player, cardReader, single);
+  if (code === DRAGON && Array.isArray(opposingZones.spells)) return opposingZones.spells.some(Boolean);
+  if (code === ARIEL && Number.isInteger(opposingZones.grave_size)) return opposingZones.grave_size > 0;
+  return null;
+}
+
+function removalTriggerTargets(prompt, own, { chain, graveTargets, cardReader, selectionHint }) {
+  const player = prompt.player;
+  const code = removalTrigger(own, player, cardReader, false);
+  if (code === DRAGON && prompt.max === 1 && [502, 502n].includes(selectionHint)) {
+    return backRowTargets(prompt, null, 1);
+  }
+  if (code !== ARIEL || prompt.max > 3 || ![503, 503n].includes(selectionHint)) return null;
+  // Earlier links may include several pending recoveries and a revival.
+  // Removing the actual GY targets matters more than removing a searcher.
+  const threats = chain.slice(0, -1).map((link, index) =>
+    graveTarget(CROW, link, player, graveTargets?.[index], cardReader)).filter(Boolean);
+  const targets = prompt.selects.flatMap((ref, index) => {
+    if (ref.controller !== 1 - player || ref.location !== GRAVE
+      || !faceUp(ref.position) || ref.overlay_sequence != null) return [];
+    const rank = threats.some(slot => sameSlot(ref, slot)) ? 0
+      : selfRevival.has(scriptCode(ref.code, cardReader)) ? 1 : 2;
+    return [{ index, rank }];
+  });
+  return rankedTargets(targets, prompt.max);
+}
+
+function rankedTargets(targets, count) {
+  if (!targets.length) return null;
+  return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
+}
+
 export function shouldChainDisruption(ref, player, { chain, graveTargets, cardReader }) {
   if (!Array.isArray(chain) || !chain.length || ref.controller !== player || ref.client_mode !== 0 || ref.overlay_sequence != null
     || (ref.location !== HAND && !setSpellTrap(ref))) return false;
@@ -127,6 +180,9 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
   const player = prompt.player;
   if (own?.controller !== player || own.triggering_controller !== player
     || own.overlay_sequence != null || !faceUp(own.position)) return null;
+  if (own.triggering_location === GRAVE && own.location === GRAVE) {
+    return removalTriggerTargets(prompt, own, { chain, graveTargets, cardReader, selectionHint });
+  }
   const code = disruptionCode(own, cardReader);
   if (!code) return null;
   if (code === CROW) {
@@ -142,6 +198,11 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
   const hint = code === COSMIC ? 503 : 502;
   if (selectionHint !== hint && selectionHint !== BigInt(hint)) return null;
   const source = opposingContinuousSource(prior, player, cardReader) ? prior : null;
+  return backRowTargets(prompt, source, code === TWISTERS ? Math.min(2, prompt.max) : 1);
+}
+
+function backRowTargets(prompt, source, count) {
+  const player = prompt.player;
   // Target an opposing resolving source first, then face-up cards. For
   // Twin Twisters, a second opposing target is optional. Never fill a spare
   // slot by sacrificing a friendly card.
@@ -150,9 +211,7 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
     const rank = source && sameSlot(ref, source) ? 0 : faceUp(ref.position) ? 1 : 2;
     return [{ index, rank }];
   });
-  if (!targets.length) return null;
-  const count = code === TWISTERS ? Math.min(2, prompt.max) : 1;
-  return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
+  return rankedTargets(targets, count);
 }
 
 // These Counter Traps have separate activation and summon effects.

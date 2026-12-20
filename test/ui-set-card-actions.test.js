@@ -1,3 +1,4 @@
+import { tokenDisplayName } from '../src/ui/TokenNames.js';
 import { duelPhaseActions } from '../src/ui/DuelPhaseActions.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -216,7 +217,7 @@ function monsterMenuFixture(overrides = {}, onDecision) {
     activateMonsterEffect: reference => calls.push(['effect', reference])
   };
   const context = vm.createContext({
-    game, announceStatus: () => {},
+    game, tokenDisplayName, announceStatus: () => {},
     requestUiDecision: async request => {
       requests.push(request);
       return onDecision ? onDecision({ request, card, game, entry, context }) : 'position';
@@ -656,4 +657,11 @@ test('a face-up Gemini can use the Normal Summon command from its own zone', asy
   f.card.isSetFaceDown = true;
   await f.context.openMonsterActionMenu(0);
   assert.deepEqual(f.calls, ['field']);
+});
+
+test('a Token offers actions under its French name without replacing its native identity', async () => {
+  const f = monsterMenuFixture({ name: 'Sheep Token', id: 73915054, isToken: true, isSetFaceDown: false });
+  await f.context.openMonsterActionMenu(0);
+  assert.equal(f.requests[0].title, 'Jeton Mouton');
+  assert.equal(f.card.name, 'Sheep Token');
 });

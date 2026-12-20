@@ -4,7 +4,7 @@ import { tokenFace } from './TokenPortraits.js';
 import { cardIdentity, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 import { getInspectionImageUrl } from '../cards.js';
 import bundled from './BundledArtwork.json' with { type: 'json' };
-import frenchNames from './TokenFrenchNames.json' with { type: 'json' };
+import { tokenFrenchNameById, tokenPrintedNameById, tokenEffectNameEnById } from './TokenNames.js';
 
 export const TOKEN_ATLAS_PAGE_SIZE = 24;
 const KIND_LABELS = Object.freeze({ duel: 'Jeton de Duel', decorative: 'Carte Jeton imprimée' });
@@ -19,12 +19,9 @@ const illustratedCharacterNames = profile => (profile.illustratedCharacters || [
 
 // The three internal placeholders have no corresponding playable or printed Token.
 const records = TOKEN_PRESENTATION_CATALOG.filter(p => Object.hasOwn(KIND_LABELS, p.kind));
-const modernNames = Object.freeze({ 3129528:'Sacrificial Sheep Token', 41458362:'Dwimmered Stone Token', 52768391:'Lord of Darkness Token' });
-const printNames = Object.freeze({ 28355719:'Jeton Double Je', 46173680:'Jeton Feu Noir',
-  46173681:'Jeton Feu Noir', 47658965:'Jeton Laval', 75732623:'Jeton Broyeur' });
 export function tokenFrenchName(profile) {
   if (!profile || getTokenPresentationProfile(profile.presentationId) !== profile) return null;
-  return frenchNames[profile.code] ?? null;
+  return tokenFrenchNameById(profile.code);
 }
 const printedCards = new Map(records.filter(p => p.kind === 'decorative' && p.imageId)
   .map(p => [p.referenceArtPath, p]));
@@ -177,7 +174,7 @@ function searchable(profile) {
     return [code, identity.passcode, identity.fr, identity.en, identity.masterDuel, ...identity.editions];
   });
   const sets = printSets(profile).flatMap(set => [set.code, set.name]);
-  return normalizeCardSearch([profile.name, tokenFrenchName(profile), modernNames[profile.code], printNames[profile.code], ...(profile.aliases || []), profile.cardId, profile.presentationId,
+  return normalizeCardSearch([profile.name, tokenFrenchName(profile), tokenEffectNameEnById(profile.code), tokenPrintedNameById(profile.code), ...(profile.aliases || []), profile.cardId, profile.presentationId,
     profile.race, RACE_LABELS[profile.race], profile.attribute, ATTRIBUTE_LABELS[profile.attribute], KIND_LABELS[profile.kind],
     /\bsheep\b/i.test(profile.name) ? 'mouton' : '', ...profile.generatorNames, ...creators, ...sets,
     profile.referenceSet, profile.physicalSetCode, ...(profile.illustratedCharacters || []),
@@ -187,7 +184,7 @@ function searchable(profile) {
 const searchIndex = new Map(records.map(p => [p.presentationId, searchable(p)]));
 const exactTitles = new Map();
 for (const profile of records) {
-  for (const name of [profile.name, tokenFrenchName(profile), modernNames[profile.code], printNames[profile.code]]) {
+  for (const name of [profile.name, tokenFrenchName(profile), tokenEffectNameEnById(profile.code), tokenPrintedNameById(profile.code)]) {
     if (!name) continue;
     const key = normalizeCardSearch(name);
     if (!exactTitles.has(key)) exactTitles.set(key, new Set());
@@ -378,8 +375,8 @@ function information(profile) {
   const source = tokenAtlasSource(profile);
   return `<div class="token-atlas-eyebrow">${KIND_LABELS[profile.kind]} · ${escapeHtml(name)}${profile.referenceSet ? ' · ' + escapeHtml(profile.referenceSet) : ''}</div>
     <h3${tokenFrenchName(profile) ? ' title="Nom dans l’effet français"' : ''}>${escapeHtml(tokenFrenchName(profile) || profile.name)}</h3>
-    ${tokenFrenchName(profile) ? `<p class="token-atlas-secondary">${escapeHtml([modernNames[profile.code],profile.name].filter(Boolean).join(' · '))}</p>` : ''}
-    ${printNames[profile.code] ? `<p class="token-atlas-secondary">Nom imprimé · ${escapeHtml(printNames[profile.code])}</p>` : ''}
+    ${tokenFrenchName(profile) ? `<p class="token-atlas-secondary">${escapeHtml([tokenEffectNameEnById(profile.code),profile.name].filter(Boolean).join(' · '))}</p>` : ''}
+    ${tokenPrintedNameById(profile.code) ? `<p class="token-atlas-secondary">Nom imprimé · ${escapeHtml(tokenPrintedNameById(profile.code))}</p>` : ''}
     <div id="token-atlas-media">${referenceMarkup(profile, !duel)}</div>
     ${subjects.length ? `<p class="token-atlas-subjects">${escapeHtml(subjects.join(' · '))}</p>` : ''}
     ${stats(profile)}

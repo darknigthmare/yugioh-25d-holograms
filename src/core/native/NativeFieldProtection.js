@@ -43,14 +43,24 @@ export function createFieldTargetTracker() {
   };
 }
 
-// A replacement prompt comes from the core, which has already checked GY
-// eligibility. Multi-Universe and Autumn may save either player's Field.
-// The target mask is zero for non-targeting effects. Preserve the existing
-// default when both Fields may be threatened and no target was announced.
+// The core sets STATUS_DESTROY_CONFIRMED before it offers destruction
+// replacements. Only the AI's own Field status is needed. A different card
+// may now occupy a targeted slot, or the effect may have no targets at all.
+export function fieldProtectionState(ownField, confirmedFlag, targets) {
+  const status = ownField?.nativeQuery?.status;
+  const threatened = confirmedFlag && Number.isInteger(status)
+    ? Boolean(status & confirmedFlag) : undefined;
+  return { occupied:Boolean(ownField), threatened, targets };
+}
+
+// Multi-Universe and Autumn can save either player's Field. The core has
+// already checked GY eligibility. Older queries without a status flag can
+// still use the public targets recorded for the current link.
 export function fieldProtectionChoice(prompt, field) {
   if (!field || prompt.controller !== prompt.player || prompt.location !== 16
     || prompt.overlay_sequence != null || (prompt.code !== 885016 && prompt.code !== 101403071)
     || (prompt.description !== 96n && prompt.description !== 96)) return undefined;
   if (!field.occupied) return false;
+  if (typeof field.threatened === 'boolean') return field.threatened;
   return !field.targets || Boolean(field.targets & (1 << prompt.player));
 }

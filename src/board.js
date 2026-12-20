@@ -1,3 +1,4 @@
+import { tokenDisplayName } from './ui/TokenNames.js';
 import { playClick } from './audio.js';
 import { getCardCroppedImageUrl, getCardImageUrl } from './cards.js';
 import { escapeHtml, safeCardBackUrl } from './security.js';
@@ -84,7 +85,7 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   cardEl.className = `card-entity${concealIdentity ? ' concealed-card' : ` ${card.card_type}`}`;
   cardEl.draggable = !faceDown;
   cardEl.setAttribute('role', 'img');
-  cardEl.setAttribute('aria-label', concealIdentity ? 'Carte face cachée' : (card.name || 'Carte'));
+  cardEl.setAttribute('aria-label', concealIdentity ? 'Carte face cachée' : (tokenDisplayName(card) || 'Carte'));
   cardEl.tabIndex = -1;
 
   // Do not expose private card information through DOM attributes or assistive
@@ -225,10 +226,10 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     if (card.uid) holo.dataset.uid = card.uid;
     holo.dataset.cardVisible = 'true';
     holo.setAttribute('role', 'img');
-    holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
+    holo.setAttribute('aria-label', `${tokenDisplayName(card)}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
   }
 
-  const cardName = concealIdentity ? '' : escapeHtml(card.name);
+  const cardName = concealIdentity ? '' : escapeHtml(tokenDisplayName(card));
 
   holo.innerHTML = concealIdentity ? `
     <div class="holo-beam"></div>
@@ -368,12 +369,14 @@ export function syncExtraMonsterZones(boardEl, gameState, renderer = spawnHologr
       continue;
     }
 
+    const zoneName = (controllerId === 'opponent' && (card.isSetFaceDown || card.faceDown))
+      ? 'Carte face cachée' : tokenDisplayName(card) || 'Carte face cachée';
     zoneEl.dataset.ownerLabel = controllerId === 'opponent' ? 'IA' : 'VOUS';
     zoneEl.tabIndex = 0;
     zoneEl.setAttribute?.('aria-disabled', 'false');
     zoneEl.setAttribute?.(
       'aria-label',
-      `Zone Monstre Extra ${zoneIndex + 1}, ${controllerId === 'opponent' ? 'adversaire' : 'joueur'}, ${card.name}`
+      `Zone Monstre Extra ${zoneIndex + 1}, ${controllerId === 'opponent' ? 'adversaire' : 'joueur'}, ${zoneName}`
     );
     const renderedUid = zoneEl.dataset.renderedCardUid;
     if (String(renderedUid || '') !== String(card.uid || '')) {

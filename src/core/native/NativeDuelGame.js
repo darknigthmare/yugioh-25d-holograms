@@ -9,7 +9,7 @@ import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
 import { resolveNativeDuelPrompt, validateNativeDuelResponse } from './NativeDuelDecisions.js';
-import { createFieldTargetTracker } from './NativeFieldProtection.js';
+import { createFieldTargetTracker, fieldProtectionState } from './NativeFieldProtection.js';
 import { createNativeVisualContext, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -901,7 +901,8 @@ export class NativeDuelGame {
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
         fieldProtection: side === 'opponent' && batch.prompt.type === M.SELECT_EFFECTYN
-          ? { occupied:Boolean(this.opponentFieldSpell), targets:this._fieldTargets.targets(this._resolvingLink) }
+          ? fieldProtectionState(this.opponentFieldSpell, this._statusFlag('DESTROY_CONFIRMED'),
+            this._fieldTargets.targets(this._resolvingLink))
           : null,
         battle: side === 'opponent' && batch.prompt.type === M.SELECT_CHAIN ? this._aiDamageStep() : null,
         attack: side === 'opponent' && [M.SELECT_CHAIN, M.SELECT_EFFECTYN, M.SELECT_CARD].includes(batch.prompt.type)

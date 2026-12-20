@@ -38,7 +38,10 @@ function announcedToken() {
     }
   });
   translateNativeVisualEvents({ type: M.SPSUMMONING, code: 73915052, ...location() }, ctx);
-  const card = translateNativeVisualEvents({ type: M.SPSUMMONED }, ctx).events[0].card;
+  const confirmed = translateNativeVisualEvents({ type: M.SPSUMMONED }, ctx);
+  const card = confirmed.events[0].card;
+  assert.equal(card.name, 'Sheep Token');
+  assert.match(confirmed.logs[0].message, /Jeton Mouton/);
   assert.equal(card.isToken, true);
   ctx.queryCard = () => assert.fail('A disappeared Token has no queryable destination');
   ctx.getCardMetadata = () => assert.fail('Only the formerly public Token identity may be reused');

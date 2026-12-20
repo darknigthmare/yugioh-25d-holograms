@@ -1,3 +1,4 @@
+import { tokenDisplayName } from './TokenNames.js';
 import { cardIdentity } from './CardIdentity.js';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { hasArtwork, isPersonalScan, mountArtwork } from './LocalArtwork.js';
@@ -115,9 +116,10 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
     face.style.backgroundImage = 'url("' + localFront + '")';
     return face;
   }
-  const title = span('card-print-title', card.name);
-  if (card.name.length > 22) title.dataset.fit = card.name.length > 38 ? 'compact' : 'long';
-  if (card.name.length > 62) title.dataset.fit = 'extended';
+  const displayName = tokenDisplayName(card);
+  const title = span('card-print-title', displayName);
+  if (displayName.length > 22) title.dataset.fit = displayName.length > 38 ? 'compact' : 'long';
+  if (displayName.length > 62) title.dataset.fit = 'extended';
   const header = span('card-print-family', labels[family]);
   const footer = span('card-print-details');
   if (card.card_type === 'monster') {

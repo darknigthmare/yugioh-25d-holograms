@@ -28,9 +28,11 @@ function indexChoices(choices) {
     const records = [primary, ...(choice.aliasPasscodes ?? []).map(cardIdentity)].filter(Boolean);
     const name = primary?.fr || choice.name_fr || choice.name || choice.label;
     const terms = [name, choice.name, choice.name_en, choice.name_fr, choice.label, ...(choice.aliases || [])];
+    const names = new Set(terms.concat(records.flatMap(row => [row.fr, row.en, row.masterDuel,
+      row.announced, row.aliasEn, row.ja, row.reading, row.aliasJa, row.aliasReading]))
+      .filter(Boolean).map(normalize).filter(Boolean));
     const item = { name, code, printed: primary?.passcode, value: choice.value, artId: choice.artId || code, records,
-      text: normalize(terms.concat(records.flatMap(row => [row.fr, row.en, row.masterDuel, row.announced, row.aliasEn,
-        row.ja, row.reading, row.aliasJa, row.aliasReading])).join(' ')) };
+      names, text: [...names].join(' ') };
     for (const id of [...codes, ...records.map(row => row.passcode)]) {
       if (!id || !/^\d+$/.test(id)) continue;
       const key = numberKey(id);
@@ -41,7 +43,16 @@ function indexChoices(choices) {
     return item;
   });
   entries.sort((a, b) => compare(a.name, b.name) || compare(a.code, b.code));
-  const result = { entries, byCode };
+  // The actual print list is authoritative, including alphanumeric suffixes
+  // such as BLAR-FR10K. An edition can match several legal choices.
+  const editions = new Map();
+  for (const item of entries) for (const row of item.records) for (const code of row.editions) {
+    const key = code.replaceAll('-', '').toLowerCase();
+    const matches = editions.get(key);
+    if (!matches) editions.set(key, [item]);
+    else if (matches.at(-1) !== item) matches.push(item);
+  }
+  const result = { entries, byCode, editions };
   indexed.set(choices, result);
   return result;
 }
@@ -52,7 +63,7 @@ export function announcementForPrint(choices, id) {
 }
 
 export function findAnnounceCards(choices, query) {
-  const { entries: rows, byCode } = indexChoices(choices);
+  const { entries: rows, byCode, editions } = indexChoices(choices);
   const needle = normalize(query);
   if (!needle) return rows;
   if (/^\d+$/.test(needle)) {
@@ -63,13 +74,17 @@ export function findAnnounceCards(choices, query) {
   if (cid) return rows.filter(item => item.records.some(row => row.cid && row.cid === Number(cid[1])));
   const pid = /^pid\s*(\d+)$/.exec(needle);
   if (pid) return rows.filter(item => item.records.some(row => row.unnumbered.some(p => Number(p.pid) === Number(pid[1]))));
-  if (/^[a-z0-9]{2,} ?[a-z]*\d+$/i.test(needle) && /[a-z]/i.test(needle)) {
-    const ref = needle.replaceAll(' ', '').toUpperCase();
-    const matches = rows.filter(item => item.records.some(row => row.editions.some(e => e.replace('-', '').toUpperCase() === ref)));
-    if (matches.length) return matches;
-  }
+  const prints = editions.get(needle.replaceAll(' ', ''));
+  if (prints) return prints.slice();
+  // Preserve all homonyms and the existing alphabetical order within
+  // each group. A tentative search must never submit a response itself.
   const terms = needle.split(' ');
-  return rows.filter(row => terms.every(term => row.text.includes(term) || row.code.includes(term)));
+  const exact = [], partial = [];
+  for (const row of rows) {
+    if (row.names.has(needle)) exact.push(row);
+    else if (terms.every(term => row.text.includes(term) || row.code.includes(term))) partial.push(row);
+  }
+  return exact.concat(partial);
 }
 
 // Shared by the dock and its optional full-screen list. The tentative state

@@ -1,3 +1,4 @@
+import { tokenDisplayName } from './src/ui/TokenNames.js';
 import { bindDeckExchange } from './src/ui/DeckExchange.js';
 import { duelPhaseActions, requestDuelPhase } from './src/ui/DuelPhaseActions.js';
 import { DuelGame } from './src/game.js';
@@ -3592,7 +3593,7 @@ async function openMonsterActionMenu(zoneReference) {
   const choices = [];
   if (resummon) choices.push({ value: resummon.id, label: resummon.label });
   if (effectIsAvailable) {
-    choices.push({ value: 'effect', label: `ACTIVER L’EFFET DE ${card.name.toUpperCase()}` });
+    choices.push({ value: 'effect', label: `ACTIVER L’EFFET DE ${tokenDisplayName(card).toUpperCase()}` });
   }
   if (available.positionChangeCardUids
     ? available.positionChangeCardUids.includes(card.uid)
@@ -3604,7 +3605,7 @@ async function openMonsterActionMenu(zoneReference) {
       ? 'FLIPO-INVOQUER EN POSITION D’ATTAQUE' : 'CHANGER LA POSITION DE COMBAT' });
   }
   if (!choices.length) {
-    announceStatus(`${card.name} n’a aucune action manuelle disponible actuellement.`);
+    announceStatus(`${tokenDisplayName(card)} n’a aucune action manuelle disponible actuellement.`);
     return;
   }
 
@@ -3612,7 +3613,7 @@ async function openMonsterActionMenu(zoneReference) {
     type: 'monster-field-action',
     side: 'player',
     anchorUid: card.uid,
-    title: card.name,
+    title: tokenDisplayName(card),
     description: 'Choisissez une action disponible pour ce monstre.',
     choices
   });
@@ -3851,7 +3852,7 @@ document.querySelectorAll('.card-zone').forEach(zone => {
         selectedAttackerIndex = null;
         updateBattleHighlights();
         const action = await requestUiDecision({
-          side: 'player', type: 'battle-card-action', title: card.name, anchorUid: card.uid,
+          side: 'player', type: 'battle-card-action', title: tokenDisplayName(card), anchorUid: card.uid,
           description: 'Choisissez une action de combat.',
           choices: [...(canAttack ? [{ value: 'attack', label: 'CHOISIR UNE CIBLE D’ATTAQUE' }] : []),
             ...effects.map(effect => ({ value: effect.id, label: effect.label }))]
@@ -4188,7 +4189,10 @@ function updateInspector(card) {
   const imgUrl = getInspectionImageUrl(card.id);
   const printed = card.isToken ? null : cardIdentity(card.id);
   const record = printed && cardReference(card);
-  const safeName = escapeHtml(printed?.fr || card.name);
+  const visibleName = printed?.fr || tokenDisplayName(card);
+  const safeName = escapeHtml(visibleName);
+  const tokenOrigin = card.isToken && card.name && card.name !== visibleName
+    ? `<div class="inspector-token-name" lang="en">${escapeHtml(card.name)} · ${escapeHtml(card.id)}</div>` : '';
   const safeType = escapeHtml(card.type);
   const safeDescription = escapeHtml(card.desc);
   const safeAttribute = escapeHtml(card.attribute || 'SPELL/TRAP');
@@ -4208,6 +4212,7 @@ function updateInspector(card) {
       ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${safeName}">` : ''}
     </div>
     <div class="inspector-title">${safeName}</div>
+    ${tokenOrigin}
     ${record ? `<a class="inspector-official" href="${escapeHtml(record.url)}" target="_blank" rel="noopener noreferrer">Fiche ${record.provider}${printed.cid ? " · " + printed.cid : ""} ↗</a>` : ''}
     <div class="inspector-type">${safeType}</div>
     ${statsHTML}
@@ -5790,7 +5795,8 @@ function syncZoneCard(zoneEl, card, side) {
 
   if (card) {
     const faceDown = Boolean(card.isSetFaceDown || (side === 'opponent' && card.location === 'hand'));
-    const concealIdentity = faceDown && side === 'opponent';
+    const concealIdentity = card.private || card.hidden || card.isHidden || (faceDown && side === 'opponent');
+    const displayName = concealIdentity ? '' : tokenDisplayName(card);
     // Concealed cards intentionally have no data-id, so locate them by their
     // non-sensitive state marker instead.
     const existingCardEl = concealIdentity
@@ -5807,12 +5813,13 @@ function syncZoneCard(zoneEl, card, side) {
     const attachmentLabel = attachments ? ', ' + publicAttachmentSummary(attachments) : '';
     const baseAriaLabel = concealIdentity
       ? `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, carte face cachée`
-      : `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, ${card.name}${faceDown ? ', face cachée' : ''}${attachmentLabel}${side === 'player' ? '. Ouvrir les actions' : ''}`;
+      : `Zone ${zoneTypeLabel}${zoneNumber} ${zoneSideLabel}, ${displayName}${faceDown ? ', face cachée' : ''}${attachmentLabel}${side === 'player' ? '. Ouvrir les actions' : ''}`;
     zoneEl.dataset.baseAriaLabel = baseAriaLabel;
     zoneEl.setAttribute('aria-label', baseAriaLabel);
 
     // The front of a Set card has no printed details until the card is revealed.
-    if (!existingCardEl || existingCardEl.querySelector('.card-inner')?.classList.contains('face-down') !== faceDown) {
+    if (!existingCardEl || (!concealIdentity && existingCardEl.getAttribute('aria-label') !== displayName)
+        || existingCardEl.querySelector('.card-inner')?.classList.contains('face-down') !== faceDown) {
       zoneEl.innerHTML = '';
 
       if (card.position === 'defense') {
@@ -5857,7 +5864,7 @@ function syncZoneCard(zoneEl, card, side) {
           const atk = typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
           const def = typeof card.getDef === 'function' ? card.getDef() : card.def;
           holo.dataset.uid = card.uid;
-          holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
+          holo.setAttribute('aria-label', `${displayName}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
           holo.classList.toggle('power-aura', atk >= 2500);
           updateHologramStats(holo, atk, def);
         }

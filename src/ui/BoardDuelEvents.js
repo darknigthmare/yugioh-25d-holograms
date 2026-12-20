@@ -1,3 +1,4 @@
+import { tokenDisplayName } from './TokenNames.js';
 import { ChainTargetGuide } from './ChainTargetGuide.js';
 import { nativeBoardReference, nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 
@@ -64,7 +65,7 @@ export class PublicChain {
       if (this.finished || n !== this.links.size + 1) return false;
       const source = address(event);
       const card = event.hidden || event.faceDown ? null : event.card;
-      const name = card && !card.hidden && !card.private && !card.isSetFaceDown && !card.isHidden && card.name;
+      const name = card && !card.hidden && !card.private && !card.isSetFaceDown && !card.isHidden && tokenDisplayName(card);
       this.links.set(n, { n, name: typeof name === 'string' && name ? name.slice(0, 120) : 'Effet',
         source, targets: [], status: 'pending', complete: false });
       return true;

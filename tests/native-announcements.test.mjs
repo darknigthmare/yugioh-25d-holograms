@@ -293,3 +293,35 @@ test('Earthshaker announces two public Attributes, restricts the opponent to tha
   assert.equal(game.opponentMonsters[0].id, 46986414);
   assert.equal(game.opponentMonsters[1].isSetFaceDown, true);
 });
+
+test('exact titles come before partial suggestions, homonyms stay distinct and edition codes can end with letters', () => {
+  const byName = (id, name) => ({ value: id, passcode: String(id), name });
+  const choices = [byName(10000, 'Ten Thousand Dragon'), byName(67048711, '7'),
+    byName(22702055, 'Umi'), byName(42427230, 'Division'), byName(30548775, 'Division'),
+    byName(777777777, 'A partial Umi 7')];
+  const search = q => findAnnounceCards(choices, q).map(item => item.value);
+  for (const q of ['blar-fr10k', 'BLAR EN10K', 'blarfr10k']) assert.deepEqual(search(q), [10000]);
+  assert.equal(search('7')[0], 67048711);
+  assert.deepEqual(search('umi').slice(0, 2), [22702055, 777777777]);
+  assert.deepEqual(new Set(search('division').slice(0, 2)), new Set([42427230, 30548775]));
+  assert.deepEqual(findAnnounceCards(choices.slice(1), 'BLAR-FR10K'), []);
+});
+
+test('public prerelease prints map to the only legal alias response in unrestricted declarations', () => {
+  const select = mode => translateNativePrompt({ type: 142, player: 0, opcodes: [1n] }, {
+    metadata: resources.metadata, cardReader: code => resources.cards.get(code),
+    isPublicDeclaration: code => isPublicNativeDeclaration(resources, mode, code)
+  });
+  const free = select('unrestricted');
+  const strict = select('strict');
+  const ids = new Set(free.request.choices.flatMap(c => [c.passcode, ...c.aliasPasscodes ?? []]));
+  assert.equal(ids.size, 14356);
+  assert.ok(!ids.has('101403148'));
+  for (const [source, printed, target] of [[101403048, '59128241', 41463181], [101403062, '19832229', 1295111]]) {
+    assert.ok(ids.has(String(source)));
+    assert.deepEqual(findAnnounceCards(free.request.choices, printed).map(c => c.value), [target]);
+    assert.deepEqual(free.toResponse(target), { type: 18, card: target });
+    for (const illegal of [source, Number(printed)]) assert.equal(free.toResponse(illegal), null);
+    assert.deepEqual(findAnnounceCards(strict.request.choices, printed), []);
+  }
+});

@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Check four illustrated Sheep Tokens or a text-only Adventurer Token in an Advanced duel."""
+import argparse
+from collections import Counter
+import functools
+import hashlib
+from http.server import ThreadingHTTPServer
+import importlib.util
+import json
+from pathlib import Path
+import threading
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('piles', ROOT / 'scripts/audit-board-piles.py')
+piles = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(piles)
+board, ui = piles.board, piles.ui
+
+GOAT, RITE, HOLE = '73915051', '3285551', '53129443'
+SHEEP = ['73915052', '73915053', '73915054', '73915055']
+OWN = '.player-m-zone .card-entity[data-card-visible="true"]'
+
+
+def fixture(creator):
+    deck = piles.fixture(False)
+    for index, code in zip([11, 14, 18, 4, 25], [creator, HOLE, '97590747', '48305365', '48976825']):
+        deck['main'][index] = code
+    return deck
+
+
+def run(page, url, out, view):
+    sheep = view['scenario'] == 'sheep'
+    creator, tokens, name, english, points, level = (
+        (GOAT, SHEEP, 'Jeton Mouton', 'Sheep Token', '0', 1) if sheep else
+        (RITE, ['3285552'], 'Jeton Aventurier', 'Adventurer Token', '2000', 4))
+    deck, touch = fixture(creator), view['touch']
+    view.update(stages=[], errors=[], trace=[], requests=[])
+    page.on('pageerror', lambda e: view['errors'].append(str(e)[:500]))
+    page.on('response', lambda r: view['errors'].append(r.url) if r.status >= 400 else None)
+    page.on('request', lambda r: view['requests'].append(urlsplit(r.url).path)
+            if r.resource_type == 'image' else None)
+    page.add_init_script(ui.RNG_FIXTURE)
+    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(deck))});")
+    response = page.goto(url, wait_until='domcontentloaded')
+    assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
+    assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
+
+    def click(selector):
+        board.click(page, selector, touch)
+
+    def settle():
+        board.settle(page, view['trace'], touch)
+
+    def play(code):
+        hand = f'#player-hand .card-entity[data-id="{code}"]'
+        click(hand)
+        click('.player-s-zone.active-zone')
+        click('#btn-action-faceup')
+        page.locator('#action-modal').wait_for(state='hidden')
+        ui.wait_until(page, """sel => !document.querySelector(sel)
+            || document.querySelector('#board-decision-prompt').checkVisibility()""", hand)
+        if board.dock_title(page) == 'CHOISIR LA ZONE' and page.locator('.player-s-zone.board-decision-target').count():
+            click('.player-s-zone.board-decision-target')
+            click('.board-decision-confirm')
+        if code == creator:
+            view['placements'] = []
+            for loc in ((0, 2, 4, 1) if sheep else (0,)):
+                ui.wait_until(page, '''()=>document.querySelector('.player-m-zone.board-decision-target')
+                    || document.querySelector('#board-decision-prompt')?.checkVisibility()''')
+                if board.dock_title(page) == 'RÉPONDRE À LA CHAÎNE':
+                    click('#board-decision-prompt button:has-text("PASSER LA PRIORITÉ")')
+                board.wait_dock(page, 'CHOISIR LA ZONE')
+                zone = f'.player-m-zone[data-index="{loc}"].board-decision-target'
+                page.wait_for_selector(zone)
+                if loc == 0:
+                    board.capture(page, out, 'placement', view)
+                click(zone)
+                click('.board-decision-confirm')
+                view['placements'].append(loc)
+                ui.wait_until(page, 's => !document.querySelector(s)', zone)
+            if not sheep:
+                board.wait_dock(page, 'CHOISIR LA POSITION')
+                click('.board-decision-option[data-stance="1"]')
+        settle()
+
+    page.locator('input[name="game-mode"][value="strict"]').check()
+    click('[data-deck-id="custom"]')
+    ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
+    assert page.locator('#deck-validity-badge').inner_text() == 'Deck valide'
+    click('#btn-start-duel')
+    click('#decision-options button:has-text("JE COMMENCE")')
+    page.locator('#start-modal').wait_for(state='hidden')
+    page.wait_for_selector('#player-hand .card-entity')
+    settle()
+    ids = page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')
+    assert Counter(ids) == Counter(deck['main'][i] for i in (11, 14, 18, 4, 25)), ids
+    view['opening'] = ids
+    play(creator)
+    ui.wait_until(page, '([sel,n]) => document.querySelectorAll(sel).length === n', [OWN, len(tokens)])
+    journal = page.locator('#log-content').text_content()
+    view['announcedTokens'] = journal.count('Vous invoquez ' + name)
+    assert view['announcedTokens'] == len(tokens) and english not in journal, journal
+    cards = page.locator(OWN).evaluate_all("""async nodes => Promise.all(nodes.map(async card => {
+        const zone = card.closest('.player-m-zone')
+        const image = zone.querySelector('img.holo-sprite')
+        if (image) await image.decode()
+        return {
+            id:card.dataset.id, uid:card.dataset.uid, label:card.getAttribute('aria-label'),
+            zone:Number(zone.dataset.index), zoneLabel:zone.getAttribute('aria-label'),
+            defense:zone.classList.contains('defense-position'),
+            title:card.querySelector('.card-print-title').textContent,
+            atk:card.querySelector('.card-print-attack').textContent,
+            def:card.querySelector('.card-print-defense').textContent,
+            face:card.querySelector('.card-print-token[data-token-face="illustration"]')?.style.backgroundImage || null,
+            publicName:zone.querySelector('.holo-stat-name').textContent,
+            publicAtk:zone.querySelector('.atk .holo-value').textContent,
+            publicDef:zone.querySelector('.def .holo-value').textContent,
+            visual:zone.querySelector('.monster-hologram-entity').dataset.visual,
+            projectedPath:image ? new URL(image.currentSrc).pathname : null, pixels:image?.naturalWidth || 0
+        }
+    }))""")
+    view['cards'] = cards
+    assert {row['id'] for row in cards} == set(tokens)
+    assert len({row['uid'] for row in cards if row['uid']}) == len(tokens)
+    assert {row['zone'] for row in cards} == set(view['placements'])
+    assert page.locator('#player-gy-count').text_content() == '1'
+    for card in cards:
+        code = card['id']
+        ref = f'/tokens/reference/{code}.jpg'
+        assert card['defense'] == sheep
+        if sheep:
+            assert card['visual'] == 'reference' and card['pixels'] == 624
+            assert card['projectedPath'] == ref and card['face'] == f'url("{ref}")', card
+        else:
+            assert card['visual'] == 'stats' and not card['face'] and not card['projectedPath'], card
+        assert card['atk'] == f'ATK {points}' and card['def'] == f'DEF {points}'
+        assert card['publicAtk'] == card['publicDef'] == points
+        node = page.locator(f'{OWN}[data-id="{code}"]')
+        node.focus()
+        assert node.evaluate('e => e === document.activeElement')
+        scan = f'/tokens/cards/{code}.jpg'
+        ui.wait_until(page, """original => document.querySelector(
+            '#inspector-display .inspector-token-name[lang=en]')?.textContent === original""",
+            f'{english} · {code}')
+        inspected = page.locator('#inspector-display').evaluate("""async panel => {
+            const img = panel.querySelector('.inspector-image-wrapper img')
+            if (img) await img.decode()
+            const text = sel => panel.querySelector(sel)?.textContent.trim()
+            return {title:text('.inspector-title'), original:text('.inspector-token-name[lang=en]'),
+                    alt:img?.alt, scan:img ? new URL(img.currentSrc).pathname : null,
+                    pixels:img?.naturalWidth || 0, atk:text('.inspector-stat-atk'),
+                    def:text('.inspector-stat-def'), level:text('.inspector-stat-lvl')}
+        }""")
+        card['inspector'] = inspected
+        assert inspected['atk'] == f'ATK {points}' and inspected['def'] == f'DEF {points}'
+        assert inspected['level'] == '★' * level
+        assert card['label'] == card['title'] == card['publicName'] == name, card
+        assert name in card['zoneLabel'] and inspected['title'] == name
+        if sheep:
+            assert inspected['scan'] == scan and inspected['pixels'] == 813 and inspected['alt'] == name
+        else:
+            assert inspected['scan'] is None
+            # The creator may be pictured in the player's hand but never on the Token.
+            for host in ('.player-m-zone:has(.card-entity)', '#inspector-display .inspector-image-wrapper'):
+                assert not page.locator(host + ' img').count()
+                assert page.locator(host + ' .card-print-title').text_content() == name
+                assert page.locator(host + ' .card-print-gem').get_attribute('data-reference') == code
+                assert not page.locator(host).evaluate("""el => [el, ...el.querySelectorAll('*')]
+                    .some(node => getComputedStyle(node).backgroundImage.includes('url('))""")
+    board.capture(page, out, view['scenario'], view)
+    assert not page.locator('.card-print-portrait, .card-print-sigil').count()
+    play(HOLE)
+    ui.wait_until(page, 'sel=>!document.querySelector(sel)', OWN)
+    assert not page.locator('.player-m-zone .monster-hologram-entity').count()
+    assert page.locator('#player-gy-count').text_content() == '2'
+    assert page.locator('#player-banished-count').text_content() == '0'
+    board.capture(page, out, 'cleared', view)
+    click('#player-graveyard-zone')
+    page.locator('#public-zone-modal').wait_for(state='visible')
+    view['graveyard'] = page.locator('#public-zone-list .card-entity').evaluate_all(
+        'cards => cards.map(c => c.dataset.id)')
+    assert sorted(view['graveyard']) == sorted([creator, HOLE]), view['graveyard']
+    click('#btn-close-public-zone')
+    required = {f'/tokens/{kind}/{code}.jpg' for code in tokens for kind in ('cards', 'reference')}
+    requested = set(view['requests'])
+    assert (required <= requested) if sheep else required.isdisjoint(requested)
+    assert not any(path.startswith(('/tokens/portraits/', '/portraits/', '/sigils/'))
+                   or path == '/custom-card-back.png' for path in requested)
+    assert not any(stage['bodyOverflow'] for stage in view['stages'])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
+    parser.add_argument('--output', type=Path, default=ROOT.parent / 'token-duel')
+    parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--scenario', choices=('sheep', 'adventurer'), default='sheep')
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    ui.AuditServer.headers_to_add = ui.production_headers()
+    handler = functools.partial(ui.AuditServer, directory=str(args.dist))
+    report = {'ok': False, 'assets': piles.fingerprints(args.dist), 'viewports': []}
+    for code in (SHEEP if args.scenario == 'sheep' else []):
+        for folder in ('cards', 'reference'):
+            filename = f'tokens/{folder}/{code}.jpg'
+            data = (args.dist / filename).read_bytes()
+            assert data == (ROOT / 'public' / filename).read_bytes()
+            report['assets'][filename] = hashlib.sha256(data).hexdigest()
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as p:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
+                                    args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        try:
+            for width in args.width or [1440, 390, 320]:
+                height, touch = (844, True) if width < 500 else (1000, False)
+                view = {'width': width, 'height': height, 'touch': touch, 'scenario': args.scenario}
+                report['viewports'].append(view)
+                context = browser.new_context(viewport={'width': width, 'height': height},
+                                              has_touch=touch, reduced_motion='reduce')
+                page = context.new_page()
+                page.set_default_timeout(30000)
+                try:
+                    run(page, f'http://127.0.0.1:{server.server_port}', args.output, view)
+                    assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture(GOAT if args.scenario == 'sheep' else RITE)
+                    view['cspViolations'] = page.evaluate('window.__auditCspViolations||[]')
+                    assert not view['errors'] and not view['cspViolations']
+                    print('Verified', width, flush=True)
+                except Exception as error:
+                    page.screenshot(path=str(args.output / f'failure-{width}.png'), animations='disabled')
+                    view['failureState'] = board.facts(page)
+                    view['failure'] = str(error)[:1000]
+                    raise
+                finally:
+                    context.close()
+            report['ok'] = True
+        finally:
+            browser.close()
+            server.shutdown()
+            (args.output / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    main()

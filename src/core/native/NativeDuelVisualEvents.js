@@ -4,6 +4,7 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
+import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
 
@@ -287,7 +288,10 @@ function existingPublicCard(loc, context) {
 
 const refFields = ref => ref ? { target: ref.owner, zoneType: ref.zoneType,
   ...(Number.isInteger(ref.zoneIndex) ? { zoneIndex: ref.zoneIndex } : {}) } : {};
-const safeName = card => card?.name ? ` **${card.name.replace(/[<>\r\n]/g, '')}**` : '';
+const safeName = card => {
+  const name = tokenDisplayName(card);
+  return name ? ` **${name.replace(/[<>\r\n]/g, '')}**` : '';
+};
 
 // ATTACK is only a declaration. A Chain, an optional replay or a change of
 // target can still intervene. BATTLE is the actual contact, even when no LP

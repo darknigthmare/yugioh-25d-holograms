@@ -6,7 +6,9 @@ import { mountArtwork } from './LocalArtwork.js';
 // slots. Keep every slot in place so the editor always acts on that copy.
 export function sideCardEntry(card) {
   const identity = cardIdentity(card.id);
-  const names = [identity?.fr, identity?.en, card.name, card.name_en, identity?.masterDuel].filter(Boolean);
+  const names = [identity?.fr, identity?.en, card.name, card.name_en, identity?.masterDuel,
+    identity?.announced, identity?.aliasEn, identity?.ja, identity?.reading,
+    identity?.aliasJa, identity?.aliasReading].filter(Boolean);
   const codes = [card.id, identity?.passcode].filter(Boolean).map(Number);
   const labels = names.map(normalizeCardSearch);
   const editions = identity?.editions.map(code => code.replace('-', '').toLowerCase()) || [];
@@ -15,6 +17,8 @@ export function sideCardEntry(card) {
     if (!query) return true;
     const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(query);
     if (cid) return identity?.cid === Number(cid[1]);
+    const pid = /^pid\s*[:#]?\s*(\d+)$/.exec(query);
+    if (pid) return Boolean(identity?.unnumbered.some(row => Number(row.pid) === Number(pid[1])));
     if (/^\d+$/.test(query)) return labels.includes(query) || codes.includes(Number(query));
     return labels.some(label => label.includes(query)) || editions.includes(query.replaceAll(' ', ''));
   };
@@ -44,8 +48,8 @@ export function renderSideTools(doc, editor, draft, selected, clearSelection) {
   search.type = 'search';
   search.maxLength = 100;
   search.autocomplete = 'off';
-  search.placeholder = 'Nom, n° ou édition';
-  search.setAttribute('aria-label', 'Rechercher dans votre Main, Extra et Side Deck par nom français ou anglais, numéro, CID ou édition');
+  search.placeholder = 'Nom, n°, CID, PID ou édition';
+  search.setAttribute('aria-label', 'Rechercher dans votre Main, Extra et Side Deck par nom français, anglais ou japonais, lecture, numéro, CID, PID ou édition');
   const count = element('span', 'side-result');
   count.setAttribute('role','status');
   const reset = element('button', 'side-clear', 'Effacer');

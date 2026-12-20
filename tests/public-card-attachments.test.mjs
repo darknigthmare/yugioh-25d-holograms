@@ -1,3 +1,4 @@
+import { tokenDisplayName } from '../src/ui/TokenNames.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -27,7 +28,7 @@ function inspector(game, verifiedPlayableCard = hidden) {
   const display = { innerHTML: '' };
   const document = { querySelector: () => null, getElementById: id => id === 'inspector-display' ? display : null };
   const section = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
-  const context = { ...attachments, cardIdentity, cardReference, createCardPrint, escapeHtml, getInspectionImageUrl: () => '/card.png',
+  const context = { ...attachments, tokenDisplayName, cardIdentity, cardReference, createCardPrint, escapeHtml, getInspectionImageUrl: () => '/card.png',
     game, verifiedPlayableCard, nativeCatalogueToolkit: null, nativeCatalogueResources: null, document };
   vm.runInNewContext([
     section('let inspectorRequest =', "document.addEventListener('mouseover'"),
@@ -267,4 +268,23 @@ test('Citadel displays a Spell Counter from the real FACEUP flag and can spend i
     .map(event => [event.type, event.counter_type]), [[M.REMOVE_COUNTER, 1], [M.ADD_COUNTER, 1]]);
   sync(game);
   assert.match(display.innerHTML, /Compteur Magie × 1/);
+});
+
+test('the inspector localizes an active Token, follows a changed name and clears it on concealment', async () => {
+  const card = host({ id: 73915053, isToken: true, name: 'Sheep Token', currentNameCode: 73915052,
+    atk: 0, def: 0, extra_type: '', rank: undefined, level: 1, xyzMaterials: [], counters: {} });
+  const state = board({ playerMonsters: [card] });
+  const { display, inspect, sync } = inspector(state);
+  await inspect(card);
+  assert.match(display.innerHTML, /class="inspector-title">Jeton Mouton</);
+  assert.match(display.innerHTML, /Sheep Token · 73915053/);
+  assert.equal(card.name, 'Sheep Token');
+  Object.assign(card, { name: 'Other <Name>', currentNameCode: 123 });
+  sync(state);
+  assert.match(display.innerHTML, /class="inspector-title">Other &lt;Name&gt;</);
+  assert.doesNotMatch(display.innerHTML, /Jeton Mouton|Sheep Token/);
+  state.playerMonsters = [];
+  state.opponentMonsters = [{ ...card, controllerId: 'opponent', isSetFaceDown: true }];
+  sync(state);
+  assert.doesNotMatch(display.innerHTML, /73915053|Other|Mouton|Sheep/);
 });

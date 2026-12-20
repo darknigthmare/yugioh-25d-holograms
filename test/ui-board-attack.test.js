@@ -1,3 +1,4 @@
+import { tokenDisplayName } from '../src/ui/TokenNames.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -70,7 +71,7 @@ async function fixture({ startingPlayer = 'opponent', defender, extraAttacker = 
   const fieldListeners = new Map();
   const field = { addEventListener: (name, listener) => fieldListeners.set(name, listener),
     dispatch: event => fieldListeners.get('click')?.(event) };
-  const context = vm.createContext({ game, selectedHandUid: null, selectedAttackerIndex: null,
+  const context = vm.createContext({ game, tokenDisplayName, selectedHandUid: null, selectedAttackerIndex: null,
     battleTargeting: { clear() {}, refresh() {} },
     activeDialog: null, pendingDecisionResolver: null,
     document: {

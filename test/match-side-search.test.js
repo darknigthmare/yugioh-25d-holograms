@@ -24,3 +24,17 @@ test('Side inspection distinguishes Lien and Rang and never adds DEF to a Link M
   assert.doesNotMatch(link.stats,/DEF/);
   assert.match(xyz.stats,/Rang 4 · ATK .* · DEF /);
 });
+
+test('Side search accepts Japanese names and readings, aliases, announced names and exact product IDs', async () => {
+  const { loadJapaneseNames, cardIdentity, historicalPrintIds } = await import('../src/ui/CardIdentity.js');
+  assert.ok(await loadJapaneseNames());
+  const entry = id => sideCardEntry({ id, name: 'Test' });
+  assert.ok(entry(89631139).matches('青眼の白龍'));
+  assert.ok(entry(89631139).matches('ブルーアイズ・ホワイト・ドラゴン'));
+  assert.ok(!entry(89631139).matches('フルーアイズ・ホワイト・ドラゴン'));
+  assert.ok(entry(68811206).matches('いだいなるせんしタイラー'));
+  assert.ok(entry(101403048).matches(cardIdentity(101403048).announced));
+  const historical = entry(historicalPrintIds('PID 3301001')[0]);
+  assert.ok(historical.matches('PID #3301001'));
+  assert.ok(!historical.matches('PID 330100'));
+});

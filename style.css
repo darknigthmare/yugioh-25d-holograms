@@ -617,6 +617,13 @@ body.modal-open {
   color: var(--neon-cyan);
 }
 
+.inspector-token-name {
+  font-size: .75rem;
+  color: var(--text-dim);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .inspector-type {
   font-size: 0.75rem;
   font-weight: 600;
