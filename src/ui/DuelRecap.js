@@ -1,9 +1,12 @@
 import { PublicChain } from './BoardDuelEvents.js';
+import { tokenDisplayName } from './TokenNames.js';
 
 const sides = ['player','opponent'];
 const actor = side => side === 'player' ? 'Vous' : 'Adversaire';
 const value = n => n.toLocaleString('fr-FR');
 const filters = { all:'Tout', battle:'Combats', chain:'Chaînes', result:'LP et lancers', zone:'Zones' };
+const tokenUses = new Map([['tribute','Jeton sacrifié'], ['link','Jeton utilisé comme Matériel Lien'],
+  ['synchro','Jeton utilisé comme Matériel Synchro']]);
 const battleSteps = { start:'Début du combat', battle:'Combat', damage:'Damage Step',
   'damage-calculation':'Calcul des dommages', end:'Fin du combat' };
 export function battleStepLabel(state) {
@@ -64,6 +67,16 @@ function battlePath(event,direct) {
 const publicId = id => typeof id === 'string' && /^native-public-attack-[1-9]\d{0,9}$/.test(id);
 const formatStat = n => Number.isInteger(n) && n>=0 && n<=0x7fffffff ? value(n) : null;
 
+// Only a confirmed public event can describe a Token. Its former slot may
+// already be occupied by another card by the time the journal is opened.
+function publicTokenName(event) {
+  const card = event.card;
+  if (!card || card.private || card.hidden || card.isHidden || card.faceDown
+    || card.isSetFaceDown !== false || card.isToken !== true || card.controllerId !== event.target) return '';
+  const name = tokenDisplayName(card);
+  return typeof name === 'string' ? name.trim().slice(0, 120) : '';
+}
+
 // The calculation may refer to a different defender from the declaration.
 // Never use a card, model, hand, current field occupant or guessed damage.
 export class DuelTimeline {
@@ -95,6 +108,19 @@ export class DuelTimeline {
   receive(event) {
     if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown
       || event.type === 'inspect') return null;
+    if (event.type === 'summon' || event.type === 'token-use'
+      || (event.type === 'destroy' && !event.nativeBattleDestruction)) {
+      if (event.hidden !== false || event.faceDown !== false || !sides.includes(event.target)
+        || !['main','extra'].includes(event.zoneType)) return null;
+      const title = event.type === 'token-use' ? tokenUses.get(event.nativeTokenUse)
+        : event.type === 'destroy' ? 'Jeton détruit'
+        : event.nativeSummonConfirmed === true && event.summonType === 'special' ? 'Jeton invoqué' : null;
+      if (!title) return null;
+      const position = slot(event.zoneType, event.zoneIndex);
+      if (!position) return null;
+      const name = publicTokenName(event);
+      return name ? this.add('zone', title, [actor(event.target)+' · '+position+' · '+name]) : null;
+    }
     if (['chain-pop','chain-negated','chain-resolve','chain-end','target'].includes(event.type)) {
       if (event.type==='target' && (!Number.isInteger(event.linkNumber)
         || !['main','extra','spell','field','graveyard','banished'].includes(event.zoneType))) return null;
@@ -133,7 +159,8 @@ export class DuelTimeline {
       const { path,row } = this.calculation;
       const position = slot(event.zoneType,event.zoneIndex);
       if (!position || !sides.includes(event.target) || position!==(path.side===event.target ? path.source:path.destination)) return null;
-      const label=actor(event.target)+' · '+position;
+      const name = publicTokenName(event);
+      const label=actor(event.target)+' · '+position+(name ? ' · '+name : '');
       if (!this.step.destroyed.includes(label)) this.step.destroyed.push(label);
       return row;
     }

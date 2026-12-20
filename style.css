@@ -6083,9 +6083,28 @@ body:is(.modal-open, .duel-ended, .duel-decision-pending, .board-action-active) 
 #ydk-text {font:14px/1.45 monospace;width:100%;margin:12px 0;resize:vertical;padding:10px;background:#081222;border:1px solid #476382;border-radius:6px;color:#e5f4ff}
 #ydk-panel .builder-toolbar {margin-bottom:6px}
 #ydk-panel .btn {max-width:100%;height:auto;white-space:normal;text-transform:none;font:650 .9rem/1.3 var(--font-ui,sans-serif)}
-#ydk-panel #ydk-apply {color:#05252f;background:#93e5f6;min-height:44px;margin-top:12px}
+#ydk-panel #ydk-apply {color:#05252f;background:#93e5f6;min-height:44px}
 #ydk-panel #ydk-status {font-weight:650;overflow-wrap:anywhere}
 #ydk-issues {color:#ffdaa2;padding-left:18px;overflow-wrap:anywhere}
+#ydk-preview {margin-top:12px;padding:12px;border:1px solid #335571;border-radius:8px;background:#0d2035;overflow-wrap:anywhere}
+#ydk-heading {margin:0;color:#e3f7ff;font:700 1rem/1.35 var(--font-ui,sans-serif)}
+.ydk-delta,.ydk-actions {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin-top:10px;font-weight:650}
+.ydk-added {color:#81ecc0}
+.ydk-removed {color:#ffb5a2}
+.ydk-moved {color:#9cecff}
+.ydk-sections {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;align-items:start}
+.ydk-section {background:#081528;border-radius:6px;min-width:0;padding:0 10px}
+#ydk-panel .ydk-section summary {color:#ebf9ff;min-height:44px}
+#ydk-panel .ydk-section details summary {font-size:.83rem;color:#91cce9}
+.ydk-list {margin:0;padding:0;max-height:17rem;overflow:auto;overscroll-behavior:contain}
+ol.ydk-list {padding-left:24px}
+.ydk-list li {border-top:1px solid #243b55;padding:6px 0;font-size:.81rem}
+.ydk-list .ydk-change {display:grid;gap:2px}
+.ydk-change strong {font-variant-numeric:tabular-nums}
+.ydk-actions {justify-content:flex-end}
+#ydk-panel .ydk-actions button,#ydk-panel #ydk-suggestions button {min-height:44px;overflow-wrap:anywhere}
+#ydk-suggestions {display:grid;gap:8px;margin-top:10px;justify-items:start}
+@media (max-width:800px) {.ydk-sections {grid-template-columns:1fr}}
 @media (max-width:520px) {#ydk-panel .btn{width:100%}}
 
 .monster-hologram-entity[data-visual="reference"] .holo-sprite {

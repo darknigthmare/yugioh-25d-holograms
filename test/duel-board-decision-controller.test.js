@@ -687,6 +687,30 @@ test('removable selections work across a filtered pile, a monster and two copies
   assert.deepEqual(d.toResponse(f.results[0]), { type: 5, indicies: [1, 0] });
 });
 
+test('homonymous Tokens stay distinguishable in French by their side and zone, including removable picks', () => {
+  const f = fixture();
+  const left = f.zone(1), right = f.zone(3, 'opponent');
+  const refs = [
+    {code:35268888,controller:0,location:4,sequence:1,position:1},
+    {code:69890968,controller:1,location:4,sequence:3,position:4}
+  ];
+  const d = translateNativePrompt({ type:15, player:0, min:1, max:2, selects:refs }, { metadata:[
+    {code:35268888,name:'Ghost Token'}, {code:69890968,name:'Phantasm Token'}
+  ] });
+  assert.ok(f.controller.show(d.request));
+  assert.match(left.getAttribute('aria-label'), /Jeton Fantôme — Votre Zone Monstre 2/);
+  assert.match(right.getAttribute('aria-label'), /Jeton Fantôme — Adversaire — Zone Monstre 4/);
+  right.click();
+  left.click();
+  const picks = f.host.querySelectorAll('.board-pick');
+  assert.deepEqual(picks.map(button => button.children[0].textContent), ['1. Jeton Fantôme','2. Jeton Fantôme']);
+  assert.deepEqual(picks.map(button => button.children[1].textContent), ['Adv. M4 ×','M2 ×']);
+  picks[1].click();
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(d.toResponse(f.results[0]), {type:5, indicies:[1]});
+  assert.equal(right.getAttribute('aria-label'), 'Zone initiale');
+});
+
 test('the two sides of an Extra Monster Zone can be selected explicitly and retain the original address', () => {
   for (const type of [18, 24]) {
     const f = fixture(), extra = f.make('div', f.board, { class: 'card-zone', 'data-zone-type': 'extra-monster', 'data-index': 0 });

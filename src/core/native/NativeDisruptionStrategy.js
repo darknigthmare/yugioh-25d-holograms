@@ -123,18 +123,23 @@ function removalTrigger(ref, player, cardReader, single) {
   return code;
 }
 
-export function singleRemovalTrigger(prompt, cardReader) {
-  return removalTrigger(prompt, prompt.player, cardReader, true) !== null;
+export function offersRemovalTrigger(prompt, cardReader, single) {
+  if (single) return removalTrigger(prompt, prompt.player, cardReader, true) !== null;
+  return prompt.selects.some(ref => ref.client_mode === 0 && removalTrigger(ref, prompt.player, cardReader, false));
 }
 
 // A legal optional activation may leave only friendly targets. Public zone
 // counts rule out an empty opposing zone before committing to the effect.
 // The core alone determines which occupied slots can actually be targeted.
-export function useRemovalTrigger(ref, player, { cardReader, opposingZones }, single = false) {
+export function useRemovalTrigger(ref, player, { cardReader, opposingZones, removalProtection }, single = false) {
   if (!opposingZones) return null;
   const code = removalTrigger(ref, player, cardReader, single);
-  if (code === DRAGON && Array.isArray(opposingZones.spells)) return opposingZones.spells.some(Boolean);
-  if (code === ARIEL && Number.isInteger(opposingZones.grave_size)) return opposingZones.grave_size > 0;
+  if (code === DRAGON && Array.isArray(opposingZones.spells)) {
+    return !removalProtection?.spells && opposingZones.spells.some(Boolean);
+  }
+  if (code === ARIEL && Number.isInteger(opposingZones.grave_size)) {
+    return !removalProtection?.grave && opposingZones.grave_size > 0;
+  }
   return null;
 }
 

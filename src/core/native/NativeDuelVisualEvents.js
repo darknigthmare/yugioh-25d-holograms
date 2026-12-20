@@ -36,11 +36,19 @@ const REDIRECT_REASON = 0x4000000;
 const MASS_DESTRUCTION_SOURCES = new Set([12580477, 12580478, 53129443, 18144506, 18144507,
   18144508, 14532163, 14532164, 19613556, 44095762, 53582587]);
 const TOKEN_TYPE = 0x4000;
+const RELEASE_REASON = 2;
 const MATERIAL_REASON = 8;
 const NORMAL_SUMMON_REASON = 16;
 const MATERIAL_SUMMON_REASONS = Object.freeze({
   fusion: 0x40000, synchro: 0x80000, ritual: 0x100000, xyz: 0x200000, link: 0x10000000
 });
+// Only exact MOVE reasons verified on the shipped core. A release to pay a
+// cost, a replacement, or a mixed flag must not imply a Tribute Summon.
+const TOKEN_USES = new Map([
+  [RELEASE_REASON | MATERIAL_REASON | NORMAL_SUMMON_REASON, 'tribute'],
+  [MATERIAL_REASON | MATERIAL_SUMMON_REASONS.link, 'link'],
+  [MATERIAL_REASON | MATERIAL_SUMMON_REASONS.synchro, 'synchro']
+]);
 
 /** Excludes private target/equip/overlay identities and card prose. */
 export const NATIVE_PUBLIC_VISUAL_QUERY_FLAGS = 1 | 2 | 4 | 8 | 16 | 32 | 64 | 128
@@ -537,6 +545,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       const info = card || publicOverlayMaterial ? queryPublic(msg.to, context, msg.card) : null;
       const publicReason = card || publicOverlayMaterial || publicTokenRemoval
         ? Number.isInteger(msg.reason) ? msg.reason : info?.reason : null;
+      const tokenUse = publicTokenRemoval && !context.pendingSummons.has(locKey(msg.from))
+        && msg.to.position === 0 && msg.to.sequence === 0 && msg.to.overlay_sequence == null
+        && isController(msg.to.controller) && TOKEN_USES.get(publicReason);
       recordMaterialEvidence({ reason: publicReason }, context);
       forgetMovedLocation(msg.from, context);
       forgetMovedLocation(msg.to, context);
@@ -567,6 +578,12 @@ export function translateNativeVisualEvents(message, context = {}) {
           owner:host.owner, zoneType:host.hostZoneType, zoneIndex:host.zoneIndex }) } : {}),
         ...(nativeDiscard ? { nativeDiscard: true } : {}),
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
+      // The MOVE itself stays opaque. This receipt identifies only the
+      // formerly public Token and its use, not the result of a later Summon.
+      if (tokenUse && !nativeDestroyed) {
+        add({ type: 'token-use', ...refFields(from), nativeTokenUse: tokenUse,
+          card: previous, hidden: false, faceDown: false });
+      }
       if (nativeDestroyed) {
         if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);
         const grouped = publicReason && observeMassDestruction(context.resolvingLink, from, msg.reason);

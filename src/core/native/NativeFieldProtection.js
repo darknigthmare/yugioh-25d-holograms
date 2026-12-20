@@ -43,13 +43,22 @@ export function createFieldTargetTracker() {
   };
 }
 
+const REASON_EFFECT = 0x40;
+const REASON_REPLACE = 0x1000000;
+const BLOCKOUT_CURTAIN = 53167658;
+const CURTAIN_GY_EFFECT = (BigInt(BLOCKOUT_CURTAIN) << 20n) + 1n;
+
 // The core sets STATUS_DESTROY_CONFIRMED before it offers destruction
-// replacements. Only the AI's own Field status is needed. A different card
+// replacements. Only the AI's own Field is inspected. A different card
 // may now occupy a targeted slot, or the effect may have no targets at all.
 export function fieldProtectionState(ownField, confirmedFlag, targets) {
   const status = ownField?.nativeQuery?.status;
+  const reason = ownField?.nativeQuery?.reason;
+  // A prior replacement restores the saved reason immediately, but the
+  // confirmed bit survives until all competing replacements have run.
+  const byEffect = !Number.isInteger(reason) || (reason & (REASON_EFFECT | REASON_REPLACE)) === REASON_EFFECT;
   const threatened = confirmedFlag && Number.isInteger(status)
-    ? Boolean(status & confirmedFlag) : undefined;
+    ? Boolean(status & confirmedFlag) && byEffect : undefined;
   return { occupied:Boolean(ownField), threatened, targets };
 }
 
@@ -58,7 +67,12 @@ export function fieldProtectionState(ownField, confirmedFlag, targets) {
 // still use the public targets recorded for the current link.
 export function fieldProtectionChoice(prompt, field) {
   if (!field || prompt.controller !== prompt.player || prompt.location !== 16
-    || prompt.overlay_sequence != null || (prompt.code !== 885016 && prompt.code !== 101403071)
+    || prompt.overlay_sequence != null) return undefined;
+  // Blockout Curtain's GY effect can only save the rival's cards. Its
+  // on-field replacement for our own cards is a separate effect.
+  if (prompt.code === BLOCKOUT_CURTAIN && (prompt.description === CURTAIN_GY_EFFECT
+    || prompt.description === Number(CURTAIN_GY_EFFECT))) return false;
+  if ((prompt.code !== 885016 && prompt.code !== 101403071)
     || (prompt.description !== 96n && prompt.description !== 96)) return undefined;
   if (!field.occupied) return false;
   if (typeof field.threatened === 'boolean') return field.threatened;

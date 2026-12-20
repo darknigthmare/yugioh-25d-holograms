@@ -1,3 +1,5 @@
+import { tokenDisplayName, tokenFrenchNameById } from './TokenNames.js';
+
 /** Presentation of locations explicitly supplied by a native choice prompt.
  * It never resolves a card identity or reads a private board/deck projection.
  */
@@ -66,6 +68,21 @@ export function nativeCandidateContext(ref, choosingPlayer) {
     default: return '';
   }
   return `${context}${face ? ` · ${face}` : ''}`;
+}
+
+// Called only after mayLabelReference has authorized this exact candidate.
+// The board supplies a projected card, including name changes. When the
+// board is unavailable, the CDB provides a code but no isToken flag.
+export function nativeCandidateName(card, ref) {
+  if (!card) return undefined;
+  if (card.private || card.hidden || card.isHidden || card.faceDown) return 'Carte face verso';
+  if (ref.location !== 4 || ref.overlay_sequence != null || card.isSetFaceDown
+    || (ref.position != null && ![1, 4].includes(ref.position))) return card.name;
+  if (card.isToken === true) return tokenDisplayName(card);
+  if (card.isToken == null && card.code === ref.code && card.currentNameCode == null) {
+    return tokenFrenchNameById(card.code) ?? card.name;
+  }
+  return card.name;
 }
 
 export function nativeCandidateLabel(name, effectText, ref, choosingPlayer) {

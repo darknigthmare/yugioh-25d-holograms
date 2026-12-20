@@ -7,6 +7,7 @@ import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { verifiedPlayableCard } from '../src/core/native/VerifiedCards.js';
 import { createTcgFormatPolicy } from '../src/core/tcg/TcgCardLegality.js';
 import { deckText, parseDeckList, deckReview } from '../src/ui/DeckExchange.js';
+import { loadJapaneseNames } from '../src/ui/CardIdentity.js';
 
 const {resources} = await loadNativeAuditInputs();
 const resolve = id => toolkit.createNativeCardTemplate(resources,id);
@@ -52,4 +53,76 @@ test('YDK registration applies combined copy limits and the October banlist to i
   assert.equal(check(89631139).valid,false);
   assert.equal(check(13203964).valid,true);
   assert.equal(deckReview({...deck,extraDeck:[resolve(483)]},'strict',options).valid,false);
+});
+
+function rejectedLine(value) {
+  let error;
+  try { parseDeckList('#created by Test\r\n#main\r\n// un commentaire\r\n\r\n' + value,resolve); }
+  catch (e) { error = e; }
+  assert.ok(error instanceof Error, 'A suggestion must never import a title or a print code');
+  assert.equal(error.lineNumber, 5);
+  assert.match(error.message, /^Ligne 5 · /);
+  return error.suggestions;
+}
+
+test('YDK suggests only exact card numbers, preserving leading zeros, printed aliases and homonyms',()=>{
+  for (const key of ['Téléportation Parallèle','teleportation parallele','Parallel Teleport','cid#21470','CID : 21470']) {
+    assert.deepEqual(rejectedLine(key), [{id:483,number:'00000483',name:'Téléportation Parallèle'}]);
+  }
+  for (const [key,numbers] of [
+    ['7',['67048711']], ['blar-fr10k',['00010000']], ['BLAREN10K',['00010000']],
+    ['Crocodile',['77699839']], ['Horloge Pyro de la Destinee',['01082946']],
+    ['Helpoemer, Choriste du Dieu du Soleil',['82951145']],
+    ['Magicien Sombre',['36996508','46986414']], ['CID 4041',['36996508','46986414']],
+    ['LDD-F047',['24094653','27847700']]
+  ]) {
+    const matches = rejectedLine(key);
+    assert.deepEqual(matches.map(v=>v.number).sort(), numbers, key);
+    for (const match of matches) {
+      const corrected = parseDeckList('#main\n' + match.number,resolve);
+      assert.equal(Number(corrected.mainDeck[0].id),match.id);
+    }
+  }
+});
+
+test('YDK never guesses from partial titles, product numbers, unknown numbers or URLs',()=>{
+  for (const key of ['Dragon Blanc', 'BLAR-FR10', 'PID 1234', 'CID #999999999', '00000007', '999999999', '0000000000',
+    'https://example.com/483', '-7', '-483', '483.png', '483 483', 'https://example.com', 'x'.repeat(257)]) {
+    assert.deepEqual(rejectedLine(key),[],key);
+  }
+  const numbers = resolve(483);
+  for (const [section,count] of [['mainDeck',61],['extraDeck',16],['sideDeck',16]]) {
+    assert.throws(()=>deckText({mainDeck:[numbers],[section]:Array(count).fill(numbers)}), /Trop de cartes/);
+  }
+  assert.throws(()=>deckText({mainDeck:[null]}),/Numéro non vérifié/);
+});
+
+test('YDK recognizes optional Japanese titles and readings and labels unprinted game IDs explicitly',async()=>{
+  assert.ok(await loadJapaneseNames());
+  for (const key of ['青眼の白龍','ブルーアイズ・ホワイト・ドラゴン']) {
+    assert.deepEqual(rejectedLine(key).map(v=>v.number),['89631139']);
+  }
+  const [unprinted] = rejectedLine('Diabellstar, the Seeker of Sinful Spoils');
+  assert.equal(unprinted.number,'100461000');
+  assert.match(unprinted.name,/identifiant du jeu/);
+});
+
+test('YDK treats the 64 KiB limit as UTF-8 bytes for pasted text',()=>{
+  const text = '//'+'é'.repeat(32762)+'\n#main\n483';
+  assert.equal(Buffer.byteLength(text),65536);
+  assert.equal(parseDeckList(text,resolve).mainDeck.length,1);
+  assert.throws(()=>parseDeckList(text+' ',resolve),/trop volumineux/);
+});
+
+test('YDK review points to section errors, forbidden cards and all equivalent copies across sections',()=>{
+  const source = ['#main','36996508','//','46986414','36996508','','#extra','00000483','!side','46986414','68462976'];
+  const deck = parseDeckList(source.join('\r\n'),resolve);
+  const review = deckReview(deck,'strict',options);
+  assert.equal(review.valid,false);
+  assert.ok(review.issues.some(v=>/^Ligne 8 · Téléportation Parallèle .*Main Deck/.test(v)));
+  assert.equal(review.issues.filter(v=>v.startsWith('Ligne 8 ·')).length,1);
+  assert.ok(review.issues.some(v=>/^Ligne 11 · Village Secret des Magiciens .*interdite/.test(v)));
+  assert.ok(review.issues.some(v=>/^Lignes 2, 4, 5, 10 · Magicien Sombre .*4 exemplaires/.test(v)));
+  assert.deepEqual(Object.keys(deck),['mainDeck','extraDeck','sideDeck']);
+  assert.ok(deckReview({...deck},'strict',options).issues.every(v=>!v.startsWith('Ligne')));
 });

@@ -1,8 +1,9 @@
 import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice } from './NativeFieldProtection.js';
+import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
-  singleRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
-import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
+  offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
+import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateName, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { cardIdentity } from '../../ui/CardIdentity.js';
 import { getNativeCardTemplate } from './NativeCardRegistry.js';
@@ -121,7 +122,7 @@ function mayLabelReference(ref, prompt, options) {
 function cardCandidate(ref, index, prompt, options, known = mayLabelReference(ref, prompt, options) && integer(ref.code, 1)) {
   // In particular, never resolve code=0 against a mirror containing its real code.
   const card = known ? options.resolveCard?.(ref) ?? readMetadata(options.metadata, ref.code) : null;
-  const name = known ? card?.name ?? `Carte ${ref.code}` : 'Carte face verso';
+  const name = known ? nativeCandidateName(card, ref) ?? `Carte ${ref.code}` : 'Carte face verso';
   const effectText = known && ref.description != null ? descriptionLabel(ref.description, options, ref.code, '') : '';
   return { uid: String(index), name, label: nativeCandidateLabel(name, effectText, ref, prompt.player),
     ...(known && ([1, 16, 32, 64].includes(ref.location)
@@ -1123,12 +1124,17 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 575, 575n].includes(options.selectionHint);
-    const removal = kind === 'SELECT_EFFECTYN' && singleRemovalTrigger(prompt, options.cardReader);
+    const single = kind === 'SELECT_EFFECTYN';
+    const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
+    const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
     if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();
       options.chain = field?.chain;
       options.opposingZones = field?.players?.[1 - prompt.player];
+      if (removal) {
+        options.removalProtection = nativeRemovalProtection(runtime, 1 - prompt.player, options.opposingZones, options.cardReader);
+      }
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.graveTargets = runtime.graveTargets;
       options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;

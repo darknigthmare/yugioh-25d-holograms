@@ -149,16 +149,24 @@
         </div>
         <details id="ydk-panel">
           <summary>Importer ou exporter un Deck YDK</summary>
-          <p>Choisissez un fichier ou collez une liste. Vérifiez le résultat avant de remplacer votre Deck. Les variantes d’illustration sont regroupées par carte dans le moteur.</p>
+          <p>Choisissez un fichier ou collez une liste YDK de 64 Kio maximum. Vous pourrez comparer les trois sections avant de remplacer votre Deck.</p>
           <input type="file" id="ydk-file" accept=".ydk,.txt" hidden>
-          <textarea id="ydk-text" maxlength="65536" rows="5" spellcheck="false" aria-label="Liste YDK à vérifier" placeholder="#main&#10;89631139&#10;46986414&#10;#extra&#10;!side"></textarea>
+          <textarea id="ydk-text" aria-describedby="ydk-status" rows="5" spellcheck="false" aria-label="Liste YDK à vérifier" placeholder="#main&#10;89631139&#10;46986414&#10;#extra&#10;!side"></textarea>
           <div class="builder-toolbar">
             <button type="button" class="btn" id="ydk-open">Choisir un fichier</button>
             <button type="button" class="btn" id="ydk-check">Vérifier la liste</button>
             <button type="button" class="btn" id="ydk-export">Exporter mon Deck</button>
           </div>
           <div role="status"><p id="ydk-status"></p><ul id="ydk-issues"></ul></div>
-          <button type="button" class="btn" id="ydk-apply" hidden>Remplacer mon Deck</button>
+          <div id="ydk-suggestions" hidden></div>
+          <section id="ydk-preview" aria-labelledby="ydk-heading" hidden>
+            <h4 id="ydk-heading" tabindex="-1">Modifications de votre Deck</h4>
+            <div id="ydk-comparison"></div>
+            <div class="ydk-actions">
+              <button type="button" class="btn" id="ydk-cancel">Annuler</button>
+              <button type="button" class="btn" id="ydk-apply" hidden>Remplacer mon Deck</button>
+            </div>
+          </section>
         </details>
         <div class="builder-panels">
           <!-- Card Library List -->

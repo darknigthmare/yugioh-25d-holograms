@@ -2371,6 +2371,7 @@ bindDeckExchange(document.getElementById('ydk-panel'), {
   ready:ensureNativeCatalogue,
   resolve:id => nativeCatalogueToolkit.createNativeCardTemplate(nativeCatalogueResources,id),
   read:getCustomDeckCards,
+  stored:() => readStoredValue(STORAGE_KEYS.customDeck),
   context:() => ({mode:selectedGameMode, options:nativeBuilderOptions()}),
   replace:deck => {
     const ids = cards => cards.map(card => {

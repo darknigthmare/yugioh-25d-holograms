@@ -184,6 +184,16 @@ def run(page, url, out, view):
         'cards => cards.map(c => c.dataset.id)')
     assert sorted(view['graveyard']) == sorted([creator, HOLE]), view['graveyard']
     click('#btn-close-public-zone')
+    click('#btn-duel-recap')
+    click('#duel-recap [data-filter="zone"]')
+    rows = page.locator('#duel-recap .duel-recap-list li').all_inner_texts()
+    view['tokenHistory'] = [row for row in rows if name in row]
+    for event in ('Jeton invoqué', 'Jeton détruit'):
+        entries = [row for row in view['tokenHistory'] if event in row]
+        assert len(entries) == len(tokens) == len(set(entries)), (event, rows)
+    assert not any(english in row for row in rows)
+    board.capture(page, out, 'token-history', view)
+    click('#duel-recap .duel-recap-close')
     required = {f'/tokens/{kind}/{code}.jpg' for code in tokens for kind in ('cards', 'reference')}
     requested = set(view['requests'])
     assert (required <= requested) if sheep else required.isdisjoint(requested)
