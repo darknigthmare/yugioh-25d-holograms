@@ -14,15 +14,15 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   const items = Array.from(map.values());
   const included = items.filter(item => sourceOf(item) !== 'missing');
   assert.equal(items.length,14356);
-  assert.equal(included.length,497);
-  assert.equal(included.filter(row => row.limit !== null).length,482);
-  assert.equal(items.filter(row => row.limit > 0).length,13727);
+  assert.equal(included.length,498);
+  assert.equal(included.filter(row => row.limit !== null).length,483);
+  assert.equal(items.filter(row => row.limit > 0).length,13693);
   assert.equal(sourceOf(map.get(43422537)),'front');
   assert.equal(sourceOf(map.get(483)),'missing');
   assert.equal(sourceOf(map.get(645087)),'bundled');
-  assert.equal(sourceOf(map.get(36996508)),'missing');
+  assert.equal(sourceOf(map.get(36996508)),'bundled');
   assert.equal(map.get(3129527).limit,null);
-  assert.deepEqual(included.map(r=>r.id).filter(n => n===36996508),[]);
+  assert.deepEqual(included.map(r=>r.id).filter(n => n===36996508),[36996508]);
   assert.equal(items.filter(row => row.front).length,406);
 });
 
@@ -120,4 +120,17 @@ test('a stale thumbnail or hidden personal scan never reads image bytes',async (
     await Promise.resolve();
     assert.equal(reads,0);
   } finally { registerArtwork([],null); }
+});
+
+test('image imports can use only exact and unambiguous edition codes or CIDs',async()=>{
+  const {resolveArtworkFile}=await import('../src/ui/ArtworkStorage.js');
+  assert.equal(resolveArtworkFile('duad-fr059.jpg'),483);
+  assert.equal(resolveArtworkFile('CID-21470.webp'),483);
+  assert.equal(resolveArtworkFile('cid_21470.PNG'),483);
+  assert.equal(resolveArtworkFile('DKPN-JP001.jpeg'),20240828);
+  assert.equal(resolveArtworkFile('77699839.jpg'),131313131);
+  for (const filename of ['CID-4041.jpg','CID-4837.jpg','CID-0.jpg','../DUAD-FR059.jpg',
+    'DUAD-FR05.jpg','DUAD-FR059.jpg.png','DUAD-FR059.png?x','Starter Box.jpg','CID-21470.gif','A-0.jpg']) {
+    assert.equal(resolveArtworkFile(filename),null,filename);
+  }
 });

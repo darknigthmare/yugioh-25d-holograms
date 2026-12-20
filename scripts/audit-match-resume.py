@@ -169,7 +169,32 @@ def run_case(page, url, output, case, captures):
     assert page.locator('#side-deck-order').bounding_box()['y'] >= 0
     if not cutoff:
         capture('order')
+    search = page.locator('.side-search')
+    for query in ['dragon blanc aux yeux bleus', 'Blue-Eyes White Dragon', '89631139', 'CID 4007', 'LDD-F001']:
+        search.fill(query)
+        assert page.locator('.side-deck-card:not([hidden])').count() == 3, query
+    search.fill('zzzzzz')
+    assert page.locator('.side-result').inner_text() == 'Aucune carte trouvée'
+    click('.side-clear')
+    assert search.input_value() == ''
+    search.fill('CID 4007')
     click(MAIN)
+    assert search.input_value() == ''
+    assert page.locator('.side-preview a').get_attribute('href').endswith('cid=4007&request_locale=fr')
+    assert page.locator('.side-preview img').get_attribute('src') == '/cards/small/89631139.jpg'
+    assert 'ATK 3000' in page.locator('.side-details').inner_text()
+    click('.side-details summary')
+    assert page.locator('.side-details p').inner_text()
+    click('.side-only input')
+    assert page.locator('.side-deck-card:not([hidden])').count() == 5
+    assert page.locator('.side-deck-card:not([hidden]):not(.compatible)').count() == 0
+    assert not page.locator('.side-deck-content').evaluate('el => el.scrollWidth > el.clientWidth')
+    if not cutoff:
+        page.locator('.side-preview').scroll_into_view_if_needed()
+        capture('inspection')
+    click('.side-target')
+    assert page.locator(SIDE).evaluate('el => document.activeElement === el')
+    case['inspection'] = {'queries':5, 'matches':3, 'compatible':5, 'cid':4007}
     assert page.locator(SIDE).get_attribute('data-destination') == 'Main'
     assert page.locator(SIDE).evaluate("el => el.classList.contains('compatible')")
     click(SIDE)

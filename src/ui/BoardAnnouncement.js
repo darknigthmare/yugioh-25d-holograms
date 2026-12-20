@@ -1,3 +1,5 @@
+import { cardIdentity } from './CardIdentity.js';
+
 // Only the core's offered domain is indexed. Never search the current Deck,
 // the opponent's cards or the general catalogue to expand a restricted list.
 const kinds = new Set(['ANNOUNCE_CARD', 'ANNOUNCE_NUMBER', 'ANNOUNCE_RACE', 'ANNOUNCE_ATTRIB']);
@@ -13,28 +15,56 @@ export function isBoardAnnouncement(request) {
   return Array.isArray(entries) && entries.length > 0;
 }
 
+const numberKey = text => String(text).replace(/^0+(?=\d)/, '');
+
 function indexChoices(choices) {
   if (indexed.has(choices)) return indexed.get(choices);
+  // A passcode shown on a card may be an alias (e.g. Océan Légendaire
+  // announces Umi). Keep the native response separate from the public key.
+  const byCode = new Map();
   const entries = choices.map(choice => {
     const code = String(choice.passcode ?? choice.value);
-    const name = choice.name_fr || choice.name || choice.label;
-    const terms = [name, choice.name_en, choice.label, ...(choice.aliases || [])];
-    return { name, code, value: choice.value, artId: choice.artId || code, text: normalize(terms.join(' ')),
-      aliasPasscodes: choice.aliasPasscodes };
+    const codes = [code, ...(choice.aliasPasscodes ?? [])];
+    const primary = cardIdentity(code);
+    const records = [primary, ...(choice.aliasPasscodes ?? []).map(cardIdentity)].filter(Boolean);
+    const name = primary?.fr || choice.name_fr || choice.name || choice.label;
+    const terms = [name, choice.name, choice.name_en, choice.name_fr, choice.label, ...(choice.aliases || [])];
+    const item = { name, code, printed: primary?.passcode, value: choice.value, artId: choice.artId || code, records,
+      text: normalize(terms.concat(records.flatMap(row => [row.fr, row.en, row.masterDuel])).join(' ')) };
+    for (const id of [...codes, ...records.map(row => row.passcode)]) {
+      if (!id || !/^\d+$/.test(id)) continue;
+      const key = numberKey(id);
+      // Do not guess if the prompt itself attributes one number to two names.
+      if (!byCode.has(key)) byCode.set(key, item);
+      else if (byCode.get(key) !== item) byCode.set(key, null);
+    }
+    return item;
   });
   entries.sort((a, b) => compare(a.name, b.name) || compare(a.code, b.code));
-  indexed.set(choices, entries);
-  return entries;
+  const result = { entries, byCode };
+  indexed.set(choices, result);
+  return result;
+}
+
+export function announcementForPrint(choices, id) {
+  if (!/^\d{1,9}$/.test(id)) return null;
+  return indexChoices(choices).byCode.get(numberKey(id)) ?? null;
 }
 
 export function findAnnounceCards(choices, query) {
-  const rows = indexChoices(choices);
+  const { entries: rows, byCode } = indexChoices(choices);
   const needle = normalize(query);
   if (!needle) return rows;
   if (/^\d+$/.test(needle)) {
-    const code = needle.replace(/^0+(?=\d)/, '');
-    const exact = rows.find(row => row.code === code) ?? rows.find(row => row.aliasPasscodes?.includes(code));
+    const exact = byCode.get(numberKey(needle));
     if (exact) return [exact];
+  }
+  const cid = /^cid\s*(\d+)$/.exec(needle);
+  if (cid) return rows.filter(item => item.records.some(row => row.cid && row.cid === Number(cid[1])));
+  if (/^[a-z0-9]{2,} ?[a-z]*\d+$/i.test(needle) && /[a-z]/i.test(needle)) {
+    const ref = needle.replaceAll(' ', '').toUpperCase();
+    const matches = rows.filter(item => item.records.some(row => row.editions.some(e => e.replace('-', '') === ref)));
+    if (matches.length) return matches;
   }
   const terms = needle.split(' ');
   return rows.filter(row => terms.every(term => row.text.includes(term) || row.code.includes(term)));
@@ -42,7 +72,7 @@ export function findAnnounceCards(choices, query) {
 
 // Shared by the dock and its optional full-screen list. The tentative state
 // is local to this prompt. Only the confirmation button submits a wire value.
-export function createBoardAnnouncement({ parent, request, selection, cardImage, onStatus, onAnswer }) {
+export function createBoardAnnouncement({ parent, request, selection, cardImage, onStatus, onAnswer, onSelection }) {
   const doc = parent.ownerDocument;
   const active = control => parent.isConnected !== false && parent.contains(control);
   const node = (tag, className, label, host = parent) => {
@@ -63,7 +93,7 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
   };
   const cards = request.nativeKind === 'ANNOUNCE_CARD';
   const multiple = Boolean(request.multiple);
-  const entries = cards ? indexChoices(request.choices) : (multiple ? request.candidates : request.choices)
+  const entries = cards ? indexChoices(request.choices).entries : (multiple ? request.candidates : request.choices)
     .map(choice => ({ value: multiple ? String(choice.uid) : choice.value, name: choice.label }));
   const byValue = new Map(entries.map(item => [item.value, item]));
   const count = multiple ? request.minimum : 1;
@@ -78,9 +108,9 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
     search = node('input', 'board-announce-search');
     search.type = 'search';
     search.value = typeof selection?.query === 'string' ? selection.query : '';
-    search.placeholder = 'Nom ou numéro';
+    search.placeholder = 'Nom, numéro, CID ou édition';
     search.autocomplete = 'off';
-    search.setAttribute('aria-label', 'Rechercher parmi les cartes autorisées par nom ou numéro');
+    search.setAttribute('aria-label', 'Rechercher parmi les cartes autorisées par nom, numéro, CID ou édition');
     results = findAnnounceCards(request.choices, search.value);
   }
   const list = node('div', 'board-announce-grid' + (cards ? ' board-announce-cards' : ''));
@@ -103,11 +133,13 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
       el.disabled = count > 1 && chosen.size === count && !chosen.has(value);
     }
     confirm.disabled = chosen.size !== count;
+    if (cards) onSelection?.([...chosen]);
     const names = [...chosen].map(value => byValue.get(value).name).join(', ');
     onStatus(names ? (count > 1 ? chosen.size + '/' + count + ' · ' : 'Annonce · ') + names
       : cards ? results.length === 0 ? 'Aucune carte autorisée pour cette recherche.'
         : results.length + (results.length === 1 ? ' carte autorisée' : ' cartes autorisées')
-        : count === 1 ? 'Choisissez une réponse.' : 'Choisissez ' + count + ' réponses.');
+        : count === 1 ? 'Choisissez une réponse.' : 'Choisissez ' + count + ' réponses.',
+      cards && !names && !search.value);
   };
   const render = () => {
     list.replaceChildren();
@@ -132,7 +164,7 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
       }, list);
       if (cards) {
         el.setAttribute('data-code', item.code);
-        el.setAttribute('aria-label', name + ' · ' + item.code);
+        el.setAttribute('aria-label', name + ' · ' + (item.printed || item.code));
         const src = /^[1-9]\d{0,9}$/.test(item.artId) && cardImage?.(item.artId);
         if (src && !/\/(?:custom-card-back|native-unknown)\.png$/.test(src)) {
           const image = node('img', 'board-announce-image', null, el);
@@ -142,7 +174,7 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
           image.src = src;
         }
         const label = node('span', 'board-announce-name', name, el);
-        node('small', 'board-announce-code', item.code, label);
+        node('small', 'board-announce-code', item.printed || item.code, label);
       }
       visible.push({ el, value });
     }
@@ -157,5 +189,18 @@ export function createBoardAnnouncement({ parent, request, selection, cardImage,
     render();
   });
   render();
-  return { values, refresh };
+  // The chosen name remains tentative until the player confirms in the
+  // dock. Reuse its exact number so a round trip through the list is stable.
+  const pick = value => {
+    const item = byValue.get(value);
+    if (!cards || !item || !active(search)) return;
+    const toggleOff = chosen.has(value);
+    chosen.clear();
+    if (!toggleOff) chosen.add(value);
+    search.value = item.printed || item.code;
+    results = [item];
+    page = 0;
+    render();
+  };
+  return { values, refresh, pick };
 }

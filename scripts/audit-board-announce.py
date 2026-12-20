@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Announce a card, attribute, type and number using a legal TCG Advanced Deck.
+"""Announce a card, attribute, type and number in TCG Advanced and free play.
 
 The only fixtures are a registered Deck and the shared deterministic shuffle.
 No engine calls, generated answers or inspection of an opponent's hand or Deck.
@@ -38,25 +38,32 @@ ZONE = '.card-zone[data-side="player"]'
 CARD = 'ANNONCER UNE CARTE'
 
 
-def fixture():
+def fixture(opening=OPENING):
     draft = piles.fixture(False)
     # Positions drawn by the shared deterministic shuffle. Main/Extra/Side
     # legality is also checked by the production TCG Advanced validator.
-    for index, code in zip([11, 14, 18, 4, 25], OPENING):
+    for index, code in zip([11, 14, 18, 4, 25], opening):
         draft['main'][index] = code
+    # A second Prohibition remains in the Main Deck and can be named
+    # directly from the hand. The only Magician is still in that hand.
+    draft['main'][0] = PROHIBITION
     assert len(draft['main']) == 40
     assert max(Counter(draft['main']).values()) <= 3
     return draft
 
 
 def run(page, url, out, case, baseline):
+    # Crossout Designator is forbidden in the October 2026 TCG format.
+    # Only use it in free play and exercise the new TCG format separately.
+    strict = case['mode'] == 'strict'
+    opening = [BLUE, *OPENING[1:]] if strict else OPENING
     touch = case['width'] < 600
     page.set_default_timeout(35000)
     page.on('pageerror', lambda error: case['errors'].append(str(error)))
     page.on('requestfailed', lambda r: case['errors'].append(urlsplit(r.url).path)
             if '/native/' in r.url else None)
     page.add_init_script(ui.RNG_FIXTURE)
-    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(fixture()))});")
+    page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(fixture(opening)))});")
     response = page.goto(url, wait_until='domcontentloaded')
     assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
     assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
@@ -144,16 +151,38 @@ def run(page, url, out, case, baseline):
         if restricted:
             # Crossout offers distinct names still in the registered Main
             # Deck. The hand contains a Magician but the Deck does not.
-            available = set(fixture()['main']) - set(OPENING)
+            available = set(Counter(fixture()['main']) - Counter(OPENING))
             # A Legendary Ocean is always treated as Umi. Crossout offers
             # only its effective name, even when searching for the alias.
             available.remove(LEGENDARY_OCEAN)
             available.add(UMI)
-            assert len(available) == 15
+            assert len(available) == 16
             if not baseline:
                 listed = page.locator(OPTION).evaluate_all('els=>els.map(el=>String(Number(el.dataset.code)))')
                 assert Counter(listed) == Counter(available), listed
                 capture('restricted', pending=True)
+                hand_target = f'#player-hand .board-decision-target[data-id="{PROHIBITION}"]'
+                assert page.locator('#player-hand .board-decision-target').count() == 1
+                toggle = f'{DOCK} .board-announce-toggle'
+                click(toggle)
+                assert not search.is_visible()
+                click(hand_target)
+                assert search.input_value() == PROHIBITION
+                assert page.locator(hand_target).get_attribute('aria-pressed') == 'true'
+                capture('hand-name', pending=False)
+                click(toggle)
+                assert search.input_value() == PROHIBITION and search.is_visible()
+                assert page.locator(CONFIRM).is_enabled()
+                search.fill('CID 4041')
+                assert not page.locator(OPTION).count()
+                assert page.locator(hand_target).get_attribute('aria-pressed') == 'false'
+                assert page.locator(CONFIRM).is_disabled()
+                for query in ['CID 5387', 'SD4-FR020']:
+                    search.fill(query)
+                    assert page.locator(OPTION).get_attribute('data-code') == UMI
+                for query in ['CID 4007', 'LDD-F001']:
+                    search.fill(query)
+                    assert page.locator(OPTION).get_attribute('data-code') == BLUE
                 search.fill('a legendary ocean')
                 assert page.locator(OPTION).count() == 1
                 assert page.locator(OPTION).get_attribute('data-code') == UMI
@@ -189,13 +218,31 @@ def run(page, url, out, case, baseline):
             click(f'{DOCK} .board-announce-previous')
             assert codes() == first
             case['trace'].append({'pageSizes': [len(first), len(second)]})
+            if strict:
+                target = f'#player-hand .board-decision-target[data-id="{BLUE}"]'
+                toggle = f'{DOCK} .board-announce-toggle'
+                click(toggle)
+                click(target)
+                assert search.input_value() == BLUE
+                assert page.locator(target).get_attribute('aria-pressed') == 'true'
+                capture('hand-name')
+                click(toggle)
+                assert search.is_visible()
+            monster = f'{ZONE}[data-zone-type="monster"].board-decision-target:has(.card-entity[data-id="{MAGICIAN}"])'
+            click(monster)
+            assert search.input_value() == MAGICIAN
+            assert page.locator(monster).get_attribute('aria-pressed') == 'true'
+            capture('field-name')
+            click(monster)
+            assert page.locator(CONFIRM).is_disabled()
+            assert page.locator(monster).get_attribute('aria-pressed') == 'false'
             # A Legendary Ocean is always treated as Umi. Searching for
             # the printed name must lead to the legal announcement code.
             search.fill('a legendary ocean')
             assert codes() == [UMI], codes()
             search.fill(LEGENDARY_OCEAN.zfill(8))
             assert codes() == [UMI], codes()
-            for number in ['10000110', '10000120', '00064865']:
+            for number in ['10000110', '10000120'] + (['00064865'] if strict else []):
                 search.fill(number)
                 assert not codes(), (number, codes())
             for number in ['55144522', '88264978']:
@@ -240,7 +287,7 @@ def run(page, url, out, case, baseline):
         if not baseline:
             labels = page.locator(OPTION).all_text_contents()
             if stage == 'number':
-                assert labels == [str(v) for v in range(500, 3001, 500)], labels
+                assert labels == [str(v) for v in range(500, 3501 if strict else 3001, 500)], labels
             if stage == 'attribute':
                 assert len(labels) == 7 and 'DIVIN' in labels
             if stage == 'type':
@@ -268,28 +315,30 @@ def run(page, url, out, case, baseline):
         page.locator('#public-zone-modal').wait_for(state='hidden')
         return cards
 
-    page.locator('input[name="game-mode"][value="strict"]').check()
+    mode = 'input[name="game-mode"][value="' + case['mode'] + '"]'
+    page.locator(mode).check()
     click('[data-deck-id="custom"]')
     ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
     assert page.locator('#deck-validity-badge').inner_text() == 'Deck valide'
-    assert page.locator('input[name="game-mode"][value="strict"]').is_checked()
+    assert page.locator(mode).is_checked()
     click('#btn-start-duel')
     click('#decision-options button:has-text("JE COMMENCE")')
     page.locator('#start-modal').wait_for(state='hidden')
     page.wait_for_selector('#player-hand .card-entity')
     board.settle(page, case['trace'], touch)
-    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(OPENING)
-    # One legal copy to banish. Check the real public pile after resolution.
-    play(CROSSOUT)
-    announce_card(BLUE, True)
-    board.wait_dock(page, 'CHOISIR LES CARTES')
-    click('#player-deck-zone.board-decision-target')
-    assert page.locator('.board-pile-option').count() == 1
-    click('.board-pile-option')
-    click(CONFIRM)
-    settle()
-    case['banished'] = public_pile('player', 'banished')
-    assert case['banished'] == [BLUE]
+    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(opening)
+    if not strict:
+        # One legal copy to banish. Check the real public pile after resolution.
+        play(CROSSOUT)
+        announce_card(BLUE, True)
+        board.wait_dock(page, 'CHOISIR LES CARTES')
+        click('#player-deck-zone.board-decision-target')
+        assert page.locator('.board-pile-option').count() == 1
+        click('.board-pile-option')
+        click(CONFIRM)
+        settle()
+        case['banished'] = public_pile('player', 'banished')
+        assert case['banished'] == [BLUE]
 
     # The AI chooses its own card. Only inspect it once it is in the GY.
     play(ABYSSAL)
@@ -306,7 +355,7 @@ def run(page, url, out, case, baseline):
     announce_value('ANNONCER UN NOMBRE', '1500', 'number')
     board.wait_dock(page, 'CHOISIR LES CARTES')
     ui.wait_until(page, "()=>document.querySelector('#player-lp').innerText === '5500'")
-    assert page.locator('#player-hand .board-decision-target').count() == 1
+    assert page.locator('#player-hand .board-decision-target').count() == (2 if strict else 1)
     click(f'#player-hand .board-decision-target[data-id="{MAGICIAN}"]')
     click(CONFIRM)
     settle()
@@ -319,8 +368,9 @@ def run(page, url, out, case, baseline):
     settle()
     final = capture('resolved')
     assert final['ownField'] == [MAGICIAN, PROHIBITION] and final['lp'] == 5500
-    assert final['hand'] == 0 and final['deck'] == 34 and final['gy'] == 3
-    assert final['banished'] == final['oppGy'] == 1
+    assert (final['hand'], final['deck'], final['gy'], final['banished']) == (
+        (1, 35, 2, 0) if strict else (0, 34, 3, 1))
+    assert final['oppGy'] == 1
     assert not final['dock'] and not final['modal'] and page.locator('#btn-end-turn').is_enabled()
     assert not case['errors'], case['errors']
     case['passed'] = True
@@ -345,14 +395,16 @@ def main():
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(executable_path=args.chromium, headless=True)
-                for width, height in [(1366, 900), (390, 844)]:
-                    case = {'width': width, 'height': height, 'errors': [], 'trace': [], 'stages': []}
+                modes = ['native'] if args.baseline else ['strict', 'native']
+                for mode, width, height in [(m, w, h) for m in modes for w, h in [(1366, 900), (390, 844), (320, 740)]]:
+                    case = {'mode': mode, 'width': width, 'height': height, 'errors': [], 'trace': [], 'stages': []}
                     report['cases'].append(case)
                     context = browser.new_context(viewport={'width': width, 'height': height},
                                                   is_mobile=width < 600, has_touch=width < 600, reduced_motion='reduce')
                     page = context.new_page()
                     try:
-                        run(page, url, output, case, args.baseline)
+                        (output / mode).mkdir(exist_ok=True)
+                        run(page, url, output / mode, case, args.baseline)
                     except Exception as error:
                         case['failure'] = repr(error)
                         page.screenshot(path=str(output / f'{width}-failure.png'), animations='disabled')

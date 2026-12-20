@@ -1,3 +1,5 @@
+import { cardIdentity } from '../ui/CardIdentity.js';
+import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { PRODUCTS, productGuide, getSealedCard, SEALED_CARD_IDS } from './Products.js';
 import { ALBUM_KEY, addProduct, printKey, restoreAlbum, serializeAlbum } from './Album.js';
 import { FINISHES, createFoilCard } from './Finishes.js';
@@ -86,7 +88,9 @@ const productPackaging = (product, mode, options) => createPackaging(mode === 'c
   ? { ...product, coverCard: product.classicCoverCard } : product, options);
 const matchCard = (card, query) => {
   const c = getSealedCard(card.id);
-  return normalized(c.name + ' ' + (c.name_en ?? '') + ' ' + passcode(card.id)).includes(query)
+  const identity = cardIdentity(c.id);
+  return [c.name, c.name_en, identity?.fr, identity?.en, identity?.masterDuel, passcode(card.id), identity?.cid && 'CID '+identity.cid]
+    .some(term => term && normalized(term).includes(query))
     || references(card).some(r => normalized(r.code + ' ' + r.expansion).includes(query));
 };
 
@@ -758,6 +762,11 @@ export class SealedRoom {
       } catch { message.textContent = 'Catalogue TCG indisponible. Réessayez dans un instant.'; }
       finally { add.disabled = false; }
     }, 'se-add','se-primary','pack');
+    if (getTcgAdvancedRestriction(card.id).copyLimit === 0) {
+      add.disabled = true;
+      add.textContent = 'Interdite en TCG';
+      message.textContent = 'Vous pouvez conserver cette carte dans la collection. La liste Advanced actuelle interdit son ajout au Deck.';
+    }
     const close = button('Fermer la carte', () => this.hidePopup(), 'se-inspect-close','se-icon','close');
     const equip = button('', () => {
       const undo = this.album.equipped.get(card.id) === card.rarity;

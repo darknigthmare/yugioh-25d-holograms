@@ -3,7 +3,7 @@ import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt
 import { hasPrintReference } from './PrintReferences.js';
 import { getMission } from '../content/SoloCampaign.js';
 import { NATIVE_CARDS, getNativeFieldEligibility } from '../core/native/NativeCardRegistry.js';
-import { getTcgAdvancedRestriction, TCG_FORMAT_SNAPSHOT_DATE } from '../core/tcg/TcgAdvancedFormat.js';
+import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 
 // Public print details for illustrated cards outside the lightweight registry.
 // Source: public/native/card-data.json, projected by createNativeTcgCardTemplate.
@@ -32,18 +32,21 @@ for (const [id, name, race, type] of [
     type: type === 'trap' ? 'Trap Card' : 'Spell Card' });
 }
 
+// The product pool predates the October list. Do not lose earlier pulls or
+// alter seeded packs when a card becomes forbidden in registered Decks.
+const productSnapshot = { asOf:'2026-10-08' };
 const registered = NATIVE_CARDS.filter(c => {
   if (!c.isFieldSpell) return true;
   // Same precedence as TcgCardLegality. A provider date alone does not
   // supersede a database marked OCG-only (OcgScope.TCG is bit 0x2).
-  const status = getNativeFieldEligibility(c, 'TCG', { asOf: TCG_FORMAT_SNAPSHOT_DATE });
+  const status = getNativeFieldEligibility(c, 'TCG', productSnapshot);
   return status.allowed && (status.evidence === 'primary-publication' || (c.nativeOT & 0x2));
 });
 // Keep only canonical, illustrated passcodes. The independent CDB audit in
 // sealed-products.test.mjs checks English identity and printed characteristics.
 const cards = new Map();
 for (const card of [...registered, ...additionalPrints]) {
-  if (getTcgAdvancedRestriction(card).copyLimit === 0) continue;
+  if (getTcgAdvancedRestriction(card,productSnapshot).copyLimit === 0) continue;
   const id = Number(card.id);
   const reference = getNativeCardReferenceArt(id);
   if (!/^[1-9]\d{0,7}$/.test(card.id) || cards.has(id)

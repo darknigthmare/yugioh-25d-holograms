@@ -25,10 +25,10 @@ test('spell and trap emblems fill precisely the unillustrated catalogue, without
   assert.equal(proxy.length,4626);
   assert.equal(filter({family:'trap',source:'proxy'}).length,2083);
   assert.equal(filter({family:'spell',source:'proxy'}).length,2543);
-  assert.equal(filter({format:'legal',source:'proxy'}).length,4490);
+  assert.equal(filter({format:'legal',source:'proxy'}).length,4482);
   assert.equal(filter({format:'out',source:'proxy'}).length,105);
-  assert.equal(filter({format:'banned',source:'proxy'}).length,31);
-  assert.equal(filter({format:'limited',source:'proxy'}).length,46);
+  assert.equal(filter({format:'banned',source:'proxy'}).length,39);
+  assert.equal(filter({format:'limited',source:'proxy'}).length,45);
   assert.equal(filter({family:'spell',race:'Field',source:'proxy'}).length,5);
   assert.equal(filter({family:'trap',race:'Field'}).length,0);
   assert.equal(filter({query:'00000483'})[0].card.id,'483');

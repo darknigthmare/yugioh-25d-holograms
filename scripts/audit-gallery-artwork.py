@@ -46,12 +46,12 @@ def check(page, url, width, output):
     click('#btn-open-gallery')
     page.wait_for_selector('#mg-host canvas')
     page.select_option('#mg-mode', 'illustrated')
-    assert count('#mg-count') == 104
+    assert count('#mg-count') == 105
     page.select_option('#mg-mode', 'reference')
     assert count('#mg-count') == 51
     assert not page.is_visible('#mg-up')
     page.select_option('#mg-mode', 'bundled')
-    assert count('#mg-count') == 53
+    assert count('#mg-count') == 54
     page.fill('#mg-query', '00645087')
     page.wait_for_selector('#mg-host [data-monster="645087"]')
     assert 'manuel' in page.inner_text('#mg-credit')
@@ -132,9 +132,9 @@ def check(page, url, width, output):
       }
       return paths.length;
     }""", list(manifest.values()))
-    assert decoded == 91
+    assert decoded == 92
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
-    return dict(width=width, decoded=decoded, monsterComparisons=104, preset=51, manual=53,
+    return dict(width=width, decoded=decoded, monsterComparisons=105, preset=51, manual=54,
                 spellsAndTraps=393, newSpells=23, newTraps=15, realDoubleSummon=True,
                 keyboard=True, overlay=True, activation=True, errors=errors)
 

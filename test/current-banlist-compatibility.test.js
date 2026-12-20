@@ -5,7 +5,8 @@ import { canAddDeckBuilderCard, validateCustomDeck } from '../src/ui/DeckBuilder
 import { getDeckCopyIdentity } from '../src/core/CardNameRules.js';
 import { STARTER_CARDS, EXTRA_DECK_CARDS } from '../src/cards.js';
 
-const CURRENT_LIST = 'TCG_EU_2026_09_21';
+const CURRENT_LIST = 'TCG_EU_2026_10_19';
+const SEPTEMBER_LIST = 'TCG_EU_2026_09_21';
 const PREVIOUS_LIST = 'TCG_EU_2026_05_18';
 
 function deck(specialCards = []) {
@@ -16,7 +17,7 @@ function deck(specialCards = []) {
   return { mainDeck, extraDeck: [], sideDeck: [{ id: 'side-fixture', card_type: 'monster', type: 'Normal Monster' }] };
 }
 
-test('fresh and restarted Matches default to the verified September 21 list', () => {
+test('fresh and restarted Matches default to the verified October 19 list', () => {
   const match = new MatchEngine();
   assert.equal(match.getMatchState().banlistId, CURRENT_LIST);
   match.startMatch({ decks: { player: deck(), opponent: deck() } });
@@ -45,7 +46,7 @@ test('a saved May 18 Match preserves its list and resumes legal siding and match
   assert.equal(MatchEngine.deserialize(restored.serialize()).getMatchWinner(), 'player');
 });
 
-for (const listId of [CURRENT_LIST, PREVIOUS_LIST]) {
+for (const listId of [CURRENT_LIST, SEPTEMBER_LIST, PREVIOUS_LIST]) {
   test(`${listId}: printed and numeric Left Leg identities share the one-copy limit across sections`, () => {
     const match = new MatchEngine();
     const cards = deck([{ id: '07902349', name: 'Left Leg', card_type: 'monster', type: 'Normal Monster' }]);
@@ -57,10 +58,10 @@ for (const listId of [CURRENT_LIST, PREVIOUS_LIST]) {
     });
   });
 
-  test(`${listId}: local restriction limits stay Pot of Greed zero, Monster Reborn one and others three`, () => {
+  test(`${listId}: local restriction limits include Secret Village only from October`, () => {
     const match = new MatchEngine();
     for (const template of [...STARTER_CARDS, ...EXTRA_DECK_CARDS]) {
-      const expected = String(template.id) === '55144522' ? 0
+      const expected = String(template.id) === '55144522' || (listId === CURRENT_LIST && String(template.id) === '68462976') ? 0
         : String(template.id) === '83764718' ? 1 : 3;
       const cards = deck();
       if (template.belongsInExtraDeck || template.extra_type) {

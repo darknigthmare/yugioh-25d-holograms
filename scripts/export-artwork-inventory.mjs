@@ -23,7 +23,8 @@ const fields = {
   id: 'Identifiant', passcode: 'Passcode', categorie: 'Catégorie', nom: 'Nom', nomAnglais: 'Nom anglais',
   statutTcg: 'Statut TCG', limiteTcg: 'Exemplaires max. TCG', dateTcg: 'Date du catalogue TCG',
   illustration: 'Illustration', fichierAttendu: 'Fichier attendu', cheminLocal: 'Image fournie', nomFr:'Nom français', nomActuel:'Nom anglais de référence',
-  cid:'CID', editions:'Éditions répertoriées', lien:'Type de lien', konami:'Konami', source:'Source de la fiche', fiche:'Fiche de référence'
+  cid:'CID', editions:'Éditions répertoriées', lien:'Type de lien', konami:'Konami', source:'Source de la fiche', fiche:'Fiche de référence',
+  aliasFr:'Nom français Master Duel', tiragesSansNumero:'Tirages japonais sans numéro'
 };
 
 export function artworkInventory(resources) {
@@ -47,7 +48,7 @@ export function artworkInventory(resources) {
       const file = statSync(new URL('../public' + path, import.meta.url));
       assert.ok(file.isFile() && file.size > 0, 'Image invalide ' + path);
     }
-    const {cid,fr,en,passcode,editions} = cardIdentity(id);
+    const {cid,fr,en,passcode,editions,masterDuel,unnumbered} = cardIdentity(id);
     return {
       id, passcode,
       categorie: categories[card.card_type], nom: card.name, nomAnglais: card.name_en || card.name,
@@ -57,7 +58,8 @@ export function artworkInventory(resources) {
       fichierAttendu: id + '.jpg', cheminLocal: path,
       nomFr:fr, nomActuel:en, cid, editions:editions.join(' · '),
       lien:cid ? 'Fiche' : 'Recherche', konami:officialSearch(card),
-      source:cardReference(card).provider, fiche:cardReference(card).url
+      source:cardReference(card).provider, fiche:cardReference(card).url,
+      aliasFr:masterDuel, tiragesSansNumero:unnumbered.map(p => p.name).join(' · ')
     };
   });
   assert.equal(cards.filter(c => c.limiteTcg !== null).length, getNativeTcgCardCatalogueCount(resources));

@@ -1,5 +1,6 @@
 import {
   CURRENT_TCG_BANLIST_ID, createCurrentTcgBanlist,
+  SEPTEMBER_TCG_BANLIST_ID, createSeptemberTcgBanlist,
   getTcgSnapshotCopyIdentity, TCG_SWISS_POLICY
 } from './tcg/TcgAdvancedFormat.js';
 
@@ -58,6 +59,7 @@ export class MatchEngine {
         ],
         semi_limited: []
       },
+      [SEPTEMBER_TCG_BANLIST_ID]: createSeptemberTcgBanlist(),
       [DEFAULT_BANLIST_ID]: createCurrentTcgBanlist()
     };
 

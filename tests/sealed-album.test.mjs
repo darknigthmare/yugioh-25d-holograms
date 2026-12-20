@@ -175,3 +175,11 @@ test('standard receipts never silently become classic after a version or mode ch
     assert.equal(restored.total, 2);
   }
 });
+
+test('a Secret Village already collected remains in the album and keeps its finish under the October list', () => {
+  const prior = {v:1,opened:1,items:[[68462976,'super',2]],equipped:['68462976/super']};
+  const album = restoreAlbum(JSON.stringify(prior));
+  assert.equal(album.total,2);
+  assert.equal(album.equipped.get(68462976),'super');
+  assert.deepEqual(restoreAlbum(serializeAlbum(album)),album);
+});

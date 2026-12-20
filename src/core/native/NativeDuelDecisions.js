@@ -989,7 +989,15 @@ function optionalChainIndex(prompt, options) {
       && ref.description === 0n && ATTACK_TRAPS.has(code);
   });
   if (index >= 0) return index;
-  return opposingLink && !triggers ? counterActivationIndex(prompt, options) : null;
+  if (triggers) return null;
+  if (opposingLink) return counterActivationIndex(prompt, options);
+  // A "would be Summoned" window precedes the success timing flags. Require
+  // both a public native announcement and an empty chain. Monster Reborn,
+  // for instance, can be countered on activation, never midway through it.
+  if (!chain.length && !ownTiming && !timing && options.summoningPlayer === 1 - prompt.player) {
+    return counterActivationIndex(prompt, options, true);
+  }
+  return null;
 }
 
 // Transmission Gear repeats tied rounds. Sample a fresh, unbiased move
@@ -1098,6 +1106,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       options.chain = field?.chain;
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.graveTargets = runtime.graveTargets;
+      options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;
     }
     return current() ? chooseNativeAIResponse(prompt, options) : null;
   }

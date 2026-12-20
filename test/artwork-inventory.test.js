@@ -13,12 +13,12 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   assert.equal(new Set(cards.map(c => c.fichierAttendu)).size, cards.length);
   assert.equal(cards.filter(c => c.illustration === 'Carte complète').length, 406);
-  assert.equal(cards.filter(c => c.illustration === 'Illustration recadrée').length, 91);
+  assert.equal(cards.filter(c => c.illustration === 'Illustration recadrée').length, 92);
   const missing = cards.filter(c => c.illustration === 'Manquante');
   assert.deepEqual(['Monstre', 'Magie', 'Piège'].map(kind => missing.filter(c => c.categorie === kind).length),
-    [9271, 2520, 2068]);
+    [9270, 2520, 2068]);
   assert.deepEqual([null, 0, 1, 2, 3].map(n => cards.filter(c => c.limiteTcg === n).length),
-    [508, 121, 94, 7, 13626]);
+    [507, 156, 93, 7, 13593]);
   const card = id => cards.find(c => c.id === String(id));
   assert.equal(card(483).passcode, '00000483');
   assert.equal(card(483).fichierAttendu, '483.jpg');
@@ -36,13 +36,13 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   assert.equal(card(98978921).cheminLocal, '/tokens/duel-small/98978921.jpg');
   assert.equal(card(14470845).cheminLocal, '/artwork/14470845.jpg');
   assert.equal(card(645087).cheminLocal, '/tokens/generators/645087.jpg');
-  assert.equal(card(36996508).cheminLocal, null);
+  assert.equal(card(36996508).cheminLocal, '/artwork/36996508.jpg');
   assert.ok(card(46986414).cheminLocal);
 
   const folder = await mkdtemp(join(tmpdir(), 'artwork-inventory-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const output = join(folder, 'export');
-  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 497, manquantes: 13859 });
+  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 498, manquantes: 13858 });
   assert.deepEqual(await readdir(output).then(files => files.sort()),
     ['cartes.csv', 'cartes.json', 'manquantes.csv', 'manquantes.json']);
   for (const [filename, rows] of [['cartes', cards], ['manquantes', missing]]) {

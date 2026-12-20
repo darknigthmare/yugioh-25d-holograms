@@ -12,9 +12,9 @@ const M = C.OcgMessageType, R = C.OcgResponseType, I = C.SelectIdleCMDAction, B 
 const team = { startingDrawCount: 0, drawCountPerTurn: 0 };
 
 // Use the pinned card scripts unchanged, with all placements before Start.
-async function session(t, cards, ai = 1) {
+async function session(t, cards, ai = 1, startingLP = 8000) {
   const runtime = await createNativeDuelRuntime({ ...resources, coreModule: C, createCore: () => core,
-    seed: [1n, 2n, 3n, 4n], team1: team, team2: team });
+    seed: [1n, 2n, 3n, 4n], team1: team, team2: { ...team, startingLP } });
   const messages = [];
   t.after(() => {
     try {
@@ -53,6 +53,21 @@ async function session(t, cards, ai = 1) {
     runtime, messages,
     zone(controller, location) {
       return runtime.queryLocation({ controller, location, flags: C.OcgQueryFlags.CODE }).filter(Boolean).map(c => c.code);
+    },
+    async setTrap(code) {
+      const command = await untilCommand();
+      const index = command.spell_sets.findIndex(ref => ref.code === code);
+      assert.ok(index >= 0);
+      runtime.respond({ type: R.SELECT_IDLECMD, action: I.SELECT_SPELL_SET, index });
+      return untilCommand();
+    },
+    async procedure(code, flip = false, choose) {
+      const command = await untilCommand();
+      const offered = flip ? command.pos_changes : command.special_summons;
+      const index = offered.findIndex(ref => ref.code === code);
+      assert.ok(index >= 0, 'No offered procedure for ' + code);
+      runtime.respond({ type: R.SELECT_IDLECMD, action: flip ? I.SELECT_POS_CHANGE : I.SELECT_SPECIAL_SUMMON, index });
+      return untilCommand(choose);
     },
     async summon(code, choose) {
       const command = await untilCommand();
@@ -820,4 +835,255 @@ test('Swift Scarecrow ends the Battle Phase and preserves Kuriboh', async t => {
   assert.deepEqual(s.zone(0, 2), [40640057]);
   assert.deepEqual(s.zone(0, 16), [18964575]);
   assert.equal(s.runtime.queryField().players[0].lp, 8000);
+});
+
+// These are the actual zero-hint "would be Summoned" windows. Neither
+// selecting materials nor a later successful summon should spend a response.
+const jinn = 97590747, judgment = 41420027, warning = 84749824, strike = 40605147;
+const linkSpider = 98978921, blackHorn = 50323155;
+const trap = (code, sequence = 0, player = 1) => [code, player, 8, sequence];
+const opponentLP = s => s.runtime.queryField().players[1].lp;
+const procedureNegated = (s, announced, success, counter) => {
+  const opening = s.messages.findIndex(m => m.type === announced);
+  assert.ok(opening >= 0);
+  const window = s.messages.slice(opening + 1).find(m => m.type === M.SELECT_CHAIN && m.player === 1);
+  assert.ok(window?.selects.some(ref => ref.code === counter));
+  assert.deepEqual([window.hint_timing, window.hint_timing_other], [0, 0]);
+  assert.deepEqual(chainCards(s), [counter]);
+  assert.equal(s.messages.some(m => m.type === success || m.type === M.CHAIN_NEGATED), false);
+  assert.equal(s.runtime.summonAttempt, null);
+};
+
+for (const [name, counter, lp, extras = [], destination = 16] of [
+  ['Judgment', judgment, 4000], ['Warning', warning, 6000], ['Scolding', 92512625, 5000],
+  ['Chaos Trap Hole', 11593137, 6000, [], 32], ['Forced Back', 43340443, 8000, [], 2],
+  ['The Selection', 30888983, 7000, [[jinn, 1, 4]]],
+  ['Saber Hole', 44901281, 8000, [[90508760, 1, 4]]],
+  ["Champion's Vigilance", 82382815, 8000, [[89631139, 1, 4]]],
+  ['Dark World Punishment', 3167439, 8000, [[jinn, 1, 2]]],
+  ['Drytron Meteor Shower', 84965420, 8000, [[69815951, 1, 4]], 1]
+]) test(name + ' negates a Normal Summon before success and uses its native destination', async t => {
+  const s = await session(t, [[jinn, 0, 2], trap(counter), ...extras]);
+  await s.summon(jinn);
+  procedureNegated(s, M.SUMMONING, M.SUMMONED, counter);
+  assert.ok(s.zone(0, destination).includes(jinn));
+  assert.deepEqual(s.zone(0, 4), []);
+  assert.equal(opponentLP(s), lp);
+  assert.ok(s.zone(1, 16).includes(counter));
+  if (counter === 3167439) assert.ok(s.zone(1, 16).includes(jinn));
+});
+
+for (const [name, counter, lp] of [['Thunder King Rai-Oh', 71564252, 8000], ['Black Horn', blackHorn, 8000],
+  ['Solemn Strike', strike, 6500], ['Koa’ki Meiru Overload', 14309486, 8000],
+  ['T.G. Halberd Cannon', 97836203, 8000]]) {
+  test(name + ' negates a Link Summon and its material stays spent', async t => {
+    const monster = ![strike, blackHorn].includes(counter);
+    const s = await session(t, [[jinn, 0, 4], [linkSpider, 0, 64], monster ? [counter, 1, 4] : trap(counter)]);
+    await s.procedure(linkSpider);
+    procedureNegated(s, M.SPSUMMONING, M.SPSUMMONED, counter);
+    assert.deepEqual(s.zone(0, 16), [jinn, linkSpider]);
+    assert.deepEqual(s.zone(0, 4), []);
+    assert.deepEqual(s.zone(1, counter === 97836203 ? 4 : 16), [counter]);
+    assert.equal(opponentLP(s), lp);
+  });
+}
+
+test('Flip Summon passes through the summoner before the opposing Forced Back takes priority', async t => {
+  const s = await session(t, [[jinn, 0, 4, 0, 8], trap(judgment, 0, 0), trap(43340443)]);
+  await s.procedure(jinn, true);
+  procedureNegated(s, M.FLIPSUMMONING, M.FLIPSUMMONED, 43340443);
+  assert.deepEqual(s.zone(0, 2), [jinn]);
+  assert.deepEqual(s.zone(0, 8), [judgment]);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.player === 0 && m.selects[0]?.code === judgment));
+});
+
+test('the AI declines its own Normal Summon negation and respects the success window', async t => {
+  const s = await session(t, [[jinn, 0, 2], trap(warning, 0, 0)], 0);
+  await s.summon(jinn);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects[0]?.code === warning));
+  assert.ok(s.messages.some(m => m.type === M.SUMMONED));
+  assert.deepEqual(chainCards(s), []);
+  assert.deepEqual(s.zone(0, 4), [jinn]);
+  assert.deepEqual(s.zone(0, 8), [warning]);
+  assert.equal(s.runtime.summonAttempt, null);
+});
+
+test('Gameciel is summoned by the opponent onto the AI field and its Tribute stays paid', async t => {
+  const kaiju = 55063751;
+  const s = await session(t, [[kaiju, 0, 2], [jinn, 1, 4], trap(blackHorn)]);
+  await s.procedure(kaiju);
+  procedureNegated(s, M.SPSUMMONING, M.SPSUMMONED, blackHorn);
+  assert.equal(s.messages.find(m => m.type === M.SPSUMMONING).controller, 1);
+  assert.deepEqual(s.zone(1, 4), []);
+  assert.deepEqual(s.zone(0, 16), [kaiju]);
+  assert.deepEqual(s.zone(1, 16), [jinn, blackHorn]);
+});
+
+for (const [lp, result] of [[8000, strike], [3001, judgment], [1500, judgment]]) {
+  test('Synchro Summon negation chooses the lowest LP cost at ' + lp + ' and preserves other counters', async t => {
+    const s = await session(t, [[63977008, 0, 4], [70095154, 0, 4, 1], [44508094, 0, 64],
+      trap(judgment), trap(warning, 1), trap(strike, 2)], 1, lp);
+    await s.procedure(44508094);
+    procedureNegated(s, M.SPSUMMONING, M.SPSUMMONED, result);
+    assert.deepEqual(s.zone(0, 16).sort(), [44508094, 63977008, 70095154]);
+    assert.deepEqual(s.zone(1, 8), [judgment, warning, strike].filter(code => code !== result));
+    assert.equal(opponentLP(s), result === strike ? lp - 1500 : Math.ceil(lp / 2));
+  });
+}
+
+test('the AI does not pay its last 1500 LP on Strike and allows the Xyz procedure to finish', async t => {
+  const s = await session(t, [[jinn, 0, 4], [76812113, 0, 4, 1], [84013237, 0, 64], trap(strike)], 1, 1500);
+  await s.procedure(84013237);
+  assert.ok(s.messages.some(m => m.type === M.SELECT_CHAIN && m.selects[0]?.code === strike));
+  assert.ok(s.messages.some(m => m.type === M.SPSUMMONED));
+  assert.deepEqual(chainCards(s), []);
+  assert.deepEqual(s.zone(0, 4), [84013237]);
+  assert.deepEqual(s.zone(1, 8), [strike]);
+  assert.equal(opponentLP(s), 1500);
+});
+
+test('a negated Xyz Summon sends the attached materials and the Xyz monster to the Graveyard', async t => {
+  const s = await session(t, [[jinn, 0, 4], [76812113, 0, 4, 1], [84013237, 0, 64], trap(strike)]);
+  await s.procedure(84013237);
+  procedureNegated(s, M.SPSUMMONING, M.SPSUMMONED, strike);
+  assert.deepEqual(s.zone(0, 16).sort(), [76812113, 84013237, jinn]);
+  assert.equal(opponentLP(s), 6500);
+});
+
+test('Grand Horn of Heaven allows a draw and skips the rest of the opposing Main Phase', async t => {
+  const s = await session(t, [[jinn, 0, 4], [linkSpider, 0, 64], trap(1637760)]);
+  const next = await s.procedure(linkSpider);
+  procedureNegated(s, M.SPSUMMONING, M.SPSUMMONED, 1637760);
+  assert.deepEqual(s.zone(0, 2), [89631139]);
+  assert.equal(next.player, 1);
+});
+
+test('Judgment cannot interrupt a Special Summon performed while an effect resolves', async t => {
+  // Black Horn and Strike are also held. The player counters Judgment so
+  // Monster Reborn must still resolve without a second negation window.
+  const wiretap = 34507039;
+  const s = await session(t, [[83764718, 0, 2], [jinn, 0, 16], trap(wiretap, 0, 0),
+    trap(judgment), trap(blackHorn, 1), trap(strike, 2)]);
+  await s.activate(83764718, (request, p) => {
+    if (p.type === M.SELECT_CHAIN && p.selects.some(ref => ref.code === wiretap)) return 0;
+  });
+  assert.deepEqual(chainCards(s), [83764718, judgment, wiretap]);
+  assert.deepEqual(s.zone(0, 4), [jinn]);
+  assert.deepEqual(s.zone(1, 8), [blackHorn, strike]);
+  assert.ok(s.zone(1, 1).includes(judgment));
+  assert.equal(opponentLP(s), 4000);
+});
+
+test('a countered Warning still pays its cost and the original Normal Summon succeeds', async t => {
+  const sevenTools = 3819470;
+  const s = await session(t, [[jinn, 0, 2], trap(sevenTools, 0, 0), trap(warning), trap(warning, 1)]);
+  await s.summon(jinn, (request, p) => {
+    if (p.type === M.SELECT_CHAIN && p.selects.some(ref => ref.code === sevenTools)) return 0;
+  });
+  assert.deepEqual(chainCards(s), [warning, sevenTools]);
+  assert.deepEqual(s.zone(0, 4), [jinn]);
+  assert.deepEqual(s.zone(1, 8), [warning]);
+  assert.ok(s.messages.some(m => m.type === M.SUMMONED));
+  assert.deepEqual(s.runtime.queryField().players.map(p => p.lp), [7000, 6000]);
+});
+
+test('a Warning Set by the AI on turn one becomes usable during the next opposing procedure', async t => {
+  const s = await session(t, [[warning, 0, 2], [jinn, 1, 2]], 0);
+  await s.setTrap(warning);
+  assert.deepEqual(s.zone(0, 8), [warning]);
+  assert.equal((await s.endTurn()).player, 1);
+  await s.summon(jinn);
+  assert.deepEqual(chainCards(s), [warning]);
+  assert.deepEqual(s.zone(1, 16), [jinn]);
+  assert.deepEqual(s.zone(0, 16), [warning]);
+  assert.equal(s.runtime.queryField().players[0].lp, 6000);
+});
+
+for (const [xyz, target, spent] of [[74294676, jinn, 2], [37926346, 70095154, 1]]) {
+  test((spent === 1 ? 'Steelswarm Roach' : 'Evolzar Laggia') + ' detaches real Xyz materials for negation', async t => {
+    const s = await session(t, [[37265642, 0, 4], [81823360, 0, 4, 1], [xyz, 0, 64], [target, 1, 2]], 0);
+    await s.procedure(xyz);
+    assert.deepEqual(s.zone(0, 4), [xyz]);
+    assert.deepEqual(s.zone(0, 16), []);
+    assert.equal((await s.endTurn()).player, 1);
+    if (target === jinn) await s.summon(target);
+    else await s.procedure(target);
+    assert.deepEqual(chainCards(s), [xyz]);
+    assert.deepEqual(s.zone(1, 16), [target]);
+    assert.equal(s.zone(0, 16).length, spent);
+    assert.deepEqual(s.zone(0, 4), [xyz]);
+  });
+}
+
+test('Laggia can instead spend both materials on the next Spell activation', async t => {
+  const laggia = 74294676, burial = 81439173;
+  const s = await session(t, [[37265642, 0, 4], [81823360, 0, 4, 1], [laggia, 0, 64], [burial, 1, 2]], 0);
+  await s.procedure(laggia);
+  await s.endTurn();
+  await s.activate(burial);
+  assert.deepEqual(chainCards(s), [burial, laggia]);
+  assert.deepEqual(s.zone(1, 1), [46986414]);
+  assert.deepEqual(s.zone(0, 16).sort(), [37265642, 81823360]);
+});
+
+test('the AI holds its Counter Traps unless a matching public procedure is still pending', () => {
+  const ref = { controller: 1, code: blackHorn, location: 8, position: 10, client_mode: 0, description: 0n };
+  const pick = (context = {}, change = {}, offer = {}) => chooseNativeAIResponse({
+    type: M.SELECT_CHAIN, player: 1, forced: false, hint_timing: 0, hint_timing_other: 0,
+    spe_count: 1, selects: [{ ...ref, ...offer }], ...change
+  }, { chain: [], summoningPlayer: 0, lifePoints: 8000, ...context });
+  const pass = { type: R.SELECT_CHAIN, index: null };
+  assert.deepEqual(pick(), { type: R.SELECT_CHAIN, index: 0 });
+  for (const context of [{ summoningPlayer: 1 }, { summoningPlayer: null }, { chain: undefined },
+    { chain: [{ triggering_controller: 0 }] }, { chain: [{ triggering_controller: 1 }] }]) {
+    assert.deepEqual(pick(context), pass);
+  }
+  for (const change of [{ hint_timing: 64 }, { hint_timing_other: 128 }, { hint_timing: undefined },
+    { hint_timing_other: -1 }, { spe_count: 127 }]) assert.deepEqual(pick({}, change), pass);
+  for (const offer of [{ location: 16 }, { position: 1 }, { controller: 0 }, { overlay_sequence: 0 },
+    { client_mode: 1 }, { description: 1n }, { code: 34507039 }, { code: 77414722 }]) {
+    assert.deepEqual(pick({}, {}, offer), pass);
+  }
+});
+
+test('one-step processing preserves a pending procedure through a priority pass without sharing a hidden code', async t => {
+  const s = await session(t, [[jinn, 0, 2], trap(judgment, 0, 0), trap(warning)]);
+  const proceed = s.runtime.advance.bind(s.runtime);
+  const snapshots = [];
+  s.runtime.advance = () => {
+    const messages = [];
+    for (let n = 0; n < 1024; n++) {
+      const result = proceed({ maxSteps: 1 });
+      messages.push(...result.messages);
+      if (result.prompt?.type === M.SELECT_CHAIN && result.prompt.selects.length) {
+        snapshots.push({ ...s.runtime.summonAttempt });
+      }
+      if (result.prompt || s.runtime.ended) return { ...result, messages };
+    }
+    assert.fail('single-step pump did not reach a prompt');
+  };
+  await s.summon(jinn);
+  procedureNegated(s, M.SUMMONING, M.SUMMONED, warning);
+  assert.deepEqual(snapshots.slice(0, 2), Array(2).fill({ player: 0, announcement: M.SUMMONING, announced: true }));
+  assert.deepEqual(snapshots.at(-1), {});
+});
+
+for (const [name, counter, lp, extras] of [
+  ['Scolding', 92512625, 5000, []], ["Champion's Vigilance", 82382815, 8000, [[89631139, 1, 4]]]
+]) test(name + ' can also respond directly to an opposing Spell activation', async t => {
+  const s = await session(t, [[81439173, 0, 2], trap(counter), ...extras]);
+  await s.activate(81439173);
+  assert.deepEqual(chainCards(s), [81439173, counter]);
+  assert.deepEqual(s.zone(0, 1), [89631139]);
+  assert.deepEqual(s.zone(1, 16), [counter]);
+  assert.equal(opponentLP(s), lp);
+});
+
+test('Scolding is held if a second card is Set and Strike cannot answer a Normal Summon', async t => {
+  const s = await session(t, [[jinn, 0, 2], trap(92512625), trap(strike, 1)]);
+  await s.summon(jinn);
+  assert.deepEqual(chainCards(s), []);
+  assert.deepEqual(s.zone(0, 4), [jinn]);
+  assert.deepEqual(s.zone(1, 8), [92512625, strike]);
+  assert.equal(opponentLP(s), 8000);
 });

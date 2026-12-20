@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import { cardIdentity, cardReference } from '../src/ui/CardIdentity.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
 import * as attachments from '../src/ui/PublicCardAttachments.js';
 import { escapeHtml, safeImageUrl } from '../src/security.js';
@@ -26,7 +27,7 @@ function inspector(game, verifiedPlayableCard = hidden) {
   const display = { innerHTML: '' };
   const document = { querySelector: () => null, getElementById: id => id === 'inspector-display' ? display : null };
   const section = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
-  const context = { ...attachments, createCardPrint, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
+  const context = { ...attachments, cardIdentity, cardReference, createCardPrint, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
     game, verifiedPlayableCard, nativeCatalogueToolkit: null, nativeCatalogueResources: null, document };
   vm.runInNewContext([
     section('let inspectorRequest =', "document.addEventListener('mouseover'"),
@@ -71,7 +72,7 @@ test('the inspector follows a face-up card onto the opponent’s side, and clear
   assert.doesNotMatch(display.innerHTML, /First|Bushido/);
   state.extraMonsterZones[0].card = { isSetFaceDown: true, get uid() { return hidden(); } };
   sync(state);
-  assert.doesNotMatch(display.innerHTML, /Second|Host|Magie/);
+  assert.doesNotMatch(display.innerHTML, /Second|Host|Magie|Utopie|cid=9575/);
   state.extraMonsterZones = [];
   state.opponentMonsters = [host({ controllerId: 'opponent' })];
   await inspect(card);
@@ -104,7 +105,9 @@ test('a superseded local catalogue lookup and unavailable private piles cannot d
   const own = host({ location: 'banished', isSetFaceDown: true, name: 'My banished card', uid: 'own' });
   state.playerBanished = [own];
   await inspect(own);
-  assert.match(display.innerHTML, /My banished card/);
+  assert.match(display.innerHTML, /Numéro 39 : Utopie/);
+  assert.match(display.innerHTML, /cid=9575/);
+  assert.doesNotMatch(display.innerHTML, /My banished card/);
   assert.doesNotMatch(display.innerHTML, /public-card-attachments/);
   state.opponentBanished = [{ isSetFaceDown: true, get uid() { return hidden(); } }];
   await inspect({ uid: 'not-present', id: 12 });

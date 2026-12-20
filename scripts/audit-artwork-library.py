@@ -35,7 +35,7 @@ def check(page, url, width, output):
 
     open_library()
     check_layout()
-    assert page.inner_text('#al-ratio').startswith('497'), page.inner_text('#al-ratio')
+    assert page.inner_text('#al-ratio').startswith('498'), page.inner_text('#al-ratio')
     page.screenshot(path=output / f'bibliotheque-{width}.png')
     page.select_option('#al-filter','variants')
     assert page.inner_text('#al-results').endswith('18')
@@ -49,13 +49,41 @@ def check(page, url, width, output):
     page.screenshot(path=output / f'variantes-{width}.png')
     page.fill('#al-search','')
     page.select_option('#al-filter','bundled')
-    assert page.inner_text('#al-results').endswith('91')
+    assert page.inner_text('#al-results').endswith('92')
     assert page.locator('#al-preview .local-artwork[data-source="bundled"]').count() == 1
     click('#al-next')
     assert page.inner_text('#al-results').startswith('13')
     page.screenshot(path=output / f'illustrations-{width}.png')
     click('#al-prev')
     page.select_option('#al-filter','all')
+    for scope, amount in [('ban',156),('one',93),('two',7),('changes',45),('noCode',116),('history',639),('md',209)]:
+        page.select_option('#al-scope',scope)
+        assert page.inner_text('#al-results').endswith(str(amount)), (scope,page.inner_text('#al-results'))
+    page.select_option('#al-scope','changes')
+    page.fill('#al-search','13203964')
+    assert 'Hors TCG → 1 · 11/11/2026' in page.inner_text('#al-rule')
+    page.fill('#al-search','68462976')
+    assert '3 → 0 · 19/10/2026' in page.inner_text('#al-rule')
+    page.locator('#al-rule').scroll_into_view_if_needed()
+    page.screenshot(path=output / f'limites-{width}.png')
+    page.fill('#al-search','')
+    page.select_option('#al-scope','noCode')
+    assert page.inner_text('#al-results').endswith('116')
+    page.fill('#al-search','3985011')
+    assert not page.is_visible('#al-edition')
+    assert 'Booster 1' in page.inner_text('#al-history')
+    assert 'pid=3301001' in page.get_attribute('#al-history a','href')
+    page.select_option('#al-scope','all')
+    page.fill('#al-search','Horloge Pyro de la Destinée')
+    assert 'Master Duel' in page.inner_text('#al-alias')
+    assert '01082946' in page.inner_text('#al-code')
+    page.fill('#al-search','36996508')
+    assert page.locator('#al-preview .local-artwork[data-source="bundled"]').count() == 1
+    page.fill('#al-search','68462976')
+    assert 'Interdite' in page.inner_text('#al-rule')
+    assert page.is_disabled('#al-add')
+    page.fill('#al-search','13203964')
+    assert '1 exemplaire' in page.inner_text('#al-rule')
     page.fill('#al-search','00000483')
     assert page.inner_text('#al-name') == 'Téléportation Parallèle'
     assert page.inner_text('#al-origin') == 'Illustration absente'
@@ -88,6 +116,11 @@ def check(page, url, width, output):
     page.wait_for_function("() => document.querySelector('#al-info').textContent.includes('ajoutée')")
     page.select_option('#al-scope','deck')
     assert page.inner_text('#al-name') == 'Téléportation Parallèle'
+    assert '1 / 3' in page.inner_text('#al-owned')
+    with page.expect_download() as scoped:
+        click('#al-export-selection')
+    selected_rows = list(csv.reader(io.StringIO(scoped.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
+    assert len(selected_rows) == 2 and selected_rows[1][0] == '483'
     click('.al-load summary')
 
     # A disposable image in an isolated browser profile, never packaged.
@@ -99,19 +132,19 @@ def check(page, url, width, output):
     }""")
     image = base64.b64decode(raw.split(',')[1])
     fixtures = [dict(name=name, mimeType='image/png', buffer=image) for name in
-                ['00000483.png','483.png','00000000.png','645087.png']]
+                ['DUAD-FR059.png','CID-21470.png','00000000.png','645087.png','483.png','CID-4041.png']]
     fixtures.append(dict(name='2511.png',mimeType='image/png',buffer=b'<svg/>'))
     page.set_input_files('#al-files', fixtures)
     page.wait_for_selector('#al-preview .card-print > .local-artwork > img')
     text = page.inner_text('#al-info')
-    assert '1 ajout' in text and '2 déjà' in text and '1 numéro' in text and '1 image' in text, text
-    assert '498' in page.inner_text('#al-ratio')
+    assert '1 ajout' in text and '3 déjà' in text and '2 numéro' in text and '1 image' in text, text
+    assert '499' in page.inner_text('#al-ratio')
     assert page.eval_on_selector('#al-preview img', 'i=>i.naturalWidth') == 250
     check_layout()
     with page.expect_download() as download:
         click('#al-export')
     rows = list(csv.reader(io.StringIO(download.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
-    assert len(rows) == 13859 and not any(r[0] == '483' for r in rows)
+    assert len(rows) == 13858 and not any(r[0] == '483' for r in rows)
     page.keyboard.press('Escape')
     page.wait_for_selector('#artwork-modal.hidden',state='attached')
     page.wait_for_function("() => document.activeElement.id === 'btn-open-artwork'")
@@ -124,7 +157,7 @@ def check(page, url, width, output):
     page.once('dialog',lambda dialog:dialog.accept())
     click('#al-remove')
     page.wait_for_selector('#al-empty')
-    assert page.inner_text('#al-ratio').startswith('497')
+    assert page.inner_text('#al-ratio').startswith('498')
     page.select_option('#al-filter','all')
     page.fill('#al-search','483')
     assert page.inner_text('#al-origin') == 'Illustration absente'
@@ -140,7 +173,7 @@ def check(page, url, width, output):
     page.fill('#builder-card-search','cid 21465')
     page.wait_for_selector('#library-cards-list [data-card-id="74733322"]')
     check_layout()
-    return dict(width=width, initial=497, saved=498, afterRemoval=497, missingCsv=len(rows)-1,
+    return dict(width=width, initial=498, saved=499, afterRemoval=498, missingCsv=len(rows)-1,
                 localOnly=True, persisted=True, importedDeck=True, errors=errors)
 
 

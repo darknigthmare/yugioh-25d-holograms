@@ -122,24 +122,57 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
   return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
 }
 
-// Only an activation by the opponent, never an unchained summon or an
-// activation by the AI. Leave the legality and actual cost to the scripts.
-const counterCosts = new Map([
-  [41420027, 0], [84749824, 2000], [40605147, 1500], // Judgment (half LP), Warning, Strike
+// These Counter Traps have separate activation and summon effects.
+// Lua checks the action, available resources and restrictions (for instance,
+// Scolding must be the player's only Set card in the Spell & Trap Zone).
+const JUDGMENT = 41420027;
+const sharedCounters = [
+  [JUDGMENT, 0], [84749824, 2000], [40605147, 1500], // Judgment, Warning, Strike
+  [92512625, 3000], [82382815, 0] // Scolding, Champion's Vigilance
+];
+const activationCosts = new Map([
+  ...sharedCounters,
   [3819470, 1000], [34507039, 0], // Seven Tools and Wiretap
   [77414722, 0], [49010598, 0], [59344077, 0] // Jammer, Divine Wrath and Magic Drain
 ]);
+const summonCosts = new Map([
+  ...sharedCounters,
+  [43340443, 0], [50323155, 0], [1637760, 0], // Forced Back, Black Horn, Grand Horn
+  [11593137, 2000], [30888983, 1000], // Chaos Trap Hole and The Selection
+  [44901281, 0], [68477598, 0], // Saber Hole and Pendulum Hole
+  [3167439, 0], [84965420, 0] // Dark World Punishment and Drytron Meteor Shower
+]);
 
-export function counterActivationIndex(prompt, { cardReader, lifePoints }) {
+function monsterCounter(code, description, summon) {
+  if (!summon) return (code === 84815190 && description === stringId(code, 1)) // Baronne
+    || (code === 74294676 && description === stringId(code)); // Evolzar Laggia
+  switch (code) {
+    case 74294676: return description === stringId(code, 1) || description === stringId(code, 2);
+    case 97836203: return [0, 1, 2].some(index => description === stringId(code, index)); // Halberd Cannon
+    case 14309486: return description === stringId(code, 3); // Koa'ki Meiru Overload
+    case 71564252: // Thunder King Rai-Oh
+    case 37926346: return description === stringId(code); // Steelswarm Roach
+    default: return false;
+  }
+}
+
+// Only rank offers from the live prompt. A negation of the summon itself
+// cannot be chained as an additional response to the first Counter Trap.
+export function counterActivationIndex(prompt, { cardReader, lifePoints }, summon = false) {
+  if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
+  const costs = summon ? summonCosts : activationCosts;
   let best = null;
   prompt.selects.forEach((ref, index) => {
     if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return;
     const code = scriptCode(ref.code, cardReader);
-    // Baronne's ignition and Standby effect use different descriptions.
-    const baronne = ref.location === MONSTER_ZONE && faceUp(ref.position)
-      && code === 84815190 && ref.description === stringId(code, 1);
-    if (!baronne && (!setSpellTrap(ref) || ref.description !== 0n || !counterCosts.has(code))) return;
-    const cost = baronne ? 0 : code === 41420027 ? Math.floor(lifePoints / 2) : counterCosts.get(code);
+    const monster = ref.location === MONSTER_ZONE && faceUp(ref.position)
+      && monsterCounter(code, ref.description, summon);
+    if (!monster) {
+      if (!setSpellTrap(ref) || !costs.has(code)) return;
+      const description = code === 3167439 || code === 84965420 ? stringId(code) : 0n;
+      if (ref.description !== description) return;
+    }
+    const cost = monster ? 0 : code === JUDGMENT ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
     if (!best || cost < best.cost) best = { index, cost };
   });

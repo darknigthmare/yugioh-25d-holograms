@@ -12,8 +12,8 @@ const fixture = await loadTcgFormatFixture();
 const card = code => createNativeTcgCardTemplate(inputs.resources, code);
 
 test('full strict TCG search supplies eligible iconic cards and rejects OCG/prerelease cards', () => {
-  assert.equal(getNativeTcgCardCatalogueCount(inputs.resources), 13848);
-  for (const code of [10000000,10000010,10000020,70095154,89943723,84013237,72989439,14558127,88264978]) {
+  assert.equal(getNativeTcgCardCatalogueCount(inputs.resources), 13849);
+  for (const code of [10000000,10000010,10000020,70095154,89943723,84013237,72989439,14558127,88264978,13203964]) {
     const template = card(code);
     assert.ok(template, String(code));
     assert.equal(template.supportedInStrict, true);

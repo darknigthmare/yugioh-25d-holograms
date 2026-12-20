@@ -1,6 +1,6 @@
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
-import { cardIdentity, cardReference, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
+import { cardIdentity, cardReference, exactPrintIds, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 export { officialSearch };
 import { artworkOrigin, registerArtwork } from './LocalArtwork.js';
 
@@ -31,6 +31,14 @@ export const normalizeSearch = normalizeCardSearch;
 export const sourceOf = item => item.front ? 'front' : artworkOrigin(item.id) || 'missing';
 export function artworkFileId(name) {
   return Number(/^(\d{1,9})\.(?:jpe?g|png|webp)$/i.exec(name)?.[1]) || null;
+}
+export function resolveArtworkFile(name) {
+  const numeric = artworkFileId(name);
+  if (numeric) return nativeArtworkId(numeric);
+  const match = /^(?:cid[-_ ]?([1-9]\d{0,7})|([a-z0-9]{2,12}-[a-z0-9]{1,12}))\.(?:jpe?g|png|webp)$/i.exec(name);
+  if (!match) return null;
+  const ids = exactPrintIds(match[1] ? 'CID '+match[1] : match[2]);
+  return ids.length === 1 ? ids[0] : null;
 }
 export function imageType(bytes) {
   const match = (offset, ...values) => values.every((v,i) => bytes[offset+i] === v);
@@ -116,7 +124,7 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
   const saved = new Set();
   for (const file of files) {
     if (signal?.aborted) { report.stopped=true; break; }
-    const id = nativeArtworkId(artworkFileId(file.name));
+    const id = resolveArtworkFile(file.name);
     const row = catalogue.get(id);
     if (!row) report.unknown++;
     else if (sourceOf(row) !== 'missing' || saved.has(id)) report.existing++;
@@ -143,7 +151,7 @@ export function missingCsv(items) {
   for (const {id,card} of items.filter(item => sourceOf(item) === 'missing')) {
     const identity = cardIdentity(id);
     rows.push([id,card.name,id + '.jpg',identity?.fr || '',identity?.passcode || '',
-      identity?.editions[0] || '',identity?.cid || '',identity?.cid ? 'Fiche' : 'Recherche',officialSearch(card),cardReference(card)?.url || '']);
+      identity?.editions[0] || identity?.unnumbered[0]?.name || '',identity?.cid || '',identity?.cid ? 'Fiche' : 'Recherche',officialSearch(card),cardReference(card)?.url || '']);
   }
   return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
 }

@@ -22,8 +22,8 @@ test('illustrated monsters retain independent calibration and personal filters',
   const all = monsterList('illustrated');
   const portraits = monsterList('portrait');
   assert.equal(initial.length, 51);
-  assert.equal(additions.length, 53);
-  assert.equal(all.length, 104);
+  assert.equal(additions.length, 54);
+  assert.equal(all.length, 105);
   assert.deepEqual(ids(all), ids([...initial, ...additions]));
   assert.equal(portraits.length + all.length, monsters.length);
   assert.deepEqual(ids([...all, ...portraits]), ids(monsters));
@@ -76,8 +76,8 @@ test('adding and removing personal imports refreshes the existing catalogues wit
     assert.equal(referenceView('102380'), null);
     assert.deepEqual([...ids(monsterList('personal'))], ['102380']);
     assert.deepEqual([...ids(sigilList('personal'))], ['483']);
-    assert.equal(monsterList('illustrated').length, 105);
-    assert.equal(monsterList('portrait').length, monsters.length - 105);
+    assert.equal(monsterList('illustrated').length, 106);
+    assert.equal(monsterList('portrait').length, monsters.length - 106);
     assert.equal(sigilList('illustrated').length, 394);
     assert.equal(sigilList('emblem').length, 4587);
   } finally {

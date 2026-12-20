@@ -109,3 +109,10 @@
   #al-en {font-size:12px}
   #al-link,#al-community {margin-top:6px}
 }
+#al-history a {display:block; padding:6px 0; color:#a4e7fc; text-underline-offset:3px; overflow-wrap:anywhere}
+#al-alias:not(:empty) {margin:5px 0; color:#ffda8b}
+
+#al-rule span {display:block;color:#ffda8b;font-size:.95em;font-weight:650;margin-top:3px}
+#al-owned:not(:empty) {margin:0 0 8px;color:#99eafc}
+#al-owned.over {color:#ffa798;font-weight:650}
+#al-export-selection {color:#affeef}

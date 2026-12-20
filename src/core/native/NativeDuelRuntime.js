@@ -111,6 +111,7 @@ export class NativeDuelRuntime {
     this.promptGeneration = 0;
     this.selectionHint = null;
     this.graveTargets = [];
+    this.summonAttempt = null;
     this.errors = [];
   }
 
@@ -203,6 +204,17 @@ export class NativeDuelRuntime {
         // queryField().chain omits targets. Preserve only the publicly
         // declared graveyard coordinates per link, across process yields.
         const M = this.constants.OcgMessageType;
+        // Both timing hints are zero during summon negation. The controller
+        // in SPSUMMONING is the destination (e.g. a Kaiju), not necessarily
+        // the summoner. Remember only the command player and procedure.
+        // Never attach an identity or expose the procedure before the core
+        // actually announces it. A pass by either player keeps it pending.
+        if (this.summonAttempt) {
+          if (message.type === this.summonAttempt.announcement) this.summonAttempt.announced = true;
+          else if ([M.SUMMONED, M.FLIPSUMMONED, M.SPSUMMONED, M.CHAINING, M.CHAIN_SOLVING,
+            M.CHAIN_END, M.NEW_TURN, M.NEW_PHASE, M.SELECT_IDLECMD, M.SELECT_BATTLECMD,
+            M.RETRY, M.WIN].includes(message.type)) this.summonAttempt = null;
+        }
         if (message.type === M?.CHAINING && Number.isInteger(message.chain_size) && message.chain_size > 0) {
           if (message.chain_size === 1) this.graveTargets = [];
           this.graveTargets[message.chain_size - 1] = [];
@@ -227,6 +239,7 @@ export class NativeDuelRuntime {
       if (status === OcgProcessResult.END) {
         this.selectionHint = null;
         this.graveTargets = [];
+        this.summonAttempt = null;
         this.ended = true;
         return { status, prompt: null, messages };
       }
@@ -248,6 +261,14 @@ export class NativeDuelRuntime {
     if (!this.pendingPrompt || this.ended) throw new Error('Native duel is not awaiting a response');
     if (!response || !Number.isInteger(response.type)) throw new TypeError('Expected typed native response');
     this.core.duelSetResponse(this.handle, response);
+    const { OcgMessageType: M, SelectIdleCMDAction: I } = this.constants;
+    if (I && this.pendingPrompt.type === M?.SELECT_IDLECMD) {
+      const announcement = response.action === I.SELECT_SUMMON ? M.SUMMONING
+        : response.action === I.SELECT_SPECIAL_SUMMON ? M.SPSUMMONING
+        : response.action === I.SELECT_POS_CHANGE ? M.FLIPSUMMONING : null;
+      this.summonAttempt = announcement == null ? null
+        : { player: this.pendingPrompt.player, announcement, announced: false };
+    }
     this.pendingPrompt = null;
     this.selectionHint = null;
     return this;
@@ -286,6 +307,7 @@ export class NativeDuelRuntime {
     this.pendingPrompt = null;
     this.selectionHint = null;
     this.graveTargets = [];
+    this.summonAttempt = null;
     this.closed = true;
   }
 }

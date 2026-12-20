@@ -61,7 +61,14 @@ test('bundled illustrations cover exactly the verified crops without an existing
       expected[id] = path;
     }
   }
-  assert.equal(hashes.size, 91);
+  // The checked-in alternate art also matches an independent catalogue ID.
+  const path = '/artwork/36996508.jpg';
+  const hash = digest(readFileSync(file('public'+path)));
+  assert.equal(hash,'fa9376efb92c163b78baebadb1978e9619fb0b60fc1c8d85d1acaaa14d213fdd');
+  assert.equal(hash,digest(readFileSync(file('docs/audits/artifacts/multireference-monsters-2026-10-13/references/36996508.jpg'))));
+  hashes.add(hash);
+  expected[36996508] = path;
+  assert.equal(hashes.size, 92);
   assert.deepEqual(artwork, expected);
 });
 
@@ -71,6 +78,15 @@ test('every bundled illustration maps to its exact canonical card, independently
   const outsideTcg = [];
   for (const key of Object.keys(artwork)) {
     const id = Number(key);
+    if (id === 36996508) {
+      const row = createNativeCardTemplate(resources,id);
+      assert.equal(row.id,key);
+      assert.equal(row.name_en,'Dark Magician');
+      assert.equal(row.card_type,'monster');
+      assert.ok(createNativeTcgCardTemplate(resources,id));
+      counts.monster++;
+      continue;
+    }
     const source = sources.flatMap(s => s.cards).find(c => c.id === id);
     const card = createNativeCardTemplate(resources, id);
     assert.equal(card.id, key);
@@ -83,9 +99,9 @@ test('every bundled illustration maps to its exact canonical card, independently
     if (!createNativeTcgCardTemplate(resources, id)) outsideTcg.push(id);
   }
   // This distant printing has an independent row in the native catalogue.
-  // Its art belongs to an existing Dark Magician, so it adds no coverage.
+  // Both versions of Dark Magician must share the same copy limit.
   assert.equal(getNativeCardCopyIdentity(resources, 36996508), '46986414');
-  assert.ok(!Object.hasOwn(artwork, '36996508'));
-  assert.deepEqual(counts, { monster: 53, spell: 23, trap: 15 });
+  assert.ok(Object.hasOwn(artwork, '36996508'));
+  assert.deepEqual(counts, { monster: 54, spell: 23, trap: 15 });
   assert.deepEqual(outsideTcg, [3129527, 18905769, 26364381, 41458361, 52768390]);
 });

@@ -66,7 +66,7 @@
             <input type="radio" name="game-mode" value="strict" checked>
             <span>
               <strong>TCG Advanced (strict)</strong>
-              <small>Catalogue TCG complet du moteur et liste Advanced du 21/09/2026.</small>
+              <small>Liste Advanced du <span id="tcg-list-date"></span>. Limites à jour au <span id="tcg-list-check"></span>.</small>
             </span>
           </label>
           <label class="config-option">
@@ -147,6 +147,19 @@
           <button type="button" class="btn" data-builder-preset="joey">JOEY</button>
           <label><input type="checkbox" id="builder-add-to-side"> Ajouter au Side Deck</label>
         </div>
+        <details id="ydk-panel">
+          <summary>Importer ou exporter un Deck YDK</summary>
+          <p>Choisissez un fichier ou collez une liste. Vérifiez le résultat avant de remplacer votre Deck. Les variantes d’illustration sont regroupées par carte dans le moteur.</p>
+          <input type="file" id="ydk-file" accept=".ydk,.txt" hidden>
+          <textarea id="ydk-text" maxlength="65536" rows="5" spellcheck="false" aria-label="Liste YDK à vérifier" placeholder="#main&#10;89631139&#10;46986414&#10;#extra&#10;!side"></textarea>
+          <div class="builder-toolbar">
+            <button type="button" class="btn" id="ydk-open">Choisir un fichier</button>
+            <button type="button" class="btn" id="ydk-check">Vérifier la liste</button>
+            <button type="button" class="btn" id="ydk-export">Exporter mon Deck</button>
+          </div>
+          <div role="status"><p id="ydk-status"></p><ul id="ydk-issues"></ul></div>
+          <button type="button" class="btn" id="ydk-apply" hidden>Remplacer mon Deck</button>
+        </details>
         <div class="builder-panels">
           <!-- Card Library List -->
           <div class="builder-panel">

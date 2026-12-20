@@ -1194,3 +1194,104 @@ test('no preview on a stale zone, occupied zone, interrupted placement or anothe
     assert.equal(f.zone.dataset.positionPreview, undefined);
   }
 });
+
+const nameCall = (...choices) => ({ side: 'player', nativeKind: 'ANNOUNCE_CARD', required: true,
+  searchable: true, choices });
+const publicCard = (f, parent, id) => f.make('div', parent, {
+  class: 'card-entity', 'data-card-visible': 'true', 'data-id': id
+});
+
+test('a visible hand or opposing print can propose an alias, but the explicit answer stays in the offered domain', () => {
+  const f = fixture();
+  const hand = publicCard(f, f.hand, 295517);
+  const zone = f.zone(1, 'opponent');
+  const face = publicCard(f, zone, 22702055);
+  const other = publicCard(f, f.hand, 46986414);
+  const request = nameCall({ value: 22702055, name: 'Umi', aliasPasscodes: ['295517'] });
+  assert.ok(f.controller.show(request));
+  assert.equal(other.classList.contains('board-decision-target'), false);
+  assert.match(hand.getAttribute('aria-label'), /Umi/);
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  f.document.dispatch('keydown', hand, { key: 'Enter' });
+  assert.equal(f.host.querySelector('input').value, '22702055');
+  assert.equal(zone.getAttribute('aria-pressed'), 'true');
+  assert.equal(hand.getAttribute('aria-pressed'), 'true');
+  assert.equal(confirm.disabled, false);
+  face.click();
+  assert.equal(confirm.disabled, true);
+  assert.equal(hand.getAttribute('aria-pressed'), 'false');
+  zone.click();
+  f.document.dispatch('keydown', hand, { key: 'ArrowUp' });
+  assert.equal(f.document.activeElement, confirm);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(f.results, [22702055]);
+  assert.equal(zone.getAttribute('aria-label'), 'Zone initiale');
+  assert.equal(hand.getAttribute('aria-pressed'), null);
+});
+
+test('board announcement ignores concealed cards, piles, opposing hand, ambiguous codes and stale targets', () => {
+  const f = fixture();
+  const zone = f.zone(1, 'opponent');
+  const face = publicCard(f, zone, 46986414);
+  const set = publicCard(f, f.zone(2), 46986414);
+  f.make('div', set, { class: 'card-inner face-down' });
+  const concealed = publicCard(f, f.zone(3, 'opponent'), 46986414);
+  concealed.setAttribute('data-concealed', 'true');
+  const deck = publicCard(f, makePile(f, 'deck'), 46986414);
+  const hidden = publicCard(f, f.make('div', f.board, { id: 'opponent-hand' }), 46986414);
+  const ambiguous = publicCard(f, f.hand, 295517);
+  for (const card of [set, concealed, deck, hidden]) {
+    Object.defineProperty(card.dataset, 'id', { get() { assert.fail('Hidden identifier accessed'); } });
+  }
+  assert.ok(f.controller.show(nameCall(
+    { value: 46986414, label: 'Magicien Sombre', aliasPasscodes: ['295517'] },
+    { value: 22702055, label: 'Umi', aliasPasscodes: ['295517'] })));
+  assert.equal(f.document.querySelectorAll('.board-decision-target').length, 1);
+  assert.equal(ambiguous.getAttribute('aria-pressed'), null);
+  face.setAttribute('data-id', '22702055');
+  zone.click();
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, true);
+  assert.match(zone.getAttribute('aria-label'), /Umi/);
+  face.setAttribute('data-card-visible', 'false');
+  f.controller.refresh();
+  assert.equal(zone.getAttribute('aria-label'), 'Zone initiale');
+  assert.deepEqual(f.results, []);
+});
+
+test('name declarations match local French names, CIDs, sets and printed numbers without leaking other legal codes', () => {
+  const f = fixture();
+  const request = nameCall({ value: 101402095, label: 'Entrée du moteur', passcode: '12845564' },
+    { value: 483, label: 'Parallel Teleport' }, { value: 22702055, label: 'Umi', aliasPasscodes: ['295517'] });
+  const hand = publicCard(f, f.hand, 12845564);
+  assert.ok(f.controller.show(request));
+  const search = f.host.querySelector('input');
+  const find = value => {
+    search.value = value;
+    f.document.dispatch('input', search);
+    return f.host.querySelectorAll('.board-announce-option').map(el => el.dataset.code);
+  };
+  for (const query of ['DUAD-FR059', 'duadfr059', 'teleportation parallele', 'CID 21470', '00000483']) {
+    assert.deepEqual(find(query), ['483']);
+  }
+  for (const query of ['SD4-FR020', 'CID 5387', '00295517']) assert.deepEqual(find(query), ['22702055']);
+  for (const query of ['CID 4007', 'LDD-F001', '101402095', 'Magicien Sombre']) assert.deepEqual(find(query), []);
+  hand.click();
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  assert.equal(confirm.disabled, false);
+  assert.equal(search.value, '12845564');
+  find('Magicien Sombre');
+  assert.equal(confirm.disabled, true);
+  assert.equal(hand.getAttribute('aria-pressed'), 'false');
+  hand.click();
+  let state;
+  f.controller.onFallback = (_, selection) => { state = selection; };
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.deepEqual(state, { chosen: [101402095], page: 0, query: '12845564' });
+  assert.ok(f.controller.show(request, state));
+  confirm.click();
+  assert.deepEqual(f.results, []);
+  assert.equal(hand.getAttribute('aria-pressed'), 'true');
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [101402095]);
+});

@@ -2,7 +2,7 @@ import { getNativeCardRegistration, getNativeFieldEligibility } from '../native/
 import { OcgScope as S, OcgType as T } from '../native/vendor/ocgcore/index.js';
 import {
   getTcgAdvancedRestriction, getTcgSnapshotCopyIdentity,
-  CURRENT_TCG_BANLIST_ID, TCG_FORMAT_SNAPSHOT_DATE
+  CURRENT_TCG_BANLIST_ID, SEPTEMBER_TCG_BANLIST_ID, TCG_FORMAT_SNAPSHOT_DATE
 } from './TcgAdvancedFormat.js';
 
 const extraMask = T.FUSION | T.SYNCHRO | T.XYZ | T.LINK;
@@ -21,7 +21,7 @@ export function createTcgFormatPolicy(resources, options = {}) {
   const asOf = options.asOf ?? TCG_FORMAT_SNAPSHOT_DATE;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) throw new TypeError('asOf must be a YYYY-MM-DD date.');
   if (asOf < '2026-09-21' || asOf > TCG_FORMAT_SNAPSHOT_DATE) {
-    throw new RangeError('The verified current TCG snapshot covers 2026-09-21 through 2026-10-08.');
+    throw new RangeError(`The verified TCG lists cover 2026-09-21 through ${TCG_FORMAT_SNAPSHOT_DATE}.`);
   }
   const bindings = new Map(resources.sourceCodeToCanonical ?? resources.nativeToCanonical ?? []);
   const canonical = raw => {
@@ -60,6 +60,11 @@ export function createTcgFormatPolicy(resources, options = {}) {
       if (!eligibility.allowed) return eligibility;
       if (eligibility.evidence === 'primary-publication') return eligibility;
     }
+    // Konami's Oct 19 list specifies this release date explicitly. The
+    // earlier pinned CDB still labels the available script as OCG only.
+    if (code === 13203964 && asOf >= '2026-11-11') {
+      return { allowed: true, evidence: 'primary-publication', asOf };
+    }
     if (!(Number(metadata.ot) & S.TCG)) {
       return failure('TCG_NOT_RELEASED', `${metadata.name} : aucune sortie TCG confirmée dans le relevé actuel.`);
     }
@@ -76,9 +81,11 @@ export function createTcgFormatPolicy(resources, options = {}) {
     return { allowed: true, evidence: 'pinned-cdb-tcg-scope', asOf };
   };
   const getCardRestriction = (card, banlistId = CURRENT_TCG_BANLIST_ID) => {
-    if (banlistId !== CURRENT_TCG_BANLIST_ID) return null;
+    if (banlistId !== CURRENT_TCG_BANLIST_ID && banlistId !== SEPTEMBER_TCG_BANLIST_ID) return null;
     const identity = getCopyIdentity(card);
-    return identity === null ? null : getTcgAdvancedRestriction(identity, { asOf }).copyLimit;
+    return identity === null ? null : getTcgAdvancedRestriction(identity, {
+      asOf: banlistId === SEPTEMBER_TCG_BANLIST_ID ? '2026-10-08' : asOf
+    }).copyLimit;
   };
   return Object.freeze({ asOf, getCopyIdentity, getCardEligibility, getCardRestriction,
     isTcgEligible: (card, expectedSection = null) => getCardEligibility(card, expectedSection).allowed });

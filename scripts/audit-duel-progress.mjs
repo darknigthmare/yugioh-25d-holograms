@@ -149,7 +149,7 @@ const combinations = SEALED_CARD_IDS.flatMap(id => Object.keys(FINISHES)
 const verified = SEALED_CARD_IDS.filter(id => {
   const card = getSealedCard(id);
   const template = createNativeTcgCardTemplate(resources,id);
-  return template?.tcgCopyLimit > 0 && Number(template.id) === id && card.name === template.name
+  return template && Number(template.id) === id && card.name === template.name
     && printDescription(card) === template.desc && referenced(id);
 });
 const data = {
@@ -205,6 +205,14 @@ const data = {
     ['officialLinks', 'Entrées avec fiche Konami identifiée', cards.filter(c => cardIdentity(c.id)?.cid).length, cards.length],
     ['tcgLinks', 'Entrées TCG avec fiche Konami identifiée', tcg.filter(c => cardIdentity(c.id)?.cid).length, tcg.length],
     ['frNames', 'Entrées avec nom français répertorié', cards.filter(c => cardIdentity(c.id)?.fr).length, cards.length],
+    ['frSearch', 'Nom français indexé ou alias français Master Duel', cards.filter(c => {
+      const row = cardIdentity(c.id);
+      return row?.fr || row?.masterDuel;
+    }).length, cards.length],
+    ['printCoverage', 'Entrées avec édition codée ou tirage japonais sans numéro', cards.filter(c => {
+      const row = cardIdentity(c.id);
+      return row?.editions.length || row?.unnumbered.length;
+    }).length, cards.length],
     ['printNumbers', 'Entrées avec numéro imprimé répertorié', cards.filter(c => cardIdentity(c.id)?.passcode).length, cards.length],
     ['editionCodes', 'Entrées avec au moins une référence d’édition', cards.filter(c => cardIdentity(c.id)?.editions.length).length, cards.length],
     ['tcgCodes', 'Entrées TCG avec au moins une référence d’édition', tcg.filter(c => cardIdentity(c.id)?.editions.length).length, tcg.length],

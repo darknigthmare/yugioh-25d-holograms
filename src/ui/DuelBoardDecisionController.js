@@ -1,5 +1,5 @@
 import { renderChainRows } from './BoardDuelEvents.js';
-import { createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
+import { announcementForPrint, createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
 import { BROWSE_PILE } from './NativePileActions.js';
 import { createCardPrint } from './CardPrint.js';
 import { boardSequenceRequest, createSequenceEditor } from './BoardSequenceEditor.js';
@@ -178,6 +178,7 @@ export class DuelBoardDecisionController {
       this._planSnapshot = plan;
       this._restoreTargets();
       this._targets = plan.targets;
+      if (plan.mode === 'announcement') this.host.classList.toggle('board-hand-choice', this._targets.some(handTarget));
       for (const target of this._targets) this._decorateTarget(target);
       if (plan.anchor) this._decorate(plan.anchor,
         this._request.card?.label || this._request.card?.name || 'Carte concernée');
@@ -218,7 +219,7 @@ export class DuelBoardDecisionController {
     this._pileButtons = [];
     this.documentRef?.body?.classList.remove('board-decision-active');
     if (this.host) {
-      this.host.classList.remove('board-pile-open', 'board-discard-open', 'board-hand-choice', 'board-picking');
+      this.host.classList.remove('board-name-compact', 'board-pile-open', 'board-discard-open', 'board-hand-choice', 'board-picking');
       this.host.classList.add('hidden');
       this.host.hidden = true;
       this.host.replaceChildren();
@@ -262,8 +263,32 @@ export class DuelBoardDecisionController {
     return this._cardByUid(option?.cardUid ?? (!request.nativeKind ? option?.uid : null));
   }
 
+  // A name declaration can use a visible print as a shortcut. Never read a
+  // hidden card, infer a name from a pile or use a board UID as the answer.
+  _announcedPrint(element, choices) {
+    const face = element.closest('#player-hand') ? element
+      : element.querySelector('.card-entity[data-card-visible="true"]');
+    if (!face || face.dataset.cardVisible !== 'true' || face.dataset.concealed === 'true'
+      || face.classList.contains('concealed-card') || face.classList.contains('placed-facedown')
+      || face.querySelector('.card-inner.face-down') || !this._visible(face) || !this._visible(element)) return null;
+    return announcementForPrint(choices, face.dataset.id);
+  }
+
+  _announcementTargets(request) {
+    const targets = [];
+    if (request.nativeKind !== 'ANNOUNCE_CARD' || !Array.isArray(request.choices)) return targets;
+    const elements = this.documentRef.querySelectorAll('#player-hand .card-entity[data-card-visible="true"], '
+      + '.card-zone[data-zone-type="monster"], .card-zone[data-zone-type="extra-monster"], '
+      + '.card-zone[data-zone-type="spell"], .card-zone[data-zone-type="field"]');
+    for (const element of elements) {
+      const row = this._announcedPrint(element, request.choices);
+      if (row) targets.push({ element, value: row.value, label: 'Proposer le nom « ' + row.name + ' »' });
+    }
+    return targets;
+  }
+
   _plan(request) {
-    if (isBoardAnnouncement(request)) return { mode: 'announcement', targets: [], auxiliary: [] };
+    if (isBoardAnnouncement(request)) return { mode: 'announcement', targets: this._announcementTargets(request), auxiliary: [] };
     const choices = OPTIONAL_EFFECT_TYPES.has(request.type) ? [
       { value: true, label: 'OUI, ACTIVER' }, { value: false, label: 'NON' }
     ] : request.choices;
@@ -373,6 +398,16 @@ export class DuelBoardDecisionController {
     const heading = this._append('h2', 'board-decision-heading', this._request.title
       || (optionalEffect ? 'ACTIVER UN EFFET ?' : 'À VOUS DE JOUER'));
     heading.id = 'board-decision-title';
+    if (plan.mode === 'announcement' && plan.targets.length) {
+      const toggle = this._button('VOIR LE TERRAIN', 'board-announce-toggle', () => {
+        const compact = !this.host.classList.contains('board-name-compact');
+        this.host.classList.toggle('board-name-compact', compact);
+        toggle.textContent = compact ? 'RECHERCHER' : 'VOIR LE TERRAIN';
+        toggle.setAttribute('aria-expanded', String(!compact));
+        if (!compact) this._actions.querySelector('input')?.focus?.({ preventScroll: true });
+      }, this.host);
+      toggle.setAttribute('aria-expanded', 'true');
+    }
     const damage = this._request.damage ? ` pour éviter ${this._request.damage} dommages` : '';
     const description = this._append('p', 'board-decision-description', this._request.description
       || (optionalEffect && `Activer l’effet de ${this._request.card?.name || 'cette carte'}${damage} ?`)
@@ -398,7 +433,7 @@ export class DuelBoardDecisionController {
       && (selectionKinds.has(this._request.nativeKind)
         || (placementKinds.has(this._request.nativeKind) && bounds(this._request).maximum > 1)));
     this.host.classList.toggle('board-discard-open', Boolean(handDiscard));
-    this.host.classList.toggle('board-hand-choice', (picking || plan.mode === 'effect' || chainResponse(this._request))
+    this.host.classList.toggle('board-hand-choice', (picking || plan.mode === 'effect' || plan.mode === 'announcement' || chainResponse(this._request))
       && this._targets.some(handTarget));
     this.host.classList.toggle('board-picking', Boolean(picking));
     this._selectionStrip = picking
@@ -461,7 +496,17 @@ export class DuelBoardDecisionController {
     if (plan.mode === 'announcement') {
       this._editor = createBoardAnnouncement({ parent: this._actions, request: this._request,
         selection: this._announcementSelection, cardImage: this.cardImage,
-        onStatus: message => this._status(message), onAnswer: (_, value) => this._finish(value) });
+        onSelection: chosen => {
+          for (const target of this._targets) {
+            const selected = chosen.includes(target.value);
+            target.element.classList.toggle('board-decision-selected', selected);
+            this._setState(target.element, 'aria-pressed', String(selected));
+          }
+        },
+        onStatus: (message, idle) => this._status(idle && this._targets.length
+          ? 'Touchez une carte éclairée ou cherchez un nom.' : message),
+        onAnswer: (_, value) => this._finish(value) });
+      this._confirm = this._actions.querySelector('.board-decision-confirm');
     } else if (this._request.boardSequence) {
       this._editor = createSequenceEditor({
         parent: this._actions, request: this._request, selection: this._sequenceSelection,
@@ -773,6 +818,13 @@ export class DuelBoardDecisionController {
 
   _choose(target) {
     if (!this._visible(target.element)) { this.refresh(); return; }
+    if (this._mode === 'announcement') {
+      // A redraw can replace the print without replacing its zone.
+      const current = this._announcedPrint(target.element, this._request.choices);
+      if (!current || current.value !== target.value) { this.refresh(); return; }
+      this._editor.pick(current.value);
+      return;
+    }
     if (target.element.classList.contains('board-decision-unavailable')) {
       this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
       return;

@@ -17,7 +17,7 @@ import art46986416 from '../../docs/audits/artifacts/multireference-monsters-202
 import art46986417 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986417.jpg?url';
 import art46986418 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986418.jpg?url';
 import art46986419 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986419.jpg?url';
-import art36996508 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/36996508.jpg?url';
+import bundled from './BundledArtwork.json' with { type: 'json' };
 import art46986420 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986420.jpg?url';
 import art46986421 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986421.jpg?url';
 import art38033122 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/38033122.jpg?url';
@@ -79,7 +79,7 @@ export const artworkVariants = {
     { id: '46986417', url: art46986417 },
     { id: '46986418', url: art46986418 },
     { id: '46986419', url: art46986419 },
-    { id: '36996508', url: art36996508 },
+    { id: '36996508', url: bundled[36996508] },
     { id: '46986420', url: art46986420 },
     { id: '46986421', url: art46986421 },
   ],

@@ -8,10 +8,10 @@ import { countFieldScenarios, distinctFieldRuns } from '../scripts/field-atlas-e
 
 test('Field filters separate native free play, forbidden cards and printed TCG limits', () => {
   const count = status => search({ status, engine:'native' }).length;
-  assert.equal(count('eligible'), 328);
+  assert.equal(count('eligible'), 327);
   assert.equal(count('restricted'), 5);
   assert.equal(count('outside'), 10);
-  assert.deepEqual(search({ status:'forbidden' }).map(c => c.name), ['Mystic Mine']);
+  assert.deepEqual(search({ status:'forbidden' }).map(c => c.name), ['Mystic Mine', 'Secret Village of the Spellcasters']);
   assert.equal(count('outside') + count('forbidden') + count('eligible'), count('playable'));
   assert.ok(search({ query:'Rock monsters' }).some(c => !c.rulesText && /rock monsters/i.test(c.effectText)));
 });

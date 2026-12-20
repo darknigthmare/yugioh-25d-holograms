@@ -1,8 +1,17 @@
+import supplement from './CardSupplement.json' with { type: 'json' };
 import entries from './CardIdentity.json' with { type: 'json' };
 
 // A database entry, a printed passcode and a Konami CID have different
 // namespaces. Two passcodes can refer to one CID. Keep both game IDs intact.
 const aliases = new Map();
+const empty = Object.freeze([]);
+const historical = new Map(Object.entries(supplement.prints).map(([id, names]) => [
+  Number(id), Object.freeze(names.map(name => {
+    const [pid,date] = supplement.products[name];
+    const url = 'https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=1&sess=1&pid=' + pid + '&rp=99999&request_locale=ja';
+    return Object.freeze({name, date, pid, url});
+  }))
+]));
 for (const [id, row] of Object.entries(entries)) {
   const code = Number(row[3]);
   if (code && code !== Number(id)) aliases.set(code,Number(id));
@@ -15,10 +24,12 @@ export function nativeArtworkId(code) {
 }
 
 export function cardIdentity(id) {
-  const row = entries[nativeArtworkId(id)];
+  const native = nativeArtworkId(id);
+  const row = entries[native];
   if (!row) return null;
   const [cid,fr,en,passcode,editions,locale] = row;
-  return { cid, fr, en, passcode, editions, locale };
+  return { cid, fr, en, passcode, editions, locale,
+    masterDuel: supplement.aliases[native] ?? null, unnumbered: historical.get(native) ?? empty };
 }
 
 export function officialSearch(card) {
@@ -35,26 +46,44 @@ export const normalizeCardSearch = text => String(text ?? '').normalize('NFKD').
 
 // Build only on demand. Searching a CID never hands its value to the engine
 // as a passcode. Exact identifiers retain every matching printing.
-let index;
+// File associations must be unambiguous. Names are unsuitable file keys,
+// and an arbitrary partial match never selects a card for an import.
+let index, printIndex;
+export function exactPrintIds(key) {
+  const clean = String(key).trim().toUpperCase();
+  if (!printIndex) {
+    printIndex = new Map();
+    for (const [id,[cid,,,,editions]] of Object.entries(entries)) {
+      for (const code of [...editions, ...(cid ? ['CID '+cid] : [])]) {
+        const k = code.toUpperCase().replace('-','');
+        const rows = printIndex.get(k) || [];
+        if (!rows.includes(Number(id))) rows.push(Number(id));
+        printIndex.set(k, rows);
+      }
+    }
+  }
+  return (printIndex.get(clean.replace('-','')) || empty).slice();
+}
+
 export function identityResults(value, limit = 100) {
   const query = normalizeCardSearch(value);
   if (!query || !limit) return [];
   if (/^\d+$/.test(query)) {
     const id = nativeArtworkId(query);
     if (entries[id]) return [id];
-    if (query !== '7') return [];
+    if (query !== '7') return []; // A Continuous Spell has this exact title.
   }
   index ??= Object.keys(entries).map(key => {
-    const [cid,fr,en,,editions] = entries[key];
-    return {id:Number(key),cid,names:[fr,en].filter(Boolean).map(normalizeCardSearch), editions};
+    const {fr,en,masterDuel,unnumbered} = cardIdentity(key);
+    return { id:Number(key), names:[fr,en,masterDuel,...unnumbered.map(p=>p.name)].filter(Boolean).map(normalizeCardSearch) };
   });
   const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(query);
-  if (cid) return index.filter(row => row.cid === Number(cid[1])).map(r => r.id);
+  if (cid) return exactPrintIds('CID ' + Number(cid[1]));
   const print = query.replaceAll(' ','').toUpperCase();
-  const byEdition = /^[A-Z0-9]{2,}[0-9]$/.test(print);
+  const byEdition = new Set(/^[A-Z0-9]{3,}$/.test(print) ? exactPrintIds(print) : []);
   const exact = [], partial = [];
   for (const row of index) {
-    if (row.names.includes(query) || (byEdition && row.editions.some(e=>e.replace('-','') === print))) exact.push(row.id);
+    if (row.names.includes(query) || byEdition.has(row.id)) exact.push(row.id);
     else if (partial.length < limit && row.names.some(n=>n.includes(query))) partial.push(row.id);
   }
   return exact.concat(partial).slice(0,limit);

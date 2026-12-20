@@ -27,7 +27,7 @@ function seeded(seed) {
   };
 }
 
-test('all illustrated cards resolve locally and can enter an Advanced Deck under the current snapshot', () => {
+test('illustrated cards remain collectible when the Advanced list forbids a formerly legal card', () => {
   assert.equal(new Set(SEALED_CARD_IDS).size, 394);
   assert.equal(SEALED_CARD_IDS.length, 394);
   for (const id of SEALED_CARD_IDS) {
@@ -43,7 +43,10 @@ test('all illustrated cards resolve locally and can enter an Advanced Deck under
       assert.equal(createHash('sha256').update(readFileSync(path)).digest('hex'), reference.full.sha256);
     }
     const template = createNativeTcgCardTemplate(resources, id);
-    assert.ok(template?.tcgCopyLimit > 0, String(id));
+    if (id === 68462976) {
+      assert.equal(template.tcgCopyLimit,0);
+      assert.equal(getSealedCard(id).id,String(id));
+    } else assert.ok(template?.tcgCopyLimit > 0, String(id));
     assert.equal(print.card_type, template.card_type);
     if (!getNativeCardTemplate(id)) {
       for (const key of ['name', 'type', 'race', 'attribute', 'level', 'atk', 'def', 'extra_type', 'linkRating']) {

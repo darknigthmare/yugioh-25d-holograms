@@ -74,8 +74,8 @@ test('gallery enumerates canonical monsters, including every playable individual
     assert.deepEqual(filtered, cards.filter(predicate));
   }
   assert.equal(galleryResults(cards, { query: 'demon', race: 'Fiend' }).length, 920);
-  assert.equal(additions.filter(e => e.limit > 0).length, 3435);
-  assert.equal(additions.filter(e => e.limit === 0).length, 28);
+  assert.equal(additions.filter(e => e.limit > 0).length, 3419);
+  assert.equal(additions.filter(e => e.limit === 0).length, 44);
   assert.equal(additions.filter(e => e.limit === null).length, 181);
   assert.equal(additions.filter(e => e.card.extra_type === 'link').length, 146);
   assert.ok(additions.every(card => !card.previous));

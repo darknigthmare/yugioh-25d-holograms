@@ -12,7 +12,7 @@ import snapshot from '../src/ui/DuelProgressSnapshot.json' with { type:'json' };
 const { resources } = await loadNativeAuditInputs();
 test('the card index resolves only catalogue entries, has no extra game cards and never grants TCG status', () => {
   const digest = createHash('sha256').update(readFileSync(new URL('../src/ui/CardIdentity.json',import.meta.url))).digest('hex');
-  assert.equal(digest,'736c2392bd36d0e0c6f619252e237c9dc1e7824de60148a5bed91562b67ab903');
+  assert.equal(digest,'494200357a1bbb1ce3b961a70a97c0800a4e3e6e1c039cd1d5b759ee9404fe9e');
   const ids = new Set(), cids = new Set(), passwords = new Set(), editions = new Set();
   let total=0, official=0, tcgOfficial=0, french=0, printed=0, custom=0, tcgEditions=0;
   for (const id of resources.cards.keys()) {
@@ -40,7 +40,7 @@ test('the card index resolves only catalogue entries, has no extra game cards an
       assert.ok(!ref.official && ['yugipedia.com','ygoprodeck.com'].includes(link.hostname));
       assert.equal(new URL(officialSearch(card)).searchParams.get('ope'),'1');
     }
-    if (fr) { french++; assert.equal(locale,'fr'); }
+    if (fr) { french++; assert.ok(locale === 'fr' || (locale === 'en' && refs.some(code => code.startsWith('MDP2-FR')))); }
     if (passcode) {
       assert.match(passcode,/^\d{8}$/);
       assert.ok(!passwords.has(passcode));
@@ -64,9 +64,9 @@ test('the card index resolves only catalogue entries, has no extra game cards an
   }
   assert.equal(ids.size,Object.keys(rows).length);
   assert.deepEqual([ids.size,official,cids.size,tcgOfficial,french,passwords.size,custom,printed,tcgEditions,total,editions.size],
-    [14356,14350,14348,13847,14006,14349,125,14223,13848,73552,73464]);
+    [14356,14350,14348,13848,14016,14349,125,14240,13849,73582,73494]);
   for (const [k,n] of Object.entries({officialLinks:official,tcgLinks:tcgOfficial,frNames:french,
-    printNumbers:passwords.size,editionCodes:printed,tcgCodes:tcgEditions,art:497,scans:406})) {
+    printNumbers:passwords.size,editionCodes:printed,tcgCodes:tcgEditions,art:498,scans:406})) {
     assert.equal(snapshot.metrics.find(row=>row[0]===k)[2],n);
   }
 });
@@ -112,4 +112,28 @@ test('new printed numbers are public aliases only, and cannot bypass native Deck
     assert.equal(cardIdentity(id),null);
     assert.equal(cardReference({id}),null);
   }
+});
+
+test('numberless OCG sets and Master Duel aliases remain distinct from printed data and the official link language',()=>{
+  const all = Object.keys(rows).map(cardIdentity);
+  const old = all.flatMap(row=>row.unnumbered);
+  assert.equal(old.length,714);
+  assert.equal(new Set(old.map(p=>p.pid)).size,16);
+  assert.equal(all.filter(row=>row.unnumbered.length).length,639);
+  assert.equal(all.filter(row=>row.editions.length||row.unnumbered.length).length,14356);
+  assert.equal(all.filter(row=>row.masterDuel).length,209);
+  assert.equal(all.filter(row=>row.fr||row.masterDuel).length,14215);
+  assert.deepEqual(cardIdentity(27847700).unnumbered.map(p=>p.name),['Vol.6']);
+  assert.ok(identityResults('Vol.6',1000).includes(27847700));
+  assert.ok(!identityResults('Vol.6',1000).includes(24094653));
+  assert.ok(identityResults('Starter Box',1000).includes(24094653));
+  assert.equal(cardIdentity(3985011).editions.length,0);
+  assert.equal(cardIdentity(3985011).unnumbered[0].date,'1999-03-01');
+  assert.match(cardIdentity(3985011).unnumbered[0].url,/pid=3301001/);
+  assert.equal(cardIdentity(2830619).fr,'Vipère de Flammes');
+  assert.equal(cardIdentity(2830619).locale,'en');
+  assert.equal(identityResults('Horloge Pyro de la Destinée')[0],1082946);
+  assert.equal(cardIdentity(1082946).fr,null);
+  assert.equal(identityResults('DKPN-JP001')[0],20240828);
+  assert.equal(cardIdentity(20240828).passcode,null);
 });

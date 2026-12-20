@@ -1,10 +1,10 @@
 {
-  "format": "2026-09-21",
-  "asOf": "2026-10-08",
+  "format": "2026-10-19",
+  "asOf": "2026-12-20",
   "catalogue": {
     "native": 14356,
-    "tcg": 13848,
-    "tcgDeckEligible": 13727
+    "tcg": 13849,
+    "tcgDeckEligible": 13693
   },
   "soundSignatures": 40,
   "metrics": [
@@ -71,8 +71,8 @@
     [
       "banlist",
       "Limites de copies vérifiées dans la liste embarquée",
-      231,
-      231
+      256,
+      256
     ],
     [
       "fields",
@@ -137,8 +137,8 @@
     [
       "tcgIndividual",
       "Monstres jouables en TCG avec un modèle individuel",
-      8894,
-      8894
+      8869,
+      8869
     ],
     [
       "completeTypes",
@@ -353,13 +353,25 @@
     [
       "tcgLinks",
       "Entrées TCG avec fiche Konami identifiée",
-      13847,
-      13848
+      13848,
+      13849
     ],
     [
       "frNames",
       "Entrées avec nom français répertorié",
-      14006,
+      14016,
+      14356
+    ],
+    [
+      "frSearch",
+      "Nom français indexé ou alias français Master Duel",
+      14215,
+      14356
+    ],
+    [
+      "printCoverage",
+      "Entrées avec édition codée ou tirage japonais sans numéro",
+      14356,
       14356
     ],
     [
@@ -371,19 +383,19 @@
     [
       "editionCodes",
       "Entrées avec au moins une référence d’édition",
-      14223,
+      14240,
       14356
     ],
     [
       "tcgCodes",
       "Entrées TCG avec au moins une référence d’édition",
-      13848,
-      13848
+      13849,
+      13849
     ],
     [
       "art",
       "Cartes avec illustration ou face complète incluse",
-      497,
+      498,
       14356
     ],
     [
@@ -395,8 +407,8 @@
     [
       "tcgArt",
       "Cartes du catalogue TCG avec illustration incluse",
-      482,
-      13848
+      483,
+      13849
     ],
     [
       "portraits",

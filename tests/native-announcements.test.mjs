@@ -127,15 +127,15 @@ test('declaration passcodes resolve to the permitted name, never to a disallowed
   assert.deepEqual(restricted.toResponse(22702055), { type: 18, card: 22702055 });
   assert.equal(restricted.toResponse(295517), null);
   const tcg = select([1n]);
-  assert.equal(tcg.request.choices.length, 13830);
-  assert.equal(new Set(tcg.request.choices.map(c => c.name_en)).size, 13830);
+  assert.equal(tcg.request.choices.length, 13831);
+  assert.equal(new Set(tcg.request.choices.map(c => c.name_en)).size, 13831);
   const printed = new Set(tcg.request.choices.flatMap(c => [c.passcode, ...c.aliasPasscodes ?? []]));
   const catalogue = new Set([...resources.cards.keys()].map(code => createNativeTcgCardTemplate(resources, code)?.id)
     .filter(Boolean));
   assert.deepEqual(printed, catalogue, 'all ordinary TCG passcodes map to exactly the available declared names');
   const valid = code => tcg.validate({ type: 18, card: code });
   for (const code of [64865, 10000110, 10000120, 71645243, 100458006, 12845564]) assert.equal(valid(code), false);
-  for (const code of [55144522, 88264978, 101402095, 78734254]) assert.equal(valid(code), true);
+  for (const code of [55144522, 88264978, 101402095, 78734254, 13203964]) assert.equal(valid(code), true);
   assert.deepEqual(findAnnounceCards(tcg.request.choices, '12845564').map(c => c.value), [101402095]);
   assert.deepEqual(findAnnounceCards(tcg.request.choices, '101402095'), []);
   const explicit = select([1n, opcode(20), opcode(21)]);
@@ -190,7 +190,7 @@ for (const mode of ['strict', 'native']) {
   test('Prohibition checks the same public names for the dock and raw replies in ' + mode, async t => {
     const { game, L, add } = await setup(t, 'player', request => {
       const offered = new Set(request.choices.map(c => c.value));
-      assert.equal(offered.size, mode === 'strict' ? 13830 : 14335);
+      assert.equal(offered.size, mode === 'strict' ? 13831 : 14335);
       assert.equal(offered.has(64865), mode === 'native');
       assert.ok(offered.has(55144522), 'a Forbidden card can still be named');
       assert.ok(!offered.has(10000110) && !offered.has(10000120));

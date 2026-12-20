@@ -1,3 +1,4 @@
+import { identityResults } from './CardIdentity.js';
 import evidence from './FieldAtlasEvidence.json' with { type: 'json' };
 import { FIELD_SPELL_ENVIRONMENT_CATALOG, FIELD_SPELL_CATALOGUE_ADDITIONS } from './FieldSpellEnvironmentCatalog.js';
 import { FIELD_SPELL_CARD_DATA_SNAPSHOT } from './FieldSpellCardDataSnapshot.js';
@@ -88,6 +89,7 @@ function searchText(value) {
 
 export function filterFieldSpellCoverage({ query = '', status = 'all', engine = 'legacy' } = {}, entries = FIELD_SPELL_COVERAGE) {
   const search = searchText(query.trim());
+  const ids = new Set(search ? identityResults(query, 15000) : []);
   const passcode = /^\d+$/.test(search) ? search.replace(/^0+(?=\d)/, '') : null;
   return entries.filter(card => {
     const available = engine === 'native' ? card.nativeGameplayAvailable : card.gameplayImplemented;
@@ -103,7 +105,7 @@ export function filterFieldSpellCoverage({ query = '', status = 'all', engine = 
     if (status === 'pending-model' && card.hasInspectedGeometry) return false;
     if (status === 'source-reconstructed' && !card.hasSourceReconstructedGeometry) return false;
     if (status === 'pending-reconstruction' && card.hasSourceReconstructedGeometry) return false;
-    return !search || (passcode !== null && card.cardId === passcode)
+    return !search || ids.has(Number(card.cardId)) || (passcode !== null && card.cardId === passcode)
       || searchText(`${card.name} ${card.localizedName} ${card.cardId} ${card.rulesText || ''} ${card.effectText || ''}`).includes(search);
   });
 }

@@ -1,3 +1,4 @@
+import { bindDeckExchange } from './src/ui/DeckExchange.js';
 import { duelPhaseActions, requestDuelPhase } from './src/ui/DuelPhaseActions.js';
 import { DuelGame } from './src/game.js';
 import { NATIVE_CARDS } from './src/core/native/NativeCardRegistry.js';
@@ -5,6 +6,7 @@ import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/V
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
+import { renderSideTools } from './src/ui/MatchSideDeck.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
 import { DuelViewController } from './src/ui/DuelViewController.js';
 import {
@@ -697,6 +699,8 @@ for (const id of ['btn-open-token-atlas', 'btn-settings-token-atlas']) {
   button?.addEventListener('click', () => openTokenModelAtlas(button));
 }
 const listDate = progress.format.split('-').reverse().join('/');
+document.getElementById('tcg-list-date').textContent = listDate;
+document.getElementById('tcg-list-check').textContent = progress.asOf.split('-').reverse().join('/');
 document.getElementById('simulator-card-coverage').textContent =
   'Projet fan non officiel. TCG Advanced applique la liste du ' + listDate + '. '
   + progress.catalogue.tcgDeckEligible.toLocaleString('fr-FR') + ' références sont autorisées dans un Deck TCG. '
@@ -792,6 +796,9 @@ returnConfigBtn?.addEventListener('click', () => {
 const resetBtn = document.getElementById('btn-reset');
 resetBtn.addEventListener('click', () => {
   if (!game || !activeDuelInProgress) {
+    // The previous hand can remain visible during the next core's import.
+    // A queued surrender must not delete an unfinished Match checkpoint.
+    if (['active', 'between_games'].includes(matchController?.getScoreboard().status)) return;
     returnToConfiguration({ announce: true });
     return;
   }
@@ -2357,6 +2364,27 @@ choiceCards.forEach(card => {
   });
 });
 
+bindDeckExchange(document.getElementById('ydk-panel'), {
+  ready:ensureNativeCatalogue,
+  resolve:id => nativeCatalogueToolkit.createNativeCardTemplate(nativeCatalogueResources,id),
+  read:getCustomDeckCards,
+  context:() => ({mode:selectedGameMode, options:nativeBuilderOptions()}),
+  replace:deck => {
+    const ids = cards => cards.map(card => {
+      knownCardTemplates.set(String(card.id), card);
+      canonicalCardTemplates.set(normalizeStrictCardId(card.id), card);
+      return String(card.id);
+    });
+    customDeckMainIds = ids(deck.mainDeck);
+    customDeckExtraIds = ids(deck.extraDeck);
+    customDeckSideIds = ids(deck.sideDeck);
+    document.getElementById('builder-add-to-side').checked = false;
+    const saved = saveCustomDeck();
+    initDeckBuilderUI();
+    return saved;
+  }
+});
+
 document.getElementById('builder-add-to-side')?.addEventListener('change', initDeckBuilderUI);
 document.querySelectorAll('[data-builder-preset]').forEach(button => {
   button.addEventListener('click', () => {
@@ -2522,7 +2550,7 @@ function initDeckBuilderUI() {
       const count = selectedGameMode === 'strict'
         ? nativeCatalogueToolkit.getNativeTcgCardCatalogueCount(nativeCatalogueResources)
         : nativeCatalogueToolkit.getNativeCardCatalogueCount(nativeCatalogueResources);
-      if (catalogueStatus) catalogueStatus.textContent = `${count.toLocaleString('fr-FR')} cartes ${selectedGameMode === 'strict' ? 'TCG • liste Advanced complète du 21/09/2026' : 'avec règles natives • Duel libre'}. Recherchez une carte, un nom ou un effet ; 100 résultats maximum. Les cartes sans illustration locale utilisent un visuel neutre.`;
+      if (catalogueStatus) catalogueStatus.textContent = `${count.toLocaleString('fr-FR')} cartes ${selectedGameMode === 'strict' ? 'TCG • liste Advanced du ' + listDate : 'avec règles natives • Duel libre'}. Les recherches par nom, effet et édition affichent jusqu’à 100 résultats. Les cartes sans illustration locale utilisent un visuel neutre.`;
     } else {
       if (catalogueStatus) catalogueStatus.textContent = 'Chargement du catalogue et des règles de cartes…';
       if (!nativeCataloguePromise) ensureNativeCatalogue().then(() => {
@@ -2855,7 +2883,14 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     }
   }
   game = new GameClass({
-    onDuelStarted: () => { if (onDuelStarted && currentLaunch()) onDuelStarted(); },
+    onDuelStarted: () => {
+      if (!currentLaunch()) return;
+      // The core may resolve a win or play the entire AI turn before
+      // startDuel returns. The Duel is already running during this window.
+      activeDuelInProgress = true;
+      duelStartedAt = Date.now();
+      onDuelStarted?.();
+    },
     onStateChange: state => { if (currentLaunch()) updateUI(state); },
     onLog: (msg, type) => {
       if (!currentLaunch()) return;
@@ -2900,13 +2935,14 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   }
   if (recordedFinishedGames.has(launchedGame)) return;
   if (duelStarted === false) {
+    activeDuelInProgress = false;
     stopHologramHum();
     openDialog(startModal, startBtn);
     announceStatus('Le deck a été refusé. Consultez le journal de combat pour connaître les erreurs.');
     return;
   }
+  if (!activeDuelInProgress) duelStartedAt = Date.now();
   activeDuelInProgress = true;
-  duelStartedAt = Date.now();
   positionMobileBoardForPlayer();
   updateModeControls();
   const matchSuffix = selectedDuelSeries === 'match'
@@ -4491,6 +4527,13 @@ function renderSideDeckEditor() {
     : null;
   sideDeckEditor.innerHTML = '';
 
+  const tools = renderSideTools(document, sideDeckEditor, draft, selectedSideDeckCard, button => {
+    if (!canEdit(button)) return;
+    selectedSideDeckCard = null;
+    sideDeckFeedback.textContent = 'Sélection annulée.';
+    renderSideDeckEditor();
+    sideDeckEditor.querySelector('.side-search')?.focus();
+  });
   const createCardButton = (card, section, index) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -4587,6 +4630,7 @@ function renderSideDeckEditor() {
       if (!saved) sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
       renderSideDeckEditor();
     });
+    tools.add(button, card);
     return button;
   };
 
@@ -4676,6 +4720,7 @@ function renderSideDeckEditor() {
     addReset('registered', 'Reprendre le Deck du Duel 1');
   }
   sideDeckEditor.appendChild(summary);
+  tools.filter();
   for (const list of sideDeckEditor.querySelectorAll?.('.side-deck-card-list') || []) {
     list.scrollTop = scroll.get(list.dataset.section) ?? 0;
   }
@@ -4685,7 +4730,10 @@ function renderSideDeckEditor() {
       .querySelector(
         `.side-deck-card[data-section="${previousFocus.section}"][data-index="${previousFocus.index}"]`
       )
-      ?.focus();
+      ?.focus({ preventScroll: Boolean(selectedSideDeckCard) });
+  }
+  if (selectedSideDeckCard) {
+    sideDeckEditor.querySelector('.side-tools')?.scrollIntoView({ block: 'nearest' });
   }
 }
 

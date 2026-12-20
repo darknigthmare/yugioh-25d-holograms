@@ -8,6 +8,7 @@ import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { NATIVE_CARDS } from '../src/core/native/NativeCardRegistry.js';
 import { MatchController } from '../src/ui/MatchController.js';
+import { renderSideTools } from '../src/ui/MatchSideDeck.js';
 import { duelThreeSave } from '../scripts/match-duel3-fixture.mjs';
 import { validateCustomDeck } from '../src/ui/DeckBuilderRules.js';
 import { normalizeStrictCardId } from '../src/core/StrictCardRegistry.js';
@@ -110,7 +111,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
   const templates = NATIVE_CARDS;
   const noop = () => {};
   const context = vm.createContext({
-    STARTER_CARDS, EXTRA_DECK_CARDS, MatchController, DuelGame: InitialHandDuel,
+    STARTER_CARDS, EXTRA_DECK_CARDS, MatchController, renderSideTools, DuelGame: InitialHandDuel,
     validateCustomDeck, normalizeStrictCardId,
     nativeBuilderOptions: (mode = context.selectedGameMode) => {
       optionModes.push(mode);
@@ -323,6 +324,7 @@ function renderSideFixture(context) {
   const node = () => ({
     ...element(), children: [], dataset: {},
     focus() { context.document.activeElement = this; },
+    scrollIntoView() {},
     appendChild(child) { this.children.push(child); },
     append(...children) { this.children.push(...children); },
     addEventListener(name, listener) { this[name] = listener; },
@@ -330,7 +332,7 @@ function renderSideFixture(context) {
   });
   const editor = node();
   Object.defineProperty(editor, 'innerHTML', { set() { this.children = []; } });
-  editor.querySelector = selector => selector === '.side-deck-summary' ? editor.children[2] : null;
+  editor.querySelector = selector => editor.children.find(child => '.' + child.className === selector) || null;
   context.sideDeckEditor = editor;
   context.document.createElement = node;
   vm.runInContext(productionFunction('renderSideDeckEditor'), context);
@@ -346,8 +348,8 @@ test('the Side editor ignores detached buttons and stops an exchange at the exac
   assert.equal(context.restorePersistedMatchBetweenDuels(), true);
   const editor = renderSideFixture(context);
   const original = structuredClone(context.sideDeckDraft);
-  const firstMain = editor.children[0].children[0].children[1].children[0];
-  const sideButton = () => editor.children[1].children[1].children[0];
+  const firstMain = editor.children[1].children[0].children[1].children[0];
+  const sideButton = () => editor.children[2].children[1].children[0];
   const staleButton = sideButton();
   firstMain.click();
   assert.equal(context.selectedSideDeckCard.section, 'mainDeck');
@@ -857,4 +859,44 @@ test('a drawn Duel resolves the random chooser once and remembers that winner wh
   assert.equal(nextDuel.chooserPlayerId, 'opponent');
   assert.equal(nextDuel.firstPlayerId, 'player');
   assert.equal(nextDuel.randomDecisionRequired, false);
+});
+
+test('surrender preserves the Match while loading, then counts during the very first AI turn', async () => {
+  const { payload } = betweenGamesSave();
+  const { context } = sideFixture(payload);
+  let onClick;
+  const confirmations = [];
+  context.resetBtn = { addEventListener(_, callback) { onClick = callback; } };
+  context.window.confirm = text => { confirmations.push(text); return true; };
+  context.returnToConfiguration = () => assert.fail('surrender may not discard an active Match');
+  vm.runInContext(mainSource.match(/resetBtn\.addEventListener\('click',[\s\S]*?\n\}\);/)[0],context);
+  vm.runInContext(productionFunction('abandonCurrentDuel'),context);
+  assert.equal(context.restorePersistedMatchBetweenDuels(),true);
+  onClick();
+  context.matchController.chooseFirstPlayer('player','opponent');
+  let ended;
+  context.handleGameOver = winner => {
+    ended = context.matchController.recordDuelResult(winner);
+    context.activeDuelInProgress = false;
+    context.recordedFinishedGames.add(context.game);
+  };
+  context.loadNativeDuelModule = async () => ({NativeDuelGame:class extends NativeDuelGame {
+    async start() {
+      onClick();
+      assert.equal(confirmations.length,0);
+      this.runtime.start();
+      this.callbacks.onDuelStarted();
+      assert.ok(context.activeDuelInProgress);
+      assert.ok(context.duelStartedAt > 0);
+      onClick();
+      return true;
+    }
+  }});
+  await context.startNextDuel();
+  assert.equal(confirmations.length,1);
+  assert.match(confirmations[0],/Abandonner le Duel 2/);
+  assert.equal(ended?.winnerId,'opponent');
+  assert.equal(ended.scores.opponent,2);
+  assert.equal(context.activeDuelInProgress,false);
+  context.game.dispose();
 });

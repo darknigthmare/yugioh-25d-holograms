@@ -11,7 +11,7 @@ export function galleryIdentity(card) {
   const name = fr || en || card.name;
   const other = fr && en && en !== fr ? en : '';
   const code = card.id.padStart(8,'0');
-  const aliases = new Set([fr, en, card.name, card.name_en, identity?.passcode, identity?.cid && 'cid ' + identity.cid, ...(identity?.editions || [])].filter(Boolean).map(galleryText));
+  const aliases = new Set([fr, en, card.name, card.name_en, identity?.passcode, identity?.cid && 'cid ' + identity.cid, identity?.masterDuel, ...(identity?.unnumbered || []).map(p=>p.name), ...(identity?.editions || [])].filter(Boolean).map(galleryText));
   const printed = identity?.passcode ? 'Nº ' + identity.passcode : 'ID ' + code;
   const numberLabel = identity?.passcode && identity.passcode !== code ? printed + ' · ID ' + code : printed;
   return { name, other, numberLabel, lang: fr ? 'fr' : en ? 'en' : '', code, cid: identity?.cid,
