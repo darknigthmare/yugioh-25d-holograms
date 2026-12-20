@@ -3,6 +3,8 @@
  * callers render its messages and explicitly answer its selection prompts.
  * Assets/readers are injected so initialization never fetches during a duel.
  */
+import { createRemovalProtectionTracker } from './NativeRemovalProtection.js';
+import { sanctuaryReplacementPlayer } from './NativeFieldProtection.js';
 import { loadNativeCoreWasm } from './NativeCoreAssets.js';
 import { applyNativeCardScriptCorrections, getNativeCardScriptCorrection } from './NativeCardScriptCorrections.js';
 import { RED_EYES_METAL, nativeRedEyesMetalScript } from './NativeRedEyesMetalScript.js';
@@ -110,7 +112,9 @@ export class NativeDuelRuntime {
     this.pendingPrompt = null;
     this.promptGeneration = 0;
     this.selectionHint = null;
+    this.sanctuaryPlayer = null;
     this.graveTargets = [];
+    this.removalProtection = createRemovalProtectionTracker();
     this.summonAttempt = null;
     this.errors = [];
   }
@@ -204,6 +208,8 @@ export class NativeDuelRuntime {
         // queryField().chain omits targets. Preserve only the publicly
         // declared graveyard coordinates per link, across process yields.
         const M = this.constants.OcgMessageType;
+        if (message.type !== M?.HINT && message.type !== M?.SELECT_CARD) this.sanctuaryPlayer = null;
+        this.removalProtection.observe(message, M);
         // Both timing hints are zero during summon negation. The controller
         // in SPSUMMONING is the destination (e.g. a Kaiju), not necessarily
         // the summoner. Remember only the command player and procedure.
@@ -238,7 +244,9 @@ export class NativeDuelRuntime {
       this.options.onMessages?.(batch);
       if (status === OcgProcessResult.END) {
         this.selectionHint = null;
+        this.sanctuaryPlayer = null;
         this.graveTargets = [];
+        this.removalProtection.reset();
         this.summonAttempt = null;
         this.ended = true;
         return { status, prompt: null, messages };
@@ -261,6 +269,7 @@ export class NativeDuelRuntime {
     if (!this.pendingPrompt || this.ended) throw new Error('Native duel is not awaiting a response');
     if (!response || !Number.isInteger(response.type)) throw new TypeError('Expected typed native response');
     this.core.duelSetResponse(this.handle, response);
+    this.sanctuaryPlayer = sanctuaryReplacementPlayer(this.pendingPrompt,response,this.constants);
     const { OcgMessageType: M, SelectIdleCMDAction: I } = this.constants;
     if (I && this.pendingPrompt.type === M?.SELECT_IDLECMD) {
       const announcement = response.action === I.SELECT_SUMMON ? M.SUMMONING
@@ -305,8 +314,10 @@ export class NativeDuelRuntime {
     if (this.handle && !this.closed) this.core.destroyDuel(this.handle);
     this.handle = null;
     this.pendingPrompt = null;
+    this.sanctuaryPlayer = null;
     this.selectionHint = null;
     this.graveTargets = [];
+    this.removalProtection.reset();
     this.summonAttempt = null;
     this.closed = true;
   }

@@ -1,3 +1,5 @@
+import { keepNativeHandTrap } from './NativeDisruptionStrategy.js';
+
 // Public Field Zone coordinates per link. The native query exposes the chain
 // but not its targets. Record neither card identities nor face-down contents.
 export function createFieldTargetTracker() {
@@ -77,4 +79,40 @@ export function fieldProtectionChoice(prompt, field) {
   if (!field.occupied) return false;
   if (typeof field.threatened === 'boolean') return field.threatened;
   return !field.targets || Boolean(field.targets & (1 << prompt.player));
+}
+
+const SANCTUARY = 65305978;
+const ULCANIX = 44455560, PONIX = 90681088, BARONG = 69000994;
+
+// The destruction-replacement hint (521) is shared by many unrelated Lua
+// scripts. Retain only the controller of this exact accepted offer.
+export function sanctuaryReplacementPlayer(prompt, response, constants) {
+  if (prompt?.type !== constants.OcgMessageType?.SELECT_EFFECTYN ||
+      response?.type !== constants.OcgResponseType?.SELECT_EFFECTYN || response.yes !== true ||
+      prompt.location !== 8 || prompt.controller !== prompt.player || prompt.overlay_sequence != null ||
+      prompt.code !== SANCTUARY || ![96,96n].includes(prompt.description)) return null;
+  return prompt.player;
+}
+
+// Eligibility (including any changed attributes) belongs to the core.
+// Prefer a useful destruction trigger to losing an attacker, then preserve
+// hand responses. Resolve ties by printed combat power and offered order.
+export function sanctuaryReplacementTarget(prompt, { selectionHint, sanctuaryPlayer, cardReader }) {
+  if (sanctuaryPlayer !== prompt.player || ![521,521n].includes(selectionHint) ||
+      prompt.min !== 1 || prompt.max !== 1 || prompt.can_cancel || typeof cardReader !== 'function' ||
+      !Array.isArray(prompt.selects) || prompt.selects.length < 2) return null;
+  if (!prompt.selects.every(ref => ref.controller === prompt.player && ref.overlay_sequence == null &&
+      (ref.location === 2 || (ref.location === 4 && [1,4,5].includes(ref.position))) &&
+      Number.isInteger(ref.code) && ref.code > 0)) return null;
+  const ranked = prompt.selects.map((ref,index) => {
+    const data = cardReader(ref.code);
+    // Ulcanix may immediately summon Garunix. Ponix returns and Barong
+    // searches next Standby Phase. No Deck contents are inspected.
+    const priority = ref.code === ULCANIX ? 0 : ref.code === PONIX ? 1 : ref.code === BARONG ? 2
+      : keepNativeHandTrap(ref,cardReader) ? 4 : 3;
+    const power = Math.max(0,data?.attack ?? 0,data?.defense ?? 0);
+    return { index,priority,power };
+  });
+  ranked.sort((a,b) => a.priority - b.priority || a.power - b.power || a.index - b.index);
+  return [ranked[0].index];
 }

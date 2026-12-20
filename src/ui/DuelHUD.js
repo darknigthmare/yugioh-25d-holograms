@@ -292,7 +292,7 @@ export class DuelHUD {
     const key = boardEffectKey(fx, this.sequence);
     if (key && this.keys.has(key)) return;
     if (key) this.keys.add(key);
-    this.describeEffect(fx);
+    this.describeEffect(fx,event);
     if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const zone = effectZone(this.doc, fx.anchor);
     if (!zone) return;
@@ -310,7 +310,7 @@ export class DuelHUD {
     this.markZone(zone, fx);
   }
 
-  describeEffect(fx) {
+  describeEffect(fx,event) {
     const [title, position] = effectCaption(fx);
     const label = title+' · '+position;
     // One polite announcement per synchronous batch. Multiple confirmations
@@ -328,7 +328,7 @@ export class DuelHUD {
     }
     if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
     this.pendingCaption.add(label);
-    this.recap.record('zone',title,[position]);
+    this.recap.recordZone(title,position,fx,event);
     const row = this.doc.createElement('li');
     const heading = this.doc.createElement('b');
     heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;

@@ -284,8 +284,19 @@ def run(page, url, out, view, scenario):
         dock()
         own = '.player-m-zone[data-index="1"]'
         other = '.opponent-m-zone[data-index="4"]'
+        away = page.locator('.board-placement-row').first.locator('.board-placement-slot')
+        assert away.all_text_contents() == ['5', '4', '3', '2', '1']
         click(own + '.board-decision-target')
+        assert page.locator('.board-decision-confirm').is_disabled()
+        click('.board-placement-slot[aria-label="Adversaire — Zone Monstre 5"]')
+        assert page.locator(other + '.board-decision-selected').count() == 1
+        assert page.locator('.board-placement-slot[aria-pressed="true"]').count() == 2
+        click('.board-selection-undo')
+        assert page.locator('.board-decision-confirm').is_disabled()
+        assert page.locator(own + '.board-decision-selected').count() == 1
         click(other + '.board-decision-target')
+        assert away.first.get_attribute('aria-pressed') == 'true'
+        view['mirroredColumns'] = away.all_text_contents()
         capture('choose')
         click('.board-decision-confirm')
         settle()

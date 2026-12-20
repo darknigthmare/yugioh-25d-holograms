@@ -75,9 +75,33 @@ def run(page, url, out, view):
                 board.wait_dock(page, 'CHOISIR LA ZONE')
                 zone = f'.player-m-zone[data-index="{loc}"].board-decision-target'
                 page.wait_for_selector(zone)
+                slots = page.locator('.board-placement-slot')
+                available = [str(n + 1) for n in range(5) if n not in view['placements']]
+                assert slots.all_text_contents() == available
+                assert slots.evaluate_all("nodes => nodes.every(n => n.getBoundingClientRect().height >= 44)")
+                assert page.locator('.board-decision-confirm').is_disabled()
+                slot = f'.board-placement-slot[aria-label="Votre Zone Monstre {loc+1}"]'
                 if loc == 0:
                     board.capture(page, out, 'placement', view)
-                click(zone)
+                    if not touch:
+                        slots.first.focus()
+                        page.keyboard.press('End')
+                        assert slots.last.evaluate('el => document.activeElement === el')
+                        assert page.locator('.board-decision-confirm').is_disabled()
+                        page.keyboard.press('Enter')
+                    else:
+                        click('.board-placement-slot[aria-label="Votre Zone Monstre 5"]')
+                    assert page.locator('.player-m-zone[data-index="4"].board-decision-selected').count() == 1
+                    click(zone)
+                    assert slots.last.get_attribute('aria-pressed') == 'false'
+                    assert page.locator(slot).get_attribute('aria-pressed') == 'true'
+                    view['switchedZone'] = [5, 1]
+                else:
+                    click(slot)
+                assert page.locator(zone).get_attribute('aria-pressed') == 'true'
+                assert page.locator('.board-placement-slot[aria-pressed="true"]').count() == 1
+                if loc in (0, 4):
+                    board.capture(page, out, f'zone-{loc+1}', view)
                 click('.board-decision-confirm')
                 view['placements'].append(loc)
                 ui.wait_until(page, 's => !document.querySelector(s)', zone)
@@ -193,6 +217,15 @@ def run(page, url, out, view):
         assert len(entries) == len(tokens) == len(set(entries)), (event, rows)
     assert not any(english in row for row in rows)
     board.capture(page, out, 'token-history', view)
+    tab = '#duel-recap [data-filter="token"]'
+    assert page.locator(tab).text_content() == f'Jetons · {2 * len(tokens)}'
+    click(tab)
+    assert page.locator(tab).get_attribute('aria-pressed') == 'true'
+    view['tokenFilter'] = page.locator('#duel-recap .duel-recap-list li').all_inner_texts()
+    assert view['tokenFilter'] == view['tokenHistory']
+    board.capture(page, out, 'token-filter', view)
+    click('#duel-recap [data-filter="zone"]')
+    assert page.locator('#duel-recap .duel-recap-list li').all_inner_texts() == rows
     click('#duel-recap .duel-recap-close')
     required = {f'/tokens/{kind}/{code}.jpg' for code in tokens for kind in ('cards', 'reference')}
     requested = set(view['requests'])

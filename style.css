@@ -6077,6 +6077,12 @@ body:is(.modal-open, .duel-ended, .duel-decision-pending, .board-action-active) 
 
 #ydk-panel {background:#0b1528;border:1px solid #2d506b;border-radius:10px;padding:0 14px;text-align:left;margin-bottom:16px;font:500 .9rem/1.5 var(--font-ui,sans-serif);color:#c4d7ed}
 #ydk-panel[open] {padding-bottom:14px}
+#start-modal .modal-content:has(#ydk-panel[open] :is(#ydk-tools,#ydk-suggestions,#ydk-preview):not([hidden])) .start-action-bar {
+  position:static;
+}
+@media (min-width:651px) {
+  #start-modal .modal-content:has(#ydk-panel[open]) {scroll-padding-bottom:80px}
+}
 #ydk-panel summary {cursor:pointer;padding:12px 0;color:#9af2ff;font-weight:650}
 #ydk-panel :focus-visible {outline:2px solid #83edff;outline-offset:3px}
 #ydk-panel [hidden] {display:none}
@@ -6103,7 +6109,40 @@ ol.ydk-list {padding-left:24px}
 .ydk-change strong {font-variant-numeric:tabular-nums}
 .ydk-actions {justify-content:flex-end}
 #ydk-panel .ydk-actions button,#ydk-panel #ydk-suggestions button {min-height:44px;overflow-wrap:anywhere}
-#ydk-suggestions {display:grid;gap:8px;margin-top:10px;justify-items:start}
+#ydk-tools {justify-content:flex-start;gap:8px}
+#ydk-panel #ydk-confirm {color:#05252f;background:#93e5f6}
+#ydk-suggestions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  margin-top:10px;
+  padding:5px;
+  overflow:auto;
+  max-height:48vh;
+  max-height:48dvh;
+  scrollbar-color:#407785 #081425;
+}
+.ydk-problem {
+  min-width:0;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  border:1px solid #335571;
+  border-radius:8px;
+  background:#0d2035;
+  padding:10px;
+  overflow-wrap:anywhere;
+}
+.ydk-reason {margin:0;flex:1 0 100%;min-width:0;color:#ffdaa2}
+.ydk-problem.ydk-pending {background:#0b2a34;border-color:#65dce9}
+.ydk-pending .ydk-reason {color:#a1edf0}
+#ydk-panel .ydk-problem .btn {padding:8px 11px;text-align:left;line-height:1.4;min-width:0}
+#ydk-panel .ydk-select, #ydk-panel #ydk-undo {color:#c4d7ed;border-color:#5a7996;background:#0b1528}
+#ydk-panel .ydk-select:hover, #ydk-panel #ydk-undo:hover {border-color:#9af2ff;color:#fff}
+#ydk-panel .ydk-problem .btn:focus-visible {outline-color:#ffdb87}
+#ydk-panel .ydk-problem .btn:disabled {opacity:.72}
+#ydk-panel .ydk-problem .btn, #ydk-tools .btn {scroll-margin-block:12px}
 @media (max-width:800px) {.ydk-sections {grid-template-columns:1fr}}
 @media (max-width:520px) {#ydk-panel .btn{width:100%}}
 
@@ -6130,3 +6169,62 @@ ol.ydk-list {padding-left:24px}
 #builder-images { padding:7px 10px; font-size:12px; letter-spacing:0; text-transform:none; }
 #builder-images[hidden] {display:none}
 .builder-panel:has(#builder-my-deck-list) {min-height:410px}
+
+/* Keep the physical order of playable columns even on a cropped playmat. */
+.board-placement {
+  display: grid;
+  gap: 6px;
+  max-height: min(23dvh, 185px);
+  overflow: auto;
+  padding: 3px;
+  margin: 3px -3px 0;
+  scrollbar-color: #487e91 #081425;
+}
+.board-placement-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
+}
+.board-placement-side {
+  grid-column: 1 / -1;
+  color: #b7cfdf;
+  font: 600 .74rem/1.2 var(--font-ui);
+}
+.board-placement-slot, .board-placement-gap {
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid #55d9e3;
+  background: #103449;
+}
+.board-placement-gap {
+  height: 34px;
+  background: repeating-linear-gradient(130deg,#142438 0 3px,#0d1b2b 3px 7px);
+  border-color: #283f55;
+}
+.board-placement-slot {
+  cursor: pointer;
+  position: relative;
+  color: #adfbff;
+  font: 750 .96rem/1 var(--font-ui);
+  touch-action: manipulation;
+  padding: 0;
+}
+.board-placement-slot[aria-pressed="true"] { color: #142031; background: #ffda72; border-color: #fff3bb; }
+.board-placement-slot[aria-pressed="true"]::after {
+  content: "✓";
+  font: bold .66rem/1 var(--font-ui);
+  position: absolute;
+  top: 2px;
+  right: 3px;
+}
+.board-placement-slot:hover { border-color: white; }
+.board-placement-slot:focus-visible { outline: 2px solid #f4fbff; outline-offset: 1px; }
+@media (max-width: 1050px) {
+  .app-container .sidebar-left .board-decision-prompt:has(.board-placement) { max-height: min(44dvh, 322px); }
+  .board-placement { max-height: min(18dvh, 140px); }
+}
+@media (max-width: 500px) {
+  #duel-recap .duel-recap-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #duel-recap .duel-recap-tabs button { padding-inline: 3px; }
+}

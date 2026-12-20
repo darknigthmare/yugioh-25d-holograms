@@ -4,8 +4,10 @@ import { tokenDisplayName } from './TokenNames.js';
 const sides = ['player','opponent'];
 const actor = side => side === 'player' ? 'Vous' : 'Adversaire';
 const value = n => n.toLocaleString('fr-FR');
-const filters = { all:'Tout', battle:'Combats', chain:'Chaînes', result:'LP et lancers', zone:'Zones' };
+const filters = { all:'Tout', battle:'Combats', chain:'Chaînes', result:'LP et lancers', zone:'Zones', token:'Jetons' };
 const tokenUses = new Map([['tribute','Jeton sacrifié'], ['link','Jeton utilisé comme Matériel Lien'],
+  ['cost','Jeton sacrifié pour payer un coût'], ['release','Jeton sacrifié'],
+  ['fusion','Jeton utilisé comme Matériel Fusion'], ['ritual','Jeton sacrifié comme Matériel Rituel'],
   ['synchro','Jeton utilisé comme Matériel Synchro']]);
 const battleSteps = { start:'Début du combat', battle:'Combat', damage:'Damage Step',
   'damage-calculation':'Calcul des dommages', end:'Fin du combat' };
@@ -69,12 +71,40 @@ const formatStat = n => Number.isInteger(n) && n>=0 && n<=0x7fffffff ? value(n) 
 
 // Only a confirmed public event can describe a Token. Its former slot may
 // already be occupied by another card by the time the journal is opened.
-function publicTokenName(event) {
-  const card = event.card;
+function publicTokenName(card, side) {
   if (!card || card.private || card.hidden || card.isHidden || card.faceDown
-    || card.isSetFaceDown !== false || card.isToken !== true || card.controllerId !== event.target) return '';
+    || card.isSetFaceDown !== false || card.isToken !== true || card.controllerId !== side) return '';
   const name = tokenDisplayName(card);
   return typeof name === 'string' ? name.trim().slice(0, 120) : '';
+}
+
+// Enrich the single zone entry after publicBoardEffect validates its addresses.
+// SWAP supplies the pre-exchange cards, whereas MOVE names the arriving card.
+function tokenMovementLines(fx, event) {
+  if (!event || event.hidden !== false || event.faceDown || event.private || event.isHidden || event.isSetFaceDown) return [];
+  const place = loc => {
+    if (!sides.includes(loc?.owner) || !['main','extra'].includes(loc.zoneType)) return '';
+    const position = slot(loc.zoneType,loc.zoneIndex);
+    return position && actor(loc.owner)+' · '+position;
+  };
+  const destination = place(fx?.anchor);
+  if (!destination) return [];
+  if (event.type === 'toggle-position' && event.nativeStanceChange === true
+    && ['stance-attack','stance-defense'].includes(fx.kind)) {
+    const name = publicTokenName(event.card,fx.anchor.owner);
+    return name ? [destination+' · '+name] : [];
+  }
+  const source = place(fx.source);
+  if (!source) return [];
+  if (event.type === 'move' && ['control','relocate'].includes(fx.kind)) {
+    const name = publicTokenName(event.card,fx.anchor.owner);
+    return name ? [source+' → '+destination+' · '+name] : [];
+  }
+  if (event.type !== 'swap' || fx.kind !== 'swap') return [];
+  const first = publicTokenName(event.card,fx.source.owner);
+  const second = publicTokenName(event.targetCard,fx.anchor.owner);
+  return [first && source+' → '+destination+' · '+first,
+    second && destination+' → '+source+' · '+second].filter(Boolean);
 }
 
 // The calculation may refer to a different defender from the declaration.
@@ -96,6 +126,20 @@ export class DuelTimeline {
     if (this.rows.length > 64) this.rows.pop();
     return row;
   }
+  recordZone(title, position, fx, event) {
+    const tokens = tokenMovementLines(fx,event);
+    if (!tokens.length) return this.add('zone', title, [position]);
+    return this.addToken(title,tokens);
+  }
+  addToken(title,lines) {
+    const row = this.add('zone',title,lines);
+    row.token = true;
+    return row;
+  }
+  entries(filter) {
+    if (filter === 'all') return this.rows;
+    return this.rows.filter(row => filter === 'token' ? row.token === true : row.kind === filter);
+  }
   // These are receipts already validated by publicDuelResult. The native
   // DAMAGE message does not say whether battle or an effect was the cause.
   recordLife(result) {
@@ -108,18 +152,20 @@ export class DuelTimeline {
   receive(event) {
     if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown
       || event.type === 'inspect') return null;
-    if (event.type === 'summon' || event.type === 'token-use'
+    if (event.type === 'summon' || event.type === 'token-use' || event.type === 'token-departure'
       || (event.type === 'destroy' && !event.nativeBattleDestruction)) {
       if (event.hidden !== false || event.faceDown !== false || !sides.includes(event.target)
         || !['main','extra'].includes(event.zoneType)) return null;
-      const title = event.type === 'token-use' ? tokenUses.get(event.nativeTokenUse)
-        : event.type === 'destroy' ? 'Jeton détruit'
-        : event.nativeSummonConfirmed === true && event.summonType === 'special' ? 'Jeton invoqué' : null;
+      let title;
+      if (event.type === 'token-use') title = tokenUses.get(event.nativeTokenUse);
+      if (event.type === 'token-departure' && event.nativeTokenEffect === true) title = 'Jeton retiré du Terrain par un effet';
+      if (event.type === 'destroy') title = 'Jeton détruit';
+      if (event.type === 'summon' && event.nativeSummonConfirmed === true && event.summonType === 'special') title = 'Jeton invoqué';
       if (!title) return null;
       const position = slot(event.zoneType, event.zoneIndex);
       if (!position) return null;
-      const name = publicTokenName(event);
-      return name ? this.add('zone', title, [actor(event.target)+' · '+position+' · '+name]) : null;
+      const name = publicTokenName(event.card,event.target);
+      return name ? this.addToken(title, [actor(event.target)+' · '+position+' · '+name]) : null;
     }
     if (['chain-pop','chain-negated','chain-resolve','chain-end','target'].includes(event.type)) {
       if (event.type==='target' && (!Number.isInteger(event.linkNumber)
@@ -159,7 +205,8 @@ export class DuelTimeline {
       const { path,row } = this.calculation;
       const position = slot(event.zoneType,event.zoneIndex);
       if (!position || !sides.includes(event.target) || position!==(path.side===event.target ? path.source:path.destination)) return null;
-      const name = publicTokenName(event);
+      const name = publicTokenName(event.card,event.target);
+      if (name) row.token = true;
       const label=actor(event.target)+' · '+position+(name ? ' · '+name : '');
       if (!this.step.destroyed.includes(label)) this.step.destroyed.push(label);
       return row;
@@ -323,6 +370,10 @@ export class DuelRecap {
     this.timeline.add(kind,title,lines,tone);
     if (this.dialog.open) this.render();
   }
+  recordZone(title,position,fx,event) {
+    this.timeline.recordZone(title,position,fx,event);
+    if (this.dialog.open) this.render();
+  }
   handle(event) {
     if (this.timeline.receive(event) && this.dialog.open) this.render();
   }
@@ -330,10 +381,12 @@ export class DuelRecap {
     const {label,detail}=this.guide;
     this.context.replaceChildren(this.make('strong',null,label),
       this.make('p',null,this.choice ? this.choice+'. Fermez le journal pour répondre.' : detail));
-    for (const button of this.tabs.children) button.setAttribute('aria-pressed',String(button.dataset.filter===this.filter));
+    for (const button of this.tabs.children) {
+      button.setAttribute('aria-pressed',String(button.dataset.filter===this.filter));
+      if (button.dataset.filter==='token') button.textContent='Jetons · '+this.timeline.entries('token').length;
+    }
     const items=[];
-    for (const row of this.timeline.rows) {
-      if (this.filter!=='all' && row.kind!==this.filter) continue;
+    for (const row of this.timeline.entries(this.filter)) {
       const item=this.make('li');
       item.dataset.tone=row.tone;
       item.append(this.make('small',null,(row.turn?'T'+row.turn+' · ':'')+filters[row.kind]),
@@ -359,7 +412,8 @@ export class DuelRecap {
       }
       items.push(item);
     }
-    if (!items.length) items.push(this.make('li','duel-recap-empty', 'Aucune entrée pour le moment.'));
+    if (!items.length) items.push(this.make('li','duel-recap-empty',this.filter==='token'
+      ? 'Aucune action de Jeton dans les 64 dernières entrées.' : 'Aucune entrée pour le moment.'));
     this.list.replaceChildren(...items);
   }
 }

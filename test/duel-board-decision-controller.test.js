@@ -1344,3 +1344,103 @@ test('the mobile camera shortcut leaves the chain response open and expires with
   f.host.querySelector('.board-priority-pass').click();
   assert.deepEqual(f.results,[0,null]);
 });
+
+function zoneMapFixture(type, bits, count = 1) {
+  const f = fixture();
+  const field_mask = ~bits.reduce((mask, bit) => mask | (1 << bit), 0) >>> 0;
+  const adapter = translateNativePrompt({ type, player: 0, field_mask, count });
+  const slots = new Map();
+  for (const { boardRef } of adapter.request.candidates) {
+    const { zoneType, zoneIndex } = boardRef;
+    const side = zoneType === 'extra-monster' ? 'shared' : boardRef.side;
+    const key = [side, zoneType, zoneIndex].join('-');
+    if (!slots.has(key)) slots.set(key, f.make('div', f.board, { class: 'card-zone',
+      'data-zone-type': zoneType, 'data-side': side, 'data-index': zoneIndex }));
+  }
+  assert.ok(f.controller.show(adapter.request));
+  return { ...f, adapter, slots,
+    buttons: f.host.querySelectorAll('.board-placement-slot'),
+    confirm: () => f.host.querySelector('.board-decision-confirm').click() };
+}
+
+test('direct placement follows the visible columns, skips gaps and waits for confirmation', () => {
+  const f = zoneMapFixture(18, [0, 3, 4]);
+  const [left, middle, right] = f.buttons;
+  assert.deepEqual(f.buttons.map(b => b.textContent), ['1','4','5']);
+  assert.equal(f.host.querySelectorAll('.board-placement-gap').length, 2);
+  assert.ok(f.document.dispatch('keydown', left, { key:'ArrowRight' }).prevented);
+  assert.equal(f.document.activeElement, middle);
+  assert.equal(middle.getAttribute('aria-pressed'), 'false');
+  assert.equal(f.document.dispatch('keydown', middle, { key:'Home', ctrlKey:true }).prevented, false);
+  middle.click();
+  const fifth = f.slots.get('player-monster-4');
+  fifth.click();
+  assert.equal(right.getAttribute('aria-pressed'), 'true');
+  assert.equal(middle.getAttribute('aria-pressed'), 'false');
+  assert.match(f.host.querySelector('#board-decision-status').textContent, /Zone Monstre 5/);
+  f.document.dispatch('keydown', fifth, { key:'Home' });
+  assert.equal(f.document.activeElement, f.slots.get('player-monster-0'));
+  f.document.dispatch('keydown', f.document.activeElement, { key:'Enter' });
+  assert.deepEqual(f.results, []);
+  assert.equal(left.getAttribute('aria-pressed'), 'true');
+  f.confirm();
+  assert.deepEqual(f.results, [['0']]);
+  assert.equal(f.host.querySelector('.board-placement'), null);
+  assert.equal(fifth.getAttribute('aria-pressed'), null);
+  right.click();
+  assert.deepEqual(f.results, [['0']]);
+});
+
+test('both camps keep their column order and multi-zone prompts keep all earlier choices at capacity', () => {
+  const f = zoneMapFixture(24, [0, 1, 16, 20], 2);
+  assert.deepEqual(f.buttons.map(b => b.textContent), ['5','1','1','2']);
+  const [away, other, home, second] = f.buttons;
+  f.document.dispatch('keydown', other, { key:'ArrowDown' });
+  assert.equal(f.document.activeElement, second);
+  f.document.dispatch('keydown', home, { key:'ArrowUp' });
+  assert.equal(f.document.activeElement, away);
+  second.click(); away.click(); other.click();
+  assert.equal(other.getAttribute('aria-pressed'), 'false');
+  assert.equal(f.slots.get('opponent-monster-4').getAttribute('aria-pressed'), 'true');
+  f.host.querySelector('.board-selection-undo').click();
+  assert.equal(away.getAttribute('aria-pressed'), 'false');
+  home.click();
+  f.confirm();
+  assert.deepEqual(f.adapter.toResponse(f.results[0]), { type: 9, places: [
+    { player:0, location:4, sequence:1 }, { player:0, location:4, sequence:0 }
+  ] });
+});
+
+test('the map never assumes which player owns an Extra Zone and keeps the selected wire address', () => {
+  const f = zoneMapFixture(18, [5,22]);
+  assert.equal(f.buttons.length, 1);
+  f.buttons[0].click();
+  assert.equal(f.buttons[0].getAttribute('aria-pressed'), 'false');
+  assert.equal(f.host.querySelector('.board-decision-confirm').disabled, true);
+  const picks = f.host.querySelectorAll('.board-pile-option');
+  assert.equal(picks.length, 2);
+  picks[0].click();
+  picks[1].click();
+  assert.equal(f.buttons[0].getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(f.results, []);
+  f.confirm();
+  assert.deepEqual(f.adapter.toResponse(f.results[0]), { type:10, places:[{player:1,location:4,sequence:6}] });
+});
+
+test('a map button uses the new zone after a redraw and falls back without answering when it disappears', () => {
+  const f = zoneMapFixture(24, [0,4]);
+  const [left, right] = f.buttons;
+  left.click();
+  f.board.replaceChildren();
+  f.zone(0);
+  const last = f.zone(4);
+  f.controller.refresh();
+  right.click();
+  assert.equal(last.getAttribute('aria-pressed'), 'true');
+  assert.equal(left.getAttribute('aria-pressed'), 'false');
+  f.board.replaceChildren();
+  left.click();
+  assert.equal(f.fallbacks.length, 1);
+  assert.deepEqual(f.results, []);
+  assert.equal(f.host.querySelector('.board-placement'), null);
+});

@@ -75,8 +75,8 @@ test('the public journal requires confirmation and only calls a Token destroyed 
     assert.equal(timeline.rows[0].title,'Jeton invoqué');
     assert.deepEqual(timeline.rows[0].lines,['Adversaire · Monstre 3 · Jeton Mouton']);
     push({type:50,card:code,from:monster,to:{controller:1, location:0, sequence:0, position:0}, reason});
-    assert.equal(timeline.rows.length,reason===0x41 ? 2 : 1);
-    if (reason===0x41) assert.equal(timeline.rows[0].title,'Jeton détruit');
+    assert.equal(timeline.rows.length,2);
+    assert.equal(timeline.rows[0].title,reason===0x41 ? 'Jeton détruit' : 'Jeton retiré du Terrain par un effet');
     assert.doesNotMatch(JSON.stringify(timeline.rows),/Sheep|7391505|runtimeInstanceId|native-public/);
   }
 });

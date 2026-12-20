@@ -6,7 +6,7 @@ import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs'
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { verifiedPlayableCard } from '../src/core/native/VerifiedCards.js';
 import { createTcgFormatPolicy } from '../src/core/tcg/TcgCardLegality.js';
-import { deckText, parseDeckList, deckReview } from '../src/ui/DeckExchange.js';
+import { correctDeckLines, deckText, parseDeckList, deckReview } from '../src/ui/DeckExchange.js';
 import { loadJapaneseNames } from '../src/ui/CardIdentity.js';
 
 const {resources} = await loadNativeAuditInputs();
@@ -125,4 +125,73 @@ test('YDK review points to section errors, forbidden cards and all equivalent co
   assert.ok(review.issues.some(v=>/^Lignes 2, 4, 5, 10 · Magicien Sombre .*4 exemplaires/.test(v)));
   assert.deepEqual(Object.keys(deck),['mainDeck','extraDeck','sideDeck']);
   assert.ok(deckReview({...deck},'strict',options).issues.every(v=>!v.startsWith('Ligne')));
+});
+
+function rejectedDraft(source) {
+  let problem;
+  try { parseDeckList(source,resolve); } catch (error) { problem = error; }
+  assert.ok(Array.isArray(problem?.problems));
+  return problem;
+}
+
+test('YDK collects independent line errors, keeps the first error contract and corrects only unambiguous rows',()=>{
+  const text = '\ufeff#main\r\nLDD-F001\n// référence\rCID 4007\nMagicien Sombre\r\n999999999\n#extra\nBLAR-FR10K\n!side\nCID 4837\n';
+  const error = rejectedDraft(text);
+  assert.equal(error.lineNumber,2);
+  assert.deepEqual(error.suggestions.map(s=>s.id),[89631139]);
+  assert.equal(error.truncated,false);
+  assert.deepEqual(error.problems.map(p=>[p.lineNumber,p.suggestions.length]),
+    [[2,1],[4,1],[5,2],[6,0],[8,1],[10,2]]);
+  const expected = text.replace('LDD-F001','89631139').replace('CID 4007','89631139').replace('BLAR-FR10K','00010000');
+  const batch = correctDeckLines(text,error.problems);
+  assert.equal(batch,expected);
+  const remaining = rejectedDraft(batch).problems;
+  assert.deepEqual(remaining.map(p=>p.lineNumber),[5,6,10]);
+  assert.equal(correctDeckLines(batch,remaining,{lineNumber:5,number:'46986414'}),batch.replace('Magicien Sombre','46986414'));
+  assert.equal(correctDeckLines(batch,remaining,{lineNumber:5,number:'89631139'}),batch);
+  assert.throws(()=>correctDeckLines(text.replace('CID 4007','CID 4041'),error.problems),/changé/);
+});
+
+test('YDK accepts 90 simultaneous corrections, counts malformed lines toward section limits and bounds diagnostics',()=>{
+  const draft = '#main\n'+'CID 4007\n'.repeat(60)+'#extra\n'+'BLAR-FR10K\n'.repeat(15)+'!side\n'+'CID 21470\n'.repeat(15);
+  const errors = rejectedDraft(draft);
+  assert.equal(errors.problems.length,90);
+  assert.equal(errors.truncated,false);
+  assert.equal(errors.problems[0].suggestions,errors.problems[59].suggestions);
+  const deck = parseDeckList(correctDeckLines(draft,errors.problems),resolve);
+  assert.deepEqual(Object.values(deck).map(cards=>cards.length),[60,15,15]);
+  assert.equal(deckReview(deck,'strict',options).valid,false); // copy limits still apply
+  const excess = rejectedDraft('#main\n'+'999999999\n'.repeat(60)+'LDD-F001\n'.repeat(4000));
+  assert.equal(excess.problems.length,90);
+  assert.equal(excess.truncated,true);
+  assert.match(excess.problems[60].reason,/Trop de cartes/);
+  assert.ok(excess.problems.every(p=>!p.suggestions.length));
+});
+
+test('YDK batch preserves section markers and does not exceed the UTF-8 limit after replacement',()=>{
+  const draft = '#main\nCID 4007\n#main\n#extra\n#main\n!side\nCID 21470';
+  const errors = rejectedDraft(draft);
+  assert.deepEqual(errors.problems.map(p=>p.lineNumber),[2,3,5,7]);
+  const corrected = correctDeckLines(draft,errors.problems);
+  assert.deepEqual(rejectedDraft(corrected).problems.map(p=>p.lineNumber),[3,5]);
+  const large = '//'+' '.repeat(65536 - 10)+'\n#main\n7';
+  assert.equal(Buffer.byteLength(large),65536);
+  const largeErrors = rejectedDraft(large);
+  assert.throws(()=>correctDeckLines(large,largeErrors.problems),/trop volumineux/);
+});
+
+test('YDK batch restores real starter Decks exactly, with no change to legality, order or aliases',()=>{
+  for (const deck of decks) {
+    const file = deckText(deck);
+    const draft = file.replaceAll('89631139','LDD-F001').replaceAll('46986414','Magicien Sombre').replaceAll('74677422','Red-Eyes Black Dragon');
+    const {problems} = rejectedDraft(draft);
+    let corrected = correctDeckLines(draft,problems);
+    for (const problem of problems.filter(p=>p.suggestions.length>1)) {
+      corrected = correctDeckLines(corrected,[problem],{lineNumber:problem.lineNumber,number:file.split('\r\n')[problem.lineNumber-1]});
+    }
+    assert.equal(corrected,file);
+    const restored = parseDeckList(corrected,resolve);
+    assert.deepEqual(restored,deck);
+    assert.equal(deckReview(restored,'strict',options).valid,true);
+  }
 });

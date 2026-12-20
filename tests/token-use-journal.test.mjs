@@ -75,7 +75,7 @@ test('one known departure yields a single receipt and never exposes a destinatio
 
 test('no receipt for unconfirmed, hidden, mixed, generic, replaced, or unknown departures', () => {
   const use = events => events.some(e=>e.type==='token-use');
-  for (const reason of [undefined,0,2,8,0x18,0x40,0x41,0x82,0x10000000,0x10000009,0x11000008,0x10080008]) {
+  for (const reason of [undefined,0,2,8,0x18,0x40,0x41,0x80,0x10000000,0x10000009,0x11000008,0x10080008]) {
     assert.equal(use(fixture()(moved(reason))),false,String(reason));
   }
   assert.equal(use(fixture(false)(moved(0x1a))),false);

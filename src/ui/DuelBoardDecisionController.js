@@ -1,4 +1,5 @@
 import { renderChainRows } from './BoardDuelEvents.js';
+import { createPlacementMap } from './BoardPlacement.js';
 import { announcementForPrint, createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
 import { BROWSE_PILE } from './NativePileActions.js';
 import { createCardPrint } from './CardPrint.js';
@@ -215,6 +216,7 @@ export class DuelBoardDecisionController {
     this._groupValue = undefined;
     this._planSnapshot = this._statusElement = this._actions = this._confirm = this._undo = null;
     this._selectionStrip = null;
+    this._placementMap = null;
     this._stepSelection = false;
     this._pileButtons = [];
     this.documentRef?.body?.classList.remove('board-decision-active');
@@ -434,6 +436,15 @@ export class DuelBoardDecisionController {
     this._statusElement.id = 'board-decision-status';
     this._statusElement.setAttribute('role', 'status');
     this._statusElement.setAttribute('aria-live', 'polite');
+    this._placementMap = placementKinds.has(this._request.nativeKind) && this._request.multiple
+      ? createPlacementMap(this.host, plan.targets, value => {
+        const target = this._targets.find(t => t.value === value);
+        if (!target) return;
+        if (!this._visible(target.element)) { this.refresh(); return; }
+        target.element.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+        this._choose(target);
+      }) : null;
+    if (this._placementMap && this._request.description === 'Choisissez une zone disponible.') description.hidden = true;
     const handDiscard = this._request.discard && this._request.multiple && plan.mode === 'spatial'
       && this._targets.length > 0 && this._targets.every(handTarget);
     this._stepSelection = this._request.nativeKind === 'SELECT_UNSELECT_CARD' && this._targets.length > 0;
@@ -468,7 +479,7 @@ export class DuelBoardDecisionController {
       }
       if (!target.pile) continue;
       this._setState(target.element, 'aria-expanded', String(group === target));
-      if (!group) this._button(this._pileLabel(target), 'board-pile-shortcut', () => {
+      if (!group && !this._placementMap) this._button(this._pileLabel(target), 'board-pile-shortcut', () => {
         // The hand and board can be rebuilt while this shortcut retains focus.
         const current = this._targets.find(item => item.value === target.value);
         if (current) this._choose(current);
@@ -479,7 +490,7 @@ export class DuelBoardDecisionController {
       else for (const choice of group.choices) this._button(choice.label, 'board-decision-option', () => this._finish(choice.value));
       if (this._request.type === 'native-pile-actions') {
         this._button('VOIR TOUTE LA PILE', 'board-pile-view-all', () => this._finish(BROWSE_PILE));
-      } else this._button('RETOUR AUX CARTES', 'board-decision-back', () => this._closeGroup());
+      } else this._button(this._placementMap ? 'RETOUR AUX ZONES' : 'RETOUR AUX CARTES', 'board-decision-back', () => this._closeGroup());
     }
     for (const choice of plan.auxiliary) {
       const button = this._button(choice.label, 'board-decision-option', () => this._finish(choice.value));
@@ -795,6 +806,10 @@ export class DuelBoardDecisionController {
       items[index].focus();
       return;
     }
+    if (this._placementMap?.navigate(event, this._targets)) {
+      this._stop(event);
+      return;
+    }
     if (this.host.contains(event.target) || !this._isBoardControl(event.target)) return;
     if (this._hasHandChoice() && !event.ctrlKey && !event.metaKey && !event.altKey
       && ['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(event.key)) {
@@ -837,6 +852,10 @@ export class DuelBoardDecisionController {
       this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
       return;
     }
+    if (this._placementMap && !target.pile && this._groupValue !== undefined) {
+      this._groupValue = undefined;
+      this._renderActions(this._planSnapshot);
+    }
     if (target.pile || target.choices?.length > 1) {
       this._groupValue = target.value;
       this._renderActions(this._planSnapshot);
@@ -853,7 +872,11 @@ export class DuelBoardDecisionController {
     if (this._editor) { this._editor.pick(raw); return; }
     const value = String(raw);
     if (this._selected.has(value)) this._selected.delete(value);
-    else if (this._request.canAddToSelection && !this._request.canAddToSelection([...this._selected], value)) {
+    else if (this._placementMap && bounds(this._request).maximum === 1) {
+      // Only a preview. The engine receives the choice on explicit confirmation.
+      if (!isBoardDecisionSelectionValid(this._request, [value])) return;
+      this._selected = new Set([value]);
+    } else if (this._request.canAddToSelection && !this._request.canAddToSelection([...this._selected], value)) {
       this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
       return;
     } else if (this._selected.size < bounds(this._request).maximum) this._selected.add(value);
@@ -913,6 +936,7 @@ export class DuelBoardDecisionController {
       this._undo.textContent = values.length ? `↶ RETIRER LE CHOIX ${values.length}` : '↶ RETIRER';
     }
     this._confirm.disabled = !isBoardDecisionSelectionValid(this._request, values);
+    this._placementMap?.update(this._selected);
     const verb = this._request.confirmLabel || 'CONFIRMER';
     const weighted = this._request.nativeKind === 'SELECT_SUM' || this._request.nativeKind === 'SELECT_TRIBUTE';
     this._confirm.textContent = weighted
@@ -925,6 +949,12 @@ export class DuelBoardDecisionController {
     }
     if (this.host.classList.contains('board-discard-open')) {
       this._showDiscards(values, minimum);
+      return;
+    }
+    if (this._placementMap && maximum === 1) {
+      const current = this._request.candidates.find(c => String(c.uid) === values[0]);
+      this._status(this._groupValue !== undefined && !current ? 'Choisissez un camp pour la zone partagée.'
+        : current ? current.label + ' · Confirmez ou changez de zone.' : 'Touchez une zone éclairée ou son numéro.');
       return;
     }
     const summary = typeof this._request.selectionSummary === 'function'

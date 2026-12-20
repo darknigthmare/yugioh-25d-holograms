@@ -37,15 +37,22 @@ const MASS_DESTRUCTION_SOURCES = new Set([12580477, 12580478, 53129443, 18144506
   18144508, 14532163, 14532164, 19613556, 44095762, 53582587]);
 const TOKEN_TYPE = 0x4000;
 const RELEASE_REASON = 2;
+const TEMPORARY_REASON = 4;
 const MATERIAL_REASON = 8;
 const NORMAL_SUMMON_REASON = 16;
+const COST_REASON = 0x80;
+const RULE_REASON = 0x400;
 const MATERIAL_SUMMON_REASONS = Object.freeze({
   fusion: 0x40000, synchro: 0x80000, ritual: 0x100000, xyz: 0x200000, link: 0x10000000
 });
 // Only exact MOVE reasons verified on the shipped core. A release to pay a
-// cost, a replacement, or a mixed flag must not imply a Tribute Summon.
+// cost and a release during a Ritual Summon each produce a single receipt.
 const TOKEN_USES = new Map([
   [RELEASE_REASON | MATERIAL_REASON | NORMAL_SUMMON_REASON, 'tribute'],
+  [RELEASE_REASON | COST_REASON, 'cost'],
+  [RELEASE_REASON | RULE_REASON, 'release'],
+  [MATERIAL_REASON | EFFECT_REASON | MATERIAL_SUMMON_REASONS.fusion, 'fusion'],
+  [RELEASE_REASON | MATERIAL_REASON | EFFECT_REASON | MATERIAL_SUMMON_REASONS.ritual, 'ritual'],
   [MATERIAL_REASON | MATERIAL_SUMMON_REASONS.link, 'link'],
   [MATERIAL_REASON | MATERIAL_SUMMON_REASONS.synchro, 'synchro']
 ]);
@@ -545,9 +552,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       const info = card || publicOverlayMaterial ? queryPublic(msg.to, context, msg.card) : null;
       const publicReason = card || publicOverlayMaterial || publicTokenRemoval
         ? Number.isInteger(msg.reason) ? msg.reason : info?.reason : null;
-      const tokenUse = publicTokenRemoval && !context.pendingSummons.has(locKey(msg.from))
+      const tokenDeparture = publicTokenRemoval && !context.pendingSummons.has(locKey(msg.from))
         && msg.to.position === 0 && msg.to.sequence === 0 && msg.to.overlay_sequence == null
-        && isController(msg.to.controller) && TOKEN_USES.get(publicReason);
+        && isController(msg.to.controller);
       recordMaterialEvidence({ reason: publicReason }, context);
       forgetMovedLocation(msg.from, context);
       forgetMovedLocation(msg.to, context);
@@ -580,9 +587,17 @@ export function translateNativeVisualEvents(message, context = {}) {
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
       // The MOVE itself stays opaque. This receipt identifies only the
       // formerly public Token and its use, not the result of a later Summon.
-      if (tokenUse && !nativeDestroyed) {
-        add({ type: 'token-use', ...refFields(from), nativeTokenUse: tokenUse,
-          card: previous, hidden: false, faceDown: false });
+      if (tokenDeparture && !nativeDestroyed) {
+        const tokenUse = TOKEN_USES.get(publicReason);
+        if (tokenUse) {
+          add({ type: 'token-use', ...refFields(from), nativeTokenUse: tokenUse,
+            card: previous, hidden: false, faceDown: false });
+        } else if (publicReason === EFFECT_REASON || publicReason === (EFFECT_REASON | TEMPORARY_REASON)) {
+          // Both a return to the hand and a banish produce the same empty
+          // destination and reason. A Token never arrives at either pile.
+          add({ type: 'token-departure', ...refFields(from), nativeTokenEffect: true,
+            card: previous, hidden: false, faceDown: false });
+        }
       }
       if (nativeDestroyed) {
         if (['spell', 'field'].includes(from.zoneType)) observeSpellResult(context.resolvingLink, from, 5318639);

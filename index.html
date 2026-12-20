@@ -149,7 +149,7 @@
         </div>
         <details id="ydk-panel">
           <summary>Importer ou exporter un Deck YDK</summary>
-          <p>Choisissez un fichier ou collez une liste YDK de 64 Kio maximum. Vous pourrez comparer les trois sections avant de remplacer votre Deck.</p>
+          <p>Choisissez un fichier ou collez une liste YDK de 64 Kio maximum. Vérifiez-la avec Ctrl + Entrée ou ⌘ + Entrée. Les corrections restent dans le brouillon jusqu’au remplacement du Deck.</p>
           <input type="file" id="ydk-file" accept=".ydk,.txt" hidden>
           <textarea id="ydk-text" aria-describedby="ydk-status" rows="5" spellcheck="false" aria-label="Liste YDK à vérifier" placeholder="#main&#10;89631139&#10;46986414&#10;#extra&#10;!side"></textarea>
           <div class="builder-toolbar">
@@ -158,7 +158,13 @@
             <button type="button" class="btn" id="ydk-export">Exporter mon Deck</button>
           </div>
           <div role="status"><p id="ydk-status"></p><ul id="ydk-issues"></ul></div>
-          <div id="ydk-suggestions" hidden></div>
+          <div id="ydk-tools" class="ydk-actions" role="group" aria-label="Corrections de la liste YDK" hidden>
+            <button type="button" class="btn" id="ydk-batch" hidden></button>
+            <button type="button" class="btn" id="ydk-confirm" hidden></button>
+            <button type="button" class="btn" id="ydk-back" hidden>Annuler la sélection</button>
+            <button type="button" class="btn" id="ydk-undo" hidden>Annuler la dernière correction</button>
+          </div>
+          <div id="ydk-suggestions" role="group" aria-label="Lignes à corriger" hidden></div>
           <section id="ydk-preview" aria-labelledby="ydk-heading" hidden>
             <h4 id="ydk-heading" tabindex="-1">Modifications de votre Deck</h4>
             <div id="ydk-comparison"></div>

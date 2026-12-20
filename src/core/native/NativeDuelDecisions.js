@@ -1,5 +1,5 @@
 import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
-import { fieldProtectionChoice } from './NativeFieldProtection.js';
+import { fieldProtectionChoice, sanctuaryReplacementTarget } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
@@ -1044,7 +1044,8 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
-      response = { type, indicies: discard ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
+      response = { type, indicies: discard ?? sanctuaryReplacementTarget(prompt, options)
+        ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
         ?? recoveryTarget(prompt, options)
         ?? attackDefenseTarget(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
@@ -1088,6 +1089,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
   const options = { ...otherOptions, side, metadata, resolveCard, constants: runtime?.constants ?? otherOptions.constants };
   if (prompt && runtime?.pendingPrompt === prompt && runtime?.selectionHint?.player === prompt.player) {
     options.selectionHint = runtime.selectionHint.id;
+    options.sanctuaryPlayer = runtime.sanctuaryPlayer;
   }
   options.cardReader ??= runtime?.options?.cardReader;
   options.isCardDeclarable ??= typeof runtime?.isCardDeclarable === 'function'
