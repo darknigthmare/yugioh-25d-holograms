@@ -63,7 +63,7 @@ body.modal-open {
 }
 
 .modal-content.field-atlas-content { width: min(1280px, calc(100vw - 32px)); max-width: 1280px; box-sizing: border-box; }
-.field-atlas-header, .field-atlas-tools, .field-atlas-pagination, .field-atlas-angles { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.field-atlas-header, .field-atlas-tools, .field-atlas-pagination, .field-atlas-focus { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .field-atlas-header { justify-content: space-between; }
 .field-atlas-header .modal-title { margin: 0; }
 .field-atlas-tools { margin: 18px 0; align-items: end; }
@@ -89,11 +89,21 @@ body.modal-open {
 .field-atlas-comparison figure { margin: 0; min-width: 0; }
 .field-atlas-comparison img, #field-atlas-canvas { width: 100%; aspect-ratio: 1; height: auto; background: #060b10; border: 1px solid #3b525a; border-radius: 10px; box-sizing: border-box; overflow: hidden; }
 .field-atlas-comparison img { object-fit: contain; display: block; filter: none; }
-#field-atlas-canvas { touch-action: pan-y; cursor: grab; }
-#field-atlas-canvas:active { cursor: grabbing; }
+#field-atlas-canvas { touch-action: pan-y; }
 #field-atlas-canvas canvas { display: block; width: 100%; height: 100%; }
 .field-atlas-comparison figcaption { font-size: 11px; line-height: 1.5; color: #bed0d7; margin-top: 6px; }
-.field-atlas-angles .btn { font-size: 11px; padding: 8px 12px; }
+.field-atlas-focus .btn { font-size: 12px; padding: 10px 12px; letter-spacing: 0; }
+.field-atlas-focus [aria-pressed="true"] { color:#80fff9; background:#0b353e; border-color:#4fe4de; }
+.field-atlas-detail[data-mode="study"] #field-atlas-board,
+.field-atlas-detail[data-mode="study"][data-focus="card"] figure:first-child,
+.field-atlas-detail[data-mode="study"][data-focus="art"] #field-atlas-print,
+.field-atlas-detail[data-mode="duel"] #field-atlas-print,
+.field-atlas-focus[hidden] {display:none}
+.field-atlas-detail[data-mode="study"]:not([data-focus="both"]) .field-atlas-comparison {grid-template-columns: minmax(0,1fr)}
+#field-atlas-scan {aspect-ratio: 1; background: #070d18}
+.field-atlas-detail[data-focus="card"] #field-atlas-scan {height: min(64vh, 590px)}
+.field-atlas-detail[data-focus="art"] #field-atlas-source {max-height: min(66vh,624px)}
+
 #field-atlas-effect { white-space: pre-line; font-size: 14px; line-height: 1.65; }
 #field-atlas-rules-link { color: #78e3f1; }
 .field-atlas-detail[hidden], #field-atlas-empty[hidden], #field-atlas-rules-link[hidden] { display: none; }
@@ -1192,20 +1202,6 @@ body.modal-open {
   align-items: center;
 }
 
-/* Card back decorative swirl */
-.card-back::before {
-  content: '';
-  width: 70%;
-  height: 70%;
-  border: 1px solid rgba(179, 115, 45, 0.4);
-  border-radius: 50%;
-  box-shadow: 0 0 10px rgba(179, 115, 45, 0.2);
-}
-
-.card-back.custom-back-active::before {
-  display: none !important;
-}
-
 .card-glow-effect {
   position: absolute;
   top: 0; left: 0; width: 100%; height: 100%;
@@ -1781,7 +1777,7 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   border-color: #b9985e;
   color: #ffe7ab;
   background: linear-gradient(97deg,#0b1429 4%,#071735d9 43%,#0a1a3b40 74%,#09092699),
-    url('/sealed/0.webp') right 35% / 75% auto no-repeat, #081129;
+    linear-gradient(135deg,#102649,#613e21);
 }
 .sealed-entry p { max-width: 36ch; color: #e7eefa; text-shadow: 0 1px 4px #000; }
 #btn-open-sealed {
@@ -3670,8 +3666,8 @@ input:focus-visible {
 /* ==================================================== */
 
 .real-duel-view-layer {
-  --real-environment-backdrop: url("/environments/kaibacorp-clearing-original.webp");
-  --real-environment-backdrop-fallback: url("/environments/kaibacorp-clearing-original.webp");
+  --real-environment-backdrop: none;
+  --real-environment-backdrop-fallback: none;
   --real-environment-backdrop-opacity: 0;
   --real-environment-backdrop-filter: none;
   --real-environment-overlay:
@@ -3683,7 +3679,7 @@ input:focus-visible {
   opacity: 0;
   background:
     linear-gradient(180deg, rgba(8, 20, 14, 0.03) 0 48%, rgba(3, 12, 8, 0.38) 100%),
-    url("/environments/kaibacorp-clearing-original.webp") center / cover no-repeat;
+    #091726;
   transition:
     opacity 260ms ease,
     filter var(--real-environment-transition-duration, 800ms) ease;
@@ -5822,7 +5818,7 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
 }
 .field-atlas-mode button { flex:1 0 auto; border:0; border-radius:6px 6px 0 0; border-bottom:2px solid transparent; }
 .field-atlas-mode button[aria-pressed="true"], .field-atlas-cameras button[aria-pressed="true"],
-.field-atlas-angles button[aria-pressed="true"] { color:#80fff9; background:#0b353e; border-color:#4fe4de; }
+.field-atlas-focus button[aria-pressed="true"] { color:#80fff9; background:#0b353e; border-color:#4fe4de; }
 .field-atlas-content :focus-visible { outline:2px solid #94ffea; outline-offset:2px; }
 .field-atlas-content [hidden] { display:none !important; }
 .field-atlas-stats { justify-content:space-between; color:#bcd3de; font-size:13px; margin-block:14px; }
@@ -5842,7 +5838,7 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
   --real-environment-transition-duration:0ms;
 }
 .field-atlas-detail[data-unavailable] #field-atlas-canvas { display:none; }
-.field-atlas-detail[data-unavailable] .field-atlas-angles,
+.field-atlas-detail[data-unavailable] .field-atlas-focus,
 .field-atlas-detail[data-unavailable] .field-atlas-cameras { display:none; }
 .field-atlas-cameras button { flex:1 1 auto; padding:9px 6px; }
 @media (min-width:861px) {
@@ -5858,8 +5854,8 @@ body:not(.board-decision-active, .modal-open, .board-action-active) .pile-has-ac
   .field-atlas-detail[data-mode="duel"] #field-atlas-canvas { aspect-ratio: 5/4; }
   .field-atlas-stats { font-size:12px; }
   .field-atlas-tools { margin:10px 0; gap:8px; }
-  .field-atlas-angles { gap:5px; }
-  .field-atlas-angles .btn { flex:1 1 auto; padding:9px 5px; letter-spacing:0; }
+  .field-atlas-focus { gap:5px; }
+  .field-atlas-focus .btn { flex:1 1 auto; padding:9px 5px; letter-spacing:0; }
   #field-atlas-rule-status { overflow-wrap:anywhere; }
 }
 
@@ -6058,3 +6054,27 @@ body:is(.modal-open, .duel-ended, .duel-decision-pending, .board-action-active) 
 #ydk-panel #ydk-status {font-weight:650;overflow-wrap:anywhere}
 #ydk-issues {color:#ffdaa2;padding-left:18px;overflow-wrap:anywhere}
 @media (max-width:520px) {#ydk-panel .btn{width:100%}}
+
+.monster-hologram-entity[data-visual="reference"] .holo-sprite {
+  opacity: 1;
+  filter: none;
+  mask-image: none;
+  -webkit-mask-image: none;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px #0007;
+}
+
+.builder-images {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-bottom:8px;
+  text-align:left;
+  color:#c2d5e8;
+  font-size:12px;
+}
+#builder-images { padding:7px 10px; font-size:12px; letter-spacing:0; text-transform:none; }
+#builder-images[hidden] {display:none}
+.builder-panel:has(#builder-my-deck-list) {min-height:410px}

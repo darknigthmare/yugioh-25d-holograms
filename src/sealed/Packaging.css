@@ -113,6 +113,12 @@
   transform: scaleY(1.12);
   filter: drop-shadow(0 .37cqw .16cqw #000);
 }
+.pkg-title.pkg-long {
+  white-space: normal;
+  text-wrap: balance;
+  padding-inline: 3%;
+  line-height: 1.15;
+}
 .pkg-count {
   margin-top: 1cqw;
   color: #f6f6ff;
@@ -154,7 +160,7 @@
   aspect-ratio: 59 / 86;
   border-radius: 4%;
   transform: translateZ(-1px);
-  background: url('/custom-card-back.png') center / cover, #100518;
+  background: #101b2e;
   box-shadow: 0 0 0 .55cqw #221a32, 0 .8cqw #978b9c, 0 1.2cqw #ddd9e6, 0 1.6cqw #656071, 0 2cqw #faf9ff;
 }
 
@@ -174,7 +180,7 @@
   background:
     linear-gradient(90deg, #0007, #feffff57 1.2%, #08172747 2.5%, #ffffff59 4%, transparent 9% 90%, #05133366 96%, #ffffff63 98.5%, #0008),
     linear-gradient(#010619 4%, transparent 22% 54%, #030319f7 88%, var(--pkg-pigment)),
-    var(--pkg-art) center var(--pkg-focus, 50%) / var(--pkg-crop, 100% 86%) no-repeat, var(--pkg-pigment);
+    var(--pkg-art) center 36% / 100% auto no-repeat, var(--pkg-pigment);
   border-radius: 0;
   clip-path: polygon(0 0,100% 0,100% 7.2%,99.15% 10%,98.8% 12%,99% 18%,98.7% 76%,99% 88%,100% 93%,100% 100%,0 100%,0 93%,.8% 89%,1% 82%,1.25% 35%,.9% 12%,0 7%);
 }
@@ -259,8 +265,10 @@
   color: #fff6df;
   writing-mode: vertical-rl;
   align-content: center;
-  letter-spacing: .15em;
-  font: 900 5cqw/1 var(--font-display, sans-serif);
+  overflow: hidden;
+  letter-spacing: .08em;
+  text-wrap: balance;
+  font: 900 4cqw/1 var(--font-display, sans-serif);
   text-shadow: 0 .4cqw .45cqw #020112;
   text-align: center;
 }
@@ -331,7 +339,7 @@
   inset: 30% auto auto 14%;
   width: 42%;
   aspect-ratio: 59/86;
-  background: linear-gradient(124deg,#ffffff75,transparent 32% 54%,#f5ffff70 57%,#fff1 60%,transparent), var(--pkg-cover, url('/custom-card-back.png')) center / cover;
+  background: linear-gradient(124deg,#ffffff75,transparent 32% 54%,#f5ffff70 57%,#fff1 60%,transparent), var(--pkg-cover, none) center / cover, #101b2e;
   border-radius: 4%;
   box-shadow: inset 0 0 2.3cqw black, 0 0 0 .8cqw #000, 0 0 0 1.6cqw #ffdf99, 0 0 0 2.2cqw #301706, .6cqw 1.2cqw 2cqw #000;
   transform: rotate(-5deg);
@@ -513,7 +521,7 @@
   border-radius: 5cqw;
   background:
     linear-gradient(#04032155,transparent 48%,#06052270 70%,#04031ff2 94%),
-    var(--pkg-art) 100% 24% / 170% auto, var(--pkg-pigment);
+    var(--pkg-art) 100% 24% / cover, var(--pkg-pigment);
 }
 .pkg-hook {
   width: 31%;
@@ -560,15 +568,11 @@
   --pkg-wrap: var(--pkg-metal);
   --pkg-pigment: #5d6571;
   --pkg-tint: #fbffff;
-  --pkg-crop: 118% 104%;
-  --pkg-focus: 28%;
 }
 .packaging[data-stock="onyx"] {
   --pkg-wrap: linear-gradient(120deg,#cda85a,#101222 12% 48%,#5e5a69 51%,#08112a 56% 91%,#cfad4e);
   --pkg-tint: #f8d68b;
   --pkg-pigment: #0b0d1a;
-  --pkg-crop: 128% 102%;
-  --pkg-focus: 12%;
 }
 .packaging[data-stock="prism"] {
   --pkg-wrap: linear-gradient(130deg,#fbb6ff,#e2feff,#62edee,#8f97ff,#ffaaff,#fce9a7,#a0f8c9,#bcdeff);
@@ -579,8 +583,6 @@
   --pkg-wrap: repeating-linear-gradient(135deg, #131019, #482f40 4cqw, #ff8025 4.2cqw, #ffe6a3 6cqw);
   --pkg-tint: #ffd77e;
   --pkg-pigment: #9f2928;
-  --pkg-crop: 132% 112%;
-  --pkg-focus: 10%;
 }
 .packaging[data-stock="gold"] {
   --pkg-wrap: linear-gradient(112deg,#cf8327,#fffccd 12%,#8a500d 20%,#ffec90 38%,#f9ac31 44%,#c3770a 66%,#fff1ad 78%,#834119 91%,#ffc75a);

@@ -1,4 +1,4 @@
-import { cardIdentity, cardReference, normalizeCardSearch } from './CardIdentity.js';
+import { cardIdentity, cardReference, exactPrintIds, normalizeCardSearch } from './CardIdentity.js';
 
 // Search aliases belong only to the public galleries. Leave the native names,
 // passcodes and rules objects untouched.
@@ -16,6 +16,20 @@ export function galleryIdentity(card) {
   const numberLabel = identity?.passcode && identity.passcode !== code ? printed + ' · ID ' + code : printed;
   return { name, other, numberLabel, lang: fr ? 'fr' : en ? 'en' : '', code, cid: identity?.cid,
     names: [...aliases], label: [name, other, numberLabel].filter(Boolean).join(' · ') };
+}
+
+// A CID names a KONAMI record, sometimes shared by multiple printings.
+// Substring search would also match numbers inside passcodes or effect text.
+export function galleryMatcher(text) {
+  const cid = /^cid\s*[:#]?\s*(\d+)$/.exec(text);
+  if (cid) return ({identity}) => Number(identity.cid) === Number(cid[1]) && !!identity.cid;
+  const code = text.replaceAll(' ', '');
+  if (/^[a-z0-9]{3,}$/.test(code) && /[a-z]/.test(code) && /\d/.test(code)) {
+    const ids = exactPrintIds(code);
+    if (ids.length) return ({card}) => ids.includes(Number(card.id));
+  }
+  const terms = text.split(' ');
+  return ({search}) => terms.every(term => search.includes(term));
 }
 
 export function prioritizeExact(matches, text) {

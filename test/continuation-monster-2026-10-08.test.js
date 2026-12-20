@@ -98,14 +98,15 @@ test('gripping arms, open casting hands and serpent wings share their coherent m
   }
 });
 
-test('new public creatures reuse scene objects and a concealed replacement reads no identity and releases all volumes', () => {
+test('public zone pulses reuse scene objects and a concealed replacement reads no identity and releases all volumes', () => {
   const manager = new RealDuelScene3D({ documentRef: { hidden: false }, windowRef: { matchMedia: () => ({ matches: true }) } });
   manager.scene = new Scene(); manager.camera = new PerspectiveCamera(); manager.renderer = { render() {} }; manager.active = true;
   for (const p of PARTICIPANTS) {
     const publicDescriptor = { key: `public-${p.id}`, owner: 'opponent', zoneType: 'main', zoneIndex: 1, faceUp: true, position: 'attack', card: { id: p.printed } };
     manager.updateFieldHolograms([publicDescriptor]);
     const first = manager._fieldHolograms.get(publicDescriptor.key).object;
-    assert.equal(first.userData.profile.anatomy, p.anatomy);
+    assert.equal(first.userData.profile, undefined);
+    assert.deepEqual(first.children.map(mesh => mesh.geometry.type), ['RingGeometry']);
     manager.updateFieldHolograms([publicDescriptor]);
     assert.equal(manager._fieldHolograms.get(publicDescriptor.key).object, first);
     let disposed = 0; first.children.forEach(mesh => mesh.geometry.addEventListener('dispose', () => disposed++));

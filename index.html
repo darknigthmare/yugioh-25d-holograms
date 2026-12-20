@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Yu-Gi-Oh! 2.5D Hologram Duel Simulator</title>
-  <link rel="icon" type="image/png" href="/custom-card-back.png">
+  <link rel="icon" type="image/webp" href="/sealed/marque-fr.webp">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="/src/ui/MatchClock.css">
   <link rel="stylesheet" href="/src/ui/DuelistAvatarPicker.css">
@@ -30,8 +30,8 @@
         <button type="button" class="btn" id="btn-open-artwork">BIBLIOTHÈQUE</button>
       </div>
       <div class="campaign-entry">
-        <div><strong>GALERIE DES MONSTRES</strong><p>Explorez les modèles en 3D, essayez leurs attaques et composez votre Deck.</p></div>
-        <button type="button" id="btn-open-gallery" class="btn">GALERIE 3D</button>
+        <div><strong>GALERIE DES MONSTRES</strong><p>Consultez les cartes, comparez les illustrations et composez votre Deck.</p></div>
+        <button type="button" id="btn-open-gallery" class="btn">VOIR LES MONSTRES</button>
       </div>
       <div class="campaign-entry">
         <div><strong>MAGIES ET PIÈGES</strong><p>Recherchez un effet, essayez les animations et ajoutez des cartes à votre Deck.</p></div>
@@ -42,20 +42,20 @@
         <button type="button" id="btn-open-campaign" class="btn btn-magenta">OUVRIR LE PARCOURS</button>
       </div>
       <div id="duelist-avatar-picker-root"></div>
-      <details class="coverage-disclosure"><summary>Couverture du jeu · règles, cartes et modèles 3D</summary>
+      <details class="coverage-disclosure"><summary>Couverture du jeu · cartes, images et règles</summary>
         <p id="simulator-card-coverage">Projet fan non officiel. Les chiffres portent sur le catalogue embarqué.</p>
         <div id="duel-coverage"></div>
-        <p>Les portraits 3D et emblèmes de proxy sont des interprétations. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
+        <p>Le jeu affiche les images disponibles et les données de chaque carte. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
         <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. Pas de multijoueur en ligne ni de reprise d’un duel interrompu. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
       <div class="campaign-entry field-atlas-entry">
-        <div><strong>CATALOGUE DES TERRAINS</strong><p>Comparez l’illustration originale, le décor 3D et les règles intégrées.</p></div>
+        <div><strong>CATALOGUE DES TERRAINS</strong><p>Comparez la carte et son illustration, puis découvrez sa projection sur le plateau.</p></div>
         <button type="button" id="btn-open-field-atlas" class="btn">EXPLORER LES TERRAINS</button>
       </div>
       <div class="campaign-entry token-atlas-entry">
-        <div><strong>ATLAS DES JETONS</strong><p>Explorez les Jetons et leurs modèles 3D, puis retrouvez-les dans le Duel.</p></div>
+        <div><strong>ATLAS DES JETONS</strong><p>Consultez les Jetons, leurs éditions imprimées et les cartes qui les créent.</p></div>
         <button type="button" id="btn-open-token-atlas" class="btn">EXPLORER LES JETONS</button>
       </div>
       <h3 class="free-duel-heading">DUEL LIBRE</h3>
@@ -181,6 +181,10 @@
               <span id="deck-size-val">Taille: 0/40</span>
               <span id="deck-validity-badge" class="badge-status danger">Non Valide</span>
             </div>
+            <div class="builder-images">
+              <span id="builder-image-count"></span>
+              <button type="button" class="btn" id="builder-images" hidden>Voir les images du Deck</button>
+            </div>
             <div id="builder-my-deck-list" class="builder-deck-sections">
               <!-- Rendered dynamically -->
             </div>
@@ -205,11 +209,11 @@
       <p id="field-atlas-summary" class="config-description">Chargement du catalogue…</p>
       <div class="field-atlas-tools">
         <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom, numéro ou texte d’effet" autocomplete="off"></label>
-        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option><option value="source-reconstructed">Volumes reconstruits</option><option value="pending-reconstruction">Volumes à reconstruire</option><option value="modeled">Décors étudiés</option><option value="pending-model">Décors à étudier</option></select></label>
+        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option></select></label>
       </div>
       <div class="field-atlas-body">
         <div class="field-atlas-browser"><p id="field-atlas-results" role="status" aria-live="polite"></p><div id="field-atlas-list" class="field-atlas-list"></div><div class="field-atlas-pagination"><button type="button" id="field-atlas-prev" class="btn">PRÉCÉDENT</button><button type="button" id="field-atlas-next" class="btn">SUIVANT</button></div></div>
-        <article id="field-atlas-detail" class="field-atlas-detail" tabindex="-1" aria-labelledby="field-atlas-name">
+        <article id="field-atlas-detail" class="field-atlas-detail" data-mode="study" data-focus="both" tabindex="-1" aria-labelledby="field-atlas-name">
           <div class="field-atlas-heading">
             <div><h3 id="field-atlas-name"></h3><p id="field-atlas-passcode"></p></div>
             <button type="button" class="btn" id="field-atlas-add" hidden>Ajouter au Deck</button>
@@ -217,10 +221,10 @@
           <p id="field-atlas-publication"></p>
           <p id="field-atlas-feedback" role="status"></p>
           <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
-            <button type="button" data-atlas-mode="study" aria-pressed="true">Illustration et modèle</button>
+            <button type="button" data-atlas-mode="study" aria-pressed="true">Carte et illustration</button>
             <button type="button" data-atlas-mode="duel" aria-pressed="false">Sur le plateau</button>
           </div>
-          <div class="field-atlas-comparison"><figure><img id="field-atlas-source" width="624" height="624" alt=""><figcaption>Illustration originale conservée intégralement</figcaption></figure><figure><div id="field-atlas-canvas"></div><figcaption id="field-atlas-preview-status" role="status"></figcaption></figure></div>
+          <div class="field-atlas-comparison"><figure><img id="field-atlas-source" width="624" height="624" alt=""><figcaption>Illustration originale conservée intégralement</figcaption></figure><figure id="field-atlas-print"><img id="field-atlas-scan" alt=""><figcaption>Carte complète · exemplaire fourni</figcaption></figure><figure id="field-atlas-board"><div id="field-atlas-canvas"></div><figcaption id="field-atlas-preview-status" role="status"></figcaption></figure></div>
           <div class="field-atlas-cameras" hidden role="group" aria-label="Caméra du plateau">
             <button type="button" data-atlas-camera="player" aria-pressed="true">Joueur</button>
             <button type="button" data-atlas-camera="diagonal-left" aria-pressed="false">Gauche</button>
@@ -232,7 +236,11 @@
             <button type="button" class="btn" id="field-atlas-play">Voir l’activation</button>
             <input id="field-atlas-time" type="range" min="0" max="100" step="1" value="0" aria-label="Progression de l’effet d’activation">
           </div>
-          <div class="field-atlas-angles" role="group" aria-label="Angle de la vue 3D"><button type="button" class="btn" data-atlas-angle="0">FACE</button><button type="button" class="btn" data-atlas-angle="0.65">TROIS QUARTS</button><button type="button" class="btn" data-atlas-angle="1.57">CÔTÉ</button></div>
+          <div class="field-atlas-focus" role="group" aria-label="Vue des références">
+            <button type="button" class="btn" data-atlas-focus="both" aria-pressed="true">Comparer</button>
+            <button type="button" class="btn" data-atlas-focus="art" aria-pressed="false">Illustration seule</button>
+            <button type="button" class="btn" data-atlas-focus="card" aria-pressed="false">Carte seule</button>
+          </div>
           <div class="field-atlas-stats"><span id="field-atlas-limit"></span><span id="field-atlas-scenarios"></span></div>
           <p id="field-atlas-model-status" class="config-description"></p><h4 id="field-atlas-rule-status"></h4><p id="field-atlas-effect"></p><a id="field-atlas-rules-link" target="_blank" rel="noopener noreferrer">Texte officiel Konami</a>
         </article>
@@ -659,17 +667,16 @@
 
           <span class="settings-label">OU CHOISIR UN STYLE PRÉDÉFINI :</span>
           <div class="card-back-presets" role="group" aria-label="Styles de dos prédéfinis">
-            <button type="button" class="btn btn-preset-back" data-url="/custom-card-back.png">KC Holo Blue</button>
             <button type="button" class="btn btn-preset-back" data-url="/cards/small/89631139.jpg">Yeux Bleus</button>
             <button type="button" class="btn btn-preset-back" data-url="">Style Classique</button>
           </div>
-          <label for="select-real-environment">ENVIRONNEMENT DE BASE DE LA VUE RÉELLE :</label>
+          <label for="select-real-environment">COULEURS DE LA VUE RÉELLE</label>
           <select id="select-real-environment" class="search-input" aria-describedby="real-environment-help">
-            <option value="clearing">Clairière boisée</option>
-            <option value="cave">Grotte / Ruines</option>
+            <option value="clearing">Clairière</option>
+            <option value="cave">Grotte</option>
           </select>
           <p id="real-environment-help" class="modal-inline-help">
-            Utilisé uniquement en Vue Réelle lorsqu’aucune Magie de Terrain résolue n’est active.
+            Couleurs de fond en Vue Réelle lorsqu’aucune Magie de Terrain résolue n’est active.
           </p>
           <fieldset class="duel-mix">
             <legend>MIXAGE AUDIO</legend>

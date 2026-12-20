@@ -22,7 +22,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
   gap: 22px 32px;
 }
-.mg-layout header, .mg-pager, .mg-bar, .mg-actions, .mg-stats, #mg-controls, .mg-view-tools {
+.mg-layout header, .mg-pager, .mg-bar, .mg-actions, .mg-stats, #mg-controls {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -59,7 +59,8 @@
 .mg-layout select { padding: 0 7px; }
 #mg-query { cursor: text; background: #060e1c; }
 #mg-query::placeholder { color: var(--mg-muted); }
-.mg-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mg-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#mg-query { grid-column: 1 / -1; }
 .mg-coverage { display: grid; gap: 3px; margin-top: 10px; font-size: 12px; color: var(--mg-cyan); font-variant-numeric: tabular-nums; }
 #mg-meter { width: 100%; height: 6px; border: 0; background: none; }
 #mg-meter::-webkit-meter-bar { background: #243650; border: 0; }
@@ -104,7 +105,7 @@
   padding-inline: 3px;
   height: 2.46em;
 }
-.mg-portrait {
+.mg-thumb {
   position: relative;
   display: grid;
   width: 100%;
@@ -115,7 +116,7 @@
   background: radial-gradient(circle, #29527b, #111a2b 70%);
   color: #c5e7ff;
 }
-.mg-portrait > img { width: 100%; height: 100%; object-fit: cover; }
+.mg-thumb > img { width: 100%; height: 100%; object-fit: contain; }
 #mg-view { min-width: 0; }
 #mg-credit {
   font-size: 13px;
@@ -128,36 +129,20 @@
 #mg-attribute-tag { flex-shrink: 0; }
 #mg-attribute-tag { color: var(--mg-gold); background: #312920; border: 1px solid #825e30; padding: 5px 10px; border-radius: 20px; font-size: 12px; }
 .mg-stage {
-  position: relative;
-  overflow: hidden;
-  height: clamp(330px, 44vh, 540px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
   border: 1px solid #324a65;
   border-radius: 18px;
   background: #091221;
 }
-#mg-host { width: 100%; height: 100%; touch-action: pan-y; cursor: grab; display: grid; place-items: center; }
-#mg-host:active { cursor: grabbing; }
-#mg-host:focus-visible { outline-offset: -4px; }
-#mg-host .mg-portrait { width: auto; height: 73%; }
-#mg-host canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
-#mg-model { position: absolute; pointer-events: none; left: 15px; top: 12px; color: #aecce4; letter-spacing: .08em; font-size: 10px; }
-.mg-view-tools {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #020b17c9;
-  border: 1px solid var(--mg-stroke);
-  border-radius: 30px;
-  padding: 1px 13px 1px 5px;
-  gap: 1px;
-}
-.mg-view-tools button { padding: 0; width: 37px; height: 36px; background: none; border: 0; font-size: 20px; }
-#mg-zoom { padding: 0; width: clamp(64px, 20vw, 104px); margin: 0 0 0 6px; height: 34px; background: transparent; accent-color: var(--mg-cyan); }
+#mg-back, #mg-forward { width: 36px; padding: 0; font-size: 24px; }
+#mg-source { height: clamp(280px, 40svh, 462px); }
 @media (max-width: 390px) {
   #mg-query { padding-inline: 6px; font-size: 12px; }
   .mg-pager { gap: 5px; font-size: 12px; }
-  .mg-view-tools button { width: 33px; }
 }
 .mg-stats { padding-block: 13px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
 #mg-type { margin-right: auto; color: var(--mg-muted); }
@@ -165,17 +150,6 @@
 #mg-def { color: var(--mg-cyan); }
 #mg-controls button { flex: 1; }
 #mg-attack { color: var(--mg-gold); border-color: #996940; }
-#mg-timeline {
-  display: grid;
-  align-items: center;
-  grid-template-columns: 6em minmax(0,1fr) auto;
-  gap: 8px;
-  padding-top: 7px;
-  color: var(--mg-muted);
-  font-size: 13px;
-}
-#mg-time { width: 100%; height: 35px; padding: 0; accent-color: var(--mg-gold); }
-#mg-stop { height: 34px; font-size: 12px; }
 #mg-text { margin: 14px 0; padding-block: 12px; border-block: 1px solid var(--mg-stroke); }
 #mg-text summary { cursor: pointer; font-weight: 650; }
 #mg-description { white-space: pre-line; overflow-wrap: anywhere; margin-top: 12px; user-select: text; }
@@ -196,8 +170,9 @@
   .mg-pager button { font-size: 21px; }
   #mg-grid { display: flex; overflow-x: auto; padding: 3px; scroll-snap-type: x proximity; }
   #mg-grid button { flex: 0 0 92px; scroll-snap-align: start; font-size: 11px; gap: 4px; }
-  .mg-stage { height: clamp(248px, 37svh, 374px); }
-  .mg-view-tools button { font-size: 20px; }
+  .mg-stage { gap: 4px; padding: 8px 4px; }
+  #mg-back, #mg-forward { width: 31px; }
+  #mg-source { height: clamp(210px, 31svh, 330px); }
   .mg-bar { margin-bottom: 10px; }
   .mg-stats { padding-block: 10px; font-size: 13px; }
   #mg-controls { gap: 6px; }
@@ -206,102 +181,7 @@
 
 .mg-nav { display: flex; gap: 7px; }
 #mg-mute { color: var(--mg-muted); }
-#mg-back, #mg-forward {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 36px;
-  height: 46px;
-  padding: 0;
-  border-radius: 15px;
-  font-size: 24px;
-  background: #060e1c9e;
-}
-#mg-back { left: 8px; }
-#mg-forward { right: 8px; }
 @media (max-width: 480px) {
   .mg-nav { flex-direction: column-reverse; gap: 4px; }
   .mg-nav button { height: 35px; }
-  #mg-back, #mg-forward { width: 31px; }
-  #mg-back { left: 3px; }
-  #mg-forward { right: 3px; }
-}
-
-#mg-comparison, #mg-split { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
-#mg-comparison button { height: 36px; }
-#mg-comparison { flex-wrap: wrap; }
-#mg-compare { color: var(--mg-cyan); }
-#mg-overlay { color: var(--mg-gold); }
-#mg-split { font-size: 12px; font-weight: 700; color: var(--mg-muted); }
-#mg-reveal { flex: 1; padding: 0; height: 32px; border: none; accent-color: var(--mg-cyan); cursor: ew-resize; }
-.mg-frames { height: 100%; }
-.mg-stage.mg-pair { height: auto; padding: 0 0 54px; }
-.mg-pair .mg-frames { display: grid; position: relative; grid-template-columns: 1fr 1fr; height: auto; margin: auto; }
-.mg-pair :is(#mg-host, #mg-source) {
-  width: 100%;
-  height: auto;
-  min-width: 0;
-  aspect-ratio: 1;
-  position: relative;
-}
-.mg-pair #mg-host canvas, #mg-source > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.mg-pair:not(.mg-overlay) :is(#mg-source, #mg-host)::after {
-  content: 'Carte';
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 700;
-  background: #061125d9;
-  border-radius: 6px;
-  color: var(--mg-gold);
-  pointer-events: none;
-}
-.mg-pair:not(.mg-overlay) #mg-host::after { content: 'Modèle 3D'; color: var(--mg-cyan); }
-.mg-overlay .mg-frames { grid-template-columns: 1fr; max-width: min(100%, 54svh); }
-.mg-overlay :is(#mg-source, #mg-host) { grid-area: 1 / 1; }
-.mg-overlay #mg-source { z-index: 1; background: #091221; clip-path: inset(0 calc(100% - var(--mg-edge)) 0 0); pointer-events: none; }
-#mg-divider {
-  position: absolute;
-  z-index: 1;
-  inset: 0 auto 0 var(--mg-edge);
-  width: 36px;
-  transform: translateX(-50%);
-  cursor: ew-resize;
-  touch-action: none;
-  user-select: none;
-  background: linear-gradient(90deg, transparent calc(50% - 1px), #ebfbff 0 calc(50% + 1px), transparent 0);
-}
-#mg-divider::after {
-  content: '‹ ›';
-  position: absolute;
-  top: 50%;
-  inset-inline: 1px;
-  transform: translateY(-50%);
-  text-align: center;
-  font: bold 20px/32px system-ui, sans-serif;
-  background: #071824;
-  color: var(--mg-cyan);
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-#mg-divider:active::after { opacity: .25; }
-.mg-pair :is(#mg-back,#mg-forward) { z-index: 2; top: auto; bottom: 7px; transform: none; height: 40px; }
-@media (max-width: 400px) {
-  .mg-pair #mg-zoom { width: min(87px, 22vw); }
-  .mg-pair .mg-view-tools button { width: 32px; }
-}
-/* Manual framing needs two more tilt controls. Keep them clear of the
-   previous / next buttons on narrow screens, even in split view. */
-@media (max-width: 900px) {
-  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) {
-    padding: 1px 2px;
-    gap: 0;
-  }
-  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) button { width: 30px; }
-  .mg-pair .mg-view-tools:has(#mg-up:not([hidden])) #mg-zoom { width: 54px; margin-left: 0; }
-}
-@media (max-width: 360px) {
-  #mg-mode { font-size: 12px; padding-inline: 5px; }
 }

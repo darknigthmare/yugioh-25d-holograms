@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real browser validation of the full-body avatar studio, collection transfer and public native gestures.
+"""Real browser validation of the text-only duellist profiles, collection transfer and public native gestures.
 
 Never builds or mutates a started Game. Isolated profile/progression fixtures
 are installed before bootstrap and identified separately from genuine results.
@@ -26,9 +26,9 @@ ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
 SERIES = {'dm':28, 'gx':28, '5ds':24, 'zexal':24, 'arc-v':28, 'vrains':20, 'sevens':20, 'go-rush':20}
 SOURCE_PATHS = ['main.js','index.html','style.css','src/content/DuelistAvatarCatalog.js',
- 'src/content/DuelistAvatarProgress.js','src/ui/DuelistAvatarModels.js','src/ui/DuelistAvatarPicker.js',
- 'src/ui/DuelistAvatarGestures.js','src/ui/DuelistAvatarPreview3D.js','src/ui/DuelistAvatarPreviewLifecycle.js',
- 'src/ui/DuelistAvatarPortrait.js','src/ui/DuelViewController.js','src/ui/RealDuelView.js','src/ui/RealDuelScene3D.js',
+ 'src/content/DuelistAvatarProgress.js','src/ui/DuelistAvatarPicker.js',
+ 'src/ui/DuelistAvatarGestures.js',
+ 'src/ui/DuelistAvatarPicker.css','src/ui/DuelViewController.js','src/ui/RealDuelView.js','src/ui/RealDuelScene3D.js',
  'src/core/native/NativeDuelGame.js','public/native/ocgcore.sync.wasm','public/native/card-data.json','public/native/scripts.json',
  'public/cards/small/43422537.jpg']
 ADDITIONAL_STATIC_ASSETS = ['cards/small/43422537.jpg']
@@ -43,16 +43,6 @@ RNG = """(() => {
   for(let i=0;i<view.length;i++){state^=state<<13;state^=state>>>17;state^=state<<5;view[i]=state>>>0;}
   return view;
  }});
- // Browser drawing counter only: preserve the actual methods and observe
- // only the public studio canvas. No application object is exposed.
- for(const Constructor of [globalThis.WebGLRenderingContext,globalThis.WebGL2RenderingContext]){
-  if(!Constructor)continue;const original=Constructor.prototype.clear;
-  Object.defineProperty(Constructor.prototype,'clear',{configurable:true,writable:true,value:function(...args){
-   const result=original.apply(this,args);
-   if(this.canvas?.hasAttribute('data-duelist-avatar-canvas'))console.debug('AVATAR_MOTION_STUDIO_FRAME:'+JSON.stringify({time:performance.now(),avatarId:this.canvas.closest('#duelist-avatar-detail')?.dataset.duelistAvatarId,canvasLabel:this.canvas.getAttribute('aria-label')}));
-   return result;
-  }});
- }
  const observe=()=>{
   let last='';
   const read=()=>{
@@ -128,12 +118,12 @@ def choose(page,id,query):
 
 def start_page(page,base,item,compiled):
     errors=[];failed=[];loaded=set()
-    item.update(pageErrors=errors,nativeRequestFailures=failed,loaded=loaded,cspViolations=[],gestureObservations=[],studioDrawCalls=[],browserConsoleErrors=[],browserConsoleErrorLocations=[],httpErrors=[])
+    item.update(pageErrors=errors,nativeRequestFailures=failed,loaded=loaded,cspViolations=[],gestureObservations=[],browserConsoleErrors=[],browserConsoleErrorLocations=[],httpErrors=[])
     def console(message):
         if message.type=='error':
             item['browserConsoleErrors'].append(message.text[:1200])
             item['browserConsoleErrorLocations'].append({'text':message.text[:1200],'location':message.location})
-        for prefix,key in [('AVATAR_MOTION_CSP:','cspViolations'),('AVATAR_MOTION_GESTURE:','gestureObservations'),('AVATAR_MOTION_STUDIO_FRAME:','studioDrawCalls')]:
+        for prefix,key in [('AVATAR_MOTION_CSP:','cspViolations'),('AVATAR_MOTION_GESTURE:','gestureObservations')]:
             if message.text.startswith(prefix):
                 item[key].append(json.loads(message.text[len(prefix):]))
     page.on('console',console)
@@ -216,8 +206,8 @@ def picker_checks(page,item,output):
     assert item['horizontalOverflow']['dialog']<=item['horizontalOverflow']['dialogClient']+1
     focus_checks(page,item)
     choose(page,'jaden','Judai')
-    item['keyboardSelectionRetainsFocusOnSelectedPortrait']=page.evaluate('document.activeElement.dataset.duelistAvatarPreview==="jaden"')
-    assert item['keyboardSelectionRetainsFocusOnSelectedPortrait']
+    item['keyboardSelectionRetainsFocusOnSelectedProfile']=page.evaluate('document.activeElement.dataset.duelistAvatarPreview==="jaden"')
+    assert item['keyboardSelectionRetainsFocusOnSelectedProfile']
     assert page.locator('#player-label').get_attribute('data-avatar-id')=='jaden'
     assert 'JADEN' in page.locator('#player-label').inner_text()
     item['selectedFreeAvatar']=profile(page)
@@ -232,7 +222,7 @@ def picker_checks(page,item,output):
     page.reload(wait_until='domcontentloaded')
     page.locator('#duelist-avatar-open').wait_for(state='visible')
     assert profile(page)['selectedAvatarId']=='jaden'
-    assert page.locator('#duelist-avatar-open [data-avatar-portrait="jaden"]').count()==1
+    assert page.locator('#duelist-avatar-open [data-avatar-profile="jaden"]').inner_text()=='JY'
     item['customDeckAfterPickerReload']=page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck")||"null")')
     assert item['customDeckAfterPickerReload']==item['preBootstrapFixture']['ygo_custom_deck']
     item['reloadSelectionPersists']=True
@@ -479,139 +469,30 @@ def genuine_win_checks(page,base,item,output,compiled):
     assert not item['pageErrors'] and not item['nativeRequestFailures']
     item['ok']=True
 
-def preview_ready(page):
-    ui.wait_until(page,'() => {const stage=document.querySelector("#duelist-avatar-preview-stage");return stage && !stage.hidden && stage.querySelectorAll("canvas[data-duelist-avatar-canvas]").length===1 && !document.querySelector("#duelist-avatar-rotate-right").disabled}',timeout=45)
-    assert page.locator('canvas[data-duelist-avatar-canvas]').count()==1
-
-def preview_angle(page):
-    return int(page.locator('#duelist-avatar-preview-stage').get_attribute('data-duelist-avatar-angle'))
-
-def studio_motion_checks(page,item,output):
-    stage=page.locator('#duelist-avatar-preview-stage')
-    stage.scroll_into_view_if_needed()
-    page.emulate_media(reduced_motion='reduce');page.wait_for_timeout(350)
-    paused=len(item['studioDrawCalls']);stage.screenshot(path=str(output/f'avatar-studio-reduced-static-a-{item["width"]}.png'))
-    page.wait_for_timeout(350)
-    assert len(item['studioDrawCalls'])==paused,(paused,len(item['studioDrawCalls']))
-    stage.screenshot(path=str(output/f'avatar-studio-reduced-static-b-{item["width"]}.png'))
-    a=output/f'avatar-studio-reduced-static-a-{item["width"]}.png';b=output/f'avatar-studio-reduced-static-b-{item["width"]}.png'
-    assert a.read_bytes()==b.read_bytes(),'Reduced-motion studio pixels changed without an input.'
-    page.emulate_media(reduced_motion='no-preference');page.wait_for_timeout(400)
-    resumed=len(item['studioDrawCalls']);assert resumed>paused,(paused,resumed)
-    # A real small browser viewport moves the studio below the scrollport.
-    page.set_viewport_size({'width':item['width'],'height':220})
-    page.locator('.duelist-avatar-dialog').evaluate('e=>e.scrollTo(0,0)')
-    page.wait_for_timeout(300)
-    box=stage.bounding_box();assert box and box['y']>=220,box
-    offscreen=len(item['studioDrawCalls']);page.wait_for_timeout(350)
-    assert len(item['studioDrawCalls'])==offscreen,(offscreen,len(item['studioDrawCalls']))
-    page.set_viewport_size({'width':item['width'],'height':item['height']})
-    stage.scroll_into_view_if_needed();page.wait_for_timeout(350)
-    returned=len(item['studioDrawCalls']);assert returned>offscreen,(offscreen,returned)
-    page.emulate_media(reduced_motion=item['reducedMotion']);page.wait_for_timeout(100)
-    item['studioPauseResume']={'preBootstrapInstrumentation':'Original WebGL clear methods wrapped with the same this/args/return; observes only the public studio canvas. No Game or application object accessed.',
-      'reducedMotionDrawCount':paused,'unchangedReducedMotionPixels':True,'resumedDrawCount':resumed,'offscreenDrawCount':offscreen,'offscreenPaused':True,'visibleAgainDrawCount':returned,'originalPreferenceRestored':item['reducedMotion']}
-
-
-def studio_checks(page,item,output,all_roster=False):
+def profile_checks(page,item,output,all_roster=False):
+    selected=profile(page)
     page.locator('#duelist-avatar-open').click()
-    reset_filters(page)
-    page.locator('[data-duelist-avatar-mode="3d"]').click()
-    preview_ready(page)
-    canvas=page.locator('canvas[data-duelist-avatar-canvas]').element_handle()
-    stage=page.locator('#duelist-avatar-preview-stage')
-    stage.scroll_into_view_if_needed()
-    stage.focus();page.keyboard.press('ArrowRight')
-    assert preview_angle(page)==23
-    page.keyboard.press('ArrowLeft');assert preview_angle(page)==0
-    page.locator('#duelist-avatar-rotate-left').click();leftAngle=preview_angle(page);assert leftAngle in (-22,-23)
-    page.locator('#duelist-avatar-rotate-right').click();assert preview_angle(page)==0
-    page.locator('#duelist-avatar-recenter').click();assert preview_angle(page)==0
-    stage.scroll_into_view_if_needed()
-    box=stage.bounding_box();assert box and box['width']>70 and box['height']>100
-    x,y=box['x']+box['width']*.25,box['y']+box['height']*.5
-    if item['width']<600:
-        session=page.context.new_cdp_session(page)
-        session.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
-        session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+55,'y':y}]})
-        session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]});session.detach()
-    else:
-        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x+55,y,steps=8);page.mouse.up()
-    assert preview_angle(page)!=0
-    item['rotationInput']={'keyboardRight':23,'buttonsLeft':leftAngle,'nativeDragAngle':preview_angle(page),'touch':item['width']<600}
-    stage.focus();page.keyboard.press('Home');assert preview_angle(page)==0
-    item['studioPreviews']=[]
-    iconic=[('yugi','Yugi'),('kaiba','Seto Kaiba'),('jaden','Judai'),('yusei','Yusei'),('yuma','Yuma'),('yuya','Yuya'),('playmaker','Playmaker'),('yuga','Yuga Ohdo'),('yudias','Yudias'),('atem','Atem')]
-    for id,query in iconic:
-        reset_filters(page);page.locator('#duelist-avatar-search').fill(query)
-        card=page.locator(f'[data-duelist-avatar-preview="{id}"]');card.click()
-        stage.scroll_into_view_if_needed();preview_ready(page)
-        ui.wait_until(page,'id=>document.querySelector("#duelist-avatar-detail").dataset.duelistAvatarId===id',id)
-        assert page.evaluate('original=>original===document.querySelector("canvas[data-duelist-avatar-canvas]")',canvas)
-        item['studioPreviews'].append({'id':id,'canvasLabel':page.locator('canvas[data-duelist-avatar-canvas]').get_attribute('aria-label'),'canvasCount':1})
-        if id=='atem':assert page.locator('#duelist-avatar-select').is_disabled()
-        screenshot(page,output,f'avatar-studio-{id}-{item["width"]}')
-    if all_roster:
-        # Each avatar is still drawn by the real renderer. Only ambient motion
-        # and browser smooth scrolling pause during this exhaustive traversal.
-        # The ten iconic captures above retain the original browser preference.
-        page.emulate_media(reduced_motion='reduce')
-        reset_filters(page);ids=[];started=time.monotonic()
-        print(json.dumps({'stage':'studio-all-192','completed':0,'total':192}),flush=True)
-        for p in range(8):
-            for id in visible_ids(page):
-                drawOffset=len(item['studioDrawCalls'])
-                page.locator(f'[data-duelist-avatar-preview="{id}"]').click()
-                stage.scroll_into_view_if_needed();preview_ready(page)
-                assert page.locator('#duelist-avatar-detail').get_attribute('data-duelist-avatar-id')==id
-                assert page.evaluate('original=>original===document.querySelector("canvas[data-duelist-avatar-canvas]")',canvas)
-                label=page.locator('canvas[data-duelist-avatar-canvas]').get_attribute('aria-label')
-                deadline=time.monotonic()+10
-                while time.monotonic()<deadline and not any(draw.get('avatarId')==id and draw.get('canvasLabel')==label for draw in item['studioDrawCalls'][drawOffset:]):
-                    page.wait_for_timeout(20)
-                assert any(draw.get('avatarId')==id and draw.get('canvasLabel')==label for draw in item['studioDrawCalls'][drawOffset:]),f'No actual studio render for {id}'
-                ids.append(id)
-                elapsed=time.monotonic()-started
-                progress={'stage':'studio-all-192','completed':len(ids),'total':192,'lastAvatarId':id,'elapsedSeconds':round(elapsed,1),'estimatedRemainingSeconds':round(elapsed/len(ids)*(192-len(ids)),1)}
-                (output/'progress.json').write_text(json.dumps(progress)+'\n')
-                if len(ids)%24==0:print(json.dumps(progress),flush=True)
-            if p<7:page.locator('#duelist-avatar-next').click()
-        assert len(ids)==len(set(ids))==192
-        item['all192RenderedInOneStudioCanvas']=ids
-        item['all192DurationSeconds']=round(time.monotonic()-started,1)
-        item['all192DrawingEvidence']={'observedAvatarIds':sorted({draw.get('avatarId') for draw in item['studioDrawCalls'] if draw.get('avatarId') in ids}),'freshDrawRequiredPerSelection':True,'sameCanvasRequiredPerSelection':True,'loopPreference':'reduce','iconicCapturesPreference':item['reducedMotion']}
-        assert len(item['all192DrawingEvidence']['observedAvatarIds'])==192
-        page.emulate_media(reduced_motion=item['reducedMotion'])
-        assert page.evaluate('matchMedia("(prefers-reduced-motion: reduce)").matches')==(item['reducedMotion']=='reduce')
-        item['all192DrawingEvidence']['originalPreferenceRestored']=True
-    studio_motion_checks(page,item,output)
-    print(json.dumps({'stage':'studio-pause-resume','width':item['width'],'ok':True}),flush=True)
-    page.locator('#duelist-avatar-series').select_option('gx');preview_ready(page)
-    page.locator('#duelist-avatar-availability').select_option('locked');preview_ready(page)
-    assert page.locator('canvas[data-duelist-avatar-canvas]').count()==1
-    page.locator('[data-duelist-avatar-mode="portrait"]').click()
-    ui.wait_until(page,'document.querySelectorAll("canvas[data-duelist-avatar-canvas]").length===0')
-    item['portraitDisposesCanvas']=True
-    page.locator('[data-duelist-avatar-mode="3d"]').click();preview_ready(page)
+    dialog=page.locator('#duelist-avatar-modal')
+    detail=page.locator('#duelist-avatar-detail')
+    seen=set()
+    for _ in range(8 if all_roster else 1):
+        for avatar_id in visible_ids(page):
+            card=dialog.locator(f'[data-duelist-avatar-preview="{avatar_id}"]')
+            card.click()
+            assert detail.get_attribute('data-duelist-avatar-id')==avatar_id
+            assert detail.locator('h3').inner_text()==card.locator('strong').inner_text()
+            letters=card.locator('[data-avatar-profile]').inner_text()
+            assert len(letters)==2 and letters==detail.locator('[data-avatar-profile]').inner_text()
+            assert not dialog.locator('img, svg, video, canvas, [data-duelist-avatar-mode]').count()
+            seen.add(avatar_id)
+        if all_roster and not page.locator('#duelist-avatar-next').is_disabled():
+            page.locator('#duelist-avatar-next').click()
+    assert len(seen)==(192 if all_roster else 24)
+    assert selected==profile(page)
+    item['textOnlyProfilesChecked']=len(seen)
+    screenshot(page,output,f'avatar-profiles-{item["width"]}')
     page.keyboard.press('Escape')
-    ui.wait_until(page,'document.querySelectorAll("canvas[data-duelist-avatar-canvas]").length===0')
-    item['closeDisposesCanvas']=True
-    page.locator('#duelist-avatar-open').click()
-    assert page.locator('[data-duelist-avatar-mode="portrait"]').get_attribute('aria-pressed')=='true'
-    page.locator('[data-duelist-avatar-mode="3d"]').click();preview_ready(page)
-    # An actual WebGL context loss exercises the visible recovery path before
-    # any Duel starts. No app object or started Game is accessed.
-    page.locator('canvas[data-duelist-avatar-canvas]').evaluate('canvas=>canvas.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()')
-    ui.wait_until(page,'document.querySelector("[data-duelist-avatar-mode=portrait]").getAttribute("aria-pressed")==="true"')
-    assert page.locator('canvas[data-duelist-avatar-canvas]').count()==0
-    assert 'indisponible' in page.locator('#duelist-avatar-preview-status').inner_text()
-    item['realContextLossRecoversPortrait']=True
-    screenshot(page,output,f'avatar-studio-context-loss-fallback-{item["width"]}')
-    reset_filters(page)
-    page.keyboard.press('Escape')
-    assert page.locator('#start-modal').is_visible()
-    assert page.evaluate('document.body.scrollWidth<=innerWidth')
-    assert not item['pageErrors'] and not item['cspViolations']
+    page.locator('#duelist-avatar-modal').wait_for(state='hidden')
 
 def download_collection(page,output,label):
     details=page.locator('.duelist-avatar-help')
@@ -710,14 +591,11 @@ def unavailable_webgl_checks(page,base,item,output,compiled):
     page.locator('#duelist-avatar-open').click()
     page.locator('#duelist-avatar-search').fill('Atem')
     page.locator('[data-duelist-avatar-preview="atem"]').click()
-    page.locator('[data-duelist-avatar-mode="3d"]').click()
-    ui.wait_until(page,'document.querySelector("#duelist-avatar-preview-status").textContent.includes("indisponible")')
-    assert page.locator('[data-duelist-avatar-mode="portrait"]').get_attribute('aria-pressed')=='true'
-    assert page.locator('canvas[data-duelist-avatar-canvas]').count()==0
-    assert page.locator('#duelist-avatar-svg-preview svg').is_visible()
+    assert not page.locator('#duelist-avatar-modal').locator('svg, img, canvas, video').count()
+    assert page.locator('#duelist-avatar-detail [data-avatar-profile="atem"]').inner_text()=='AT'
     assert page.locator('#duelist-avatar-select').is_disabled()
-    item['noWebglFallback']={'status':page.locator('#duelist-avatar-preview-status').inner_text(),'portraitVisible':True,'canvasCount':0,'lockedStillRefused':True}
-    screenshot(page,output,'avatar-motion-webgl-unavailable-portrait-fallback')
+    item['noWebglRequired']=True
+    screenshot(page,output,'avatar-motion-webgl-unavailable-text')
     assert not item['pageErrors'] and not item['cspViolations']
     item['ok']=True
 
@@ -783,9 +661,9 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     compiled=args.phase=='compiled'
     server=None
-    report={'ok':False,'date':'2026-10-11','executedAtUtc':datetime.now(timezone.utc).isoformat(),
+    report={'ok':False,'date':datetime.now(timezone.utc).date().isoformat(),'executedAtUtc':datetime.now(timezone.utc).isoformat(),
      'driver':{'path':str(Path(__file__)),'bytes':Path(__file__).stat().st_size,'sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},
-     'scope':'Actual public DOM avatar studio, real collection downloads and File uploads, native WASM gestures and outcomes. No QA hook or application object is called; no started Game is injected or mutated.',
+     'scope':'Text-only duellist profiles, real collection downloads and File uploads, native WASM gestures and outcomes. No QA hook or application object is called; no started Game is injected or mutated.',
      'driverDependenciesBefore':fingerprints(['scripts/audit-native-duel-ui.py','scripts/audit-continuation-models-ui.py','scripts/audit-native-duel-views.py']),
      'phase':args.phase,'sourceBefore':fingerprints(SOURCE_PATHS),'paths':[]}
     if compiled:
@@ -829,7 +707,7 @@ def main():
                 start_page(page,base,item,compiled)
                 try:
                     picker_checks(page,item,args.output)
-                    if args.stage!='gestures':studio_checks(page,item,args.output,all_roster=width==1280)
+                    if args.stage!='gestures':profile_checks(page,item,args.output,all_roster=width==1280)
                     if args.stage!='studio':
                         native_checks(page,item,args.output);gesture_checks(page,item,args.output)
                     item['ok']=True
@@ -899,14 +777,10 @@ def main():
                 assert frozenSourcesAfter==frozenSourcesBefore==freeze['source']
                 report.update(servedAfter=servedAfter,frozenCompiledAssetsUnchanged=True,allFrozenSourcesAfter=frozenSourcesAfter,allRootFrozenSourcesUnchanged=True)
             for path in report['paths']:
-                path['expectedWebglCapabilityConsoleErrors']=[text for text in path.get('browserConsoleErrors',[]) if path.get('kind')=='genuine-browser-webgl-unavailable' and (text=='THREE.WebGLRenderer: Error creating WebGL context.' or (text.startswith('THREE.WebGLRenderer: A WebGL context could not be created.') and 'disabled by enterprise policy or commandline switch' in text))]
                 if path.get('kind')=='genuine-browser-webgl-unavailable':
                     assert path['browserCapabilityFixture']['chromiumFlags']==['--disable-webgl','--disable-3d-apis']
-                    assert len(path['expectedWebglCapabilityConsoleErrors'])==3,path['browserConsoleErrors']
-                    assert path['expectedWebglCapabilityConsoleErrors'].count('THREE.WebGLRenderer: Error creating WebGL context.')==1
-                    assert sum(text.startswith('THREE.WebGLRenderer: A WebGL context could not be created.') for text in path['expectedWebglCapabilityConsoleErrors'])==2
-                path['unexpectedBrowserConsoleErrors']=[text for text in path.get('browserConsoleErrors',[]) if text not in path['expectedWebglCapabilityConsoleErrors']]
-                assert not path.get('unexpectedBrowserConsoleErrors'),path['unexpectedBrowserConsoleErrors']
+                    assert path['noWebglRequired']
+                assert not path.get('browserConsoleErrors'),path.get('browserConsoleErrors')
                 assert not path.get('httpErrors'),path['httpErrors']
                 assert not path.get('pageErrors') and not path.get('nativeRequestFailures') and not path.get('cspViolations'),path
             report.update(ok=all(p.get('ok')for p in report['paths']) and not any(p.get('findings')for p in report['paths']),

@@ -2,6 +2,7 @@ import {
   isSafeFieldEnvironmentBackdropUrl,
   resolveFieldEnvironmentSelection
 } from './FieldEnvironmentRegistry.js';
+import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
 import { RealDuelScene3D } from './RealDuelScene3D.js';
 import { RealDuelDOM3DAdapter } from './RealDuelDOM3DAdapter.js';
 import { createRealDuelBackdropProjection } from './RealDuelBackdropProjection.js';
@@ -101,12 +102,12 @@ const ENVIRONMENT_STYLE_PROPERTIES = Object.freeze([
   '--real-environment-transition-duration'
 ]);
 
-function toSafeBackdropCssValue(value) {
+function validateBackdropUrl(value) {
   const publicUrl = String(value ?? '').trim();
   if (!isSafeFieldEnvironmentBackdropUrl(publicUrl)) {
     throw new TypeError('RealDuelView received an unsafe environment backdrop URL.');
   }
-  return `url("${publicUrl}")`;
+  return publicUrl;
 }
 
 function clearEnvironmentStyles(element) {
@@ -697,7 +698,7 @@ export class RealDuelView {
 
     nextLayer.style.backgroundImage = backgroundImage;
     // Keep the decoded image local to its fade slot. The other layer may
-    // still show an older painting or a temporary landscape during loading.
+    // still show a previous illustration or the neutral base during loading.
     if (backdropFit === 'contain') setStyleProperty(nextLayer, '--real-painting-edges', backgroundImage);
     else nextLayer.style.removeProperty?.('--real-painting-edges');
     nextLayer.style.filter = backdropFilter;
@@ -828,8 +829,7 @@ export class RealDuelView {
     this._backdropRequestToken += 1;
     const requestToken = this._backdropRequestToken;
     this._backdropTargetVisualKey = finalVisualKey;
-    const finalBackgroundImage = backdropFit === 'contain'
-      ? backdropCss : `${backdropCss}, ${fallbackBackdropCss}`;
+    const finalBackgroundImage = backdropCss;
 
     if (
       backdropCss === fallbackBackdropCss
@@ -843,9 +843,7 @@ export class RealDuelView {
       });
     }
 
-    // The family fallback becomes the complete visible layer while the
-    // dedicated bitmap loads and decodes off-DOM. It therefore cannot pop in
-    // halfway through a CSS fade.
+    // The neutral base stays visible until the dedicated JPEG has decoded.
     this._applyBackdropCrossfade({
       backgroundImage: fallbackBackdropCss,
       backdropFilter,
@@ -1140,12 +1138,17 @@ export class RealDuelView {
     const environment = selection.environment;
     // Validate both URLs before mutating any DOM-backed visual state. This
     // keeps a poisoned dedicated or fallback URL out of CSS entirely.
-    const backdropCss = toSafeBackdropCssValue(environment.backdropUrl);
-    const fallbackBackdropCss = toSafeBackdropCssValue(
-      environment.fallbackBackdropUrl || environment.backdropUrl
-    );
-    const backdropFilter = environment.backdropFilter || 'none';
-    const backdropFit = environment.backdropFit === 'contain' ? 'contain' : 'cover';
+    const url = validateBackdropUrl(environment.backdropUrl);
+    validateBackdropUrl(environment.fallbackBackdropUrl || environment.backdropUrl);
+    // A validated same-origin landscape can still be an invented fallback.
+    // Paint only a file explicitly indexed for this Field Spell. The two
+    // basic environments and pending/failed loads retain their colour tint.
+    const reference = getFieldSpellReferenceArtEntry(environment.fieldSpellCardId);
+    const showReference = reference?.assetPath === url;
+    const backdropCss = showReference ? `url("${url}")` : 'none';
+    const fallbackBackdropCss = 'none';
+    const backdropFilter = 'none';
+    const backdropFit = showReference ? 'contain' : 'cover';
     const backdropVisualKey = [
       backdropCss,
       fallbackBackdropCss,
@@ -1161,7 +1164,7 @@ export class RealDuelView {
 
     this.layerElement.dataset.environmentId = safeEnvironmentId;
     this.layerElement.dataset.environmentFallback = selection.isFallback ? 'true' : 'false';
-    this.layerElement.dataset.referenceArt = environment.referenceArt?.kind === 'card-illustration'
+    this.layerElement.dataset.referenceArt = showReference
       ? 'true' : 'false';
     this.layerElement.dataset.transitionDuration = String(
       Number(environment.transitionDuration) || 0

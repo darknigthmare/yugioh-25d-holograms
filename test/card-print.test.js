@@ -4,8 +4,6 @@ import { createCardPrint } from '../src/ui/CardPrint.js';
 import { createCardDOM } from '../src/board.js';
 import { TOKEN_MONSTER_PROFILES } from '../src/ui/TokenMonsterProfiles.js';
 import { tokenFace } from '../src/ui/TokenPortraits.js';
-import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 
 class Element {
   children = [];
@@ -23,9 +21,8 @@ const placeholder = '/cards/native-unknown.png';
 const print = card => createCardPrint(card, placeholder, doc);
 const monster = { name: 'A & B <example>', card_type: 'monster', atk: 0, def: 1200, level: 5 };
 
-test('public Token fronts pair each exact code with its direct art or its original 3D portrait', () => {
-  const cells = new Set();
-  const sheets = new Set();
+test('public Token fronts show only the exact illustration or the Token identifier', () => {
+  let missing = 0;
   let direct = 0;
   for (const row of TOKEN_MONSTER_PROFILES) {
     const token = { ...monster, isToken: true, id: row.cardId, name: row.name };
@@ -33,29 +30,22 @@ test('public Token fronts pair each exact code with its direct art or its origin
     const face = print(token);
     const image = face.children[1].children[0];
     assert.equal(face.dataset.family, 'token');
-    assert.equal(image.style.backgroundImage, 'url("' + cell.path + '")');
     if (['token', 'printed-token'].includes(row.referenceKind)) {
       assert.equal(image.dataset.tokenFace, 'illustration');
+      assert.equal(image.style.backgroundImage, 'url("' + cell.path + '")');
       assert.equal(cell.path, row.referenceArtPath);
       direct++;
     } else {
-      assert.equal(image.dataset.tokenFace, 'portrait');
-      assert.match(cell.path, /^\/tokens\/portraits\/[a-f0-9]{16}\.webp$/);
-      assert.notEqual(cell.path, row.referenceArtPath);
-      assert.ok(cell.index >= 0 && cell.index < 64);
-      sheets.add(cell.path);
-      cells.add(cell.path + '#' + cell.index);
+      assert.equal(cell, undefined);
+      assert.equal(image, undefined);
+      assert.equal(face.children[1].dataset.reference, String(token.id));
+      missing++;
     }
     assert.equal(print({ ...token, hidden: true }), null);
     assert.equal(print({ ...token, controllerId: 'opponent', location: 'hand' }), null);
     assert.equal(print({ ...token, isToken: false }).children[1].dataset.portrait, undefined);
   }
-  assert.deepEqual([direct, cells.size, sheets.size], [143, 97, 2]);
-  for (const path of sheets) {
-    const data = readFileSync(new URL('../public' + path, import.meta.url));
-    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
-    assert.ok(path.endsWith(createHash('sha256').update(data).digest('hex').slice(0, 16) + '.webp'));
-  }
+  assert.deepEqual([direct, missing], [143, 97]);
   for (const id of [null, 0, '69811711.0', '6e3', ['69811711'], { id: '69811711' }, '../69811711']) {
     assert.equal(tokenFace(id), undefined);
   }
@@ -137,13 +127,12 @@ test('a Set card gains a printed face only upon reveal and loses it if Set again
   }
 });
 
-test('portrait cells appear only on visible monster proxies and respect leading zeros', () => {
+test('a card without an illustration shows the exact reference with no custom art', () => {
   const card = { ...monster, id: '00102380' };
   const gem = print(card).children[1];
-  assert.equal(gem.dataset.portrait, 'true');
-  const picture = gem.children[0];
-  assert.match(picture.style.backgroundImage, /^url\("\/portraits\/[0-9a-f]{16}\.webp"\)$/);
-  assert.deepEqual(print({ ...card, id: 102380 }).children[1].children[0].style, picture.style);
+  assert.equal(gem.children.length, 0);
+  assert.equal(gem.dataset.reference, '00102380');
+  assert.equal(print({ ...card, id: 102380 }).children[1].dataset.reference, gem.dataset.reference);
   assert.equal(print({ ...card, card_type: 'spell' }).children[1].children.length, 0);
   assert.equal(print({ ...card, id: '102380?name' }).children[1].children.length, 0);
   assert.equal(print({ ...card, get id() { assert.fail(); }, hidden: true }), null);

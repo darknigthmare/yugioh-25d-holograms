@@ -21,6 +21,12 @@ def check(page, url, width, output):
     click('[data-deck-id="custom"]')
     click('[data-builder-preset="kaiba"]')
     page.wait_for_function("() => document.querySelector('#builder-catalogue-status').textContent.includes('19/10/2026')")
+    assert 'manquantes' not in page.inner_text('#builder-image-count')
+    click('#builder-images')
+    page.wait_for_selector('#al-scope')
+    assert page.input_value('#al-scope') == 'deck' and page.input_value('#al-filter') == 'all'
+    click('#al-close')
+    page.wait_for_function("() => document.activeElement.id === 'builder-images'")
     click('#ydk-panel summary')
     read = lambda: page.evaluate("JSON.parse(localStorage.getItem('ygo_custom_deck'))")
     kaiba = read()

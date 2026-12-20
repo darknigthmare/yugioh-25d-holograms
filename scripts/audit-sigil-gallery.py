@@ -24,7 +24,7 @@ def check(page, url, width, out):
     page.goto(url, wait_until='domcontentloaded')
     click = page.tap if width < 500 else page.click
     click('#btn-open-sigils')
-    page.wait_for_selector('#sg-art .sg-picture')
+    page.wait_for_selector('#sg-source img')
     def count():
         return int(''.join(page.inner_text('#sg-count').split()[:-1]))
 
@@ -34,19 +34,19 @@ def check(page, url, width, out):
         page.screenshot(path=out / f'{name}-{width}.png', animations='disabled')
 
     assert count() == 4981
-    page.select_option('#sg-source','proxy')
-    assert count() == 4626
-    page.fill('#sg-page','386')
+    page.select_option('#sg-images','missing')
+    assert count() == 4588
+    page.fill('#sg-page','383')
     page.press('#sg-page','Enter')
-    assert page.is_disabled('#sg-next') and page.locator('#sg-grid button').count()==6
+    assert page.is_disabled('#sg-next') and page.locator('#sg-grid button').count()==4
     click('#sg-prev')
-    assert page.input_value('#sg-page')=='385'
+    assert page.input_value('#sg-page')=='382'
     page.select_option('#sg-family','trap')
-    assert count() == 2083
-    assert page.is_visible('#sg-art .sg-picture')
+    assert count() == 2068
+    assert page.is_visible('#sg-source .gallery-record') and not page.locator('#sg-source img').count()
     capture('pieges')
     page.select_option('#sg-family','spell')
-    assert count() == 2543
+    assert count() == 2520
     capture('magies')
     effects=[]
     for family, race in [('spell','Normal'),('spell','Continuous'),('spell','Quick-Play'),('spell','Ritual'),
@@ -54,16 +54,19 @@ def check(page, url, width, out):
         page.select_option('#sg-family',family)
         page.select_option('#sg-race',race)
         assert count()>0
-        click('#sg-demo')
-        burst = page.locator('#sg-art .st-burst')
-        effects.append(burst.get_attribute('data-effect', timeout=4000))
+        result = page.locator('#sg-demo').evaluate("""button => {
+            button.click();
+            const burst = document.querySelector('#sg-art .st-burst');
+            return [burst.dataset.effect, burst.getAnimations({subtree:true}).length];
+        }""")
+        effects.append(result[0])
         if width==320:
-            assert burst.evaluate('el=>el.getAnimations({subtree:true}).length===0')
+            assert result[1] == 0
         if race == 'Counter':
             capture('contre')
     assert len(set(effects)) == 9
     click('#sg-reset')
-    page.select_option('#sg-source','image')
+    page.select_option('#sg-images','front')
     assert count()==355
     page.locator('#sg-art img').evaluate('async el=>await el.decode()')
     click('#sg-reset')
@@ -74,8 +77,9 @@ def check(page, url, width, out):
     page.fill('#sg-query','00000483')
     assert '00000483' in page.inner_text('#sg-meta')
     assert 'Parallel Teleport' in page.inner_text('#sg-name')
-    assert 'Proxy' in page.inner_text('#sg-credit')
-    assert page.locator('#sg-art .sg-picture').evaluate("el=>getComputedStyle(el).backgroundImage.includes('/sigils/')")
+    assert page.get_attribute('#sg-credit','data-origin') == 'missing'
+    assert 'DUAD-FR059' in page.inner_text('#sg-source')
+    assert not page.locator('#sg-source img,#sg-grid img').count()
     click('#sg-add')
     page.wait_for_function("()=>document.querySelector('#sg-note').innerText.includes('ajoutée')")
     capture('ajout')
@@ -85,18 +89,13 @@ def check(page, url, width, out):
     page.press('#sg-query','Escape')
     page.wait_for_selector('#start-modal')
     click('[data-deck-id="custom"]')
-    page.wait_for_selector('#builder-my-deck-list .card-print-sigil')
+    page.wait_for_selector('#builder-my-deck-list .card-print-gem[data-reference="00000483"]')
     for code in ('483','10045474'):
         page.fill('#builder-card-search',code)
         tile=page.locator(f'#library-cards-list [data-card-id="{code}"]')
-        picture=tile.locator('.card-print-sigil')
-        picture.wait_for(state='visible')
-        assert picture.evaluate('''el=>{
-          const r=el.getBoundingClientRect()
-          return r.width>12 && Math.abs(r.width-r.height)<1 && getComputedStyle(el).backgroundImage.includes('/sigils/')
-        }''')
-        assert tile.locator('.card-print-badge').inner_text().lower()=='proxy'
-        tile.screenshot(path=out / f'proxy-{code}-{width}.png')
+        tile.locator('.card-print-gem[data-reference]').wait_for(state='visible')
+        assert not tile.locator('.card-print-sigil,.card-print-badge').count()
+        tile.screenshot(path=out / f'fiche-{code}-{width}.png')
     assert not errors and not failed and not page.evaluate('auditCsp'),(errors,failed,page.evaluate('auditCsp'))
     return dict(width=width, effects=effects, errors=errors, failed=failed)
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS } from '../src/core/native/NativeDuelGame.js';
+import { chooseNativeAIResponse } from '../src/core/native/NativeDuelDecisions.js';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 
 const { resources, coreModule: C, initializer } = await loadNativeAuditInputs();
@@ -10,7 +11,7 @@ const team = { startingLP: 8000, startingDrawCount: 0, drawCountPerTurn: 0 };
 const jinzo7 = 32809211, blueEyes = 89631139, idol = 27125110, celticGuardian = 91152256;
 const compulsory = 94192409;
 
-async function battle(t, { attackers, defenders, setup, decide }) {
+async function battle(t, { attackers, defenders, setup, decide, main, aiExtra = [], aiAttacks = false, lp = 8000 }) {
   const messages = [], choices = [];
   const game = new NativeDuelGame({
     onDecision(request) {
@@ -24,7 +25,7 @@ async function battle(t, { attackers, defenders, setup, decide }) {
     }
   }, {
     rulesMode: 'native', nativeResources: resources, seed: [1n, 2n, 3n, 4n], aiDelay: 0,
-    teams: [team, team], validateDeck: () => ({ valid: true, issues: [] }),
+    teams: aiAttacks ? [team, team] : [team, { ...team, startingLP: lp }], validateDeck: () => ({ valid: true, issues: [] }),
     runtimeOptions: { coreModule: C, createCore: () => core, onMessages: batch => messages.push(...batch) }
   });
   t.after(() => {
@@ -36,7 +37,8 @@ async function battle(t, { attackers, defenders, setup, decide }) {
     } finally { game.dispose(); }
   });
   const deck = [{ id: 46986414 }];
-  assert.equal(await game.initDecks(deck, deck, [], [], { startingPlayer: 'opponent' }), true);
+  const startingPlayer = aiAttacks ? 'player' : 'opponent';
+  assert.equal(await game.initDecks(deck, deck, [], aiExtra.map(id => ({ id })), { startingPlayer }), true);
   // Pre-Start only. The core controls turn order, costs, combat, replays and LP.
   const add = (code, location, sequence = 0, side = 'player', position = P.FACEUP_ATTACK) =>
     game.runtime.addCard({ code, controller: game.controllerForSide(side), location, sequence, position });
@@ -44,7 +46,8 @@ async function battle(t, { attackers, defenders, setup, decide }) {
   defenders.forEach((code, i) => add(code, L.MZONE, i, 'opponent'));
   setup?.(add);
   assert.equal(await game.start(), true);
-  assert.equal(await game.changePhase('battle'), true);
+  await main?.(game);
+  assert.equal(await game.changePhase(aiAttacks ? 'end' : 'battle'), true);
   return { game, messages, choices };
 }
 
@@ -275,3 +278,202 @@ for (const [name, answer] of [['Battle Fader', 19665973], ['Swift Scarecrow', 18
     else assert.ok(game.opponentGraveyard.some(c => c.id === answer));
   });
 }
+
+const links = messages => messages.filter(m => m.type === M.CHAINING).map(m => m.code);
+const traps = (...codes) => add => codes.forEach((code, index) =>
+  add(code, L.SZONE, index, 'opponent', P.FACEDOWN_DEFENSE));
+const mirror = 44095762, cylinder = 62279055, prison = 70342110;
+const quaking = 40838625, gate = 94561645, iron = 98427577, fader = 19665973, utopia = 84013237;
+
+for (const [name, code, zone] of [
+  ['Mirror Force', mirror, 'playerGraveyard'], ['Storming Mirror Force', 5650082, 'playerHand'],
+  ['Drowning Mirror Force', 47475363, 'playerDeck'], ['Sakuretsu Armor', 56120475, 'playerGraveyard'],
+  ['Dimensional Prison', prison, 'playerBanished'], ['Widespread Ruin', 77754944, 'playerGraveyard'],
+  ['Widespread Ruin alternate print', 77754945, 'playerGraveyard'], ['Battle Break', 22047978, 'playerGraveyard']
+]) test(name + ' moves the attacker to the actual destination before damage', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [blueEyes], defenders: [], setup: traps(code),
+    decide({ prompt }) { if (prompt.type === M.SELECT_OPTION) return 0; }
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [code]);
+  assert.ok(game[zone].some(c => c.id === blueEyes));
+  assert.equal(game.playerMonsters[0], null);
+  assert.equal(game.opponentLP, 8000);
+  assert.ok(!messages.some(m => m.type === M.DAMAGE_STEP_START));
+  if (code === 22047978) assert.equal(game.currentPhase, 'main2');
+});
+
+for (const [name, code, check] of [
+  ['Negate Attack', 14315573, g => assert.equal(g.currentPhase, 'main2')],
+  ['Magic Cylinder', cylinder, g => assert.equal(g.playerLP, 5000)],
+  ['Scrap-Iron Scarecrow', iron, g => assert.equal(g.opponentSpells[0].isSetFaceDown, true)],
+  ['Draining Shield', 43250041, g => assert.equal(g.opponentLP, 11000)],
+  ['Sonic Stun', 93138457, g => assert.equal(g.opponentLP, 8000)],
+  ['Counter Gate', gate, g => assert.equal(g.opponentHand[0].id, 46986414)],
+  ['Security Orb', 26533075, g => assert.equal(g.playerMonsters[0].nativePosition, P.FACEUP_DEFENSE)],
+  ['Quaking Mirror Force', quaking, g => assert.equal(g.playerMonsters[0].nativePosition, P.FACEDOWN_DEFENSE)]
+]) test(name + ' stops combat and applies its own native effect', async t => {
+  const { game, messages } = await battle(t, { attackers: [blueEyes], defenders: [], setup: traps(code) });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [code]);
+  assert.equal(game.playerMonsters[0].id, blueEyes);
+  assert.ok(!messages.some(m => m.type === M.DAMAGE_STEP_START));
+  check(game);
+});
+
+for (const [name, code, defender, lp, atk] of [
+  ['Poseidon Wave', 25642998, 23771716, 7200, 1800],
+  ['Lumenize', 57115864, 15025844, 8000, 3800]
+]) test(name + ' resolves using the actual defending monster', async t => {
+  const { game, messages } = await battle(t, { attackers: [blueEyes], defenders: [defender], setup: traps(code) });
+  assert.equal(await game.executeAttack(0, 0), true);
+  assert.deepEqual(links(messages), [code]);
+  assert.equal(game.opponentMonsters[0].currentAtk, atk);
+  assert.equal(game.opponentLP, 8000);
+  assert.equal(game.playerLP, lp);
+});
+
+for (const [name, code, damage, atk] of [
+  ['Wall of Disruption', 58169731, 1400, 1400], ['Enchanted Javelin', 96355986, 3000, 3000]
+]) test(name + ' mitigates the attack but does not negate it', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [blueEyes, celticGuardian], defenders: [], setup: traps(code)
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [code]);
+  assert.ok(messages.some(m => m.type === M.DAMAGE && m.amount === damage));
+  assert.equal(game.playerMonsters[0].currentAtk, atk);
+  assert.equal(game.opponentLP, code === 58169731 ? 6600 : 8000);
+});
+
+for (const [name, code, summon, lp] of [
+  ['Trap Hole of Spikes', 75902998, celticGuardian, 7300], ['Blast Held by a Tribute', 89041555, 70781052, 7000]
+]) test(name + ' only responds when the core has observed the required summon', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: summon === celticGuardian ? [] : [celticGuardian], defenders: [],
+    setup(add) { traps(code)(add); add(summon, L.HAND, 0, 'player', P.FACEDOWN_DEFENSE); },
+    decide({ prompt, request }) {
+      if (prompt.type === M.SELECT_TRIBUTE) return [request.candidates[0].uid];
+    },
+    async main(g) { assert.equal(await g.summonMonster(g.playerHand.find(c => c.id === summon).uid, 0), true); }
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [code]);
+  assert.equal(game.playerLP, lp);
+  assert.ok(game.playerGraveyard.some(c => c.id === summon));
+  const other = await battle(t, { attackers: [summon], defenders: [], setup: traps(code) });
+  assert.equal(await other.game.executeAttack(0, null), true);
+  assert.deepEqual(links(other.messages), []);
+  assert.equal(other.game.opponentSpells[0].id, code);
+});
+
+test('one Scarecrow cannot be used a second time on the same turn after resetting itself', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [blueEyes, celticGuardian], defenders: [], setup: traps(iron)
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.equal(await game.executeAttack(1, null), true);
+  assert.equal(game.opponentLP, 6600);
+  assert.equal(game.opponentSpells[0].id, iron);
+  assert.deepEqual(links(messages), [iron]);
+});
+
+test('Fluffal Leo opens the chain on attack and Mirror Force responds exactly once as link two', async t => {
+  const leo = 66457138;
+  const { game, messages } = await battle(t, { attackers: [leo], defenders: [], setup: traps(mirror, iron) });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [leo, mirror]);
+  assert.equal(game.opponentLP, 8000);
+  assert.ok(game.playerGraveyard.some(c => c.id === leo));
+  assert.equal(game.opponentSpells[1].id, iron);
+});
+
+test('two Battle Faders use the native trigger order and only one copy is summoned', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [blueEyes], defenders: [],
+    setup(add) { for (const i of [0, 1]) add(fader, L.HAND, i, 'opponent', P.FACEDOWN_DEFENSE); }
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.ok(messages.some(m => m.type === M.SELECT_CHAIN && m.spe_count === 127 && m.selects.length === 2));
+  assert.deepEqual(links(messages), [fader]);
+  assert.ok(game.opponentMonsters.some(c => c?.id === fader));
+  assert.equal(game.opponentHand[0].id, fader);
+  assert.equal(game.currentPhase, 'main2');
+  assert.equal(game.opponentLP, 8000);
+});
+
+for (const [name, attackers, answers, selected] of [
+  ['save Mirror Force against one attacker', [blueEyes], [mirror, prison], prison],
+  ['clear several attackers', [blueEyes, idol], [prison, mirror], mirror],
+  ['do not try to Set the attacking Link', [98978921, celticGuardian], [quaking, prison], prison],
+  ['stop the actual attacker instead of destroying a decoy', [celticGuardian, blueEyes], [77754944, iron], iron]
+]) test(name + ' when the second offered defense is better', async t => {
+  const { game, messages } = await battle(t, { attackers, defenders: [], setup: traps(...answers) });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [selected]);
+  assert.equal(game.opponentLP, 8000);
+  assert.equal(game.opponentSpells[0].id, answers[0]);
+});
+
+test('a lethal Cylinder takes priority even over a mass removal Trap', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [blueEyes, celticGuardian], defenders: [], lp: 3000, setup: traps(mirror, cylinder)
+  });
+  assert.equal(await game.executeAttack(0, null), true);
+  assert.deepEqual(links(messages), [cylinder]);
+  assert.equal(game.playerLP, 0);
+  assert.equal(game.winner, 'opponent');
+});
+
+test('do not spend Mirror Force to save a losing attacker from a stronger defender', async t => {
+  const { game, messages } = await battle(t, { attackers: [celticGuardian], defenders: [blueEyes], setup: traps(mirror) });
+  assert.equal(await game.executeAttack(0, 0), true);
+  assert.ok(messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(c => c.code === mirror)));
+  assert.deepEqual(links(messages), []);
+  assert.equal(game.opponentSpells[0].id, mirror);
+  assert.equal(game.playerLP, 6400);
+});
+
+for (const [name, attacker, spent] of [
+  ['stops a stronger attacker', blueEyes, 1], ['keeps its materials against a weaker attacker', celticGuardian, 0]
+]) test('Number 39: Utopia ' + name, async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [attacker], defenders: [celticGuardian, celticGuardian], aiExtra: [utopia]
+  });
+  assert.equal(game.opponentMonsters[0].xyzMaterials.length, 2);
+  assert.equal(await game.executeAttack(0, 0), true);
+  assert.deepEqual(links(messages), spent ? [utopia] : []);
+  assert.equal(game.opponentMonsters[0].xyzMaterials.length, 2 - spent);
+  assert.equal(game.opponentLP, 8000);
+  assert.equal(game.playerLP, spent ? 8000 : 6900);
+});
+
+test('Number 39: Utopia does not negate its own winning attack', async t => {
+  const { game, messages } = await battle(t, {
+    attackers: [celticGuardian], defenders: [celticGuardian, celticGuardian], aiExtra: [utopia], aiAttacks: true
+  });
+  assert.ok(messages.some(m => m.type === M.SELECT_EFFECTYN && m.code === utopia));
+  assert.deepEqual(links(messages), []);
+  assert.equal(game.opponentMonsters[0].xyzMaterials.length, 2);
+  assert.equal(game.playerLP, 6900);
+});
+
+test('only an offered defense at an opposing attack window can be used, without consulting private codes', () => {
+  const hidden = { controller: 0, location: L.HAND, position: 10, get code() { assert.fail('Concealed card'); } };
+  const offer = { controller: 1, code: prison, location: L.SZONE, position: 10, client_mode: 0, description: 0n };
+  const pick = (context = {}, change = {}, card = {}) => chooseNativeAIResponse({
+    type: M.SELECT_CHAIN, player: 1, forced: false, hint_timing: 0, hint_timing_other: 4096,
+    spe_count: 1, selects: [hidden, { ...offer, ...card }], ...change
+  }, { chain: [], ...context });
+  const pass = { type: C.OcgResponseType.SELECT_CHAIN, index: null };
+  assert.deepEqual(pick(), { type: C.OcgResponseType.SELECT_CHAIN, index: 1 });
+  for (const context of [{ chain: [{ triggering_controller: 1 }] }, { chain: undefined }, { attack: { defending: false } }]) {
+    assert.deepEqual(pick(context), pass);
+  }
+  for (const change of [{ hint_timing: 4096, hint_timing_other: 0 }, { hint_timing_other: 8192 },
+    { hint_timing: undefined }, { hint_timing_other: 0 }, { spe_count: 127 }]) assert.deepEqual(pick({}, change), pass);
+  for (const card of [{ position: 5 }, { location: L.GRAVE }, { client_mode: 1 }, { overlay_sequence: 0 },
+    { description: 1n }]) assert.deepEqual(pick({}, {}, card), pass);
+  assert.deepEqual(pick({ attack: { defending: true, deckSize: 0 } }, {}, { code: gate }), pass);
+});

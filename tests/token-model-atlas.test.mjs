@@ -2,9 +2,180 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { TOKEN_PRESENTATION_CATALOG, getTokenPresentationProfile } from '../src/ui/TokenMonsterProfiles.js';
-import { filterTokenAtlasProfiles, formatTokenAtlasStat, normalizeTokenAtlasSearch, tokenAtlasComparison, TokenModelAtlas } from '../src/ui/TokenModelAtlas.js';
-import { TokenModelAtlasPreview, disposeTokenAtlasModel, prepareTokenAtlasPresentation, createTokenModelAtlasPreview } from '../src/ui/TokenModelAtlasPreview.js';
-import { DuelistAvatarPreviewLifecycle } from '../src/ui/DuelistAvatarPreviewLifecycle.js';
+import { filterTokenAtlasProfiles, formatTokenAtlasStat, normalizeTokenAtlasSearch, tokenAtlasComparison, tokenAtlasPrint, tokenAtlasSource, TokenModelAtlas } from '../src/ui/TokenModelAtlas.js';
+import { TokenModelAtlasPreview, disposeTokenAtlasModel, prepareTokenAtlasPresentation } from '../src/ui/TokenModelAtlasPreview.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { applyTokenFace, tokenFace } from '../src/ui/TokenPortraits.js';
+import { cardIdentity } from '../src/ui/CardIdentity.js';
+
+const localFile = path => existsSync(new URL('../public' + path, import.meta.url));
+
+test('all Token faces are pinned direct illustrations, with no synthetic fallback', () => {
+  const sources = { direct: 0, generator: 0, none: 0 };
+  for (const profile of filterTokenAtlasProfiles({ kind: 'duel' })) {
+    const source = tokenAtlasSource(profile);
+    sources[source]++;
+    const face = tokenFace(profile.cardId);
+    const view = tokenAtlasComparison(profile.presentationId);
+    const node = { dataset: {}, style: {} };
+    assert.equal(applyTokenFace(node, profile.cardId), source === 'direct');
+    if (source !== 'direct') {
+      assert.equal(face, undefined);
+      assert.equal(view, null);
+      assert.equal(tokenAtlasPrint(profile.presentationId), null);
+      assert.deepEqual(node, { dataset: {}, style: {} });
+      continue;
+    }
+    assert.equal(view.kind, 'illustration');
+    assert.equal(view.path, profile.referenceArtPath);
+    assert.deepEqual(face, { path: view.path });
+    assert.match(view.path, /^\/tokens\/(reference\/\d+\.jpg|reviewed\/\d+\.png)$/);
+    assert.ok(localFile(view.path));
+    assert.equal(node.dataset.tokenFace, 'illustration');
+    assert.equal(node.style.backgroundImage, `url("${view.path}")`);
+    assert.equal(node.style.backgroundSize, 'contain');
+  }
+  assert.deepEqual(sources, { direct: 143, generator: 96, none: 1 });
+  assert.equal(filterTokenAtlasProfiles({ source: 'missing' }).length, 97);
+  assert.equal(filterTokenAtlasProfiles({ source: 'portrait' }).length, 0);
+});
+
+test('a reused card tile clears the old image before falling back to data', () => {
+  const node = { dataset: {}, style: {} };
+  assert.equal(applyTokenFace(node, '73915052'), true);
+  assert.equal(applyTokenFace(node, '1799465'), false);
+  assert.equal(node.style.backgroundImage, '');
+  assert.equal(node.dataset.tokenFace, undefined);
+  for (const id of ['__proto__', null, { id: 73915052 }, -1, NaN, 69811711, '73915052/../']) {
+    assert.equal(tokenFace(id), undefined);
+  }
+});
+
+test('creator images require an explicit choice and a match to the selected Token', () => {
+  const creators = filterTokenAtlasProfiles({ source: 'generator' });
+  assert.equal(creators.length, 96);
+  for (const p of creators) {
+    const view = tokenAtlasComparison(p.presentationId, true);
+    assert.equal(view.kind, 'generator');
+    assert.equal(view.path, p.referenceArtPath);
+    assert.equal(view.path, '/tokens/generators/' + p.referenceSourceCardCode + '.jpg');
+    assert.ok(localFile(view.path));
+    assert.match(view.caption, /^Carte génératrice · /);
+    assert.ok(p.generatorCodes.includes(p.referenceSourceCardCode));
+    assert.equal(tokenAtlasSource({ ...p, referenceArtPath: '/tokens/reference/73915052.jpg' }), 'none');
+  }
+  for (const id of ['__proto__', 'duel:69811711', 'duel:0', { referenceArtPath: '/invented.jpg' }]) {
+    assert.equal(tokenAtlasComparison(id, true), null);
+    assert.equal(tokenAtlasPrint(id), null);
+  }
+});
+
+test('full cards use the exact printed image even when a native code is an alias', () => {
+  const printPaths = new Set();
+  let prints = 0, duel = 0, commemoratives = 0;
+  for (const p of filterTokenAtlasProfiles({ source: 'direct' })) {
+    const view = tokenAtlasComparison(p.presentationId);
+    assert.equal(view.path, p.referenceArtPath);
+    assert.ok(localFile(view.path));
+    const full = tokenAtlasPrint(p.presentationId);
+    if (p.physicalSetCode) {
+      assert.equal(view.path, '/tokens/commemorative/' + p.physicalSetCode + '.png');
+      assert.equal(full, null);
+      commemoratives++;
+    } else if (p.referenceKind === 'printed-token') {
+      assert.equal(full, null);
+    } else {
+      assert.equal(full.path, view.path.replace('/reference/', '/cards/'));
+      assert.ok(localFile(full.path));
+      printPaths.add(full.path);
+      if (p.kind === 'duel') duel++; else prints++;
+    }
+  }
+  assert.deepEqual([printPaths.size, prints, duel, commemoratives], [120,120,129,4]);
+  assert.equal(tokenAtlasPrint('duel:18027139').path, '/tokens/cards/11050416.jpg');
+});
+
+test('generator CID, French title, printed number and edition select existing identities', () => {
+  const duel = filterTokenAtlasProfiles({ kind: 'duel' });
+  const generators = new Set(duel.flatMap(p => p.generatorCodes));
+  assert.equal(generators.size, 243);
+  for (const code of generators) {
+    const identity = cardIdentity(code);
+    assert.ok(identity?.cid);
+    const result = filterTokenAtlasProfiles({ query: 'CID ' + identity.cid, kind: 'duel' });
+    assert.deepEqual(result, duel.filter(p => p.generatorCodes.some(c => cardIdentity(c).cid === identity.cid)));
+  }
+  for (const query of ['Transcigale', 'Transcicada', 'CID 14839', 'CID:14839', 'IGAS-FR030', '01799464', '1799465']) {
+    assert.deepEqual(filterTokenAtlasProfiles({ query }).map(p => p.cardId), ['1799465'], query);
+  }
+  assert.equal(filterTokenAtlasProfiles({ kind: 'duel', query: 'CID 4818' }).length, 4);
+  assert.equal(filterTokenAtlasProfiles({ query: '00000000' }).length, 0);
+  assert.equal(filterTokenAtlasProfiles({ query: 'CID 99999999' }).length, 0);
+  assert.ok(filterTokenAtlasProfiles({ query: 'LC04-EN004', kind: 'duel' }).some(p => p.cardId === '73915052'));
+});
+
+test('the public Atlas never loads 3D previews, synthetic portraits or native placeholders', () => {
+  for (const file of ['TokenModelAtlas.js', 'TokenModelAtlas.css', 'TokenPortraits.js']) {
+    const text = readFileSync(new URL('../src/ui/' + file, import.meta.url), 'utf8');
+    assert.doesNotMatch(text, /TokenModelAtlasPreview|TokenPortraits\.json|\/portraits\/|DuelistAvatarPreview|<canvas/);
+  }
+  const visible = filterTokenAtlasProfiles();
+  assert.equal(visible.length, 364);
+  assert.equal(visible.filter(p => p.kind === 'decorative').length, 124);
+  assert.equal(new Set(visible.map(p => p.presentationId)).size, visible.length);
+  assert.equal(filterTokenAtlasProfiles({ kind: 'placeholder' }).length, 0);
+  for (const entry of TOKEN_PRESENTATION_CATALOG.filter(p => p.kind === 'placeholder')) {
+    assert.equal(tokenAtlasComparison(entry.presentationId), null);
+    assert.equal(filterTokenAtlasProfiles({ query: entry.cardId }).length, 0);
+  }
+});
+
+test('Atlas close restores the caller once and does not depend on WebGL', () => {
+  const dialogElement = {};
+  const calls = [];
+  const atlas = Object.assign(Object.create(TokenModelAtlas.prototype), {
+    disposed: false, visible: true, dialogElement,
+    closeDialog(dialog) { calls.push(dialog); }
+  });
+  atlas.close();
+  atlas.close();
+  assert.equal(atlas.visible, false);
+  assert.deepEqual(calls, [dialogElement]);
+});
+
+test('Atlas filters keep exact native codes, presentation identities and record categories', () => {
+  for (const code of ['73915052', '73915053', '73915054', '73915055']) {
+    const entries = filterTokenAtlasProfiles({ kind: 'duel', query: code });
+    assert.ok(entries.some(entry => entry.cardId === code), `Sheep Token ${code} remains distinct`);
+    assert.ok(filterTokenAtlasProfiles({ kind: 'duel', query: 'mouton' }).some(entry => entry.cardId === code));
+  }
+  assert.equal(filterTokenAtlasProfiles({ query: '<script>no-token</script>' }).length, 0);
+});
+
+test('search handles French accents and human race/attribute labels without altering source stats', () => {
+  assert.equal(normalizeTokenAtlasSearch('  BÊTE TÉNÈBRES  '), 'bete tenebres');
+  for (const entry of TOKEN_PRESENTATION_CATALOG.filter(profile => profile.kind === 'duel').slice(0, 20)) {
+    assert.ok(filterTokenAtlasProfiles({ query: entry.name.toUpperCase(), race: entry.race, attribute: entry.attribute }).some(result => result.presentationId === entry.presentationId));
+  }
+  assert.equal(formatTokenAtlasStat(-2), '?');
+  assert.equal(formatTokenAtlasStat(null), '—');
+  assert.equal(formatTokenAtlasStat(undefined), '—');
+  assert.equal(formatTokenAtlasStat(0), '0');
+  assert.equal(formatTokenAtlasStat(1234), '1234');
+});
+
+test('illustrated companions are searchable in French and in the printed names', () => {
+  for (const [query, id] of [
+    ['Yugi Magicien Sombre', 'commemorative:LDK2-ENT01'],
+    ['Yugi Dark Magician', 'commemorative:LDK2-ENT01'],
+    ['Kaiba Dragon Blanc Yeux Bleus', 'commemorative:LDK2-ENT02'],
+    ['Joey Dragon Noir Yeux Rouges', 'commemorative:LDK2-ENT03']
+  ]) {
+    assert.ok(filterTokenAtlasProfiles({ query }).some(entry => entry.presentationId === id), query);
+  }
+});
+
+// Compatibility coverage for the archived renderer, excluded from the public Atlas.
 
 function previewFixture() {
   const calls = [];
@@ -24,44 +195,10 @@ function previewFixture() {
   return { preview, host, calls };
 }
 
-test('comparison pairs every public Token presentation with its art or exact portrait and only offers a generator separately', () => {
-  const cells = new Set();
-  let direct = 0, creator = 0, printed = 0;
-  for (const profile of TOKEN_PRESENTATION_CATALOG) {
-    const main = tokenAtlasComparison(profile.presentationId);
-    if (!profile.modelAvailable) {
-      assert.equal(main, null);
-      continue;
-    }
-    const secondary = tokenAtlasComparison(profile.presentationId, true);
-    if (main.kind === 'portrait') {
-      assert.equal(profile.kind, 'duel');
-      assert.match(main.path, /^\/tokens\/portraits\/[a-f0-9]{16}\.webp$/);
-      assert.ok(Number.isInteger(main.index) && main.index >= 0 && main.index < 64);
-      cells.add(main.path + '#' + main.index);
-      assert.notEqual(main.path, profile.referenceArtPath);
-      if (main.hasCreator) {
-        assert.equal(secondary.kind, 'generator');
-        assert.equal(secondary.path, profile.referenceArtPath);
-        assert.equal(profile.referenceKind, 'generator');
-        creator++;
-      } else assert.deepEqual(main, secondary);
-    } else {
-      assert.equal(main.kind, 'illustration');
-      assert.equal(main.path, profile.referenceArtPath);
-      assert.deepEqual(main, secondary);
-      if (profile.kind === 'duel') direct++;
-      else printed++;
-    }
-  }
-  assert.deepEqual([direct, cells.size, creator, printed], [143, 97, 96, 124]);
-  for (const id of ['__proto__', 'duel:0', { referenceArtPath: '/invented.jpg' }]) assert.equal(tokenAtlasComparison(id), null);
-});
-
-test('all 97 portrait fits respect the original camera margin at both narrow and wide aspects', () => {
+test('archived renderer — all 97 portrait fits respect the original camera margin at both narrow and wide aspects', () => {
   const { preview, host } = previewFixture();
   const point = new THREE.Vector3();
-  for (const profile of filterTokenAtlasProfiles({ source: 'portrait' })) {
+  for (const profile of filterTokenAtlasProfiles({ source: "missing" })) {
     preview.setAvatar(profile.presentationId);
     preview.alignPortrait();
     assert.equal(host.dataset.tokenCamera, 'portrait');
@@ -91,7 +228,7 @@ test('all 97 portrait fits respect the original camera margin at both narrow and
   preview.dispose();
 });
 
-test('zoom preserves the active Token effect and only updates the camera', () => {
+test('archived renderer — zoom preserves the active Token effect and only updates the camera', () => {
   const { preview, host } = previewFixture();
   preview.setAvatar('duel:69811711');
   preview.seek('summon', .5);
@@ -110,7 +247,7 @@ test('zoom preserves the active Token effect and only updates the camera', () =>
   preview.dispose();
 });
 
-test('all 240 duel Tokens support both action previews, scrubbing and safe disposal', () => {
+test('archived renderer — all 240 duel Tokens support both action previews, scrubbing and safe disposal', () => {
   const { preview, host } = previewFixture();
   const permanent = preview.scene.children.length;
   const attacks = new Set();
@@ -141,78 +278,7 @@ test('all 240 duel Tokens support both action previews, scrubbing and safe dispo
   preview.dispose();
 });
 
-test('Atlas preserves the angle on pose changes, clears transient effects and respects reduced motion and mute', () => {
-  const { preview, host } = previewFixture();
-  const [first, second] = filterTokenAtlasProfiles({ source: 'portrait' });
-  assert.ok(first && second);
-  preview.window.matchMedia = () => ({ matches: true });
-  preview.setAvatar(first.presentationId);
-  const cues = [];
-  const atlas = Object.assign(Object.create(TokenModelAtlas.prototype), {
-    dialogElement: { querySelectorAll: () => [] }, selectedId: first.presentationId,
-    previewLifecycle: { preview }, previewState: 'ready', visible: true,
-    audio: { muted: () => false, attack: cue => cues.push(cue), summon: cue => cues.push(cue) }
-  });
-  preview.tilt(105);
-  preview.rotateBy(.25);
-  atlas.setPose('defense');
-  assert.equal(host.dataset.tokenElevation, '75');
-  atlas.play('attack');
-  assert.equal(host.dataset.tokenPose, 'attack');
-  assert.equal(preview.angle, .25);
-  assert.equal(preview.frame, null);
-  assert.deepEqual(cues, [host.dataset.effect]);
-  atlas.audio.muted = () => true;
-  atlas.play('summon');
-  assert.equal(host.dataset.effect, 'special-summon');
-  assert.equal(cues.length, 1);
-  preview.setAvatar(second.presentationId);
-  atlas.play('attack');
-  assert.equal(host.dataset.effect, undefined, 'a stale selection must not start an effect');
-  assert.equal(host.dataset.tokenElevation, '0');
-  preview.dispose();
-});
-
-test('Atlas filters keep exact native codes, presentation identities and record categories', () => {
-  const categories = ['duel', 'decorative', 'placeholder'].map(kind => filterTokenAtlasProfiles({ kind }));
-  assert.equal(categories.reduce((total, entries) => total + entries.length, 0), TOKEN_PRESENTATION_CATALOG.length);
-  assert.equal(new Set(TOKEN_PRESENTATION_CATALOG.map(entry => entry.presentationId)).size, TOKEN_PRESENTATION_CATALOG.length);
-  for (const entries of categories) assert.ok(entries.every(entry => entry.kind === entries[0]?.kind));
-  for (const code of ['73915052', '73915053', '73915054', '73915055']) {
-    const entries = filterTokenAtlasProfiles({ kind: 'duel', query: code });
-    assert.ok(entries.some(entry => entry.cardId === code), `Sheep Token ${code} remains distinct`);
-    assert.ok(filterTokenAtlasProfiles({ kind: 'duel', query: 'mouton' }).some(entry => entry.cardId === code));
-  }
-  const placeholders = filterTokenAtlasProfiles({ kind: 'placeholder' });
-  assert.ok(placeholders.length >= 3);
-  assert.ok(placeholders.every(entry => !entry.modelAvailable));
-  assert.equal(filterTokenAtlasProfiles({ query: '<script>no-token</script>' }).length, 0);
-});
-
-test('search handles French accents and human race/attribute labels without altering source stats', () => {
-  assert.equal(normalizeTokenAtlasSearch('  BÊTE TÉNÈBRES  '), 'bete tenebres');
-  for (const entry of TOKEN_PRESENTATION_CATALOG.filter(profile => profile.kind === 'duel').slice(0, 20)) {
-    assert.ok(filterTokenAtlasProfiles({ query: entry.name.toUpperCase(), race: entry.race, attribute: entry.attribute }).some(result => result.presentationId === entry.presentationId));
-  }
-  assert.equal(formatTokenAtlasStat(-2), '?');
-  assert.equal(formatTokenAtlasStat(null), '—');
-  assert.equal(formatTokenAtlasStat(undefined), '—');
-  assert.equal(formatTokenAtlasStat(0), '0');
-  assert.equal(formatTokenAtlasStat(1234), '1234');
-});
-
-test('illustrated companions are searchable in French and in the printed names', () => {
-  for (const [query, id] of [
-    ['Yugi Magicien Sombre', 'commemorative:LDK2-ENT01'],
-    ['Yugi Dark Magician', 'commemorative:LDK2-ENT01'],
-    ['Kaiba Dragon Blanc Yeux Bleus', 'commemorative:LDK2-ENT02'],
-    ['Joey Dragon Noir Yeux Rouges', 'commemorative:LDK2-ENT03']
-  ]) {
-    assert.ok(filterTokenAtlasProfiles({ query }).some(entry => entry.presentationId === id), query);
-  }
-});
-
-test('actual Token preview rejects unknown or placeholder identities while preserving its current model', () => {
+test('archived renderer — actual Token preview rejects unknown or placeholder identities while preserving its current model', () => {
   const { preview } = previewFixture();
   const profile = TOKEN_PRESENTATION_CATALOG.find(entry => entry.kind === 'duel' && entry.modelAvailable);
   preview.setAvatar(profile.presentationId);
@@ -225,7 +291,7 @@ test('actual Token preview rejects unknown or placeholder identities while prese
   preview.dispose();
 });
 
-test('actual Token preview keeps one renderer on swaps and releases old geometry and pose resources', () => {
+test('archived renderer — actual Token preview keeps one renderer on swaps and releases old geometry and pose resources', () => {
   const { preview, host, calls } = previewFixture();
   const entries = TOKEN_PRESENTATION_CATALOG.filter(entry => entry.kind === 'duel' && entry.modelAvailable).slice(0, 2);
   const renderer = preview.renderer;
@@ -257,7 +323,7 @@ test('actual Token preview keeps one renderer on swaps and releases old geometry
   assert.equal(calls.filter(call => call[0] === 'context-loss').length, 1);
 });
 
-test('shared group resources are released once even when referenced by multiple Token meshes', () => {
+test('archived renderer — shared group resources are released once even when referenced by multiple Token meshes', () => {
   const model = new THREE.Group();
   const geometry = new THREE.BoxGeometry();
   const material = new THREE.MeshStandardMaterial();
@@ -270,7 +336,7 @@ test('shared group resources are released once even when referenced by multiple 
   assert.equal(model.children.length, 0);
 });
 
-test('verified commemoratives render every illustrated subject and release the whole scene when returning to a Token', async () => {
+test('archived renderer — verified commemoratives render every illustrated subject and release the whole scene when returning to a Token', async () => {
   const expected = new Map([['commemorative:YGLD-ENTKN', 'atem'], ['commemorative:LDK2-ENT01', 'atem'], ['commemorative:LDK2-ENT02', 'kaiba'], ['commemorative:LDK2-ENT03', 'joey']]);
   const { preview, host } = previewFixture();
   const renderer = preview.renderer;
@@ -311,47 +377,4 @@ test('verified commemoratives render every illustrated subject and release the w
   assert.equal(host.dataset.tokenModelKind, 'token-monster');
   assert.equal(host.dataset.tokenCardId, token.cardId);
   preview.dispose();
-});
-
-test('a character resource load finishing after close never constructs a renderer or mounts a canvas', async () => {
-  const profile = getTokenPresentationProfile('commemorative:LDK2-ENT02');
-  const result = await createTokenModelAtlasPreview({ isConnected: true }, profile, { isActive: () => false });
-  assert.equal(result, null);
-  let creations = 0;
-  const atlas = Object.assign(Object.create(TokenModelAtlas.prototype), {
-    disposed: false, visible: true, previewRequest: 0, selectedId: profile.presentationId,
-    dialogElement: { querySelector() { return { hidden: true }; } }, previewHost: { isConnected: true },
-    previewLifecycle: { show() { creations++; }, hide() {} }, _setPreviewState() {}, closeDialog() {}
-  });
-  const operation = atlas._showPreview();
-  atlas.close();
-  await operation;
-  assert.equal(creations, 0);
-});
-
-test('a Token preview import finishing after Atlas close cannot mount a late canvas', async () => {
-  let resolve;
-  const gate = new Promise(done => { resolve = done; });
-  let active = true, creations = 0;
-  const lifecycle = new DuelistAvatarPreviewLifecycle({ isActive: () => active, loadPreview: () => gate });
-  const host = { isConnected: true };
-  const promise = lifecycle.show({ id: 'duel:73915052' }, host);
-  active = false; lifecycle.hide();
-  resolve({ createDuelistAvatarPreview3D() { creations++; throw new Error('Must never construct after close'); } });
-  assert.equal(await promise, false);
-  assert.equal(creations, 0);
-  assert.equal(lifecycle.preview, null);
-});
-
-test('Atlas close disposes its public preview before delegating modal/focus restoration', () => {
-  const calls = [];
-  const dialogElement = { name: 'token-atlas-modal' };
-  const atlas = Object.assign(Object.create(TokenModelAtlas.prototype), {
-    disposed: false, visible: true, dialogElement,
-    previewLifecycle: { hide() { calls.push('release-preview'); } },
-    closeDialog(dialog) { assert.equal(dialog, dialogElement); calls.push('restore-modal-focus'); }
-  });
-  atlas.close();
-  assert.equal(atlas.visible, false);
-  assert.deepEqual(calls, ['release-preview', 'restore-modal-focus']);
 });

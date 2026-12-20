@@ -1,6 +1,8 @@
 import { playClick } from './audio.js';
 import { getCardCroppedImageUrl, getCardImageUrl } from './cards.js';
-import { escapeHtml, safeImageUrl } from './security.js';
+import { escapeHtml, safeCardBackUrl } from './security.js';
+import { artworkOrigin, mountArtwork } from './ui/LocalArtwork.js';
+import { tokenFace } from './ui/TokenPortraits.js';
 import { createCardPrint } from './ui/CardPrint.js';
 
 const boardAnimationTimeouts = new Map();
@@ -77,6 +79,7 @@ export function initBoardTilt(containerSelector, boardSelector) {
  * Creates a card DOM element
  */
 export function createCardDOM(card, faceDown = false, concealIdentity = faceDown) {
+  if (card.private || card.hidden || card.isHidden) faceDown = concealIdentity = true;
   const cardEl = document.createElement('div');
   cardEl.className = `card-entity${concealIdentity ? ' concealed-card' : ` ${card.card_type}`}`;
   cardEl.draggable = !faceDown;
@@ -101,28 +104,22 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   } catch {
     storedCardBack = '';
   }
-  const customCardBack = safeImageUrl(storedCardBack);
-  const frontImage = concealIdentity
-    ? ''
-    : safeImageUrl(
-      card.image_url,
-      getCardImageUrl(card.id)
-    );
-
+  const customCardBack = safeCardBackUrl(storedCardBack);
   const cardInner = document.createElement('div');
   cardInner.className = `card-inner ${faceDown ? 'face-down' : ''}`;
 
   const cardFront = document.createElement('div');
   cardFront.className = 'card-front';
-  if (frontImage) {
-    cardFront.style.backgroundImage = `url("${frontImage}")`;
-  }
 
-  // Some catalogue entries have rules and no local scan. Keep their front
-  // legible without ever printing the face or name of a hidden card.
+  // Only the catalogue can select a printed face. An arbitrary URL from a
+  // saved deck or network card cannot override the local card identity.
   if (!faceDown && !concealIdentity) {
+    const frontImage = card.isToken ? '' : getCardImageUrl(card.id);
     const print = createCardPrint(card, frontImage);
     if (print) cardFront.appendChild(print);
+    else if (frontImage && frontImage !== '/custom-card-back.png') {
+      cardFront.style.backgroundImage = `url("${frontImage}")`;
+    }
   }
 
   const glow = document.createElement('div');
@@ -168,20 +165,46 @@ export function updateHologramStats(holo, atk, def) {
   }
 }
 
+// The same DOM plane is projected in Compact, Arena and the perspective
+// view. Never project a proxy, a generator's art, or an adjacent passcode.
+function mountMonsterReference(holo, card) {
+  const host = holo.querySelector('.holo-sprite-container');
+  holo.dataset.visual = 'stats';
+  if (!host) return;
+  const token = card.isToken || /\bToken\b/i.test(card.type);
+  const path = token ? tokenFace(card.id)?.path : getCardCroppedImageUrl(card.id);
+  if (path && path !== '/custom-card-back.png') {
+    const image = document.createElement('img');
+    image.className = 'holo-sprite';
+    image.alt = '';
+    image.draggable = false;
+    image.addEventListener('error', () => {
+      image.remove();
+      holo.dataset.visual = 'stats';
+    }, { once: true });
+    image.src = path;
+    host.appendChild(image);
+    holo.dataset.visual = 'reference';
+  } else if (!token && artworkOrigin(card.id) && mountArtwork(host, card.id, { crop: false })) {
+    holo.dataset.visual = 'reference';
+    host.addEventListener('artwork-unavailable', () => { holo.dataset.visual = 'stats'; }, { once: true });
+  }
+}
+
 /**
  * Creates a 2.5D monster hologram DOM element
  */
 export function createMonsterHologramDOM(card, isOpponent = false) {
   const holo = document.createElement('div');
   const isDefense = card.position === 'defense';
-  const isFaceDown = card.isSetFaceDown || false;
-  const concealIdentity = isFaceDown && isOpponent;
-  const attrClass = card.attribute
+  const isFaceDown = Boolean(card.isSetFaceDown || card.faceDown || card.hidden || card.isHidden || card.private);
+  const concealIdentity = isFaceDown;
+  const attrClass = !concealIdentity && card.attribute
     ? String(card.attribute).toLowerCase().replace(/[^a-z0-9_-]/g, '')
     : 'light';
 
-  const atk = typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
-  const def = typeof card.getDef === 'function' ? card.getDef() : card.def;
+  const atk = concealIdentity ? null : typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
+  const def = concealIdentity ? null : typeof card.getDef === 'function' ? card.getDef() : card.def;
   const isPowerhouse = atk >= 2500;
 
   // Attribute and ATK-threshold classes are observable DOM data. Never attach
@@ -205,12 +228,6 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
   }
 
-  const imageUrl = concealIdentity
-    ? ''
-    : safeImageUrl(
-      card.image_url_cropped,
-      getCardCroppedImageUrl(card.id)
-    );
   const cardName = concealIdentity ? '' : escapeHtml(card.name);
 
   holo.innerHTML = concealIdentity ? `
@@ -224,10 +241,6 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     <div class="holo-beam"></div>
     <div class="holo-base-ring attr-${attrClass}"></div>
     <div class="holo-sprite-container">
-      <img src="${imageUrl}" alt="${cardName}" class="holo-sprite">
-      <div class="holo-scanlines"></div>
-      <div class="holo-glow-aura"></div>
-
       <!-- Defensive Hexagonal Shield -->
       <div class="holo-defense-shield">
         <div class="shield-hexagon"></div>
@@ -242,6 +255,7 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     </div>
   `;
 
+  if (!concealIdentity) mountMonsterReference(holo, card);
   updateHologramStats(holo, atk, def);
   return holo;
 }

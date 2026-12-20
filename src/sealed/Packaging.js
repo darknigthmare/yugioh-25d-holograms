@@ -47,6 +47,10 @@ function layer(name, text) {
   return node;
 }
 
+function coverNumber(product) {
+  return getLocalCardImagePath(product.artworkId,'cropped') ? String(product.artworkId).padStart(8, '0') : '';
+}
+
 function print(panel, product, miniature) {
   const wordmark = layer('mark');
   wordmark.append(layer('label', 'Yu-Gi-Oh!'));
@@ -54,11 +58,12 @@ function print(panel, product, miniature) {
   if (miniature) return;
   const name = layer('title', product.name);
   const letters = Array.from(product.name).length;
-  name.style.fontSize = Math.min(10, 129 / letters) + 'cqw';
+  name.style.fontSize = Math.min(10, (letters > 25 ? 168 : 123) / letters) + 'cqw';
+  if (letters > 25) name.classList.add('pkg-long');
   const info = layer('info');
   info.append(layer('type', product.format), name, layer('count',
     product.count + (product.count === 1 ? ' carte' : ' cartes')));
-  panel.append(layer('edition', 'Série personnalisée'), layer('code', product.code), info);
+  panel.append(layer('edition', 'Simulation'), layer('code', coverNumber(product)), info);
 }
 
 function crimp(panel) {
@@ -106,11 +111,13 @@ export function createPackaging(product, { small = false } = {}) {
   if (small) root.setAttribute('aria-hidden', 'true');
   else {
     root.setAttribute('role', 'img');
-    root.setAttribute('aria-label', `Yu-Gi-Oh! · ${product.format} · ${product.name} · Série personnalisée`);
+    root.setAttribute('aria-label', `Yu-Gi-Oh! · ${product.format} · ${product.name} · Simulation`);
   }
   root.dataset.shape = kind;
   root.dataset.ink = theme;
-  root.style.setProperty('--pkg-art', `url("/sealed/${theme}.webp")`);
+  const path = getLocalCardImagePath(product.artworkId, 'cropped');
+  root.style.setProperty('--pkg-art', path ? `url("${path}")` : 'none');
+  if (path) root.dataset.artworkId = String(product.artworkId);
   root.style.setProperty('--pkg-duration', PACKAGING_OPEN_MS + 'ms');
   const fit = layer('fit'), solid = layer('solid'), front = layer('front');
   print(front, product, small);
@@ -127,8 +134,8 @@ export function createPackaging(product, { small = false } = {}) {
     front.append(layer('hook'), innerPacks(product, kind));
   } else {
     const side = layer('spine', small ? '' : product.name);
-    if (!small) side.append(layer('imprint', product.code));
-    solid.append(side, layer('lid', kind === 'display' ? '' : product.code));
+    if (!small) side.append(layer('imprint', coverNumber(product)));
+    solid.append(side, layer('lid', kind === 'display' ? '' : coverNumber(product)));
     if (!small && ['box', 'tin'].includes(kind)) solid.append(layer('tray'));
     if (kind === 'tin' && product.id === 'mini-tin') root.dataset.volume = 'mini';
     if (kind === 'display') {

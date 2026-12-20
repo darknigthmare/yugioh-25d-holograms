@@ -898,6 +898,8 @@ export class NativeDuelGame {
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
         battle: side === 'opponent' && batch.prompt.type === M.SELECT_CHAIN ? this._aiDamageStep() : null,
+        attack: side === 'opponent' && [M.SELECT_CHAIN, M.SELECT_EFFECTYN].includes(batch.prompt.type)
+          ? this._aiAttackDeclaration() : null,
         isPublicDeclaration: code => isPublicNativeDeclaration(this.resources, this.rulesMode, code),
         resolveCard: reference => this._resolveCard(reference),
         isPublicCard: reference => this._isPublicCard(reference),
@@ -1025,6 +1027,30 @@ export class NativeDuelGame {
       }
     }
     return response && this._validateResponse(prompt, response) ? response : null;
+  }
+
+  // Project only public battle stats for attack responses. The core can
+  // open a chain on declaration before asking about the defending traps.
+  _aiAttackDeclaration() {
+    const pair = this._battlePair;
+    if (!pair || this._nativeBattleLifecycle.damageStepActive || this._nativeBattleLifecycle.replayCount) return null;
+    const attacker = this._resolveCard(pair.attacker);
+    if (!attacker || attacker.isSetFaceDown) return null;
+    if (attacker.controllerId === 'opponent') return { defending: false };
+    const target = this._resolveCard(pair.target);
+    const visible = target && !target.isSetFaceDown && target.controllerId === 'opponent';
+    const offensive = this.getMonsterEntries('player', { faceUpOnly: true })
+      .filter(({ card }) => card.position === 'attack');
+    return {
+      defending: true, direct: !pair.target, atk: attacker.currentAtk, opposingLP: this.playerLP,
+      inAttackPosition: attacker.position === 'attack',
+      canSet: !attacker.isLinkMonster && !attacker.isToken,
+      attackers: offensive.length,
+      highest: Math.max(0, ...offensive.map(({ card }) => card.currentAtk)),
+      defender: visible ? (target.position === 'attack' ? target.currentAtk : target.currentDef) : null,
+      defendingInAttack: Boolean(visible && target.position === 'attack'),
+      deckSize: this.opponentDeck.length
+    };
   }
 
   _aiDamageStep() {

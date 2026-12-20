@@ -29,7 +29,6 @@
 #sealed-modal::before {
   background: var(--mural) 50% 40% / cover no-repeat;
   opacity: .16;
-  filter: saturate(.9);
 }
 #sealed-modal::after {
   background: radial-gradient(ellipse at 29% 35%,rgb(var(--glow) / .13),transparent 45%),
@@ -264,7 +263,7 @@
 .se-flip::after {
   content:"";position:absolute;inset:0;
   transform:rotateY(180deg) translateZ(1px);backface-visibility:hidden;
-  background:center / cover url('/custom-card-back.png');border-radius:4%/3%;
+  background:#101b2e;border-radius:4%/3%;
 }
 @keyframes se-flip {
   0% {transform:translate3d(-18%,5%,0) rotateY(-178deg) rotateZ(-8deg) scale(.85)}
@@ -456,16 +455,13 @@
   .se-guide-layout :is(button,input,select,.se-print-stats) {scroll-margin-top:min(73vw,295px)}
 }
 
-.se-model {height:clamp(206px,42dvh,410px);touch-action:none;cursor:grab;border-radius:10px;overflow:hidden}
-.se-model canvas {width:100%;height:100%;display:block}
-.se-model:active {cursor:grabbing}
-.se-turn {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:10px}
-.se-panel .se-sample:has(.se-model) {max-width:none;width:100%}
-@media (max-width:760px) {
-  .se-model {height:clamp(160px,29dvh,300px)}
-  .se-panel:has(.se-model) {padding-top:56px}
-  .se-turn {gap:4px}
-}
+/* Keep the unaltered local scan available independent of the chosen foil. */
+#sealed-modal .se-scan-only .foil-surface > :not(.foil-scan) {display:none}
+#sealed-modal .se-scan-only .foil-surface,
+#sealed-modal .se-scan-only .foil-scan {transform:none;filter:none;transition:none}
+#sealed-modal .se-scan-only .foil-scan {object-fit:contain}
+#sealed-modal #se-scan[aria-pressed=true] {border-color:var(--gold);color:var(--gold)}
+#sealed-modal .se-reference {display:block;width:fit-content;padding:8px 0;color:#a6e2ff}
 
 #sealed-modal .se-hero {pointer-events:none}
 #sealed-modal .se-hero .pkg-fit {pointer-events:auto}

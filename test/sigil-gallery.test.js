@@ -1,35 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { getCardImageUrl } from '../src/cards.js';
 import { sigilCatalogue, sigilResults, printedId } from '../src/ui/SigilCatalogue.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
-import { proxySigil } from '../src/ui/ProxySigils.js';
 import { activationKinds, activationKind, publicActivation, playActivationNotes, animateBoardActivation } from '../src/ui/SpellTrapEffects.js';
-import { sigilArt } from '../scripts/sigil-art.mjs';
-import index from '../src/ui/ProxySigils.json' with { type: 'json' };
+import { galleryPaths } from '../src/ui/GalleryArtwork.js';
 
 const { resources } = await loadNativeAuditInputs();
 const catalogue = sigilCatalogue(resources,toolkit);
 const filter = options => sigilResults(catalogue, options);
-const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const proxy = filter({source:'proxy'});
-const art = filter({source:'image'});
+const missing = filter({source:'missing'});
+const art = filter({source:'front'});
 
-test('spell and trap emblems fill precisely the unillustrated catalogue, without changing legality', () => {
+test('unillustrated spells and traps keep their printed data and TCG restrictions', () => {
   assert.equal(catalogue.length,14356-9375);
   assert.equal(art.length,355);
-  assert.equal(proxy.length,4626);
-  assert.equal(filter({family:'trap',source:'proxy'}).length,2083);
-  assert.equal(filter({family:'spell',source:'proxy'}).length,2543);
-  assert.equal(filter({format:'legal',source:'proxy'}).length,4482);
-  assert.equal(filter({format:'out',source:'proxy'}).length,105);
-  assert.equal(filter({format:'banned',source:'proxy'}).length,39);
-  assert.equal(filter({format:'limited',source:'proxy'}).length,45);
-  assert.equal(filter({family:'spell',race:'Field',source:'proxy'}).length,5);
+  assert.equal(missing.length,4588);
+  assert.equal(filter({family:'trap',source:'missing'}).length,2068);
+  assert.equal(filter({family:'spell',source:'missing'}).length,2520);
+  assert.equal(filter({format:'legal',source:'missing'}).length,4445);
+  assert.equal(filter({format:'out',source:'missing'}).length,104);
+  assert.equal(filter({format:'banned',source:'missing'}).length,39);
+  assert.equal(filter({format:'limited',source:'missing'}).length,45);
+  assert.equal(filter({family:'spell',race:'Field',source:'missing'}).length,5);
   assert.equal(filter({family:'trap',race:'Field'}).length,0);
   assert.equal(filter({query:'00000483'})[0].card.id,'483');
   assert.equal(filter({query:'483'})[0].card.id,'483');
@@ -41,52 +37,28 @@ test('spell and trap emblems fill precisely the unillustrated catalogue, without
     const path = getCardImageUrl(card.id);
     assert.notEqual(path,'/custom-card-back.png');
     assert.ok(existsSync(new URL('../public'+path,import.meta.url)));
-    assert.equal(proxySigil(card.id,card.card_type),undefined);
+    assert.equal(printedId(card),card.id.padStart(8, "0"));
   }
 });
 
-test('indexed sheets are intact and every emblem is stable and tied to the correct type and passcode', () => {
-  const ids = new Set(), svg = new Set(), names = new Set();
-  for (const { file, type, ids:codes, motifs } of index.sheets) {
-    const bytes = readFileSync(new URL('../public/sigils/'+file,import.meta.url));
-    assert.equal(bytes.subarray(8,12).toString(),'WEBP');
-    assert.equal(digest(bytes).slice(0,16)+'.webp',file);
-    assert.equal(codes.length, motifs.length);
-    assert.ok(codes.length <= index.cols**2 && codes.length > 0);
-    codes.forEach((code,i) => {
-      assert.ok(!ids.has(code));
-      ids.add(code);
-      const ref = proxySigil(code,type);
-      assert.equal(ref.path,'/sigils/'+file);
-      assert.equal(ref.index,i);
-      assert.equal(ref.motif,index.motifs[motifs[i]]);
-    });
+test('unillustrated spells and traps have neither a generated image nor a constructed URL', () => {
+  for (const {card} of missing) assert.deepEqual(galleryPaths(card.id),{front:null,crop:null});
+  assert.equal(filter({source:'proxy'}).length,0);
+  assert.equal(filter({source:'emblem'}).length,0);
+  for (const file of ['SigilGallery.js','SigilCatalogue.js','GalleryArtwork.js']) {
+    const source = readFileSync(new URL('../src/ui/'+file,import.meta.url),'utf8');
+    assert.doesNotMatch(source,/ProxySigils|applySigil|proxySigil|\/sigils\//);
   }
-  assert.equal(ids.size,proxy.length);
-  for (const {card} of proxy) {
-    assert.ok(ids.has(Number(card.id)));
-    const entry = proxySigil(printedId(card),card.card_type);
-    assert.equal(proxySigil(card.id,'monster'),undefined);
-    assert.equal(proxySigil(card.id,card.card_type==='trap'?'spell':'trap'),undefined);
-    assert.equal(proxySigil(card.id+'?','spell'),undefined);
-    assert.equal(getCardImageUrl(card.id),'/custom-card-back.png');
-    const image = sigilArt(card);
-    assert.equal(entry.motif,image.motif);
-    if (!names.has(image.motif)) assert.deepEqual(image,sigilArt(card));
-    names.add(image.motif);
-    svg.add(digest(image.artwork));
-  }
-  assert.equal(svg.size,proxy.length);
-  assert.deepEqual(names,new Set(index.motifs));
 });
 
-test('hidden cards cannot disclose an emblem, even through an activation event', () => {
+test('public cards without visuals show only their reference and hidden cards reveal no data', () => {
   const c = { name:'Parallel Teleport', id:'483', card_type:'spell', race:'Quick-Play' };
   const doc = { createElement:()=>({style:{},dataset:{},children:[],setAttribute(){},appendChild(el){this.children.push(el);}}) };
   const visible = createCardPrint(c,null,doc);
-  assert.equal(visible.children[1].dataset.sigil,'true');
-  assert.equal(visible.children[0].children[0].textContent,'Proxy');
-  assert.match(visible.children[1].children[0].style.backgroundImage,/^url\("\/sigils\/[a-f0-9]{16}\.webp"\)$/);
+  assert.equal(visible.children[1].dataset.reference,'00000483');
+  assert.equal(visible.children[0].children.length,0);
+  assert.equal(visible.children[1].children.length,0);
+  assert.equal(visible.children[2].textContent,c.name);
   for (const flags of [{hidden:true},{isHidden:true},{private:true},{location:'deck'},{isSetFaceDown:true},
     {location:'hand',controllerId:'opponent'}]) {
     assert.equal(createCardPrint({...c,...flags,get id(){assert.fail('private');}},null,doc),null);

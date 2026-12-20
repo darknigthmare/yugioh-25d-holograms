@@ -1,8 +1,6 @@
 import { cardIdentity } from './CardIdentity.js';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { hasArtwork, isPersonalScan, mountArtwork } from './LocalArtwork.js';
-import { applyPortrait } from './ProxyPortraits.js';
-import { applySigil } from './ProxySigils.js';
 import { applyTokenFace } from './TokenPortraits.js';
 
 // Public, printed characteristics only. No script, remote image or lookup of
@@ -62,10 +60,13 @@ function points(value) {
 const directions = ['top', 'top-right', 'right', 'bottom-right', 'bottom', 'bottom-left', 'left', 'top-left'];
 
 function monsterDetails(gem, card, family, span) {
-  const portrait = span('card-print-portrait');
-  if (family === 'token' ? applyTokenFace(portrait, card.id) : applyPortrait(portrait, card.id)) {
-    gem.dataset.portrait = 'true';
-    gem.appendChild(portrait);
+  if (family === 'token') {
+    const art = span('card-print-token');
+    if (applyTokenFace(art, card.id)) gem.appendChild(art);
+    else if (/^\d{1,9}$/.test(String(card.id))) {
+      gem.dataset.reference = String(card.id);
+      gem.dataset.internal = 'true';
+    }
   }
   if (family === 'link' && Array.isArray(card.linkArrows)) {
     const arrows = new Set(card.linkArrows.filter(v => typeof v === 'string')
@@ -135,14 +136,6 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
   face.appendChild(header);
   const gem = span('card-print-gem');
   if (card.card_type === 'monster') monsterDetails(gem, card, family, span);
-  if (family === 'spell' || family === 'trap') {
-    const emblem = span('card-print-sigil');
-    if (applySigil(emblem, card.id, family)) {
-      gem.dataset.sigil = 'true';
-      gem.appendChild(emblem);
-      header.appendChild(span('card-print-badge', 'Proxy'));
-    }
-  }
   face.appendChild(gem);
   face.appendChild(title);
   face.appendChild(footer);

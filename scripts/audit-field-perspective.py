@@ -18,13 +18,14 @@ def check(page, url, width, output):
     click = page.tap if width < 500 else page.click
     click('#btn-open-field-atlas')
     stage = page.locator('#field-atlas-canvas')
-    stage.locator('canvas').wait_for()
+    page.wait_for_selector('#field-atlas-scan')
     search, select = '#field-atlas-search', '#field-atlas-filter'
     button = page.locator('#field-atlas-add')
     stats = {}
-    for kind, expected in [('eligible', 328), ('restricted', 5), ('outside', 10), ('forbidden', 1)]:
+    for kind, expected in [('eligible', 327), ('restricted', 5), ('outside', 10), ('forbidden', 2)]:
         page.select_option(select, kind)
-        stats[kind] = int(page.inner_text('#field-atlas-results').split()[0])
+        page.wait_for_function("n => document.querySelector('#field-atlas-results').textContent.startsWith(n + ' ')", arg=expected)
+        stats[kind] = int(page.text_content('#field-atlas-results').split()[0])
         assert stats[kind] == expected, stats
         assert button.is_disabled() == (kind in ['outside', 'forbidden'])
     page.select_option(select, 'all')
@@ -81,20 +82,20 @@ def check(page, url, width, output):
     page.wait_for_function("() => !document.querySelector('#field-atlas-canvas').dataset.effect")
     page.emulate_media(reduced_motion='reduce')
     overflow = page.evaluate("""() => Array.from(document.querySelectorAll(
-      '.field-atlas-content,.field-atlas-detail,.field-atlas-angles,.field-atlas-cameras,.field-atlas-mode'
+      '.field-atlas-content,.field-atlas-detail,.field-atlas-focus,.field-atlas-cameras,.field-atlas-mode'
     )).map(e => e.scrollWidth-e.clientWidth)""")
     assert max(overflow) <= 1, overflow
     click('[data-atlas-mode="study"]')
-    stage.locator(':scope > canvas').wait_for()
+    page.wait_for_selector('#field-atlas-scan')
     assert not handle.evaluate('node=>node.isConnected')
     handle.dispose()
-    click('[data-atlas-angle="0.65"]')
+    click('[data-atlas-focus="art"]')
     page.locator('#field-atlas-detail').evaluate("e=>e.scrollIntoView({block:'start'})")
     page.screenshot(path=output / f'etude-{width}.png', animations='disabled')
     page.fill(search, '00000000')
     assert page.is_visible('#field-atlas-empty') and not stage.locator('canvas').count()
     page.fill(search, '4064256')
-    stage.locator('canvas').wait_for()
+    page.wait_for_selector('#field-atlas-source')
     click('#btn-close-field-atlas')
     assert not stage.locator('canvas').count()
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]

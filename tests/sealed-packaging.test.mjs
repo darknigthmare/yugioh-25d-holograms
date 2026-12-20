@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRODUCTS } from '../src/sealed/Products.js';
+import { existsSync } from 'node:fs';
+import { cardIdentity } from '../src/ui/CardIdentity.js';
+import { bindScanToggle } from '../src/sealed/CollectionPreview.js';
+import { PRODUCTS, packagePrint, productGuide, getSealedCard } from '../src/sealed/Products.js';
 import { createPackaging, PACKAGING_OPEN_MS, setPackagingLogo } from '../src/sealed/Packaging.js';
 
 class Element {
@@ -12,7 +15,8 @@ class Element {
   style = new Map();
   classList = {
     add: name => { this.className += ' ' + name; },
-    contains: name => this.className.split(' ').includes(name)
+    contains: name => this.className.split(' ').includes(name),
+    toggle: (name,on) => { this.className = on ? name : ''; }
   };
   constructor() {
     this.style.setProperty = this.style.set;
@@ -21,6 +25,7 @@ class Element {
   }
   set innerHTML(_) { assert.fail('An edition label must never be parsed as HTML'); }
   setAttribute(key, value) { this[key] = value; }
+  getAttribute(key) { return this[key]; }
   append(...nodes) { this.children.push(...nodes); }
   addEventListener(type, callback) { this.events.set(type, callback); }
   getBoundingClientRect() { return { left: 10, top: 20, width: 300, height: 400 }; }
@@ -52,15 +57,15 @@ test('all editions print their art, code, card count and title on the right pack
     shapes.add(pack.dataset.shape);
     if (product.kind === 'booster') stocks.add(pack.dataset.stock);
     assert.equal(pack.dataset.shape, product.kind);
-    assert.equal(pack.style.get('--pkg-art'), 'url("/sealed/' + product.theme + '.webp")');
+    assert.equal(pack.style.get('--pkg-art'), 'url("/cards/cropped/' + product.artworkId + '.jpg")');
     assert.equal(pack.style.get('--pkg-duration'), PACKAGING_OPEN_MS + 'ms');
     assert.equal(pack.layers('type')[0].textContent, product.format);
     assert.equal(pack.layers('title')[0].textContent, product.name);
-    assert.equal(pack.layers('code')[0].textContent, product.code);
+    assert.equal(pack.layers('code')[0].textContent, cardIdentity(product.artworkId).passcode);
     assert.equal(pack.layers('count')[0].textContent, product.count + (product.count > 1 ? ' cartes' : ' carte'));
     assert.equal(pack.layers('cards').length, 1);
     assert.equal(pack.role, 'img');
-    assert.equal(pack['aria-label'], 'Yu-Gi-Oh! · ' + product.format + ' · ' + product.name + ' · Série personnalisée');
+    assert.equal(pack['aria-label'], 'Yu-Gi-Oh! · ' + product.format + ' · ' + product.name + ' · Simulation');
   }
   assert.equal(shapes.size, 8);
   assert.equal(stocks.size, 7);
@@ -106,11 +111,12 @@ test('thumbnails have neither input listeners nor animation-only parts', () => {
 
 test('untrusted labels cannot inject HTML or URL values into the artwork', () => {
   const unsafe = '"><script src="/evil.js"></script>';
-  const pack = createPackaging({...product('classic'), kind: unsafe, name: unsafe, code: unsafe, theme: unsafe});
+  const pack = createPackaging({...product('classic'), kind: unsafe, name: unsafe, code: unsafe, theme: unsafe, artworkId:unsafe});
   assert.equal(pack.dataset.shape, 'booster');
   assert.equal(pack.layers('title')[0].textContent, unsafe);
-  assert.equal(pack.layers('code')[0].textContent, unsafe);
-  assert.equal(pack.style.get('--pkg-art'), 'url("/sealed/0.webp")');
+  assert.equal(pack.layers('code')[0].textContent, '');
+  assert.equal(pack.style.get('--pkg-art'), 'none');
+  assert.equal(pack.dataset.artworkId, undefined);
 });
 
 test('tilt stays bounded, releases off the surface, and stops during opening or reduced motion', () => {
@@ -131,10 +137,10 @@ test('tilt stays bounded, releases off the surface, and stops during opening or 
   assert.equal(pack.style.has('--pkg-light'), false);
 });
 
-test('each printed face identifies the custom set and carries the same text fallback as its inserts', () => {
+test('each printed face identifies the simulation and carries the same text fallback as its inserts', () => {
   for (const p of PRODUCTS) {
     const full = createPackaging(p);
-    assert.equal(full.layers('edition')[0].textContent, 'Série personnalisée');
+    assert.equal(full.layers('edition')[0].textContent, 'Simulation');
     for (const face of [full, createPackaging(p, { small: true })]) {
       const labels = face.layers('label');
       assert.equal(labels.length, 1 + face.layers('insert').length);
@@ -180,4 +186,65 @@ test('a declined CSS value keeps the default artwork visible', () => {
   page.style.setProperty = () => {};
   assert.equal(setPackagingLogo('data:image/png;base64,AAAA'), false);
   assert.equal(page.dataset.pkgLogo, undefined);
+});
+
+test('both modes use actual card titles and bundled artwork from each product or inner lot', () => {
+  for (const mode of ['standard','classic']) {
+    let count = 0;
+    const ids = new Set();
+    for (const product of PRODUCTS) {
+      const guide = productGuide(product,mode);
+      for (let index = 0; index < guide.length; index++) {
+        const print = packagePrint(product,mode,index);
+        const id = print.artworkId;
+        const possible = (index ? [guide[index]] : guide).flatMap(lot => lot.slots.flatMap(slot => slot.flatMap(row => row.ids)));
+        assert.ok(possible.includes(id),[mode,product.id,index,id].join('/'));
+        assert.equal(print.name,cardIdentity(id).fr || getSealedCard(id).name);
+        const path = '/cards/cropped/' + id + '.jpg';
+        assert.ok(existsSync(new URL('../public'+path,import.meta.url)));
+        for (const small of [true,false]) {
+          const pack = createPackaging(print,{small});
+          assert.equal(pack.style.get('--pkg-art'),'url("' + path + '")');
+          assert.equal(pack.dataset.artworkId,String(id));
+          if (!small) assert.equal(pack.layers('code')[0].textContent,cardIdentity(id).passcode);
+        }
+        if (!index) ids.add(id);
+        count++;
+      }
+    }
+    assert.equal(ids.size,50);
+    assert.equal(count,163);
+  }
+  assert.notEqual(packagePrint('promo').artworkId,packagePrint('promo','classic').artworkId);
+  assert.throws(() => packagePrint('classic','unknown'), RangeError);
+  assert.throws(() => packagePrint('classic','standard',1), RangeError);
+  assert.throws(() => packagePrint('unknown'), RangeError);
+  const tampered = {...product('starter'),artworkId:1234,name:'Fake card',coverCard:1234};
+  assert.deepEqual(packagePrint(tampered),packagePrint('starter'));
+});
+
+test('comparing a local scan changes only the presentation and restores the foil on image failure', () => {
+  const button = new Element(),sample = new Element(),foil = new Element(),scan = new Element();
+  button.remove = () => {button.removed=true;};
+  foil.setAttribute('aria-label','Raigeki · Ultra Rare');
+  foil.dataset.rarity = 'ultra';
+  sample.querySelector = selector => selector === '.foil-card' && foil;
+  foil.querySelector = () => null;
+  assert.equal(bindScanToggle(button,sample,'Raigeki'),false);
+  foil.querySelector = selector => selector === '.foil-scan' && scan;
+  assert.ok(bindScanToggle(button,sample,'Raigeki'));
+  assert.equal(button['aria-pressed'],'false');
+  button.events.get('click')();
+  assert.ok(sample.classList.contains('se-scan-only'));
+  assert.equal(button['aria-pressed'],'true');
+  assert.match(foil['aria-label'],/Scan sans effet ajouté/);
+  button.events.get('click')();
+  assert.equal(foil['aria-label'],'Raigeki · Ultra Rare');
+  assert.ok(!sample.classList.contains('se-scan-only'));
+  button.events.get('click')();
+  scan.events.get('error')();
+  assert.equal(button.removed,true);
+  assert.equal(foil.dataset.rarity,'ultra');
+  assert.equal(foil['aria-label'],'Raigeki · Ultra Rare');
+  assert.ok(!sample.classList.contains('se-scan-only'));
 });

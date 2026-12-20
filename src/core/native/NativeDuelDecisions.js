@@ -1,4 +1,4 @@
-import { useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap, valuableHandResponse } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -877,7 +877,6 @@ function findLegalSubset(prompt, kind) {
 // Check its native description as well as its code so a different granted
 // effect on the same card cannot be mistaken for the intended response.
 const HAND_NEGATES = new Set([14558127, 73642296, 67750322]); // Ash Blossom, Ghost Belle, Skull Meister
-const ATTACK_TRAPS = new Set([44095762, 62279055, 14315573]); // Mirror Force, Magic Cylinder, Negate Attack
 // These effects can benefit from a discard even as a cost or by rule.
 // Effects requiring a discard *by card effect* (e.g. Dark World) do not
 // qualify. The Lua scripts decide whether a trigger actually becomes legal.
@@ -979,17 +978,15 @@ function optionalChainIndex(prompt, options) {
       if (!chain.length && ((timing | ownTiming) & 0x2000)
         && useNativeBattleBoost(code, ref.description, options.battle)) return true;
       if (!integer(code, 1) || ref.description !== (BigInt(code) << 20n)) return false;
-      if (!chain.length && (timing & 0x1000) && code === 18964575) return true;
       if (opposingLink) return HAND_NEGATES.has(code);
       // Kuriboh's script checks positive incoming damage at damage calculation.
       return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
     }
-    // Spend at most one protection in the opposing attack declaration window.
-    return !chain.length && (timing & 0x1000) !== 0 && setSpellTrap(ref)
-      && ref.description === 0n && ATTACK_TRAPS.has(code);
+    return false;
   });
   if (index >= 0) return index;
-  if (triggers) return null;
+  const defense = nativeAttackResponse(prompt, options, triggers);
+  if (defense !== null || triggers) return defense;
   if (opposingLink) return counterActivationIndex(prompt, options);
   // A "would be Summoned" window precedes the success timing flags. Require
   // both a public native announcement and an empty chain. Monster Reborn,
@@ -1016,7 +1013,8 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   const type = responseType(kind, options.constants);
   let response;
   switch (kind) {
-    case 'SELECT_EFFECTYN': case 'SELECT_YESNO': response = { type, yes: true }; break;
+    case 'SELECT_EFFECTYN': response = { type, yes: useNativeAttackTrigger(prompt, options) }; break;
+    case 'SELECT_YESNO': response = { type, yes: true }; break;
     case 'SELECT_OPTION': response = { type, index: 0 }; break;
     case 'ANNOUNCE_NUMBER': response = { type, value: 0 }; break;
     case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;

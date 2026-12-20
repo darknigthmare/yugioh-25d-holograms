@@ -1,3 +1,4 @@
+import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { getFieldSpellCoverageSummary, filterFieldSpellCoverage } from './FieldSpellCoverage.js';
 import { getFieldEnvironmentForCardId } from './FieldEnvironmentRegistry.js';
 
@@ -29,7 +30,6 @@ export class FieldSpellAtlas {
     this.engine = engine;
     this.mode = 'study';
     this.camera = 'player';
-    this.angle = 0;
     this.effects = dialog.querySelector('.field-atlas-fx');
     const timeline = dialog.querySelector('#field-atlas-time');
     const show = () => this.preview?.showEffect?.('activate', t => {
@@ -54,16 +54,15 @@ export class FieldSpellAtlas {
         node.setAttribute('aria-pressed', String(node.getAttribute(attr) === String(key)));
       }
     };
-    this.control('data-atlas-angle', 0);
     for (const button of dialog.querySelectorAll('[data-atlas-mode]')) {
       button.addEventListener('click', () => {
-        if (!this.selection || (this.mode === button.dataset.atlasMode && this.preview)) return;
+        if (!this.selection || (this.mode === button.dataset.atlasMode && (this.mode === 'study' || this.preview))) return;
         this.mode = button.dataset.atlasMode;
         this.control('data-atlas-mode', this.mode);
         this.detail.dataset.mode = this.mode;
         const duel = this.mode === 'duel';
         dialog.querySelector('.field-atlas-cameras').hidden = !duel;
-        dialog.querySelector('.field-atlas-angles').hidden = duel;
+        dialog.querySelector('.field-atlas-focus').hidden = duel;
         void this.select(this.selection);
       });
     }
@@ -86,10 +85,9 @@ export class FieldSpellAtlas {
     this.filter.addEventListener('change', () => { this.page = 0; this.render(); });
     dialog.querySelector('#field-atlas-prev').addEventListener('click', () => { this.page--; this.render(); });
     dialog.querySelector('#field-atlas-next').addEventListener('click', () => { this.page++; this.render(); });
-    dialog.querySelectorAll('[data-atlas-angle]').forEach(button => button.addEventListener('click', () => {
-      this.angle = Number(button.dataset.atlasAngle);
-      this.control('data-atlas-angle', this.angle);
-      this.preview?.setAngle?.(this.angle);
+    dialog.querySelectorAll('[data-atlas-focus]').forEach(button => button.addEventListener('click', () => {
+      this.detail.dataset.focus = button.dataset.atlasFocus;
+      this.control('data-atlas-focus', this.detail.dataset.focus);
     }));
   }
 
@@ -99,7 +97,7 @@ export class FieldSpellAtlas {
     const effects = this.engine === 'native'
       ? `${count.nativeAvailable} effets disponibles · ${count.nativeEffectTested} Terrains vérifiés en scénarios`
       : `${count.implementedRules} effets jouables`;
-    this.dialog.querySelector('#field-atlas-summary').textContent = `${count.total} Terrains · ${count.sourceArt} illustrations originales · ${count.inspectedGeometry} décors étudiés · ${count.sourceReconstructedGeometry} volumes reconstruits · ${effects}`;
+    this.dialog.querySelector('#field-atlas-summary').textContent = `${count.total} Terrains · ${count.sourceArt} illustrations originales · ${count.total} cartes complètes · ${effects}`;
     const playableOption = this.filter.querySelector?.('option[value="playable"]');
     if (playableOption) playableOption.textContent = this.engine === 'native' ? 'Effets disponibles' : 'Effets jouables';
     this.render();
@@ -191,10 +189,11 @@ export class FieldSpellAtlas {
     const image = this.dialog.querySelector('#field-atlas-source');
     image.src = card.sourceArtUrl;
     image.alt = `Illustration originale de ${card.name}`;
-    this.dialog.querySelector('#field-atlas-model-status').textContent = card.hasSourceReconstructedGeometry
-      ? 'Volumes reconstruits depuis l’illustration et adaptés au plateau.'
-      : card.hasInspectedGeometry ? 'Décor 3D adapté au plateau d’après l’illustration.'
-      : card.hasDedicatedGeometry ? 'Première silhouette dédiée, détails à compléter.' : 'Décor commun à cette famille de Terrains.';
+    const scan = this.dialog.querySelector('#field-atlas-scan');
+    scan.src = getLocalCardImagePath(card.cardId, 'small');
+    scan.alt = 'Carte complète de ' + card.name;
+    this.dialog.querySelector('#field-atlas-model-status').textContent = this.mode === 'duel'
+      ? 'L’illustration du Terrain suit la perspective de la caméra.' : '';
     this.dialog.querySelector('#field-atlas-rule-status').textContent = this.engine === 'native'
       ? card.nativeGameplayAvailable
         ? `Moteur natif · initialisation vérifiée.${card.nativeEffectTested ? ' Effet vérifié en scénario.' : ' Scénarios d’effets à compléter.'}`
@@ -209,19 +208,25 @@ export class FieldSpellAtlas {
     if (!this.visible) return;
     const container = this.dialog.querySelector('#field-atlas-canvas');
     delete this.detail.dataset.unavailable;
+    if (this.mode !== 'duel') {
+      this.preview?.dispose();
+      this.preview = null;
+      container.replaceChildren();
+      this.effects.hidden = true;
+      this.status.textContent = '';
+      return;
+    }
     const environment = getFieldEnvironmentForCardId(card.cardId);
-    const duel = this.mode === 'duel';
     const current = () => generation === this.generation && this.visible;
     const ready = message => {
       if (!current()) return;
-      this.effects.hidden = !duel || !!message;
-      this.status.textContent = message || (duel ? 'Vue 3D · Décor du duel sans les cartes. Sélectionnez une caméra.'
-        : 'Vue 3D : glissez pour tourner ou choisissez un angle.');
+      this.effects.hidden = !!message;
+      this.status.textContent = message || 'Vue du plateau sans les cartes. Sélectionnez une caméra.';
     };
     this.effects.hidden = true;
     this.status.textContent = 'Chargement du décor…';
     try {
-      if (duel && this.preview?.setEnvironment) {
+      if (this.preview?.setEnvironment) {
         this.preview.onStatus = ready;
         this.preview.setEnvironment(environment);
         ready();
@@ -230,20 +235,9 @@ export class FieldSpellAtlas {
       this.preview?.dispose();
       this.preview = null;
       container.replaceChildren();
-      if (duel) {
-        const { FieldDuelPreview } = await import('./FieldDuelPreview.js');
-        if (!current()) return;
-        this.preview = new FieldDuelPreview(container, environment, this.camera, ready);
-      } else {
-        const { FieldSpellAtlasPreview } = await import('./FieldSpellAtlasPreview.js');
-        if (!current()) return;
-        this.preview = new FieldSpellAtlasPreview(container, environment, () => {
-          this.angle = 0;
-          this.control('data-atlas-angle', null);
-        });
-        this.preview.setAngle(this.angle);
-        this.control('data-atlas-angle', this.angle);
-      }
+      const { FieldDuelPreview } = await import('./FieldDuelPreview.js');
+      if (!current()) return;
+      this.preview = new FieldDuelPreview(container, environment, this.camera, ready);
       ready();
     } catch {
       if (!current()) return;

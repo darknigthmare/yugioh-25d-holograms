@@ -10,7 +10,7 @@
   "metrics": [
     [
       "sealed",
-      "Produits avec illustration et tirage complet",
+      "Produits simulés avec image de carte et tirage complet",
       50,
       50
     ],
@@ -57,14 +57,8 @@
       1349
     ],
     [
-      "sealed3d",
-      "Monstres des packs avec modèle individuel",
-      51,
-      51
-    ],
-    [
-      "referenceFrames",
-      "Monstres des packs comparables à leur illustration locale",
+      "sealedMonsters",
+      "Monstres de la collection avec carte complète",
       51,
       51
     ],
@@ -76,7 +70,7 @@
     ],
     [
       "fields",
-      "Terrains avec illustration et géométrie",
+      "Terrains avec illustration fournie",
       339,
       339
     ],
@@ -117,190 +111,22 @@
       339
     ],
     [
-      "types",
-      "Silhouettes génériques distinctes par Type",
-      26,
-      26
-    ],
-    [
       "summonSounds",
       "Procédures avec un arpège d’invocation dédié",
       9,
       9
     ],
     [
-      "individual",
-      "Monstres avec un modèle individuel",
-      9375,
+      "monsterArt",
+      "Monstres avec image incluse",
+      105,
       9375
     ],
     [
-      "tcgIndividual",
-      "Monstres jouables en TCG avec un modèle individuel",
-      8869,
-      8869
-    ],
-    [
-      "completeTypes",
-      "Types où chaque monstre possède un modèle individuel",
-      26,
-      26
-    ],
-    [
-      "beast",
-      "Bêtes avec un modèle individuel",
-      431,
-      431
-    ],
-    [
-      "aqua",
-      "Aqua avec un modèle individuel",
-      293,
-      293
-    ],
-    [
-      "thunder",
-      "Tonnerres avec un modèle individuel",
-      153,
-      153
-    ],
-    [
-      "pyro",
-      "Pyros avec un modèle individuel",
-      162,
-      162
-    ],
-    [
-      "machine",
-      "Machines avec un modèle individuel",
-      1060,
-      1060
-    ],
-    [
-      "cyberse",
-      "Cyberse avec un modèle individuel",
-      297,
-      297
-    ],
-    [
-      "rock",
-      "Rochers avec un modèle individuel",
-      275,
-      275
-    ],
-    [
-      "wingedBeast",
-      "Bêtes Ailées avec un modèle individuel",
-      338,
-      338
-    ],
-    [
-      "fairy",
-      "Elfes avec un modèle individuel",
-      581,
-      581
-    ],
-    [
-      "psychic",
-      "Psychiques avec un modèle individuel",
-      218,
-      218
-    ],
-    [
-      "zombie",
-      "Zombies avec un modèle individuel",
-      275,
-      275
-    ],
-    [
-      "beastWarrior",
-      "Bêtes-Guerriers avec un modèle individuel",
-      269,
-      269
-    ],
-    [
-      "warrior",
-      "Guerriers avec un modèle individuel",
-      1169,
-      1169
-    ],
-    [
-      "fiend",
-      "Démons avec un modèle individuel",
-      920,
-      920
-    ],
-    [
-      "spellcaster",
-      "Magiciens avec un modèle individuel",
-      813,
-      813
-    ],
-    [
-      "dragon",
-      "Dragons avec un modèle individuel",
-      820,
-      820
-    ],
-    [
-      "fish",
-      "Poissons avec un modèle individuel",
-      147,
-      147
-    ],
-    [
-      "dinosaur",
-      "Dinosaures avec un modèle individuel",
-      151,
-      151
-    ],
-    [
-      "seaSerpent",
-      "Serpents de Mer avec un modèle individuel",
-      107,
-      107
-    ],
-    [
-      "wyrm",
-      "Wyrms avec un modèle individuel",
+      "tcgMonsterArt",
+      "Monstres autorisés en Deck TCG avec image incluse",
       100,
-      100
-    ],
-    [
-      "insect",
-      "Insectes avec un modèle individuel",
-      275,
-      275
-    ],
-    [
-      "plant",
-      "Plantes avec un modèle individuel",
-      258,
-      258
-    ],
-    [
-      "reptile",
-      "Reptiles avec un modèle individuel",
-      194,
-      194
-    ],
-    [
-      "illusion",
-      "Illusions avec un modèle individuel",
-      62,
-      62
-    ],
-    [
-      "divineBeast",
-      "Bêtes Divines avec un modèle individuel",
-      6,
-      6
-    ],
-    [
-      "creatorGod",
-      "Dieux Créateurs avec un modèle individuel",
-      1,
-      1
+      8869
     ],
     [
       "attackSounds",
@@ -309,38 +135,14 @@
       31
     ],
     [
-      "tokens",
-      "Jetons du catalogue avec une géométrie 3D",
-      240,
-      240
-    ],
-    [
-      "tokenShapes",
-      "Formes 3D distinctes parmi les Jetons",
-      240,
-      240
-    ],
-    [
       "tokenArt",
-      "Jetons avec une illustration de référence locale",
+      "Jetons avec leur propre illustration fournie",
       143,
       240
     ],
     [
-      "tokenRenders",
-      "Jetons sans illustration propre avec un portrait 3D",
-      97,
-      97
-    ],
-    [
-      "tokenFaces",
-      "Jetons avec illustration ou portrait 3D",
-      240,
-      240
-    ],
-    [
       "avatars",
-      "Avatars du catalogue avec un modèle 3D",
+      "Profils de duellistes disponibles à la sélection ou au déblocage",
       192,
       192
     ],
@@ -411,27 +213,15 @@
       13849
     ],
     [
-      "portraits",
-      "Monstres sans scan complet avec portrait 3D",
-      9324,
-      9324
-    ],
-    [
-      "sigils",
-      "Magies et Pièges sans scan complet avec emblème de proxy",
-      4626,
-      4626
-    ],
-    [
       "spellArt",
-      "Magies avec illustration ou emblème",
-      2894,
+      "Magies avec image incluse",
+      374,
       2894
     ],
     [
       "trapArt",
-      "Pièges avec illustration ou emblème",
-      2087,
+      "Pièges avec image incluse",
+      19,
       2087
     ],
     [
@@ -439,12 +229,6 @@
       "Animations sonores et visuelles par type de Magie ou Piège",
       9,
       9
-    ],
-    [
-      "illustrated",
-      "Entrées avec image, portrait 3D ou emblème disponible",
-      14356,
-      14356
     ],
     [
       "vfx",

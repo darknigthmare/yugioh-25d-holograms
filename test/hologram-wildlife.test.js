@@ -139,7 +139,7 @@ test('wildlife uses canonical monsters and keeps native-only cards out of TCG', 
     6367785, 6400512, 7225792, 7670542, 8058240, 8315896, 8353769, 8593259,
     8915275, 8944575, 9197735, 9430387, 9540040, 10000030, 10000100, 10449150,
     10476868, 10598400, 10859908, 11250655, 11714098, 11793047, 12146024, 12436646,
-    12908094, 13021682, 13193642, 13203964, 13243124, 14425515, 14708569, 14732294,
+    12908094, 13021682, 13193642, 13243124, 14425515, 14708569, 14732294,
     14965712, 15042735, 15141103, 15150371, 15185344, 15820147, 16246527, 16908882,
     17020474, 17115745, 17242022, 17441953, 17511156, 17733394, 18180762, 18905769,
     19438484, 19491080, 20240828, 20848593, 21239280, 21251800, 21419436, 22623509,
@@ -185,6 +185,7 @@ test('wildlife uses canonical monsters and keeps native-only cards out of TCG', 
   ].map(String));
   for (const [id, profile] of entries) {
     const strict = createNativeTcgCardTemplate(resources, id);
+    if (id === '13203964') assert.equal(strict.tcgCopyLimit, 1); // Admitted 11 November.
     const card = nativeOnly.has(id) ? createNativeCardTemplate(resources, id) : strict;
     if (nativeOnly.delete(id)) {
       assert.equal(strict, null, id);

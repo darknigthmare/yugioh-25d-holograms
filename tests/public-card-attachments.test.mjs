@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { cardIdentity, cardReference } from '../src/ui/CardIdentity.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
 import * as attachments from '../src/ui/PublicCardAttachments.js';
-import { escapeHtml, safeImageUrl } from '../src/security.js';
+import { escapeHtml } from '../src/security.js';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 
@@ -27,7 +27,7 @@ function inspector(game, verifiedPlayableCard = hidden) {
   const display = { innerHTML: '' };
   const document = { querySelector: () => null, getElementById: id => id === 'inspector-display' ? display : null };
   const section = (from, to) => main.slice(main.indexOf(from), main.indexOf(to, main.indexOf(from)));
-  const context = { ...attachments, cardIdentity, cardReference, createCardPrint, escapeHtml, safeImageUrl, getCardImageUrl: () => '/card.png',
+  const context = { ...attachments, cardIdentity, cardReference, createCardPrint, escapeHtml, getInspectionImageUrl: () => '/card.png',
     game, verifiedPlayableCard, nativeCatalogueToolkit: null, nativeCatalogueResources: null, document };
   vm.runInNewContext([
     section('let inspectorRequest =', "document.addEventListener('mouseover'"),

@@ -41,8 +41,12 @@ function publicFieldRuleChange(event, kind) {
   return Object.freeze(result);
 }
 
+function concealed(card) {
+  return !card || card.isSetFaceDown || card.faceDown || card.hidden || card.isHidden || card.private;
+}
+
 function publicCard(card) {
-  if (!card || card.isSetFaceDown === true) return null;
+  if (concealed(card)) return null;
   return Object.freeze(Object.fromEntries(
     ['id', 'name', 'name_en', 'race', 'attribute', 'type'].map(field => [
       field, String(card[field] ?? '').slice(0, field === 'id' ? 12 : 120)
@@ -111,7 +115,7 @@ export function publicMonsterVisualKey(owner, zoneType, zoneIndex) {
 export function createPublicFieldHolograms(game, positionResolver = () => undefined) {
   return Object.freeze(SIDES.flatMap(owner => monsterEntries(game, owner).flatMap(entry => {
     // Check visibility before touching any identity, text or artwork property.
-    if (!entry.card || entry.card.isSetFaceDown === true) return [];
+    if (concealed(entry.card)) return [];
     const zoneType = entry.zoneType === 'extra' ? 'extra' : 'main';
     const zoneIndex = Number(entry.zoneIndex);
     if (!Number.isInteger(zoneIndex) || zoneIndex < 0 || zoneIndex >= (zoneType === 'extra' ? 2 : 5)) return [];
@@ -122,7 +126,7 @@ export function createPublicFieldHolograms(game, positionResolver = () => undefi
       key: publicMonsterVisualKey(owner, zoneType, zoneIndex),
       faceUp: true,
       position: entry.card.position === 'defense' ? 'defense' : 'attack',
-      card: publicCard(entry.card),
+      card: Object.freeze({ id: String(entry.card.id ?? '').slice(0, 12) }),
       ...(Array.isArray(worldPosition) ? { worldPosition: Object.freeze([...worldPosition]) } : {})
     })];
   })));

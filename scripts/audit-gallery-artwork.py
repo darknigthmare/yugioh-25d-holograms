@@ -32,72 +32,59 @@ def check(page, url, width, output):
         page.screenshot(path=output / f'{name}-{width}.png', animations='disabled')
 
     def inspect(selector, code):
-        art = page.locator(selector + ' .local-artwork[data-source="bundled"]')
-        assert art.count() == 1 and art.is_visible()
-        assert art.evaluate("""async (el,path)=>{
-          const rect = el.getBoundingClientRect(), parent = el.parentElement.getBoundingClientRect();
-          if (rect.width < 48 || Math.abs(rect.height-parent.height)>1 || Math.abs(rect.width-parent.width)>1) return false;
-          const img = new Image();
-          img.src = getComputedStyle(el).backgroundImage.slice(5,-2);
-          await img.decode();
-          return img.naturalWidth > 64 && new URL(img.src).pathname === path;
-        }""", manifest[code]), code
+        image = page.locator(selector + ' img')
+        assert image.count() == 1 and image.is_visible()
+        assert image.get_attribute('src') == manifest[code]
+        image.evaluate("el => el.decode()")
+        assert image.evaluate('el => el.naturalWidth > 64 && el.getBoundingClientRect().width > 48')
 
     click('#btn-open-gallery')
-    page.wait_for_selector('#mg-host canvas')
-    page.select_option('#mg-mode', 'illustrated')
-    assert count('#mg-count') == 105
-    page.select_option('#mg-mode', 'reference')
-    assert count('#mg-count') == 51
-    assert not page.is_visible('#mg-up')
-    page.select_option('#mg-mode', 'bundled')
-    assert count('#mg-count') == 54
+    page.wait_for_selector('#mg-source img')
+    for origin, total in [('illustrated',105), ('front',51), ('missing',9270), ('bundled',54)]:
+        page.select_option('#mg-images',origin)
+        assert count('#mg-count') == total
     page.fill('#mg-query', '00645087')
-    page.wait_for_selector('#mg-host [data-monster="645087"]')
-    assert 'manuel' in page.inner_text('#mg-credit')
+    page.wait_for_selector('#mg-host[data-monster="645087"]')
+    assert page.get_attribute('#mg-credit','data-origin') == 'bundled'
     inspect('#mg-grid button[aria-pressed="true"]', '645087')
     inspect('#mg-source', '645087')
     assert page.locator('#mg-source').get_attribute('aria-label').endswith('Cyberse Gadget')
-    assert not page.is_visible('#mg-whole')
-    assert page.locator('#mg-host canvas').count() == 1
-    page.wait_for_function("""() => {
-      const rect = id => document.getElementById('mg-'+id).getBoundingClientRect();
-      return rect('back').right <= rect('left').left && rect('forward').left >= rect('zoom').right;
-    }""", timeout=3000)
+    assert not page.locator('#monster-gallery-modal canvas').count()
+    assert not page.is_visible('#mg-version')
     shot('monstre', '#mg-stage')
-    click('#mg-up')
-    assert page.get_attribute('#mg-host', 'data-elevation') == '15'
-    page.press('#mg-host', 'ArrowDown')
-    assert page.get_attribute('#mg-host', 'data-elevation') == '0'
-    click('#mg-overlay')
-    page.press('#mg-reveal', 'ArrowRight')
-    assert page.input_value('#mg-reveal') == '51'
-    click('#mg-right')
-    assert page.get_attribute('#mg-host', 'data-token-atlas-angle') != '-14'
-    shot('superposition', '#mg-stage')
-    click('#mg-overlay')
-    click('#mg-compare')
-    assert not page.locator('#mg-source .local-artwork').count()
-    click('#mg-compare')
-    inspect('#mg-source', '645087')
-    page.select_option('#mg-mode', 'personal')
-    assert count('#mg-count') == 0 and not page.locator('#mg-source .local-artwork').count()
+    page.press('#mg-zoom','ArrowRight')
+    assert page.input_value('#mg-zoom') == '1.1'
+    assert page.locator('#mg-source').evaluate('el => el.scrollWidth > el.clientWidth && el.scrollHeight > el.clientHeight')
+    click('#mg-center')
+    assert page.input_value('#mg-zoom') == '1'
+    page.select_option('#mg-images','personal')
+    assert count('#mg-count') == 0 and not page.locator('#mg-source img').count()
     click('#mg-reset')
+    page.fill('#mg-query', '89631139')
+    page.wait_for_selector('#mg-host[data-monster="89631139"]')
+    assert page.locator('#mg-version option').count() == 9
+    page.select_option('#mg-version',index=1)
+    assert page.get_attribute('#mg-source img','src') == '/cards/small/89631139.jpg'
+    page.select_option('#mg-version',index=2)
+    assert page.inner_text('#mg-credit') == 'Variante 1'
+    page.locator('#mg-source img').evaluate('el=>el.decode()')
+    shot('variante','#mg-stage')
     click('#mg-close')
-    assert not page.locator('#mg-grid .local-artwork').count()
+    assert not page.locator('#mg-grid img,#mg-source img').count()
 
     click('#btn-open-sigils')
-    page.wait_for_selector('#sg-art .sg-picture')
-    for source, total in [('illustrated',393), ('emblem',4588), ('personal',0), ('image',355)]:
-        page.select_option('#sg-source', source)
+    page.wait_for_selector('#sg-source img')
+    for source, total in [('illustrated',393), ('missing',4588), ('personal',0), ('front',355)]:
+        page.select_option('#sg-images', source)
         assert count('#sg-count') == total
     page.fill('#sg-query', '43422537')
-    img = page.locator('#sg-art .sg-picture > img')
+    img = page.locator('#sg-source img')
     assert img.get_attribute('src') == '/cards/small/43422537.jpg'
     img.evaluate('el=>el.decode()')
+    assert not page.is_visible('#sg-version')
     shot('carte-entiere', '#sg-art')
     page.fill('#sg-query', '')
-    page.select_option('#sg-source', 'bundled')
+    page.select_option('#sg-images', 'bundled')
     assert count('#sg-count') == 38
     for family, total, code in [('spell', 23, '904185'), ('trap', 15, '14470845')]:
         page.select_option('#sg-family', family)
@@ -106,7 +93,7 @@ def check(page, url, width, output):
         inspect('#sg-art', code)
         inspect('#sg-grid button[aria-pressed="true"]', code)
         assert page.get_attribute('#sg-credit', 'data-origin') == 'bundled'
-        assert not page.locator('#sg-art .sg-picture').evaluate('el => el.style.backgroundImage')
+        assert not page.locator('#sigil-modal canvas').count()
         # Capture the click synchronously. Reduced motion removes the effect
         # after 380 ms, which may pass before Playwright can read the DOM.
         page.locator('#sg-demo').evaluate("""button => {
@@ -123,7 +110,7 @@ def check(page, url, width, output):
     page.fill('#sg-query', '03129527')
     assert page.is_disabled('#sg-add') and page.inner_text('#sg-status') == 'Hors TCG'
     click('#sg-close')
-    assert not page.locator('#sg-grid .local-artwork').count()
+    assert not page.locator('#sg-grid img,#sg-source img').count()
     decoded = page.evaluate("""async paths=>{
       for (const path of paths) {
         const img = new Image(); img.src = path;
@@ -134,9 +121,9 @@ def check(page, url, width, output):
     }""", list(manifest.values()))
     assert decoded == 92
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
-    return dict(width=width, decoded=decoded, monsterComparisons=105, preset=51, manual=54,
+    return dict(width=width, decoded=decoded, monsters=105, fronts=51, illustrations=54,
                 spellsAndTraps=393, newSpells=23, newTraps=15, realDoubleSummon=True,
-                keyboard=True, overlay=True, activation=True, errors=errors)
+                keyboard=True, zoom=True, variants=7, activation=True, errors=errors)
 
 
 if __name__ == '__main__':

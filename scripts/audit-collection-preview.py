@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the 3D collection and cosmetic choices in a real saved Deck."""
+"""Exercise real cover art, scan comparison and cosmetic choices in a real saved Deck."""
 import argparse
 import functools
 import importlib.util
@@ -18,6 +18,7 @@ ui = sealed.ui
 def inspect(page, out, width, url):
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('request', lambda r: errors.append(r.url) if '/sealed/' in r.url and not r.url.endswith('/marque-fr.webp') else None)
     page.add_init_script("""window.addEventListener("securitypolicyviolation",e => {
         (window.cspErrors ||= []).push([e.effectiveDirective,e.blockedURI])
     })""")
@@ -28,6 +29,16 @@ def inspect(page, out, width, url):
     # Use the real pointer path in both directions, with a partial pull first.
     pack = page.locator('.se-hero .pkg-fit')
     pack.wait_for()
+    covers = page.locator('.se-product .packaging').evaluate_all("""packs=>packs.map(pack=>{
+        const path = '/cards/cropped/'+pack.dataset.artworkId+'.jpg';
+        if (!pack.style.getPropertyValue('--pkg-art').includes(path)) throw Error(path);
+        return Number(pack.dataset.artworkId);
+    })""")
+    assert len(set(covers))==len(covers)==50 and covers[0]==89631139
+    assert page.locator('.se-headline').inner_text()=='Dragon Blanc aux Yeux Bleus'
+    assert page.locator('.se-copy .se-kicker span').text_content()=='Simulation'
+    assert '/cards/cropped/89631139.jpg' in page.locator('#sealed-modal').evaluate("e => e.style.getPropertyValue('--mural')")
+    capture('covers')
     rect = pack.bounding_box()
     cdp = page.context.new_cdp_session(page) if width < 500 else None
     def drag(start, stop):
@@ -58,18 +69,26 @@ def inspect(page, out, width, url):
     code = cards.first.get_attribute('data-passcode')
     assert cards.first.get_attribute('data-rarity') == 'ultra'
     click('.se-print')
-    click('#se-model')
-    page.wait_for_selector('.se-model canvas')
-    page.wait_for_function("()=>document.querySelector('.se-model')?.dataset.tokenPose==='attack'")
-    capture('attack')
-    click('#se-pose')
-    click('.se-turn button[aria-label="Tourner à droite"]')
-    attrs = page.locator('.se-model').evaluate('el=>({...el.dataset})')
-    assert attrs['tokenPose'] == 'defense' and attrs['tokenAtlasAngle'] == '30', attrs
-    capture('defense')
-    click('#se-model')
-    assert not page.locator('.se-model canvas').count()
-    page.wait_for_selector('#se-inspect .foil-card')
+    current = page.locator('#se-inspect .foil-card')
+    img = current.locator('.foil-scan')
+    assert img.evaluate("i=>i.decode().then(()=>i.naturalWidth)")>0
+    source = img.get_attribute('src')
+    assert source.endswith('/'+code+'.jpg')
+    assert page.locator('#se-inspect .se-reference').get_attribute('href').startswith('https://www.db.yugioh-card.com/')
+    assert not page.locator('#se-inspect canvas, #se-model').count()
+    film = current.locator('.foil-film')
+    assert film.is_visible()
+    capture('finish')
+    click('#se-scan')
+    assert not film.is_visible()
+    assert page.locator('#se-scan').get_attribute('aria-pressed') == 'true'
+    assert img.is_visible() and img.get_attribute('src') == source
+    assert img.evaluate("i=>getComputedStyle(i).objectFit") == 'contain'
+    capture('scan')
+    click('#se-scan')
+    assert film.is_visible()
+    assert page.locator('#se-scan').get_attribute('aria-pressed') == 'false'
+    assert current.get_attribute('data-rarity') == 'ultra'
     click('#se-equip')
     assert page.locator('#se-equip').get_attribute('aria-pressed') == 'true'
     click('#se-inspect-close')
@@ -93,7 +112,7 @@ def inspect(page, out, width, url):
     assert not page.locator('#builder-my-deck-list .foil-card').count()
     assert not errors and not page.evaluate('window.cspErrors'), errors
     return dict(width=width, tear='touch' if cdp else 'mouse', cancelledTear=True,
-                card=code, copies=count, pose=attrs['tokenPose'], angle=attrs['tokenAtlasAngle'],
+                card=code, copies=count, scan=source, covers=len(covers),
                 restored=True, removed=True, errors=errors)
 
 

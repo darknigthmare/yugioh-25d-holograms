@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check real avatar controls in Chromium with an isolated local progress fixture."""
+"""Check the text-only duellist profiles in Chromium with an isolated local progress fixture."""
 import importlib.util
 from pathlib import Path
 
@@ -24,7 +24,17 @@ def check(page, url, width, output):
     active = grid.locator('[aria-pressed="true"]')
 
     def ids():
-        return grid.locator('button').evaluate_all('cards=>cards.map(e=>e.dataset.duelistAvatarPreview)')
+        assert not page.locator('#duelist-avatar-picker-root, #duelist-avatar-modal').locator(
+            'svg, img, video, canvas, object, [data-duelist-avatar-mode]').count()
+        cards = grid.locator('button')
+        names = cards.evaluate_all('cards=>cards.map(e=>e.dataset.duelistAvatarPreview)')
+        assert grid.locator('[data-avatar-profile]').evaluate_all(
+            'items=>items.map(e=>e.dataset.avatarProfile)') == names
+        assert cards.evaluate_all('''cards=>cards.every(
+            e=>e.querySelector('strong').innerText.trim() && e.scrollWidth<=e.clientWidth+1
+              && e.querySelector('.duelist-avatar-initials').innerText.trim().length===2
+        )''')
+        return names
 
     def current():
         card_id = active.get_attribute('data-duelist-avatar-preview')
@@ -35,12 +45,17 @@ def check(page, url, width, output):
     def shot(name):
         assert page.evaluate("""() => [...document.querySelectorAll(
           '.duelist-avatar-dialog,.duelist-avatar-card,.duelist-avatar-goal,.duelist-avatar-grid,'
-          +'.duelist-avatar-detail,.duelist-avatar-tools,.duelist-avatar-preview-pane,.duelist-avatar-unlock'
+          +'.duelist-avatar-detail,.duelist-avatar-tools,.duelist-avatar-profile-heading,.duelist-avatar-unlock'
         )].every(el=>el.scrollWidth<=el.clientWidth+1)""")
         page.screenshot(path=output / f'{name}-{width}.png', animations='disabled')
 
     click('#duelist-avatar-open')
+    # Opening the modal focuses the search input on the next animation frame.
+    page.wait_for_function("() => document.activeElement.id === 'duelist-avatar-search'")
     assert current() == 'yugi'
+    assert page.inner_text('#duelist-avatar-open [data-avatar-profile]') == 'YM'
+    assert detail.locator('[data-avatar-profile]').inner_text() == 'YM'
+    assert 'Yugi Moto' in detail.inner_text()
     assert page.inner_text('#duelist-avatar-collection-count') == '11/192 disponibles'
     assert page.locator('[data-avatar-goal]').count() == 4
     if width < 500:
@@ -57,10 +72,12 @@ def check(page, url, width, output):
     page.keyboard.press('Home')
     assert current() == 'yugi'
     all_ids = ids()
+    shot('profils')
     for i in range(7):
-        page.keyboard.press('PageDown')
+        assert active.evaluate('el=>el===document.activeElement'), page.evaluate("document.activeElement.outerHTML.slice(0,200)")
+        active.press('PageDown')
         assert current() == ids()[0]
-        assert page.inner_text('#duelist-avatar-page') == f'{i+2} / 8'
+        assert page.inner_text('#duelist-avatar-page') == f'{i+2} / 8', [i, page.inner_text('#duelist-avatar-page'),errors]
         all_ids.extend(ids())
     assert len(set(all_ids)) == len(all_ids) == 192
     page.keyboard.press('PageUp')
@@ -81,18 +98,12 @@ def check(page, url, width, output):
     click('[data-duelist-avatar-preview="marik"]')
     assert 'Première formation' in detail.inner_text() and use.is_disabled()
     shot('condition')
-    click('[data-duelist-avatar-mode="3d"]')
-    stage = page.locator('#duelist-avatar-preview-stage')
-    stage.locator('canvas').wait_for()
-    stage.press('ArrowRight')
-    assert int(stage.get_attribute('data-duelist-avatar-angle')) > 0
-    stage.press('Home')
-    assert int(stage.get_attribute('data-duelist-avatar-angle')) == 0
+    assert detail.locator('[data-avatar-profile]').inner_text() == 'MI'
+    assert 'Malik Ishtar' in detail.inner_text()
     search.fill('zzz-no-result')
-    assert not detail.is_visible() and not use.count() and not stage.locator('canvas').count()
+    assert not detail.is_visible() and not use.count() and not ids()
+    assert not detail.locator('[data-avatar-profile]').count()
     click('#duelist-avatar-clear')
-    stage.locator('canvas').wait_for()
-    click('[data-duelist-avatar-mode="portrait"]')
     assert current() == 'yugi' and len(ids()) == 24
 
     # This is simulated profile data, never a fabricated match result or a user save.
@@ -125,15 +136,17 @@ def check(page, url, width, output):
     assert 'Tristan' in page.inner_text('#duelist-avatar-selection-status')
     shot('selection')
     page.keyboard.press('Escape')
-    page.wait_for_function('document.activeElement.id==="duelist-avatar-open"')
+    page.wait_for_function('() => document.activeElement.id==="duelist-avatar-open"')
     page.evaluate("localStorage.removeItem('ygo_duel_statistics')")
     page.reload(wait_until='domcontentloaded')
     click('#duelist-avatar-open')
     assert current() == 'tristan' and use.is_disabled()
     assert 'Acquis définitivement' in detail.inner_text()
+    assert page.inner_text('#duelist-avatar-open [data-avatar-profile="tristan"]') == 'TT'
+    assert not detail.locator('canvas, img, svg').count()
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
     return dict(width=width, reachable=len(set(all_ids)), fresh=11, fixtureAvailable=21, keyboard=True,
-                lockedRefused=True, campaignPrerequisites=True, emptySearchReleasesCanvas=True,
+                lockedRefused=True, campaignPrerequisites=True, textOnly=True, emptySearchClearsProfile=True,
                 humanSelectionSurvivesCounterReset=True, horizontalOverflow=False, errors=errors)
 
 

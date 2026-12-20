@@ -43,7 +43,7 @@
 .foil-card[data-photo] .foil-attribute { right: 4.5%; top: 4%; }
 .foil-card[data-photo] .foil-relief { transform: translateX(-.55%) rotate(1.6deg) scale(1.066); }
 .foil-card[data-concealed] {
-  background: center / cover url('/custom-card-back.png');
+  background: #101b2e;
   border-radius: 4% / 3%;
 }
 .foil-surface {

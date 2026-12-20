@@ -74,7 +74,7 @@ for (const [race, attribute, anatomy, baseline, articulated] of cases) {
   });
 }
 
-test('same public field slot refreshes on a race change within one family and attribute', () => {
+test('a public field slot never infers an illustration from the race or attribute', () => {
   const scene = new RealDuelScene3D({ documentRef: { hidden: false }, windowRef: {} });
   scene.scene = new Scene();
   scene.camera = new PerspectiveCamera();
@@ -85,11 +85,12 @@ test('same public field slot refreshes on a race change within one family and at
     return scene._fieldHolograms.get('opponent:main:0')?.object;
   }
   let previous;
-  for (const [race, attribute, anatomy] of cases) {
+  for (const [race, attribute] of cases) {
     const card = { race, attribute, get imageUrl() { throw Error('art accessed'); }, get uid() { throw Error('UID accessed'); } };
     const model = project(card);
-    assert.equal(model.userData.profile.anatomy, anatomy);
-    if (previous) assert.equal(previous.userData.poseRig.disposed, true);
+    assert.equal(model.userData.profile, undefined);
+    assert.deepEqual(model.children.map(mesh => mesh.geometry.type), ['RingGeometry']);
+    if (previous) assert.equal(previous, model);
     assert.equal(project({ race, attribute, name: 'another card using this public profile' }), model);
     previous = model;
   }

@@ -11,6 +11,19 @@ const maxEdge = 6000;
 const validSize = (w,h) => Number.isInteger(w) && Number.isInteger(h)
   && Math.min(w,h) >= 128 && Math.max(w,h) <= maxEdge && w*h <= MAX_PIXELS;
 
+// Keep the game ID for prints which share a name or CID. Resolve only
+// published aliases of a printed passcode, never a partial name.
+export function deckArtwork(ids) {
+  const unique = new Set(ids.map(nativeArtworkId));
+  const result = { total: unique.size, front:0, bundled:0, personal:0, missing:0, unknown:0 };
+  for (const id of unique) {
+    if (!cardIdentity(id)) { result.unknown++; continue; }
+    if (getNativeCardReferenceArt(id)?.full.assetPath || getLocalCardImagePath(id,'small')) result.front++;
+    else result[artworkOrigin(id) || 'missing']++;
+  }
+  return result;
+}
+
 export function artworkCatalogue(resources, toolkit) {
   const entries = new Map();
   for (const code of resources.cards.keys()) {

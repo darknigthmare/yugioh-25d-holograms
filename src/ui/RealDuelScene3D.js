@@ -1,24 +1,13 @@
 import * as THREE from 'three';
-import { FIELD_GEOMETRY_THREE } from './FieldGeometryThree.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
 } from './RealDuelCameraPresets.js';
-import { createHologramMonsterModel } from './HologramMonsterModels.js';
-import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
 import { createBoardEffect3D } from './BoardEffect3D.js';
-import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
-import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
+import { createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
+import { createDuelistGestureController } from './DuelistAvatarGestures.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
-import {
-  createFieldEnvironmentGeometry,
-  disposeFieldEnvironmentGeometry,
-  getFieldEnvironmentGeometrySignature
-} from './FieldEnvironmentGeometry.js';
-
-const PLAYER_CONSOLE_PLAYMAT_URL =
-  '/playmats/player-console-playmat-original.webp';
 
 const DEFAULT_ENVIRONMENT = Object.freeze({
   id: 'clearing',
@@ -298,6 +287,63 @@ function disposeObject3D(root) {
   materials.forEach(material => disposeMaterial(material, textures));
 }
 
+// Card faces, upright illustrations and statistics belong to the shared
+// DOM. WebGL only needs a public zone anchor for the finite combat pulses.
+// Its simple ring is identical for every card of a given battle position.
+function createZonePulse(defense) {
+  const anchor = new THREE.Group();
+  anchor.name = 'public-zone-pulse';
+  const geometry = new THREE.RingGeometry(0.82, 0.87, 48);
+  geometry.rotateX(-Math.PI / 2);
+  geometry.translate(0, .05, 0);
+  geometry.setAttribute('hologramJoint', new THREE.Float32BufferAttribute(
+    new Float32Array(geometry.getAttribute('position').count), 1
+  ));
+  const material = new THREE.MeshBasicMaterial({
+    color: defense ? '#82e3ff' : '#f4db95', transparent: true, opacity: .8,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  const ring = new THREE.Mesh(geometry, material);
+  ring.name = defense ? 'defense-ring' : 'attack-ring';
+  anchor.add(ring);
+  installHologramPoseRig(anchor);
+  return anchor;
+}
+
+// Reuse the same timing and replay cancellation as the public duel events.
+// No character, skeleton, generated portrait or animation loop at rest.
+function createConsoleSignal(avatarId, display, reducedMotion) {
+  const controller = createDuelistGestureController({}, { reducedMotion });
+  const baseIntensity = display?.emissiveIntensity;
+  let disposed = false;
+  function refresh() {
+    if (!display) return;
+    const state = controller.getState();
+    const level = state?.held ? .4 : state?.active ? Math.sin(Math.PI * state.progress) * state.strength : 0;
+    display.emissiveIntensity = baseIntensity + 1.65 * level;
+  }
+  function clearGesture() {
+    if (!controller.clear()) return false;
+    refresh();
+    return true;
+  }
+  return {
+    avatarId, playGesture: controller.play, clearGesture, getGestureState: controller.getState,
+    get hasActiveGesture() { return controller.hasActiveGesture; },
+    get disposed() { return disposed; },
+    update(time, options) {
+      controller.update(time, options);
+      refresh();
+    },
+    dispose() {
+      if (disposed) return;
+      clearGesture();
+      controller.dispose();
+      disposed = true;
+    }
+  };
+}
+
 /**
  * Owns the single WebGL renderer used by the immersive duel view.
  *
@@ -316,8 +362,6 @@ export class RealDuelScene3D {
     this.hostElement = options.hostElement || null;
     this.rendererFactory = options.rendererFactory
       || (rendererOptions => new THREE.WebGLRenderer(rendererOptions));
-    this.textureLoaderFactory = options.textureLoaderFactory
-      || (() => new THREE.TextureLoader());
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
     this.root = null;
     this.canvas = null;
@@ -341,7 +385,6 @@ export class RealDuelScene3D {
     this._directionalLight = null;
     this._playerPlaymatMaterial = null;
     this._playerPlaymatFrameMaterial = null;
-    this._playerPlaymatTexture = null;
     this._cameraLookTarget = new THREE.Vector3();
     this._cameraTransition = null;
     this._animatedVisualsActive = false;
@@ -361,7 +404,7 @@ export class RealDuelScene3D {
         this.clearCombatEffects();
         this._duelistAvatars.forEach((avatar, owner) => {
           if (this._duelistOutcome) this._applyDuelistOutcome(owner);
-          else avatar.resetPose();
+          else avatar.clearGesture();
         });
         if (this.active && this.documentRef?.hidden !== true) this.render();
         if (!this._requiresAnimationFrame()) this._stopFrameLoop();
@@ -373,8 +416,6 @@ export class RealDuelScene3D {
     this._fieldHolograms = new Map();
     this._combatEffects = [];
     this._monsterPoses = new Map();
-    this._fieldEnvironmentGeometry = null;
-    this._fieldEnvironmentGeometrySignature = null;
     this._effectsPausedAt = null;
     this._cameraUpdateCallback = null;
     this._boundFrame = timestamp => this._onFrame(timestamp);
@@ -452,7 +493,7 @@ export class RealDuelScene3D {
   _requiresAnimationFrame() {
     if (this.publicSummary?.duelEnded || this._duelistOutcome) return false;
     return Boolean(this._cameraTransition || this._animatedVisualsActive || this._combatEffects.length || this._monsterPoses.size
-      || (this._duelistAvatars.size && !this._reducedMotion));
+      || (this._duelistGestures.size && !this._reducedMotion));
   }
 
   /** Public appearance IDs only; choices are retained before WebGL is mounted. */
@@ -473,20 +514,12 @@ export class RealDuelScene3D {
       if (this._duelistAvatars.get(owner)?.avatarId === avatarId) continue;
       this._duelistGestures.delete(owner);
       this._duelistAvatars.get(owner)?.dispose();
-      const avatar = createDuelistAvatarModel(avatarId, { owner, reducedMotion: this._reducedMotion });
-      if (owner === 'player') {
-        // Behind the left side of the console; the CSS card layer remains on top.
-        avatar.group.position.set(-3.4, 0, 14.2);
-        avatar.group.rotation.y = 2.73;
-      } else {
-        avatar.group.position.set(0, 0, -15.1);
-      }
+      const display = this.scene.getObjectByName?.(`${owner}-console-display`)?.material;
+      const avatar = createConsoleSignal(avatarId, display, this._reducedMotion);
       this._duelistAvatars.set(owner, avatar);
       avatar.update(this._duelistAnimationElapsed, { reducedMotion: this._reducedMotion });
       if (this._duelistOutcome) this._applyDuelistOutcome(owner);
-      this.scene.add(avatar.group);
     }
-    this._positionPlayerAvatar();
     this._syncDuelistGestureDataset();
     if (this.active && this.documentRef?.hidden !== true) this.render();
     if (this.active) this.start();
@@ -553,6 +586,7 @@ export class RealDuelScene3D {
     avatar.update(this._duelistAnimationElapsed, { reducedMotion: false });
     if (!avatar.playGesture(kind, { strength })) return false;
     const gestureId = avatar.getGestureState()?.gestureId;
+    if (!this._duelistGestures.size) this._duelistAnimationLastNow = null;
     this._duelistGestures.set(owner, { kind, gestureId, combatEffect });
     this._syncDuelistGestureDataset();
     this.start();
@@ -580,22 +614,8 @@ export class RealDuelScene3D {
     return cleared;
   }
 
-  _positionPlayerAvatar() {
-    const player = this._duelistAvatars.get('player');
-    if (!player || this._width <= 1 || this._height <= 1) return;
-    // Derive the margin from the actual field aspect, rather than the window
-    // size. No camera or interactive zone moves when a narrow view is resized.
-    const pose = resolveRealDuelCameraPose('player', this._width);
-    const camera = new THREE.PerspectiveCamera(pose.fov, this._width / this._height, 0.1, 120);
-    camera.position.set(...pose.position);
-    camera.lookAt(new THREE.Vector3(...pose.target));
-    camera.updateMatrixWorld();
-    const anchor = new THREE.Vector3(1, 4.86 * player.group.scale.y, 14.2).project(camera);
-    player.group.position.x = Math.max(-6.9, Math.min(-1.9, -0.7 / anchor.x));
-  }
-
   _updateDuelistAvatars(now) {
-    if (!this._duelistAvatars.size || this._reducedMotion || this._duelistOutcome || this.publicSummary?.duelEnded) return false;
+    if (!this._duelistGestures.size || this._reducedMotion || this._duelistOutcome || this.publicSummary?.duelEnded) return false;
     if (this._duelistAnimationLastNow !== null) {
       this._duelistAnimationElapsed += Math.min(0.1, Math.max(0, (now - this._duelistAnimationLastNow) / 1000));
     }
@@ -794,8 +814,7 @@ export class RealDuelScene3D {
     this.scene.add(this._directionalLight);
 
     const groundGeometry = new THREE.CircleGeometry(48, 48);
-    // Transparent receiving plane: the original generated scenic artwork
-    // supplies the ground detail while real meshes still cast soft shadows.
+    // Transparent ground lets the CSS reference show behind console shadows.
     this._groundMaterial = new THREE.ShadowMaterial({
       color: '#101815',
       opacity: 0.34,
@@ -1047,67 +1066,7 @@ export class RealDuelScene3D {
     playmat.rotation.x = 0.3;
     playmat.receiveShadow = true;
     group.add(playmat);
-    this._loadPlayerConsolePlaymatTexture(this._playerPlaymatMaterial);
     return playmat;
-  }
-
-  _loadPlayerConsolePlaymatTexture(material) {
-    let requestedTexture = null;
-    const applyTexture = texture => {
-      if (!texture) return;
-      if (this.disposed) {
-        texture.dispose?.();
-        return;
-      }
-      if (
-        this._playerPlaymatTexture
-        && this._playerPlaymatTexture !== texture
-      ) {
-        this._playerPlaymatTexture.dispose?.();
-      }
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.wrapS = THREE.ClampToEdgeWrapping;
-      texture.wrapT = THREE.ClampToEdgeWrapping;
-      texture.anisotropy = Math.min(
-        4,
-        Number(this.renderer?.capabilities?.getMaxAnisotropy?.()) || 1
-      );
-      this._playerPlaymatTexture = texture;
-      material.map = texture;
-      this._applyEnvironmentSurfaceMaterials();
-      material.needsUpdate = true;
-      if (this.root?.dataset) this.root.dataset.playerPlaymatLoaded = 'true';
-      this.render();
-    };
-    const keepFallback = () => {
-      if (requestedTexture) {
-        if (this._playerPlaymatTexture === requestedTexture) {
-          this._playerPlaymatTexture = null;
-        }
-        requestedTexture.dispose?.();
-      }
-      material.map = null;
-      this._applyEnvironmentSurfaceMaterials();
-      material.needsUpdate = true;
-      if (this.root?.dataset) this.root.dataset.playerPlaymatLoaded = 'false';
-      this.render();
-    };
-
-    try {
-      const loader = this.textureLoaderFactory?.();
-      if (!loader?.load) throw new Error('No texture loader is available.');
-      requestedTexture = loader.load(
-        PLAYER_CONSOLE_PLAYMAT_URL,
-        applyTexture,
-        undefined,
-        keepFallback
-      );
-      if (requestedTexture && material.map !== requestedTexture) {
-        applyTexture(requestedTexture);
-      }
-    } catch {
-      keepFallback();
-    }
   }
 
   _attachListeners() {
@@ -1143,8 +1102,7 @@ export class RealDuelScene3D {
       || ENVIRONMENT_PALETTES.generic;
     const accent = color(this.environment.accentColor, palette.rail);
     const tint = color(this.environment.environmentTint, palette.ground);
-    // Keep the generated original scenic bitmap visible behind the transparent
-    // renderer while all gameplay-critical volumes remain genuine geometry.
+    // The projected reference behind the arena supplies all Field imagery.
     this.scene.background = null;
     this.scene.fog = new THREE.FogExp2(
       color(this.environment.fog?.color, palette.background),
@@ -1152,19 +1110,6 @@ export class RealDuelScene3D {
     );
     this._groundMaterial?.color?.set('#0b0f0d');
     this._applyEnvironmentSurfaceMaterials(palette, accent, tint);
-    const publicEnvironment = selectionOrEnvironment?.environment || selectionOrEnvironment;
-    const geometryEnvironment = {
-      ...this.environment,
-      fieldSpellCardId: publicEnvironment?.fieldSpellCardId,
-      geometryProfile: publicEnvironment?.geometryProfile
-    };
-    const geometrySignature = getFieldEnvironmentGeometrySignature(geometryEnvironment);
-    if (geometrySignature !== this._fieldEnvironmentGeometrySignature && this.scene.add) {
-      disposeFieldEnvironmentGeometry(this._fieldEnvironmentGeometry);
-      this._fieldEnvironmentGeometry = createFieldEnvironmentGeometry(FIELD_GEOMETRY_THREE, geometryEnvironment);
-      this._fieldEnvironmentGeometrySignature = geometrySignature;
-      this.scene.add(this._fieldEnvironmentGeometry);
-    }
     for (const material of this._accentMaterials) {
       material.color.copy(accent);
       material.emissive.copy(accent).multiplyScalar(0.48);
@@ -1262,7 +1207,8 @@ export class RealDuelScene3D {
     if (this.disposed || !this.scene?.add) return { renderedKeys: [] };
     const retained = new Set();
     for (const descriptor of Array.isArray(descriptors) ? descriptors.slice(0, 12) : []) {
-      if (!descriptor || descriptor.faceUp !== true || descriptor.hidden === true) continue;
+      if (!descriptor || descriptor.faceUp !== true || descriptor.hidden || descriptor.private
+        || descriptor.isHidden || descriptor.faceDown || descriptor.isSetFaceDown) continue;
       const owner = descriptor.owner;
       if (owner !== 'player' && owner !== 'opponent') continue;
       const zoneType = descriptor.zoneType === 'extra' ? 'extra' : 'main';
@@ -1271,13 +1217,12 @@ export class RealDuelScene3D {
       const key = String(descriptor.key || `${owner}:${zoneType}:${zoneIndex}`).slice(0, 96);
       if (retained.has(key)) continue;
       const card = descriptor.card;
-      if (!card || typeof card !== 'object') continue;
-      // Deliberately allowlist visual metadata: never retain image URLs, UID,
-      // effects, descriptions, decks, hands, or the caller's object reference.
-      const publicCard = Object.fromEntries(['id', 'name', 'name_en', 'race', 'attribute', 'type']
-        .map(field => [field, String(card[field] || '').slice(0, 120)]));
+      if (!card || typeof card !== 'object' || card.isSetFaceDown || card.faceDown
+        || card.private || card.hidden || card.isHidden) continue;
+      const id = String(card.id ?? '');
+      const publicCardId = /^\d{1,12}$/.test(id) ? id : '';
       const defense = descriptor.position === 'defense';
-      const signature = JSON.stringify([resolveHologramMonsterProfile(publicCard).id, defense]);
+      const signature = JSON.stringify([publicCardId, defense]);
       let entry = this._fieldHolograms.get(key);
       if (entry?.signature !== signature) {
         if (entry) {
@@ -1285,7 +1230,7 @@ export class RealDuelScene3D {
           entry.object.removeFromParent();
           disposeObject3D(entry.object);
         }
-        const object = createHologramMonsterModel(publicCard, { defense });
+        const object = createZonePulse(defense);
         this.scene.add(object);
         entry = { object, signature, owner, zoneType, zoneIndex };
         this._fieldHolograms.set(key, entry);
@@ -1295,7 +1240,7 @@ export class RealDuelScene3D {
       entry.owner = owner;
       entry.zoneType = zoneType;
       entry.zoneIndex = zoneIndex;
-      entry.publicCardId = /^\d{1,12}$/.test(publicCard.id) ? publicCard.id : '';
+      entry.publicCardId = publicCardId;
       entry.position = defense ? 'defense' : 'attack';
       entry.object.position.set(...position);
       entry.object.rotation.y = owner === 'player' ? Math.PI : 0;
@@ -1308,26 +1253,21 @@ export class RealDuelScene3D {
       disposeObject3D(entry.object);
       this._fieldHolograms.delete(key);
     }
-    this._publishFieldHologramProfiles();
+    this._publishFieldEffectAnchors();
     this.render();
-    return { renderedKeys: [...retained] };
+    // No WebGL mesh may suppress the DOM reference or its stat plate.
+    return { renderedKeys: [] };
   }
 
-  /** Bounded public identities of the models actually constructed, without UIDs or live card state. */
-  _publishFieldHologramProfiles() {
+  /** Public effect coordinates only. Do not claim a model was constructed. */
+  _publishFieldEffectAnchors() {
     if (!this.root?.dataset) return;
-    const profiles = [...this._fieldHolograms.values()].slice(0, 12).map(entry => {
-      const profile = entry.object?.userData?.profile;
-      const publicLabel = value => typeof value === 'string' && /^[a-z0-9:-]{1,96}$/.test(value) ? value : '';
-      return {
-        owner: entry.owner, zoneType: entry.zoneType, zoneIndex: entry.zoneIndex,
-        cardId: entry.publicCardId, profileId: publicLabel(profile?.id),
-        anatomy: publicLabel(profile?.tokenAnatomy || profile?.anatomy || profile?.family),
-        position: entry.position
-      };
-    });
-    const next = JSON.stringify(profiles);
-    if (this.root.dataset.fieldHologramProfiles !== next) this.root.dataset.fieldHologramProfiles = next;
+    const anchors = [...this._fieldHolograms.values()].slice(0, 12).map(entry => ({
+      owner: entry.owner, zoneType: entry.zoneType, zoneIndex: entry.zoneIndex,
+      cardId: entry.publicCardId, position: entry.position
+    }));
+    const next = JSON.stringify(anchors);
+    if (this.root.dataset.fieldEffectAnchors !== next) this.root.dataset.fieldEffectAnchors = next;
   }
 
   _validatedWorldPosition(value) {
@@ -1634,7 +1574,6 @@ export class RealDuelScene3D {
     this.camera.aspect = nextWidth / nextHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(nextWidth, nextHeight, false);
-    this._positionPlayerAvatar();
     this.render();
     this._notifyCameraUpdate();
     return true;
@@ -1738,7 +1677,6 @@ export class RealDuelScene3D {
     this._duelistAvatars.clear();
     this._duelistGestures.clear();
     this._duelistGestureEvents = new WeakSet();
-    disposeFieldEnvironmentGeometry(this._fieldEnvironmentGeometry);
     disposeObject3D(this.scene);
     this.scene?.clear?.();
     this.renderer?.renderLists?.dispose?.();
@@ -1752,9 +1690,7 @@ export class RealDuelScene3D {
     this._cameraTransition = null;
     this._animatedVisualsActive = false;
     this._fieldHolograms.clear();
-    this._publishFieldHologramProfiles();
-    this._fieldEnvironmentGeometry = null;
-    this._fieldEnvironmentGeometrySignature = null;
+    this._publishFieldEffectAnchors();
     this._cameraUpdateCallback = null;
     this._accentMaterials = [];
     this._platformMaterial = null;
@@ -1763,7 +1699,6 @@ export class RealDuelScene3D {
     this._directionalLight = null;
     this._playerPlaymatMaterial = null;
     this._playerPlaymatFrameMaterial = null;
-    this._playerPlaymatTexture = null;
   }
 
   dispose() {

@@ -2,10 +2,26 @@ import { DUELIST_SERIES, DUELIST_AVATARS, DEFAULT_DUELIST_AVATAR_ID, getDuelistA
 import { SOLO_MISSIONS } from '../content/SoloCampaign.js';
 import { getDuelistAvatarGoals, getDuelistAvatarUnlockState } from '../content/DuelistAvatarProgress.js';
 import { escapeHtml } from '../security.js';
-import { renderDuelistAvatarPortrait } from './DuelistAvatarPortrait.js';
-import { DuelistAvatarPreviewLifecycle } from './DuelistAvatarPreviewLifecycle.js';
 
 export const DUELIST_AVATAR_PAGE_SIZE = 24;
+const seriesById = new Map(DUELIST_SERIES.map(({ id, label }) => [id, label]));
+
+function initials(avatar) {
+  const words = avatar.name.split(/[\s-]+/u);
+  const letters = words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words.at(-1)[0];
+  return `<span aria-hidden="true" class="duelist-avatar-initials" data-avatar-profile="${escapeHtml(avatar.id)}">${escapeHtml(letters.toLocaleUpperCase('fr'))}</span>`;
+}
+
+function aliasList(avatar) {
+  const names = new Set([normalizeDuelistAvatarSearch(avatar.name)]);
+  const aliases = avatar.aliases.filter(alias => {
+    const key = normalizeDuelistAvatarSearch(alias);
+    if (names.has(key)) return false;
+    names.add(key);
+    return true;
+  });
+  return aliases.length ? `<p class="duelist-avatar-description">Autres noms · ${escapeHtml(aliases.join(' · '))}</p>` : '';
+}
 
 export function normalizeDuelistAvatarSearch(value) {
   return String(value ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr').trim();
@@ -20,8 +36,7 @@ export function filterDuelistAvatars({ query = '', seriesId = 'all', status = 'a
     const state = getDuelistAvatarUnlockState(avatar, context);
     if (status === 'available' && !state.unlocked) return false;
     if (status === 'locked' && state.unlocked) return false;
-    const series = DUELIST_SERIES.find(entry => entry.id === avatar.seriesId);
-    const haystack = normalizeDuelistAvatarSearch([avatar.name, ...(avatar.aliases || []), series?.label || ''].join(' '));
+    const haystack = normalizeDuelistAvatarSearch([avatar.name, ...(avatar.aliases || []), seriesById.get(avatar.seriesId) || ''].join(' '));
     return terms.every(term => haystack.includes(term));
   });
 }
@@ -63,7 +78,7 @@ function goalHint(avatar, state, goals) {
 
 /** Human-avatar presentation only. The caller owns profile persistence and validates selection. */
 export class DuelistAvatarPicker {
-  constructor({ rootElement, dialogElement, getProfile, getContext, onSelect, openDialog, closeDialog, onPreview, onExport, onImport } = {}) {
+  constructor({ rootElement, dialogElement, getProfile, getContext, onSelect, openDialog, closeDialog, onExport, onImport } = {}) {
     if (!rootElement || !dialogElement) throw new TypeError('Le sélecteur d’avatar nécessite un emplacement et une fenêtre.');
     this.rootElement = rootElement;
     this.dialogElement = dialogElement;
@@ -72,12 +87,9 @@ export class DuelistAvatarPicker {
     this.onSelect = onSelect;
     this.openDialog = openDialog;
     this.closeDialog = closeDialog;
-    this.onPreview = onPreview;
     this.onExport = onExport;
     this.onImport = onImport;
     this.transferPending = false;
-    this.previewMode = 'portrait';
-    this.previewState = 'idle';
     this.page = 0;
     this.previewId = null;
     this.query = '';
@@ -86,18 +98,6 @@ export class DuelistAvatarPicker {
     this.visible = false;
     this.pending = false;
     this.disposed = false;
-    this.previewLifecycle = new DuelistAvatarPreviewLifecycle({
-      isActive: () => this.visible && !this.disposed && this.previewMode === '3d'
-        && !this.dialogElement.classList.contains('hidden'),
-      onStateChange: state => this._setPreviewState(state),
-      onError: () => {
-        if (this.disposed) return;
-        this.previewMode = 'portrait';
-        this.previewLifecycle.hide();
-        this._syncPreviewPresentation();
-        this.dialogElement.querySelector('#duelist-avatar-preview-status').textContent = 'La vue 3D est indisponible sur cet appareil. Le portrait reste disponible.';
-      }
-    });
     this._onRootClick = event => {
       if (event.target.closest?.('#duelist-avatar-open')) this.open();
     };
@@ -121,10 +121,6 @@ export class DuelistAvatarPicker {
       else if (event.target.closest?.('#duelist-avatar-prev')) this._goToPage(this.page - 1);
       else if (event.target.closest?.('#duelist-avatar-next')) this._goToPage(this.page + 1);
       else if (event.target.closest?.('#duelist-avatar-select')) void this.select();
-      else if (event.target.closest?.('[data-duelist-avatar-mode]')) this.setPreviewMode(event.target.closest('[data-duelist-avatar-mode]').dataset.duelistAvatarMode);
-      else if (event.target.closest?.('#duelist-avatar-rotate-left')) this.previewLifecycle.rotateBy(-Math.PI / 8);
-      else if (event.target.closest?.('#duelist-avatar-rotate-right')) this.previewLifecycle.rotateBy(Math.PI / 8);
-      else if (event.target.closest?.('#duelist-avatar-recenter')) this.previewLifecycle.recenter();
       else if (event.target.closest?.('#duelist-avatar-export')) void this.transferCollection('export');
       else if (event.target.closest?.('#duelist-avatar-import')) this.dialogElement.querySelector('#duelist-avatar-import-file').click();
       else if (event.target.closest?.('#duelist-avatar-clear')) { this.query = ''; this.seriesId = 'all'; this.status = 'all'; this.page = 0; this.render(); this.searchElement.focus(); }
@@ -169,26 +165,17 @@ export class DuelistAvatarPicker {
       this.page = 0;
       this.render();
     };
-    this._onPreviewUnavailable = () => {
-      if (this.disposed || this.previewMode !== '3d') return;
-      this.previewMode = 'portrait';
-      this.previewLifecycle.hide();
-      this._syncPreviewPresentation();
-      this.dialogElement.querySelector('#duelist-avatar-preview-status').textContent = 'La vue 3D est indisponible sur cet appareil. Le portrait reste disponible.';
-    };
     this.rootElement.addEventListener('click', this._onRootClick);
     this.dialogElement.addEventListener('click', this._onClick);
     this.dialogElement.addEventListener('keydown', this._onKey);
     this.dialogElement.addEventListener('input', this._onInput);
     this.dialogElement.addEventListener('change', this._onChange);
-    this.dialogElement.addEventListener('duelist-avatar-preview-unavailable', this._onPreviewUnavailable);
     this._createDialog();
     const MutationObserverClass = this.dialogElement.ownerDocument?.defaultView?.MutationObserver;
     if (MutationObserverClass) {
       this.dialogObserver = new MutationObserverClass(() => {
         if (this.dialogElement.classList.contains('hidden') || this.dialogElement.hidden) {
           this.visible = false;
-          this.previewLifecycle.hide();
         }
       });
       this.dialogObserver.observe(this.dialogElement, { attributes: true, attributeFilter: ['class', 'hidden'] });
@@ -235,7 +222,7 @@ export class DuelistAvatarPicker {
   _createDialog() {
     this.dialogElement.innerHTML = `<div class="modal-content duelist-avatar-dialog" tabindex="-1">
       <div class="duelist-avatar-heading"><div><p class="duelist-avatar-eyebrow">Votre duelliste</p><h2 id="duelist-avatar-title">Choisir mon personnage</h2></div><button id="duelist-avatar-close" type="button" class="duelist-avatar-close" aria-label="Fermer et revenir à la préparation du duel">Fermer <span aria-hidden="true">×</span></button></div>
-      <p class="duelist-avatar-intro">Choisissez un avatar pour vos duels ou découvrez les conditions de déblocage.</p>
+      <p class="duelist-avatar-intro">Choisissez le nom affiché en duel ou consultez les conditions de déblocage de chaque personnage.</p>
       <section class="duelist-avatar-targets" aria-label="Progression de la collection">
         <div class="duelist-avatar-targets-label"><strong id="duelist-avatar-goals-title">Prochains déblocages</strong><span id="duelist-avatar-collection-count"></span></div>
         <div id="duelist-avatar-goals"></div>
@@ -243,11 +230,11 @@ export class DuelistAvatarPicker {
       <div class="duelist-avatar-tools"><label class="duelist-avatar-search-label">Rechercher un personnage<input id="duelist-avatar-search" type="search" maxlength="120" placeholder="Yugi, Judai, Aki…" autocomplete="off"></label><label>Série<select id="duelist-avatar-series"><option value="all">Toutes</option>${DUELIST_SERIES.map(series => `<option value="${escapeHtml(series.id)}">${escapeHtml(series.label)}</option>`).join('')}</select></label><label>Collection<select id="duelist-avatar-availability"><option value="all">Tous</option><option value="available">Disponibles</option><option value="locked">À débloquer</option><optgroup label="Prochains déblocages" id="duelist-avatar-goal-filters"></optgroup></select></label></div>
       <button type="button" class="duelist-avatar-button" id="duelist-avatar-browse" aria-controls="duelist-avatar-grid"></button>
       <div class="duelist-avatar-body"><section class="duelist-avatar-collection" aria-label="Personnages"><div class="duelist-avatar-results"><p id="duelist-avatar-results" role="status" aria-live="polite"></p><span id="duelist-avatar-grid-help">Flèches pour parcourir · Entrée pour la fiche</span></div><div id="duelist-avatar-grid" class="duelist-avatar-grid" role="group" aria-label="Avatars" aria-describedby="duelist-avatar-grid-help"></div><div id="duelist-avatar-empty" class="duelist-avatar-empty" hidden><p>Aucun personnage ne correspond à votre recherche.</p><button id="duelist-avatar-clear" type="button" class="duelist-avatar-button">Effacer les filtres</button></div><nav class="duelist-avatar-pagination" aria-label="Pages de personnages"><button id="duelist-avatar-prev" type="button" class="duelist-avatar-button">← Précédent</button><span id="duelist-avatar-page"></span><button id="duelist-avatar-next" type="button" class="duelist-avatar-button">Suivant →</button></nav></section><aside id="duelist-avatar-detail" class="duelist-avatar-detail" tabindex="-1" aria-labelledby="duelist-avatar-name" aria-describedby="duelist-avatar-condition"></aside></div>
-      <details class="duelist-avatar-help"><summary>Collection et sauvegarde</summary><p>Chaque personnage indique sa condition et votre progression. Les victoires et les duels terminés font progresser la collection. Les défis de campagne peuvent accorder des médailles ou un personnage précis. Un personnage acquis reste disponible dans ce navigateur.</p><p>Votre avatar change votre apparence. Les règles, les cartes et vos chances de gagner restent les mêmes.</p>${this.onExport || this.onImport ? `<div class="duelist-avatar-backup"><p>Sauvegardez votre collection pour la retrouver dans un autre navigateur. Importer une collection conserve vos personnages déjà acquis.</p><div class="duelist-avatar-backup-actions">${this.onExport ? '<button id="duelist-avatar-export" type="button" class="duelist-avatar-button">Exporter ma collection</button>' : ''}${this.onImport ? '<button id="duelist-avatar-import" type="button" class="duelist-avatar-button">Importer ma collection</button><input id="duelist-avatar-import-file" class="duelist-avatar-file-input" type="file" accept=".json,application/json" tabindex="-1" aria-label="Fichier de collection à importer">' : ''}</div><p id="duelist-avatar-transfer-status" role="status" aria-live="polite"></p></div>` : ''}</details>
+      <details class="duelist-avatar-help"><summary>Collection et sauvegarde</summary><p>Chaque personnage indique sa condition et votre progression. Les victoires et les duels terminés font progresser la collection. Les défis de campagne peuvent accorder des médailles ou un personnage précis. Un personnage acquis reste disponible dans ce navigateur.</p><p>Le nom du personnage choisi s’affiche en duel. Il n’a aucun effet sur les cartes ou les règles.</p>${this.onExport || this.onImport ? `<div class="duelist-avatar-backup"><p>Sauvegardez votre collection pour la retrouver dans un autre navigateur. Importer une collection conserve vos personnages déjà acquis.</p><div class="duelist-avatar-backup-actions">${this.onExport ? '<button id="duelist-avatar-export" type="button" class="duelist-avatar-button">Exporter ma collection</button>' : ''}${this.onImport ? '<button id="duelist-avatar-import" type="button" class="duelist-avatar-button">Importer ma collection</button><input id="duelist-avatar-import-file" class="duelist-avatar-file-input" type="file" accept=".json,application/json" tabindex="-1" aria-label="Fichier de collection à importer">' : ''}</div><p id="duelist-avatar-transfer-status" role="status" aria-live="polite"></p></div>` : ''}</details>
     </div>`;
     this.dialogElement.setAttribute('aria-labelledby', 'duelist-avatar-title');
     this.searchElement = this.dialogElement.querySelector('#duelist-avatar-search');
-    this.dialogElement.querySelector('#duelist-avatar-detail').innerHTML = `<div class="duelist-avatar-preview-pane"><div class="duelist-avatar-preview-modes" role="group" aria-label="Affichage du personnage"><button type="button" class="duelist-avatar-button" data-duelist-avatar-mode="portrait" aria-pressed="true">Portrait</button><button type="button" class="duelist-avatar-button" data-duelist-avatar-mode="3d" aria-pressed="false">Vue 3D</button></div><div class="duelist-avatar-detail-art"><div id="duelist-avatar-svg-preview" class="duelist-avatar-svg-preview"></div><div id="duelist-avatar-preview-stage" class="duelist-avatar-preview-stage" role="region" tabindex="0" aria-label="Faire tourner le personnage en trois dimensions" aria-describedby="duelist-avatar-rotation-help" hidden></div><span class="duelist-avatar-detail-tag"></span></div><div id="duelist-avatar-rotation-controls" class="duelist-avatar-rotation-controls" hidden><div class="duelist-avatar-rotation-buttons" role="group" aria-label="Rotation du personnage"><button id="duelist-avatar-rotate-left" type="button" class="duelist-avatar-button" aria-label="Tourner le personnage à gauche">← Gauche</button><button id="duelist-avatar-recenter" type="button" class="duelist-avatar-button">Recentrer</button><button id="duelist-avatar-rotate-right" type="button" class="duelist-avatar-button" aria-label="Tourner le personnage à droite">Droite →</button></div><p id="duelist-avatar-rotation-help">Glissez horizontalement pour tourner. Utilisez les flèches pour tourner et Début pour recentrer.</p></div><p id="duelist-avatar-preview-status" class="duelist-avatar-preview-status" role="status" aria-live="polite"></p></div><div class="duelist-avatar-detail-copy"><div class="duelist-avatar-profile"></div><p id="duelist-avatar-selection-status" class="duelist-avatar-selection-status" role="status" aria-live="polite"></p><button id="duelist-avatar-return" type="button" class="duelist-avatar-button">Retour aux avatars</button></div>`;
+    this.dialogElement.querySelector('#duelist-avatar-detail').innerHTML = `<div class="duelist-avatar-detail-copy"><div class="duelist-avatar-profile"></div><p id="duelist-avatar-selection-status" class="duelist-avatar-selection-status" role="status" aria-live="polite"></p><button id="duelist-avatar-return" type="button" class="duelist-avatar-button">Retour aux avatars</button></div>`;
   }
 
   _context(profile) {
@@ -269,7 +256,7 @@ export class DuelistAvatarPicker {
     this.dialogElement.querySelector('#duelist-avatar-goal-filters').innerHTML = goals.map(item =>
       `<option value="${goalStatus(item)}">${TRACKS[item.type][1]} · ${item.target}</option>`).join('');
     const availableCount = DUELIST_AVATARS.filter(avatar => getDuelistAvatarUnlockState(avatar, context).unlocked).length;
-    this.rootElement.innerHTML = `<button id="duelist-avatar-open" class="duelist-avatar-trigger" type="button" aria-haspopup="dialog" aria-controls="${escapeHtml(this.dialogElement.id)}"><span class="duelist-avatar-trigger-portrait">${renderDuelistAvatarPortrait(selected, { decorative: true })}</span><span class="duelist-avatar-trigger-copy"><span class="duelist-avatar-eyebrow">Mon personnage</span><strong>${escapeHtml(selected.name)}</strong><span>${availableCount} disponibles · choisir mon avatar</span></span><span class="duelist-avatar-trigger-arrow" aria-hidden="true">→</span></button>`;
+    this.rootElement.innerHTML = `<button id="duelist-avatar-open" class="duelist-avatar-trigger" type="button" aria-haspopup="dialog" aria-controls="${escapeHtml(this.dialogElement.id)}">${initials(selected)}<span class="duelist-avatar-trigger-copy"><span class="duelist-avatar-eyebrow">Mon personnage</span><strong>${escapeHtml(selected.name)}</strong><span>${availableCount} disponibles · choisir mon avatar</span></span><span class="duelist-avatar-trigger-arrow" aria-hidden="true">→</span></button>`;
     const cards = filterDuelistAvatars({ query: this.query, seriesId: this.seriesId, status: this.status, context });
     const pages = Math.max(1, Math.ceil(cards.length / DUELIST_AVATAR_PAGE_SIZE));
     this.page = Math.max(0, Math.min(pages - 1, this.page));
@@ -291,12 +278,26 @@ export class DuelistAvatarPicker {
     this.dialogElement.querySelector('#duelist-avatar-empty').hidden = cards.length > 0;
     this.dialogElement.querySelector('#duelist-avatar-grid').innerHTML = visible.map(avatar => {
       const state = getDuelistAvatarUnlockState(avatar, context);
-      return `<button class="duelist-avatar-card ${avatar.id === selected.id ? 'duelist-avatar-available duelist-avatar-card-current' : state.unlocked ? 'duelist-avatar-available' : 'duelist-avatar-locked'}" type="button" data-duelist-avatar-preview="${escapeHtml(avatar.id)}" tabindex="${avatar.id === this.previewId ? 0 : -1}" aria-pressed="${avatar.id === this.previewId}" aria-label="${escapeHtml(`Voir ${avatar.name}${state.unlocked ? avatar.id === selected.id ? ' — avatar actuel' : ' — disponible' : ` — verrouillé, ${state.progressLabel}`}`)}"><span class="duelist-avatar-card-portrait">${renderDuelistAvatarPortrait(avatar, { decorative: true })}</span><span class="duelist-avatar-card-badge">${avatar.id === selected.id ? '✓ Mon avatar' : state.unlocked ? 'Disponible' : 'À débloquer'}</span><strong>${escapeHtml(avatar.name)}</strong><span class="duelist-avatar-card-condition">${escapeHtml(state.unlocked ? (state.earned ? 'Acquis' : avatar.unlock.type === 'starter' ? 'Disponible dès le départ' : 'Condition remplie') : state.progressLabel)}</span>${progressMarkup(state, avatar.name)}</button>`;
+      const current = avatar.id === selected.id;
+      const inspected = avatar.id === this.previewId;
+      const series = seriesById.get(avatar.seriesId);
+      const badge = current ? '✓ Mon avatar' : state.unlocked ? 'Disponible' : 'À débloquer';
+      const condition = !state.unlocked ? state.progressLabel : state.earned ? 'Acquis'
+        : avatar.unlock.type === 'starter' ? 'Dès le départ' : 'Condition remplie';
+      const label = `${avatar.name} · ${series} · ${current ? 'Avatar actuel' : badge} · ${condition}`;
+      return `<button class="duelist-avatar-card ${state.unlocked ? 'duelist-avatar-available' : 'duelist-avatar-locked'}${current ? ' duelist-avatar-card-current' : ''}"
+          type="button" data-duelist-avatar-preview="${escapeHtml(avatar.id)}" tabindex="${inspected ? 0 : -1}"
+          aria-pressed="${inspected}" aria-label="${escapeHtml(label)}">
+        <span class="duelist-avatar-card-header">${initials(avatar)}<span>${escapeHtml(series)}</span></span>
+        <strong>${escapeHtml(avatar.name)}</strong>
+        <span class="duelist-avatar-card-badge">${badge}</span>
+        <span class="duelist-avatar-card-condition">${escapeHtml(condition)}</span>
+        ${progressMarkup(state, avatar.name)}
+      </button>`;
     }).join('');
     const detail = this.dialogElement.querySelector('#duelist-avatar-detail');
     detail.hidden = !this.previewId;
     if (!this.previewId) {
-      this.previewLifecycle.hide();
       delete detail.dataset.duelistAvatarId;
       detail.querySelector('.duelist-avatar-profile').replaceChildren();
       detail.querySelector('#duelist-avatar-selection-status').textContent = '';
@@ -308,54 +309,36 @@ export class DuelistAvatarPicker {
 
   _renderDetail(avatar, selected, context, goals) {
     const state = getDuelistAvatarUnlockState(avatar, context);
-    const series = DUELIST_SERIES.find(entry => entry.id === avatar.seriesId);
     const detail = this.dialogElement.querySelector('#duelist-avatar-detail');
     const previousPreviewId = detail.dataset.duelistAvatarId;
     if (previousPreviewId !== avatar.id) {
       detail.scrollTop = 0;
       detail.querySelector('#duelist-avatar-selection-status').textContent = '';
-      detail.querySelector('#duelist-avatar-svg-preview').innerHTML = renderDuelistAvatarPortrait(avatar);
     }
     const hint = goalHint(avatar, state, goals);
     detail.dataset.duelistAvatarId = avatar.id;
-    detail.querySelector('.duelist-avatar-detail-tag').textContent = series?.label || '';
-    detail.querySelector('.duelist-avatar-profile').innerHTML = `<p class="duelist-avatar-eyebrow">${state.unlocked ? 'Disponible dans votre collection' : 'Personnage à débloquer'}</p><h3 id="duelist-avatar-name">${escapeHtml(avatar.name)}</h3><p class="duelist-avatar-description">${escapeHtml(avatar.description)}</p><div id="duelist-avatar-condition" class="duelist-avatar-unlock ${state.unlocked ? 'duelist-avatar-unlocked' : ''}"><strong>${state.unlocked ? '✓ Disponible' : 'Condition de déblocage'}</strong><p>${escapeHtml(state.conditionLabel)}</p>${progressMarkup(state, avatar.name)}<p class="duelist-avatar-progress-label">${escapeHtml(state.progressLabel)}</p>${hint ? `<p class="duelist-avatar-hint">${escapeHtml(hint)}</p>` : ''}</div><button id="duelist-avatar-select" type="button" class="duelist-avatar-button duelist-avatar-use" ${!state.unlocked || avatar.id === selected.id || this.pending ? 'disabled' : ''}>${avatar.id === selected.id ? '✓ Avatar actuel' : !state.unlocked ? 'Personnage verrouillé' : this.pending ? 'Sélection…' : 'Utiliser cet avatar'}</button>`;
-    this._syncPreviewPresentation();
-    if (this.previewMode === '3d' && this.visible) void this.previewLifecycle.show(avatar, detail.querySelector('#duelist-avatar-preview-stage'));
-    if (this.onPreview && this.visible && previousPreviewId !== avatar.id) this.onPreview(avatar, detail.querySelector('.duelist-avatar-detail-art'));
-  }
-
-  _setPreviewState(state) {
-    this.previewState = state;
-    const status = this.dialogElement.querySelector('#duelist-avatar-preview-status');
-    if (status) status.textContent = state === 'loading' ? 'Chargement de la silhouette…' : '';
-    this.dialogElement.querySelectorAll('.duelist-avatar-rotation-buttons button').forEach(button => { button.disabled = state !== 'ready'; });
-  }
-
-  _syncPreviewPresentation() {
-    const detail = this.dialogElement.querySelector('#duelist-avatar-detail');
-    detail.dataset.previewMode = this.previewMode;
-    detail.querySelector('#duelist-avatar-svg-preview').hidden = this.previewMode === '3d';
-    detail.querySelector('#duelist-avatar-preview-stage').hidden = this.previewMode !== '3d';
-    detail.querySelector('#duelist-avatar-rotation-controls').hidden = this.previewMode !== '3d';
-    detail.querySelectorAll('[data-duelist-avatar-mode]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.duelistAvatarMode === this.previewMode)));
-  }
-
-  setPreviewMode(mode) {
-    if (this.disposed || !this.visible || !['portrait', '3d'].includes(mode)) return;
-    this.previewMode = mode;
-    this._syncPreviewPresentation();
-    if (mode === 'portrait') this.previewLifecycle.hide();
-    else {
-      const avatar = getDuelistAvatar(this.previewId);
-      if (avatar) void this.previewLifecycle.show(avatar, this.dialogElement.querySelector('#duelist-avatar-preview-stage'));
-    }
+    detail.querySelector('.duelist-avatar-profile').innerHTML = `
+      <div class="duelist-avatar-profile-heading">
+        ${initials(avatar)}
+        <div><p class="duelist-avatar-eyebrow">${escapeHtml(seriesById.get(avatar.seriesId))}</p>
+          <h3 id="duelist-avatar-name">${escapeHtml(avatar.name)}</h3></div>
+      </div>
+      ${aliasList(avatar)}
+      <div id="duelist-avatar-condition" class="duelist-avatar-unlock ${state.unlocked ? 'duelist-avatar-unlocked' : ''}">
+        <strong>${state.unlocked ? '✓ Disponible' : 'Condition de déblocage'}</strong>
+        <p>${escapeHtml(state.conditionLabel)}</p>
+        ${progressMarkup(state, avatar.name)}
+        <p class="duelist-avatar-progress-label">${escapeHtml(state.progressLabel)}</p>
+        ${hint ? `<p class="duelist-avatar-hint">${escapeHtml(hint)}</p>` : ''}
+      </div>
+      <button id="duelist-avatar-select" type="button" class="duelist-avatar-button duelist-avatar-use"
+        ${!state.unlocked || avatar.id === selected.id || this.pending ? 'disabled' : ''}>
+        ${avatar.id === selected.id ? '✓ Avatar actuel' : !state.unlocked ? 'Personnage verrouillé' : this.pending ? 'Sélection…' : 'Utiliser cet avatar'}
+      </button>`;
   }
 
   open() {
     if (this.disposed) return;
-    this.previewMode = 'portrait';
-    this.previewLifecycle.hide();
     this.visible = true;
     this.previewId = this.getProfile()?.selectedAvatarId || DEFAULT_DUELIST_AVATAR_ID;
     this.query = '';
@@ -371,9 +354,6 @@ export class DuelistAvatarPicker {
   close() {
     if (this.disposed) return;
     this.visible = false;
-    this.previewMode = 'portrait';
-    this.previewLifecycle.hide();
-    this._syncPreviewPresentation();
     if (this.closeDialog) this.closeDialog(this.dialogElement);
     else this.dialogElement.classList.add('hidden');
   }
@@ -435,13 +415,11 @@ export class DuelistAvatarPicker {
     if (this.disposed) return;
     this.disposed = true;
     this.visible = false;
-    this.previewLifecycle.dispose();
     this.dialogObserver?.disconnect();
     this.rootElement.removeEventListener('click', this._onRootClick);
     this.dialogElement.removeEventListener('click', this._onClick);
     this.dialogElement.removeEventListener('keydown', this._onKey);
     this.dialogElement.removeEventListener('input', this._onInput);
     this.dialogElement.removeEventListener('change', this._onChange);
-    this.dialogElement.removeEventListener('duelist-avatar-preview-unavailable', this._onPreviewUnavailable);
   }
 }

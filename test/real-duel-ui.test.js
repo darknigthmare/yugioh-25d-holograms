@@ -817,7 +817,7 @@ test('RealDuelView lazily mounts one non-interactive layer without moving the bo
   );
   assert.equal(
     layer.style.getPropertyValue('--real-environment-backdrop-fallback'),
-    'url("/environments/field-spells/59197169-yami-original.webp")'
+    'none'
   );
   assert.equal(
     layer.style.getPropertyValue('--real-environment-backdrop-opacity'),
@@ -901,7 +901,7 @@ test('RealDuelView crossfades safe dedicated backdrops without moving gameplay n
     'the outgoing artwork retains its own edge colors while fading');
 });
 
-test('RealDuelView exposes only fallback until decode and rejects stale or disposed loads', async () => {
+test('RealDuelView exposes a plain surface until decode and rejects stale or disposed loads', async () => {
   const fixture = createDomFixture();
   const imageHarness = createDeferredImageHarness();
   const view = new RealDuelView({
@@ -927,7 +927,7 @@ test('RealDuelView exposes only fallback until decode and rejects stale or dispo
   assert.equal(
     backdropLayers.find(child => child.dataset.active === 'true')
       .style.backgroundImage,
-    'url("/environments/field-spells/59197169-yami-original.webp")'
+    'none'
   );
   assert.equal(
     backdropLayers.some(child => child.style.backgroundImage.includes(
@@ -946,7 +946,7 @@ test('RealDuelView exposes only fallback until decode and rejects stale or dispo
   assert.equal(
     backdropLayers.find(child => child.dataset.active === 'true')
       .style.backgroundImage,
-    'url("/environments/field-spells/22702055-umi-original.webp")'
+    'none'
   );
 
   imageHarness.requests[0].resolve();

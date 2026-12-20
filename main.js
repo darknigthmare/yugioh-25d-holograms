@@ -62,9 +62,10 @@ import {
   STARTER_CARDS,
   EXTRA_DECK_CARDS,
   getCardCroppedImageUrl,
+  getInspectionImageUrl,
   getCardImageUrl
 } from './src/cards.js';
-import { escapeHtml, safeImageUrl } from './src/security.js';
+import { escapeHtml, safeCardBackUrl } from './src/security.js';
 import { BROWSE_PILE, nativePileActions } from './src/ui/NativePileActions.js';
 import { createCardPrint } from './src/ui/CardPrint.js';
 import { animateBoardActivation, publicActivation } from './src/ui/SpellTrapEffects.js';
@@ -88,7 +89,7 @@ import './src/ui/TokenModelAtlas.css';
 import { BoardDuelEvents, renderChainRows } from './src/ui/BoardDuelEvents.js';
 import './src/ui/BoardDuelEvents.css';
 import { builderMatches, cardIdentity, cardReference } from './src/ui/CardIdentity.js';
-import { refreshArtwork } from './src/ui/ArtworkStorage.js';
+import { deckArtwork, refreshArtwork } from './src/ui/ArtworkStorage.js';
 import progress from './src/ui/DuelProgressSnapshot.json';
 import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
 import './src/ui/DuelHUD.css';
@@ -107,13 +108,13 @@ const privateCardInspection = new PrivateCardInspection({
   documentRef: document,
   cardDetails: (card, gameState) => gameState?.resources
     ? nativeCatalogueToolkit?.createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
-  imageUrl: card => safeImageUrl(card.image_url, getCardImageUrl(card.id))
+  imageUrl: card => getInspectionImageUrl(card.id)
 });
 const publicCardConfirmation = new PublicCardConfirmation({
   documentRef: document,
   cardDetails: (card, gameState) => gameState?.resources
     ? nativeCatalogueToolkit?.createNativeCardPresentationTemplate(gameState.resources, card.id) : null,
-  imageUrl: card => safeImageUrl(card.image_url, getCardImageUrl(card.id))
+  imageUrl: card => getInspectionImageUrl(card.id)
 });
 let pendingMatchLaunch = null;
 let duelLaunchGeneration = 0;
@@ -138,7 +139,6 @@ let lpAnnouncementTimeout = null;
 const MAX_LOG_ENTRIES = 180;
 
 const STORAGE_KEYS = Object.freeze({
-  proxyArt: 'ygo_proxy_art_v1',
   muted: 'ygo_muted',
   audioMix: 'ygo_audio_mix_v1',
   voiceCommentary: 'ygo_voice_commentary',
@@ -516,11 +516,6 @@ sealedTrigger.addEventListener('click', async () => {
     sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
   } finally { sealedTrigger.disabled = false; }
 });
-function setProxyArt(enabled, persist=true) {
-  document.body.classList.toggle('show-proxy-art',enabled);
-  if (persist) writeStoredValue(STORAGE_KEYS.proxyArt, String(enabled));
-}
-setProxyArt(readStoredValue(STORAGE_KEYS.proxyArt) === 'true',false);
 const artworkDialog = document.getElementById('artwork-modal');
 const artworkTrigger = document.getElementById('btn-open-artwork');
 const artworkStatus = document.getElementById('artwork-status');
@@ -536,30 +531,34 @@ const artworkReady = refreshArtwork().then(count => {
   if (count && currentSelectedDeckId === 'custom') initDeckBuilderUI();
   return true;
 }, () => false);
-artworkTrigger.addEventListener('click', async () => {
+const deckArtButton = document.getElementById('builder-images');
+artworkTrigger.addEventListener('click', () => showArtwork(artworkTrigger));
+deckArtButton.addEventListener('click', () => showArtwork(deckArtButton));
+async function showArtwork(trigger) {
+  if (artworkTrigger.disabled) return;
+  const fromDeck = trigger === deckArtButton;
   const revision = dialogNavigationRevision;
-  artworkTrigger.disabled = true;
+  artworkTrigger.disabled = deckArtButton.disabled = true;
   try {
     const [{ openLibrary }, resources, storageReady] = await Promise.all([
       import('./src/ui/ArtworkLibrary.js'), ensureNativeCatalogue(), artworkReady
     ]);
     if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
     artworkLibrary = openLibrary(artworkDialog, resources, nativeCatalogueToolkit, {
-      addCard:addSealedCard, storageReady, updateCount:artworkCount,
-      showProxies:document.body.classList.contains('show-proxy-art'), setProxies:setProxyArt,
+      addCard:addSealedCard, storageReady, updateCount:artworkCount, fromDeck,
       deck:() => [...customDeckMainIds,...customDeckExtraIds,...customDeckSideIds],
       close:() => {
         artworkLibrary = null;
         if (currentSelectedDeckId === 'custom') initDeckBuilderUI();
-        openDialog(startModal,artworkTrigger);
-        requestAnimationFrame(() => artworkTrigger.scrollIntoView({block:'center'}));
+        openDialog(startModal,trigger);
+        requestAnimationFrame(() => trigger.scrollIntoView({block:'center'}));
       }
     });
     openDialog(artworkDialog,artworkDialog.querySelector('#al-search'));
   } catch {
     artworkStatus.textContent = 'Bibliothèque indisponible. Réessayez après le chargement du catalogue.';
-  } finally { artworkTrigger.disabled = false; }
-});
+  } finally { artworkTrigger.disabled = deckArtButton.disabled = false; }
+}
 
 const galleryDialog = document.getElementById('monster-gallery-modal');
 const galleryTrigger = document.getElementById('btn-open-gallery');
@@ -1642,7 +1641,7 @@ updateCommentaryControl();
 
 if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
   settingsBtn.addEventListener('click', () => {
-    inputCardBack.value = readStoredValue('custom_card_back', '');
+    inputCardBack.value = safeCardBackUrl(readStoredValue('custom_card_back', ''));
     inputCardBack.removeAttribute('aria-invalid');
     if (realEnvironmentSelect) {
       realEnvironmentSelect.value = realBaseEnvironmentId;
@@ -1658,10 +1657,10 @@ if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
 
   closeSettingsBtn.addEventListener('click', () => {
     const requestedUrl = inputCardBack.value.trim();
-    const validatedUrl = requestedUrl ? safeImageUrl(requestedUrl) : '';
+    const validatedUrl = requestedUrl ? safeCardBackUrl(requestedUrl) : '';
     if (requestedUrl && !validatedUrl) {
       inputCardBack.setAttribute('aria-invalid', 'true');
-      announceStatus("L’URL du dos de carte doit utiliser HTTP ou HTTPS.");
+      announceStatus("Choisissez une image disponible avec une adresse HTTP ou HTTPS.");
       inputCardBack.focus();
       return;
     }
@@ -2490,9 +2489,9 @@ document.getElementById('builder-card-filter')?.addEventListener('change', filte
 
 function renderBuilderCardFace(cardItem, template) {
   const image = template.image_url_cropped || getCardCroppedImageUrl(template.id);
-  cardItem.style.backgroundImage = `url("${image}")`;
   const print = createCardPrint(template, image);
   if (print) cardItem.appendChild(print);
+  else if (image && image !== '/custom-card-back.png') cardItem.style.backgroundImage = `url("${image}")`;
 }
 
 function initDeckBuilderUI() {
@@ -2610,6 +2609,18 @@ function updateDeckBuilderList() {
   const totalCount = customDeckMainIds.length;
   document.getElementById('deck-size-val').textContent = `Main: ${totalCount} / Extra: ${customDeckExtraIds.length} / Side: ${customDeckSideIds.length}`;
 
+  const coverage = deckArtwork([...customDeckMainIds,...customDeckExtraIds,...customDeckSideIds]);
+  const summary = document.getElementById('builder-image-count');
+  const included = coverage.front + coverage.bundled;
+  const detail = [included + (included === 1 ? ' incluse' : ' incluses'),
+    coverage.personal && coverage.personal + (coverage.personal === 1 ? ' personnelle' : ' personnelles'),
+    coverage.missing && coverage.missing + (coverage.missing === 1 ? ' manquante' : ' manquantes'),
+    coverage.unknown && coverage.unknown + ' à vérifier'];
+  summary.textContent = coverage.total
+    ? 'Images · ' + (included + coverage.personal) + ' / ' + coverage.total + (coverage.total === 1 ? ' référence · ' : ' références · ') + detail.filter(Boolean).join(' · ')
+    : 'Les images sont comptées une fois par référence.';
+  deckArtButton.textContent = coverage.missing ? 'Voir les images manquantes' : 'Voir les images du Deck';
+  deckArtButton.hidden = !coverage.total;
   const validityBadge = document.getElementById('deck-validity-badge');
   const validation = validateCustomDeck(getCustomDeckCards(), selectedGameMode, nativeBuilderOptions());
   const customDeckIsValid = validation.valid;
@@ -4157,10 +4168,7 @@ function updateInspector(card) {
 
   const atk = typeof card.getAtk === 'function' ? card.getAtk() : (card.atk !== undefined ? card.atk : 0);
   const def = typeof card.getDef === 'function' ? card.getDef() : (card.def !== undefined ? card.def : 0);
-  const imgUrl = safeImageUrl(
-    card.image_url,
-    getCardImageUrl(card.id)
-  );
+  const imgUrl = getInspectionImageUrl(card.id);
   const printed = card.isToken ? null : cardIdentity(card.id);
   const record = printed && cardReference(card);
   const safeName = escapeHtml(printed?.fr || card.name);
@@ -4180,7 +4188,7 @@ function updateInspector(card) {
 
   const markup = `
     <div class="inspector-image-wrapper">
-      <img src="${escapeHtml(imgUrl)}" alt="${safeName}">
+      ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="${safeName}">` : ''}
     </div>
     <div class="inspector-title">${safeName}</div>
     ${record ? `<a class="inspector-official" href="${escapeHtml(record.url)}" target="_blank" rel="noopener noreferrer">Fiche ${record.provider}${printed.cid ? " · " + printed.cid : ""} ↗</a>` : ''}
@@ -5183,13 +5191,10 @@ function displaySearchResults(cards) {
     // Use cropped image for search result thumbnail
     const thumbnail = document.createElement('div');
     thumbnail.className = 'result-card-img';
-    const thumbnailUrl = safeImageUrl(
-      card.image_url_cropped,
-      getCardCroppedImageUrl(card.id)
-    );
-    const proxy = createCardPrint(card, thumbnailUrl);
-    if (proxy) thumbnail.appendChild(proxy);
-    else thumbnail.style.backgroundImage = `url("${thumbnailUrl}")`;
+    const thumbnailUrl = getCardCroppedImageUrl(card.id);
+    const print = createCardPrint(card, thumbnailUrl);
+    if (print) thumbnail.appendChild(print);
+    else if (thumbnailUrl !== '/custom-card-back.png') thumbnail.style.backgroundImage = `url("${thumbnailUrl}")`;
 
     const cardName = document.createElement('div');
     cardName.className = 'result-card-name';
@@ -5197,7 +5202,7 @@ function displaySearchResults(cards) {
     div.append(thumbnail, cardName);
 
     const destination = isTemplateExtraDeckCard(card) ? 'votre Extra Deck' : 'votre main';
-    div.title = `Ajouter ${card.name} (${card.id}) à ${destination}${proxy ? ' · Proxy' : ''}`;
+    div.title = `Ajouter ${card.name} (${card.id}) à ${destination}`;
     div.setAttribute('aria-label', div.title);
     div.addEventListener('click', () => {
       if (!game || game.winner) return;
@@ -5825,8 +5830,6 @@ function syncZoneCard(zoneEl, card, side) {
 
       const holo = zoneEl.querySelector('.monster-hologram-entity');
       if (holo) {
-        const atk = typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
-        const def = typeof card.getDef === 'function' ? card.getDef() : card.def;
         if (card.position === 'defense') holo.classList.add('defense-mode');
         else holo.classList.remove('defense-mode');
 
@@ -5834,6 +5837,8 @@ function syncZoneCard(zoneEl, card, side) {
         else holo.classList.remove('face-down');
 
         if (!concealIdentity) {
+          const atk = typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
+          const def = typeof card.getDef === 'function' ? card.getDef() : card.def;
           holo.dataset.uid = card.uid;
           holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
           holo.classList.toggle('power-aura', atk >= 2500);

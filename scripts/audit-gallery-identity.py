@@ -29,8 +29,12 @@ def check(page, url, width, output):
         status = prefix + ('code' if prefix == '#mg-' else 'meta')
         assert code in page.inner_text(status)
         assert page.get_attribute(prefix + 'credit', 'data-origin') == origin
-        if origin in ('portrait', 'emblem'):
-            assert 'Proxy' in page.inner_text(prefix + 'credit')
+        if origin == 'missing':
+            assert 'Sans illustration' in page.inner_text(prefix + 'credit')
+            assert not page.locator(prefix + 'source img').count()
+            assert not page.is_visible(prefix + 'tools')
+            if cid:
+                assert 'CID ' + str(cid) in page.inner_text(prefix + 'source')
         link = page.locator(prefix + 'official')
         assert link.is_visible() and link.get_attribute('target') == '_blank'
         assert set(link.get_attribute('rel').split()) >= {'noopener', 'noreferrer'}
@@ -62,25 +66,30 @@ def check(page, url, width, output):
 
     prefix = '#mg-'
     click('#btn-open-gallery')
-    page.wait_for_selector('#mg-host canvas')
-    selected('dragon blanc aux yeux bleus', '89631139', 4007, 'reference', 'dragon')
+    page.wait_for_selector('#mg-source img')
+    selected('dragon blanc aux yeux bleus', '89631139', 4007, 'front', 'dragon')
     assert 'Blue-Eyes White Dragon' in page.inner_text('#mg-name')
-    selected('38578076', '100459002', 23566, 'portrait', 'code-imprime')
-    selected('68811206', '68811206', None, 'portrait', 'sans-cid')
-    selected('Blue–Eyes White Dragon', '89631139', 4007, 'reference')
+    selected('38578076', '100459002', 23566, 'missing', 'code-imprime')
+    selected('68811206', '68811206', None, 'missing', 'sans-cid')
+    selected('Blue–Eyes White Dragon', '89631139', 4007, 'front')
+    page.fill('#mg-query', 'CID 4041')
+    page.wait_for_function("() => document.querySelector('#mg-count').innerText.startsWith('2 ')")
+    assert set(page.locator('#mg-grid button').evaluate_all('nodes=>nodes.map(el=>el.dataset.id)')) == {'36996508','46986414'}
     selected('gadget cyberse', '00645087', 13039, 'bundled')
     assert 'Gadget Cyberse' in page.inner_text('#mg-name') and 'Cyberse Gadget' in page.inner_text('#mg-name')
     clear()
 
     prefix = '#sg-'
     click('#btn-open-sigils')
-    page.wait_for_selector('#sg-art .sg-picture')
-    selected('double invocation', '43422537', 7219, 'image', 'double-invocation')
+    page.wait_for_selector('#sg-source img')
+    selected('double invocation', '43422537', 7219, 'front', 'double-invocation')
     assert 'Double Summon' in page.inner_text('#sg-name')
-    selected('pot de cupidite', '55144522', 4844, 'image')
+    selected('pot de cupidite', '55144522', 4844, 'front')
     assert page.is_disabled('#sg-add')
-    selected('00000483','00000483',21470,'emblem','proxy')
-    selected('Double Summon','43422537',7219,'image')
+    selected('00000483','00000483',21470,'missing','sans-image')
+    selected('CID 21470','00000483',21470,'missing')
+    selected('DUAD-FR059','00000483',21470,'missing')
+    selected('Double Summon','43422537',7219,'front')
     selected('Duo Ojama','14470845',13296,'bundled','piege')
     clear()
     assert not errors and not page.evaluate('csp'), [errors,page.evaluate('csp')]

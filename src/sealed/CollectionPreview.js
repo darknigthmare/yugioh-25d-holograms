@@ -1,20 +1,21 @@
-import { TokenModelAtlasPreview } from '../ui/TokenModelAtlasPreview.js';
-import { createHologramMonsterModel } from '../ui/HologramMonsterModels.js';
-import { getSealedCard } from './Products.js';
-
-// Share the atlas camera, controls and renderer lifetime. Resolve only public
-// printed monsters and never request avatar assets or a scene from a duel.
-export class CollectionPreview extends TokenModelAtlasPreview {
-  setAvatar(id) {
-    const card = getSealedCard(id);
-    if (this.disposed || card?.card_type !== 'monster') throw new Error('Monstre indisponible');
-    this._disposeCurrentModel();
-    this.presentationId = id;
-    this.model = createHologramMonsterModel(card, { defense:this.defense });
-    this.frameModel();
-    this.renderer.domElement.setAttribute('aria-label', 'Modèle 3D de ' + card.name);
-    this.host.dataset.tokenPose = this.defense ? 'defense' : 'attack';
-    this.recenter();
-    return true;
-  }
+// Reuse the already loaded scan. Its physical finish can differ from the
+// selected proxy. This toggle is local to the inspector and never equips it.
+export function bindScanToggle(button, sample, name) {
+  const foil = sample.querySelector('.foil-card');
+  const scan = foil?.querySelector('.foil-scan');
+  if (!scan) return false;
+  const label = foil.getAttribute('aria-label');
+  const showScan = enabled => {
+    sample.classList.toggle('se-scan-only',enabled);
+    button.setAttribute('aria-pressed',String(enabled));
+    button.textContent = enabled ? 'Voir le proxy' : 'Voir le scan';
+    foil.setAttribute('aria-label',enabled ? name + ' · Scan sans effet ajouté' : label);
+  };
+  showScan(false);
+  button.addEventListener('click', () => showScan(button.getAttribute('aria-pressed') !== 'true'));
+  scan.addEventListener('error', () => {
+    showScan(false);
+    button.remove();
+  }, {once:true});
+  return true;
 }

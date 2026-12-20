@@ -78,10 +78,10 @@ test('iconic creatures have distinct silhouettes and attacks selected by canonic
   assert.equal(resolveHologramMonsterProfile({ race: 'Sea Serpent', attribute: 'WATER' }).family, 'aquatic');
 });
 
-test('field synchronization reuses models, honors position and releases changed or concealed creatures', () => {
+test('field synchronization uses a neutral ring, honors the position and keeps DOM references visible', () => {
   const { scene, pending } = fixture();
   const publicCard = { id: '89631139', race: 'Dragon', imageUrl: 'secret-url', uid: 'private-card-uid' };
-  assert.deepEqual(scene.updateFieldHolograms([descriptor('89631139', { card: publicCard, worldPosition: [1, 0.7, 3] })]), { renderedKeys: ['public-89631139'] });
+  assert.deepEqual(scene.updateFieldHolograms([descriptor('89631139', { card: publicCard, worldPosition: [1, 0.7, 3] })]), { renderedKeys: [] });
   const first = scene._fieldHolograms.get('public-89631139').object;
   assert.deepEqual(first.position.toArray(), [1, 0.7, 3]);
   assert.equal(first.rotation.y, Math.PI);
@@ -95,7 +95,13 @@ test('field synchronization reuses models, honors position and releases changed 
   assert.notEqual(defense, first);
   assert.equal(geometryDisposals, first.children.length);
   assert.equal(defense.rotation.y, 0);
-  assert.ok(defense.userData.partNames.includes('defense-barrier'));
+  assert.deepEqual(defense.children.map(mesh => mesh.name), ['defense-ring']);
+  assert.deepEqual(first.children.map(mesh => mesh.name), ['attack-ring']);
+  for (const pulse of [first, defense]) {
+    assert.equal(pulse.children[0].geometry.type, 'RingGeometry');
+    assert.equal(pulse.children[0].material.map, null);
+    assert.equal(pulse.userData.profile, undefined);
+  }
   let hiddenReads = 0;
   const hidden = { owner: 'opponent', faceUp: false, get card() { hiddenReads += 1; throw new Error('private identity accessed'); } };
   scene.updateFieldHolograms([hidden]);
@@ -146,7 +152,7 @@ test('combat owns RAF only through its final frame and uses existing public mons
   assert.equal(harness.scene._combatEffects.length, 0);
   assert.equal(harness.pending.size, 0);
   assert.equal(harness.scene.running, false);
-  assert.equal(harness.scene.scene.children.length, 1, 'the effect leaves the persistent creature untouched');
+  assert.equal(harness.scene.scene.children.length, 1, 'the effect leaves the public zone pulse untouched');
 });
 
 test('attacks aim above board centers while absolute endpoints and spell locations remain explicit', () => {

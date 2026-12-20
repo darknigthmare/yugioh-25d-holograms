@@ -86,8 +86,6 @@
   .al-load summary {font-size:13px}
 }
 .al-options {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;margin:12px 0;color:#b9c9e5;font-size:13px}
-.al-options label {display:flex;align-items:center;gap:9px;cursor:pointer}
-#al-proxies {min-height:0;accent-color:#7be4f3;width:17px;height:17px;flex-shrink:0}
 #al-en {font-size:13px;color:#b9c9e5;margin:0 0 7px}
 #al-en:empty,#al-stats:empty {display:none}
 #al-stats {font-variant-numeric:tabular-nums;margin:6px 0;color:#b2e3f3}

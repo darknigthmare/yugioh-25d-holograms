@@ -134,7 +134,7 @@ test('appearance resolution uses the catalogue without inspecting supplied priva
   fallback.dispose();
 });
 
-test('Scene3D retains pre-mount choices, swaps only changed avatars and disposes replaced models', () => {
+test('Scene3D retains pre-mount choices, swaps only changed console cues without mounting a character', () => {
   const scene = new RealDuelScene3D({ documentRef: null, windowRef: { matchMedia: () => ({ matches: true }) } });
   assert.equal(scene.setDuelistAvatars({ playerAvatarId: 'jaden', opponentAvatarId: 'pegasus' }), true);
   assert.deepEqual(scene.getDuelistAvatars(), { playerAvatarId: 'jaden', opponentAvatarId: 'pegasus' });
@@ -142,8 +142,9 @@ test('Scene3D retains pre-mount choices, swaps only changed avatars and disposes
   scene.setDuelistAvatars(scene.getDuelistAvatars());
   const beforePlayer = scene._duelistAvatars.get('player');
   const beforeOpponent = scene._duelistAvatars.get('opponent');
-  assert.equal(scene.scene.getObjectByName('player-character').userData.avatarId, 'jaden');
-  assert.equal(scene.scene.getObjectByName('opponent-character').userData.avatarId, 'pegasus');
+  assert.equal(beforePlayer.avatarId, 'jaden');
+  assert.equal(beforeOpponent.avatarId, 'pegasus');
+  assert.equal(scene.scene.children.length, 0);
   assert.equal(scene._requiresAnimationFrame(), false);
   scene.setDuelistAvatars({ playerAvatarId: 'kaiba' });
   assert.equal(beforePlayer.disposed, true);
@@ -152,16 +153,16 @@ test('Scene3D retains pre-mount choices, swaps only changed avatars and disposes
   scene.setDuelistAvatars({ playerAvatarId: 'not-a-character' });
   assert.equal(scene.getDuelistAvatars().playerAvatarId, 'kaiba');
   scene._boundMotionPreference({ matches: false });
-  assert.equal(scene._updateDuelistAvatars(16), true);
-  assert.notEqual(scene._duelistAvatars.get('player').group.getObjectByName('duelist-gaze-rig').rotation.y, 0);
+  assert.equal(scene._updateDuelistAvatars(16), false);
+  assert.equal(scene.scene.children.length, 0);
   scene._boundMotionPreference({ matches: true });
-  assert.equal(scene._duelistAvatars.get('player').group.getObjectByName('duelist-gaze-rig').rotation.y, 0);
+  assert.equal(scene.scene.children.length, 0);
   scene._destroyRenderer();
   assert.equal(beforeOpponent.disposed, true);
   assert.equal(scene._duelistAvatars.size, 0);
 });
 
-test('actual avatars request idle RAF while reduced motion and visibility stop their movement', () => {
+test('public console cues have no idle RAF and respect visibility and motion preferences', () => {
   let now = 0;
   const pending = new Map();
   let next = 0;
@@ -178,6 +179,8 @@ test('actual avatars request idle RAF while reduced motion and visibility stop t
   scene.setDuelistAvatars({ playerAvatarId: 'yusei', opponentAvatarId: 'kaiba' });
   scene.active = true;
   scene.start();
+  assert.equal(pending.size, 0);
+  assert.equal(scene.playDuelistDamage({ owner: 'player', amount: 1500 }), true);
   assert.equal(pending.size, 1);
   const frame = time => { const [handle, callback] = pending.entries().next().value; pending.delete(handle); now = time; callback(time); };
   frame(16); frame(32);
@@ -193,6 +196,6 @@ test('actual avatars request idle RAF while reduced motion and visibility stop t
   assert.equal(scene._duelistAnimationElapsed, pausedElapsed);
   scene._boundMotionPreference({ matches: true });
   assert.equal(pending.size, 0);
-  assert.equal(scene._duelistAvatars.get('player').group.getObjectByName('duelist-gaze-rig').rotation.y, 0);
+  assert.equal(scene.scene.children.length, 0);
   scene._destroyRenderer();
 });

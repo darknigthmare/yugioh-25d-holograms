@@ -1,6 +1,8 @@
-import { cardIdentity } from '../ui/CardIdentity.js';
+import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { bindScanToggle } from './CollectionPreview.js';
+import { cardIdentity, cardReference } from '../ui/CardIdentity.js';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
-import { PRODUCTS, productGuide, getSealedCard, SEALED_CARD_IDS } from './Products.js';
+import { PRODUCTS, productGuide, packagePrint, getSealedCard, SEALED_CARD_IDS } from './Products.js';
 import { ALBUM_KEY, addProduct, printKey, restoreAlbum, serializeAlbum } from './Album.js';
 import { FINISHES, createFoilCard } from './Finishes.js';
 import { createPackaging, PACKAGING_OPEN_MS, setPackagingLogo } from './Packaging.js';
@@ -74,7 +76,7 @@ function finishTag(key) {
 const finishes = Object.entries(FINISHES).map(([key, f]) => [key, f.label]);
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pad = n => String(n).padStart(2, '0');
-const cardName = c => getSealedCard(c.id).name;
+const cardName = c => cardIdentity(c.id)?.fr || getSealedCard(c.id).name;
 const normalized = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const format = n => n.toLocaleString('fr-FR');
 const pageSize = 36;
@@ -84,8 +86,6 @@ const isListed = card => hasPrintReference(card.id,card.rarity);
 const printCaption = card => references(card)[0]?.code ?? 'Finition libre';
 const printBadge = card => span('se-proxy', 'Proxy · ' + printCaption(card));
 const drawLabel = mode => mode === 'classic' ? 'Finitions libres' : 'Raretés répertoriées';
-const productPackaging = (product, mode, options) => createPackaging(mode === 'classic' && product.classicCoverCard
-  ? { ...product, coverCard: product.classicCoverCard } : product, options);
 const matchCard = (card, query) => {
   const c = getSealedCard(card.id);
   const identity = cardIdentity(c.id);
@@ -291,7 +291,8 @@ export class SealedRoom {
     this.content.append(stage,shelf);
     const renderStage = product => {
       this.product = product;
-      this.theme(product);
+      const print = packagePrint(product,this.mode);
+      this.theme(print);
       for (const b of products.children) {
         const current = b.dataset.productId === product.id;
         b.setAttribute('aria-pressed', String(current));
@@ -301,7 +302,7 @@ export class SealedRoom {
             products.scrollLeft += delta - (products.clientWidth - b.offsetWidth) / 2;
         }
       }
-      const pack = productPackaging(product,this.mode);
+      const pack = createPackaging(print);
       const hero = button('', event => {
         if (event.target.closest('.pkg-fit')) this.unseal();
       }, null, 'se-hero');
@@ -311,8 +312,8 @@ export class SealedRoom {
       if (product.kind === 'booster') bindTear(hero, pack, () => this.unseal());
       const open = button('Ouvrir', () => this.unseal(), 'se-open', 'se-primary','open');
       const info = div('se-copy',
-        div('se-kicker', product.format, span('', product.code)),
-        node('h3','se-headline', product.name),
+        div('se-kicker', product.format, span('', 'Simulation')),
+        node('h3','se-headline', print.name),
         node('p','se-desc', product.description),
         div('se-facts', div('',icon('pack'),product.composition),div('',icon('gem'),product.guarantee)),
         div('se-actions', open, button('Voir les raretés', () => this.guide(product), 'se-product-guide', 'se-link')),
@@ -329,7 +330,8 @@ export class SealedRoom {
       products.replaceChildren();
       products.scrollLeft = 0;
       for (const product of visible) {
-        const thumb = div('se-thumb', productPackaging(product,this.mode, {small:true}));
+        const print = packagePrint(product,this.mode);
+        const thumb = div('se-thumb', createPackaging(print, {small:true}));
         const b = button('', () => {
           playPackSound('select');
           renderStage(product);
@@ -337,7 +339,8 @@ export class SealedRoom {
         }, null,'se-product');
         Object.assign(b.dataset, {productId:product.id,kind:product.kind,count:product.count});
         b.append(thumb, span('se-product-name',product.format),span('se-product-size',product.count + (product.count === 1 ? ' carte' : ' cartes')));
-        b.title = product.name;
+        b.title = print.name;
+        b.setAttribute('aria-label', product.format + ' · ' + print.name + ' · ' + product.count + (product.count === 1 ? ' carte' : ' cartes'));
         products.append(b);
       }
       renderStage(visible.includes(this.product) ? this.product : visible[0]);
@@ -355,7 +358,8 @@ export class SealedRoom {
 
   theme(product) {
     this.root.style.setProperty('--glow', themes[product.theme]);
-    this.root.style.setProperty('--mural', 'url("/sealed/' + product.theme + '.webp")');
+    const art = getLocalCardImagePath(product.artworkId,'cropped');
+    this.root.style.setProperty('--mural',art ? 'url("' + art + '")' : 'none');
   }
 
   unseal(repeat = false) {
@@ -380,14 +384,13 @@ export class SealedRoom {
     const {product, batches} = this.album.last;
     this.product = product;
     if (this.kind !== 'all' && this.kind !== product.kind) this.kind = 'all';
-    this.theme(product);
+    const part = packagePrint(product,this.album.last.mode,index);
+    this.theme(part);
     const current = !repeat && !index && this.content.querySelector('.se-hero .packaging');
-    const part = index ? {...product, kind:batches[index].deck ? 'tuck':'booster',count:batches[index].cards.length,
-      format:batches[index].label} : product;
-    const pack = current || productPackaging(part,this.album.last.mode);
+    const pack = current || createPackaging(part);
     this.screen('opening');
     const wrapper = div('se-hero', pack);
-    const label = node('h3','se-opening-title',index ? part.format : product.name);
+    const label = node('h3','se-opening-title',index ? part.format : part.name);
     const skip = button('Passer', () => this.reveal(index,0), 'se-skip','se-link');
     this.content.append(div('se-unwrapping',div('se-pedestal',wrapper),label,skip));
     const foil = ['booster','blister'].includes(part.kind);
@@ -425,7 +428,7 @@ export class SealedRoom {
     if (last) next.id = 'se-all';
     else row.append(button('Tout révéler', () => this.summary(index), 'se-all', 'se-link','grid'));
     const copy = div('se-copy',counter,meter,finishTag(card.rarity),
-      node('h3','se-card-title',template.name),printBadge(card),node('p','se-desc',finish.description),row,
+      node('h3','se-card-title',cardName(card)),printBadge(card),node('p','se-desc',finish.description),row,
       button('Examiner la carte', () => this.inspect(card),'se-zoom','se-link','gem'));
     copy.setAttribute('aria-live','polite');
     const stage = div('se-stage se-revealing', div('se-pedestal', art), copy);
@@ -452,7 +455,8 @@ export class SealedRoom {
   summary(index) {
     this.screen('summary');
     const {product, batches} = this.album.last;
-    this.theme(product);
+    const print = packagePrint(product,this.album.last.mode);
+    this.theme(print);
     this.product = product;
     const batch = batches[index];
     const actions = div('se-actions');
@@ -460,7 +464,7 @@ export class SealedRoom {
     if (batch.deck) actions.append(button('Utiliser le Deck', () => this.useDeck(batch), 'se-import','se-primary','pack'));
     if (move) actions.append(button('Ouvrir le lot suivant', () => this.openBatch(index+1),'se-next-batch','se-primary','open'));
     else actions.append(button('Ouvrir à nouveau', () => this.unseal(true),'se-repeat',batch.deck ? 'se-link':'se-primary','open'));
-    const head = div('se-page-head',div('',div('se-kicker',product.format),node('h3','',product.name)),actions);
+    const head = div('se-page-head',div('',div('se-kicker',product.format,span('','Simulation')),node('h3','',print.name)),actions);
     const note = div('se-receipt',icon('album'),product.count + (product.count === 1 ? ' carte ajoutée' : ' cartes ajoutées')
       + ' à la collection' + (batches.length > 1 ? ' · ' + batches.length + ' lots' : '')
       + ' · ' + drawLabel(this.album.last.mode));
@@ -614,7 +618,7 @@ export class SealedRoom {
       for (const b of controls.children) b.setAttribute('aria-pressed', String(b.dataset.finish === id));
       const ids = mode.value === 'same' ? [sampleId] : pool(id);
       const selectedId = ids.includes(sampleId) ? sampleId : ids[0];
-      examples.replaceChildren(...ids.map(n => new Option(getSealedCard(n).name,n)));
+      examples.replaceChildren(...ids.map(n => new Option(cardName({id:n}),n)));
       examples.value = String(selectedId);
       examples.disabled = ids.length === 1;
       show(selectedId);
@@ -647,13 +651,17 @@ export class SealedRoom {
     note.textContent = recipe ? productNote()
       : 'Inclinez la carte au doigt ou réglez la lumière. Chaque aperçu est un proxy. Le code donne un exemple d’impression. L’illustration peut varier selon l’édition.';
     options.append(controls,lighting.panel,note);
+    const heading = div('se-kicker',recipe ? packagePrint(product,this.mode).name : 'Guide d’impression');
     if (recipe) this.refreshGuide = () => {
       sampleId = displayed;
       recipe = productGuide(product,this.mode);
+      const print = packagePrint(product,this.mode);
+      heading.textContent = print.name;
+      this.theme(print);
       note.textContent = productNote();
       populate();
     };
-    this.content.append(div('se-page-head',div('',div('se-kicker',product?.name || 'Guide d’impression'),title),go),
+    this.content.append(div('se-page-head',div('',heading,title),go),
       div('se-guide-layout',demo,options));
     go.focus({preventScroll:true});
   }
@@ -736,8 +744,6 @@ export class SealedRoom {
   hidePopup() {
     const redraw = this.popup.id === 'se-preferences' && ['catalogue','guide'].includes(this.root.dataset.page)
       && this.modeBeforeSettings !== this.mode;
-    this.preview?.dispose();
-    this.preview = null;
     this.popup.remove();
     this.popup = null;
     this.content.inert = this.bar.inert = false;
@@ -792,45 +798,10 @@ export class SealedRoom {
     const buttons = div('se-actions',add);
     if (qty > 0 && card.rarity !== 'common') buttons.append(equip);
     const sample = div('se-sample',createFoilCard(template,card.rarity));
-    if (template.card_type === 'monster') {
-      const art = sample.firstChild;
-      const model = button('Modèle 3D', async () => {
-        if (this.preview) {
-          this.preview.dispose();
-          this.preview = null;
-          sample.replaceChildren(art);
-          model.lastChild.textContent = 'Modèle 3D';
-          message.textContent = '';
-          return;
-        }
-        model.disabled = true;
-        try {
-          const { CollectionPreview } = await import('./CollectionPreview.js');
-          if (!sample.isConnected) return;
-          const host = div('se-model');
-          host.tabIndex = 0;
-          host.setAttribute('aria-label','Pivoter avec les flèches ou le doigt');
-          const pose = button('Défense', () => {
-            const defense = !this.preview.defense;
-            this.preview.setPose(defense ? 'defense' : 'attack');
-            pose.firstChild.textContent = defense ? 'Attaque' : 'Défense';
-          }, 'se-pose', 'se-link');
-          const controls = div('se-turn',
-            button('Tourner à gauche', () => this.preview.rotateBy(-Math.PI / 6), null, 'se-icon','left'),
-            button('Recentrer', () => this.preview.recenter(),null,'se-icon','star'),
-            button('Tourner à droite', () => this.preview.rotateBy(Math.PI / 6), null, 'se-icon','right'));
-          if (!template.extra_type?.toLowerCase().includes('link')) controls.append(pose);
-          sample.replaceChildren(host,controls);
-          this.preview = new CollectionPreview(host, template);
-          model.lastChild.textContent = 'Voir la carte';
-          message.textContent = 'Faites glisser le monstre pour le tourner.';
-        } catch {
-          sample.replaceChildren(art);
-          message.textContent = 'Aperçu 3D indisponible sur cet appareil.';
-        } finally { model.disabled = false; }
-      }, 'se-model', 'se-link','star');
-      buttons.append(model);
-    }
+    const scan = node('button','se-link');
+    scan.type = 'button';
+    scan.id = 'se-scan';
+    if (bindScanToggle(scan,sample,cardName(card))) buttons.append(scan);
     const editions = references(card);
     const disclosure = node('details','se-sources',node('summary','',editions.length
       ? 'Proxy · ' + editions[0].code + (editions.length > 1 ? ' · ' + editions.length + ' références' : '')
@@ -847,10 +818,18 @@ export class SealedRoom {
       ? 'Cette rareté existe pour ce numéro. Le visuel peut provenir d’une autre édition.'
       : 'Cette rareté est simulée. Voici les impressions répertoriées pour cette carte.'),
       list,node('small','','Sources YGOPRODeck et base Konami · Relevé partiel'));
+    const source = cardReference(template);
+    if (source) {
+      const link = node('a','se-reference','Fiche ' + source.provider + ' ↗');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      disclosure.append(link);
+    }
     const box = div('se-panel se-detail',close,
       sample,div('se-detail-info',
         div('se-kicker','Nº ' + passcode(card.id),span('','×' + qty)),
-        node('h3','se-card-title',template.name),finishTag(card.rarity),
+        node('h3','se-card-title',cardName(card)),finishTag(card.rarity),
         node('p','se-desc',FINISHES[card.rarity].description),disclosure,
         node('p','se-text',printDescription(template)),buttons,message));
     this.showPopup(box,'se-inspect');

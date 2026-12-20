@@ -3,7 +3,7 @@ import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
-import { identityResults, cardReference } from './CardIdentity.js';
+import { identityResults, nativeArtworkId, cardReference } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
 import { createCardPrint } from './CardPrint.js';
 
@@ -24,7 +24,7 @@ const layout = `
     </div>
     <div class="al-options">
       <span id="al-coverage"></span>
-      <label><input id="al-proxies" type="checkbox"> Afficher les portraits 3D et emblèmes de remplacement</label>
+      <span>Sans image, la carte affiche son numéro et ses caractéristiques.</span>
     </div>
     <details class="al-load">
       <summary>Importer des images sur cet appareil</summary>
@@ -101,7 +101,7 @@ function preview(node, row, full = false) {
   }
 }
 
-export function openLibrary(root, resources, toolkit, { close, addCard, deck, updateCount, storageReady, showProxies, setProxies }) {
+export function openLibrary(root, resources, toolkit, { close, addCard, deck, updateCount, storageReady, fromDeck = false }) {
   root.innerHTML = layout;
   const $ = id => root.querySelector('#al-' + id);
   const items = artworkCatalogue(resources,toolkit);
@@ -120,7 +120,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   const copyKey = id => toolkit.getNativeCardCopyIdentity(resources,id);
   function updateCopies() {
     copies.clear();
-    for (const id of deck()) {
+    for (const id of deck().map(nativeArtworkId)) {
       const key = copyKey(id);
       if (key) copies.set(key,(copies.get(key) || 0)+1);
     }
@@ -137,8 +137,6 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     Number(!a.front) - Number(!b.front) || sort.compare(a.title,b.title) || a.id-b.id);
   $('coverage').textContent = fmt(cards.filter(row => row.identity?.cid).length) + ' entrées reliées à Konami · '
     + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français';
-  $('proxies').checked = showProxies;
-  $('proxies').onchange = () => setProxies($('proxies').checked);
   const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
   const current = () => !closed && !root.classList.contains('hidden');
@@ -259,7 +257,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     const q = normalizeSearch($('search').value);
     const ranked = new Map((q ? identityResults(q,items.size) : []).map((id,i)=>[id,i]));
     const scope = $('scope').value, family = $('family').value, source = $('filter').value;
-    const owned = new Set(deck().map(Number));
+    const owned = new Set(deck().map(nativeArtworkId));
     updateCopies();
     matches = cards.filter(row => {
       if (scope === 'tcg' && !row.limit || scope === 'deck' && !owned.has(row.id)) return false;
@@ -378,6 +376,12 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   }
   if (!storageReady) message('Le stockage local est désactivé. Les cartes incluses restent disponibles.');
+  if (fromDeck) {
+    $('close').textContent = 'Retour au Deck';
+    $('scope').value = 'deck';
+    const ids = new Set(deck().map(nativeArtworkId));
+    if (cards.some(row => ids.has(row.id) && sourceOf(row) === 'missing')) $('filter').value = 'missing';
+  }
   lock(false);
   counts();
   filter();

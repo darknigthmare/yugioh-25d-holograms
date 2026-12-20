@@ -17,6 +17,7 @@ def check(page, url, width, output):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.add_init_script("""window.csp = [];
+      localStorage.setItem('ygo_proxy_art_v1','true');
       addEventListener('securitypolicyviolation', e => csp.push([e.effectiveDirective, e.blockedURI]));""")
     page.set_default_timeout(90000)
     page.goto(url, wait_until='domcontentloaded')
@@ -90,11 +91,9 @@ def check(page, url, width, output):
     assert 'ope=2&cid=21470&request_locale=fr' in page.get_attribute('#al-link','href')
     assert page.inner_text('#al-en') == 'Parallel Teleport'
     assert page.locator('#al-edition').input_value() == 'DUAD-FR059'
-    assert page.eval_on_selector('#al-preview .card-print-sigil', 'n=>getComputedStyle(n).display') == 'none'
+    assert page.locator('#al-proxies, .card-print-sigil, .card-print-portrait, body.show-proxy-art').count() == 0
     assert page.get_attribute('#al-preview .card-print-gem','data-reference') == '00000483'
-    click('#al-proxies')
-    assert page.eval_on_selector('#al-preview .card-print-sigil', 'n=>getComputedStyle(n).display') != 'none'
-    click('#al-proxies')
+    assert page.locator('#al-preview img, #al-preview .local-artwork').count() == 0
     click('#al-text summary')
     check_layout()
     page.screenshot(path=output / f'fiche-{width}.png')
@@ -166,6 +165,18 @@ def check(page, url, width, output):
     check_layout()
     click('#al-close')
     click('[data-deck-id="custom"]')
+    assert '1 manquante' in page.inner_text('#builder-image-count')
+    click('#builder-images')
+    page.wait_for_selector('#al-scope')
+    assert page.input_value('#al-scope') == 'deck'
+    assert page.input_value('#al-filter') == 'missing'
+    assert page.inner_text('#al-name') == 'Téléportation Parallèle'
+    with page.expect_download() as download:
+        click('#al-export-selection')
+    selected = list(csv.reader(io.StringIO(download.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
+    assert len(selected) == 2 and selected[1][0] == '483'
+    click('#al-close')
+    page.wait_for_function("() => document.activeElement.id === 'builder-images'")
     page.fill('#builder-card-search','DUAD-FR059')
     page.wait_for_selector('#library-cards-list [data-card-id="483"]')
     page.fill('#builder-card-search','teleportation parallele')

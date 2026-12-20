@@ -1,3 +1,5 @@
+import { scriptCode, setSpellTrap } from './NativeDisruptionStrategy.js';
+
 // The engine supplies attackers first, then legal defenders after costs.
 // The board is only an estimate while deciding whether to initiate a battle.
 // Only a face-up defender can expose stats to this policy.
@@ -77,4 +79,85 @@ export function useNativeBattleBoost(code, description, battle) {
   if (margin <= 0 && after > 0) return true;
   if (defending && margin < 0 && after === 0) return true;
   return !defending && !vsDefense && margin < opposingLP && after >= opposingLP;
+}
+
+// These are the only optional attack triggers used below. Utopia can
+// legally negate its controller's own attack. Do not spend a material on it.
+const UTOPIA = 84013237, FADER = 19665973, SCARECROW = 18964575;
+function threatened(attack) {
+  if (!attack) return true;
+  if (!attack.defending) return false;
+  if (!attack.inAttackPosition) return true; // Some monsters use DEF to attack.
+  if (attack.direct) return attack.atk > 0;
+  if (attack.defender == null) return true;
+  return attack.atk > attack.defender
+    || (attack.defendingInAttack && attack.atk > 0 && attack.atk === attack.defender);
+}
+
+export function useNativeAttackTrigger(ref, { attack, cardReader }) {
+  // A single optional trigger comes through SelectEffectYesNo. The
+  // description there is the system question, not the Lua effect string.
+  if (ref.controller !== ref.player || ref.overlay_sequence != null || !attack) return true;
+  const code = scriptCode(ref.code, cardReader);
+  if (code === UTOPIA && ref.location === 4 && [1, 4].includes(ref.position)) return threatened(attack);
+  if (code === FADER && ref.location === 2) return Boolean(attack.direct && threatened(attack));
+  return true;
+}
+
+// Higher ranks win. Prefer a lethal Cylinder, then cards clearing several
+// attackers. Against just one monster conserve mass removal when possible.
+// Only evaluate cards already offered by the native scripts. In particular
+// Drowning, Trap Hole of Spikes and Blast Held by a Tribute each have
+// different requirements on the declared attack.
+function defensiveTrapRank(code, attack) {
+  const multiple = attack?.attackers > 1;
+  switch (code) {
+    case 62279055: return attack?.atk >= attack?.opposingLP ? 10 : 4; // Magic Cylinder
+    case 89041555: return 9; // Blast Held by a Tribute
+    case 47475363: // Drowning Mirror Force
+    case 5650082: // Storming Mirror Force
+    case 44095762: return multiple ? 8 : 5; // Mirror Force
+    case 40838625: return attack?.canSet === false ? 0 : multiple ? 8 : 5; // Quaking
+    case 75902998: // Trap Hole of Spikes
+    case 70342110: return 7; // Dimensional Prison
+    case 56120475: return 6; // Sakuretsu Armor
+    case 77754944: return attack?.highest > attack?.atk ? 1 : 6; // Widespread Ruin
+    case 14315573: return multiple ? 6 : 3; // Negate Attack
+    case 98427577: // Scrap-Iron Scarecrow
+    case 43250041: // Draining Shield
+    case 25642998: // Poseidon Wave
+    case 57115864: // Lumenize
+    case 93138457: return 4; // Sonic Stun
+    case 94561645: return attack?.deckSize === 0 ? 0 : 4; // Counter Gate
+    case 26533075: return 3; // Security Orb
+    case 58169731: // Wall of Disruption
+    case 96355986: return 2; // Enchanted Javelin
+    case 22047978: return 1; // Battle Break
+    default: return 0;
+  }
+}
+
+export function nativeAttackResponse(prompt, { attack, chain, cardReader }, triggers) {
+  if (attack?.defending === false || !Array.isArray(chain)) return null;
+  // A mandatory attack trigger can open the chain first, clearing the
+  // timing bits. In this case require an active opposing attack on the
+  // synchronized board. Never stack a second defense behind our own.
+  const window = prompt.hint_timing === 0 && (prompt.hint_timing_other === 0x1000
+    || (prompt.hint_timing_other === 0 && chain.length > 0 && attack?.defending));
+  if (!window || chain.some(link => link?.triggering_controller !== 1 - prompt.player)) return null;
+  let best = null;
+  for (const [index, ref] of prompt.selects.entries()) {
+    if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) continue;
+    const code = scriptCode(ref.code, cardReader);
+    let rank = 0;
+    if (!triggers && setSpellTrap(ref) && ref.description === 0n) {
+      rank = defensiveTrapRank(code, attack);
+    } else if (triggers && code === UTOPIA && ref.location === 4 && [1, 4].includes(ref.position)
+      && ref.description === (BigInt(UTOPIA) << 20n)) rank = 3;
+    else if (ref.location === 2 && code === (triggers ? FADER : SCARECROW)
+      && ref.description === (BigInt(code) << 20n)) rank = 4;
+    if (rank > (best?.rank ?? 0)) best = { index, rank };
+  }
+  // With an opposing trigger pending, the visible stats may still change.
+  return best && (chain.length || best.rank === 10 || threatened(attack)) ? best.index : null;
 }

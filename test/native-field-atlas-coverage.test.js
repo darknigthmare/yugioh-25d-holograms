@@ -72,8 +72,8 @@ test('atlas text explains 339 native available cards and 339 scenario-tested fie
   const summary = view.nodes.get('#field-atlas-summary').textContent;
   assert.match(summary, /339 effets disponibles/);
   assert.match(summary, /339 Terrains vérifiés en scénarios/);
-  assert.match(summary, /339 décors étudiés/);
-  assert.match(summary, /339 volumes reconstruits/);
+  assert.match(summary, /339 illustrations originales/);
+  assert.match(summary, /339 cartes complètes/);
   view.visible = false;
   const newField = FIELD_SPELL_COVERAGE.find(card => card.cardId === '12845564');
   await FieldSpellAtlas.prototype.select.call(view, newField);
