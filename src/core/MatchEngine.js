@@ -1,5 +1,6 @@
 import {
   CURRENT_TCG_BANLIST_ID, createCurrentTcgBanlist,
+  SEPTEMBER_TCG_BANLIST_ID, createSeptemberTcgBanlist,
   getTcgSnapshotCopyIdentity, TCG_SWISS_POLICY
 } from './tcg/TcgAdvancedFormat.js';
 
@@ -58,10 +59,19 @@ export class MatchEngine {
         ],
         semi_limited: []
       },
+      [SEPTEMBER_TCG_BANLIST_ID]: createSeptemberTcgBanlist(),
       [DEFAULT_BANLIST_ID]: createCurrentTcgBanlist()
     };
 
     this.resetMatch();
+  }
+
+  hasFormat(id) {
+    return typeof id === 'string' && Object.hasOwn(this.formats, id);
+  }
+
+  hasBanlist(id) {
+    return typeof id === 'string' && Object.hasOwn(this.banlists, id);
   }
 
   /**
@@ -70,11 +80,11 @@ export class MatchEngine {
    */
   validateDeck(deck, formatId = DEFAULT_FORMAT_ID, banlistId = DEFAULT_BANLIST_ID) {
     const normalizedDeck = this._normalizeDeck(deck);
-    const format = this.formats[formatId] || this.formats[DEFAULT_FORMAT_ID];
+    const format = this.hasFormat(formatId) ? this.formats[formatId] : this.formats[DEFAULT_FORMAT_ID];
     const issues = [];
 
-    if (!this.formats[formatId]) issues.push({ code: 'UNKNOWN_FORMAT', message: `Unknown match format: ${formatId}` });
-    if (!this.banlists[banlistId] && banlistId !== 'BUILDER_SANDBOX_UNLIMITED') {
+    if (!this.hasFormat(formatId)) issues.push({ code: 'UNKNOWN_FORMAT', message: `Unknown match format: ${formatId}` });
+    if (!this.hasBanlist(banlistId) && banlistId !== 'BUILDER_SANDBOX_UNLIMITED') {
       issues.push({ code: 'UNKNOWN_BANLIST', message: `Unknown banlist: ${banlistId}` });
     }
 
@@ -114,7 +124,9 @@ export class MatchEngine {
     }
 
     for (const [section, cards] of Object.entries(normalizedDeck)) {
-      cards.forEach((card, index) => {
+      // A deleted slot still contributes to length, but Array#forEach skips
+      // it. Validate every position before counting it toward a legal Deck.
+      Array.from(cards).forEach((card, index) => {
         if (!card || typeof card !== 'object' || this._cardId(card) === null) {
           issues.push({
             code: 'INVALID_CARD',
@@ -211,8 +223,8 @@ export class MatchEngine {
       ? this._validationOptions.getCardRestriction?.(card, banlistId) : null;
     if (Number.isInteger(datedLimit) && datedLimit >= 0 && datedLimit <= 3) return datedLimit;
     const id = getTcgSnapshotCopyIdentity(card);
-    const format = this.formats[formatId] || this.formats[DEFAULT_FORMAT_ID];
-    const list = this.banlists[banlistId];
+    const format = this.hasFormat(formatId) ? this.formats[formatId] : this.formats[DEFAULT_FORMAT_ID];
+    const list = this.hasBanlist(banlistId) ? this.banlists[banlistId] : null;
     if (!list) return format.baseCopyLimit;
     if (this._banlistContains(list.forbidden, id)) return 0;
     if (this._banlistContains(list.limited, id)) return 1;
@@ -289,7 +301,9 @@ export class MatchEngine {
       }
     }
 
-    const deckValidation = this.validateDeck(candidate, formatId, banlistId);
+    // Normalizing a non-array section to [] would hide invalid Side drafts
+    // whenever the registered section was empty.
+    const deckValidation = this.validateDeck(sidedDeck, formatId, banlistId);
     issues.push(...deckValidation.issues);
 
     return {
@@ -354,10 +368,10 @@ export class MatchEngine {
     if (!playerIds.includes(firstPlayerId)) {
       throw new RangeError('firstPlayerId must identify one of the two match players.');
     }
-    if (!this.formats[formatId]) {
+    if (!this.hasFormat(formatId)) {
       throw new RangeError(`Unknown match format: ${formatId}`);
     }
-    if (!this.banlists[banlistId]) {
+    if (!this.hasBanlist(banlistId)) {
       throw new RangeError(`Unknown banlist: ${banlistId}`);
     }
 
@@ -425,10 +439,10 @@ export class MatchEngine {
     if (!this._state.playerIds.includes(playerId)) {
       throw new RangeError('Unknown player id.');
     }
-    if (!this.formats[formatId]) {
+    if (!this.hasFormat(formatId)) {
       throw new RangeError(`Unknown match format: ${formatId}`);
     }
-    if (!this.banlists[banlistId]) {
+    if (!this.hasBanlist(banlistId)) {
       throw new RangeError(`Unknown banlist: ${banlistId}`);
     }
 
@@ -609,6 +623,23 @@ export class MatchEngine {
     return { ...this._state.scores };
   }
 
+  /** Public, constant-size snapshot for the Duel HUD. A phase change must
+   * not copy either Duelist's registered or active Deck, or the game log. */
+  getScoreboard() {
+    const { status, gameNumber, playerIds, winnerId, doubleLoss, games } = this._state;
+    return {
+      status, gameNumber, playerIds: [...playerIds], scores: this.getScore(),
+      winnerId, doubleLoss, lastDuelDrawn: games.at(-1)?.draw === true
+    };
+  }
+
+  // Side Deck counts are public under KDE-E v2.5, pp. 29 and 50.
+  // The legal pool and section sizes do not change between Duels.
+  getSideDeckSizes() {
+    const { playerIds, registeredDecks } = this._state;
+    return Object.fromEntries(playerIds.map(id => [id, registeredDecks[id]?.sideDeck.length ?? null]));
+  }
+
   getActiveDeck(playerId) {
     const deck = this._state.activeDecks[playerId];
     return deck ? this._cloneDeck(deck) : null;
@@ -715,7 +746,7 @@ export class MatchEngine {
     if (!['active', 'between_games', 'complete'].includes(raw.status)) {
       throw new RangeError('Serialized match status is invalid.');
     }
-    if (!this.formats[raw.formatId] || !this.banlists[raw.banlistId]) {
+    if (!this.hasFormat(raw.formatId) || !this.hasBanlist(raw.banlistId)) {
       throw new RangeError('Serialized match format or banlist is unknown.');
     }
 
@@ -734,7 +765,7 @@ export class MatchEngine {
     const games = [];
     let matchEndedAt = null;
 
-    raw.games.forEach((game, index) => {
+    Array.from(raw.games).forEach((game, index) => {
       if (!game || typeof game !== 'object') {
         throw new TypeError('Serialized game entry is invalid.');
       }
@@ -750,6 +781,9 @@ export class MatchEngine {
       }
       if (winnerId !== null && !playerIds.includes(winnerId)) {
         throw new RangeError('Serialized game winner is invalid.');
+      }
+      if (game.draw !== undefined && game.draw !== (winnerId === null)) {
+        throw new RangeError('Serialized draw flag disagrees with the Duel result.');
       }
       if (matchEndedAt !== null) {
         throw new RangeError('Serialized history contains games after the match ended.');
@@ -836,7 +870,8 @@ export class MatchEngine {
       registeredDecks,
       playerIds,
       raw.formatId,
-      raw.banlistId
+      raw.banlistId,
+      games.length > 0
     );
 
     return {
@@ -874,7 +909,7 @@ export class MatchEngine {
     ) {
       throw new RangeError('Serialized idle match contains active progress.');
     }
-    if (!this.formats[raw.formatId] || !this.banlists[raw.banlistId]) {
+    if (!this.hasFormat(raw.formatId) || !this.hasBanlist(raw.banlistId)) {
       throw new RangeError('Serialized idle format or banlist is unknown.');
     }
     if (
@@ -938,7 +973,7 @@ export class MatchEngine {
     return decks;
   }
 
-  _restoreActiveDeckMap(rawDecks, registeredDecks, playerIds, formatId, banlistId) {
+  _restoreActiveDeckMap(rawDecks, registeredDecks, playerIds, formatId, banlistId, allowSiding = false) {
     if (!rawDecks || typeof rawDecks !== 'object' || Array.isArray(rawDecks)) {
       throw new TypeError('Serialized active decks are invalid.');
     }
@@ -956,6 +991,17 @@ export class MatchEngine {
       const validation = this.validateSideDeckSwap(registered, active, formatId, banlistId);
       if (!validation.valid) {
         throw new RangeError(`Serialized active deck for ${playerId} is invalid.`);
+      }
+      // KDE-E v2.5 p. 50. A valid one-for-one exchange is still illegal
+      // before Duel 1, including an interruption in that Duel. Compare
+      // physical passcodes per section, ignoring shuffle order.
+      if (!allowSiding) {
+        const sections = this._normalizeDeck(active);
+        for (const [section, cards] of Object.entries(registered)) {
+          if (!this._mapsEqual(this._cardCounts(cards), this._cardCounts(sections[section]))) {
+            throw new RangeError('A Side Deck exchange cannot precede the first Duel.');
+          }
+        }
       }
       decks[playerId] = this._cloneDeck(active);
     }
@@ -1068,8 +1114,12 @@ export class MatchEngine {
   }
 
   _poolCounts(deck) {
+    return this._cardCounts([...deck.mainDeck, ...deck.extraDeck, ...deck.sideDeck]);
+  }
+
+  _cardCounts(cards) {
     const counts = new Map();
-    for (const card of [...deck.mainDeck, ...deck.extraDeck, ...deck.sideDeck]) {
+    for (const card of cards) {
       const id = this._cardId(card);
       if (id === null) continue;
       counts.set(id, (counts.get(id) || 0) + 1);
@@ -1093,7 +1143,7 @@ export class MatchEngine {
     if (!Array.isArray(playerIds) || playerIds.length !== 2) {
       throw new RangeError('A match requires exactly two player ids.');
     }
-    const normalized = playerIds.map(id => {
+    const normalized = Array.from(playerIds, id => {
       if (
         typeof id !== 'string'
         || !id

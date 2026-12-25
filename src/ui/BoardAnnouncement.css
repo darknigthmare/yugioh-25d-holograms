@@ -1,0 +1,32 @@
+/* Move the declaration controls out of the way without losing the search,
+   the current page or the tentative name. Confirmation stays explicit. */
+#board-decision-prompt:has(.board-announce-toggle) .board-decision-heading {
+  display: inline-block;
+  max-width: calc(100% - 125px);
+  vertical-align: middle;
+  margin-block: 0;
+}
+#board-decision-prompt .board-announce-toggle {
+  float: right;
+  width: 118px;
+  min-height: 36px;
+  padding: 5px;
+  font-size: .59rem;
+  color: #b7eeff;
+  background: #10233a;
+  border-color: #3c728b;
+  box-shadow: none;
+  transform: none;
+}
+#board-decision-prompt .board-announce-toggle:focus-visible { outline: 2px solid #ffda62; }
+#board-decision-prompt:has(.board-announce-toggle) .duel-chain-current { clear: both; }
+#board-decision-prompt.board-name-compact :is(.board-announce-grid, .board-announce-pages,
+  .board-announce-search, .duel-chain-current, .board-decision-heading) { display: none; }
+#board-decision-prompt.board-name-compact .board-decision-actions { clear: both; }
+#board-decision-prompt.board-name-compact .board-decision-status {
+  min-height: 36px;
+  margin: 0 124px 0 0;
+  display: flex;
+  align-items: center;
+}
+#board-decision-prompt.board-name-compact .board-decision-confirm { flex: 1; }

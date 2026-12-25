@@ -1,0 +1,167 @@
+{
+  "sources": [
+    {
+      "source": "https://dawnbrandbots.github.io/yaml-yugi/cards.json",
+      "effective": "https://dawnbrandbots.github.io/yaml-yugi/cards.json",
+      "status": 200,
+      "mime": "application/json; charset=utf-8",
+      "bytes": 110935358,
+      "sha256": "f7a8cbdba445992378b65c65eb9d495e30fd0734e9e9d3ebff6cdb8ac0d38293",
+      "fetchedAt": "2026-12-15T08:42:21Z"
+    },
+    {
+      "source": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/aggregate/cards.json",
+      "effective": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/aggregate/cards.json",
+      "status": 200,
+      "mime": "text/plain; charset=utf-8",
+      "bytes": 103832228,
+      "sha256": "96a6230ab0625b401e1c386c7414c3094306021ff7683652a9cd46719347642f",
+      "fetchedAt": "2026-12-15T08:43:44Z"
+    }
+  ],
+  "effectReferences": 239,
+  "tokens": 240,
+  "tcgMasks": 235,
+  "tcgMasksTranslated": 235,
+  "creators": 243,
+  "frCreators": 242,
+  "tcgCreators": 237,
+  "tcgFrCreators": 237,
+  "uniqueEffectTitles": 196,
+  "genericEffectTitles": 0,
+  "pluralForms": 8,
+  "titleGroups": {
+    "Jeton Bête Fantôme Méca": [
+      "904186",
+      "4417408",
+      "16943771",
+      "20368764",
+      "22110648",
+      "30811117",
+      "31480216",
+      "31533705",
+      "41329459",
+      "44026394",
+      "44097051",
+      "66200211",
+      "67489920",
+      "67922703",
+      "70875956",
+      "72291079",
+      "94973029"
+    ],
+    "Jeton Hippopotame": [
+      "11050416",
+      "11050417",
+      "11050418",
+      "11050419",
+      "18027139",
+      "18027140",
+      "18027141"
+    ],
+    "Jeton Ojama": [
+      "14470846",
+      "14470847",
+      "29843092",
+      "29843093",
+      "29843094"
+    ],
+    "Jeton Fluffy": [
+      "15341822",
+      "15341823"
+    ],
+    "Jeton de Slime": [
+      "21770261",
+      "79387393"
+    ],
+    "Jeton Boule de Feu": [
+      "23116809",
+      "98596597"
+    ],
+    "Jeton Shinobiseau": [
+      "25415053",
+      "52900001"
+    ],
+    "Jeton Fantôme": [
+      "35268888",
+      "69890968"
+    ],
+    "Jeton Jugement Dernier": [
+      "46173680",
+      "46173681"
+    ],
+    "Jeton Héritage du Monde": [
+      "46647145",
+      "69811711"
+    ],
+    "Jeton Lien": [
+      "48068379",
+      "85243785"
+    ],
+    "Jeton Double": [
+      "53855410",
+      "53855411"
+    ],
+    "Jeton Agneau": [
+      "60764582",
+      "60764583"
+    ],
+    "Jeton Eva": [
+      "64382840",
+      "64382841"
+    ],
+    "Jeton Mouton Noir": [
+      "67284108",
+      "67284109",
+      "67284110",
+      "67284111"
+    ],
+    "Jeton Mouton": [
+      "73915052",
+      "73915053",
+      "73915054",
+      "73915055"
+    ]
+  },
+  "imageVariants": 17,
+  "crosscheckedInYGOJSON": 224,
+  "physicalTitleAlternates": {
+    "28355719": {
+      "nomImprimé": "Jeton Double Je",
+      "nomEffet": "Jetons Double Je",
+      "cidJeton": 3929,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=3929&request_locale=fr"
+    },
+    "46173680": {
+      "nomImprimé": "Jeton Feu Noir",
+      "nomEffet": "Jeton Jugement Dernier",
+      "cidJeton": 3940,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=3940&request_locale=fr"
+    },
+    "46173681": {
+      "nomImprimé": "Jeton Feu Noir",
+      "nomEffet": "Jeton Jugement Dernier",
+      "cidJeton": 3940,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=3940&request_locale=fr"
+    },
+    "47658965": {
+      "nomImprimé": "Jeton Laval",
+      "nomEffet": "Jetons Laval",
+      "cidJeton": 3967,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=3967&request_locale=fr"
+    },
+    "75732623": {
+      "nomImprimé": "Jeton Broyeur",
+      "nomEffet": "Jetons Broyeurs",
+      "cidJeton": 3936,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=3936&request_locale=fr"
+    }
+  },
+  "missing": {
+    "18905770": {
+      "creator": 18905769,
+      "cid": 7793,
+      "edition": "VJMP-JP286"
+    }
+  }
+}

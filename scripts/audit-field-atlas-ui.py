@@ -27,15 +27,12 @@ REPRESENTATIVES = [('stage', '67616300'), ('arcane', '74665651'),
                    ('ritual', '48179391'), ('frontier', '57554544')]
 
 def await_preview(page):
-    helper.wait_until(page, "() => document.querySelector('#field-atlas-preview-status').textContent.startsWith('Vue 3D :')")
-    canvas = page.locator('#field-atlas-canvas canvas')
-    assert canvas.count() == 1
-    box = canvas.bounding_box()
-    assert box and box['width'] > 30 and box['height'] > 30
-    helper.wait_until(page, "() => { const i=document.querySelector('#field-atlas-source'); return i.complete && i.naturalWidth>0 && i.naturalHeight>0; }")
-    return canvas
+    for image in ['#field-atlas-source', '#field-atlas-scan']:
+        page.locator(image).evaluate("async i=>{await i.decode();if (!i.naturalWidth) throw Error(i.src)}")
+    assert page.locator('#field-atlas-canvas canvas').count() == 0
+    return page.locator('.field-atlas-comparison')
 
-def verify(page, base_url, width, height, expected, output, view):
+def verify(page, base_url, width, height, output, view):
     errors, failures = [], []
     page.on('pageerror', lambda error: errors.append(str(error)[:500]))
     page.on('requestfailed', lambda request: failures.append({'path': request.url.split(base_url)[-1], 'error': request.failure}))
@@ -45,7 +42,7 @@ def verify(page, base_url, width, height, expected, output, view):
     helper.wait_until(page, "() => document.querySelector('#field-atlas-summary').textContent.includes('illustrations originales')")
     summary = page.locator('#field-atlas-summary').inner_text()
     assert '339 Terrains' in summary and '339 illustrations originales' in summary
-    assert f'{expected} volumes reconstruits' in summary and '339 effets disponibles' in summary
+    assert '339 cartes complètes' in summary and '339 effets disponibles' in summary
     assert '339 Terrains vérifiés en scénarios' in summary
     assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
     await_preview(page)
@@ -67,17 +64,8 @@ def verify(page, base_url, width, height, expected, output, view):
     native_result = page.locator('#field-atlas-results').inner_text()
     assert int(re.match(r'(\d+)', native_result).group(1)) == 339
     view['nativeAvailableFilter'] = native_result
-    page.locator('#field-atlas-filter').select_option('source-reconstructed')
-    result = page.locator('#field-atlas-results').inner_text()
-    assert int(re.match(r'(\d+)', result).group(1)) == expected
-    view['reconstructedFilter'] = result
-    page.locator('#field-atlas-filter').select_option('pending-reconstruction')
-    result = page.locator('#field-atlas-results').inner_text()
-    assert int(re.match(r'(\d+)', result).group(1)) == 339 - expected
-    view['pendingFilter'] = result
-    if expected == 339:
-        assert page.locator('#field-atlas-empty').is_visible()
-        assert page.locator('#field-atlas-canvas canvas').count() == 0
+    page.locator('#field-atlas-filter').select_option('eligible')
+    assert page.locator('#field-atlas-results').inner_text().startswith('327 Terrains')
     page.locator('#field-atlas-filter').select_option('all')
     for lot, code in REPRESENTATIVES:
         page.locator('#field-atlas-search').fill(code)
@@ -85,17 +73,17 @@ def verify(page, base_url, width, height, expected, output, view):
         assert page.locator('#field-atlas-list [data-field-id]').get_attribute('data-field-id') == code
         canvas = await_preview(page)
         assert page.locator('#field-atlas-source').get_attribute('src') == f'/environments/field-art/{code}.jpg'
-        assert 'Volumes reconstruits depuis' in page.locator('#field-atlas-model-status').inner_text()
+        assert page.locator('#field-atlas-scan').get_attribute('src') == f'/cards/small/{code}.jpg'
         assert 'Effet vérifié en scénario.' in page.locator('#field-atlas-rule-status').inner_text()
         assert page.locator('#field-atlas-effect').inner_text().strip()
-        record = {'lot': lot, 'code': code, 'name': page.locator('#field-atlas-name').inner_text(), 'angles': []}
-        for angle, label in [('0', 'face'), ('0.65', 'three-quarter'), ('1.57', 'side')]:
-            page.locator(f'[data-atlas-angle="{angle}"]').click()
+        record = {'lot': lot, 'code': code, 'name': page.locator('#field-atlas-name').inner_text(), 'modes': []}
+        for angle, label in [('both', 'comparison'), ('card', 'scan'), ('art', 'illustration')]:
+            page.locator(f'[data-atlas-focus="{angle}"]').click()
             canvas.scroll_into_view_if_needed()
             path = output / f'{width}-{lot}-{code}-{label}.jpg'
             canvas.screenshot(path=str(path), type='jpeg', quality=88)
-            record['angles'].append({'angle': label, 'image': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
-        assert len({entry['sha256'] for entry in record['angles']}) == 3, 'Angle controls did not alter the rendered image'
+            record['modes'].append({'mode': label, 'image': path.name, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()})
+        assert len({entry['sha256'] for entry in record['modes']}) == 3, 'Display controls did not alter the rendered image'
         if lot in ['stage', 'frontier']:
             path = output / f'{width}-{lot}-public-atlas.jpg'
             page.screenshot(path=str(path), type='jpeg', quality=88)
@@ -124,7 +112,6 @@ def main():
     parser.add_argument('--base-url')
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path, default=ROOT / 'docs/audits/artifacts/field-atlas-ui-2026-10-07')
-    parser.add_argument('--expected-reconstructed', type=int, default=339)
     parser.add_argument('--chromium', default='/usr/bin/chromium')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -137,8 +124,8 @@ def main():
         threading.Thread(target=server.serve_forever, daemon=True).start()
         args.base_url = f'http://127.0.0.1:{server.server_port}'
     report = {'ok': False, 'method': 'compiled production bundle, public controls and DOM only; no game injection',
-              'productionCsp': headers['Content-Security-Policy'], 'expectedReconstructed': args.expected_reconstructed,
-              'scope': '339-card pagination, evidence filters and six representative 3D previews; complete spatial 1:1 fidelity is not certified',
+              'productionCsp': headers['Content-Security-Policy'],
+              'scope': '339-card pagination, evidence filters and six pairs of original images and full cards',
               'viewports': []}
     try:
         with sync_playwright() as p:
@@ -151,7 +138,7 @@ def main():
                 context = browser.new_context(viewport={'width': width, 'height': height}, reduced_motion='reduce')
                 view = {'width': width, 'height': height, 'ok': False}
                 report['viewports'].append(view)
-                verify(context.new_page(), args.base_url, width, height, args.expected_reconstructed, args.output, view)
+                verify(context.new_page(), args.base_url, width, height, args.output, view)
                 context.close()
             context = browser.new_context()
             final = {}

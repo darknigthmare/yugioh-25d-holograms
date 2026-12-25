@@ -1,3 +1,5 @@
+import { hasArtwork, mountArtwork } from './LocalArtwork.js';
+
 /** Ephemeral local inspection, separate from public zones and combat visuals. */
 export class PrivateCardInspection {
   constructor({ documentRef = globalThis.document, imageUrl = () => '', cardDetails = () => null } = {}) {
@@ -98,9 +100,16 @@ export class PrivateCardInspection {
       image.removeAttribute('src'); image.hidden = true;
     }, { once: true });
     const url = this.imageUrl(card);
-    if (url) image.src = url;
-    else image.hidden = true;
-    button.append(image, this._element('span', '', card.name));
+    if (hasArtwork(card.id)) {
+      const holder = this._element('span', 'private-inspection-illustration');
+      mountArtwork(holder, card.id, { crop: false });
+      button.append(holder);
+    } else {
+      if (url) image.src = url;
+      else image.hidden = true;
+      button.append(image);
+    }
+    button.append(this._element('span', '', card.name));
     button.addEventListener('click', () => this._inspect(card, button));
     item.append(button); this.list.append(item);
   }

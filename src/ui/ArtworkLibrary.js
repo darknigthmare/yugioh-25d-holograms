@@ -1,0 +1,435 @@
+import './ArtworkLibrary.css';
+import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
+import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
+import { artworkVariants } from './ArtworkVariants.js';
+import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
+import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
+import { artworkInfo } from './LocalArtwork.js';
+import { createCardPrint } from './CardPrint.js';
+
+const quantity = (n,one,many) => fmt(n) + ' ' + (n === 1 ? one : many);
+const fmt = value => value.toLocaleString('fr-FR');
+const labels = { front:'Carte complète',bundled:'Illustration incluse',personal:'Import personnel',missing:'Illustration absente' };
+const families = { monster:'Monstre', spell:'Magie', trap:'Piège' };
+const PAGE = 12;
+const layout = `
+  <div class="al-wrap">
+    <header class="al-head">
+      <div><small>COLLECTION  /  RÉFÉRENCES</small><h2 id="al-title">Cartes et éditions</h2></div>
+      <button id="al-close" type="button">Retour au menu</button>
+    </header>
+    <div class="al-total"><strong id="al-ratio"></strong><span id="al-counts"></span>
+      <button id="al-export">Exporter les manquantes</button>
+      <button id="al-export-selection" hidden>Manquantes du filtre</button>
+    </div>
+    <div class="al-options">
+      <span id="al-coverage"></span>
+      <span>Sans image, la carte affiche son numéro et ses caractéristiques.</span>
+    </div>
+    <details class="al-load">
+      <summary>Importer des images sur cet appareil</summary>
+      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez le fichier par numéro, identifiant du jeu, édition ou CID. Cette carte accepte les noms 00000483.jpg, 483.jpg, DUAD-FR059.jpg et CID-21470.jpg. Les références qui désignent plusieurs entrées sont ignorées. Le numéro est contrôlé, le dessin reste à vérifier. Les images déjà disponibles sont conservées.</p>
+      <p>De 128 à 6 000 pixels par côté, 16 Mpx et 12 Mio maximum par image. Le stockage dépend de l’espace du navigateur. Les fichiers restent dans ce profil et peuvent être effacés avec les données du site.</p>
+      <div class="al-import">
+        <select id="al-kind" aria-label="Format de l’import"><option value="auto">Détection automatique</option><option value="scan">Cartes entières</option><option value="art">Illustrations seules</option></select>
+        <input hidden multiple id="al-files" type="file" accept=".jpeg,.jpg,.webp,.png">
+        <input hidden multiple id="al-folder" type="file" webkitdirectory>
+        <button id="al-select">Choisir les fichiers</button><button id="al-directory">Choisir un dossier</button>
+        <button hidden id="al-cancel">Arrêter</button>
+      </div>
+    </details>
+    <div id="al-info" role="status"></div>
+    <div class="al-filters">
+      <input id="al-search" aria-label="Nom français, anglais ou japonais, numéro, CID, PID ou édition" type="search" placeholder="Nom, numéro, CID, PID ou édition" autocomplete="off">
+      <select id="al-filter" aria-label="Source des images">
+        <option value="all">Toutes les cartes</option><option value="local">Images disponibles</option>
+        <option value="variants">Avec variantes</option><option value="front">Cartes complètes</option><option value="bundled">Illustrations seules</option>
+        <option value="personal">Mes imports</option><option value="missing">Images manquantes</option>
+      </select>
+      <select id="al-family" aria-label="Type de carte"><option value="all">Tous les types</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
+      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
+        <option value="announced">Titres français annoncés</option>
+        <option value="frEditions">Éditions avec un code -FR</option>
+        <option value="ja">Titres et alias japonais</option>
+        <option value="missingJa">Sans titre ni alias japonais</option>
+        <option value="missingFr">Sans titre ni alias français</option>
+        <option value="noNumber">Numéro non attribué ou non confirmé</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
+    </div>
+    <div class="al-split">
+      <section>
+        <div class="al-pages"><span id="al-results" aria-live="polite"></span>
+          <button id="al-prev" aria-label="Page précédente">←</button><button id="al-next" aria-label="Page suivante">→</button>
+        </div>
+        <div id="al-grid" aria-label="Cartes"></div>
+      </section>
+      <section class="al-view">
+        <div id="al-detail">
+          <div id="al-preview"></div>
+          <div class="al-meta">
+            <small id="al-code"></small><h3 id="al-name"></h3><p id="al-en" lang="en"></p>
+            <span id="al-origin"></span>
+            <p id="al-stats"></p>
+            <div id="al-prints" hidden>
+              <label for="al-edition" id="al-editions-label"></label>
+              <select id="al-edition"></select>
+            </div>
+            <div id="al-variants" hidden>
+              <label for="al-version">Illustration affichée</label>
+              <select id="al-version"></select>
+            </div>
+            <p id="al-rule"></p>
+            <p id="al-owned"></p><button id="al-add">Ajouter au Deck</button>
+            <a id="al-link" target="_blank" rel="noopener noreferrer">Rechercher chez Konami ↗</a>
+            <a hidden id="al-community" target="_blank" rel="noopener noreferrer"></a>
+            <button hidden id="al-remove">Retirer mon image</button>
+          </div>
+        </div>
+        <div id="al-empty" hidden>Aucune carte trouvée. Essayez un autre filtre.</div>
+        <div id="al-reading">
+          <div id="al-reference"></div>
+          <div id="al-alias"></div>
+          <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
+          <div id="al-japanese" lang="ja"></div>
+          <div id="al-other" lang="en"></div>
+          <div id="al-history"></div>
+          <details id="al-text"><summary>Consulter le texte du jeu</summary><p id="al-description"></p></details>
+        </div>
+      </section>
+    </div>
+  </div>`;
+
+function preview(node, row, full = false) {
+  node.replaceChildren();
+  if (row.front) {
+    const img = document.createElement('img');
+    img.src = full ? row.front : row.thumb;
+    img.alt = '';
+    node.append(img);
+  } else {
+    node.append(createCardPrint({...row.card, name:row.title},null));
+  }
+}
+
+export function openLibrary(root, resources, toolkit, { close, addCard, deck, updateCount, storageReady, fromDeck = false }) {
+  root.innerHTML = layout;
+  const $ = id => root.querySelector('#al-' + id);
+  const items = artworkCatalogue(resources,toolkit);
+  const changes = new Map();
+  for (const {id,limit} of items.values()) {
+    if (limit === null) continue;
+    const before = getTcgAdvancedRestriction(id, {asOf:previousList.asOf});
+    const after = getTcgAdvancedRestriction(id);
+    // Perfectron joined the regional catalogue on the delayed November date.
+    if (before.copyLimit !== limit) changes.set(id, {
+      previous:id === 13203964 ? 'Hors TCG' : String(before.copyLimit),
+      date:after.effectiveDate.split('-').reverse().join('/')
+    });
+  }
+  const copies = new Map();
+  const copyKey = id => toolkit.getNativeCardCopyIdentity(resources,id);
+  function updateCopies() {
+    copies.clear();
+    for (const id of deck().map(nativeArtworkId)) {
+      const key = copyKey(id);
+      if (key) copies.set(key,(copies.get(key) || 0)+1);
+    }
+  }
+  function showCopies(row) {
+    const count = copies.get(copyKey(row.id)) || 0;
+    const over = count > (row.limit || 0);
+    $('owned').textContent = count ? 'Mon Deck · ' + count + (over ? ' · Limite dépassée' : ' / ' + row.limit) : '';
+    $('owned').classList.toggle('over',over);
+    $('add').disabled = !row.limit || count >= row.limit;
+  }
+  const sort = new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+  const cards = [...items.values()].sort((a,b) =>
+    Number(!a.front) - Number(!b.front) || sort.compare(a.title,b.title) || a.id-b.id);
+  $('coverage').textContent = fmt(cards.filter(row => row.identity?.cid).length) + ' entrées reliées à Konami · '
+    + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français · '
+    + fmt(cards.filter(row => row.identity?.announced).length) + ' titres annoncés';
+  const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
+  let page = 0, selected, matches, controller, busy = false, closed = false;
+  const current = () => !closed && !root.classList.contains('hidden');
+  const message = text => { $('info').textContent = text; };
+
+  function counts() {
+    const personal = cards.filter(row => sourceOf(row) === 'personal').length;
+    const total = included + personal;
+    $('ratio').textContent = fmt(total) + ' / ' + fmt(cards.length) + ' · ' + fmt(Number((100*total/cards.length).toFixed(2))) + ' %';
+    $('counts').textContent = fmt(included) + ' incluses  ·  ' + fmt(personal) + ' personnelles  ·  ' + fmt(cards.length-total) + ' manquantes';
+    $('export').disabled = total === cards.length;
+    updateCount(personal);
+  }
+  function select(row) {
+    selected = row;
+    for (const tile of $('grid').children) tile.setAttribute('aria-pressed',String(Number(tile.dataset.card) === row?.id));
+    $('reading').hidden = $('detail').hidden = !row;
+    $('empty').hidden = Boolean(row);
+    if (!row) { $('preview').replaceChildren(); return; }
+    const { card, limit, id } = row;
+    const versions = artworkVariants[id] ?? [];
+    $('variants').hidden = !versions.length;
+    $('version').replaceChildren(new Option('Carte complète',''), ...versions.map((v,i) =>
+      new Option('Variante ' + (i+1) + ' / ' + versions.length, v.id)));
+    showVersion();
+    const {fr,en,passcode,cid,editions,locale} = row.identity;
+    $('code').textContent = families[card.card_type] + '  /  ' + (passcode || 'ID ' + id);
+    $('name').textContent = row.title;
+    $('name').lang = fr || row.identity.announced ? 'fr' : 'en';
+    $('en').textContent = en !== row.title ? en : '';
+    $('stats').textContent = card.card_type === 'monster' ? 'ATK ' + (card.atk < 0 ? '?' : card.atk)
+      + (card.extra_type === 'link' ? ' · LIEN ' + card.linkRating : ' · DEF ' + (card.def < 0 ? '?' : card.def)) : '';
+    $('reference').textContent = [cid ? 'CID ' + cid : 'Fiche Konami non confirmée',
+      passcode && Number(passcode) !== id ? 'ID du jeu ' + id : '',
+      row.identity.numberSource === 'Communauté' ? 'Numéro de source communautaire'
+        : !passcode ? (row.identity.numberSource === 'Non attribué' ? 'Sans numéro imprimé répertorié' : 'Numéro imprimé non confirmé') : ''
+    ].filter(Boolean).join(' · ');
+    const { ja, reading, aliasJa, aliasReading, aliasEn, announced, announcementUrl, announcementDate } = row.identity;
+    $('japanese').textContent = aliasJa
+      ? 'Alias japonais communautaire · ' + [aliasJa,aliasReading].filter(Boolean).join(' · ')
+      : [ja,reading].filter(Boolean).join('  ·  ');
+    $('other').textContent = aliasEn || '';
+    const announcement = $('announcement');
+    announcement.hidden = !announced;
+    announcement.removeAttribute('href');
+    announcement.textContent = '';
+    if (announced) {
+      announcement.href = announcementUrl;
+      announcement.textContent = 'Titre français annoncé par KONAMI · Sortie prévue le ' + releaseLabel(announcementDate) + ' ↗';
+    }
+    const {masterDuel, unnumbered} = row.identity;
+    $('alias').textContent = masterDuel && masterDuel !== fr ? 'Nom français dans Master Duel · ' + masterDuel : '';
+    $('history').replaceChildren(...unnumbered.map(({name,date,url,pid}) => {
+      const link = document.createElement('a');
+      link.textContent = name + ' · Japon · ' + date.split('-').reverse().join('/') + ' · Sans numéro ↗';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const series = document.createElement('button');
+      series.type = 'button';
+      series.textContent = 'Voir les cartes de cette série · PID ' + pid;
+      series.onclick = () => {
+        $('scope').value = $('family').value = $('filter').value = 'all';
+        $('search').value = 'PID ' + pid;
+        filter();
+        $('search').focus();
+      };
+      const group = document.createElement('div');
+      group.append(link, series);
+      return group;
+    }));
+    $('description').textContent = card.desc || '';
+    $('text').hidden = !card.desc;
+    $('text').open = false;
+    $('prints').hidden = !editions.length;
+    $('editions-label').textContent = quantity(editions.length,'référence d’édition','références d’édition');
+    $('edition').replaceChildren(...editions.map(v => {
+      const date = releaseDate(id,v);
+      return new Option(date ? v + ' · Annoncée ' + releaseLabel(date) : v,v);
+    }));
+    const ref = normalizeSearch($('search').value).replaceAll(' ','');
+    const exact = editions.find(v => normalizeSearch(v).replaceAll(' ','') === ref);
+    if (exact) $('edition').value = exact;
+    $('link').textContent = (cid ? 'Fiche Konami · ' + locale.toUpperCase() : 'Rechercher chez Konami') + ' ↗';
+    $('rule').textContent = limit === null ? 'Hors catalogue TCG' : limit === 0 ? 'Interdite en TCG' :
+      'TCG · ' + limit + ' exemplaire' + (limit > 1 ? 's' : '') + ' maximum';
+    const change = changes.get(id);
+    if (change) {
+      const badge = document.createElement('span');
+      badge.textContent = change.previous + ' → ' + limit + ' · ' + change.date;
+      $('rule').append(badge);
+    }
+    showCopies(row);
+    $('link').href = officialSearch(card);
+    const community = $('community');
+    community.hidden = Boolean(cid);
+    community.removeAttribute('href');
+    if (!cid) {
+      const record = cardReference(card);
+      community.href = record.url;
+      community.textContent = 'Fiche communautaire · ' + record.provider + ' ↗';
+    }
+    $('remove').hidden = sourceOf(row) !== 'personal';
+  }
+  function showVersion() {
+    const { id } = selected;
+    const version = artworkVariants[id]?.find(v => v.id === $('version').value);
+    if (!version) {
+      preview($('preview'),selected,true);
+      const info = artworkInfo(id);
+      $('origin').textContent = labels[sourceOf(selected)] + (info ? ' · ' + (info.kind === 'scan' ? 'Scan' : 'Image') + ' ' + info.width + ' × ' + info.height : '');
+      return;
+    }
+    const image = new Image();
+    image.src = version.url;
+    image.alt = selected.card.name + ' · illustration ' + version.id;
+    $('preview').replaceChildren(image);
+    $('origin').textContent = 'Illustration ' + version.id;
+  }
+  $('version').onchange = showVersion;
+  function render() {
+    const start = page * PAGE;
+    const visible = matches.slice(start,start+PAGE);
+    $('results').textContent = (visible.length ? fmt(start+1) + '–' + fmt(start+visible.length) + ' sur ' : '') + fmt(matches.length);
+    $('prev').disabled = !page;
+    $('next').disabled = start + PAGE >= matches.length;
+    $('grid').replaceChildren(...visible.map(row => {
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.dataset.card = row.id;
+      const frame = document.createElement('span');
+      frame.className = 'al-frame';
+      preview(frame,row);
+      const label = document.createElement('span');
+      label.textContent = row.title;
+      tile.title = row.title + ' · ' + labels[sourceOf(row)];
+      tile.append(frame,label);
+      tile.onclick = () => {
+        select(row);
+        if (matchMedia('(max-width: 760px)').matches) $('detail').scrollIntoView({block:'nearest'});
+      };
+      return tile;
+    }));
+    select(visible[0]);
+  }
+  function filter() {
+    const q = normalizeSearch($('search').value);
+    const ranked = new Map((q ? identityResults(q,items.size) : []).map((id,i)=>[id,i]));
+    const scope = $('scope').value, family = $('family').value, source = $('filter').value;
+    const owned = new Set(deck().map(nativeArtworkId));
+    updateCopies();
+    matches = cards.filter(row => {
+      if (scope === 'tcg' && !row.limit || scope === 'deck' && !owned.has(row.id)) return false;
+      if (scope === 'changes' && !changes.has(row.id)
+        || scope === 'ban' && row.limit !== 0 || scope === 'one' && row.limit !== 1
+        || scope === 'two' && row.limit !== 2
+        || scope === 'review' && (!owned.has(row.id) || copies.get(copyKey(row.id)) <= (row.limit || 0))) return false;
+      if (family !== 'all' && family !== row.card.card_type) return false;
+      if (scope === 'cid' && !row.identity.cid || scope === 'noCid' && row.identity.cid
+        || scope === 'fr' && !row.identity.fr || scope === 'md' && !row.identity.masterDuel
+        || scope === 'announced' && !row.identity.announced
+        || scope === 'frEditions' && !row.identity.editions.some(isFrenchEdition)
+        || scope === 'ja' && !(row.identity.ja || row.identity.aliasJa)
+        || scope === 'missingJa' && (row.identity.ja || row.identity.aliasJa)
+        || scope === 'missingFr' && (row.identity.fr || row.identity.masterDuel || row.identity.announced)
+        || scope === 'noNumber' && row.identity.passcode
+        || scope === 'history' && !row.identity.unnumbered.length
+        || scope === 'noCode' && row.identity.editions.length) return false;
+      if (q && !ranked.has(row.id) && (isNumberedQuery(q) || /^\d+$/.test(q) || !row.key.includes(q))) return false;
+      if (source === 'variants') return Object.hasOwn(artworkVariants,row.id);
+      return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
+    });
+    if (q) matches.sort((a,b) => (ranked.get(a.id) ?? items.size) - (ranked.get(b.id) ?? items.size));
+    $('export-selection').hidden = !(q || family !== 'all' || scope !== 'all' || source !== 'all')
+      || !matches.some(row => sourceOf(row) === 'missing');
+    $('empty').textContent = scope === 'review' && !q && family === 'all' && source === 'all'
+      ? 'Aucun dépassement de limite sur les cartes reconnues du Deck. L’éditeur vérifie aussi sa taille et ses sections.'
+      : 'Aucune carte trouvée. Essayez un autre filtre.';
+    page = 0;
+    render();
+  }
+
+  function lock(value) {
+    busy = value;
+    for (const id of ['select','directory','kind','remove','export']) $(id).disabled = value || (!storageReady && id !== 'export');
+    $('cancel').hidden = !value || !controller;
+  }
+  async function change(action) {
+    if (busy || !storageReady) return;
+    lock(true);
+    try { await action(); }
+    catch (e) {
+      message(e?.name === 'QuotaExceededError' ? 'Espace insuffisant. Les images déjà enregistrées sont conservées.' : 'Le navigateur n’a pas pu enregistrer les images.');
+    } finally {
+      try { await refreshArtwork(); }
+      catch { message('Stockage local inaccessible. Les images incluses restent disponibles.'); }
+      controller = null;
+      lock(false);
+      counts();
+      filter();
+    }
+  }
+  function load(files) {
+    if (!files.length || busy || !storageReady) return;
+    controller = new AbortController();
+    const progress = r => message(fmt(r.processed) + ' / ' + fmt(files.length) + ' fichiers lus · ' + fmt(r.added) + ' ajouts');
+    change(async () => {
+      const report = await importArtwork(files,items,{ kind:$('kind').value,signal:controller.signal,progress });
+      const { added,existing,unknown,invalid,stopped } = report;
+      message((stopped ? 'Import arrêté. ' : '') + quantity(added,'ajout','ajouts')
+        + ' · ' + quantity(existing,'déjà disponible','déjà disponibles') + ' · '
+        + quantity(unknown,'numéro ou nom invalide ou ambigu','numéros ou noms invalides ou ambigus') + ' · '
+        + quantity(invalid,'image invalide','images invalides'));
+      if (added) {
+        $('filter').value = 'personal';
+        $('family').value = $('scope').value = 'all';
+        $('search').value = '';
+      }
+    });
+  }
+  function dismiss() {
+    if (busy) {
+      controller?.abort();
+      message('Fin de l’enregistrement en cours. Les ajouts terminés seront conservés.');
+      return;
+    }
+    closed = true;
+    root.replaceChildren();
+    close();
+  }
+  $('close').onclick = dismiss;
+  $('prev').onclick = () => { page--; render(); };
+  $('next').onclick = () => { page++; render(); };
+  for (const id of ['family','scope','filter']) $(id).onchange = filter;
+  $('search').oninput = filter;
+  $('add').onclick = async () => {
+    const row = selected;
+    $('add').disabled = true;
+    try {
+      const response = await addCard(row.id,() => current() && selected === row);
+      if (current() && selected === row && response) message(row.title + ' · ' + response);
+    } finally {
+      if (current() && selected === row) {
+        updateCopies();
+        showCopies(row);
+      }
+    }
+  };
+  $('remove').onclick = () => {
+    const row = selected;
+    if (row && confirm('Retirer l’image personnelle de « ' + row.card.name + ' » de ce navigateur ?')) {
+      change(async () => {
+        await removeArtwork(row.id);
+        message('Image retirée. La carte et le Deck restent disponibles.');
+      });
+    }
+  };
+  $('cancel').onclick = () => controller?.abort();
+  $('select').onclick = () => $('files').click();
+  $('directory').hidden = !('webkitdirectory' in $('folder'));
+  $('directory').onclick = () => $('folder').click();
+  for (const id of ['files','folder']) $(id).onchange = e => {
+    load(Array.from(e.target.files)); e.target.value = '';
+  };
+  $('export').onclick = () => downloadMissing(cards);
+  $('export-selection').onclick = () => downloadMissing(matches,true);
+  function downloadMissing(rows, filtered=false) {
+    const link = document.createElement('a');
+    link.download = filtered ? 'illustrations-manquantes-selection.csv' : 'illustrations-manquantes.csv';
+    link.href = URL.createObjectURL(new Blob([missingCsv(rows)],{type:'text/csv;charset=utf-8'}));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  }
+  if (!storageReady) message('Le stockage local est désactivé. Les cartes incluses restent disponibles.');
+  if (fromDeck) {
+    $('close').textContent = 'Retour au Deck';
+    $('scope').value = 'deck';
+    const ids = new Set(deck().map(nativeArtworkId));
+    if (cards.some(row => ids.has(row.id) && sourceOf(row) === 'missing')) $('filter').value = 'missing';
+  }
+  lock(false);
+  counts();
+  filter();
+  root.scrollTop = 0;
+  return { dismiss };
+}

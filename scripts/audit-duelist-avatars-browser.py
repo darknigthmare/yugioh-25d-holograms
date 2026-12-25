@@ -26,8 +26,8 @@ ui = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ui)
 SERIES = {'dm':28, 'gx':28, '5ds':24, 'zexal':24, 'arc-v':28, 'vrains':20, 'sevens':20, 'go-rush':20}
 SOURCE_PATHS = ['main.js','index.html','style.css','src/content/DuelistAvatarCatalog.js',
- 'src/content/DuelistAvatarProgress.js','src/ui/DuelistAvatarModels.js','src/ui/DuelistAvatarPicker.js',
- 'src/ui/DuelistAvatarPortrait.js','src/ui/DuelViewController.js','src/ui/RealDuelView.js','src/ui/RealDuelScene3D.js',
+ 'src/content/DuelistAvatarProgress.js','src/ui/DuelistAvatarPicker.js',
+ 'src/ui/DuelistAvatarPicker.css','src/ui/DuelViewController.js','src/ui/RealDuelView.js','src/ui/RealDuelScene3D.js',
  'src/core/native/NativeDuelGame.js','public/native/ocgcore.sync.wasm','public/native/card-data.json','public/native/scripts.json']
 RNG = """(() => {
  window.addEventListener('securitypolicyviolation', event => {
@@ -188,8 +188,8 @@ def picker_checks(page,item,output):
     item['reverseTabInside']=page.evaluate('!!document.activeElement.closest("#duelist-avatar-modal")')
     assert item['reverseTabInside']
     choose(page,'jaden','Judai')
-    item['keyboardSelectionRetainsFocusOnSelectedPortrait']=page.evaluate('document.activeElement.dataset.duelistAvatarPreview==="jaden"')
-    assert item['keyboardSelectionRetainsFocusOnSelectedPortrait']
+    item['keyboardSelectionRetainsFocusOnSelectedProfile']=page.evaluate('document.activeElement.dataset.duelistAvatarPreview==="jaden"')
+    assert item['keyboardSelectionRetainsFocusOnSelectedProfile']
     assert page.locator('#player-label').get_attribute('data-avatar-id')=='jaden'
     assert 'JADEN' in page.locator('#player-label').inner_text()
     item['selectedFreeAvatar']=profile(page)
@@ -204,7 +204,8 @@ def picker_checks(page,item,output):
     page.reload(wait_until='domcontentloaded')
     page.locator('#duelist-avatar-open').wait_for(state='visible')
     assert profile(page)['selectedAvatarId']=='jaden'
-    assert page.locator('#duelist-avatar-open [data-avatar-portrait="jaden"]').count()==1
+    assert page.locator('#duelist-avatar-open [data-avatar-profile="jaden"]').inner_text()=='JY'
+    assert not page.locator('#duelist-avatar-picker-root, #duelist-avatar-modal').locator('svg, img, canvas, video').count()
     item['reloadSelectionPersists']=True
 
 def switch_real(page):

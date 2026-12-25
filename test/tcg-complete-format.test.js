@@ -7,15 +7,15 @@ import { loadTcgFormatFixture, officialFormatRows, verifyOfficialRow, verifyLife
 
 const fixture = await loadTcgFormatFixture();
 
-test('complete Advanced table is pinned to the fetched official page and unchanged CDB', async () => {
-  const page = await readFile(new URL('../docs/audits/artifacts/tcg-complete-2026-10-08/official-advanced-list.html.txt', import.meta.url));
+test('complete Advanced table is pinned to the fetched official factual records and unchanged CDB', async () => {
+  const page = await readFile(new URL('../src/core/tcg/TcgAdvanced20261019.json', import.meta.url));
   const database = await readFile(new URL('../public/native/card-data.json', import.meta.url));
-  assert.equal(createHash('sha256').update(page).digest('hex'), TCG_ADVANCED_BANLIST_METADATA.sourceSha256);
+  assert.equal(createHash('sha256').update(page).digest('hex'), '40657d473a4fd8e9708c709fb4f6cc50aa118099c3cda777ef352448675df9aa');
   assert.equal(createHash('sha256').update(database).digest('hex'), TCG_ADVANCED_BANLIST_METADATA.databaseSha256);
-  assert.equal(officialFormatRows.length,231);
+  assert.equal(officialFormatRows.length,256);
   assert.deepEqual(Object.fromEntries(['Forbidden','Limited','Semi-Limited','Unlimited'].map(status=>
     [status,officialFormatRows.filter(entry=>entry.status===status).length])),
-    {Forbidden:121,Limited:94,'Semi-Limited':7,Unlimited:9});
+    {Forbidden:156,Limited:93,'Semi-Limited':7,Unlimited:0});
 });
 
 for (const row of officialFormatRows) test(`TCG complete: ${row.name} permits ${row.copyLimit} across Main/Extra/Side`, () => verifyOfficialRow(fixture,row));

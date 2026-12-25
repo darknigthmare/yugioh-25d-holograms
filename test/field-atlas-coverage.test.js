@@ -26,6 +26,8 @@ test('atlas search supports names, French local text and canonical passcodes ind
   assert.equal(filterFieldSpellCoverage({ query: '4064256', status: 'playable' })[0].name, 'Zombie World');
   assert.equal(filterFieldSpellCoverage({ query: '02084239', status: 'playable' })[0].cardId, '2084239');
   assert.ok(filterFieldSpellCoverage({ query: 'magicien', status: 'playable' }).some(card => card.cardId === '68462976'));
+  assert.deepEqual(filterFieldSpellCoverage({ query:'68462976', status:'forbidden' }).map(c=>c.cardId),['68462976']);
+  assert.equal(filterFieldSpellCoverage({ query:'68462976', status:'eligible' }).length,0);
   assert.equal(filterFieldSpellCoverage({ query: 'zzzz-terrain-absent' }).length, 0);
   assert.equal(filterFieldSpellCoverage({ status: 'pending-rules' }).length, 310);
   assert.equal(filterFieldSpellCoverage({ query: 'Canyon', status: 'pending-rules' }).length, 0);
@@ -43,4 +45,11 @@ test('announced cards are clearly dated and never become playable from their sou
     assert.equal(card.gameplayImplemented, false);
   }
   assert.equal(FIELD_SPELL_COVERAGE.some(card => card.cardId.startsWith('101403')), false);
+});
+
+test('Field atlas resolves a set code and a CID while retaining the current Advanced limits',()=>{
+  for (const q of ['DUAD-FR054','CID 21465','Acropole Académique des Arts Ésotériques Artmage']) {
+    assert.ok(filterFieldSpellCoverage({query:q}).some(c=>c.cardId==='74733322'));
+  }
+  assert.equal(filterFieldSpellCoverage({query:'DUAD-FR055'}).length,0);
 });

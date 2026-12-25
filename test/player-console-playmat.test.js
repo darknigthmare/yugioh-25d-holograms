@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { Box3, Texture, Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 
 import {
   FIELD_ENVIRONMENT_REGISTRY,
@@ -11,73 +9,11 @@ import {
 } from '../src/ui/FieldEnvironmentRegistry.js';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 
-const PLAYER_CONSOLE_PLAYMAT_URL =
-  '/playmats/player-console-playmat-original.webp';
-const PLAYER_CONSOLE_PLAYMAT_PATH = fileURLToPath(
-  new URL(`../public${PLAYER_CONSOLE_PLAYMAT_URL}`, import.meta.url)
-);
-
-function createTextureHarness({ fail = false } = {}) {
-  const requestedUrls = [];
-  const texture = new Texture();
-  let disposals = 0;
-  texture.dispose = () => {
-    disposals += 1;
-  };
-
-  const loader = {
-    load(url, onLoad, _onProgress, onError) {
-      requestedUrls.push(url);
-      if (fail) {
-        onError?.(new Error('Synthetic playmat load failure'));
-        return undefined;
-      }
-      onLoad?.(texture);
-      return texture;
-    },
-    async loadAsync(url) {
-      requestedUrls.push(url);
-      if (fail) throw new Error('Synthetic playmat load failure');
-      return texture;
-    }
-  };
-
-  return {
-    loader,
-    requestedUrls,
-    texture,
-    getDisposals: () => disposals
-  };
-}
-
-function createDeferredTextureHarness() {
-  const requestedUrls = [];
-  const texture = new Texture();
-  let completeLoad = null;
-  let disposals = 0;
-  texture.dispose = () => {
-    disposals += 1;
-  };
-
-  return {
-    loader: {
-      load(url, onLoad) {
-        requestedUrls.push(url);
-        completeLoad = () => onLoad?.(texture);
-        return undefined;
-      }
-    },
-    requestedUrls,
-    completeLoad: () => completeLoad?.(),
-    getDisposals: () => disposals
-  };
-}
-
-function createScene(harness) {
+function createScene() {
   const scene = new RealDuelScene3D({
     documentRef: null,
     windowRef: null,
-    textureLoaderFactory: () => harness.loader
+    textureLoaderFactory: () => assert.fail('No scene texture should be requested')
   });
   scene._createScene();
   scene.scene.updateMatrixWorld(true);
@@ -123,26 +59,27 @@ function activeFieldCard(id, sequence = 1, extra = {}) {
   };
 }
 
-test('the original player-console playmat is a valid same-origin WebP asset', async () => {
-  assert.match(
-    PLAYER_CONSOLE_PLAYMAT_URL,
-    /^\/playmats\/[a-z0-9-]+-original\.webp$/
-  );
-  assert.equal(PLAYER_CONSOLE_PLAYMAT_URL.includes('://'), false);
-  assert.equal(PLAYER_CONSOLE_PLAYMAT_URL.includes('/cards/'), false);
-
-  const details = await stat(PLAYER_CONSOLE_PLAYMAT_PATH);
-  assert.ok(details.isFile());
-  assert.ok(details.size > 5_000, 'the generated playmat is unexpectedly small');
-
-  const bytes = await readFile(PLAYER_CONSOLE_PLAYMAT_PATH);
-  assert.equal(bytes.subarray(0, 4).toString('ascii'), 'RIFF');
-  assert.equal(bytes.subarray(8, 12).toString('ascii'), 'WEBP');
+test('the public console reacts to the right owner without loading an illustration or a character', () => {
+  const scene = createScene();
+  scene.active = true;
+  scene.windowRef = { requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+  const display = scene.scene.getObjectByName('player-console-display').material;
+  const opponent = scene.scene.getObjectByName('opponent-console-display').material;
+  const before = display.emissiveIntensity;
+  const beforeOpponent = opponent.emissiveIntensity;
+  assert.equal(scene.playDuelistDamage({ owner: 'player', amount: 2000 }), true);
+  scene._updateDuelistAvatars(0);
+  scene._updateDuelistAvatars(100);
+  assert.ok(display.emissiveIntensity > before);
+  assert.equal(opponent.emissiveIntensity, beforeOpponent);
+  scene.clearCombatEffects();
+  assert.equal(display.emissiveIntensity, before);
+  assert.equal(scene.scene.getObjectByName('player-character'), undefined);
+  scene.dispose();
 });
 
 test('the player console owns one wide rectangular playmat and matching frame', () => {
-  const harness = createTextureHarness();
-  const scene = createScene(harness);
+  const scene = createScene();
 
   const consoleGroup = scene.scene.getObjectByName('player-console');
   const opponent = scene.scene.getObjectByName('opponent-character');
@@ -150,7 +87,7 @@ test('the player console owns one wide rectangular playmat and matching frame', 
   const playmat = scene.scene.getObjectByName('player-console-playmat');
   const frame = scene.scene.getObjectByName('player-console-playmat-frame');
   assert.ok(consoleGroup, 'the physical player console must remain present');
-  assert.ok(opponent, 'the opposing duelist must remain visible at the far end');
+  assert.equal(opponent, undefined);
   assert.ok(
     opponentConsole,
     'the opposing duelist must own a perspective console at the far end'
@@ -178,16 +115,13 @@ test('the player console owns one wide rectangular playmat and matching frame', 
   assertNear(worldPosition.y, 1.45, 'playmat world y');
   assertNear(worldPosition.z, 11.2, 'playmat world z');
   assertNear(playmat.rotation.x, 0.3, 'playmat console tilt');
-  assert.equal(playmat.material.map, harness.texture);
-  assert.deepEqual(harness.requestedUrls, [PLAYER_CONSOLE_PLAYMAT_URL]);
+  assert.equal(playmat.material.map, null);
 
   scene.dispose();
-  assert.equal(harness.getDisposals(), 1);
 });
 
 test('the opponent console stays behind the arena, mirrored and public-only', () => {
-  const harness = createTextureHarness();
-  const scene = createScene(harness);
+  const scene = createScene();
 
   const playerConsole = scene.scene.getObjectByName('player-console');
   const opponentConsole = scene.scene.getObjectByName('opponent-console');
@@ -217,7 +151,7 @@ test('the opponent console stays behind the arena, mirrored and public-only', ()
   assert.ok(opponentTerminal);
   assert.ok(opponentTerminalFrame);
   assert.ok(opponentTerminalDisplay);
-  assert.ok(opponent);
+  assert.equal(opponent, undefined);
   assert.equal(opponentConsole.parent, scene.scene);
   assert.equal(opponentShell.parent, opponentConsole);
   assert.equal(opponentPanel.parent, opponentConsole);
@@ -239,10 +173,6 @@ test('the opponent console stays behind the arena, mirrored and public-only', ()
   assert.ok(
     opponentConsole.position.z < -10.18,
     'the console must sit beyond the arena far rail'
-  );
-  assert.ok(
-    opponentConsole.position.z > opponent.position.z,
-    'the console must remain between the arena and the opposing duelist'
   );
   assert.equal(opponentConsole.userData.visibility, 'public-only');
 
@@ -275,9 +205,8 @@ test('the opponent console stays behind the arena, mirrored and public-only', ()
   scene.dispose();
 });
 
-test('a failed playmat texture keeps the physical fallback and leaks no card identity', async () => {
-  const harness = createTextureHarness({ fail: true });
-  const scene = createScene(harness);
+test('public console lighting keeps the physical surface and leaks no card identity', async () => {
+  const scene = createScene();
   await Promise.resolve();
 
   const playmat = scene.scene.getObjectByName('player-console-playmat');
@@ -292,28 +221,29 @@ test('a failed playmat texture keeps the physical fallback and leaks no card ide
     hiddenCardId: '89631139',
     hiddenCardUid: 'private-blue-eyes'
   });
-  assert.deepEqual(harness.requestedUrls, [PLAYER_CONSOLE_PLAYMAT_URL]);
-  assert.equal(JSON.stringify(harness.requestedUrls).includes('89631139'), false);
-  assert.equal(JSON.stringify(harness.requestedUrls).includes('private'), false);
+  assert.doesNotMatch(JSON.stringify(playmat.userData), /89631139|private/);
 
   scene.dispose();
-  assert.equal(harness.getDisposals(), 0);
 });
 
-test('a playmat completing after scene disposal is immediately released', () => {
-  const harness = createDeferredTextureHarness();
-  const scene = createScene(harness);
-  assert.deepEqual(harness.requestedUrls, [PLAYER_CONSOLE_PLAYMAT_URL]);
-
+test('all Field Spells reuse the same arena without adding scenery or textured objects', () => {
+  const scene = createScene();
+  const original = [...scene.scene.children];
+  let checked = 0;
+  for (const family of Object.values(FIELD_ENVIRONMENT_REGISTRY)) {
+    for (const id of family.associatedCardIds) {
+      scene.updateEnvironment(getFieldEnvironmentForCardId(id));
+      assert.deepEqual(scene.scene.children, original);
+      checked++;
+    }
+  }
+  assert.equal(checked, 339);
+  scene.scene.traverse(node => { if (node.material) assert.equal(node.material.map ?? null, null); });
   scene.dispose();
-  assert.equal(harness.getDisposals(), 0);
-  harness.completeLoad();
-  assert.equal(harness.getDisposals(), 1);
 });
 
 test('the console playmat and central arena follow every Field family before restoring the base terrain', () => {
-  const harness = createTextureHarness();
-  const scene = createScene(harness);
+  const scene = createScene();
   scene.root = { dataset: {} };
   const { playmat, arenaSurface } = getTerrainSurfaces(scene);
   const signatures = new Map();
@@ -380,8 +310,7 @@ test('the console playmat and central arena follow every Field family before res
 });
 
 test('two dedicated Field Spells in one family keep distinct arena and playmat palettes', () => {
-  const harness = createTextureHarness();
-  const scene = createScene(harness);
+  const scene = createScene();
   scene.root = { dataset: {} };
   const { playmat, arenaSurface } = getTerrainSurfaces(scene);
   const gatewayToChaos = getFieldEnvironmentForCardId('40089744');
@@ -414,8 +343,7 @@ test('two dedicated Field Spells in one family keep distinct arena and playmat p
 });
 
 test('terrain surfaces consume canonical public identity only and never localized or concealed card data', () => {
-  const harness = createTextureHarness();
-  const scene = createScene(harness);
+  const scene = createScene();
   scene.root = { dataset: {} };
   const { playmat, arenaSurface } = getTerrainSurfaces(scene);
   const localizedName = 'Nom traduit qui ne doit jamais piloter le terrain';

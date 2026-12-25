@@ -1,0 +1,198 @@
+import { publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
+
+// Pure projection of public announcements. No card, private hand position,
+// raw protocol packet, live LP total or effect text is a sound source.
+const side = value => value === 'player' || value === 'opponent';
+const board = zone => ['main', 'extra', 'field', 'spell', 'pendulum'].includes(zone);
+const positive = value => Number.isInteger(value) && value > 0;
+const validLink = event => positive(event.linkNumber) && event.linkNumber <= 255;
+
+function movement(event) {
+  // The same MOVE can precede destroy, a summon or an activation. Those have
+  // their own sounds. Do not infer a success from a card entering the field.
+  if (event.nativeDestroyed === true || !event.to) return null;
+  if (['banished', 'graveyard', 'extra-deck'].includes(event.to.zoneType)) {
+    return publicPileArrival(event)?.kind ?? null;
+  }
+  return publicBoardTransfer(event)?.kind ?? null;
+}
+
+function lifePoints(event) {
+  if (event.nativeLPConfirmed !== true || !side(event.target)
+    || !Number.isInteger(event.previousLP) || event.previousLP < 0
+    || !Number.isInteger(event.lp) || event.lp < 0
+    || event.lp === event.previousLP || event.delta !== event.lp - event.previousLP) return null;
+  if (event.type === 'lp-loss' && event.cost === true && event.reason === 'cost' && event.delta < 0) return 'cost';
+  if (event.type === 'lp-gain' && event.reason === 'recover' && event.delta > 0) return 'recover';
+  if (event.type === 'lp-update' && event.reason === 'update') return 'lp-set';
+  return null; // Damage alone is already sounded at impact by the board.
+}
+
+function cueId(event) {
+  switch (event.type) {
+    case 'chain-pop': return validLink(event) ? 'link' : null;
+    case 'chain-resolve':
+      return validLink(event) && event.stage === 'resolved' && event.negated === false ? 'resolve' : null;
+    case 'chain-negated':
+      if (!validLink(event) || event.stage !== 'negated' || event.negated !== true) return null;
+      return event.negation === 'activation' ? 'activation-negated' : event.negation === 'effect' ? 'effect-negated' : null;
+    case 'attack-negated': return event.nativeAttackNegated === true && event.nativeAttackId ? 'attack-negated' : null;
+    case 'attack-stopped': return event.nativeAttackId && event.reason === 'native-control-returned' ? 'halt' : null;
+    case 'attack-replay':
+      return event.nativeReplayConfirmed === true && event.nativeAttackId && event.stage === 'offered' ? 'replay' : null;
+    case 'lp-gain':
+    case 'lp-loss':
+    case 'lp-update': return lifePoints(event);
+    case 'counter-change':
+      return Number.isInteger(event.delta) && event.delta ? (event.delta > 0 ? 'counter-add' : 'counter-remove') : null;
+    case 'target': return board(event.to?.zoneType ?? event.zoneType) ? 'target' : null;
+    case 'cancel-target': return board(event.to?.zoneType) ? 'release' : null;
+    case 'equip': return board(event.to?.zoneType) ? 'equip' : null;
+    case 'flip-summon': return event.nativeSummonConfirmed === true ? 'flip' : null;
+    case 'field-source-change':
+      return event.resolved === true && event.active === true && event.negated === false ? 'field' : null;
+    case 'discard': return publicPileArrival(event)?.kind ?? null;
+    case 'move': return movement(event);
+    case 'swap': return publicBoardTransfer(event)?.kind ?? null;
+    case 'shuffle':
+    case 'reveal': {
+      if (event.zoneType === 'deck' || event.zoneType === 'extra-deck') {
+        const signal = publicDeckSignal(event);
+        if (!signal) return null;
+        return signal.kind + (signal.anchor.zoneType === 'extra-deck' ? '-extra' : '');
+      }
+      if (event.type === 'shuffle') return side(event.target) && event.zoneType === 'hand' ? 'shuffle' : null;
+      return event.publicReveal === true ? 'reveal' : null;
+    }
+    case 'coin-toss':
+    case 'dice-roll': {
+      const coin = event.type === 'coin-toss';
+      if (event.nativeRollConfirmed !== true || !side(event.target) || !Array.isArray(event.results)
+        || !event.results.length || event.results.length > (coin ? 5 : 255)) return null;
+      for (const n of event.results) {
+        if (coin ? typeof n !== 'boolean' : !Number.isInteger(n) || n < 1 || n > 6) return null;
+      }
+      return coin ? 'coin' : 'dice';
+    }
+    case 'hand-result':
+      return event.nativeHandConfirmed === true && [1, 2, 3].includes(event.player) && [1, 2, 3].includes(event.opponent)
+        ? 'hand-result' : null;
+    case 'native-phase':
+      if (event.nativePhaseConfirmed !== true) return null;
+      if (event.phase === 'battle' && event.battleStep === 'start') return 'battle';
+      return event.phase === 'end' ? 'end-phase' : null;
+    case 'native-victory':
+      if (event.nativeVictoryConfirmed !== true) return null;
+      return event.winner === 'player' ? 'win' : event.winner === 'opponent' ? 'loss' : event.winner === 'draw' ? 'tie' : null;
+    default: return null;
+  }
+}
+
+function panFor(event) {
+  if (event.type === 'discard') return event.target === 'player' ? .68 : -.68;
+  const owner = event.to?.owner ?? event.target;
+  if (!side(owner)) return 0;
+  const zone = event.to?.zoneType ?? event.zoneType;
+  if (event.type === 'move' || event.type === 'shuffle' || event.type === 'reveal') {
+    // The Extra Deck is on the opposite side of the playmat to the Graveyard.
+    const sign = owner === 'player' ? 1 : -1;
+    if (zone === 'extra-deck') return -.68 * sign;
+    if (zone === 'graveyard' || zone === 'deck') return .68 * sign;
+    if (zone === 'banished') return .53 * sign;
+  }
+  if (zone === 'main' || zone === 'spell' || zone === 'extra') {
+    const index = event.to?.zoneIndex ?? event.zoneIndex;
+    if (Number.isInteger(index) && index >= 0) {
+      if (zone === 'extra' && index <= 1) return (index - .5) * .72;
+      if (zone !== 'extra' && index <= 4) return (index - 2) * (owner === 'player' ? .35 : -.35);
+    }
+  }
+  return owner === 'player' ? .33 : -.33;
+}
+
+export function resolveDuelSoundCue(event) {
+  if (!event || event.private || event.hidden || event.faceDown || event.isHidden || event.isSetFaceDown || event.type === 'inspect') return null;
+  if (event.type === 'toggle-position' || (event.type === 'move' && event.nativeMaterial)) {
+    if (event.type === 'toggle-position' && event.publicReveal === true && event.nativePositionChange === true
+      && event.hidden === false && event.faceDown === false && side(event.target)
+      && ['main','extra'].includes(event.zoneType)) return { id:'reveal',pitch:1,pan:panFor(event) };
+    const signal = publicMonsterSignal(event);
+    if (!signal) return null;
+    return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
+  }
+  const id = cueId(event);
+  if (!id) return null;
+  // The same short motif rises with each link, then retraces it in reverse.
+  const pitch = id === 'link' || id === 'resolve' ? 2 ** (Math.min(event.linkNumber - 1, 7) / 6) : 1;
+  return { id, pitch, pan: panFor(event) };
+}
+
+// Original, sample-free motifs. Each voice is [onset ms, Hz, duration ms,
+// optional final Hz, optional waveform]. The audio clock handles all timing.
+const phrases = {
+  link: [[0, 392, 91, 494, 'triangle'], [40, 784, 162], [45, 1175, 99]],
+  resolve: [[0, 784, 91], [46, 587, 125], [78, 392, 144]],
+  'activation-negated': [[0, 932, 101, 233, 'triangle'], [53, 207, 141, 98], [90, 139, 149, 69, 'triangle']],
+  'effect-negated': [[0, 659, 81, 554], [61, 659, 86, 494], [119, 277, 128, 185, 'triangle']],
+  'attack-negated': [[0, 98, 85, 740, 'triangle'], [30, 831, 153, 139, 'triangle'], [52, 440, 180, 110]],
+  halt: [[0, 330, 97, 165], [85, 247, 140, 123]],
+  replay: [[0, 415, 73], [58, 622, 99], [134, 932, 184, 988]],
+  cost: [[0, 659, 68, 330, 'triangle'], [66, 440, 92, 220, 'triangle'], [140, 220, 131, 165]],
+  recover: [[0, 440, 212], [65, 554, 225], [126, 659, 253], [189, 988, 320]],
+  'lp-set': [[0, 330, 150], [55, 494, 134], [135, 330, 132]],
+  'counter-add': [[0, 988, 61, 1319], [28, 1568, 103]],
+  'counter-remove': [[0, 1047, 65, 784], [29, 523, 87]],
+  target: [[0, 932, 52], [46, 1397, 62]],
+  release: [[0, 740, 133, 220]],
+  equip: [[0, 175, 93, 698, 'triangle'], [49, 698, 136], [62, 1047, 112]],
+  flip: [[0, 262, 135, 1047, 'triangle'], [89, 784, 202], [115, 1175, 211]],
+  field: [[0, 147, 388, 294, 'triangle'], [58, 370, 356], [128, 554, 341], [180, 880, 398]],
+  // A detuned swirl collapses to a low pulse at the closing of the portal.
+  banish: [[0, 880, 440, 110], [23, 932, 427, 116], [162, 440, 378, 55, 'triangle'], [490, 146, 174, 55]],
+  // A falling bronze toll, distinct from the short flick and tap of a discard.
+  graveyard: [[0, 622, 302, 294], [14, 311, 422, 147, 'triangle'], [134, 147, 374, 73], [238, 220, 410, 196]],
+  discard: [[0, 1397, 81, 294, 'triangle'], [26, 988, 88, 247, 'triangle'],
+    [179, 330, 96, 82, 'triangle'], [201, 196, 206, 98]],
+  'extra-return': [[0, 247, 120, 494], [74, 370, 156, 740, 'triangle'], [159, 740, 245, 988], [199, 1109, 265]],
+  relocate: [[0, 196, 139, 392, 'triangle'], [96, 294, 143, 659], [242, 784, 146, 659]],
+  control: [[0, 294, 256, 587, 'triangle'], [72, 330, 210, 659], [219, 587, 216, 880], [308, 1175, 225]],
+  swap: [[0, 294, 264, 880, 'triangle'], [6, 880, 267, 294], [231, 440, 187], [264, 659, 228]],
+  shuffle: [0, 33, 64, 93, 122].map((t, i) => [t, 629 + i * 88, 39, 175, 'triangle']),
+  'shuffle-extra': [0, 37, 71, 137, 171, 208].map((t, i) => [t, 1319 - i * 110, 64, 330, 'triangle']),
+  reveal: [[0, 523, 142, 784], [80, 1047, 245], [141, 1319, 206]],
+  'reveal-extra': [[0, 659, 145, 988, 'triangle'], [113, 988, 219], [186, 1319, 239], [241, 1976, 213]],
+  'stance-attack': [[0, 196, 141, 587, 'triangle'], [62, 294, 188, 880], [174, 880, 221]],
+  'stance-defense': [[0, 659, 154, 330], [71, 494, 194, 247, 'triangle'], [184, 165, 216, 110]],
+  'xyz-attach': [[0, 330, 220, 659, 'triangle'], [62, 988, 206, 659], [170, 1319, 314], [220, 659, 247]],
+  'xyz-detach': [[0, 1319, 140, 988], [56, 659, 265, 330, 'triangle'], [157, 494, 378, 123]],
+  coin: [[0, 1319, 184, 1568], [26, 1976, 125], [152, 1568, 178], [179, 2349, 145]],
+  dice: [0, 40, 91, 148, 216].map((t, i) => [t, 449 - i * 39, 49, 110 + i * 8, 'triangle']),
+  'hand-result': [[0, 220, 72, 147, 'triangle'], [91, 220, 72, 147, 'triangle'], [191, 659, 164]],
+  battle: [[0, 147, 170, 110, 'triangle'], [91, 220, 128, 165], [139, 294, 184, 330, 'triangle']],
+  'end-phase': [[0, 554, 192], [99, 370, 273], [177, 277, 342], [184, 185, 442, 185, 'triangle']],
+  win: [[0, 294, 238], [92, 440, 245], [176, 554, 315], [266, 740, 410], [340, 880, 515]],
+  loss: [[0, 330, 225], [109, 277, 239], [223, 220, 285], [353, 165, 411, 147, 'triangle']],
+  tie: [[0, 330, 203], [106, 494, 210], [219, 370, 220], [327, 330, 342]]
+};
+
+export const DUEL_SOUND_IDS = Object.freeze(Object.keys(phrases));
+
+export function synthesizeDuelSound(ctx, output, { id, pitch }, time) {
+  const phrase = phrases[id];
+  const level = .105 / Math.sqrt(phrase.length);
+  for (const [offset, frequency, duration, end = frequency, type = 'sine'] of phrase) {
+    const start = time + offset / 1000, finish = start + duration / 1000;
+    const source = ctx.createOscillator(), envelope = ctx.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(frequency * pitch, start);
+    if (frequency !== end) source.frequency.exponentialRampToValueAtTime(end * pitch, finish);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(level, start + .005);
+    envelope.gain.exponentialRampToValueAtTime(.0001, finish - .003);
+    envelope.gain.linearRampToValueAtTime(0, finish);
+    source.connect(envelope);
+    envelope.connect(output);
+    source.start(start);
+    source.stop(finish);
+  }
+}

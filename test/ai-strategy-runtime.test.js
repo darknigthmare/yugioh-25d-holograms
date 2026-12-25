@@ -170,7 +170,7 @@ test('runAIMainPhase activates and resolves a useful Mountain through the real c
 });
 
 test('AI hand-limit cleanup discards useless Field Spell copies while preserving the useful last cards', async () => {
-  const { game } = duel();
+  const { game, animations } = duel();
   game.phases.currentPhase = 'end';
   game.field.setMonsterZone('opponent', 0, local('89631139'));
   const forests = ['copy-a', 'copy-b', 'copy-c'].map(uid => local('87430998', 'opponent', uid));
@@ -180,6 +180,9 @@ test('AI hand-limit cleanup discards useless Field Spell copies while preserving
   assert.equal(await game.checkHandSizeLimit(), true);
   assert.equal(game.opponentHand.length, 6);
   assert.deepEqual(game.opponentGraveyard, forests.slice(0, 2));
+  assert.deepEqual(animations.filter(event => event.type === 'discard'),
+    forests.slice(0, 2).map(card => ({ type: 'discard', target: 'opponent', card, publicDiscard: true })));
+  assert.ok(!animations.some(event => event.type === 'lp-loss'));
   assert.ok(game.opponentHand.includes(forests[2]));
   assert.ok(useful.every(card => game.opponentHand.includes(card)));
   assert.equal(game.isDiscarding, false);

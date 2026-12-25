@@ -1,0 +1,384 @@
+import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
+import { publicBoardEffect, boardEffectKey } from './PublicBoardEffect.js';
+import { DuelRecap, battleStepLabel } from './DuelRecap.js';
+
+const sides = ['player', 'opponent'];
+const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
+const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
+const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
+const effects = {
+  target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
+  banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
+  graveyard: '✦', discard: '↓', 'extra-return': '↑',
+  relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●',
+  'stance-attack': '▲', 'stance-defense': '⬟', 'xyz-attach': '+', 'xyz-detach': '−'
+};
+export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
+const captions = {
+  target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
+  'negate-activation':'Activation annulée', 'negate-effect':'Effet annulé',
+  graveyard:'Envoi au Cimetière', discard:'Défausse', 'extra-return':'Retour face visible',
+  banish:'Bannissement', control:'Changement de contrôle', swap:'Échange', relocate:'Déplacement',
+  shuffle:'Mélange', reveal:'Révélation publique', 'stance-attack':'Position d’Attaque',
+  'stance-defense':'Position de Défense', 'xyz-attach':'Matériel Xyz attaché', 'xyz-detach':'Matériel Xyz détaché'
+};
+const zoneNames = { main:'Monstre', extra:'Monstre Extra', spell:'Magie ou Piège',
+  field:'Terrain', deck:'Deck', 'extra-deck':'Extra Deck', banished:'Cartes bannies', graveyard:'Cimetière' };
+function zoneCaption({ owner:side, zoneType, zoneIndex }) {
+  const number = ['main','extra','spell'].includes(zoneType) ? ' '+(zoneIndex+1) : '';
+  return owner(side)+' · '+zoneNames[zoneType]+number;
+}
+
+// Only public, validated addresses reach this formatter. Never append a
+// card name, an internal identifier, a pile index or an overlay ordinal.
+function effectCaption(fx) {
+  const count = fx.amount;
+  const title = count
+    ? fmt(count)+(count === 1 ? ' compteur ' : ' compteurs ')+(fx.kind === 'counter-add' ? 'ajouté' : 'retiré')+(count === 1 ? '' : 's')
+    : captions[fx.kind];
+  const source = fx.source ? zoneCaption(fx.source)+(fx.kind === 'swap' ? ' et ' : ' vers ') : '';
+  return [title+(fx.linkNumber ? ' · Maillon '+fx.linkNumber : ''), source+zoneCaption(fx.anchor)];
+}
+function effectZone(doc, { owner:side, zoneType, zoneIndex }) {
+  const selector = nativeBoardTargetSelector({ side, zoneIndex,
+    zoneType: zoneType === 'main' ? 'monster' : zoneType === 'extra' ? 'extra-monster'
+      : zoneType === 'extra-deck' ? 'extra' : zoneType });
+  return selector && doc.querySelector(selector);
+}
+const toLP = n => Number.isInteger(n) && n >= 0 && n <= 0x7fffffff;
+const owner = side => side === 'player' ? 'Vous' : 'Adversaire';
+const fmt = n => n.toLocaleString('fr-FR');
+
+// Never save the event itself. A single message batch can also contain
+// concealed draws, confirmations, or an unresolved decision from the core.
+export function publicDuelResult(event) {
+  if (!event || event.private || event.hidden || event.faceDown) return null;
+  if (event.type === 'hand-result' && event.nativeHandConfirmed === true) {
+    const { player, opponent } = event;
+    if (![player, opponent].every(v => Number.isInteger(v) && v >= 1 && v <= 3)) return null;
+    return { kind: 'hand', title: 'Pierre · Feuille · Ciseaux',
+      values: ['Vous · ' + hands[player], 'Adversaire · ' + hands[opponent]] };
+  }
+  if (!sides.includes(event.target)) return null;
+  const { target, type } = event;
+  if (['dice-roll', 'coin-toss'].includes(type) && event.nativeRollConfirmed === true) {
+    const dice = type === 'dice-roll';
+    const { results, nativeRollId } = event;
+    if (!Number.isSafeInteger(nativeRollId) || nativeRollId < 1 || !Array.isArray(results)
+      || !results.length || results.length > (dice ? 255 : 5)) return null;
+    const values = [];
+    for (const value of results) {
+      if (dice ? !Number.isInteger(value) || value < 1 || value > 6 : typeof value !== 'boolean') return null;
+      values.push(dice ? String(value) : value ? 'Face' : 'Pile');
+    }
+    return { kind: dice ? 'dice' : 'coin', rollId: nativeRollId,
+      title: owner(target) + ' · ' + (dice ? 'Lancer de dé' : 'Pile ou face'), values };
+  }
+  if (event.nativeLPConfirmed !== true) return null;
+  const { reason, lp, previousLP, delta, amount } = event;
+  if (typeof reason !== 'string' || !Object.hasOwn(changes, reason) || ![lp, previousLP, amount].every(toLP) || !delta || lp - previousLP !== delta) return null;
+  const expected = reason === 'recover' ? 'lp-gain' : reason === 'update' ? 'lp-update' : 'lp-loss';
+  if (type !== expected || (reason === 'cost') !== event.cost
+    || (reason === 'cost' && amount > previousLP) || (reason === 'update' && amount !== 0)) return null;
+  if (type !== 'lp-update' && delta !== (type === 'lp-gain' ? amount : -Math.min(amount, previousLP))) return null;
+  const signed = (delta > 0 ? '+' : '−') + fmt(Math.abs(delta));
+  const title = owner(target) + ' · ' + changes[reason];
+  return { kind: 'life', target, reason, title, delta, signed,
+    values: [fmt(previousLP) + ' → ' + fmt(lp) + ' LP', signed,
+      ...(reason === 'damage' && amount > previousLP ? [fmt(amount) + ' dégâts'] : [])] };
+}
+
+export function connectDuelMix(doc, { saved, save, getAudioMix, setAudioMix }) {
+  const keys = ['music', 'sfx'];
+  const note = doc.getElementById('mix-note');
+  let muted = false, stored = true;
+  function updateNote() {
+    note.textContent = [
+      muted ? 'Son général coupé.' : '',
+      stored ? 'Réglages enregistrés automatiquement.' : 'Stockage indisponible. Réglages actifs pour cette page.'
+    ].filter(Boolean).join(' ');
+  }
+  for (const key of keys) {
+    const input = doc.getElementById('mix-' + key);
+    const output = input.nextElementSibling;
+    const value = saved?.[key];
+    if (Number.isFinite(value) && value >= 0 && value <= 1) setAudioMix({ [key]: value });
+    const reflect = () => {
+      const percent = Math.round(getAudioMix()[key] * 100);
+      input.value = String(percent);
+      input.setAttribute('aria-valuetext', percent + ' %');
+      output.textContent = percent + ' %';
+    };
+    input.addEventListener('input', () => {
+      setAudioMix({ [key]: Number(input.value) / 100 });
+      reflect();
+      stored = save(getAudioMix());
+      updateNote();
+    });
+    reflect();
+  }
+  return { setMuted(value) { muted = value; updateNote(); } };
+}
+
+export class DuelHUD {
+  constructor(doc) {
+    this.doc = doc;
+    this.win = doc.defaultView;
+    this.recap = new DuelRecap(doc);
+    this.record = doc.getElementById('duel-record');
+    this.history = this.record.querySelector('ol');
+    this.announcer = doc.getElementById('board-fx-announcer');
+    this.zoneRecord = doc.createElement('details');
+    this.zoneRecord.className = 'duel-record duel-zone-record';
+    this.zoneSummary = doc.createElement('summary');
+    this.zoneHistory = doc.createElement('ol');
+    this.zoneHistory.setAttribute('aria-label', 'Derniers effets de zone, du plus récent au plus ancien');
+    this.zoneRecord.append(this.zoneSummary, this.zoneHistory);
+    this.record.before(this.zoneRecord);
+    this.notice = doc.getElementById('duel-roll-notice');
+    this.timers = new Map();
+    this.keys = new Set();
+    this.reset();
+  }
+
+  stopEffects() {
+    for (const [node, timer] of this.timers) {
+      this.win.clearTimeout(timer);
+      this.retire(node);
+    }
+    this.timers.clear();
+  }
+
+  reset() {
+    this.recap.reset();
+    this.stopEffects();
+    this.history.replaceChildren();
+    this.zoneHistory.replaceChildren();
+    this.zoneRecord.hidden = true;
+    this.zoneRecord.open = false;
+    this.pendingCaption = null;
+    this.announcer.textContent = '';
+    this.record.hidden = true;
+    this.record.open = false;
+    this.notice.replaceChildren();
+    this.seen = new WeakSet();
+    this.keys.clear();
+    this.rollId = 0;
+    this.turn = 0;
+    this.sequence = 0;
+    this.doc.getElementById('duel-turn').removeAttribute('data-side');
+    this.doc.getElementById('duel-turn').removeAttribute('data-phase');
+    this.doc.getElementById('duel-turn').removeAttribute('aria-label');
+    this.doc.getElementById('duel-turn').removeAttribute('role');
+    this.doc.getElementById('duel-turn-number').textContent = 'VS';
+    this.doc.getElementById('duel-turn-phase').textContent = '';
+    for (const side of sides) {
+      this.doc.getElementById(side + '-hand-total').textContent = '';
+      const fill = this.doc.getElementById(side + '-life-fill');
+      fill.style.removeProperty('width');
+      fill.removeAttribute('data-level');
+      const wrapper = fill.parentNode.parentNode;
+      for (const attr of ['data-size', 'role', 'aria-label', 'title']) wrapper.removeAttribute(attr);
+    }
+  }
+
+  closeRecap() { this.recap.close(); }
+  decision(kind) { this.recap.decision(kind); }
+
+  update(state, actions) {
+    const turn = this.doc.getElementById('duel-turn');
+    const side = state.currentTurn;
+    this.turn = Number.isInteger(state.turnCount) && state.turnCount > 0 ? state.turnCount : 0;
+    this.recap.update(state,actions,this.turn);
+    turn.dataset.side = this.turn && sides.includes(side) ? side : '';
+    const phase = phases[state.currentPhase] ?? '';
+    const battle = battleStepLabel(state);
+    const compact = { 'Début du combat':'Début BP', 'Fin du combat':'Fin BP', 'Calcul des dommages':'Calcul', 'Damage Step':'Dégâts' };
+    if (battle) {
+      turn.setAttribute('role','group');
+      turn.setAttribute('aria-label','Tour '+this.turn+' · '+owner(side)+' · '+battle);
+    } else {
+      turn.removeAttribute('aria-label');
+      turn.removeAttribute('role');
+    }
+    // Styling follows the confirmed state. A request to end a turn can
+    // still be interrupted by a response or rejected by the core.
+    turn.dataset.phase = this.turn && state.currentPhase === 'end' ? 'end' : '';
+    this.doc.getElementById('duel-turn-number').textContent = this.turn ? 'Tour ' + this.turn : 'VS';
+    this.doc.getElementById('duel-turn-phase').textContent = this.turn ? compact[battle] ?? phase : '';
+    for (const s of sides) {
+      const hand = this.doc.getElementById(s + '-hand-total');
+      const count = state[s + 'Hand']?.length;
+      hand.textContent = Number.isInteger(count) ? 'Main · ' + count : '';
+      const life = state[s + 'LP'];
+      if (!toLP(life)) continue;
+      const fill = this.doc.getElementById(s + '-life-fill');
+      // Reference bar only. Gains above the TCG starting total remain uncapped.
+      fill.style.width = Math.min(100, life / 80) + '%';
+      fill.dataset.level = life <= 2000 ? 'low' : life > 8000 ? 'bonus' : 'normal';
+      const wrapper = fill.parentNode.parentNode;
+      wrapper.dataset.size = life > 999999 ? 'long' : life > 9999 ? 'wide' : 'regular';
+      wrapper.title = owner(s) + ' · ' + fmt(life) + ' LP';
+      wrapper.setAttribute('aria-label', wrapper.title);
+      wrapper.setAttribute('role', 'img');
+    }
+  }
+
+  retire(node) {
+    if (node.classList.contains('duel-fx')) node.remove();
+    else node.hidden = true;
+  }
+
+  expire(node, lifetime) {
+    if (this.timers.has(node)) this.win.clearTimeout(this.timers.get(node));
+    this.timers.set(node, this.win.setTimeout(() => {
+      this.timers.delete(node);
+      this.retire(node);
+    }, lifetime));
+  }
+
+  present(result) {
+    const { title, values, kind } = result;
+    this.recap.timeline.recordLife(result);
+    this.recap.record('result',title,[values.join(' · ')],result.reason || kind);
+    const line = this.doc.createElement('li');
+    line.dataset.outcome = result.reason || kind;
+    const heading = this.doc.createElement('b');
+    heading.textContent = (this.turn ? 'T' + this.turn + ' · ' : '') + title;
+    line.append(heading, ' ' + values.join(' · '));
+    this.history.prepend(line);
+    if (this.history.children.length > 24) this.history.lastElementChild.remove();
+    this.record.querySelector('summary').textContent = 'LP et lancers · ' + this.history.children.length;
+    this.record.hidden = false;
+    if (kind === 'life') {
+      const badge = this.doc.getElementById(result.target + '-life-change');
+      badge.dataset.outcome = result.reason;
+      badge.textContent = changes[result.reason] + ' ' + result.signed;
+      badge.hidden = false;
+      this.expire(badge, 1900);
+      return;
+    }
+    const box = this.notice;
+    box.replaceChildren();
+    box.dataset.roll = kind;
+    const caption = this.doc.createElement('span');
+    caption.textContent = title;
+    box.append(caption);
+    for (const value of values.slice(0, 8)) {
+      const chip = this.doc.createElement('strong');
+      chip.textContent = value;
+      box.append(chip);
+    }
+    if (values.length > 8) box.append('+' + (values.length - 8));
+    box.hidden = false;
+    this.expire(box, 2900);
+  }
+
+  handle(event, rendered3D) {
+    if (!event || typeof event !== 'object' || event.private || event.type === 'inspect' || this.seen.has(event)) return;
+    this.seen.add(event);
+    this.recap.handle(event);
+    if (event.type === 'chain-end') {
+      this.keys.clear();
+      this.sequence++;
+    }
+    const result = publicDuelResult(event);
+    if (result && (!result.rollId || result.rollId > this.rollId)) {
+      if (result.rollId) this.rollId = result.rollId;
+      this.present(result);
+    }
+    const fx = publicBoardEffect(event);
+    if (!fx || !Object.hasOwn(effects, fx.kind)) return;
+    const key = boardEffectKey(fx, this.sequence);
+    if (key && this.keys.has(key)) return;
+    if (key) this.keys.add(key);
+    this.describeEffect(fx,event);
+    if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const zone = effectZone(this.doc, fx.anchor);
+    if (!zone) return;
+    if (['relocate', 'swap', 'control'].includes(fx.kind)) {
+      const source = effectZone(this.doc, fx.source);
+      if (!source) return;
+      if (source !== zone) {
+        const a = source.getBoundingClientRect(), b = zone.getBoundingClientRect();
+        const angle = Math.atan2(b.top+b.bottom-a.top-a.bottom, b.left+b.right-a.left-a.right);
+        this.markZone(source, fx, true, angle);
+        this.markZone(zone, fx, false, angle);
+        return;
+      }
+    }
+    this.markZone(zone, fx);
+  }
+
+  describeEffect(fx,event) {
+    const [title, position] = effectCaption(fx);
+    const label = title+' · '+position;
+    // One polite announcement per synchronous batch. Multiple confirmations
+    // from a pile remain a single signal. The bounded log retains each action.
+    if (!this.pendingCaption) {
+      const batch = this.pendingCaption = new Set();
+      queueMicrotask(() => {
+        if (batch !== this.pendingCaption) return;
+        this.pendingCaption = null;
+        if (this.doc.hidden) return;
+        const labels = [...batch];
+        const group = labels.slice(0,3).join('. ');
+        this.announcer.textContent = group+(labels.length>3 ? '. Suite dans les effets de zone.' : '');
+      });
+    }
+    if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
+    this.pendingCaption.add(label);
+    this.recap.recordZone(title,position,fx,event);
+    const row = this.doc.createElement('li');
+    const heading = this.doc.createElement('b');
+    heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;
+    row.append(heading, position);
+    this.zoneHistory.prepend(row);
+    if (this.zoneHistory.children.length > 24) this.zoneHistory.lastElementChild.remove();
+    this.zoneSummary.textContent = 'Effets de zone · '+this.zoneHistory.children.length;
+    this.zoneRecord.hidden = false;
+  }
+
+  markZone(zone, fx, leaving = false, angle = 0) {
+    // Keep the effect on the projected plane without intercepting a click.
+    const old = zone.querySelector('.duel-fx');
+    if (old) {
+      this.win.clearTimeout(this.timers.get(old));
+      this.timers.delete(old);
+      old.remove();
+    }
+    const layer = this.doc.createElement('span');
+    layer.className = 'duel-fx';
+    layer.dataset.fx = fx.kind;
+    if (leaving) layer.dataset.departure = 'true';
+    layer.setAttribute('aria-hidden', 'true');
+    const symbol = this.doc.createElement('b');
+    const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
+    symbol.textContent = (arrow ? '➜' : effects[fx.kind]) + (fx.amount || '');
+    if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
+    layer.append(symbol);
+    zone.append(layer);
+    this.expire(layer, 950);
+  }
+}
+
+export function renderDuelCoverage(container, data) {
+  const doc = container.ownerDocument;
+  const nodes = [];
+  const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 2 });
+  for (const [key, label, count, total] of data.metrics) {
+    const row = doc.createElement('div');
+    row.dataset.measure = key;
+    const name = doc.createElement('span');
+    name.textContent = label;
+    const stat = doc.createElement('strong');
+    stat.textContent = fmt(count) + ' / ' + fmt(total) + ' · ' + percent.format(count / total);
+    const meter = doc.createElement('meter');
+    meter.max = total;
+    meter.value = count;
+    meter.setAttribute('aria-hidden', 'true');
+    row.append(name, stat, meter);
+    nodes.push(row);
+  }
+  container.replaceChildren(...nodes);
+}

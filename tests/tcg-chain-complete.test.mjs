@@ -81,16 +81,21 @@ test('mandatory chain selections have no pass choice and explicit typed indices 
   assert.deepEqual(descriptor.toResponse(1), { type: 8, index: 1 });
 });
 
-test('SORT_CHAIN descriptions identify link order and preserve inverse index-to-rank wire format', async () => {
-  const prompt = { type: 21, player: 0, cards: [0, 1, 2].map(sequence => ({
-    code: 26202165, controller: 0, location: 16, sequence })) };
+test('SORT_CHAIN orders attack costs and preserves inverse index-to-rank wire format', async () => {
+  // The bundled processor.cpp only requests SORT_CHAIN for concurrent attack
+  // costs. Sangan and other simultaneous triggers use SELECT_CHAIN above.
+  const prompt = { type: 21, player: 0, cards: [
+    { code: 82003859, controller: 0, location: 8, sequence: 0 },
+    { code: 44716890, controller: 0, location: 8, sequence: 1 },
+    { code: 21417692, controller: 0, location: 4, sequence: 0 }
+  ] };
   const clicks = [2, 0, 1], descriptions = [];
   const response = await resolveNativeDuelPrompt({ prompt, side: 'player', onDecision: request => {
     descriptions.push(request.description); return clicks.shift();
   } });
   assert.deepEqual(response, { type: 15, order: [1, 2, 0] });
-  assert.match(descriptions[0], /Maillon 1/); assert.match(descriptions[2], /Maillon 3/);
-  assert.equal(descriptions.every(text => text.includes('dernier Maillon sera résolu en premier')), true);
+  assert.match(descriptions[0], /position 1 sur 3/); assert.match(descriptions[2], /position 3 sur 3/);
+  assert.equal(descriptions.every(text => text.includes('coût à payer') && !text.includes('Maillon')), true);
 });
 
 test('cancelled or stale optional decisions cannot respond to the old core window', async () => {

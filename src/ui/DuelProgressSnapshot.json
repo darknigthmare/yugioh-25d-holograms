@@ -1,0 +1,324 @@
+{
+  "format": "2026-10-19",
+  "asOf": "2026-12-20",
+  "catalogue": {
+    "native": 14356,
+    "tcg": 13849,
+    "tcgDeckEligible": 13693
+  },
+  "soundSignatures": 40,
+  "metrics": [
+    [
+      "sealed",
+      "Produits simulés avec image de carte et tirage complet",
+      50,
+      50
+    ],
+    [
+      "finishes",
+      "Finitions proposées par les produits",
+      20,
+      20
+    ],
+    [
+      "prints",
+      "Cartes des packs avec image locale",
+      394,
+      394
+    ],
+    [
+      "verified",
+      "Cartes avec identité TCG, texte et impression répertoriée",
+      394,
+      394
+    ],
+    [
+      "associations",
+      "Paires carte et rareté répertoriées dans les recettes",
+      1057,
+      1057
+    ],
+    [
+      "documented",
+      "Produits garantissant des raretés répertoriées en mode standard",
+      50,
+      50
+    ],
+    [
+      "samples",
+      "Raretés avec exemple d’impression répertorié",
+      20,
+      20
+    ],
+    [
+      "productGuide",
+      "Emplacements avec raretés, probabilités et cartes référencées",
+      1349,
+      1349
+    ],
+    [
+      "sealedMonsters",
+      "Monstres de la collection avec carte complète",
+      51,
+      51
+    ],
+    [
+      "banlist",
+      "Limites de copies vérifiées dans la liste embarquée",
+      256,
+      256
+    ],
+    [
+      "fieldCatalogue",
+      "Fiches consultables dans l’Atlas des Terrains",
+      344,
+      344
+    ],
+    [
+      "fieldEffects",
+      "Terrains avec trois scénarios distincts vérifiés",
+      344,
+      344
+    ],
+    [
+      "fieldImages",
+      "Terrains du catalogue avec image incluse",
+      339,
+      344
+    ],
+    [
+      "fields",
+      "Cartes et illustrations dans l’Atlas illustré",
+      339,
+      339
+    ],
+    [
+      "rules",
+      "Effet vérifié dans l’Atlas illustré",
+      339,
+      339
+    ],
+    [
+      "scenarios",
+      "Scénarios de Terrain réussis dans le relevé natif",
+      406,
+      406
+    ],
+    [
+      "fieldBranches",
+      "Scénarios supplémentaires de Terrain rejoués dans le moteur",
+      622,
+      622
+    ],
+    [
+      "fieldMultiple",
+      "Terrains avec au moins deux scénarios d’effet",
+      344,
+      344
+    ],
+    [
+      "fieldTriple",
+      "Terrains illustrés avec au moins trois séquences de jeu distinctes",
+      339,
+      339
+    ],
+    [
+      "fieldCoexistence",
+      "Terrains testés avec la Zone Terrain adverse occupée",
+      344,
+      344
+    ],
+    [
+      "fieldSet",
+      "Terrains testés en remplacement face cachée",
+      344,
+      344
+    ],
+    [
+      "summonSounds",
+      "Procédures avec un arpège d’invocation dédié",
+      9,
+      9
+    ],
+    [
+      "monsterArt",
+      "Monstres avec image incluse",
+      105,
+      9375
+    ],
+    [
+      "tcgMonsterArt",
+      "Monstres autorisés en Deck TCG avec image incluse",
+      100,
+      8869
+    ],
+    [
+      "attackSounds",
+      "Effets d’attaque avec un son associé",
+      31,
+      31
+    ],
+    [
+      "tokenCreatorsSearch",
+      "Liens retrouvés depuis la fiche de la génératrice",
+      429,
+      429
+    ],
+    [
+      "tokenFrench",
+      "Jetons nommés dans les effets français",
+      239,
+      240
+    ],
+    [
+      "tokenFrenchTcg",
+      "Jetons marqués TCG nommés dans les effets français",
+      235,
+      235
+    ],
+    [
+      "tokenCreators",
+      "Jetons reliés aux fiches de leurs cartes génératrices",
+      240,
+      240
+    ],
+    [
+      "tokenArt",
+      "Jetons avec leur propre illustration fournie",
+      143,
+      240
+    ],
+    [
+      "avatars",
+      "Profils de duellistes disponibles à la sélection ou au déblocage",
+      192,
+      192
+    ],
+    [
+      "officialLinks",
+      "Entrées avec fiche Konami identifiée",
+      14350,
+      14356
+    ],
+    [
+      "tcgLinks",
+      "Entrées TCG avec fiche Konami identifiée",
+      13848,
+      13849
+    ],
+    [
+      "frNames",
+      "Entrées avec nom français répertorié",
+      14016,
+      14356
+    ],
+    [
+      "frSearch",
+      "Nom français indexé ou alias français Master Duel",
+      14215,
+      14356
+    ],
+    [
+      "frEditionNames",
+      "Fiches avec un code -FR et un titre français publié ou annoncé",
+      13949,
+      13949
+    ],
+    [
+      "frAnnouncedSearch",
+      "Recherche en français, annonces et alias du jeu vidéo inclus",
+      14234,
+      14356
+    ],
+    [
+      "jpEditionNames",
+      "Titres japonais pour les fiches liées à la base japonaise",
+      290,
+      290
+    ],
+    [
+      "jaSearch",
+      "Titres japonais indexés, alias communautaire inclus",
+      14326,
+      14356
+    ],
+    [
+      "printSearch",
+      "Associations entre carte et code retrouvées par recherche exacte",
+      73585,
+      73585
+    ],
+    [
+      "historicalSearch",
+      "Cartes sans code retrouvées par identifiant de produit japonais",
+      116,
+      116
+    ],
+    [
+      "printCoverage",
+      "Entrées avec édition codée ou tirage japonais sans numéro",
+      14356,
+      14356
+    ],
+    [
+      "printNumbers",
+      "Numéros documentés, sources communautaires incluses",
+      14350,
+      14356
+    ],
+    [
+      "editionCodes",
+      "Entrées avec au moins une référence d’édition",
+      14240,
+      14356
+    ],
+    [
+      "tcgCodes",
+      "Entrées TCG avec au moins une référence d’édition",
+      13849,
+      13849
+    ],
+    [
+      "art",
+      "Cartes avec illustration ou face complète incluse",
+      498,
+      14356
+    ],
+    [
+      "scans",
+      "Cartes avec face complète incluse",
+      406,
+      14356
+    ],
+    [
+      "tcgArt",
+      "Cartes du catalogue TCG avec illustration incluse",
+      483,
+      13849
+    ],
+    [
+      "spellArt",
+      "Magies avec image incluse",
+      374,
+      2894
+    ],
+    [
+      "trapArt",
+      "Pièges avec image incluse",
+      19,
+      2087
+    ],
+    [
+      "activations",
+      "Animations sonores et visuelles par type de Magie ou Piège",
+      9,
+      9
+    ],
+    [
+      "vfx",
+      "Effets de zone du HUD aussi construits en 3D",
+      20,
+      20
+    ]
+  ]
+}

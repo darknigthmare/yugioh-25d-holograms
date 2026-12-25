@@ -1,0 +1,273 @@
+/* Local type designs for visible cards without a scan. The face is sized by
+   its host, so neither the hand nor the projected board changes geometry. */
+.card-print {
+  --foil: #cbd8ef;
+  --ink: #263856;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: hidden;
+  border-radius: inherit;
+  border: 1px solid var(--foil);
+  background: linear-gradient(160deg, #ffffff42, transparent 20% 80%, #0006), var(--ink);
+  box-shadow: inset 0 0 0 1px #020915aa, inset 0 -8px 12px #0004;
+  color: #fff;
+  font-family: var(--font-ui);
+  font-weight: 760;
+  line-height: 1.08;
+  text-align: center;
+  text-transform: none;
+  pointer-events: none;
+}
+.card-print[data-family="spell"] {
+  --foil: #75ffdc;
+  --ink: #035655;
+}
+.card-print[data-family="trap"] {
+  --foil: #ff9fc8;
+  --ink: #811846;
+}
+.card-print[data-family="fusion"] {
+  --foil: #e8baff;
+  --ink: #622796;
+}
+.card-print[data-family="synchro"] {
+  --foil: #f7ffff;
+  --ink: #436380;
+}
+.card-print[data-family="xyz"] {
+  --foil: #ffdc7c;
+  --ink: #242041;
+}
+.card-print[data-family="link"] {
+  --foil: #83e8ff;
+  --ink: #1146a6;
+}
+.card-print[data-family="ritual"] { --foil: #a2c7ff; --ink: #2f368e; }
+.card-print[data-family="pendulum"] { --foil: #b7ffbc; --ink: #12654f; }
+.card-print[data-family="normal"] { --foil: #ffdd90; --ink: #84521f; }
+.card-print[data-family="effect"] { --foil: #ffc088; --ink: #893a1d; }
+.card-print[data-family="token"] { --foil: #d9e9ec; --ink: #4d5d67; }
+
+.card-print-family,
+.card-print-details {
+  margin: 3cqw;
+  padding: 3cqw 2cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqw;
+  border-radius: 2cqw;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.card-print-family {
+  color: #091327;
+  background: linear-gradient(105deg, #fff7, transparent 45%, #ffffff70 74%, transparent), var(--foil);
+  font-size: 11cqw;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .035em;
+}
+.card-print[data-family="monster"] .card-print-family,
+.card-print[data-family="synchro"] .card-print-family,
+.card-print[data-family="pendulum"] .card-print-family { font-size: 9.2cqw; }
+.card-print-rating {
+  padding-inline-start: 4cqw;
+  border-left: 1px solid #08122d66;
+  font-size: .94em;
+  text-transform: none;
+}
+.card-print-gem {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0 3cqw;
+  position: relative;
+  overflow: hidden;
+  background: #080f1c;
+  border-radius: 3cqw;
+}
+.card-print .card-print-title {
+  display: block;
+  flex: none;
+  padding: 3cqw 4cqw 1cqw;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 14cqw;
+  letter-spacing: -.018em;
+  text-shadow: 0 1px 2px #000b;
+}
+.card-print .card-print-title[data-fit="long"] { font-size: 12cqw; }
+.card-print .card-print-title[data-fit="compact"] { font-size: 10cqw; }
+.card-print .card-print-title[data-fit="extended"] { font-size: 8cqw; }
+.card-print-details {
+  background: #060919dc;
+  color: var(--foil);
+  font-size: 11cqw;
+  padding-inline: 0;
+  gap: 2cqw;
+}
+.card-print-details:empty { visibility: hidden; }
+.card-print-details:has(.card-print-defense) { font-size: 9cqw; }
+.card-print-attack { color: #a6f9ff; }
+.card-print-defense { color: #ffafe0; }
+.card-print + .card-glow-effect { opacity: .25; }
+
+/* The action shortcut shares the top edge of a card. Reserve that space
+   inside the printed face without shifting the shortcut or the whole hand. */
+body:not(.board-decision-active) .hand-card-wrapper:has(.hand-card-actions) .card-print {
+  padding-top: 17px;
+}
+.hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print {
+  /* The right edge disappears under the next card in the fan. */
+  padding-right: 13px;
+}
+@media (max-width: 600px) {
+  .hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print { padding-right: 6px; }
+}
+.real-duel-css3d-root .hand-card-wrapper:not(:last-child, :hover, :focus-within) .card-print { padding-right: 6px; }
+.hand-card-wrapper:focus-within:has(.card-print) { z-index: 50; }
+
+/* A pile button already shows the complete action and name alongside its
+   miniature. Use that small area for the family and number. */
+.board-pile-print .card-print-title,
+.board-pile-print .card-print-details { display: none; }
+.board-pile-print .card-print-gem { margin-bottom: 3cqw; }
+
+/* Count, status and ownership are live overlays. Leave room for them
+   without covering either the name or the printed combat values. */
+.builder-card-item:has(.builder-card-count) .card-print { padding-bottom: 17px; }
+.builder-card-item:has(.card-print) .builder-card-count { z-index: 1; }
+.extra-deck-list .extra-card-unavailable .card-print { padding-bottom: 18px; }
+.extra-deck-list .extra-card-unavailable:has(.card-print) {
+  opacity: .88;
+  filter: saturate(.7);
+}
+.extra-deck-list .extra-card-unavailable.face-up-extra-card .card-print { padding-bottom: 27px; }
+.extra-deck-list .extra-card-unavailable.face-up-extra-card:has(.card-print) .extra-card-reason { bottom: 11px; }
+.inspector-image-wrapper:has(.card-print) {
+  flex-shrink: 0;
+  border-style: solid;
+}
+
+.card-print-token {
+  position:absolute;
+  inset:0;
+  background-repeat:no-repeat;
+  background-position:center;
+  background-size:contain !important;
+}
+.card-print-arrow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 13cqw;
+  aspect-ratio: 1;
+  z-index: 1;
+  clip-path: polygon(50% 0, 100% 83%, 50% 66%, 0 83%);
+  background: linear-gradient(#ffedaa 5%, #ff4934 50%, #ce1723);
+}
+.card-print-arrow[data-direction^="top"] { top: 16%; }
+.card-print-arrow[data-direction^="bottom"] { top: 84%; }
+.card-print-arrow[data-direction$="left"] { left: 10%; }
+.card-print-arrow[data-direction$="right"] { left: 90%; }
+.card-print-scale {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  padding: 4cqw 1cqw 1cqw;
+  min-width: 12cqw;
+  background: #fff9ec;
+  border-radius: 2cqw;
+  font: 900 10cqw/1 sans-serif;
+  color: #071030;
+  box-shadow: 0 0 2cqw #0009;
+  text-align: center;
+}
+.card-print-scale::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5cqw;
+  background: #0075ea;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.card-print-scale[data-side="left"] { left: 0; }
+.card-print-scale[data-side="right"] { right: 0; }
+.card-print-scale[data-side="right"]::before { background: #ed313c; }
+
+/* Both the printed face and the gallery preview host the same public cue. */
+.st-burst {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 26px var(--st-light), 0 0 16px var(--st-light);
+}
+.st-burst > span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 97%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--st-light);
+  outline: 1px dotted #fff9;
+  outline-offset: 4px;
+  box-shadow: inset 0 0 18px var(--st-light), 0 0 9px var(--st-light);
+}
+.st-burst i {
+  position: absolute;
+  width: 8%;
+  height: 24%;
+  top: -12%;
+  left: 46%;
+  transform-origin: 50% 258.33%;
+  clip-path: polygon(50% 0,100% 62%,50% 100%,0 62%);
+  background: linear-gradient(#fff, var(--st-light), #fff);
+}
+.st-burst:is([data-effect="counter"],[data-effect="snare"],[data-effect="bind"]) > span {
+  border-radius: 13%;
+  border-style: double;
+}
+
+.local-artwork {
+  position:absolute; inset:0; display:block; pointer-events:none; overflow:hidden;
+  background:center / contain no-repeat;
+}
+.local-artwork > img {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+.local-artwork[data-crop] > img {inset:-34% auto auto -16%;width:132%;height:192%;object-fit:fill}
+.card-print[data-front] {border:none;background:#070a16 center/100% 100% no-repeat}
+.card-print-gem > .local-artwork:is([data-source="bundled"], :has(img)) {background-color:#080d18}
+.card-print > .local-artwork:has(img) {z-index:2;background:#060a11}
+.card-print > .local-artwork > img {object-fit:fill}
+
+.card-print-gem[data-reference]:not(:has(.local-artwork[data-source="bundled"],.local-artwork img)) {
+  background:linear-gradient(145deg,#132238,#070e19);
+  border:1px solid color-mix(in srgb,var(--foil) 35%,transparent);
+  container-type:size;
+}
+.card-print-gem[data-reference]:not(:has(.local-artwork[data-source="bundled"],.local-artwork img))::before {
+  display:block;position:absolute;inset:23% 0 auto;content:'Nº';
+  color:var(--foil);font:700 min(16cqh,12cqw)/1 var(--font-ui);text-align:center;
+  width:100%;height:auto;aspect-ratio:auto;clip-path:none;transform:none;translate:none;background:none;filter:none;opacity:1;
+  outline:none;border:none;box-shadow:none;place-self:start;
+}
+.card-print-gem[data-reference]:not(:has(.local-artwork[data-source="bundled"],.local-artwork img))::after {
+  display:block;position:absolute;inset:54% 0 auto;content:attr(data-reference);
+  color:#e4edff;font:700 min(15cqh,12cqw)/1 monospace;text-align:center;
+  width:100%;height:auto;aspect-ratio:auto;clip-path:none;transform:none;translate:none;background:none;filter:none;opacity:1;
+  outline:none;border:none;box-shadow:none;place-self:start;
+}
+.inspector-official {color:var(--neon-cyan);font-size:.77rem;display:inline-block;text-underline-offset:3px;padding:4px 0}
+.card-print-gem[data-internal][data-reference]:not(:has(.local-artwork[data-source="bundled"],.local-artwork img))::before {content:'ID'}

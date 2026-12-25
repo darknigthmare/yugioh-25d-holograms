@@ -1,0 +1,116 @@
+// Individually selected biological forms and details, including native-only
+// entries. Presentation never changes a card’s availability in a format.
+export const scaleGroups = [
+  ['scale9-orbit', 'aquatic', 'stardust', [
+    [652362, 'scale9-ammonite-spiral-gills', '#769991', '#d1ebff', 'revival'],
+    [62437709, 'scale9-tadpole-mono-pearl', '#a4b4bf', '#b5ffff'],
+    [38468214, 'scale9-jelly-spiral-rings', '#583881', '#ff91c8', 'time-magic'],
+    [64160836, 'scale9-tadpole-frill-crown', '#7adaba', '#f4ea90'],
+    [24104865, 'scale9-jelly-brood-spines', '#5d345c', '#ef876d', 'dark-magic'],
+    [63253763, 'scale9-ray-horns-eclipse', '#4a375f', '#ff7787', 'dark-hole'],
+    [58012107, 'scale9-jelly-mono-shield', '#844d94', '#d89bfe', 'shield'],
+    [25920413, 'scale9-ray-skull-crest', '#f2dfc8', '#9d7882', 'feather-duster'],
+    [91070115, 'scale9-jelly-antennae-ember', '#954c55', '#fe9937', 'dragon-flame'],
+    [68319538, 'scale9-ammonite-frill-citadel', '#327596', '#ffde82'],
+    [51192573, 'scale9-ray-crown-satellites', '#4c4f95', '#93f8ef'],
+    [1487805, 'scale9-ray-shears-frame', '#a49dcc', '#79f4f7', 'blade', true],
+    [71768839, 'scale9-tadpole-umbrella-brood', '#519994', '#e7fb8a', 'sanctuary-protection'],
+    [14729426, 'scale9-tadpole-mono-antennae', '#db8997', '#7bc8f1', 'time-magic'],
+    [81816475, 'scale9-ammonite-maw-satellites', '#436699', '#ebd586', 'dark-hole'],
+    [10852583, 'scale9-jelly-axis-prism', '#514076', '#ff7eca', 'dark-magic']
+  ]],
+  ['scale9-stride', 'beast', 'impact', [
+    [99532708, 'scale9-thorn-crest-ember', '#c44847', '#f5aa45', 'dragon-flame'],
+    [97127906, 'scale9-iguana-shield-brace', '#506b62', '#d3e18c'],
+    [74974229, 'scale9-iguana-frame-antennae', '#738cb0', '#7cefe9', 'cyber-beam', true],
+    [98719226, 'scale9-thorn-horns-brace', '#56724f', '#d9b136'],
+    [66740005, 'scale9-basilisk-crest-ruff', '#9b5d47', '#fba739', 'dragon-flame'],
+    [81985784, 'scale9-imp-horns-satellites', '#6a5279', '#ee8661', 'dark-magic'],
+    [77642288, 'scale9-iguana-helm-shield', '#5f9684', '#f3c767', 'blade'],
+    [83528184, 'scale9-basilisk-satellites-frame', '#6f697c', '#f4cb6b', 'cyber-beam'],
+    [11398059, 'scale9-imp-crown-ruff', '#443b62', '#f2c84b', 'dark-magic'],
+    [24643913, 'scale9-thorn-prism-wings', '#4d456e', '#f56c79', 'dark-magic'],
+    [40543231, 'scale9-basilisk-horns-sigil', '#574269', '#f4bd5f', 'search'],
+    [82782870, 'scale9-iguana-sigil-crest', '#3a556b', '#58efbb', 'revival'],
+    [18176525, 'scale9-thorn-sigil-ruff', '#5b477b', '#c8c1ff', 'spell-rune'],
+    [45538320, 'scale9-imp-gills-twins', '#2d7590', '#8dedda', 'water'],
+    [88071625, 'scale9-monitor-crown-gills', '#334356', '#70beca', 'torrential-tribute'],
+    [48806195, 'scale9-thorn-frame-crown', '#805434', '#ffd268', 'cyber-beam'],
+    [84366728, 'scale9-monitor-helm-stones', '#664737', '#d0974e'],
+    [27103517, 'scale9-basilisk-skull-sigil', '#5e344f', '#fa9242', 'dark-magic'],
+    [96099959, 'scale9-imp-ruff-brace', '#866148', '#e6b955', 'revival'],
+    [33393090, 'scale9-monitor-prism-rings', '#74644c', '#88d2b2', 'time-magic']
+  ]],
+  ['scale9-crawl', 'beast', 'impact', [
+    [15475415, 'scale9-gecko-frill-antennae', '#a9cab4', '#ff8f77', 'stardust'],
+    [62315111, 'scale9-gharial-shears-gills', '#3988a8', '#f3d098', 'water'],
+    [76573247, 'scale9-gecko-spots-prism', '#5ca578', '#f9d365'],
+    [58066722, 'scale9-chameleon-frame-pearl', '#658b91', '#86ecc5', 'stardust'],
+    [44702857, 'scale9-gharial-sail-tusk', '#215571', '#66ebdd', 'pincer'],
+    // Native catalogue only.
+    [131313131, 'scale9-caiman-bands-dimples', '#818f48', '#e5d16b'],
+    [46708514, 'scale9-draco-wings-prism', '#313657', '#55bdec', 'heavy-storm'],
+    // Native catalogue only.
+    [11250655, 'scale9-caiman-sail-ember', '#3e96a3', '#fca549', 'dragon-flame'],
+    [13944422, 'scale9-gecko-gills-pearl', '#57a7be', '#f49f81', 'water'],
+    // Native catalogue only.
+    [76512652, 'scale9-caiman-tusk-spines', '#376f60', '#96c78f', 'water'],
+    // Native catalogue only.
+    [94412545, 'scale9-chameleon-rainbow-crest', '#608b6a', '#66d6cb'],
+    [12624008, 'scale9-draco-sun-wings', '#f5e4ae', '#ffffdd', 'faith-light'],
+    [50957346, 'scale9-draco-spines-stones', '#744637', '#f8ac52'],
+    [86442081, 'scale9-draco-sail-bubbles', '#2c617a', '#7cdaff', 'torrential-tribute'],
+    [42713844, 'scale9-monitor-stones-spines', '#5a534d', '#eab27c'],
+    [86229493, 'scale9-draco-wings-eclipse', '#533c73', '#f496c5', 'dark-hole']
+  ]],
+  ['scale9-coil', 'beast', 'dark-magic', [
+    // Native catalogue only.
+    [6103114, 'scale9-boa-beak-rattle', '#9f6c41', '#ffcd5b', 'pincer'],
+    [42679662, 'scale9-cobra-eclipse-prism', '#4d4172', '#dbf25f', 'dark-hole'],
+    [55397172, 'scale9-viper-horns-sigil', '#402555', '#ff7665', 'spell-rune'],
+    [12067160, 'scale9-cobra-gorgon-frame', '#556591', '#c1fff7', 'cyber-beam', true],
+    [2906250, 'scale9-boa-bands-tusk', '#3d887f', '#e1c275', 'impact'],
+    [76948970, 'scale9-cobra-sigil-crown', '#674674', '#e5a570', 'revival'],
+    [70913714, 'scale9-viper-wings-antennae', '#a3a358', '#d6df97', 'heavy-storm'],
+    [8602351, 'scale9-cobra-gorgon-wings', '#5b3c83', '#f681a9', 'dark-magic', true],
+    [43002864, 'scale9-boa-shield-gills', '#3b8393', '#a4cbed', 'shield'],
+    [43426903, 'scale9-viper-gorgon-horns', '#743851', '#d483a8'],
+    [89810518, 'scale9-cobra-gorgon-crown', '#2c615c', '#e3b353'],
+    [32138660, 'scale9-viper-twins-gills', '#457175', '#78dbf7', 'water'],
+    [42090294, 'scale9-viper-ruff-pearl', '#b16a92', '#f6cae5'],
+    [16909657, 'scale9-cobra-twins-shears', '#4c476f', '#dd7d85', 'pincer'],
+    [16008155, 'scale9-viper-rattle-crest', '#73517c', '#d4a482'],
+    // Native catalogue only.
+    [82742611, 'scale9-boa-mono-frost', '#536c90', '#81efff', 'water'],
+    // Native catalogue only.
+    [17115745, 'scale9-boa-knot-horns', '#62674b', '#d1b361', 'impact']
+  ]],
+  ['scale9-grub', 'beast', 'stardust', [
+    [88650530, 'scale9-larva-maw-horns', '#bc7553', '#f28445', 'dragon-flame'],
+    [15658249, 'scale9-grub-sail-ruff', '#9b984d', '#f1eeb6'],
+    [51043243, 'scale9-larva-mono-antennae', '#3f9c8d', '#e7ea70', 'search'],
+    [88438982, 'scale9-grub-brace-tusk', '#497996', '#f1b77d', 'impact'],
+    [14936691, 'scale9-leech-ruff-prism', '#7c468a', '#e59ebd', 'dark-magic'],
+    [58760121, 'scale9-grub-wings-beak', '#d48c4b', '#fde3ad', 'feather-duster'],
+    [85754829, 'scale9-grub-spots-pearl', '#5da976', '#eee177'],
+    [11159464, 'scale9-larva-halo-brood', '#92bbce', '#f9ef8d', 'faith-light'],
+    [57543573, 'scale9-leech-spines-pearl', '#665c90', '#ef5c85', 'spark-bolt'],
+    [84932271, 'scale9-leech-twins-antennae', '#77a3a6', '#ebf880', 'revival'],
+    [10026986, 'scale9-larva-crown-maw', '#6e4e79', '#f0ce6b', 'impact'],
+    [44811425, 'scale9-grub-antennae-rings', '#9376a4', '#91ffcc', 'search'],
+    [71315423, 'scale9-leech-maw-bands', '#c87577', '#f5cf7b', 'pincer'],
+    [7700132, 'scale9-grub-helm-ruff', '#4a5473', '#d6dfec', 'mirror-force'],
+    [28465301, 'scale9-larva-maw-rings', '#956597', '#ee96bc', 'heavy-storm'],
+    [54860010, 'scale9-grub-crown-gills', '#507675', '#e5af54', 'search'],
+    [81254059, 'scale9-grub-crown-brood', '#b6758d', '#f9c2ae', 'revival'],
+    [17649753, 'scale9-leech-sail-shears', '#8e5747', '#e4d55e', 'pincer'],
+    [3204467, 'scale9-grub-shield-stones', '#71846c', '#a3dec9', 'shield'],
+    [30299166, 'scale9-larva-tendrils-shears', '#7e4992', '#cce264', 'pincer'],
+    [76683171, 'scale9-grub-spots-twins', '#969558', '#e4c976', 'revival'],
+    [2088870, 'scale9-larva-wings-sun', '#c97944', '#ffeb78', 'faith-light'],
+    [35638627, 'scale9-leech-helm-spines', '#374960', '#f1a055', 'impact'],
+    [11722335, 'scale9-larva-eclipse-cross', '#6558a2', '#f4b379', 'dark-hole'],
+    [47111934, 'scale9-larva-fork-prism', '#587ea2', '#feacc5', 'mirror-force'],
+    [74506079, 'scale9-grub-halo-tendrils-maw', '#624c85', '#91ffdc', 'dark-hole']
+  ]]
+];

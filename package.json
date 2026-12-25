@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "node --test",
+    "audit:progress": "node scripts/audit-duel-progress.mjs",
     "audit:security": "npm audit --audit-level=moderate",
     "audit:field-assets": "node scripts/audit-field-spell-backdrops.mjs && node scripts/audit-field-reference-art.mjs",
     "check": "npm run test && npm run audit:field-assets && npm run build",
@@ -16,7 +17,7 @@
     "node": ">=20.19.0"
   },
   "devDependencies": {
-    "vite": "^8.1.5"
+    "vite": "^8.1.7"
   },
   "dependencies": {
     "three": "^0.180.0"

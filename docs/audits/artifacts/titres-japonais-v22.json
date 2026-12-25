@@ -1,0 +1,83 @@
+{
+  "sources": [
+    {
+      "source": "https://db.ygoresources.com/data/idx/card/name/ja",
+      "effective": "https://db.ygoresources.com/data/idx/card/name/ja",
+      "status": 200,
+      "mime": "application/json",
+      "bytes": 985702,
+      "sha256": "15ccf4a9f45aa5f38174c58c150f5474f33170c1ba968b9eab21f892aa75baaf",
+      "fetchedAt": "2026-12-15T08:43:40Z"
+    },
+    {
+      "source": "https://dawnbrandbots.github.io/yaml-yugi/cards.json",
+      "effective": "https://dawnbrandbots.github.io/yaml-yugi/cards.json",
+      "status": 200,
+      "mime": "application/json; charset=utf-8",
+      "bytes": 110935358,
+      "sha256": "f7a8cbdba445992378b65c65eb9d495e30fd0734e9e9d3ebff6cdb8ac0d38293",
+      "fetchedAt": "2026-12-15T08:42:21Z"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/ff2f0569-e7a1-4025-ad3d-ca36917294f2.json",
+      "resolved": "https://raw.githubusercontent.com/iconmaster5326/YGOJSON/v1/individual/cards/ff2f0569-e7a1-4025-ad3d-ca36917294f2.json",
+      "status": 200,
+      "mime": "text/plain",
+      "bytes": 2122,
+      "received": "2026-12-20T11:19:46Z",
+      "sha256": "3c76f283e311d18e93ce7d1417939b1dc002b038d54622f42d4b13ecb4cd6d99"
+    }
+  ],
+  "index": "16daeb52927d79b64c3c66e6627ddd349e20cbc69d37e04d6a0ece4632b64c00",
+  "cards": 14324,
+  "matchByCID": 14312,
+  "supplement": {
+    "16237004": "魔解騎士シャーマナイト",
+    "17350692": "炎幻星＝イォマグマ",
+    "53754391": "崩電スネアクロウ",
+    "58083496": "オッドアイズ・オーバーライド・ドラゴン",
+    "80843006": "昏淆するミクシィア",
+    "81965543": "猜疑神パラノイア",
+    "89027418": "インポスター・シフト",
+    "100461000": "“罪宝狩りの悪魔”ディアベルスター",
+    "100461001": "極限を超えし者－バスター・ブレイダー",
+    "100461002": "邪心教典",
+    "100461003": "未来への希望－フューチャーヴィジョン",
+    "20240828": "デコピン"
+  },
+  "reading": 9191,
+  "noEntry": [
+    "11876803",
+    "12845564",
+    "15415552",
+    "17782288",
+    "28904860",
+    "37301660",
+    "42410161",
+    "43632709",
+    "54171327",
+    "54577949",
+    "55393975",
+    "63028558",
+    "68811206",
+    "80565021",
+    "81797573",
+    "85482105",
+    "86893702",
+    "101402082",
+    "101402083",
+    "101402084",
+    "101402085",
+    "101402086",
+    "101402087",
+    "101402088",
+    "101402089",
+    "101402090",
+    "101402091",
+    "101402092",
+    "101402093",
+    "101402094",
+    "101402096",
+    "101402101"
+  ]
+}

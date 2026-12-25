@@ -4,7 +4,13 @@ import {
   TCG_ADVANCED_BANLIST_METADATA, TCG_DECK_COPY_ALIASES
 } from './TcgAdvancedBanlistData.js';
 
-export { CURRENT_TCG_BANLIST_ID, TCG_ADVANCED_BANLIST_METADATA };
+import {
+  CURRENT_TCG_BANLIST_ID as SEPTEMBER_TCG_BANLIST_ID,
+  TCG_ADVANCED_BANLIST_METADATA as septemberMetadata,
+  TCG_ADVANCED_BANLIST_ENTRIES as septemberEntries
+} from './TcgSeptember2026.js';
+
+export { CURRENT_TCG_BANLIST_ID, SEPTEMBER_TCG_BANLIST_ID, TCG_ADVANCED_BANLIST_METADATA };
 export const TCG_FORMAT_SNAPSHOT_DATE = TCG_ADVANCED_BANLIST_METADATA.asOf;
 export const TCG_SWISS_POLICY = Object.freeze({
   id: 'TCG_EU_SWISS', timeLimitMinutes: 50,
@@ -27,29 +33,46 @@ export function getTcgSnapshotCopyIdentity(cardOrId) {
   return id;
 }
 
-const restrictions = new Map();
-for (const entry of TCG_ADVANCED_BANLIST_ENTRIES) {
-  for (const code of entry.codes) restrictions.set(getTcgSnapshotCopyIdentity(code), entry);
+function indexRestrictions(entries) {
+  const limits = new Map();
+  for (const entry of entries) {
+    for (const code of entry.codes) limits.set(getTcgSnapshotCopyIdentity(code), entry);
+  }
+  return limits;
 }
+const current = indexRestrictions(TCG_ADVANCED_BANLIST_ENTRIES);
+const september = indexRestrictions(septemberEntries);
 
 export function getTcgAdvancedRestriction(cardOrId, options = {}) {
   const identity = getTcgSnapshotCopyIdentity(cardOrId);
-  const entry = restrictions.get(identity);
   const asOf = options.asOf ?? TCG_FORMAT_SNAPSHOT_DATE;
+  const previous = asOf < TCG_ADVANCED_BANLIST_METADATA.effectiveDate;
+  const metadata = previous ? septemberMetadata : TCG_ADVANCED_BANLIST_METADATA;
+  const pending = (previous ? september : current).get(identity);
+  // A list change delayed until publication does not confer regional eligibility.
+  const entry = !previous && pending?.effectiveDate > asOf ? september.get(identity) : pending;
   if (entry?.effectiveDate > asOf && entry.status === 'Unlimited') {
     return { identity, copyLimit: 0, status: 'Forbidden', effectiveDate: entry.effectiveDate,
-      source: TCG_ADVANCED_BANLIST_METADATA.sourceUrl };
+      source: metadata.sourceUrl };
   }
   return { identity, copyLimit: entry?.copyLimit ?? 3, status: entry?.status ?? 'Unlimited',
-    effectiveDate: entry?.effectiveDate ?? TCG_ADVANCED_BANLIST_METADATA.effectiveDate,
-    source: TCG_ADVANCED_BANLIST_METADATA.sourceUrl };
+    effectiveDate: entry?.effectiveDate ?? metadata.effectiveDate,
+    source: metadata.sourceUrl };
 }
 
 export function createCurrentTcgBanlist() {
+  return createBanlist(TCG_ADVANCED_BANLIST_ENTRIES, TCG_ADVANCED_BANLIST_METADATA);
+}
+
+export function createSeptemberTcgBanlist() {
+  return createBanlist(septemberEntries, septemberMetadata);
+}
+
+function createBanlist(entries, metadata) {
   const result = { forbidden: [], limited: [], semi_limited: [],
-    metadata: { ...TCG_ADVANCED_BANLIST_METADATA } };
+    metadata: { ...metadata } };
   const statusKey = { Forbidden: 'forbidden', Limited: 'limited', 'Semi-Limited': 'semi_limited' };
-  for (const entry of TCG_ADVANCED_BANLIST_ENTRIES) {
+  for (const entry of entries) {
     const key = statusKey[entry.status];
     if (!key) continue;
     const identity = getTcgSnapshotCopyIdentity(entry.codes[0]);

@@ -8,6 +8,7 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
   const anatomy = profile.tokenAnatomy;
   const code = String(profile.tokenCode || '');
   const variant = profile.tokenVisual?.variant || '';
+  const pose = profile.tokenVisual?.pose;
   const body = profile.body, accent = profile.accent, dark = profile.hair || '#29242f';
   const cream = '#ead8ab', white = '#fff4dc', black = '#201b2b';
   const sides = [-1, 1];
@@ -17,7 +18,36 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     // have the long legs, upright head or pointed horns of a generic goat.
     const shadow = ['67284108', '67284109', '67284110', '67284111'].includes(code) || variant === 'black-sheep';
     const lamb = anatomy === 'lamb';
-    sphere('token-sheep-round-fleece', 'body', [0, 1.35, 0], [.87, .88, .78], 2, shadow ? '#4b1927' : body);
+    const drift = pose === 'drift-left' ? -1 : pose === 'drift-right' ? 1 : 0;
+    const spring = pose === 'spring';
+    // The horns and eyes turn together. The wool and split tuft stream back
+    // independently while the hooves tuck in or stretch behind the fleece.
+    const turn = new THREE.Euler(spring ? -.31 : 0, drift*.37, -drift*.344, 'ZXY');
+    const pivot = new THREE.Vector3(0,1.35,0);
+    const face = point => drift || spring
+      ? new THREE.Vector3(...point).sub(pivot).applyEuler(turn).add(pivot).toArray()
+      : point;
+    if (shadow) {
+      // The four printed copies share the same red fleece lit from above.
+      const fleece = new THREE.SphereGeometry(1, 24, 16);
+      const colors = [];
+      for (let i=0; i<fleece.attributes.position.count; i++) {
+        const height = fleece.attributes.position.getY(i);
+        const c = new THREE.Color('#1f0f1b').lerp(new THREE.Color('#bd493b'), ((height+1)/2)**2);
+        colors.push(c.r,c.g,c.b);
+      }
+      fleece.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+      part('token-sheep-round-fleece',fleece,'body',[0,1.35,0],[.87,.88,.78]);
+      for (const side of sides) {
+        taperedCurve('token-shadow-split-tuft-'+side, 'body',
+          [[-.08,2.14,.24],[-.13+side*.075-drift*.13,2.33,.18],
+           [-.234+side*(spring ? .39 : .16)-drift*.361,(spring?2.696:2.5)+side*.104,.167]],
+          .138,.005,'#ae4531',11,7);
+        curvedSheet('token-shadow-ear-'+side,'body',[[0,0],[side*.127,.157],[side*.431,.193],[side*.34,-.024],[side*.123,-.118]],
+          .042,face([side*.537,1.819,.24]),[0,0,side*(spring ? .41 : -.2)-drift*.31],'#ae4531',
+          {camber:.1,curl:-.104});
+      }
+    } else sphere('token-sheep-round-fleece', 'body', [0, 1.35, 0], [.87, .88, .78], 2, shadow ? '#4b1927' : body);
     for (let index = 0; index < 26; index += 1) {
       const angle = index * 2.399963;
       const y = 1 - 2 * (index + .5) / 26;
@@ -25,6 +55,10 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       const direction = [Math.cos(angle) * radial, y, Math.sin(angle) * radial];
       const start = [direction[0] * .75, 1.35 + direction[1] * .76, direction[2] * .66];
       const tip = [direction[0] * .94 - direction[1] * .035, 1.35 + direction[1] * .98, direction[2] * .83];
+      if (shadow) {
+        tip[0] -= drift * .211 * (1-Math.abs(direction[0]));
+        if (spring) tip[1] -= .263 * (1-Math.abs(direction[1]));
+      }
       taperedCurve(`token-sheep-wool-tip-${index}`, 'body', [start, [direction[0] * .87, 1.35 + direction[1] * .89, direction[2] * .77], tip], .105, .003, shadow ? '#401c2b' : body, 10, 8, .65);
     }
     for (const side of sides) {
@@ -33,20 +67,29 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       const hornPoints = lamb
         ? [[side * .62, 1.58, .25], [side * .94, 1.47, .34], [side * 1.04, 1.62, .38], [side * .98, 1.91, .37], [side * .82, 2.06, .34]]
         : [[side * .7, 1.58, .29], [side * .97, 1.65, .38], [side * 1.1, 1.44, .4], [side * .96, 1.23, .42], [side * .75, 1.27, .48], [side * .71, 1.43, .49], [side * .84, 1.5, .51]];
-      taperedCurve(`token-sheep-curled-horn-${side}`, 'accent', hornPoints, .185, lamb ? .006 : .058, cream, 36, 12);
+      taperedCurve(`token-sheep-curled-horn-${side}`, 'accent', hornPoints.map(face), .185, lamb ? .006 : .058, cream, 36, 12);
       for (let groove = 0; groove < 5; groove += 1) {
         if (lamb) {
           const point = new THREE.CatmullRomCurve3(hornPoints.map(p => new THREE.Vector3(...p))).getPoint(.17 + groove * .13);
           curve(`token-lamb-crescent-horn-groove-${side}-${groove}`, 'accent', [[point.x - .055, point.y + .035, point.z + .085], [point.x, point.y, point.z + .11], [point.x + .055, point.y - .035, point.z + .085]], .008, '#aa9870', 6);
-        } else sphere(`token-sheep-horn-ridge-${side}-${groove}`, 'accent', [side * (.72 + groove * .075), 1.59 - groove * .034, .47], [.025, .17, .04], 0, '#c6b483');
+        } else sphere(`token-sheep-horn-ridge-${side}-${groove}`, 'accent', face([side * (.72 + groove * .075), 1.59 - groove * .034, .47]), [.025, .17, .04], 0, '#c6b483');
       }
-      if (shadow) sphere(`token-sheep-shadow-eye-${side}`, 'eye', [side * .27, 1.51, .733], [.115, .11, .037], 1, '#a6e5f1');
+      if (shadow) {
+        part('token-shadow-orbit-'+side, new THREE.TorusGeometry(.129,.017,5,20),
+          'dark',face([side*.258,1.534,.751]),undefined,turn.toArray(),'#291c24');
+        part(`token-sheep-shadow-eye-${side}`,new THREE.SphereGeometry(1,20,12),'eye',
+          face([side*.258,1.534,.759]),[.115,.11,.037],turn.toArray(),'#a6e5f1');
+        sphere('token-shadow-reflection-'+side,'eye',face([side*.258-.033,1.581,.792]),[.041,.033,.011],0,'#e2ffff');
+      }
       else curve(`token-sheep-closed-eye-${side}`, 'dark', [[side * .39, 1.44, .716], [side * .29, 1.41, .767], [side * .17, 1.45, .78]], .013, '#65574e', 7);
-      cone(`token-sheep-tiny-hoof-${side}`, 'accent', [side * .41, .55, .12], [.13, .16, .15], [Math.PI, 0, 0], cream);
+      const tucked = spring || side === drift;
+      const hoof = tucked ? [side*.551,.719,.394] : [side*.41 - drift*.078,.55,.12];
+      cone(`token-sheep-tiny-hoof-${side}`, 'accent', hoof, [.13, .16, .15], [Math.PI, 0, tucked ? side*.632 : 0], cream);
       if (lamb) cone(`token-lamb-rear-hoof-${side}`, 'accent', [side * .24, .57, -.29], [.1, .14, .13], [Math.PI, 0, 0], cream);
     }
     taperedCurve('token-sheep-crown-tuft', 'body', [[-.025, 2.13, -.03], [.03, 2.32, -.035], [.13, 2.4, -.04]], .12, .004, shadow ? '#4b1927' : body, 12, 8, .52);
-    curve('token-sheep-sleeping-mouth', 'dark', [[-.09, 1.15, .775], [0, 1.12, .79], [.09, 1.16, .775]], .012, '#7a5e57', 6);
+    if (shadow) sphere('token-shadow-muzzle','dark',face([0,1.396,.806]),[.042,.024,.021],0,'#240914');
+    else curve('token-sheep-sleeping-mouth', 'dark', [[-.09, 1.15, .775], [0, 1.12, .79], [.09, 1.16, .775]], .012, '#7a5e57', 6);
     return true;
   }
 
@@ -75,25 +118,74 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
 
   if (anatomy === 'hippo') {
     const dancer = ['orange-dancer', 'yellow-dancer', 'blue-dancer'].includes(variant) || ['11050417', '11050418', '11050419'].includes(code);
-    sphere('token-hippo-round-body', 'body', [0, 1.2, 0], [.64, .87, .42], 2, body);
+    // Keep each bunch tied to the corresponding hand through the dance.
+    // The trailing foot stays planted during a step. Both feet tuck up on a skip.
+    const lead = pose === 'step-left' ? -1 : pose === 'step-right' ? 1 : 0;
+    const skip = pose === 'skip';
+    const hand = side => {
+      if (skip) return [side * 1.115, 1.641, .199];
+      if (lead === side) return [side * .832, 2.319, .162];
+      if (lead === -side) return [side * 1.088, 1.577, .29];
+      return [side * 1.01, dancer ? 2.18 : 2.114, .14];
+    };
+    sphere('token-hippo-round-body','body',[0,1.2,0],[.64,.87,.42],2,dancer ? body : '#8d2f65');
     sphere('token-hippo-wide-head', 'body', [0, 2.37, .03], [.64, .54, .45], 2, body);
     sphere('token-hippo-wide-muzzle', 'body', [0, 2.15, .41], [.61, .31, .31], 2, body);
     eyes('token-hippo', { y: 2.55, z: .407, spread: .29, size: .095, white: true, tint: profile.eye });
     for (const side of sides) {
       sphere(`token-hippo-round-ear-${side}`, 'body', [side * .56, 2.8, -.04], [.16, .19, .13], 1, body);
       sphere(`token-hippo-nostril-${side}`, 'dark', [side * .25, 2.29, .7], [.063, .073, .024], 0, '#602a49');
-      rod(`token-hippo-arm-${side}`, 'body', [side * .54, 1.77, 0], [side * .98, dancer ? 2.15 : 1.77, .13], .2, .17, body);
-      sphere(`token-hippo-hand-${side}`, 'body', [side * 1.01, dancer ? 2.18 : 1.79, .14], [.21, .2, .17], 1, body);
-      rod(`token-hippo-leg-${side}`, 'body', [side * .29, .65, .01], [side * .39, .25, .13], .18, .16, body);
-      sphere(`token-hippo-foot-${side}`, 'body', [side * .39, .22, .25], [.26, .16, .34], 1, body);
+      const wrist = hand(side);
+      rod(`token-hippo-arm-${side}`, 'body', [side * .54, 1.77, 0], dancer ? [side*.98,2.15,.13] : wrist, .2, .17, body);
+      sphere(`token-hippo-hand-${side}`, 'body', wrist, [.21, .2, .17], 1, body);
+      const [x,y,z] = skip ? [side * .694, .546, .128]
+        : lead === side ? [side * .584, .494, .374] : [side * .39, .22, .25];
+      rod(`token-hippo-leg-${side}`, 'body', [side * .29, .65, .01], [x, y + .03, z - .12], .18, .16, body);
+      sphere(`token-hippo-foot-${side}`, 'body', [x,y,z], [.26, .16, .34], 1, body);
+      if (!dancer) for (let toe = -1; toe <= 1; toe++) {
+        part(`token-hippo-toe-${side}-${toe}`,new THREE.SphereGeometry(1,8,5),'accent',
+          [x + toe*.114, y-.019, z+.313-Math.abs(toe)*.037],[.06,.061,.042],undefined,white);
+      }
     }
     box('token-hippo-open-smile', 'dark', [0, 2.065, .705], [.68, .2, .025], undefined, '#6d2344');
     for (const side of sides) box(`token-hippo-incisor-${side}`, 'accent', [side * .15, 2.14, .731], [.19, .13, .028], undefined, white);
     if (!dancer) {
       box('token-hippo-bowtie-knot', 'accent', [0, 1.77, .43], [.13, .14, .1], undefined, '#ffcc72');
       for (const side of sides) cone(`token-hippo-bowtie-${side}`, 'accent', [side * .17, 1.77, .43], [.13, .29, .1], [0, 0, side * Math.PI / 2], '#ffdc81');
-      cone('token-hippo-party-hat', 'accent', [0, 3.14, -.07], [.33, .76, .3], [0, 0, -.12], '#8934a3');
-      sphere('token-hippo-hat-pom', 'accent', [-.06, 3.55, -.07], [.1, .1, .1], 1, '#f8d447');
+      // Spread the balloons behind the muzzle. Each bunch is anchored at the hand.
+      part('token-hippo-hat-brim',new THREE.CylinderGeometry(.326,.323,.063,16),
+        'dark',[0,2.928,0],undefined,[0,0,-.08],'#231634');
+      part('token-hippo-party-hat',new THREE.CylinderGeometry(.225,.179,.256,16),
+        'dark',[.012,3.072,0],undefined,[0,0,-.08],'#271534');
+      part('token-hippo-hat-ribbon',new THREE.CylinderGeometry(.212,.194,.062,16),
+        'accent',[.007,2.993,0],undefined,[0,0,-.08],'#ff4875');
+      for (const side of sides) {
+        const wrist = hand(side);
+        const colors = side < 0 ? ['#22cc85','#54df95','#ff9e38'] : ['#257aca','#448bfc','#1cce83'];
+        const offsets = [[.57,2.76,-.28],[.98,3.089,-.36],[1.359,2.76,-.232],[.785,3.369,-.63],
+          [1.209,3.355,-.734],[1.543,2.415,-.33],[1.024,2.602,-.556],[.49,3.167,-.505]];
+        offsets.forEach(([x,y,z],i) => {
+          const key='token-hippo-balloon-'+side+'-'+i;
+          x += skip ? .32 : lead === -side ? .302 : 0;
+          y += (wrist[1] - 2.114) * .94;
+          z += lead * side * -.205;
+          part(key,new THREE.SphereGeometry(1,10,7),'body',[x*side,y,z],[.284,.319,.247],
+            [0,0,side*(1-x)*.65],colors[i===5?2:i%2]);
+          part(key+'-glint',new THREE.OctahedronGeometry(1),'eye',[x*side-.096,y+.137,z+.195],
+            [.043,.069,.021],[0,0,-.47],'#dbffff');
+          // Pin the thread along the tilted neck of the balloon.
+          const neck = side*(1-x)*.65;
+          rod(key+'-string','accent',wrist,[x*side+.292*Math.sin(neck),y-.292*Math.cos(neck),z],.009,.008,'#fff2a1');
+        });
+        const [wx,wy,wz]=wrist;
+        taperedCurve('token-hippo-curled-ribbon-'+side,'accent',
+          [[wx,wy,wz],[wx+side*.172,wy-.198,wz],[wx+side*.126,wy-.378,wz+.076],
+           [wx+side*.24,wy-.523,wz+.184],[wx+side*.37,wy-.45,wz+.1]],
+          .044,.018,'#ffdc81',18,6,.35);
+        solid('token-hippo-brow-'+side,'dark',[[0,0],[side*.247,.1],[side*.225,.027],[0,-.057]],
+          .038,[side*.154,2.673,.429],undefined,'#702247');
+        sphere('token-hippo-sleeve-'+side,'accent',[side*.592,1.77+(wy-1.77)*.18,.012],[.253,.254,.258],0,'#983467');
+      }
     } else {
       ring('token-hippo-waist-trim', 'accent', [0, .83, 0], .54, undefined, .07, accent);
       for (let bead = 0; bead < 9; bead += 1) sphere(`token-hippo-pearl-${bead}`, 'accent', [(bead - 4) * .1, 1.74 - Math.sin(bead / 8 * Math.PI) * .16, .43], [.064, .064, .04], 1, white);
@@ -301,18 +393,85 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     return true;
   }
   if(['25415053','52900001'].includes(code)||variant==='shinobird'){
-    // The printed illustration depicts a luminous seal with three plumes,
-    // not an anatomical peacock with a beak, breast or walking legs.
-    for(let feather=0;feather<3;feather++){
-      const x=(feather-1)*.55, y=feather===1?1.37:1.05;
-      curvedSheet(`token-shinobird-floating-plume-${feather}`,'body',[[-.14,0],[-.3,.54],[-.3,.89],[0,1.53],[.3,.89],[.3,.54],[.14,0]],.038,[x,y,0],undefined,body);
-      ring(`token-shinobird-plume-eye-${feather}`,'accent',[x,y+.77,.039],.18,[0,0,0],.024,accent);
-      curve(`token-shinobird-plume-inner-eye-${feather}`,'accent',[[x-.09,y+.78,.039],[x-.07,y+.87,.039],[x+.06,y+.87,.039],[x+.09,y+.77,.039],[x,y+.72,.039]],.013,accent,12);
-      rod(`token-shinobird-plume-spine-${feather}`,'accent',[x,y-.25,.044],[x,y+.58,.044],.018,.014,accent);
-      for(const side of sides)for(let vein=0;vein<5;vein++)rod(`token-shinobird-plume-vein-${feather}-${side}-${vein}`,'accent',[x,y+.25+vein*.15,.044],[x+side*(.13+Math.sin(vein/4*Math.PI)*.15),y+.35+vein*.16,.044],.014,.009,accent);
+    // The two prints show the same three-plume seal. Raise the eyes and
+    // ribs above the actual camber so the markings survive frontal viewing.
+    const ink = '#3388aa', shimmer = '#b4fffb';
+    const spread = pose === 'spread';
+    for (let feather=0; feather<3; feather++) {
+      const s=feather-1, x=s*(spread ? .866 : .71), y=s ? (spread ? 1.407 : 1.64) : (spread ? 2.153 : 1.92);
+      const z = spread ? (s ? -.105 : .191) : 0;
+      curvedSheet(`token-shinobird-floating-plume-${feather}`,'body',
+        [[0,-.346],[-.214,-.178],[-.279,.033],[-.24,.244],[0,.578],[.24,.244],[.279,.033],[.214,-.178]],
+        .04,[x,y,z],undefined,body,{camber:.033,curl:.009});
+      for (let level=0;level<3;level++) {
+        const r=.248-level*.068;
+        const path=Array.from({length:21},(_,j)=>{
+          const a=j*Math.PI*.1;
+          return [x+Math.sin(a)*r,y+Math.cos(a)*r+.158*Math.max(0,Math.cos(a))**6,z+.074];
+        });
+        taperedCurve(`token-shinobird-plume-eye-${feather}-${level}`,'accent',path,.015,.015,ink,24,6);
+      }
+      sphere(`token-shinobird-plume-pearl-${feather}`,'eye',[x,y,z+.084],[.078,.091,.038],1,shimmer);
+      const axis=t=>[x*(1-(1-t)**2),.475+(y-.723)*t,.048+(.026+z)*t];
+      for (let barb=-2;barb<=2;barb++) {
+        const t=Math.abs(barb);
+        taperedCurve(`token-shinobird-crown-${feather}-${barb}`,'accent',
+          [[x+barb*.063,y+.225-t*.025,z+.077],[x+barb*.058,y+.356-t*.049,z+.072],[x+barb*.046,y+.539-t*.071,z+.058]],
+          .012,.008,ink,8,6);
+      }
+      const spine=Array.from({length:10},(_,j)=>axis(j/9));
+      taperedCurve(`token-shinobird-plume-spine-${feather}`,'accent',spine,.029,.021,ink,18,8);
+      for (const side of sides) for (let j=1;j<9;j++) {
+        const p=axis(j/10), len=.144+.102*j/8;
+        taperedCurve(`token-shinobird-plume-vein-${feather}-${side}-${j}`,'accent',
+          [p,[p[0]+side*len*.57,p[1]+.045,p[2]],[p[0]+side*len,p[1]+.119,p[2]]],
+          .019,.007,ink,6,5);
+      }
     }
-    curve('token-shinobird-seal-base','accent',[[-.93,.7,.01],[-.63,.48,.01],[0,.4,.01],[.63,.48,.01],[.93,.7,.01]],.026,accent,18);
-    ring('token-shinobird-central-seal','accent',[0,.58,.029],.12,[0,0,0],.022,accent);
+    for (const side of sides) {
+      taperedCurve(`token-shinobird-seal-base-${side}`,'glow',[[0,.423,0],[side*.835,.828,-.05],[side*1.073,1.593,-.012],[side*.68,2.649,-.105],[0,2.952,-.028]],.093,.022,shimmer,22,8);
+      for (let j=0;j<3;j++) {
+        curvedSheet(`token-shinobird-loose-feather-${side}-${j}`,'body',[[0,0],[-.11,.182],[0,.485],[.076,.188]],.024,
+          [side*(1.146-.086*j),.561+j*.89,-.064],[0,.19,side*(j-.82)],'#6265ca');
+      }
+    }
+    // Behind the bright crest, the feather train curls over the seal and
+    // the pale neck arcs into the lower right of both local prints.
+    taperedCurve('token-shinobird-swan-neck', 'body',
+      [[-.429,.791,-.219],[.126,.409,-.239],[.709,.357,-.232],[1.171,.547,-.219]],.211,.055,'#d9ffff',23,10);
+    sphere('token-shinobird-crown-light','body',[1.168,.567,-.214],[.114,.087,.082],1,'#f5ffff');
+    for (let j=0;j<7;j++) {
+      const y=.219+j*.105;
+      curvedSheet(`token-shinobird-train-tuft-${j}`,'body',
+        [[-.146,.519],[-.488,.251+y*.238],[-1.341,y],[-.763,.406+y*.344],[-.347,.712]],.026,
+        [0,0,-.259-j*.029],undefined,j%2?'#aed3fb':'#ceefff',{camber:.044,curl:-.082,subdivisions:1});
+    }
+    for (let j=0;j<4;j++) {
+      const r=1.186+j*.086;
+      const fan=t=>[-Math.cos(t)*r*(spread?1.142:1),1.686+Math.sin(t)*r,-.421-.029*j+(spread ? .22*Math.cos(t) : 0)];
+      taperedCurve(`token-shinobird-fan-${j}`,'body',Array.from({length:21},(_,i)=>fan(-.969+i*.165)),.083,.029,j%2?'#a2ede5':'#c4f3f7',26,8);
+      if (spread) for (let i=0; i<3; i++) {
+        const a=.223+i*.71+j*.144;
+        curvedSheet(`token-shinobird-train-tip-${j}-${i}`, 'body',[[0,0],[-.074,.18],[-.01,.339],[.083,.202]],
+          .023,fan(a),[0,0,Math.PI/2-a],j%2?'#aed3fb':'#ceefff',{camber:.056,curl:-.086,subdivisions:1});
+      }
+      for (let i=0;i<7;i++) {
+        const [x,y,z]=fan(.48+i*.203);
+        sphere(`token-shinobird-spot-${j}-${i}`,'accent',[x,y,z+.054],[.034,.03,.016],0,'#6774ce');
+      }
+    }
+    for (const side of sides) {
+      taperedCurve('token-shinobird-water-scroll-'+side,'accent',[[0,.437,.145],[side*.188,.467,.144],
+        [side*.237,.718,.119],[side*.092,.878,.122],[0,1.02,.106]],.027,.009,ink,16,7);
+      for (let i=0;i<5;i++) {
+        const a=i*.492-.21;
+        const x=side*1.371*Math.cos(a), y=1.681+Math.sin(a)*1.388;
+        solid(`token-shinobird-gold-spark-${side}-${i}`,'eye',
+          [[0,.158],[.021,.021],[.079,0],[.021,-.021],[0,-.12],[-.014,-.021],[-.083,0],[-.014,.021]],
+          .009,[x,y,-.021],[0,0,side*.26],'#fff4c4');
+      }
+    }
+    ring('token-shinobird-central-seal','accent',[0,.54,.127],.105,[0,0,0],.023,ink);
     return true;
   }
   if(code==='54537490'||variant==='mini-mare-mare'){
@@ -353,11 +512,38 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
         taperedPath('token-steam-twisting-tail','body',[[0,1.7,0],[.07,1.18,0],[-.11,.85,0],[.09,.55,0],[0,.26,0]],.25,.065,body);
       } else for (const side of sides) curve(`token-cloud-closed-eye-${side}`,'dark',[[side*.41,1.94,.34],[side*.28,1.88,.39],[side*.13,1.94,.39]],.019,'#6a7480',8);
     } else {
-      sphere('token-slime-floating-core','body',[0,1.59,0],[ghostSlime?.68:.9,ghostSlime?.81:.65,.46],2,body);
-      taperedPath('token-slime-dripping-tail','body',[[0,1.03,0],[.21,.62,.03],[.08,.35,.14]],.29,.035,body);
-      eyes('token-slime',{y:1.84,z:.424,spread:.23,size:.09,pupil:false,tint:ghostSlime?'#ba3e2e':profile.eye});
-      if (ghostSlime) for (const side of sides) rod(`token-slime-fang-${side}`,'accent',[side*.1,1.51,.45],[side*.1,1.37,.48],.026,.009,'#ac4155');
-      else for (let drop=0;drop<3;drop++) sphere(`token-slime-bubble-${drop}`,'body',[(drop-1)*.69,.66+drop*.12,.05],[.12,.19,.11],1,body);
+      sphere('token-slime-floating-core','body',[0,1.59,0],[ghostSlime?.723:.9,ghostSlime?.721:.65,.46],2,body);
+      if (ghostSlime) {
+        const surge = pose === 'surge';
+        const tail = surge ? [[0,1.302,0],[-.118,.845,.072],[-.529,.66,.113],[-.825,.726,.239]]
+          : [[0,1.302,0],[.061,.898,0],[.244,.625,.04],[.349,.472,.071]];
+        taperedCurve('token-slime-dripping-tail','body',tail,
+          .421,.008,'#dcceee',19,10);
+        for (const side of sides) {
+          for (let i=0;i<3;i++) {
+            const a = .387+i*.282+(surge ? .37 : 0), r = .834+i*.114;
+            part(`token-slime-droplet-${side}-${i}`,new THREE.SphereGeometry(1,10,7),'body',
+              [side*r*Math.cos(a),1.59+r*Math.sin(a),.183-.049*i],
+              [.098-i*.016,.173-i*.036,.083-i*.011],[0,0,side*(a-.74)],'#dcceee');
+          }
+          solid('token-slime-angled-eye-'+side,'eye',[[0,0],[side*.251,.018],[side*.18,-.087],[side*.08,-.104]],
+            .036,[side*.097,1.769,.448],undefined,'#a42f26');
+          sphere('token-slime-glint-'+side,'eye',[side*.235,1.737,.47],[.052,.021,.014],0,'#ffb554');
+          rod('token-slime-fang-'+side,'accent',[side*.106,1.49,.451],[side*.128,1.267,.488],.042,.006,'#a92f2e');
+          const vortex=Array.from({length:18},(_,i)=>{
+            const a=i*.179-(surge?1.716:.43), r=.85+i*(surge ? .029 : .019);
+            return [side*r*Math.cos(a),1.498+side*r*Math.sin(a),-.273+(surge ? .419 : .195)*Math.sin(2*a)];
+          });
+          taperedCurve('token-slime-vortex-'+side,'body',vortex,.127,.005,side>0?'#802761':'#45257a',26,9);
+          taperedCurve('token-slime-gold-rim-'+side,'glow',vortex.map(([x,y,z])=>[x*.815,1.498+(y-1.498)*.815,z+.081]),
+            .169,.016,'#ffc075',22,8);
+        }
+        rod('token-slime-mouth','dark',[-.118,1.502,.477],[.121,1.502,.477],.019,.021,'#a33532');
+      } else {
+        taperedPath('token-slime-dripping-tail','body',[[0,1.03,0],[.21,.62,.03],[.08,.35,.14]],.29,.035,body);
+        eyes('token-slime',{y:1.84,z:.424,spread:.23,size:.09,pupil:false,tint:profile.eye});
+        for (let drop=0;drop<3;drop++) sphere(`token-slime-bubble-${drop}`,'body',[(drop-1)*.69,.66+drop*.12,.05],[.12,.19,.11],1,body);
+      }
     }
     return true;
   }
@@ -403,7 +589,6 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       curve('token-vague-shadow-aura','glow',[[-1.02,2.1,.08],[-.66,2.28,.08],[0,1.96,.08],[.66,2.28,.08],[1.02,2.1,.08]],.035,accent,16);
       return true;
     }
-    const shinobird = ['25415053','52900001'].includes(code) || variant === 'shinobird';
     if(code==='9925983'){
       part('token-blackwing-broken-eggshell',new THREE.LatheGeometry([new THREE.Vector2(.01,.19),new THREE.Vector2(.43,.26),new THREE.Vector2(.59,.51),new THREE.Vector2(.6,.82),new THREE.Vector2(.58,.95)],16),'accent',[0,0,0],undefined,undefined,'#e5cc99');
       for(let shard=0;shard<8;shard++){const a=shard/8*Math.PI*2;solid(`token-blackwing-jagged-shell-rim-${shard}`,'accent',[[-.12,0],[0,.25+(shard%3)*.05],[.12,0]],.07,[Math.cos(a)*.58,.89,Math.sin(a)*.58],[0,-a,0],'#e5cc99');}
@@ -411,7 +596,7 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
     }
     sphere('token-bird-breast','body',[0,1.9,0],[.42,.64,.33],2,body);
     sphere('token-bird-head','body',[0,2.69,.12],[.29,.33,.3],1,body);
-    cone('token-bird-beak','accent',[0,2.61,.46],[.12,.35,.12],[Math.PI/2,0,0],shinobird?'#c7d6c0':'#b8a074');
+    cone('token-bird-beak','accent',[0,2.61,.46],[.12,.35,.12],[Math.PI/2,0,0],'#b8a074');
     eyes('token-bird',{y:2.79,z:.36,spread:.145,size:.055,tint:profile.eye});
     for(const side of sides){
       rod(`wing-${side}-token-bird-spar`,'body',[side*.28,2.25,-.2],[side*1.09,2.91,-.2],.08,.035,body);
@@ -419,12 +604,7 @@ export function buildTokenCreatureAnatomy(profile, helpers) {
       rod(`token-bird-leg-${side}`,'dark',[side*.17,1.44,0],[side*.22,.74,.08],.055,.043,'#b5ae82');
       for(let toe=0;toe<3;toe++)rod(`token-bird-talon-${side}-${toe}`,'accent',[side*.22,.73,.08],[side*.22+(toe-1)*.09,.65,.31],.027,.009,'#b8a074');
     }
-    if(shinobird)for(let feather=0;feather<3;feather++){
-      const x=(feather-1)*.65;
-      curvedSheet(`token-shinobird-peacock-tail-${feather}`,'body',[[-.22,0],[-.38,.86],[0,1.54],[.38,.86],[.22,0]],.045,[x,1.52,-.43],[0,0,-(feather-1)*.13],body);
-      ring(`token-shinobird-tail-eye-${feather}`,'accent',[x,2.54,-.396],.145,[0,0,0],.022,accent);
-      sphere(`token-shinobird-tail-eye-core-${feather}`,'eye',[x,2.54,-.38],[.059,.087,.02],1,accent);
-    }else for(let tuft=0;tuft<4;tuft++)cone(`token-blackwing-crown-${tuft}`,'body',[(tuft-1.5)*.12,3.04+tuft%2*.06,.035],[.08,.47,.07],[0,0,-(tuft-1.5)*.4],body);
+    for(let tuft=0;tuft<4;tuft++)cone(`token-blackwing-crown-${tuft}`,'body',[(tuft-1.5)*.12,3.04+tuft%2*.06,.035],[.08,.47,.07],[0,0,-(tuft-1.5)*.4],body);
     return true;
   }
 

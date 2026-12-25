@@ -52,8 +52,8 @@ test('CardState preserves safe Sandbox placeholders and rejects remote image hot
   assert.equal(sandboxCard.image_url_cropped, '/custom-card-back.png');
   assert.equal(sandboxCard.image_url.includes('ygoprodeck.com'), false);
   assert.equal(sandboxCard.image_url_cropped.includes('ygoprodeck.com'), false);
-  assert.equal(poisonedCard.image_url, '/environments/field-spells/59197169-yami-original.webp');
-  assert.equal(poisonedCard.image_url_cropped, '/environments/field-spells/59197169-yami-original.webp');
+  assert.equal(poisonedCard.image_url, '/cards/small/59197169.jpg');
+  assert.equal(poisonedCard.image_url_cropped, '/environments/field-art/59197169.jpg');
   assert.equal(Object.keys(sandboxCard).includes('_imageUrl'), false);
   assert.equal(Object.keys(sandboxCard).includes('_imageCroppedUrl'), false);
   assert.equal(JSON.stringify(sandboxCard).includes('_imageUrl'), false);

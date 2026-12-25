@@ -2,10 +2,12 @@ import {
   isSafeFieldEnvironmentBackdropUrl,
   resolveFieldEnvironmentSelection
 } from './FieldEnvironmentRegistry.js';
+import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
 import { RealDuelScene3D } from './RealDuelScene3D.js';
 import { RealDuelDOM3DAdapter } from './RealDuelDOM3DAdapter.js';
 import { createRealDuelBackdropProjection } from './RealDuelBackdropProjection.js';
 import { Vector3 } from 'three';
+import { boardEffectKey, isBoardEffectEvent, publicBoardEffect } from './PublicBoardEffect.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 import {
   createPublicCombatVisual,
@@ -41,7 +43,11 @@ function publicAttackId(value) {
 /** Identity and location have already passed createPublicCombatVisual. */
 function publicDuelistReaction(event, visual) {
   const attackId = publicAttackId(event.nativeAttackId);
-  if (visual.kind === 'negate') return attackId ? Object.freeze({ attackId }) : null;
+  if (visual.kind === 'negate' || visual.attackStage === 'impact') {
+    // The declaration already animated this duelist. The monster alone
+    // finishes the attack when the core publishes its calculation.
+    return attackId ? Object.freeze({ attackId }) : null;
+  }
   if (!visual.card) return null;
   let kind = null;
   if (visual.kind === 'attack') kind = 'attack';
@@ -96,12 +102,12 @@ const ENVIRONMENT_STYLE_PROPERTIES = Object.freeze([
   '--real-environment-transition-duration'
 ]);
 
-function toSafeBackdropCssValue(value) {
+function validateBackdropUrl(value) {
   const publicUrl = String(value ?? '').trim();
   if (!isSafeFieldEnvironmentBackdropUrl(publicUrl)) {
     throw new TypeError('RealDuelView received an unsafe environment backdrop URL.');
   }
-  return `url("${publicUrl}")`;
+  return publicUrl;
 }
 
 function clearEnvironmentStyles(element) {
@@ -521,7 +527,10 @@ export class RealDuelView {
 
   _syncBackdropProjection(width, height) {
     if (!this.enable3D || !this.layerElement || !this.scene3D) return false;
-    const bounds = this.fieldElement?.getBoundingClientRect?.();
+    // Camera animation follows CSS3D writes. Use the renderer's last measured
+    // viewport on those frames, avoiding a synchronous layout for each one.
+    const bounds = !this._backdropViewport && !(width && height)
+      ? this.fieldElement?.getBoundingClientRect?.() : null;
     const viewportWidth = Math.max(1, Math.round(Number(width)
       || this._backdropViewport?.width || Number(bounds?.width)
       || this.fieldElement?.clientWidth || 1));
@@ -530,19 +539,30 @@ export class RealDuelView {
       || this.fieldElement?.clientHeight || 1));
     this._backdropViewport = { width: viewportWidth, height: viewportHeight };
     const camera = this.scene3D.getCamera?.();
-    let projected = false;
+    const projections = new Map();
     for (const backdropLayer of this.backdropLayers) {
-      const projection = createRealDuelBackdropProjection(
-        camera, viewportWidth, viewportHeight, backdropLayer.dataset.backdropFit
-      );
-      if (!projection) continue;
+      const fit = backdropLayer.dataset.backdropFit || 'cover';
+      if (!projections.has(fit)) {
+        projections.set(fit, createRealDuelBackdropProjection(
+          camera, viewportWidth, viewportHeight, fit
+        ));
+      }
+      const projection = projections.get(fit);
+      if (!projection) {
+        delete backdropLayer.dataset.projected;
+        backdropLayer.style.width = '';
+        backdropLayer.style.height = '';
+        backdropLayer.style.transform = '';
+        continue;
+      }
       backdropLayer.dataset.projected = 'true';
       backdropLayer.style.width = `${projection.width}px`;
       backdropLayer.style.height = `${projection.height}px`;
       backdropLayer.style.transform = projection.transform;
-      projected = true;
     }
+    const projected = [...projections.values()].some(Boolean);
     if (projected) this.layerElement.dataset.backdropProjection = 'world';
+    else delete this.layerElement.dataset.backdropProjection;
     return projected;
   }
 
@@ -612,6 +632,7 @@ export class RealDuelView {
     this._cancelBackdropPreload();
     this._backdropRequestToken += 1;
     this.backdropLayers = [];
+    this._backdropViewport = null;
     this._activeBackdropLayerIndex = -1;
     this._backdropVisualKey = null;
     this._backdropTargetVisualKey = null;
@@ -638,6 +659,7 @@ export class RealDuelView {
       backdropLayer.inert = true;
       if (backdropLayer.style) {
         backdropLayer.style.backgroundImage = '';
+        backdropLayer.style.removeProperty?.('--real-painting-edges');
         backdropLayer.style.filter = 'none';
         backdropLayer.style.width = '';
         backdropLayer.style.height = '';
@@ -675,6 +697,10 @@ export class RealDuelView {
     if (!nextLayer) return false;
 
     nextLayer.style.backgroundImage = backgroundImage;
+    // Keep the decoded image local to its fade slot. The other layer may
+    // still show a previous illustration or the neutral base during loading.
+    if (backdropFit === 'contain') setStyleProperty(nextLayer, '--real-painting-edges', backgroundImage);
+    else nextLayer.style.removeProperty?.('--real-painting-edges');
     nextLayer.style.filter = backdropFilter;
     nextLayer.style.backgroundSize = backdropFit === 'contain' ? 'contain' : 'cover, cover';
     nextLayer.dataset.backdropFit = backdropFit;
@@ -803,8 +829,7 @@ export class RealDuelView {
     this._backdropRequestToken += 1;
     const requestToken = this._backdropRequestToken;
     this._backdropTargetVisualKey = finalVisualKey;
-    const finalBackgroundImage = backdropFit === 'contain'
-      ? backdropCss : `${backdropCss}, ${fallbackBackdropCss}`;
+    const finalBackgroundImage = backdropCss;
 
     if (
       backdropCss === fallbackBackdropCss
@@ -818,9 +843,7 @@ export class RealDuelView {
       });
     }
 
-    // The family fallback becomes the complete visible layer while the
-    // dedicated bitmap loads and decodes off-DOM. It therefore cannot pop in
-    // halfway through a CSS fade.
+    // The neutral base stays visible until the dedicated JPEG has decoded.
     this._applyBackdropCrossfade({
       backgroundImage: fallbackBackdropCss,
       backdropFilter,
@@ -903,6 +926,12 @@ export class RealDuelView {
   }
 
   _monsterZoneElement({ owner, zoneType, zoneIndex }) {
+    if (!['player', 'opponent'].includes(owner)) return null;
+    if (['deck', 'graveyard', 'banished', 'extra-deck'].includes(zoneType)) {
+      const pile = zoneType === 'extra-deck' ? 'extra' : zoneType;
+      return this.boardElement?.querySelector?.(`#${owner}-${pile}-zone`) || null;
+    }
+    if (!['field', 'extra', 'spell', 'main'].includes(zoneType)) return null;
     const selector = zoneType === 'field' ? `#${owner}-field-zone`
       : zoneType === 'extra' ? `.extra-m-zone[data-index="${zoneIndex}"]`
         : zoneType === 'spell' ? `.${owner}-s-zone[data-index="${zoneIndex}"]`
@@ -949,11 +978,23 @@ export class RealDuelView {
   }
 
   playAnimation(event) {
+    // A single resolved effect owns the old slots, even if a Set card was
+    // destroyed. Acknowledge them without inspecting the card, animating a
+    // replacement in the slot, or launching the DOM explosion underneath.
+    if (event?.type === 'destroy' && event.nativeMassDestruction === true && event.private !== true
+      && this.active && !this.disposed && this.scene3D?.active && this.scene3D.webglAvailable) return true;
     if (!this.active || this.disposed || !event || typeof event !== 'object'
-      || event.hidden === true || event.faceDown === true || event.private === true || this._animationEvents.has(event)) return false;
-    let publicId = null;
+      || event.hidden === true || event.faceDown === true || event.private === true
+      || event.isHidden === true || event.isSetFaceDown === true || this._animationEvents.has(event)) return false;
+    const boardEvent = isBoardEffectEvent(event);
+    const effect = boardEvent ? publicBoardEffect(event) : null;
+    if (boardEvent && !effect) return false;
+    let publicId = boardEffectKey(effect, this._animationChainSequence);
     const attackId = publicAttackId(event.nativeAttackId);
-    if (['attack-direct', 'attack-monster'].includes(event.type) && attackId) {
+    if (event.type === 'attack-impact') {
+      if (!attackId || event.nativeBattleConfirmed !== true) return false;
+      publicId = `${attackId}:impact`;
+    } else if (['attack-direct', 'attack-monster'].includes(event.type) && attackId) {
       const replayCount = Number.isInteger(event.replayCount) && event.replayCount >= 0 && event.replayCount <= 1000000
         ? event.replayCount : 0;
       publicId = `${attackId}:${replayCount}`;
@@ -964,6 +1005,8 @@ export class RealDuelView {
     } else if (['activate', 'activate-monster-effect'].includes(event.type) && event.nativeChain === true
       && Number.isInteger(event.linkNumber) && event.linkNumber >= 1 && event.linkNumber <= 256) {
       publicId = `native-public-chain:${this._animationChainSequence}:${event.linkNumber}`;
+    } else if (event.type === 'native-mass-destruction' && Number.isInteger(event.linkNumber)) {
+      publicId = `native-public-destruction:${this._animationChainSequence}:${event.linkNumber}`;
     }
     if (publicId && this._animationPublicIds.has(publicId)) return false;
     const remember = () => {
@@ -987,10 +1030,32 @@ export class RealDuelView {
       remember();
       return this.scene3D?.cancelPublicAttack?.(attackId) === true;
     }
+    // The previous charge is no longer current while choosing a new target.
+    // Retire it even if the tab has just been hidden, before the next frame.
+    if (event.type === 'attack-replay' && event.stage === 'offered' && event.nativeReplayConfirmed === true && attackId) {
+      remember();
+      return this.scene3D?.cancelPublicAttack?.(attackId) === true;
+    }
     if (this.documentRef?.hidden === true
       && !(event.type === 'attack-negated' && event.nativeAttackNegated === true)) {
       remember();
+      if (attackId && (event.type === 'attack-impact'
+        || (event.nativeReplayConfirmed === true && ['attack-monster', 'attack-direct'].includes(event.type)))) {
+        this.scene3D?.cancelPublicAttack?.(attackId);
+      }
       return false;
+    }
+    if (effect) {
+      // These cues belong to the declared location, never a later occupant.
+      // An arrival from a hidden zone has only a destination and no path.
+      remember();
+      if (['move','swap','toggle-position'].includes(event.type)) this._syncFieldHolograms();
+      return this.scene3D?.playBoardEffect?.({
+        kind: effect.kind,
+        anchor: this._publicZonePosition(effect.anchor),
+        ...(effect.source ? { source: this._publicZonePosition(effect.source) } : {}),
+        ...(effect.amount ? { amount: effect.amount } : {})
+      }) === true;
     }
     if (event.type === 'lp-loss') {
       const { target: owner, damage: amount, lp, previousLP } = event;
@@ -1073,12 +1138,17 @@ export class RealDuelView {
     const environment = selection.environment;
     // Validate both URLs before mutating any DOM-backed visual state. This
     // keeps a poisoned dedicated or fallback URL out of CSS entirely.
-    const backdropCss = toSafeBackdropCssValue(environment.backdropUrl);
-    const fallbackBackdropCss = toSafeBackdropCssValue(
-      environment.fallbackBackdropUrl || environment.backdropUrl
-    );
-    const backdropFilter = environment.backdropFilter || 'none';
-    const backdropFit = environment.backdropFit === 'contain' ? 'contain' : 'cover';
+    const url = validateBackdropUrl(environment.backdropUrl);
+    validateBackdropUrl(environment.fallbackBackdropUrl || environment.backdropUrl);
+    // A validated same-origin landscape can still be an invented fallback.
+    // Paint only a file explicitly indexed for this Field Spell. The two
+    // basic environments and pending/failed loads retain their colour tint.
+    const reference = getFieldSpellReferenceArtEntry(environment.fieldSpellCardId);
+    const showReference = reference?.assetPath === url;
+    const backdropCss = showReference ? `url("${url}")` : 'none';
+    const fallbackBackdropCss = 'none';
+    const backdropFilter = 'none';
+    const backdropFit = showReference ? 'contain' : 'cover';
     const backdropVisualKey = [
       backdropCss,
       fallbackBackdropCss,
@@ -1094,7 +1164,7 @@ export class RealDuelView {
 
     this.layerElement.dataset.environmentId = safeEnvironmentId;
     this.layerElement.dataset.environmentFallback = selection.isFallback ? 'true' : 'false';
-    this.layerElement.dataset.referenceArt = environment.referenceArt?.kind === 'card-illustration'
+    this.layerElement.dataset.referenceArt = showReference
       ? 'true' : 'false';
     this.layerElement.dataset.transitionDuration = String(
       Number(environment.transitionDuration) || 0

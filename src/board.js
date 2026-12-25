@@ -1,6 +1,10 @@
+import { tokenDisplayName } from './ui/TokenNames.js';
 import { playClick } from './audio.js';
 import { getCardCroppedImageUrl, getCardImageUrl } from './cards.js';
-import { escapeHtml, safeImageUrl } from './security.js';
+import { escapeHtml, safeCardBackUrl } from './security.js';
+import { artworkOrigin, mountArtwork } from './ui/LocalArtwork.js';
+import { tokenFace } from './ui/TokenPortraits.js';
+import { createCardPrint } from './ui/CardPrint.js';
 
 const boardAnimationTimeouts = new Map();
 let boardAnimationGeneration = 0;
@@ -76,11 +80,12 @@ export function initBoardTilt(containerSelector, boardSelector) {
  * Creates a card DOM element
  */
 export function createCardDOM(card, faceDown = false, concealIdentity = faceDown) {
+  if (card.private || card.hidden || card.isHidden) faceDown = concealIdentity = true;
   const cardEl = document.createElement('div');
   cardEl.className = `card-entity${concealIdentity ? ' concealed-card' : ` ${card.card_type}`}`;
   cardEl.draggable = !faceDown;
   cardEl.setAttribute('role', 'img');
-  cardEl.setAttribute('aria-label', concealIdentity ? 'Carte face cachée' : (card.name || 'Carte'));
+  cardEl.setAttribute('aria-label', concealIdentity ? 'Carte face cachée' : (tokenDisplayName(card) || 'Carte'));
   cardEl.tabIndex = -1;
 
   // Do not expose private card information through DOM attributes or assistive
@@ -100,21 +105,22 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   } catch {
     storedCardBack = '';
   }
-  const customCardBack = safeImageUrl(storedCardBack);
-  const frontImage = concealIdentity
-    ? ''
-    : safeImageUrl(
-      card.image_url,
-      getCardImageUrl(card.id)
-    );
-
+  const customCardBack = safeCardBackUrl(storedCardBack);
   const cardInner = document.createElement('div');
   cardInner.className = `card-inner ${faceDown ? 'face-down' : ''}`;
 
   const cardFront = document.createElement('div');
   cardFront.className = 'card-front';
-  if (frontImage) {
-    cardFront.style.backgroundImage = `url("${frontImage}")`;
+
+  // Only the catalogue can select a printed face. An arbitrary URL from a
+  // saved deck or network card cannot override the local card identity.
+  if (!faceDown && !concealIdentity) {
+    const frontImage = card.isToken ? '' : getCardImageUrl(card.id);
+    const print = createCardPrint(card, frontImage);
+    if (print) cardFront.appendChild(print);
+    else if (frontImage && frontImage !== '/custom-card-back.png') {
+      cardFront.style.backgroundImage = `url("${frontImage}")`;
+    }
   }
 
   const glow = document.createElement('div');
@@ -146,20 +152,60 @@ export function createCardDOM(card, faceDown = false, concealIdentity = faceDown
   return cardEl;
 }
 
+// Keep the labels and the live numbers separate. In a narrow projection
+// the values can use the full width without dropping ATK/DEF from the DOM.
+export function updateHologramStats(holo, atk, def) {
+  if (holo.dataset.concealed === 'true') return;
+  for (const [stat, value] of [['atk', atk], ['def', def]]) {
+    const number = holo.querySelector(`.stat-badge.${stat} .holo-value`);
+    if (!number) continue;
+    const text = String(value ?? '—');
+    if (number.textContent === text) continue;
+    number.textContent = text;
+    number.classList.toggle('wide-value', text.length > 4);
+  }
+}
+
+// The same DOM plane is projected in Compact, Arena and the perspective
+// view. Never project a proxy, a generator's art, or an adjacent passcode.
+function mountMonsterReference(holo, card) {
+  const host = holo.querySelector('.holo-sprite-container');
+  holo.dataset.visual = 'stats';
+  if (!host) return;
+  const token = card.isToken || /\bToken\b/i.test(card.type);
+  const path = token ? tokenFace(card.id)?.path : getCardCroppedImageUrl(card.id);
+  if (path && path !== '/custom-card-back.png') {
+    const image = document.createElement('img');
+    image.className = 'holo-sprite';
+    image.alt = '';
+    image.draggable = false;
+    image.addEventListener('error', () => {
+      image.remove();
+      holo.dataset.visual = 'stats';
+    }, { once: true });
+    image.src = path;
+    host.appendChild(image);
+    holo.dataset.visual = 'reference';
+  } else if (!token && artworkOrigin(card.id) && mountArtwork(host, card.id, { crop: false })) {
+    holo.dataset.visual = 'reference';
+    host.addEventListener('artwork-unavailable', () => { holo.dataset.visual = 'stats'; }, { once: true });
+  }
+}
+
 /**
  * Creates a 2.5D monster hologram DOM element
  */
 export function createMonsterHologramDOM(card, isOpponent = false) {
   const holo = document.createElement('div');
   const isDefense = card.position === 'defense';
-  const isFaceDown = card.isSetFaceDown || false;
-  const concealIdentity = isFaceDown && isOpponent;
-  const attrClass = card.attribute
+  const isFaceDown = Boolean(card.isSetFaceDown || card.faceDown || card.hidden || card.isHidden || card.private);
+  const concealIdentity = isFaceDown;
+  const attrClass = !concealIdentity && card.attribute
     ? String(card.attribute).toLowerCase().replace(/[^a-z0-9_-]/g, '')
     : 'light';
 
-  const atk = typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
-  const def = typeof card.getDef === 'function' ? card.getDef() : card.def;
+  const atk = concealIdentity ? null : typeof card.getAtk === 'function' ? card.getAtk() : card.atk;
+  const def = concealIdentity ? null : typeof card.getDef === 'function' ? card.getDef() : card.def;
   const isPowerhouse = atk >= 2500;
 
   // Attribute and ATK-threshold classes are observable DOM data. Never attach
@@ -180,16 +226,10 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     if (card.uid) holo.dataset.uid = card.uid;
     holo.dataset.cardVisible = 'true';
     holo.setAttribute('role', 'img');
-    holo.setAttribute('aria-label', `${card.name}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
+    holo.setAttribute('aria-label', `${tokenDisplayName(card)}, ATK ${atk}, DEF ${def ?? 'non applicable'}`);
   }
 
-  const imageUrl = concealIdentity
-    ? ''
-    : safeImageUrl(
-      card.image_url_cropped,
-      getCardCroppedImageUrl(card.id)
-    );
-  const cardName = concealIdentity ? '' : escapeHtml(card.name);
+  const cardName = concealIdentity ? '' : escapeHtml(tokenDisplayName(card));
 
   holo.innerHTML = concealIdentity ? `
     <div class="holo-beam"></div>
@@ -202,10 +242,6 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     <div class="holo-beam"></div>
     <div class="holo-base-ring attr-${attrClass}"></div>
     <div class="holo-sprite-container">
-      <img src="${imageUrl}" alt="${cardName}" class="holo-sprite">
-      <div class="holo-scanlines"></div>
-      <div class="holo-glow-aura"></div>
-
       <!-- Defensive Hexagonal Shield -->
       <div class="holo-defense-shield">
         <div class="shield-hexagon"></div>
@@ -214,12 +250,14 @@ export function createMonsterHologramDOM(card, isOpponent = false) {
     <div class="holo-stats">
       <div class="holo-stat-name">${cardName}</div>
       <div class="holo-stat-atkdef">
-        <span class="stat-badge atk">ATK ${atk}</span>
-        <span class="stat-badge def">DEF ${def !== null ? def : '—'}</span>
+        <span class="stat-badge atk"><span class="holo-label">ATK </span><span class="holo-value"></span></span>
+        <span class="stat-badge def"><span class="holo-label">DEF </span><span class="holo-value"></span></span>
       </div>
     </div>
   `;
 
+  if (!concealIdentity) mountMonsterReference(holo, card);
+  updateHologramStats(holo, atk, def);
   return holo;
 }
 
@@ -331,12 +369,14 @@ export function syncExtraMonsterZones(boardEl, gameState, renderer = spawnHologr
       continue;
     }
 
+    const zoneName = (controllerId === 'opponent' && (card.isSetFaceDown || card.faceDown))
+      ? 'Carte face cachée' : tokenDisplayName(card) || 'Carte face cachée';
     zoneEl.dataset.ownerLabel = controllerId === 'opponent' ? 'IA' : 'VOUS';
     zoneEl.tabIndex = 0;
     zoneEl.setAttribute?.('aria-disabled', 'false');
     zoneEl.setAttribute?.(
       'aria-label',
-      `Zone Monstre Extra ${zoneIndex + 1}, ${controllerId === 'opponent' ? 'adversaire' : 'joueur'}, ${card.name}`
+      `Zone Monstre Extra ${zoneIndex + 1}, ${controllerId === 'opponent' ? 'adversaire' : 'joueur'}, ${zoneName}`
     );
     const renderedUid = zoneEl.dataset.renderedCardUid;
     if (String(renderedUid || '') !== String(card.uid || '')) {
@@ -380,10 +420,15 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
     const srcY = srcCoords.y;
     const destX = destCoords.x;
     const destY = destCoords.y;
+    const dx = destX - srcX;
+    const dy = destY - srcY;
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
 
     // Create projectile element
     const proj = document.createElement('div');
     proj.className = `attack-projectile ${projType}`;
+    proj.style.setProperty('--shot-color', color);
+    proj.style.setProperty('--shot-heading', `${angle}deg`);
     proj.style.left = `${srcX}px`;
     proj.style.top = `${srcY}px`;
     proj.style.background = `radial-gradient(circle, ${color} 0%, rgba(255,255,255,0.8) 20%, transparent 70%)`;
@@ -401,15 +446,9 @@ export function animateAttack(boardEl, srcZone, destZone, color = '#00ffff', pro
 
     // Trigger projectile movement using requestAnimationFrame & CSS transitions
     requestAnimationFrame(() => {
-      // Calculate angle and distance for the tail stretching
-      const dx = destX - srcX;
-      const dy = destY - srcY;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const angle = Math.atan2(dy, dx) * (180 / Math.PI);
-
-      tail.style.width = `${dist}px`;
-      // Rotate tail to point towards destination
-      tail.style.transform = `rotateZ(${angle}deg)`;
+      // Start at the moving core and trail back toward the attacker.
+      tail.style.width = `${Math.min(165, Math.hypot(dx, dy))}px`;
+      tail.style.transform = `translateY(-50%) rotateZ(${angle + 180}deg)`;
 
       // Animate projectile position
       proj.style.transition = boardMotionDuration(500) === 0

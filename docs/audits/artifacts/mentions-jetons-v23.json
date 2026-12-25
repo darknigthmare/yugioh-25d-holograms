@@ -1,0 +1,3297 @@
+{
+  "176393": {
+    "fr": "Jeton Koa'ki Meiru",
+    "en": "Koa'ki Meiru Token",
+    "original": "Koa'ki Meiru Token",
+    "generator": 176392,
+    "cid": 9033,
+    "sourceField": "text",
+    "jspId": 133429,
+    "usedBy": [
+      176392
+    ],
+    "summoned": 176393
+  },
+  "645088": {
+    "fr": "Jeton Gadget",
+    "en": "Gadget Token",
+    "original": "Gadget Token",
+    "generator": 645087,
+    "cid": 13039,
+    "sourceField": "text",
+    "jspId": 500708,
+    "usedBy": [
+      645087
+    ],
+    "summoned": 645088
+  },
+  "904186": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "1426715": {
+    "fr": "Jeton Vision",
+    "en": "Phantom Token",
+    "original": "Phantom Token",
+    "generator": 1426714,
+    "cid": 10847,
+    "sourceField": "text",
+    "jspId": 271879,
+    "usedBy": [
+      1426714
+    ],
+    "summoned": 1426715
+  },
+  "1799465": {
+    "fr": "Jeton Mue",
+    "en": "Moult Token",
+    "original": "Moult Token",
+    "generator": 1799464,
+    "cid": 14839,
+    "sourceField": "text",
+    "jspId": 669654,
+    "usedBy": [
+      1799464
+    ],
+    "summoned": 1799465
+  },
+  "2625940": {
+    "fr": "Jeton Bobine",
+    "en": "Spool Token",
+    "original": "Spool Token",
+    "generator": 2625939,
+    "cid": 13875,
+    "sourceField": "text",
+    "jspId": 563316,
+    "usedBy": [
+      2625939
+    ],
+    "summoned": 2625940
+  },
+  "2819436": {
+    "fr": "Jeton Spirale Spectre",
+    "en": "Phantasm Spiral Token",
+    "original": "Phantasm Spiral Token",
+    "generator": 2819435,
+    "cid": 12970,
+    "sourceField": "text",
+    "jspId": 428611,
+    "usedBy": [
+      2819435
+    ],
+    "summoned": 2819436
+  },
+  "3129134": {
+    "fr": "Jeton Delta",
+    "en": "Delta Token",
+    "original": "Delta Token",
+    "generator": 3129133,
+    "cid": 20803,
+    "sourceField": "text",
+    "jspId": 1090067,
+    "usedBy": [
+      3129133
+    ],
+    "summoned": 3129134
+  },
+  "3129528": {
+    "fr": "Jeton Mouton Sacrificiel",
+    "en": "Sacrificial Sheep Token",
+    "original": "Scapegoat Token",
+    "generator": 3129527,
+    "cid": 23376,
+    "sourceField": "text",
+    "jspId": 1191066,
+    "usedBy": [
+      3129527
+    ],
+    "summoned": 3129528
+  },
+  "3285552": {
+    "fr": "Jeton Aventurier",
+    "en": "Adventurer Token",
+    "original": "Adventurer Token",
+    "generator": 3285551,
+    "cid": 16748,
+    "sourceField": "text",
+    "jspId": 716483,
+    "usedBy": [
+      3285551,
+      34690953
+    ],
+    "summoned": 3285552
+  },
+  "4417408": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "7392746": {
+    "fr": "Jeton Mâchos Junior",
+    "en": "Chewbone Jr. Token",
+    "original": "Chewbone Jr. Token",
+    "generator": 7392745,
+    "cid": 9834,
+    "sourceField": "text",
+    "jspId": 174929,
+    "usedBy": [
+      7392745
+    ],
+    "summoned": 7392746
+  },
+  "7610395": {
+    "fr": "Jeton Familier de l'Œil Maléfique",
+    "en": "Familiar of the Evil Eye Token",
+    "original": "Familiar of the Evil Eye Token",
+    "generator": 7610394,
+    "cid": 15054,
+    "sourceField": "text",
+    "jspId": 706035,
+    "usedBy": [
+      7610394
+    ],
+    "summoned": 7610395
+  },
+  "8025951": {
+    "fr": "Jeton Boîte Gadget",
+    "en": "Gadget Box Token",
+    "original": "Gadget Box Token",
+    "generator": 8025950,
+    "cid": 17635,
+    "sourceField": "text",
+    "jspId": 708606,
+    "usedBy": [
+      8025950
+    ],
+    "summoned": 8025951
+  },
+  "8198621": {
+    "fr": "Jeton Âme des Ténèbres",
+    "en": "Dark Soul Token",
+    "original": "Dark Soul Token",
+    "generator": 8198620,
+    "cid": 8870,
+    "sourceField": "text",
+    "jspId": 109560,
+    "usedBy": [
+      8198620
+    ],
+    "summoned": 8198621
+  },
+  "9047461": {
+    "fr": "Jeton Vapeur",
+    "en": "Steam Token",
+    "original": "Steam Token",
+    "generator": 9047460,
+    "cid": 11173,
+    "sourceField": "text",
+    "jspId": 150359,
+    "usedBy": [
+      9047460
+    ],
+    "summoned": 9047461
+  },
+  "9925983": {
+    "fr": "Jeton Aile Noire - Emblème Noir",
+    "en": "Blackwing - Black Crest Token",
+    "original": "Blackwing - Black Crest Token",
+    "generator": 9925982,
+    "cid": 11176,
+    "sourceField": "text",
+    "jspId": 149942,
+    "usedBy": [
+      9925982
+    ],
+    "summoned": 9925983
+  },
+  "9929399": {
+    "fr": "Jeton de la Vague de l'Ombre",
+    "en": "Vague Shadow Token",
+    "original": "Vague Shadow Token",
+    "generator": 9929398,
+    "cid": 12412,
+    "sourceField": "text",
+    "jspId": 367538,
+    "usedBy": [
+      9929398
+    ],
+    "summoned": 9929399
+  },
+  "10389143": {
+    "fr": "Jeton Aigle de Combat",
+    "en": "Battle Eagle Token",
+    "original": "Battle Eagle Token",
+    "generator": 10389142,
+    "cid": 10480,
+    "sourceField": "text",
+    "jspId": 230570,
+    "usedBy": [
+      10389142
+    ],
+    "summoned": 10389143
+  },
+  "11050416": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 11050415,
+    "cid": 12452,
+    "sourceField": "text",
+    "jspId": 368730,
+    "usedBy": [
+      11050415
+    ],
+    "summoned": 11050416
+  },
+  "11050417": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 11050415,
+    "cid": 12452,
+    "sourceField": "text",
+    "jspId": 368730,
+    "usedBy": [
+      11050415
+    ],
+    "summoned": 11050417
+  },
+  "11050418": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 11050415,
+    "cid": 12452,
+    "sourceField": "text",
+    "jspId": 368730,
+    "usedBy": [
+      11050415
+    ],
+    "summoned": 11050418
+  },
+  "11050419": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 11050415,
+    "cid": 12452,
+    "sourceField": "text",
+    "jspId": 368730,
+    "usedBy": [
+      11050415
+    ],
+    "summoned": 11050419
+  },
+  "11738490": {
+    "fr": "Jeton @Ignister",
+    "en": "@Ignister Token",
+    "original": "@Ignister Token",
+    "generator": 11738489,
+    "cid": 15036,
+    "sourceField": "text",
+    "jspId": 663413,
+    "usedBy": [
+      11738489,
+      32056070
+    ],
+    "summoned": 11738490
+  },
+  "12958920": {
+    "fr": "Jeton Chasse-Ciel",
+    "en": "Skyblaster Token",
+    "original": "Skyblaster Token",
+    "generator": 12958919,
+    "cid": 7384,
+    "sourceField": "text",
+    "jspId": 509774,
+    "usedBy": [
+      12958919
+    ],
+    "summoned": 12958920
+  },
+  "12965762": {
+    "fr": "Jeton Plante Nuisible",
+    "en": "Wicked Plant Token",
+    "original": "Wicked Plant Token",
+    "generator": 12965761,
+    "cid": 5589,
+    "sourceField": "text",
+    "jspId": 17549,
+    "usedBy": [
+      12965761
+    ],
+    "summoned": 12965762
+  },
+  "13536607": {
+    "fr": "Jeton V-LAN",
+    "en": "V-LAN Token",
+    "original": "V-LAN Token",
+    "generator": 13536606,
+    "cid": 13302,
+    "sourceField": "text",
+    "jspId": 497963,
+    "usedBy": [
+      13536606
+    ],
+    "summoned": 13536607
+  },
+  "13935002": {
+    "fr": "Jeton Clair de Lune",
+    "en": "Lunalight Token",
+    "original": "Lunalight Token",
+    "generator": 13935001,
+    "cid": 14189,
+    "sourceField": "text",
+    "jspId": 580421,
+    "usedBy": [
+      13935001
+    ],
+    "summoned": 13935002
+  },
+  "14089429": {
+    "fr": "Jeton Option de Tonnerre",
+    "en": "Thunder Option Token",
+    "original": "Thunder Option Token",
+    "generator": 14089428,
+    "cid": 7438,
+    "sourceField": "text",
+    "jspId": 70027,
+    "usedBy": [
+      14089428
+    ],
+    "summoned": 14089429
+  },
+  "14470846": {
+    "fr": "Jeton Ojama",
+    "en": "Ojama Token",
+    "original": "Ojama Token",
+    "generator": 14470845,
+    "cid": 13296,
+    "sourceField": "text",
+    "jspId": 443950,
+    "usedBy": [
+      14470845
+    ],
+    "summoned": 14470846
+  },
+  "14470847": {
+    "fr": "Jeton Ojama",
+    "en": "Ojama Token",
+    "original": "Ojama Token",
+    "generator": 14470845,
+    "cid": 13296,
+    "sourceField": "text",
+    "jspId": 443950,
+    "usedBy": [
+      14470845
+    ],
+    "summoned": 14470847
+  },
+  "14957441": {
+    "fr": "Jeton Otoshidamashi",
+    "en": "Otoshidamashi Token",
+    "original": "Otoshidamashi Token",
+    "generator": 14957440,
+    "cid": 15992,
+    "sourceField": "text",
+    "jspId": 716126,
+    "usedBy": [
+      14957440
+    ],
+    "summoned": 14957441
+  },
+  "15341822": {
+    "fr": "Jeton Fluffy",
+    "en": "Fluff Token",
+    "original": "Fluff Token",
+    "generator": 15341821,
+    "cid": 6654,
+    "sourceField": "text",
+    "jspId": 22336,
+    "usedBy": [
+      15341821
+    ],
+    "summoned": 15341822
+  },
+  "15341823": {
+    "fr": "Jeton Fluffy",
+    "en": "Fluff Token",
+    "original": "Fluff Token",
+    "generator": 15341821,
+    "cid": 6654,
+    "sourceField": "text",
+    "jspId": 22336,
+    "usedBy": [
+      15341821
+    ],
+    "summoned": 15341823
+  },
+  "15394084": {
+    "fr": "Jeton Bête Nordique",
+    "en": "Nordic Beast Token",
+    "original": "Nordic Beast Token",
+    "generator": 15394083,
+    "cid": 9301,
+    "sourceField": "text",
+    "jspId": 133337,
+    "usedBy": [
+      15394083
+    ],
+    "summoned": 15394084
+  },
+  "15590356": {
+    "fr": "Jeton Feu",
+    "en": "Fire Token",
+    "original": "Fire Token",
+    "generator": 15590355,
+    "cid": 17397,
+    "sourceField": "text",
+    "jspId": 715615,
+    "usedBy": [
+      15590355
+    ],
+    "summoned": 15590356
+  },
+  "15629802": {
+    "fr": "Jeton Valse",
+    "en": "Waltz Token",
+    "original": "Waltz Token",
+    "generator": 15629801,
+    "cid": 9238,
+    "sourceField": "text",
+    "jspId": 95762,
+    "usedBy": [
+      15629801
+    ],
+    "summoned": 15629802
+  },
+  "16943771": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "16946850": {
+    "fr": "Jeton Séraphin Artificiel",
+    "en": "Synthetic Seraphim Token",
+    "original": "Synthetic Seraphim Token",
+    "generator": 16946849,
+    "cid": 6711,
+    "sourceField": "text",
+    "jspId": 11377,
+    "usedBy": [
+      16946849
+    ],
+    "summoned": 16946850
+  },
+  "17228909": {
+    "fr": "Jeton Jurraœuf",
+    "en": "Jurraegg Token",
+    "original": "Jurraegg Token",
+    "generator": 17228908,
+    "cid": 13013,
+    "sourceField": "text",
+    "jspId": 481317,
+    "usedBy": [
+      17228908
+    ],
+    "summoned": 17228909
+  },
+  "17418745": {
+    "fr": "Jeton Photon",
+    "en": "Photon Token",
+    "original": "Photon Token",
+    "generator": 17418744,
+    "cid": 9971,
+    "sourceField": "text",
+    "jspId": 166760,
+    "usedBy": [
+      17418744
+    ],
+    "summoned": 17418745
+  },
+  "18027139": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 18027138,
+    "cid": 11264,
+    "sourceField": "text",
+    "jspId": 339679,
+    "usedBy": [
+      18027138
+    ],
+    "summoned": 18027139
+  },
+  "18027140": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 18027138,
+    "cid": 11264,
+    "sourceField": "text",
+    "jspId": 339679,
+    "usedBy": [
+      18027138
+    ],
+    "summoned": 18027140
+  },
+  "18027141": {
+    "fr": "Jeton Hippopotame",
+    "en": "Hippo Token",
+    "original": "Hippo Token",
+    "generator": 18027138,
+    "cid": 11264,
+    "sourceField": "text",
+    "jspId": 339679,
+    "usedBy": [
+      18027138
+    ],
+    "summoned": 18027141
+  },
+  "18494512": {
+    "fr": "Jeton Jadeglace",
+    "en": "Icejade Token",
+    "original": "Icejade Token",
+    "generator": 18494511,
+    "cid": 18473,
+    "sourceField": "text",
+    "jspId": 715373,
+    "usedBy": [
+      18494511
+    ],
+    "summoned": 18494512
+  },
+  "19280590": {
+    "fr": "Jeton Aile Tels",
+    "en": "Tellus Wing Token",
+    "original": "Tellus Wing Token",
+    "generator": 19280589,
+    "cid": 6551,
+    "sourceField": "text",
+    "jspId": 708227,
+    "usedBy": [
+      19280589
+    ],
+    "summoned": 19280590
+  },
+  "20001444": {
+    "fr": "Jeton Âmépée",
+    "en": "Swordsoul Token",
+    "original": "Swordsoul Token",
+    "generator": 14821890,
+    "cid": 16559,
+    "sourceField": "text",
+    "jspId": 716964,
+    "usedBy": [
+      14821890,
+      20001443,
+      56495147,
+      78836195,
+      93490856,
+      99137266
+    ],
+    "summoned": 20001444
+  },
+  "20368764": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 20368763,
+    "cid": 10628,
+    "sourceField": "text",
+    "jspId": 272148,
+    "usedBy": [
+      20368763
+    ],
+    "summoned": 20368764
+  },
+  "21179144": {
+    "fr": "Jeton Reptilia",
+    "en": "Reptilianne Token",
+    "original": "Reptilianne Token",
+    "generator": 17000165,
+    "cid": 16547,
+    "sourceField": "text",
+    "jspId": 716428,
+    "usedBy": [
+      17000165,
+      21179143
+    ],
+    "summoned": 21179144
+  },
+  "21770261": {
+    "fr": "Jeton de Slime",
+    "en": "Slime Token",
+    "original": "Slime Token",
+    "generator": 21770260,
+    "cid": 5119,
+    "sourceField": "text",
+    "jspId": 5391,
+    "usedBy": [
+      21770260
+    ],
+    "summoned": 21770261
+  },
+  "21830680": {
+    "fr": "Jeton Horloge",
+    "en": "Clock Token",
+    "original": "Clock Token",
+    "generator": 21830679,
+    "cid": 13888,
+    "sourceField": "text",
+    "jspId": 563482,
+    "usedBy": [
+      21830679
+    ],
+    "summoned": 21830680
+  },
+  "22110648": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 22110647,
+    "cid": 10534,
+    "sourceField": "text",
+    "jspId": 256685,
+    "usedBy": [
+      22110647
+    ],
+    "summoned": 22110648
+  },
+  "22404676": {
+    "fr": "Jeton Vassal",
+    "en": "Vassal Token",
+    "original": "Vassal Token",
+    "generator": 22404675,
+    "cid": 11756,
+    "sourceField": "text",
+    "jspId": 333986,
+    "usedBy": [
+      22404675
+    ],
+    "summoned": 22404676
+  },
+  "22411610": {
+    "fr": "Jeton Bombe",
+    "en": "Bomb Token",
+    "original": "Bomb Token",
+    "generator": 11654067,
+    "cid": 18919,
+    "sourceField": "text",
+    "jspId": 924872,
+    "usedBy": [
+      11654067,
+      22411609
+    ],
+    "summoned": 22411610
+  },
+  "22493812": {
+    "fr": "Jeton Armée Fourmi",
+    "en": "Army Ant Token",
+    "original": "Army Ant Token",
+    "generator": 22493811,
+    "cid": 5116,
+    "sourceField": "text",
+    "jspId": 14281,
+    "usedBy": [
+      22493811
+    ],
+    "summoned": 22493812
+  },
+  "22712878": {
+    "fr": "Jeton Paralysant",
+    "en": "Paralyzing Token",
+    "original": "Paralyzing Token",
+    "generator": 22712877,
+    "cid": 20204,
+    "sourceField": "text",
+    "jspId": 1048544,
+    "usedBy": [
+      22712877
+    ],
+    "summoned": 22712878
+  },
+  "22953212": {
+    "fr": "Jeton Bellcat",
+    "en": "Bellcat Token",
+    "original": "Bellcat Token",
+    "generator": 22953211,
+    "cid": 13885,
+    "sourceField": "text",
+    "jspId": 560950,
+    "usedBy": [
+      22953211
+    ],
+    "summoned": 22953212
+  },
+  "23116809": {
+    "fr": "Jeton Boule de Feu",
+    "en": "Fireball Token",
+    "original": "Fireball Token",
+    "generator": 23116808,
+    "cid": 6920,
+    "sourceField": "text",
+    "jspId": 505524,
+    "usedBy": [
+      23116808,
+      98596596
+    ],
+    "summoned": 23116809
+  },
+  "23331401": {
+    "fr": "Jeton Données",
+    "en": "Data Token",
+    "original": "Data Token",
+    "generator": 23331400,
+    "cid": 13559,
+    "sourceField": "text",
+    "jspId": 548660,
+    "usedBy": [
+      23331400
+    ],
+    "summoned": 23331401
+  },
+  "23837055": {
+    "fr": "Jeton Ogdoadique",
+    "en": "Ogdoadic Token",
+    "original": "Ogdoadic Token",
+    "generator": 23837054,
+    "cid": 16083,
+    "sourceField": "text",
+    "jspId": 716095,
+    "usedBy": [
+      23837054,
+      78789356
+    ],
+    "summoned": 23837055
+  },
+  "24874631": {
+    "fr": "Jeton Démon Métallique",
+    "en": "Metal Fiend Token",
+    "original": "Metal Fiend Token",
+    "generator": 24874630,
+    "cid": 5632,
+    "sourceField": "text",
+    "jspId": 507822,
+    "usedBy": [
+      24874630
+    ],
+    "summoned": 24874631
+  },
+  "25415053": {
+    "fr": "Jeton Shinobiseau",
+    "en": "Shinobird Token",
+    "original": "Shinobird Token",
+    "generator": 25415052,
+    "cid": 12772,
+    "sourceField": "text",
+    "jspId": 430123,
+    "usedBy": [
+      25415052,
+      52900000
+    ],
+    "summoned": 52900001
+  },
+  "25419324": {
+    "fr": "Jeton Dinomorphia",
+    "en": "Dinomorphia Token",
+    "original": "Dinomorphia Token",
+    "generator": 25419323,
+    "cid": 16876,
+    "sourceField": "text",
+    "jspId": 714572,
+    "usedBy": [
+      25419323
+    ],
+    "summoned": 25419324
+  },
+  "26326542": {
+    "fr": "Jeton Shiranui",
+    "en": "Shiranui Token",
+    "original": "Shiranui Token",
+    "generator": 26326541,
+    "cid": 14117,
+    "sourceField": "text",
+    "jspId": 575447,
+    "usedBy": [
+      26326541
+    ],
+    "summoned": 26326542
+  },
+  "26364382": {
+    "fr": "Jeton Homuncule",
+    "en": "Homunculus Token",
+    "original": "Homunculus Token",
+    "generator": 26364381,
+    "cid": 22734,
+    "sourceField": "text",
+    "jspId": 1178807,
+    "usedBy": [
+      26364381
+    ],
+    "summoned": 26364382
+  },
+  "27198002": {
+    "fr": "Jeton Renard",
+    "en": "Fox Token",
+    "original": "Fox Token",
+    "generator": 27198001,
+    "cid": 7363,
+    "sourceField": "text",
+    "jspId": 512108,
+    "usedBy": [
+      27198001
+    ],
+    "summoned": 27198002
+  },
+  "27204312": {
+    "fr": "Jeton Être Primitif",
+    "en": "Primal Being Token",
+    "original": "Primal Being Token",
+    "generator": 27204311,
+    "cid": 14741,
+    "sourceField": "text",
+    "jspId": 656508,
+    "usedBy": [
+      27204311
+    ],
+    "summoned": 27204312
+  },
+  "27450401": {
+    "fr": "Jeton Compas",
+    "en": "Compass Token",
+    "original": "Compass Token",
+    "generator": 27450400,
+    "cid": 9292,
+    "sourceField": "text",
+    "jspId": 147077,
+    "usedBy": [
+      27450400
+    ],
+    "summoned": 27450401
+  },
+  "27882994": {
+    "fr": "Jeton Saumon Pion Ignoble",
+    "en": "Vilepawn Salmon Token",
+    "original": "Vilepawn Salmon Token",
+    "generator": 27882993,
+    "cid": 17786,
+    "sourceField": "text",
+    "jspId": 715409,
+    "usedBy": [
+      27882993
+    ],
+    "summoned": 27882994
+  },
+  "28053764": {
+    "fr": "Jeton Dragonoïd",
+    "en": "Dragonoid Token",
+    "original": "Dragonoid Token",
+    "generator": 28053763,
+    "cid": 13270,
+    "sourceField": "text",
+    "jspId": 438473,
+    "usedBy": [
+      28053763
+    ],
+    "summoned": 28053764
+  },
+  "28062326": {
+    "fr": "Jetons Plante",
+    "en": "Plant Token",
+    "original": "Plant Token",
+    "generator": 28062325,
+    "cid": 7930,
+    "sourceField": "text",
+    "jspId": 45614,
+    "usedBy": [
+      28062325
+    ],
+    "summoned": 28062326
+  },
+  "28355719": {
+    "fr": "Jetons Double Je",
+    "en": "Double Dude Token",
+    "original": "Double Dude Token",
+    "generator": 28355718,
+    "cid": 6754,
+    "sourceField": "text",
+    "jspId": 6333,
+    "usedBy": [
+      28355718
+    ],
+    "summoned": 28355719
+  },
+  "28674153": {
+    "fr": "Jeton Radian",
+    "en": "Radian Token",
+    "original": "Radian Token",
+    "generator": 28674152,
+    "cid": 12105,
+    "sourceField": "text",
+    "jspId": 359879,
+    "usedBy": [
+      28674152
+    ],
+    "summoned": 28674153
+  },
+  "29491335": {
+    "fr": "Jeton DOG Fighter",
+    "en": "DOG Fighter Token",
+    "original": "DOG Fighter Token",
+    "generator": 29491334,
+    "cid": 12102,
+    "sourceField": "text",
+    "jspId": 428692,
+    "usedBy": [
+      29491334
+    ],
+    "summoned": 29491335
+  },
+  "29843092": {
+    "fr": "Jeton Ojama",
+    "en": "Ojama Token",
+    "original": "Ojama Token",
+    "generator": 29843091,
+    "cid": 5738,
+    "sourceField": "text",
+    "jspId": 5394,
+    "usedBy": [
+      29843091
+    ],
+    "summoned": 29843092
+  },
+  "29843093": {
+    "fr": "Jeton Ojama",
+    "en": "Ojama Token",
+    "original": "Ojama Token",
+    "generator": 29843091,
+    "cid": 5738,
+    "sourceField": "text",
+    "jspId": 5394,
+    "usedBy": [
+      29843091
+    ],
+    "summoned": 29843093
+  },
+  "29843094": {
+    "fr": "Jeton Ojama",
+    "en": "Ojama Token",
+    "original": "Ojama Token",
+    "generator": 29843091,
+    "cid": 5738,
+    "sourceField": "text",
+    "jspId": 5394,
+    "usedBy": [
+      29843091
+    ],
+    "summoned": 29843094
+  },
+  "30069399": {
+    "fr": "Jeton Lierre",
+    "en": "Ivy Token",
+    "original": "Ivy Token",
+    "generator": 30069398,
+    "cid": 7872,
+    "sourceField": "text",
+    "jspId": 46995,
+    "usedBy": [
+      30069398
+    ],
+    "summoned": 30069399
+  },
+  "30327675": {
+    "fr": "Jeton Bête des Ténèbres",
+    "en": "Dark Beast Token",
+    "original": "Dark Beast Token",
+    "generator": 30327674,
+    "cid": 18154,
+    "sourceField": "text",
+    "jspId": 714256,
+    "usedBy": [
+      30327674
+    ],
+    "summoned": 30327675
+  },
+  "30327676": {
+    "fr": "Jeton Bête de la Lumière",
+    "en": "Light Beast Token",
+    "original": "Light Beast Token",
+    "generator": 30327674,
+    "cid": 18154,
+    "sourceField": "text",
+    "jspId": 714256,
+    "usedBy": [
+      30327674
+    ],
+    "summoned": 30327676
+  },
+  "30650148": {
+    "fr": "Jeton Vendetterreur",
+    "en": "Vendread Token",
+    "original": "Vendread Token",
+    "generator": 30650147,
+    "cid": 13212,
+    "sourceField": "text",
+    "jspId": 449086,
+    "usedBy": [
+      30650147
+    ],
+    "summoned": 30650148
+  },
+  "30765616": {
+    "fr": "Jeton Cent Pommes",
+    "en": "Hundred Apples Token",
+    "original": "Hundred Apples Token",
+    "generator": 30765615,
+    "cid": 18492,
+    "sourceField": "text",
+    "jspId": 716477,
+    "usedBy": [
+      30765615
+    ],
+    "summoned": 30765616
+  },
+  "30811117": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "31480216": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "31533705": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "31600514": {
+    "fr": "Jeton Bébé Mante",
+    "en": "Baby Mantis Token",
+    "original": "Baby Mantis Token",
+    "generator": 31600513,
+    "cid": 6461,
+    "sourceField": "text",
+    "jspId": 708949,
+    "usedBy": [
+      31600513
+    ],
+    "summoned": 31600514
+  },
+  "31986289": {
+    "fr": "Jetons Rose Démoniaque de Génération",
+    "en": "Regenerating Rose Token",
+    "original": "Regenerating Rose Token",
+    "generator": 31986288,
+    "cid": 7408,
+    "sourceField": "text",
+    "jspId": 73641,
+    "usedBy": [
+      31986288
+    ],
+    "summoned": 31986289
+  },
+  "32335698": {
+    "fr": "Jeton Hanté",
+    "en": "Haunted Token",
+    "original": "Haunted Token",
+    "generator": 32335697,
+    "cid": 17187,
+    "sourceField": "text",
+    "jspId": 715253,
+    "usedBy": [
+      32335697
+    ],
+    "summoned": 32335698
+  },
+  "32446631": {
+    "fr": "Jeton Manipulateur",
+    "en": "Manipulator Token",
+    "original": "Manipulator Token",
+    "generator": 32446630,
+    "cid": 11077,
+    "sourceField": "text",
+    "jspId": 290995,
+    "usedBy": [
+      32446630
+    ],
+    "summoned": 32446631
+  },
+  "33676147": {
+    "fr": "Jeton Bouc Émissaire en Fuite",
+    "en": "Escapegoat Token",
+    "original": "Escapegoat Token",
+    "generator": 33676146,
+    "cid": 19222,
+    "sourceField": "text",
+    "jspId": 994632,
+    "usedBy": [
+      33676146
+    ],
+    "summoned": 33676147
+  },
+  "34479659": {
+    "fr": "Jeton Alligator",
+    "en": "Alligator Token",
+    "original": "Alligator Token",
+    "generator": 34479658,
+    "cid": 8931,
+    "sourceField": "text",
+    "jspId": 707977,
+    "usedBy": [
+      34479658
+    ],
+    "summoned": 34479659
+  },
+  "34767866": {
+    "fr": "Jeton Cynet",
+    "en": "Cynet Token",
+    "original": "Cynet Token",
+    "generator": 34767865,
+    "cid": 13767,
+    "sourceField": "text",
+    "jspId": 555246,
+    "usedBy": [
+      34767865
+    ],
+    "summoned": 34767866
+  },
+  "34822851": {
+    "fr": "Jeton Infernoid",
+    "en": "Infernoid Token",
+    "original": "Infernoid Token",
+    "generator": 34822850,
+    "cid": 11578,
+    "sourceField": "text",
+    "jspId": 312947,
+    "usedBy": [
+      34822850
+    ],
+    "summoned": 34822851
+  },
+  "35167376": {
+    "fr": "Jeton Surprise",
+    "en": "Surprise Token",
+    "original": "Surprise Token",
+    "generator": 35167375,
+    "cid": 22318,
+    "sourceField": "text",
+    "jspId": 1159414,
+    "usedBy": [
+      35167375
+    ],
+    "summoned": 35167376
+  },
+  "35263181": {
+    "fr": "Jeton Casse-Croûte",
+    "en": "Snack Token",
+    "original": "Snack Token",
+    "generator": 35263180,
+    "cid": 19164,
+    "sourceField": "text",
+    "jspId": 994621,
+    "usedBy": [
+      35263180
+    ],
+    "summoned": 35263181
+  },
+  "35268888": {
+    "fr": "Jeton Fantôme",
+    "en": "Ghost Token",
+    "original": "Ghost Token",
+    "generator": 35268887,
+    "cid": 8361,
+    "sourceField": "text",
+    "jspId": 54365,
+    "usedBy": [
+      35268887
+    ],
+    "summoned": 35268888
+  },
+  "35514097": {
+    "fr": "Jeton Multi",
+    "en": "Multi Token",
+    "original": "Multi Token",
+    "generator": 35514096,
+    "cid": 8470,
+    "sourceField": "text",
+    "jspId": 100803,
+    "usedBy": [
+      35514096
+    ],
+    "summoned": 35514097
+  },
+  "35552986": {
+    "fr": "Jeton Démonforgeron",
+    "en": "Fiendsmith Token",
+    "original": "Fiendsmith Token",
+    "generator": 35552985,
+    "cid": 20241,
+    "sourceField": "text",
+    "jspId": 1048160,
+    "usedBy": [
+      35552985
+    ],
+    "summoned": 35552986
+  },
+  "35834120": {
+    "fr": "Jeton Lampe",
+    "en": "Lamp Token",
+    "original": "Lamp Token",
+    "generator": 35834119,
+    "cid": 19499,
+    "sourceField": "text",
+    "jspId": 1020473,
+    "usedBy": [
+      35834119
+    ],
+    "summoned": 35834120
+  },
+  "36629636": {
+    "fr": "Jeton Fluffy Blanc",
+    "en": "White Fluff Token",
+    "original": "White Fluff Token",
+    "generator": 36629635,
+    "cid": 19010,
+    "sourceField": "text",
+    "jspId": 930170,
+    "usedBy": [
+      36629635
+    ],
+    "summoned": 36629636
+  },
+  "37654624": {
+    "fr": "Jeton Bête Méca",
+    "en": "Mech Beast Token",
+    "original": "Mech Beast Token",
+    "generator": 37654623,
+    "cid": 22999,
+    "sourceField": "text",
+    "jspId": 1179618,
+    "usedBy": [
+      37654623
+    ],
+    "summoned": 37654624
+  },
+  "38030233": {
+    "fr": "Jeton Esprit Tenyi",
+    "en": "Tenyi Spirit Token",
+    "original": "Tenyi Spirit Token",
+    "generator": 38030232,
+    "cid": 14949,
+    "sourceField": "text",
+    "jspId": 690886,
+    "usedBy": [
+      38030232
+    ],
+    "summoned": 38030233
+  },
+  "38041941": {
+    "fr": "Jeton Graine",
+    "en": "Seed Token",
+    "original": "Seed Token",
+    "generator": 38041940,
+    "cid": 8078,
+    "sourceField": "text",
+    "jspId": 54082,
+    "usedBy": [
+      38041940
+    ],
+    "summoned": 38041941
+  },
+  "38053382": {
+    "fr": "Jeton Genèraideur",
+    "en": "Generaider Token",
+    "original": "Generaider Token",
+    "generator": 38053381,
+    "cid": 14777,
+    "sourceField": "text",
+    "jspId": 645331,
+    "usedBy": [
+      38053381
+    ],
+    "summoned": 38053382
+  },
+  "39972130": {
+    "fr": "Jeton Raton Laveur Kagemusha",
+    "en": "Kagemusha Raccoon Token",
+    "original": "Kagemusha Raccoon Token",
+    "generator": 39972129,
+    "cid": 10782,
+    "sourceField": "text",
+    "jspId": 275979,
+    "usedBy": [
+      39972129
+    ],
+    "summoned": 39972130
+  },
+  "40551411": {
+    "fr": "Jeton Nouvelles",
+    "en": "Nouvelles Token",
+    "original": "Nouvelles Token",
+    "generator": 40551410,
+    "cid": 18749,
+    "sourceField": "text",
+    "jspId": 716391,
+    "usedBy": [
+      40551410
+    ],
+    "summoned": 40551411
+  },
+  "40703223": {
+    "fr": "Jeton Kuriboh",
+    "en": "Kuriboh Token",
+    "original": "Kuriboh Token",
+    "generator": 40703222,
+    "cid": 4805,
+    "sourceField": "text",
+    "jspId": 8245,
+    "usedBy": [
+      40703222
+    ],
+    "summoned": 40703223
+  },
+  "40844553": {
+    "fr": "Jeton Einherjar",
+    "en": "Einherjar Token",
+    "original": "Einherjar Token",
+    "generator": 40844552,
+    "cid": 9308,
+    "sourceField": "text",
+    "jspId": 147162,
+    "usedBy": [
+      40844552
+    ],
+    "summoned": 40844553
+  },
+  "41329459": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "41458362": {
+    "fr": "Jeton Pierre Illusien",
+    "en": "Dwimmered Stone Token",
+    "original": "Glimmer Token",
+    "generator": 41458361,
+    "cid": 23371,
+    "sourceField": "text",
+    "jspId": 1201524,
+    "usedBy": [
+      41458361
+    ],
+    "summoned": 41458362
+  },
+  "42427231": {
+    "fr": "Jeton Machine",
+    "en": "Machine Token",
+    "original": "Machine Token",
+    "generator": 42427230,
+    "cid": 9471,
+    "sourceField": "text",
+    "jspId": 1032380,
+    "usedBy": [
+      42427230
+    ],
+    "summoned": 42427231
+  },
+  "42671152": {
+    "fr": "Jeton Malus",
+    "en": "Malus Token",
+    "original": "Malus Token",
+    "generator": 42671151,
+    "cid": 9362,
+    "sourceField": "text",
+    "jspId": 143216,
+    "usedBy": [
+      42671151
+    ],
+    "summoned": 42671152
+  },
+  "42956964": {
+    "fr": "Jeton Archdémon du Cauchemar",
+    "en": "Nightmare Archfiend Token",
+    "original": "Nightmare Archfiend Token",
+    "generator": 42956963,
+    "cid": 8063,
+    "sourceField": "text",
+    "jspId": 57476,
+    "usedBy": [
+      42956963
+    ],
+    "summoned": 42956964
+  },
+  "43140792": {
+    "fr": "Ver - Jeton",
+    "en": "Worm Token",
+    "original": "Worm Token",
+    "generator": 43140791,
+    "cid": 8518,
+    "sourceField": "text",
+    "jspId": 48460,
+    "usedBy": [
+      43140791
+    ],
+    "summoned": 43140792
+  },
+  "43664495": {
+    "fr": "Jeton Farce-Gamins",
+    "en": "Prank-Kids Token",
+    "original": "Prank-Kids Token",
+    "generator": 43664494,
+    "cid": 14030,
+    "sourceField": "text",
+    "jspId": 567556,
+    "usedBy": [
+      43664494
+    ],
+    "summoned": 43664495
+  },
+  "44026394": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "44052075": {
+    "fr": "Jeton Rouages Ancients",
+    "en": "Ancient Gear Token",
+    "original": "Ancient Gear Token",
+    "generator": 44052074,
+    "cid": 12679,
+    "sourceField": "text",
+    "jspId": 467357,
+    "usedBy": [
+      44052074
+    ],
+    "summoned": 44052075
+  },
+  "44092305": {
+    "fr": "Jeton Parasomnie",
+    "en": "Parasomnia Token",
+    "original": "Parasomnia Token",
+    "generator": 44092304,
+    "cid": 17178,
+    "sourceField": "text",
+    "jspId": 716165,
+    "usedBy": [
+      44092304
+    ],
+    "summoned": 44092305
+  },
+  "44097051": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 44097050,
+    "cid": 14940,
+    "sourceField": "text",
+    "jspId": 690897,
+    "usedBy": [
+      44097050
+    ],
+    "summoned": 44097051
+  },
+  "44308318": {
+    "fr": "Jeton Barrière de Glace",
+    "en": "Ice Barrier Token",
+    "original": "Ice Barrier Token",
+    "generator": 9396662,
+    "cid": 19621,
+    "sourceField": "text",
+    "jspId": 1012515,
+    "usedBy": [
+      9396662,
+      44308317
+    ],
+    "summoned": 44308318
+  },
+  "44330099": {
+    "fr": "Jeton Émissaire des Ténèbres",
+    "en": "Emissary of Darkness Token",
+    "original": "Emissary of Darkness Token",
+    "generator": 44330098,
+    "cid": 6558,
+    "sourceField": "text",
+    "jspId": 84739,
+    "usedBy": [
+      44330098
+    ],
+    "summoned": 44330099
+  },
+  "44586427": {
+    "fr": "Jeton Homme-Batterie",
+    "en": "Batteryman Token",
+    "original": "Batteryman Token",
+    "generator": 44586426,
+    "cid": 13581,
+    "sourceField": "text",
+    "jspId": 548033,
+    "usedBy": [
+      44586426
+    ],
+    "summoned": 44586427
+  },
+  "44689689": {
+    "fr": "Jeton Spinosaurus",
+    "en": "Spinos Token",
+    "original": "Spinos Token",
+    "generator": 44689688,
+    "cid": 8241,
+    "sourceField": "text",
+    "jspId": 52017,
+    "usedBy": [
+      44689688
+    ],
+    "summoned": 44689689
+  },
+  "46173680": {
+    "fr": "Jeton Jugement Dernier",
+    "en": "Doomsday Token",
+    "original": "Doomsday Token",
+    "generator": 46173679,
+    "cid": 7454,
+    "sourceField": "text",
+    "jspId": 70157,
+    "usedBy": [
+      46173679
+    ],
+    "summoned": 46173680
+  },
+  "46173681": {
+    "fr": "Jeton Jugement Dernier",
+    "en": "Doomsday Token",
+    "original": "Doomsday Token",
+    "generator": 46173679,
+    "cid": 7454,
+    "sourceField": "text",
+    "jspId": 70157,
+    "usedBy": [
+      46173679
+    ],
+    "summoned": 46173681
+  },
+  "46647145": {
+    "fr": "Jeton Héritage du Monde",
+    "en": "World Legacy Token",
+    "original": "World Legacy Token",
+    "generator": 46647144,
+    "cid": 13572,
+    "sourceField": "text",
+    "jspId": 548691,
+    "usedBy": [
+      46647144,
+      69811710
+    ],
+    "summoned": 46647145
+  },
+  "47658965": {
+    "fr": "Jetons Laval",
+    "en": "Laval Token",
+    "original": "Laval Token",
+    "generator": 47658964,
+    "cid": 8919,
+    "sourceField": "text",
+    "jspId": 136375,
+    "usedBy": [
+      47658964
+    ],
+    "summoned": 47658965
+  },
+  "48068379": {
+    "fr": "Jeton Lien",
+    "en": "Link Token",
+    "original": "Link Token",
+    "generator": 48068378,
+    "cid": 13752,
+    "sourceField": "text",
+    "jspId": 555251,
+    "usedBy": [
+      48068378,
+      85243784
+    ],
+    "summoned": 48068379
+  },
+  "48115278": {
+    "fr": "Jeton Bloc",
+    "en": "Block Token",
+    "original": "Block Token",
+    "generator": 48115277,
+    "cid": 6160,
+    "sourceField": "text",
+    "jspId": 1788,
+    "usedBy": [
+      48115277
+    ],
+    "summoned": 48115278
+  },
+  "48228391": {
+    "fr": "Jeton Pyrite",
+    "en": "Pyrite Token",
+    "original": "Pyrite Token",
+    "generator": 48228390,
+    "cid": 20057,
+    "sourceField": "text",
+    "jspId": 1054852,
+    "usedBy": [
+      48228390
+    ],
+    "summoned": 48228391
+  },
+  "48411997": {
+    "fr": "Jeton Préhistorique",
+    "en": "Jurrac Token",
+    "original": "Jurrac Token",
+    "generator": 48411996,
+    "cid": 8398,
+    "sourceField": "text",
+    "jspId": 98527,
+    "usedBy": [
+      48411996
+    ],
+    "summoned": 48411997
+  },
+  "49808197": {
+    "fr": "Jetons Métabo",
+    "en": "Metabo Token",
+    "original": "Metabo Token",
+    "generator": 49808196,
+    "cid": 7565,
+    "sourceField": "text",
+    "jspId": 88711,
+    "usedBy": [
+      49808196
+    ],
+    "summoned": 49808197
+  },
+  "51208047": {
+    "fr": "Jeton Farstar",
+    "en": "Trickstar Token",
+    "original": "Trickstar Token",
+    "generator": 51208046,
+    "cid": 14135,
+    "sourceField": "text",
+    "jspId": 577158,
+    "usedBy": [
+      51208046,
+      62481203
+    ],
+    "summoned": 51208047
+  },
+  "51611042": {
+    "fr": "Jeton Epigonos",
+    "en": "Epigonos Token",
+    "original": "Epigonos Token",
+    "generator": 51611041,
+    "cid": 16831,
+    "sourceField": "text",
+    "jspId": 714804,
+    "usedBy": [
+      51611041
+    ],
+    "summoned": 51611042
+  },
+  "51987572": {
+    "fr": "Jetons Pierre",
+    "en": "Rockstone Token",
+    "original": "Rockstone Token",
+    "generator": 51987571,
+    "cid": 8154,
+    "sourceField": "text",
+    "jspId": 51425,
+    "usedBy": [
+      51987571
+    ],
+    "summoned": 51987572
+  },
+  "52340445": {
+    "fr": "Assaut de l'Air - As - Jeton",
+    "en": "Sky Striker Ace Token",
+    "original": "Sky Striker Ace Token",
+    "generator": 52340444,
+    "cid": 13674,
+    "sourceField": "text",
+    "jspId": 552516,
+    "usedBy": [
+      52340444
+    ],
+    "summoned": 52340445
+  },
+  "52768391": {
+    "fr": "Jeton Dieu des Ténèbres",
+    "en": "Lord of Darkness Token",
+    "original": "Dark Creator Token",
+    "generator": 52768390,
+    "cid": 22735,
+    "sourceField": "text",
+    "jspId": 1178806,
+    "usedBy": [
+      52768390
+    ],
+    "summoned": 52768391
+  },
+  "52782440": {
+    "fr": "Jeton Diagramme",
+    "en": "Diagram Token",
+    "original": "Diagram Token",
+    "generator": 52782439,
+    "cid": 22563,
+    "sourceField": "text",
+    "jspId": 1161373,
+    "usedBy": [
+      52782439
+    ],
+    "summoned": 52782440
+  },
+  "52900001": {
+    "fr": "Jeton Shinobiseau",
+    "en": "Shinobird Token",
+    "original": "Shinobird Token",
+    "generator": 25415052,
+    "cid": 12772,
+    "sourceField": "text",
+    "jspId": 430123,
+    "usedBy": [
+      25415052,
+      52900000
+    ],
+    "summoned": 52900001
+  },
+  "53545927": {
+    "fr": "Jeton Soutien",
+    "en": "Support Token",
+    "original": "Support Token",
+    "generator": 53545926,
+    "cid": 20543,
+    "sourceField": "text",
+    "jspId": 1072892,
+    "usedBy": [
+      53545926
+    ],
+    "summoned": 53545927
+  },
+  "53770667": {
+    "fr": "Jeton Réincarnation d'Armement",
+    "en": "Armament Reincarnation Token",
+    "original": "Armament Reincarnation Token",
+    "generator": 53770666,
+    "cid": 6649,
+    "sourceField": "text",
+    "jspId": 1159427,
+    "usedBy": [
+      53770666
+    ],
+    "summoned": 53770667
+  },
+  "53855410": {
+    "fr": "Jeton Double",
+    "en": "Doppel Token",
+    "original": "Doppel Token",
+    "generator": 53855409,
+    "cid": 9293,
+    "sourceField": "text",
+    "jspId": 148734,
+    "usedBy": [
+      53855409
+    ],
+    "summoned": 53855410
+  },
+  "53855411": {
+    "fr": "Jeton Double",
+    "en": "Doppel Token",
+    "original": "Doppel Token",
+    "generator": 53855409,
+    "cid": 9293,
+    "sourceField": "text",
+    "jspId": 148734,
+    "usedBy": [
+      53855409
+    ],
+    "summoned": 53855411
+  },
+  "54537490": {
+    "fr": "Jeton Mini Mare Mare",
+    "en": "Mini Mare Mare Token",
+    "original": "Mini Mare Mare Token",
+    "generator": 54537489,
+    "cid": 11877,
+    "sourceField": "text",
+    "jspId": 335749,
+    "usedBy": [
+      54537489
+    ],
+    "summoned": 54537490
+  },
+  "54577950": {
+    "fr": "Jeton Arc",
+    "en": "Arc Token",
+    "original": "Arc Token",
+    "generator": 54577949,
+    "cid": 23296,
+    "sourceField": "text",
+    "jspId": 1202383,
+    "usedBy": [
+      54577949
+    ],
+    "summoned": 54577950
+  },
+  "55326323": {
+    "fr": "Jeton Crystron",
+    "en": "Crystron Token",
+    "original": "Crystron Token",
+    "generator": 55326322,
+    "cid": 12610,
+    "sourceField": "text",
+    "jspId": 459862,
+    "usedBy": [
+      55326322,
+      65400671
+    ],
+    "summoned": 55326323
+  },
+  "56051649": {
+    "fr": "Jeton Araignée",
+    "en": "Spider Token",
+    "original": "Spider Token",
+    "generator": 56051648,
+    "cid": 8503,
+    "sourceField": "text",
+    "jspId": 52597,
+    "usedBy": [
+      56051648
+    ],
+    "summoned": 56051649
+  },
+  "56597273": {
+    "fr": "Jeton Nuagien",
+    "en": "Cloudian Token",
+    "original": "Cloudian Token",
+    "generator": 56597272,
+    "cid": 7267,
+    "sourceField": "text",
+    "jspId": 505239,
+    "usedBy": [
+      56597272
+    ],
+    "summoned": 56597273
+  },
+  "58371672": {
+    "fr": "Jeton Bête Cristalline",
+    "en": "Crystal Beast Token",
+    "original": "Crystal Beast Token",
+    "generator": 58371671,
+    "cid": 17730,
+    "sourceField": "text",
+    "jspId": 714379,
+    "usedBy": [
+      58371671
+    ],
+    "summoned": 58371672
+  },
+  "58809686": {
+    "fr": "Jeton Séraphin des Notes Elfiques",
+    "en": "Elfnote Seraphim Token",
+    "original": "Elfnote Seraphim Token",
+    "generator": 58809685,
+    "cid": 23021,
+    "sourceField": "text",
+    "jspId": 1184380,
+    "usedBy": [
+      58809685
+    ],
+    "summoned": 58809686
+  },
+  "59160189": {
+    "fr": "Jeton du Tourment",
+    "en": "Torment Token",
+    "original": "Torment Token",
+    "generator": 59160188,
+    "cid": 13686,
+    "sourceField": "text",
+    "jspId": 549379,
+    "usedBy": [
+      59160188
+    ],
+    "summoned": 59160189
+  },
+  "59900656": {
+    "fr": "Jeton Nytro",
+    "en": "Nytro Token",
+    "original": "Nytro Token",
+    "generator": 59900655,
+    "cid": 18456,
+    "sourceField": "text",
+    "jspId": 715159,
+    "usedBy": [
+      59900655
+    ],
+    "summoned": 59900656
+  },
+  "60025884": {
+    "fr": "Jeton Dragon Duel",
+    "en": "Duel Dragon Token",
+    "original": "Duel Dragon Token",
+    "generator": 60025883,
+    "cid": 14335,
+    "sourceField": "text",
+    "jspId": 584879,
+    "usedBy": [
+      60025883
+    ],
+    "summoned": 60025884
+  },
+  "60203671": {
+    "fr": "Jeton Fierté d'Or",
+    "en": "Gold Pride Token",
+    "original": "Gold Pride Token",
+    "generator": 60203670,
+    "cid": 19861,
+    "sourceField": "text",
+    "jspId": 1037808,
+    "usedBy": [
+      60203670
+    ],
+    "summoned": 60203671
+  },
+  "60406592": {
+    "fr": "Jeton Graines de Rose Démoniaque",
+    "en": "Sinister Seed Token",
+    "original": "Sinister Seed Token",
+    "generator": 60406591,
+    "cid": 7464,
+    "sourceField": "text",
+    "jspId": 70194,
+    "usedBy": [
+      60406591
+    ],
+    "summoned": 60406592
+  },
+  "60514626": {
+    "fr": "Jeton Masque",
+    "en": "Mask Token",
+    "original": "Mask Token",
+    "generator": 60514625,
+    "cid": 16415,
+    "sourceField": "text",
+    "jspId": 708304,
+    "usedBy": [
+      60514625
+    ],
+    "summoned": 60514626
+  },
+  "60764582": {
+    "fr": "Jeton Agneau",
+    "en": "Lamb Token",
+    "original": "Lamb Token",
+    "generator": 60764581,
+    "cid": 5904,
+    "sourceField": "text",
+    "jspId": 5838,
+    "usedBy": [
+      60764581
+    ],
+    "summoned": 60764582
+  },
+  "60764583": {
+    "fr": "Jeton Agneau",
+    "en": "Lamb Token",
+    "original": "Lamb Token",
+    "generator": 60764581,
+    "cid": 5904,
+    "sourceField": "text",
+    "jspId": 5838,
+    "usedBy": [
+      60764581
+    ],
+    "summoned": 60764583
+  },
+  "62125439": {
+    "fr": "Jeton Synchronique",
+    "en": "Synchron Token",
+    "original": "Synchron Token",
+    "generator": 62125438,
+    "cid": 11622,
+    "sourceField": "text",
+    "jspId": 323315,
+    "usedBy": [
+      62125438
+    ],
+    "summoned": 62125439
+  },
+  "62543394": {
+    "fr": "Jeton Lekunga",
+    "en": "Lekunga Token",
+    "original": "Lekunga Token",
+    "generator": 62543393,
+    "cid": 5564,
+    "sourceField": "text",
+    "jspId": 16998,
+    "usedBy": [
+      62543393
+    ],
+    "summoned": 62543394
+  },
+  "63184228": {
+    "fr": "Jeton Poussière d'Étoile",
+    "en": "Stardust Token",
+    "original": "Stardust Token",
+    "generator": 63184227,
+    "cid": 16192,
+    "sourceField": "text",
+    "jspId": 716851,
+    "usedBy": [
+      63184227
+    ],
+    "summoned": 63184228
+  },
+  "63442605": {
+    "fr": "Jeton Mirage",
+    "en": "Mirage Token",
+    "original": "Mirage Token",
+    "generator": 63442604,
+    "cid": 5621,
+    "sourceField": "text",
+    "jspId": 33,
+    "usedBy": [
+      63442604
+    ],
+    "summoned": 63442605
+  },
+  "64213018": {
+    "fr": "Jeton Coléoptroupe",
+    "en": "Beetrooper Token",
+    "original": "Beetrooper Token",
+    "generator": 40633084,
+    "cid": 16946,
+    "sourceField": "text",
+    "jspId": 713655,
+    "usedBy": [
+      40633084,
+      64213017,
+      87240371
+    ],
+    "summoned": 64213018
+  },
+  "64382840": {
+    "fr": "Jeton Eva",
+    "en": "Eva Token",
+    "original": "Eva Token",
+    "generator": 64382839,
+    "cid": 6794,
+    "sourceField": "text",
+    "jspId": 17142,
+    "usedBy": [
+      64382839
+    ],
+    "summoned": 64382840
+  },
+  "64382841": {
+    "fr": "Jeton Eva",
+    "en": "Eva Token",
+    "original": "Eva Token",
+    "generator": 64382839,
+    "cid": 6794,
+    "sourceField": "text",
+    "jspId": 17142,
+    "usedBy": [
+      64382839
+    ],
+    "summoned": 64382840
+  },
+  "64583601": {
+    "fr": "Jeton Dragon",
+    "en": "Dragon Token",
+    "original": "Dragon Token",
+    "generator": 64583600,
+    "cid": 7364,
+    "sourceField": "text",
+    "jspId": 708555,
+    "usedBy": [
+      64583600
+    ],
+    "summoned": 64583601
+  },
+  "65500516": {
+    "fr": "Jeton Encre de Calamar",
+    "en": "Squid Ink Token",
+    "original": "Squid Ink Token",
+    "generator": 65500515,
+    "cid": 14106,
+    "sourceField": "text",
+    "jspId": 577419,
+    "usedBy": [
+      65500515
+    ],
+    "summoned": 65500516
+  },
+  "65810490": {
+    "fr": "Jeton Nuisible",
+    "en": "Wicked Token",
+    "original": "Wicked Token",
+    "generator": 65810489,
+    "cid": 5443,
+    "sourceField": "text",
+    "jspId": 1555,
+    "usedBy": [
+      65810489
+    ],
+    "summoned": 65810490
+  },
+  "66200211": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "66661679": {
+    "fr": "Jeton Cercueil de Glace",
+    "en": "Ice Coffin Token",
+    "original": "Ice Coffin Token",
+    "generator": 66661678,
+    "cid": 7813,
+    "sourceField": "text",
+    "jspId": 45912,
+    "usedBy": [
+      66661678
+    ],
+    "summoned": 66661679
+  },
+  "67284108": {
+    "fr": "Jeton Mouton Noir",
+    "en": "Black Sheep Token",
+    "original": "Black Sheep Token",
+    "generator": 67284107,
+    "cid": 12432,
+    "sourceField": "text",
+    "jspId": 375033,
+    "usedBy": [
+      67284107
+    ],
+    "summoned": 67284108
+  },
+  "67284109": {
+    "fr": "Jeton Mouton Noir",
+    "en": "Black Sheep Token",
+    "original": "Black Sheep Token",
+    "generator": 67284107,
+    "cid": 12432,
+    "sourceField": "text",
+    "jspId": 375033,
+    "usedBy": [
+      67284107
+    ],
+    "summoned": 67284109
+  },
+  "67284110": {
+    "fr": "Jeton Mouton Noir",
+    "en": "Black Sheep Token",
+    "original": "Black Sheep Token",
+    "generator": 67284107,
+    "cid": 12432,
+    "sourceField": "text",
+    "jspId": 375033,
+    "usedBy": [
+      67284107
+    ],
+    "summoned": 67284110
+  },
+  "67284111": {
+    "fr": "Jeton Mouton Noir",
+    "en": "Black Sheep Token",
+    "original": "Black Sheep Token",
+    "generator": 67284107,
+    "cid": 12432,
+    "sourceField": "text",
+    "jspId": 375033,
+    "usedBy": [
+      67284107
+    ],
+    "summoned": 67284111
+  },
+  "67489920": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "67922703": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 67922702,
+    "cid": 10503,
+    "sourceField": "text",
+    "jspId": 257106,
+    "usedBy": [
+      67922702
+    ],
+    "summoned": 67922703
+  },
+  "67949764": {
+    "fr": "Jeton Mirage Horreur de l'Ombre",
+    "en": "Umbral Horror Mirage Token",
+    "original": "Umbral Horror Mirage Token",
+    "generator": 67949763,
+    "cid": 10675,
+    "sourceField": "text",
+    "jspId": 265418,
+    "usedBy": [
+      67949763
+    ],
+    "summoned": 67949764
+  },
+  "68815402": {
+    "fr": "Jeton Feu Sauvage",
+    "en": "Wild Fire Token",
+    "original": "Wild Fire Token",
+    "generator": 68815401,
+    "cid": 7089,
+    "sourceField": "text",
+    "jspId": 21000,
+    "usedBy": [
+      68815401
+    ],
+    "summoned": 68815402
+  },
+  "69550260": {
+    "fr": "Jeton Vitesseroid",
+    "en": "Speedroid Token",
+    "original": "Speedroid Token",
+    "generator": 69550259,
+    "cid": 15179,
+    "sourceField": "text",
+    "jspId": 707845,
+    "usedBy": [
+      69550259
+    ],
+    "summoned": 69550260
+  },
+  "69811711": {
+    "fr": "Jeton Héritage du Monde",
+    "en": "World Legacy Token",
+    "original": "World Legacy Token",
+    "generator": 46647144,
+    "cid": 13572,
+    "sourceField": "text",
+    "jspId": 548691,
+    "usedBy": [
+      46647144,
+      69811710
+    ],
+    "summoned": 46647145
+  },
+  "69868556": {
+    "fr": "Jeton Grand Dragon",
+    "en": "Dragon Lord Token",
+    "original": "Dragon Lord Token",
+    "generator": 69868555,
+    "cid": 12363,
+    "sourceField": "text",
+    "jspId": 384907,
+    "usedBy": [
+      69868555
+    ],
+    "summoned": 69868556
+  },
+  "69890968": {
+    "fr": "Jeton Fantôme",
+    "en": "Phantasm Token",
+    "original": "Phantasm Token",
+    "generator": 69890967,
+    "cid": 6565,
+    "sourceField": "text",
+    "jspId": 1776,
+    "usedBy": [
+      69890967
+    ],
+    "summoned": 69890968
+  },
+  "70391589": {
+    "fr": "Jeton Siphon",
+    "en": "Siphon Token",
+    "original": "Siphon Token",
+    "generator": 70391588,
+    "cid": 9146,
+    "sourceField": "text",
+    "jspId": 125720,
+    "usedBy": [
+      70391588
+    ],
+    "summoned": 70391589
+  },
+  "70465811": {
+    "fr": "Jeton Miroitement Fantôme",
+    "en": "Phantom Glimmer Token",
+    "original": "Phantom Glimmer Token",
+    "generator": 70465810,
+    "cid": 17760,
+    "sourceField": "text",
+    "jspId": 713889,
+    "usedBy": [
+      70465810
+    ],
+    "summoned": 70465811
+  },
+  "70875956": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "70950699": {
+    "fr": "Jeton Cerf",
+    "en": "Stag Token",
+    "original": "Stag Token",
+    "generator": 70950698,
+    "cid": 13198,
+    "sourceField": "text",
+    "jspId": 519493,
+    "usedBy": [
+      70950698
+    ],
+    "summoned": 70950699
+  },
+  "71645243": {
+    "fr": "Jeton Rose",
+    "en": "Rose Token",
+    "original": "Rose Token",
+    "generator": 71645242,
+    "cid": 7904,
+    "sourceField": "text",
+    "jspId": 35639,
+    "usedBy": [
+      71645242,
+      76524506,
+      99092624
+    ],
+    "summoned": 71645243
+  },
+  "71771005": {
+    "fr": "Jeton Offrande Sacrificielle",
+    "en": "Sacrificial Offering Token",
+    "original": "Sacrificial Offering Token",
+    "generator": 71771004,
+    "cid": 21629,
+    "sourceField": "text",
+    "jspId": 1132238,
+    "usedBy": [
+      71771004
+    ],
+    "summoned": 71771005
+  },
+  "71939276": {
+    "fr": "Jeton Sosie",
+    "en": "Doppelganger Token",
+    "original": "Doppelganger Token",
+    "generator": 71939275,
+    "cid": 20390,
+    "sourceField": "text",
+    "jspId": 1058428,
+    "usedBy": [
+      71939275
+    ],
+    "summoned": 71939276
+  },
+  "72291079": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "73915052": {
+    "fr": "Jeton Mouton",
+    "en": "Sheep Token",
+    "original": "Sheep Token",
+    "generator": 73915051,
+    "cid": 4818,
+    "sourceField": "text",
+    "jspId": 158,
+    "usedBy": [
+      73915051
+    ],
+    "summoned": 73915052
+  },
+  "73915053": {
+    "fr": "Jeton Mouton",
+    "en": "Sheep Token",
+    "original": "Sheep Token",
+    "generator": 73915051,
+    "cid": 4818,
+    "sourceField": "text",
+    "jspId": 158,
+    "usedBy": [
+      73915051
+    ],
+    "summoned": 73915053
+  },
+  "73915054": {
+    "fr": "Jeton Mouton",
+    "en": "Sheep Token",
+    "original": "Sheep Token",
+    "generator": 73915051,
+    "cid": 4818,
+    "sourceField": "text",
+    "jspId": 158,
+    "usedBy": [
+      73915051
+    ],
+    "summoned": 73915054
+  },
+  "73915055": {
+    "fr": "Jeton Mouton",
+    "en": "Sheep Token",
+    "original": "Sheep Token",
+    "generator": 73915051,
+    "cid": 4818,
+    "sourceField": "text",
+    "jspId": 158,
+    "usedBy": [
+      73915051
+    ],
+    "summoned": 73915055
+  },
+  "74440056": {
+    "fr": "Jeton Aiguille",
+    "en": "Needle Token",
+    "original": "Needle Token",
+    "generator": 74440055,
+    "cid": 8079,
+    "sourceField": "text",
+    "jspId": 54417,
+    "usedBy": [
+      74440055
+    ],
+    "summoned": 74440056
+  },
+  "74627017": {
+    "fr": "Jeton T.G.",
+    "en": "T.G. Token",
+    "original": "T.G. Token",
+    "generator": 74627016,
+    "cid": 14088,
+    "sourceField": "text",
+    "jspId": 575871,
+    "usedBy": [
+      74627016
+    ],
+    "summoned": 74627017
+  },
+  "74659583": {
+    "fr": "Jeton Runick",
+    "en": "Runick Token",
+    "original": "Runick Token",
+    "generator": 74659582,
+    "cid": 18822,
+    "sourceField": "text",
+    "jspId": 906288,
+    "usedBy": [
+      74659582
+    ],
+    "summoned": 74659583
+  },
+  "74983882": {
+    "fr": "Jeton Maïs",
+    "en": "Maize Token",
+    "original": "Maize Token",
+    "generator": 74983881,
+    "cid": 8857,
+    "sourceField": "text",
+    "jspId": 514974,
+    "usedBy": [
+      74983881
+    ],
+    "summoned": 74983882
+  },
+  "75119041": {
+    "fr": "Jeton Tindangle",
+    "en": "Tindangle Token",
+    "original": "Tindangle Token",
+    "generator": 75119040,
+    "cid": 13416,
+    "sourceField": "text",
+    "jspId": 525799,
+    "usedBy": [
+      75119040
+    ],
+    "summoned": 75119041
+  },
+  "75524093": {
+    "fr": "Jeton Maléfique",
+    "en": "Evil Token",
+    "original": "Evil Token",
+    "generator": 75524092,
+    "cid": 7446,
+    "sourceField": "text",
+    "jspId": 539442,
+    "usedBy": [
+      75524092
+    ],
+    "summoned": 75524093
+  },
+  "75622825": {
+    "fr": "Jeton Mystérieux",
+    "en": "Tricky Token",
+    "original": "Tricky Token",
+    "generator": 75622824,
+    "cid": 6158,
+    "sourceField": "text",
+    "jspId": 12627,
+    "usedBy": [
+      75622824
+    ],
+    "summoned": 75622825
+  },
+  "75732623": {
+    "fr": "Jetons Broyeurs",
+    "en": "Grinder Token",
+    "original": "Grinder Token",
+    "generator": 75732622,
+    "cid": 7386,
+    "sourceField": "text",
+    "jspId": 510900,
+    "usedBy": [
+      75732622
+    ],
+    "summoned": 75732623
+  },
+  "76589547": {
+    "fr": "Jeton du Dépassement",
+    "en": "Overflow Token",
+    "original": "Overflow Token",
+    "generator": 76589546,
+    "cid": 14254,
+    "sourceField": "text",
+    "jspId": 585426,
+    "usedBy": [
+      76589546
+    ],
+    "summoned": 76589547
+  },
+  "77435269": {
+    "fr": "Jeton Gravats de Fer",
+    "en": "Iron Rubble Token",
+    "original": "Iron Rubble Token",
+    "generator": 77435268,
+    "cid": 22928,
+    "sourceField": "text",
+    "jspId": 1189011,
+    "usedBy": [
+      77435268
+    ],
+    "summoned": 77435269
+  },
+  "79387393": {
+    "fr": "Jeton de Slime",
+    "en": "Slime Token",
+    "original": "Slime Token",
+    "generator": 79387392,
+    "cid": 15330,
+    "sourceField": "text",
+    "jspId": 716384,
+    "usedBy": [
+      79387392
+    ],
+    "summoned": 79387393
+  },
+  "81767889": {
+    "fr": "Jeton Lame de Glace",
+    "en": "Iceblade Token",
+    "original": "Iceblade Token",
+    "generator": 81767888,
+    "cid": 17067,
+    "sourceField": "text",
+    "jspId": 714153,
+    "usedBy": [
+      81767888
+    ],
+    "summoned": 81767889
+  },
+  "82255873": {
+    "fr": "Jeton Guerriers Anciens",
+    "en": "Ancient Warriors Token",
+    "original": "Ancient Warriors Token",
+    "generator": 82255872,
+    "cid": 15765,
+    "sourceField": "text",
+    "jspId": 712899,
+    "usedBy": [
+      82255872
+    ],
+    "summoned": 82255873
+  },
+  "82324106": {
+    "fr": "Jeton Âme",
+    "en": "Soul Token",
+    "original": "Soul Token",
+    "generator": 82324105,
+    "cid": 8507,
+    "sourceField": "text",
+    "jspId": 98523,
+    "usedBy": [
+      82324105
+    ],
+    "summoned": 82324106
+  },
+  "82340057": {
+    "fr": "Jeton de Cérémonie",
+    "en": "Ceremonial Token",
+    "original": "Ceremonial Token",
+    "generator": 82340056,
+    "cid": 8679,
+    "sourceField": "text",
+    "jspId": 99151,
+    "usedBy": [
+      82340056
+    ],
+    "summoned": 82340057
+  },
+  "82556059": {
+    "fr": "Jeton Moteur",
+    "en": "Engine Token",
+    "original": "Engine Token",
+    "generator": 44459942,
+    "cid": 21061,
+    "sourceField": "text",
+    "jspId": 1100031,
+    "usedBy": [
+      44459942,
+      65515667,
+      77672444,
+      78394032,
+      82556058
+    ],
+    "summoned": 82556059
+  },
+  "82994510": {
+    "fr": "Jeton Prêle des Champs",
+    "en": "Horseytail Token",
+    "original": "Horseytail Token",
+    "generator": 82994509,
+    "cid": 7669,
+    "sourceField": "text",
+    "jspId": 46822,
+    "usedBy": [
+      82994509
+    ],
+    "summoned": 82994510
+  },
+  "83239740": {
+    "fr": "Jeton Huître",
+    "en": "Oyster Token",
+    "original": "Oyster Token",
+    "generator": 83239739,
+    "cid": 7663,
+    "sourceField": "text",
+    "jspId": 31211,
+    "usedBy": [
+      83239739
+    ],
+    "summoned": 83239740
+  },
+  "84031360": {
+    "fr": "Jeton Ange Déchu",
+    "en": "Darklord Token",
+    "original": "Darklord Token",
+    "generator": 84031359,
+    "cid": 22124,
+    "sourceField": "text",
+    "jspId": 1145522,
+    "usedBy": [
+      84031359
+    ],
+    "summoned": 84031360
+  },
+  "84816245": {
+    "fr": "Jeton Gland de Données",
+    "en": "Data Acorn Token",
+    "original": "Data Acorn Token",
+    "generator": 84816244,
+    "cid": 13518,
+    "sourceField": "text",
+    "jspId": 532949,
+    "usedBy": [
+      84816244
+    ],
+    "summoned": 84816245
+  },
+  "85243785": {
+    "fr": "Jeton Lien",
+    "en": "Link Token",
+    "original": "Link Token",
+    "generator": 48068378,
+    "cid": 13752,
+    "sourceField": "text",
+    "jspId": 555251,
+    "usedBy": [
+      48068378,
+      85243784
+    ],
+    "summoned": 48068379
+  },
+  "85771020": {
+    "fr": "Jeton Asmo",
+    "en": "Asmo Token",
+    "original": "Asmo Token",
+    "generator": 85771019,
+    "cid": 8287,
+    "sourceField": "text",
+    "jspId": 52000,
+    "usedBy": [
+      85771019
+    ],
+    "summoned": 85771020
+  },
+  "85771021": {
+    "fr": "Jeton Dée",
+    "en": "Deus Token",
+    "original": "Deus Token",
+    "generator": 85771019,
+    "cid": 8287,
+    "sourceField": "text",
+    "jspId": 52000,
+    "usedBy": [
+      85771019
+    ],
+    "summoned": 85771021
+  },
+  "85969518": {
+    "fr": "Jeton Patroll du Pillage",
+    "en": "Plunder Patroll Token",
+    "original": "Plunder Patroll Token",
+    "generator": 85969517,
+    "cid": 18186,
+    "sourceField": "pendulum_effect",
+    "jspId": 716246,
+    "usedBy": [
+      85969517
+    ],
+    "summoned": 85969518
+  },
+  "86801872": {
+    "fr": "Jeton Serpent Venimeux",
+    "en": "Poisonous Snake Token",
+    "original": "Poisonous Snake Token",
+    "generator": 86801871,
+    "cid": 5525,
+    "sourceField": "text",
+    "jspId": 15262,
+    "usedBy": [
+      86801871
+    ],
+    "summoned": 86801872
+  },
+  "86871615": {
+    "fr": "Jeton Clone",
+    "en": "Clone Token",
+    "original": "Clone Token",
+    "generator": 86871614,
+    "cid": 5574,
+    "sourceField": "text",
+    "jspId": 12648,
+    "usedBy": [
+      86871614
+    ],
+    "summoned": 86871615
+  },
+  "87669905": {
+    "fr": "Jeton Esprit du Double Avatar",
+    "en": "Dual Avatar Spirit Token",
+    "original": "Dual Avatar Spirit Token",
+    "generator": 13764602,
+    "cid": 15537,
+    "sourceField": "text",
+    "jspId": 716202,
+    "usedBy": [
+      13764602,
+      49752795,
+      87669904
+    ],
+    "summoned": 87669905
+  },
+  "88477150": {
+    "fr": "Jeton Pilier de Glace",
+    "en": "Ice Pillar Token",
+    "original": "Ice Pillar Token",
+    "generator": 88477149,
+    "cid": 7497,
+    "sourceField": "text",
+    "jspId": 1100040,
+    "usedBy": [
+      88477149
+    ],
+    "summoned": 88477150
+  },
+  "88923964": {
+    "fr": "Chevalier Noble Jeton",
+    "en": "Noble Knight Token",
+    "original": "Noble Knight Token",
+    "generator": 88923963,
+    "cid": 14073,
+    "sourceField": "text",
+    "jspId": 575923,
+    "usedBy": [
+      88923963
+    ],
+    "summoned": 88923964
+  },
+  "89027419": {
+    "fr": "Jeton Imposteur",
+    "en": "Imposter Token",
+    "original": "Imposter Token",
+    "generator": 89027418,
+    "cid": 23303,
+    "sourceField": "text",
+    "jspId": 1202419,
+    "usedBy": [
+      89027418
+    ],
+    "summoned": 89027419
+  },
+  "89907228": {
+    "fr": "Jeton Dragon Divin",
+    "en": "Divine Dragon Token",
+    "original": "Divine Dragon Token",
+    "generator": 89907227,
+    "cid": 13461,
+    "sourceField": "text",
+    "jspId": 494958,
+    "usedBy": [
+      89907227
+    ],
+    "summoned": 89907228
+  },
+  "90884404": {
+    "fr": "Jeton Utchatzimime",
+    "en": "Utchatzimime Token",
+    "original": "Utchatzimime Token",
+    "generator": 90884403,
+    "cid": 12258,
+    "sourceField": "text",
+    "jspId": 372953,
+    "usedBy": [
+      90884403
+    ],
+    "summoned": 90884404
+  },
+  "91512836": {
+    "fr": "Jeton Monstre Insecte",
+    "en": "Insect Monster Token",
+    "original": "Insect Monster Token",
+    "generator": 41456841,
+    "cid": 13469,
+    "sourceField": "text",
+    "jspId": 525772,
+    "usedBy": [
+      41456841,
+      91512835
+    ],
+    "summoned": 91512836
+  },
+  "92907249": {
+    "fr": "Jeton Centur-Ion",
+    "en": "Centur-Ion Token",
+    "original": "Centur-Ion Token",
+    "generator": 92907248,
+    "cid": 19905,
+    "sourceField": "text",
+    "jspId": 1040264,
+    "usedBy": [
+      92907248
+    ],
+    "summoned": 92907249
+  },
+  "93104633": {
+    "fr": "Jeton Sécurité",
+    "en": "Security Token",
+    "original": "Security Token",
+    "generator": 93104632,
+    "cid": 13277,
+    "sourceField": "text",
+    "jspId": 499982,
+    "usedBy": [
+      93104632
+    ],
+    "summoned": 93104633
+  },
+  "93130022": {
+    "fr": "Jeton Option",
+    "en": "Option Token",
+    "original": "Option Token",
+    "generator": 93130021,
+    "cid": 6684,
+    "sourceField": "text",
+    "jspId": 7964,
+    "usedBy": [
+      93130021
+    ],
+    "summoned": 93130022
+  },
+  "93224849": {
+    "fr": "Jeton Fantômes Martyrs",
+    "en": "Phantasmal Martyr Token",
+    "original": "Phantasmal Martyr Token",
+    "generator": 93224848,
+    "cid": 6575,
+    "sourceField": "text",
+    "jspId": 13462,
+    "usedBy": [
+      93224848
+    ],
+    "summoned": 93224849
+  },
+  "93912846": {
+    "fr": "Jetons Cadeau Démoniaque",
+    "en": "Gift Fiend Token",
+    "original": "Gift Fiend Token",
+    "generator": 93912845,
+    "cid": 7923,
+    "sourceField": "text",
+    "jspId": 27603,
+    "usedBy": [
+      93912845
+    ],
+    "summoned": 93912846
+  },
+  "94384775": {
+    "fr": "Jeton Shinsen",
+    "en": "Shinsen Token",
+    "original": "Shinsen Token",
+    "generator": 94384774,
+    "cid": 22504,
+    "sourceField": "text",
+    "jspId": 1157535,
+    "usedBy": [
+      94384774
+    ],
+    "summoned": 94384775
+  },
+  "94384776": {
+    "fr": "Jeton Ebisu",
+    "en": "Ebisu Token",
+    "original": "Ebisu Token",
+    "generator": 94384774,
+    "cid": 22504,
+    "sourceField": "text",
+    "jspId": 1157535,
+    "usedBy": [
+      94384774
+    ],
+    "summoned": 94384776
+  },
+  "94703022": {
+    "fr": "Jeton Congestionneur",
+    "en": "Congester Token",
+    "original": "Congester Token",
+    "generator": 94703021,
+    "cid": 13718,
+    "sourceField": "text",
+    "jspId": 555248,
+    "usedBy": [
+      94703021
+    ],
+    "summoned": 94703022
+  },
+  "94973029": {
+    "fr": "Jeton Bête Fantôme Méca",
+    "en": "Mecha Phantom Beast Token",
+    "original": "Mecha Phantom Beast Token",
+    "generator": 904185,
+    "cid": 10667,
+    "sourceField": "text",
+    "jspId": 272393,
+    "usedBy": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ],
+    "summoned": 31533705
+  },
+  "97452818": {
+    "fr": "Jeton Lune",
+    "en": "Moon Token",
+    "original": "Moon Token",
+    "generator": 97452817,
+    "cid": 7588,
+    "sourceField": "text",
+    "jspId": 18900,
+    "usedBy": [
+      97452817
+    ],
+    "summoned": 97452818
+  },
+  "98596597": {
+    "fr": "Jeton Boule de Feu",
+    "en": "Fireball Token",
+    "original": "Fireball Token",
+    "generator": 23116808,
+    "cid": 6920,
+    "sourceField": "text",
+    "jspId": 505524,
+    "usedBy": [
+      23116808,
+      98596596
+    ],
+    "summoned": 23116809
+  },
+  "98875864": {
+    "fr": "Jeton G Golem",
+    "en": "G Golem Token",
+    "original": "G Golem Token",
+    "generator": 98875863,
+    "cid": 17656,
+    "sourceField": "text",
+    "jspId": 708537,
+    "usedBy": [
+      98875863
+    ],
+    "summoned": 98875864
+  }
+}

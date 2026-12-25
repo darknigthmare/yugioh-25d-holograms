@@ -13,7 +13,7 @@ function fixture() {
   return { scene, get writes() { return writes; } };
 }
 
-test('constructed field model identities publish only bounded public zone and anatomy metadata', () => {
+test('effect anchors publish only bounded public zone and card metadata', () => {
   const f = fixture();
   let privateReads = 0;
   const card = { id: '89631139', name: 'Public Blue-Eyes', type: 'Normal Monster', race: 'Dragon', attribute: 'LIGHT' };
@@ -23,29 +23,31 @@ test('constructed field model identities publish only bounded public zone and an
   const visible = { key: 'caller-private-key-must-not-be-published', owner: 'player', zoneType: 'main', zoneIndex: 2, faceUp: true, card, position: 'attack' };
   try {
     f.scene.updateFieldHolograms([visible]);
-    assert.deepEqual(JSON.parse(f.scene.root.dataset.fieldHologramProfiles), [{
+    assert.deepEqual(JSON.parse(f.scene.root.dataset.fieldEffectAnchors), [{
       owner: 'player', zoneType: 'main', zoneIndex: 2, cardId: '89631139',
-      profileId: 'blue-eyes', anatomy: 'armored-blue-dragon', position: 'attack'
+      position: 'attack'
     }]);
     const first = f.scene._fieldHolograms.get(visible.key).object;
-    assert.equal(first.userData.profile.id, 'blue-eyes', 'identity belongs to the model actually constructed');
+    assert.equal(first.userData.profile, undefined);
+    assert.equal(f.scene.root.dataset.fieldHologramProfiles, undefined);
+    assert.deepEqual(first.children.map(mesh => mesh.geometry.type), ['RingGeometry']);
     const writes = f.writes;
     for (let i = 0; i < 100; i++) f.scene.updateFieldHolograms([visible]);
     assert.equal(f.writes, writes, 'unchanged field sync does not write its public dataset');
     assert.equal(f.scene._fieldHolograms.get(visible.key).object, first);
     assert.equal(privateReads, 0);
-    assert.equal(f.scene.root.dataset.fieldHologramProfiles.includes(visible.key), false);
+    assert.equal(f.scene.root.dataset.fieldEffectAnchors.includes(visible.key), false);
     f.scene.updateFieldHolograms([{ ...visible, owner: 'opponent', position: 'defense' }]);
-    const changed = JSON.parse(f.scene.root.dataset.fieldHologramProfiles)[0];
+    const changed = JSON.parse(f.scene.root.dataset.fieldEffectAnchors)[0];
     assert.equal(changed.owner, 'opponent');
     assert.equal(changed.position, 'defense');
     assert.notEqual(f.scene._fieldHolograms.get(visible.key).object, first);
     assert.equal(privateReads, 0);
   } finally { f.scene._destroyRenderer(); }
-  assert.equal(f.scene.root.dataset.fieldHologramProfiles, '[]');
+  assert.equal(f.scene.root.dataset.fieldEffectAnchors, '[]');
 });
 
-test('concealed field identities and technical caller keys never enter the model inventory', () => {
+test('concealed field identities and technical caller keys never enter the effect anchor inventory', () => {
   const f = fixture();
   let hiddenReads = 0;
   try {
@@ -57,16 +59,16 @@ test('concealed field identities and technical caller keys never enter the model
       get card() { hiddenReads++; throw new Error('Hidden identity read'); }
     }]);
     assert.equal(hiddenReads, 0);
-    assert.equal(f.scene.root.dataset.fieldHologramProfiles, '[]');
+    assert.equal(f.scene.root.dataset.fieldEffectAnchors, '[]');
     assert.equal(f.scene._fieldHolograms.size, 0);
     f.scene.updateFieldHolograms([{ owner: 'player', faceUp: true, zoneType: 'main', zoneIndex: 0,
       key: 'secret-caller-key', card: { id: 'not-a-passcode', type: 'Token Monster' } }]);
-    const publicModel = JSON.parse(f.scene.root.dataset.fieldHologramProfiles)[0];
+    const publicModel = JSON.parse(f.scene.root.dataset.fieldEffectAnchors)[0];
     assert.equal(publicModel.cardId, '');
-    assert.deepEqual(Object.keys(publicModel), ['owner', 'zoneType', 'zoneIndex', 'cardId', 'profileId', 'anatomy', 'position']);
+    assert.deepEqual(Object.keys(publicModel), ['owner', 'zoneType', 'zoneIndex', 'cardId', 'position']);
     assert.equal(JSON.stringify(publicModel).includes('secret'), false);
     f.scene.updateFieldHolograms([]);
-    assert.equal(f.scene.root.dataset.fieldHologramProfiles, '[]');
+    assert.equal(f.scene.root.dataset.fieldEffectAnchors, '[]');
     assert.equal(f.scene.scene.children.length, 0);
   } finally { f.scene._destroyRenderer(); }
 });

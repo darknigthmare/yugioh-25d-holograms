@@ -567,3 +567,29 @@ test('insufficient native Ritual tribute levels suppress activation and preserve
     clean();
   } finally { game.dispose(); }
 });
+
+test('Pendulum Hole negates both monsters at once while Black Horn remains Set', async () => {
+  const { game, C, add, events, messages, clean } = await fixture();
+  try {
+    const L = C.OcgLocation, M = C.OcgMessageType;
+    for (const code of [94415058, 20409757, 97590747, 76812113]) add(code, L.HAND);
+    add(50323155, L.SZONE, 0, { side: 'opponent', faceDown: true });
+    add(68477598, L.SZONE, 1, { side: 'opponent', faceDown: true });
+    assert.ok(await game.start());
+    const hand = code => game.playerHand.find(card => card.id === code).uid;
+    assert.ok(await game.activatePendulumScale(hand(94415058), 0));
+    assert.ok(await game.activatePendulumScale(hand(20409757), 4));
+    assert.ok(await game.performPendulumSummon('player', [hand(97590747), hand(76812113)]));
+    assert.deepEqual(messages.filter(m => m.type === M.SPSUMMONING).map(m => m.code).sort(), [76812113, 97590747]);
+    assert.deepEqual(messages.filter(m => m.type === M.CHAINING).map(m => m.code), [94415058, 20409757, 68477598]);
+    assert.equal(messages.some(m => m.type === M.SPSUMMONED), false);
+    assert.equal(messages.some(m => m.type === M.SELECT_CHAIN && m.selects.some(ref => ref.code === 50323155)), false);
+    assert.equal(events.some(event => event.type === 'summon'), false);
+    assert.equal(game.getMonsterEntries('player').length, 0);
+    assert.equal(game.playerDeck.length, 3);
+    assert.equal(game.getAvailableActions().canPendulumSummon, false);
+    assert.deepEqual(game.opponentSpells.filter(Boolean).map(card => card.id), [50323155]);
+    assert.deepEqual(game.opponentGraveyard.map(card => card.id), [68477598]);
+    clean();
+  } finally { game.dispose(); }
+});

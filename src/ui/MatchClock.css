@@ -1,0 +1,304 @@
+/* In Match mode the Duel number and score occupy the existing title slot.
+   Keep its heading accessible without pushing the clock over the playmat. */
+.title-container:has(#match-status:not(.hidden)) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.title-container:has(#match-status:not(.hidden)) h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#match-status,
+#side-deck-score {
+  margin: 0;
+  white-space: pre-line;
+  font: 750 1.1rem/1.25 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+}
+
+#match-status::first-line {
+  color: #ffe085;
+  font: 750 0.74rem/1.25 var(--font-display);
+  letter-spacing: 0.06em;
+}
+
+#match-clock {
+  margin: 0;
+  color: #86f5eb;
+  font: 700 0.82rem/1.3 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 1050px) {
+  .title-container:has(#match-status:not(.hidden)) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 16px;
+  }
+
+  #match-status { font-size: 0.96rem; }
+  #match-clock { border-inline-start: 1px solid #355873; padding-inline-start: 16px; }
+}
+
+/* Keep the chosen starter visible even when an exchange has replaced the
+   feedback line, including in Matches with no clock. */
+#side-deck-title {
+  margin-bottom: 10px;
+  font-size: clamp(1rem, 4.5vw, 1.45rem);
+  text-wrap: balance;
+}
+
+#side-deck-description { margin-bottom: 12px; }
+
+#side-deck-score {
+  font-size: 0.86rem;
+  font-weight: 550;
+  color: #e0e1f3;
+}
+
+#side-deck-score::first-line {
+  font: 750 1.2rem/1.5 var(--font-display);
+  color: #ffe085;
+}
+
+.side-deck-content { scroll-padding-block-start: 90px; }
+
+.siding-times {
+  display: none;
+}
+
+.siding-times:has(.match-status:not(.hidden), #side-deck-order:not(:empty)) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 10px 0;
+  padding: 8px;
+  background: #0d1121;
+  border: 1px solid #355873;
+  border-radius: 8px;
+}
+
+.siding-times .match-status {
+  font: 700 0.85rem/1.4 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+.siding-times #side-deck-countdown,
+.siding-times #result-side-clock {
+  color: #80fff1;
+}
+
+#side-deck-order {
+  color: var(--text-main);
+  font: 650 0.9rem/1.35 var(--font-ui);
+}
+
+.siding-times .siding-alert {
+  flex-basis: 100%;
+  color: #ffcf86;
+  font: 600 0.9rem/1.4 var(--font-ui);
+}
+
+#first-player-choice {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+
+#first-player-choice label {
+  min-height: 44px;
+  padding: 6px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #dcdcf2;
+  font: 650 0.85rem/1.25 var(--font-ui);
+  border: 1px solid #485570;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#first-player-choice input { accent-color: var(--neon-cyan); }
+#first-player-choice label:has(:checked) {
+  border-color: var(--neon-cyan);
+  color: #b3fffa;
+  background: #0b313e;
+}
+#first-player-choice label:focus-within { outline: 2px solid white; outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  #side-deck-order { flex: 1 0 100%; }
+  #side-deck-description { font-size: 0.84rem; }
+  .siding-times .match-status { font-size: 0.77rem; }
+  .side-deck-content .siding-times { gap: 3px 10px; }
+  #first-player-choice legend { font: 700 0.75rem/1.35 var(--font-ui); }
+}
+
+/* At the table only the two counts are public. The comparison below is
+   confined to the player's private editor. */
+#match-status[data-side-counts]::after {
+  content: attr(data-side-counts);
+  display: block;
+  margin-top: 2px;
+  color: #cbd2ee;
+  font: 600 0.74rem/1.2 var(--font-ui);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.side-deck-card[data-destination]::after {
+  content: attr(data-destination);
+  display: block;
+  margin-top: 4px;
+  color: #80fff1;
+  font: 700 0.65rem/1.25 var(--font-ui);
+  text-transform: uppercase;
+}
+
+.side-deck-card.compatible {
+  border-color: #53d6cb;
+  background: #0d292f;
+}
+.side-deck-card.incompatible { color: #a7acc1; border-style: dashed; }
+.side-deck-card:focus-visible,
+.side-deck-summary button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+.side-deck-summary {
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 12px;
+  color: #d5d8ed;
+  font: 550 0.86rem/1.35 var(--font-ui);
+  background: #0b1425;
+  border: 1px solid #355873;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.side-deck-summary strong { color: #8ff7ef; }
+.side-deck-changes {
+  flex: 1 1 100%;
+  margin: 0;
+  color: #fbefc8;
+}
+.side-deck-registration {
+  flex: 1 1 100%;
+  padding-top: 6px;
+  border-top: 1px solid #355873;
+  color: #b8d8ff;
+  font-weight: 700;
+}
+.side-deck-changes[data-baseline="registered"] { color: #d4e6ff; }
+.side-deck-summary button {
+  padding: 8px 12px;
+  min-height: 40px;
+  background: #19213a;
+  border: 1px solid #577091;
+  color: #fff;
+  font: 650 0.85rem/1.3 var(--font-ui);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.side-deck-summary button:hover { background: #233c50; }
+@media (max-width: 600px) {
+  .side-deck-summary button { width: 100%; min-height: 44px; }
+}
+
+/* Search works on the current draft. Its private card details never appear
+   on the score display or in the opposing player's card count. */
+.side-tools {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  grid-column:1 / -1;
+  gap:6px 12px;
+  min-width:0;
+  color:#cad7ec;
+  font:550 .84rem/1.35 var(--font-ui);
+}
+.side-tools .side-search {
+  flex:1 1 270px;
+  min-width:0;
+  min-height:40px;
+  padding:6px 10px;
+  border-radius:7px;
+  border:1px solid #49648b;
+  background:#0a1223;
+  color:white;
+  font:inherit;
+}
+.side-search::placeholder { color:#b6c4df; }
+.side-tools button, .side-preview a {
+  color:#daf3ff;
+  background:#17263e;
+  border:1px solid #47608b;
+  border-radius:6px;
+  padding:6px 10px;
+  cursor:pointer;
+  font:650 .83rem/1.3 var(--font-ui);
+}
+.side-tools button { min-height:38px; }
+.side-target:not(:disabled) { color:#8fffee; border-color:#40a59d; }
+.side-target:disabled { opacity:.65; cursor:default; }
+.side-tools :focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.side-only { display:flex; align-items:center; gap:6px; cursor:pointer; padding:6px 0; }
+.side-only input { accent-color:#80fff1; width:17px; height:17px; }
+.side-result { font-variant-numeric:tabular-nums; }
+.side-preview {
+  flex:1 0 100%;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+  background:#0b1528;
+  border:1px solid #4f6285;
+  border-radius:8px;
+  padding:10px;
+  min-width:0;
+}
+.side-art { position:relative; flex:0 0 52px; height:76px; }
+.side-art img { width:100%; height:100%; object-fit:contain; }
+.side-details { flex:1 1 148px; min-width:0; overflow-wrap:anywhere; }
+.side-details strong { display:block; font-size:1rem; color:#ffe085; }
+.side-details details { margin-top:4px; }
+.side-details summary { color:#8ff7ef; cursor:pointer; }
+.side-details p { max-height:9em; overflow-y:auto; white-space:pre-line; margin:5px 0; }
+.side-preview-actions { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.side-preview a { color:#98e9ff; background:none; border:none; }
+.side-deck-card[hidden],.side-clear[hidden] { display:none; }
+@media (max-width:600px) {
+  .side-tools { gap:6px; }
+  .side-preview { gap:6px; padding:7px; }
+  .side-only { flex-basis:100%; }
+  .side-tools button, .side-preview a { min-height:44px; padding:6px 8px; }
+  .side-preview a { display:flex; align-items:center; }
+  .side-preview-actions { width:100%; }
+  .side-preview-actions button { flex:1 1 84px; overflow-wrap:anywhere; }
+  .side-preview-actions a { flex:1 1 100%; justify-content:center; }
+  .side-tools .side-search { font-size:1rem; }
+}

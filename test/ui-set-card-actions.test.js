@@ -1,7 +1,12 @@
+import { tokenDisplayName } from '../src/ui/TokenNames.js';
+import { duelPhaseActions } from '../src/ui/DuelPhaseActions.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import { createBoardAnnouncement, isBoardAnnouncement } from '../src/ui/BoardAnnouncement.js';
+import { boardSequenceRequest, createSequenceEditor } from '../src/ui/BoardSequenceEditor.js';
+import { isBoardDecisionSelectionValid, orderBoardOptions } from '../src/ui/DuelBoardDecisionController.js';
 import { DuelGame } from '../src/game.js';
 import { CardState } from '../src/core/CardState.js';
 import { STARTER_CARDS } from '../src/cards.js';
@@ -189,7 +194,7 @@ test('opposing Set monster stays keyboard reachable when it is a legal battle ta
   vm.runInContext(productionFunction('updateBoardZoneAccessibility'), context);
   context.updateBoardZoneAccessibility();
   assert.equal(target.tabIndex, 0);
-  assert.match(target.attributes.get('aria-label'), /cible d’attaque légale/);
+  assert.match(target.attributes.get('aria-label'), /cible d’attaque, vérification par le moteur/);
 });
 
 function monsterMenuFixture(overrides = {}, onDecision) {
@@ -212,7 +217,7 @@ function monsterMenuFixture(overrides = {}, onDecision) {
     activateMonsterEffect: reference => calls.push(['effect', reference])
   };
   const context = vm.createContext({
-    game, announceStatus: () => {},
+    game, tokenDisplayName, announceStatus: () => {},
     requestUiDecision: async request => {
       requests.push(request);
       return onDecision ? onDecision({ request, card, game, entry, context }) : 'position';
@@ -379,6 +384,8 @@ function decisionUiFixture({ spatial = false } = {}) {
     const attributes = new Map(), classes = new Set(), listeners = new Map();
     return {
       tagName, dataset: {}, children: [], disabled: false,
+      get ownerDocument() { return { createElement: element }; },
+      removeAttribute: name => attributes.delete(name),
       classList: {
         add: name => classes.add(name), remove: name => classes.delete(name),
         contains: name => classes.has(name),
@@ -389,6 +396,7 @@ function decisionUiFixture({ spatial = false } = {}) {
       set innerHTML(value) { this.children = []; },
       appendChild(child) { this.children.push(child); return child; },
       replaceChildren(...children) { this.children = children; },
+      contains(node) { return this === node || this.children.some(child => child.contains(node)); },
       querySelector() {
         for (const child of this.children) {
           if (child.tagName === 'button' || child.tagName === 'input') return child;
@@ -401,7 +409,7 @@ function decisionUiFixture({ spatial = false } = {}) {
       click: () => listeners.get('click')?.({ stopPropagation() {} })
     };
   };
-  const buttons = new Map(['btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon']
+  const buttons = new Map(['phase-battle', 'phase-main2', 'phase-end', 'btn-next-phase', 'btn-end-turn', 'btn-native-actions', 'btn-pendulum-summon']
     .map(id => [id, element('button')]));
   buttons.get('btn-pendulum-summon').disabled = true;
   const actions = { nativeActions: [{ id: 'core-offered-action' }], canBattlePhase: true,
@@ -413,7 +421,10 @@ function decisionUiFixture({ spatial = false } = {}) {
     show(request) { this.shown.push(request); this.active = spatial; return spatial; },
     clear() { this.active = false; this.clears += 1; } };
   const opened = [], closed = [];
-  const context = vm.createContext({ game, boardDecision: board, pendingDecisionResolver: null,
+  const context = vm.createContext({ duelPhaseActions, game, boardDecision: board, pendingDecisionResolver: null,
+    duelHUD: { decision() {} },
+    isBoardAnnouncement, createBoardAnnouncement, getCardImageUrl: () => null,
+    isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
     decisionOptions: element(), decisionCancelBtn: element('button'),
     document: { body, getElementById: id => buttons.get(id), createElement: element },
@@ -492,7 +503,7 @@ test('finishing a pending choice rechecks current phase authority instead of bli
   actions.nativeActions = [];
   context.finishDecision('0');
   assert.equal(await choice, '0');
-  for (const id of ['btn-next-phase', 'btn-end-turn', 'btn-native-actions']) {
+  for (const id of ['phase-battle', 'phase-main2', 'phase-end', 'btn-next-phase', 'btn-end-turn', 'btn-native-actions']) {
     assert.equal(buttons.get(id).disabled, true, `${id} has no current core authority`);
     assert.equal(buttons.get(id).getAttribute('aria-disabled'), 'true');
     assert.equal(buttons.get(id).dataset.decisionSuspended, undefined);
@@ -524,4 +535,133 @@ test('nonmodal card placement blocks pointer, drag and position shortcuts until 
   const ordinaryCommand = event('contextmenu');
   context.blockPendingPlacementCommand(ordinaryCommand);
   assert.equal(ordinaryCommand.prevented, false);
+});
+
+test('the complete picker returns both selections to the board without allowing detached controls to resolve them', async () => {
+  const { context, board } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', required: true, type: 'select-required-target', multiple: true,
+    minimum: 1, maximum: 2, candidates: ['Zinc', 'Écho', 'Aube'].map((label, uid) => ({
+      label, uid, boardRef: { zoneType: 'deck', side: 'player' }
+    })) };
+  let selected;
+  board.show = (_, values) => { selected = [...values]; return true; };
+  const choice = context.requestUiDecision(request);
+  const pending = context.pendingDecisionResolver;
+  context.requestUiDecision(request, { forceModal: true, reuseResolver: true, selection: ['1'], fromBoard: true });
+  const [back, first, second, third, confirm] = context.decisionOptions.children;
+  assert.deepEqual([first.textContent, second.textContent, third.textContent], ['Aube', 'Écho', 'Zinc']);
+  assert.equal(second.getAttribute('aria-pressed'), 'true');
+  first.click();
+  back.click();
+  assert.deepEqual(selected, ['1', '2']);
+  confirm.click();
+  assert.equal(context.pendingDecisionResolver, pending);
+  context.finishDecision(selected);
+  assert.deepEqual(await choice, ['1', '2']);
+});
+
+test('the order picker round-trips numeric ranks through the board and ignores detached controls', async () => {
+  const { context, board, buttons } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', title: 'Ordre des coûts', nativeKind: 'SORT_CHAIN',
+    sort: { index: 0, total: 2, canKeepOrder: true },
+    choices: [{ label: 'X', value: 0 }, { label: 'Y', value: 1 }] };
+  const choice = context.requestUiDecision(request);
+  const control = name => context.decisionOptions.children.find(child => child.className?.includes(name));
+  const migrate = selection => context.requestUiDecision(request, { forceModal: true, fromBoard: true,
+    reuseResolver: true, selection });
+  migrate([1]);
+  assert.equal(context.decisionModal.dataset.dismissible, 'false');
+  assert.equal(context.decisionCancelBtn.classList.contains('hidden'), true);
+  const stale = control('board-decision-confirm');
+  assert.equal(stale.disabled, true);
+  control('board-order-list').children[0].click();
+  assert.equal(stale.disabled, false);
+  let saved;
+  board.show = (_, values) => { saved = values; return true; };
+  control('decision-return-board').click();
+  assert.deepEqual([...saved], [1, 0]);
+  migrate(saved);
+  stale.click();
+  assert.ok(context.pendingDecisionResolver);
+  assert.equal(buttons.get('btn-end-turn').disabled, true);
+  control('board-decision-confirm').click();
+  assert.deepEqual([...(await choice)], [1, 0]);
+  assert.equal(context.pendingDecisionResolver, null);
+});
+
+test('a counter payment with no visible source is editable and validated in the complete picker', async () => {
+  const { context } = decisionUiFixture();
+  const request = { side: 'player', title: 'Compteurs', nativeKind: 'SELECT_COUNTER',
+    counter: { index: 0, total: 2, type: 1, sources: [
+      { uid: '0', label: 'A', count: 1 }, { uid: '1', label: 'B', count: 2 }
+    ] } };
+  const choice = context.requestUiDecision(request);
+  const rows = context.decisionOptions.children.find(child => child.className === 'board-counter-grid').children;
+  const confirm = context.decisionOptions.children.find(child => child.className?.includes('board-decision-confirm'));
+  const plus = i => rows[i].children.find(child => child.className?.includes('board-counter-plus'));
+  plus(0).click();
+  assert.equal(plus(0).disabled, true);
+  assert.equal(confirm.disabled, true);
+  plus(1).click();
+  assert.equal(confirm.disabled, false);
+  confirm.click();
+  assert.deepEqual([...(await choice)], [1, 1]);
+});
+
+test('interrupting a mandatory sort is distinct from choosing to keep the original order', async () => {
+  const { context } = decisionUiFixture();
+  const request = { side: 'player', nativeKind: 'SORT_CARD', title: 'Classer',
+    sort: { index: 0, total: 1, canKeepOrder: true }, choices: [{ value: 0, label: 'X' }] };
+  const interrupted = context.requestUiDecision(request);
+  const keep = context.requestUiDecision(request);
+  assert.equal(await interrupted, undefined);
+  context.decisionOptions.children.find(child => child.className?.includes('board-order-keep')).click();
+  assert.equal(await keep, null);
+});
+
+test('declaration list and board share a pending request, search and typed value until explicit confirmation', async () => {
+  const { context, board } = decisionUiFixture({ spatial: true });
+  const request = { side: 'player', nativeKind: 'ANNOUNCE_CARD', title: 'Nom', searchable: true, required: true,
+    choices: [{ value: 21, name: 'Océan', label: 'Ocean', passcode: '24' }] };
+  const control = name => context.decisionOptions.children.find(child => child.className?.includes(name));
+  const pending = context.requestUiDecision(request);
+  const selection = { query: 'Océan', page: 0, chosen: [21] };
+  const migrate = () => context.requestUiDecision(request, { forceModal: true, fromBoard: true,
+    reuseResolver: true, selection });
+  migrate();
+  assert.equal(control('board-announce-search').value, selection.query);
+  const stale = control('board-decision-confirm');
+  assert.equal(stale.disabled, false);
+  let saved;
+  board.show = (_, values) => { saved = values; return true; };
+  control('decision-return-board').click();
+  assert.deepEqual(saved, selection);
+  migrate();
+  stale.click();
+  assert.ok(context.pendingDecisionResolver);
+  control('board-decision-confirm').click();
+  assert.equal(await pending, 21);
+});
+
+test('a face-up Gemini can use the Normal Summon command from its own zone', async () => {
+  const f = monsterMenuFixture({ isSetFaceDown: false, name: 'King Pyron' }, ({request}) => request.choices[0].value);
+  f.game.getAvailableActions = () => ({ positionChangeCardUids: [], nativeActions: [
+    { kind: 'SELECT_SUMMON', cardUid: f.card.uid, nativeRef: { location: 2 }, id: 'hand' },
+    { kind: 'SELECT_SUMMON', cardUid: 'other', nativeRef: { location: 4 }, id: 'other-zone' },
+    { kind: 'SELECT_SUMMON', cardUid: f.card.uid, nativeRef: { location: 4 }, id: 'field', label: 'Invocation Normale Gémeau' }
+  ] });
+  f.game.activateNativeAction = id => f.calls.push(id);
+  await f.context.openMonsterActionMenu(0);
+  assert.deepEqual(f.calls, ['field']);
+  assert.equal(f.requests[0].choices.length, 1);
+  f.card.isSetFaceDown = true;
+  await f.context.openMonsterActionMenu(0);
+  assert.deepEqual(f.calls, ['field']);
+});
+
+test('a Token offers actions under its French name without replacing its native identity', async () => {
+  const f = monsterMenuFixture({ name: 'Sheep Token', id: 73915054, isToken: true, isSetFaceDown: false });
+  await f.context.openMonsterActionMenu(0);
+  assert.equal(f.requests[0].title, 'Jeton Mouton');
+  assert.equal(f.card.name, 'Sheep Token');
 });

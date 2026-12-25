@@ -1,0 +1,27 @@
+.gallery-alias {
+  display: block;
+  color: #adc5df;
+  font: 500 14px/1.35 var(--font-ui, sans-serif);
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+.gallery-reference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-block: 6px;
+  font-size: 13px;
+}
+.gallery-reference a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  color: var(--accent, #79ecf9);
+  font-weight: 700;
+  text-underline-offset: 4px;
+  text-decoration: underline;
+}
+.gallery-reference a:hover { color: #fff; }
+.gallery-reference a:focus-visible { outline: 2px solid #ffdb89; outline-offset: 2px; }

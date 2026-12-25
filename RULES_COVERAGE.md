@@ -1,4 +1,6 @@
-# Couverture des règles — 8 octobre 2026
+# Couverture des règles — 14 décembre 2026
+
+Le [contrôle du 14 décembre](docs/audits/galerie-3d-2026-12-14.md) a initialisé les 13 848 cartes du catalogue TCG dans le moteur natif, y compris les 121 cartes interdites en construction. Le contrôle enregistre les effets au démarrage de chaque carte. Les scénarios de duel vérifient séparément les résolutions, les coûts et les annulations. Les résultats d’octobre ci-dessous restent datés.
 
 Les Duels **TCG Advanced strict** et **Duel libre** utilisent le moteur natif EDOPro/WASM et les scripts Lua de Project Ignis. Les **339 Magies de Terrain sont intégrées**, avec données et scripts locaux ; leurs **339 initialisations** passent sans erreur Lua. **406 / 406 scénarios natifs passent sur les 339 Terrains**, avec au moins un effet réel par Terrain. Cette continuation conserve les **377 scénarios de la vague précédente** et ajoute **29 branches sur 13 Terrains** dans les lots continuation A/B. La vague précédente conservait les 353 historiques et ajoutait 24 branches. Les 353 scénarios regroupaient les 128 cas antérieurs et les 225 cas qui achevaient les 224 Terrains sans effet exercé. Une initialisation prouve l’enregistrement des effets, pas toutes les branches du script ; ce document ne certifie pas le TCG complet.
 
@@ -8,8 +10,8 @@ La [nouvelle vague TCG](docs/audits/tcg-complete-wave-2026-10-08.md) ajoute **13
 
 | Route | Cartes proposées | Règles et disponibilité |
 | --- | --- | --- |
-| Strict natif, par défaut | Recherche dans **13 847 cartes TCG**, avec 390 références historiques initialement affichées. | Main 40–60, Extra/Side 0–15, copies Main+Extra+Side par identité de confiance, liste Advanced complète et disponibilité au 8 octobre. Les interdits restent inspectables ; OCG et prépublications non confirmées sont exclus de la recherche strict. |
-| Duel libre natif | 339 Terrains, TCG/OCG/annoncés, plus le catalogue CDB chargé de **14 355 identités** normalisées. | Même format de Deck, trois copies par nom sans liste F&L. Les alias véritables regroupent variantes permanentes et illustrations alternatives. Les cartes partenaires restent soumises à la présence de données/scripts et à leur classification réelle. |
+| Strict natif, par défaut | Recherche dans **13 848 cartes TCG**, avec 390 références historiques initialement affichées. | Main 40–60, Extra/Side 0–15, copies Main+Extra+Side par identité de confiance, liste Advanced complète et disponibilité au 8 octobre. Les interdits restent inspectables ; OCG et prépublications non confirmées sont exclus de la recherche strict. |
+| Duel libre natif | 339 Terrains, TCG/OCG/annoncés, plus le catalogue CDB chargé de **14 356 identités** normalisées. | Même format de Deck, trois copies par nom sans liste F&L. Les alias véritables regroupent variantes permanentes et illustrations alternatives. Les cartes partenaires restent soumises à la présence de données/scripts et à leur classification réelle. |
 | Anime Sandbox historique | Pool JavaScript de **80 cartes**, dont **29 effets de Terrain**, avec inspection API. | Résolutions locales explicitement implémentées. La recherche de métadonnées n’ajoute pas automatiquement un script de carte. Les règles et tests historiques restent séparés du moteur natif. |
 
 Le moteur natif possède phases, Invocations, coûts, cibles, matériaux, restrictions, fenêtres de décision, chaînes, déplacements, compteurs et calcul des dommages. La façade JavaScript envoie une réponse typée parmi les choix proposés et projette ses requêtes vers les vues. Les ATK/DEF, Niveaux/Rangs, Types actuels et positions viennent du moteur ; ni le renderer ni les anciens helpers de Terrain ne recalculent un effet sur cette route.
@@ -73,6 +75,10 @@ La présence du moteur et des scripts amont apporte aussi les procédures de Con
 Les transformateurs vérifient les SHA-256 de l’original et du résultat et ne s’appliquent qu’à leurs fichiers épinglés. Les sources originales, CDB et WASM demeurent byte-identiques. La source effective modifiée est déclarée dans les preuves, plutôt que présentée comme une nouvelle version officielle de Project Ignis.
 
 ## Identités, disponibilité TCG et ressources
+
+La déclaration de nom s’appuie sur les fiches publiques du mode de jeu. En TCG, les 13 848 fiches donnent 13 830 noms déclarables après résolution des alias. Une interdiction de construction du Deck n’empêche pas la déclaration. Les codes privés et les fiches techniques sont écartés par le moteur et par l’interface.
+
+Le Dragon Métallique des Ténèbres aux Yeux Rouges, nº 88264978, utilise une adaptation locale contrôlée de la source pré-errata 88264988 présente dans l’archive. La procédure d’Invocation depuis la main compte les Invocations réussies, tandis que l’effet de résurrection compte les utilisations. Six scénarios natifs et un test d’intégrité couvrent ces règles, y compris les annulations et les coûts.
 
 Les **335 Terrains dont Project Ignis connaît déjà le passcode canonique** utilisent leur source officielle correspondante. Quatre références conservent des scripts de prépublication :
 

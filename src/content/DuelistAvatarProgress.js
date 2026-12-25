@@ -157,6 +157,30 @@ function campaignOf(context) {
   return { medals, completedMissionIds };
 }
 
+/** Next unearned reward in each track. Earlier rewards can survive a reset
+ * or an imported collection, so follow campaign order even across gaps. */
+export function getDuelistAvatarGoals(context = {}) {
+  const earned = new Set(safeIds(ownData(context, 'earnedAvatarIds')));
+  const { medals, completedMissionIds } = campaignOf(context);
+  const progress = { ...statisticsOf(context), medals, mission: completedMissionIds.size };
+  const goals = new Map();
+  for (const { id, unlock } of DUELIST_AVATARS) {
+    const type = unlock.type;
+    if (type === 'starter' || earned.has(id)) continue;
+    const mission = type === 'mission' ? missionById.get(unlock.missionId) : null;
+    const target = mission?.number ?? unlock.target;
+    const current = progress[type];
+    if (current >= target) continue;
+    const next = goals.get(type);
+    if (next && next.target < target) continue;
+    if (!next || next.target !== target) {
+      goals.set(type, { type, current, target, mission, avatarIds: [] });
+    }
+    goals.get(type).avatarIds.push(id);
+  }
+  return ['duels', 'wins', 'medals', 'mission'].map(type => goals.get(type)).filter(Boolean);
+}
+
 function conditionOf(avatar, context) {
   const condition = avatar.unlock;
   if (condition.type === 'starter') {

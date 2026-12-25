@@ -41,7 +41,7 @@ test('phase controls expose both sequential progression and an explicit End turn
   assert.match(htmlSource, /id="btn-next-phase"[^>]*>PHASE SUIVANTE</);
   assert.match(htmlSource, /id="btn-end-turn"[^>]*>FIN DU TOUR</);
   assert.match(mainSource, /endTurnBtn\?\.addEventListener\('click'/);
-  assert.match(mainSource, /game\.changePhase\('end'\)/);
+  assert.match(mainSource, /choosePhase\('end'\)/);
   assert.match(htmlSource, /permet de sauter la Battle Phase depuis Main 1/);
 });
 

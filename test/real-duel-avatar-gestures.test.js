@@ -71,7 +71,7 @@ function fixture({ reducedMotion = false } = {}) {
   };
 }
 
-test('successful native summons and Chain declarations animate the correct real avatar and articulated arm', () => {
+test('successful native summons and Chain declarations activate only the right console cue', () => {
   const f = fixture();
   try {
     assert.equal(f.avatar('player').getGestureState(), null, 'SUMMONING alone produced no success callback');
@@ -79,8 +79,9 @@ test('successful native summons and Chain declarations animate the correct real 
     assert.equal(f.avatar('player').getGestureState().kind, 'summon');
     assert.equal(f.avatar('opponent').getGestureState(), null);
     for (let i = 0; i < 4; i += 1) f.tick();
-    assert.ok(Math.abs(f.avatar('player').rig.rightShoulder.rotation.x) > 0.4);
-    assert.ok(Math.abs(f.avatar('player').rig.rightElbow.rotation.x) > 0.1);
+    assert.ok(f.avatar('player').getGestureState().progress > 0);
+    assert.equal(f.avatar('player').rig, undefined);
+    assert.equal(f.scene.scene.getObjectByName('player-character'), undefined);
     const event = f.casting(1);
     assert.equal(event.zoneType, 'spell');
     assert.equal(f.view.playAnimation(event), true);
@@ -91,7 +92,7 @@ test('successful native summons and Chain declarations animate the correct real 
     assert.equal(f.avatar('opponent').getGestureState().gestureId, castingId);
     assert.equal(f.view.playAnimation(f.translate({ type: 74 })[0]), false);
     assert.equal(f.view.playAnimation(f.casting(1)), true, 'link 1 of a later native Chain is a new declaration');
-    for (let i = 0; i < 16; i += 1) f.tick();
+    for (let i = 0; i < 16 && f.pending.size; i += 1) f.tick();
     assert.equal(f.avatar('player').getGestureState(), null);
     assert.equal(f.avatar('opponent').getGestureState(), null, 'finite gestures return to idle');
   } finally { f.dispose(); }
@@ -276,7 +277,8 @@ test('visibility freezes gesture time, reduced motion clears transients, and hel
     assert.equal(f.avatar('player').getGestureState().kind, 'draw');
     assert.equal(f.avatar('player').hasActiveGesture, false);
     assert.equal(f.pending.size, 0);
-    assert.ok(Math.abs(f.avatar('player').rig.rightShoulder.rotation.x) > 0);
+    assert.equal(f.scene.root.dataset.playerDuelistGesture, 'draw');
+    assert.equal(f.scene.scene.getObjectByName('player-character'), undefined);
     f.motionPreference.matches = false;
     f.scene._boundMotionPreference({ matches: false });
     assert.equal(f.pending.size, 0, 'restoring full motion does not animate an ended result');
@@ -342,21 +344,22 @@ test('public gesture datasets write only distinct transitions, not repeated sync
   let fieldModelWrites = 0;
   f.scene.root.dataset = new Proxy({ ...f.scene.root.dataset }, {
     set(target, key, value) {
-      if (key === 'fieldHologramProfiles') fieldModelWrites += 1;
+      if (key === 'fieldEffectAnchors') fieldModelWrites += 1;
       else writes += 1;
       target[key] = value; return true;
     }
   });
   try {
     for (let i = 0; i < 100; i += 1) f.scene._syncDuelistGestureDataset();
-    for (let i = 0; i < 20; i += 1) f.tick();
+    assert.equal(f.pending.size, 0);
     assert.equal(writes, 0, 'unchanged idle/outcome values cause no DOM attribute writes');
     f.view.playAnimation(f.summon());
     assert.equal(writes, 1, 'only the player summon transition is written');
     assert.equal(fieldModelWrites, 1, 'the public field model inventory is initialized independently');
     for (let i = 0; i < 100; i += 1) f.scene._syncDuelistGestureDataset();
     assert.equal(writes, 1, 'repeated sync cannot repeat the same transition');
-    for (let i = 0; i < 20; i += 1) f.tick();
+    for (let i = 0; i < 20 && f.pending.size; i += 1) f.tick();
+    assert.equal(f.pending.size, 0);
     assert.equal(writes, 2, 'the return to idle adds exactly one write');
     f.view.setDuelistOutcome('player');
     assert.equal(writes, 5, 'victory, defeat and public outcome each add one write');
@@ -372,14 +375,15 @@ test('avatar replacement preserves held outcomes, and repeated stop/dispose rele
   const f = fixture();
   const avatars = [...f.scene._duelistAvatars.values()];
   const resources = new Map();
-  for (const avatar of avatars) avatar.group.traverse(object => {
+  for (const avatar of avatars) assert.equal(avatar.group, undefined);
+  f.view.playAnimation(f.attack());
+  f.scene.scene.traverse(object => {
     for (const resource of [object.geometry, ...[object.material].flat()].filter(Boolean)) {
       if (resources.has(resource)) continue;
       resources.set(resource, 0);
       resource.addEventListener('dispose', () => resources.set(resource, resources.get(resource) + 1));
     }
   });
-  f.view.playAnimation(f.attack());
   f.view.setDuelistOutcome('player');
   f.scene.setDuelistAvatars({ playerAvatarId: 'joey' });
   assert.equal(avatars[0].disposed, true);
@@ -394,7 +398,7 @@ test('avatar replacement preserves held outcomes, and repeated stop/dispose rele
   assert.equal(f.scene.playDuelistDamage({ owner: 'player', amount: 1000 }), false);
   assert.equal(f.scene.setDuelistOutcome('draw'), false);
   assert.equal(f.pending.size, 0);
-  assert.ok(resources.size > 10);
+  assert.ok(resources.size >= 4);
   for (const count of resources.values()) assert.equal(count, 1);
   f.view.dispose();
 });

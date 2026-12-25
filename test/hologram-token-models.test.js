@@ -22,7 +22,7 @@ function joints(model) { return new Set(model.children.flatMap(mesh => [...mesh.
 test('all 240 native monster Tokens resolve their exact public identity and bounded dedicated anatomy', () => {
   assert.equal(Object.keys(TOKEN_MONSTER_MODEL_PROFILES).length,240);
   assert.deepEqual([...TOKEN_RENDER_ANATOMIES].sort(),[...TOKEN_MODEL_ANATOMIES].sort());
-  const observed=new Set();
+  const observed=new Set(), shapes=new Map();
   for(const profile of Object.values(TOKEN_MONSTER_MODEL_PROFILES)){
     const model=create(profile.tokenCode), bounds=new Box3().setFromObject(model);
     assert.equal(model.userData.profile.id,`token-${profile.tokenCode}`);
@@ -40,6 +40,9 @@ test('all 240 native monster Tokens resolve their exact public identity and boun
       assert.equal(mesh.geometry.attributes.hologramJoint.count,mesh.geometry.attributes.position.count);
       for(const [name,attribute] of Object.entries(mesh.geometry.attributes)) assert.ok(attribute.array.every(Number.isFinite),`${profile.tokenCode}: ${name}`);
     }
+    const shape=signature(model);
+    assert.ok(!shapes.has(shape), `${profile.tokenCode} duplicates ${shapes.get(shape)}`);
+    shapes.set(shape,profile.tokenCode);
     observed.add(profile.tokenAnatomy);release(model);
   }
   assert.equal(observed.size,42);
@@ -48,11 +51,19 @@ test('all 240 native monster Tokens resolve their exact public identity and boun
 test('documented shared illustrations retain the same anatomy and palette while preserving each native code',()=>{
   const groups=[['11050416','18027139','18027140','18027141'],['67284108','67284109','67284110','67284111'],['53855410','53855411'],['64382840','64382841'],['21770261','79387393']];
   for(const group of groups){
-    const first=create(group[0]),expected=signature(first,true);
+    const first=create(group[0]);
     for(const code of group.slice(1)){
       const other=create(code);
       assert.equal(other.userData.profile.tokenVisual.referenceImageId,first.userData.profile.tokenVisual.referenceImageId);
-      assert.equal(signature(other,true),expected,`${code}: exact shared art must not acquire arbitrary passcode variation`);
+      assert.equal(other.userData.profile.referenceArt,first.userData.profile.referenceArt);
+      assert.equal(other.userData.profile.tokenAnatomy,first.userData.profile.tokenAnatomy);
+      assert.deepEqual(other.userData.partNames,first.userData.partNames);
+      for (const [index,child] of first.children.entries()) {
+        assert.deepEqual(other.children[index].geometry.attributes.color.array, child.geometry.attributes.color.array);
+      }
+      const again=create(code);
+      assert.equal(signature(other,true),signature(again,true),`${code} pose is deterministic`);
+      release(again);
       assert.notEqual(other.userData.profile.id,first.userData.profile.id);release(other);
     }
     release(first);
@@ -146,5 +157,23 @@ test('all Token geometry, visible materials and owned depth/distance materials a
     const animation=createHologramPoseAnimation(model,{kind:'attack'});animation.update(.5);release(model);
     assert.equal(geometryCount,geometries.size);assert.equal(materialCount,materials.size);assert.equal(shadowCount,2);
     assert.equal(model.userData.poseRig.disposed,true);assert.equal(model.userData.poseRig.dispose(),false);assert.equal(animation.update(.8),false);animation.dispose();
+  }
+});
+
+test('shared token illustrations keep their sculpted accessories and effects', () => {
+  for (const [ids, part] of [
+    [['11050416', '18027139', '18027140', '18027141'], 'token-hippo-balloon-1-0'],
+    [['21770261', '79387393'], 'token-slime-vortex-1'],
+    [['25415053', '52900001'], 'token-shinobird-water-scroll-1'],
+    [['48068379', '85243785'], 'token-link-track-1-1'],
+    [['53855410', '53855411'], 'token-doppel-echo-head'],
+    [['64382840', '64382841'], 'hand-1-eva-pearl'],
+    [['67284108', '67284109', '67284110', '67284111'], 'token-shadow-split-tuft-1']
+  ]) {
+    for (const id of ids) {
+      const model = create(id);
+      assert.ok(model.userData.partNames.includes(part), `${id} is missing ${part}`);
+      release(model);
+    }
   }
 });

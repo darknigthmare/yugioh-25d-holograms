@@ -643,23 +643,26 @@ export function normalizeCardImageId(id) {
   return /^\d+$/.test(value) ? value.replace(/^0+(?=\d)/, '') : value;
 }
 
+// Inspections may receive stale thumbnail URLs from a saved game.
+// Only the exact printed ID can select a front. Never request a fallback.
+export function getInspectionImageUrl(id) {
+  const normalized = normalizeCardImageId(id);
+  return getNativeCardReferenceArt(normalized)?.full.assetPath
+    || getLocalCardImagePath(normalized, 'small') || '';
+}
+
 export function getCardImageUrl(id) {
   const normalized = normalizeCardImageId(id);
-  const terrain = CLASSIC_FIELD_SPELLS.find(card => card.id === normalized);
-  if (terrain) {
-    return `/environments/field-spells/${terrain.id}-${terrain.name_en.toLowerCase()}-original.webp`;
-  }
   return getNativeCardReferenceArt(normalized)?.small.assetPath
     || getLocalCardImagePath(normalized, 'small')
     || '/custom-card-back.png';
 }
 
 export function getCardCroppedImageUrl(id) {
-  if (CLASSIC_FIELD_SPELLS.some(card => card.id === normalizeCardImageId(id))) return getCardImageUrl(id);
   const normalized = normalizeCardImageId(id);
   const reference = getNativeCardReferenceArt(normalized);
   if (reference) return reference.cropped.assetPath;
-  if (nativeFieldImageIds.has(normalized) && !STARTER_CARDS.some(card => normalizeCardImageId(card.id) === normalized)) return `/environments/field-art/${normalized}.jpg`;
+  if (nativeFieldImageIds.has(normalized) && !getLocalCardImagePath(normalized, 'cropped')) return `/environments/field-art/${normalized}.jpg`;
   return getLocalCardImagePath(normalized, 'cropped') || '/custom-card-back.png';
 }
 

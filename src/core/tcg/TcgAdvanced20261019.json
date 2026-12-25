@@ -1,0 +1,2871 @@
+{
+  "metadata": {
+    "id": "TCG_EU_2026_10_19",
+    "asOf": "2026-12-20",
+    "effectiveDate": "2026-10-19",
+    "sourceUrl": "https://www.yugioh-card.com/en/limited/list_2026-10-19/",
+    "sourceSha256": "e21c0291ddc5959f3365c3361228f299850374c64cf49c9deef6ed6e4f68e777",
+    "sourceBytes": 69012,
+    "databaseSha256": "4d663cc458934cff2b944204f641838f03803bffac3d12106082171d9dee5d8d",
+    "databaseCommit": "fdf92aea31033cd6c44afa89987c5e00665205e2",
+    "officialTableRows": 256,
+    "restrictedNames": 256,
+    "forbidden": 156,
+    "limited": 93,
+    "semiLimited": 7,
+    "newlyUnlimited": 0,
+    "allOfficialNamesResolved": true,
+    "delayedChanges": [
+      "PERFECTRON HYDRADRIVE DRAGON"
+    ],
+    "neuron": [
+      {
+        "url": "https://www.db.yugioh-card.com/yugiohdb/forbidden_limited.action?request_locale=en",
+        "sha256": "0e293469e72d6ef6c755b54de868020d9f9e7c624e4ce79dda835840d28264fb"
+      },
+      {
+        "url": "https://www.db.yugioh-card.com/yugiohdb/forbidden_limited.action?request_locale=fr",
+        "sha256": "2d326a10ef582192c90f5bd8892ffcb95dd8a3fd504a35e1b3fec9315fabe364"
+      }
+    ]
+  },
+  "entries": [
+    {
+      "name": "AGIDO THE ANCIENT SENTINEL",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "62320425"
+      ],
+      "cid": 17606,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "AMORPHAGE GOLIATH",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "69072185"
+      ],
+      "cid": 12303,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "AMORPHAGE SLOTH",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "32687071"
+      ],
+      "cid": 12302,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ARCHLORD KRISTYA",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "59509952"
+      ],
+      "cid": 8283,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ARCHNEMESES PROTOS",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "6728559"
+      ],
+      "cid": 14994,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ARTIFACT MJOLLNIR",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "80237445"
+      ],
+      "cid": 13398,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ARTIFACT SCYTHE",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "20292186"
+      ],
+      "cid": 11195,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BARRIER STATUE OF THE DROUGHT",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "19740112"
+      ],
+      "cid": 6886,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BARRIER STATUE OF THE INFERNO",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "47961808"
+      ],
+      "cid": 6884,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BARRIER STATUE OF THE STORMWINDS",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "73356503"
+      ],
+      "cid": 6885,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BARRIER STATUE OF THE TORRENT",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "10963799"
+      ],
+      "cid": 6883,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BLACKWING - GOFU THE VAGUE SHADOW",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "9929398"
+      ],
+      "cid": 12412,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BLOCK DRAGON",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "94689206"
+      ],
+      "cid": 12433,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CYBER-STEIN",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "69015963"
+      ],
+      "cid": 4426,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DANDYLION",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "15341821"
+      ],
+      "cid": 6654,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DIMENSION SHIFTER",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "91800273"
+      ],
+      "cid": 14740,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DJINN RELEASER OF RITUALS",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "8903700"
+      ],
+      "cid": 8472,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ECLIPSE WYVERN",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "51858306"
+      ],
+      "cid": 9957,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ELFNOTE TINIA",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "59581480"
+      ],
+      "cid": 22117,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FIBER JAR",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "78706415"
+      ],
+      "cid": 5371,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FISHBORG BLASTER",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "93369354"
+      ],
+      "cid": 8318,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FOSSIL DYNA PACHYCEPHALO",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "42009836"
+      ],
+      "cid": 7405,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GIMMICK PUPPET NIGHTMARE",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "55204071"
+      ],
+      "cid": 10695,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GRINDER GOLEM",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "75732622"
+      ],
+      "cid": 7386,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "JOWGEN THE SPIRITUALIST",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "41855169"
+      ],
+      "cid": 5247,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "K9-04 NOROI",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "47960073"
+      ],
+      "cid": 21791,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KELBEK THE ANCIENT VANGUARD",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "25926710"
+      ],
+      "cid": 17605,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KEWL TUNE ROTARY",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "17209452"
+      ],
+      "cid": 22531,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LEVEL EATER",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "57421866"
+      ],
+      "cid": 8440,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MAGICAL SCIENTIST",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34206604"
+      ],
+      "cid": 5657,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MAGICIANS' SOULS",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "97631303"
+      ],
+      "cid": 14906,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MAXX \"C\"",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23434538"
+      ],
+      "cid": 9455,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NATURIA ROSEWHIP",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "61049315"
+      ],
+      "cid": 8102,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PHARAONIC ADVENT",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23099524"
+      ],
+      "cid": 17726,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PHOENIXIAN CLUSTER AMARYLLIS",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23558733"
+      ],
+      "cid": 8159,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RONINTOADIN",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "1357146"
+      ],
+      "cid": 8809,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SPELL CANCELLER",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "84636823"
+      ],
+      "cid": 5594,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SPYRAL MASTER PLAN",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "91258852"
+      ],
+      "cid": 12825,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "THE TYRANT NEPTUNE",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "88071625"
+      ],
+      "cid": 8733,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "VICTORY DRAGON",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "44910027"
+      ],
+      "cid": 5868,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "WIND-UP HUNTER",
+      "cardType": "Monster/Effect",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "16923472"
+      ],
+      "cid": 9742,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "AERIAL EATER",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "28143384"
+      ],
+      "cid": 20427,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ALBION THE BRANDED DRAGON",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "87746184"
+      ],
+      "cid": 15994,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "AZAMINA ILIA SILVIA",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "46396218"
+      ],
+      "cid": 20506,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RED-EYES DARK DRAGOON",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "37818794"
+      ],
+      "cid": 14952,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUPREME KING DRAGON STARVING VENOM",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "43387895"
+      ],
+      "cid": 13077,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TEARLAMENTS KITKALLOS",
+      "cardType": "Monster/Fusion",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "92731385"
+      ],
+      "cid": 17444,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "APOLLOUSA, BOW OF THE GODDESS",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "4280258",
+        "4280259"
+      ],
+      "cid": 14496,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CHARMER QUARTET IN BLOOM",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "27519978"
+      ],
+      "cid": 22559,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CROSS-SHEEP",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "50277355"
+      ],
+      "cid": 14856,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CRYSTRON HALQIFIBRAX",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "50588353"
+      ],
+      "cid": 13508,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CURIOUS, THE LIGHTSWORN DOMINION",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "98095162"
+      ],
+      "cid": 13492,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GUARDRAGON AGARPAIN",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "59537380"
+      ],
+      "cid": 14130,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GUARDRAGON ELPY",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "86148577"
+      ],
+      "cid": 14128,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HEAVYMETALFOES ELECTRUMITE",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "24094258"
+      ],
+      "cid": 13507,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ISOLDE, TWO TALES OF THE NOBLE KNIGHTS",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "59934749"
+      ],
+      "cid": 13500,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KNIGHTMARE GOBLIN",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "39064822"
+      ],
+      "cid": 13598,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KNIGHTMARE GRYPHON",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "65330383"
+      ],
+      "cid": 13602,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KNIGHTMARE MERMAID",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "3679218"
+      ],
+      "cid": 13597,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LINK DECODER",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "30342076"
+      ],
+      "cid": 18664,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LINKROSS",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "85243784"
+      ],
+      "cid": 15035,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MALISS <Q> WHITE BINDER",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "95454996"
+      ],
+      "cid": 20586,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MECHA PHANTOM BEAST AURORADON",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "44097050"
+      ],
+      "cid": 14940,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MOON OF THE CLOSED HEAVEN",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "71818935"
+      ],
+      "cid": 19932,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PRANK-KIDS MEOW-MEOW-MU",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "25725326"
+      ],
+      "cid": 15528,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PREDAPLANT VERTE ANACONDA",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "70369116"
+      ],
+      "cid": 14944,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PROTECTCODE TALKER",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "58036229"
+      ],
+      "cid": 18511,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "REPRODOCUS",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34989413"
+      ],
+      "cid": 13764,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SARYUJA SKULL DREAD",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "74997493"
+      ],
+      "cid": 13419,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SIMORGH, BIRD OF SOVEREIGNTY",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "72330894"
+      ],
+      "cid": 14935,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SPLASH MAGE",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "59859086"
+      ],
+      "cid": 15034,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SPRIGHT ELF",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "27381364"
+      ],
+      "cid": 17451,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUPERHEAVY SAMURAI SCARECROW",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "33918636"
+      ],
+      "cid": 14337,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TOPOLOGIC GUMBLAR DRAGON",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "22593417"
+      ],
+      "cid": 13836,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "UNION CARRIER",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "83152482"
+      ],
+      "cid": 14932,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ZENNA'S DECEIVING DOLL MAIDENS",
+      "cardType": "Monster/Link",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "7594154"
+      ],
+      "cid": 22992,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "AME NO HABAKIRI NO MITSURUGI",
+      "cardType": "Monster/Ritual",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "13332685"
+      ],
+      "cid": 21349,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BARONNE DE FLEUR",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "84815190"
+      ],
+      "cid": 16386,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BEELZE OF THE DIABOLIC DRAGONS",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34408491"
+      ],
+      "cid": 11011,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BORRELOAD SAVAGE DRAGON",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "27548199"
+      ],
+      "cid": 14114,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CHAOS RULER, THE CHAOTIC MAGICAL DRAGON",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "3040496"
+      ],
+      "cid": 15277,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CRYSTAL WING SYNCHRO DRAGON",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "50954680"
+      ],
+      "cid": 12321,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CUPSY★YUMMY WAY",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "31603289"
+      ],
+      "cid": 21368,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "F.A. DAWN DRAGSTER",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "33158448"
+      ],
+      "cid": 13710,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HERALD OF THE ARC LIGHT",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "79606837"
+      ],
+      "cid": 11384,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HOT RED DRAGON ARCHFIEND KING CALAMITY",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "62242678"
+      ],
+      "cid": 12080,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NATURIA BEAST",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "33198837"
+      ],
+      "cid": 7969,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PHANTASMAL LORD ULTIMITL BISHBAALKIN",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "90884403"
+      ],
+      "cid": 12258,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PSY-FRAMELORD OMEGA",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "74586817"
+      ],
+      "cid": 12074,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TEMPEST MAGICIAN",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "63101919"
+      ],
+      "cid": 8085,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TRISHULA, DRAGON OF THE ICE BARRIER",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "52687916"
+      ],
+      "cid": 8732,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "XX-SABER GOTTOMS",
+      "cardType": "Monster/Synchro",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "52352005"
+      ],
+      "cid": 8334,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ABYSS DWELLER",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "21044178"
+      ],
+      "cid": 10354,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BAHAMUT SHARK",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "440556"
+      ],
+      "cid": 10332,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BEATRICE, LADY OF THE ETERNAL",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "27552504"
+      ],
+      "cid": 12108,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CXYZ GIMMICK PUPPET FANATIX MACHINIX",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "3685372"
+      ],
+      "cid": 20222,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "D/D/D WAVE HIGH KING CAESAR",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "79559912"
+      ],
+      "cid": 13081,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "EVILSWARM OUROBOROS",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "38273745"
+      ],
+      "cid": 10007,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KASHTIRA ARISE-HEART",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "48626373"
+      ],
+      "cid": 18191,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KING OF THE FERAL IMPS",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "11398059"
+      ],
+      "cid": 10537,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LAVALVAL CHAIN",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34086406"
+      ],
+      "cid": 9821,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 16: SHOCK MASTER",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "54719828"
+      ],
+      "cid": 9860,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 41: BAGOOSKA THE TERRIBLY TIRED TAPIR",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "90590303",
+        "90590304"
+      ],
+      "cid": 13163,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 42: GALAXY TOMAHAWK",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "10389142"
+      ],
+      "cid": 10480,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 60: DUGARES THE TIMELESS",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "66011101"
+      ],
+      "cid": 14564,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 67: PAIR-A-DICE SMASHER",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "35772782"
+      ],
+      "cid": 13824,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 86: HEROIC CHAMPION - RHONGOMYNIAD",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "63504681"
+      ],
+      "cid": 11296,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 89: DIABLOSIS THE MIND HACKER",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "95474755"
+      ],
+      "cid": 13166,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 95: GALAXY-EYES DARK MATTER DRAGON",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "58820923"
+      ],
+      "cid": 11651,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER S0: UTOPIC ZEXAL",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "52653092"
+      ],
+      "cid": 11932,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "OUTER ENTITY AZATHOT",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34945480"
+      ],
+      "cid": 11518,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TRUE KING OF ALL CALAMITIES",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "88581108"
+      ],
+      "cid": 12960,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "VARUDRAS, THE FINAL BRINGER OF THE END TIMES",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "70636044"
+      ],
+      "cid": 19886,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ZOODIAC BROADBULL",
+      "cardType": "Monster/Xyz",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "85115440"
+      ],
+      "cid": 12786,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BUTTERFLY DAGGER - ELMA",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "69243953"
+      ],
+      "cid": 5724,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CALLED BY THE GRAVE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "24224830",
+        "24224831"
+      ],
+      "cid": 13619,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CARD OF SAFE RETURN",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "57953380"
+      ],
+      "cid": 5123,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "COLD WAVE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "60682203"
+      ],
+      "cid": 5127,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CONFISCATION",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "17375316"
+      ],
+      "cid": 4900,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CROSSOUT DESIGNATOR",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "65681983"
+      ],
+      "cid": 14627,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DELINQUENT DUO",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "44763025"
+      ],
+      "cid": 4901,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DIMENSION FUSION",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23557835"
+      ],
+      "cid": 5906,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GIANT TRUNADE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "42703248"
+      ],
+      "cid": 4910,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GRACEFUL CHARITY",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "79571449"
+      ],
+      "cid": 4812,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HEAVY STORM",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "19613556"
+      ],
+      "cid": 4891,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KAISER COLOSSEUM",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "35059553"
+      ],
+      "cid": 5605,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LAST WILL",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "85602018"
+      ],
+      "cid": 4885,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MASS DRIVER",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "34906152"
+      ],
+      "cid": 5671,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MYSTIC MINE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "76375976"
+      ],
+      "cid": 14314,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ORIGINAL SINFUL SPOILS - SNAKE-EYE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "89023486"
+      ],
+      "cid": 19199,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PAINFUL CHOICE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "74191942"
+      ],
+      "cid": 4911,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "POT OF GREED",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "55144522"
+      ],
+      "cid": 4844,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SECRET VILLAGE OF THE SPELLCASTERS",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "68462976"
+      ],
+      "cid": 7916,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SMOKE GRENADE OF THE THIEF",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "63789924"
+      ],
+      "cid": 5389,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SOUL CHARGE",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "54447022"
+      ],
+      "cid": 11159,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "THE FORCEFUL SENTRY",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "42829885"
+      ],
+      "cid": 4907,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TRIPLE TACTICS TALENT",
+      "cardType": "Spell",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "25311006"
+      ],
+      "cid": 15296,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ANTI-SPELL FRAGRANCE",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "58921041"
+      ],
+      "cid": 5008,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "APPOINTER OF THE RED LOTUS",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "43262273"
+      ],
+      "cid": 8515,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BRANDED EXPULSION",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "1041278"
+      ],
+      "cid": 17472,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DIMENSIONAL BARRIER",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "83326048"
+      ],
+      "cid": 12668,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GOZEN MATCH",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "53334471"
+      ],
+      "cid": 7934,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HARPIE'S FEATHER STORM",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "87639778"
+      ],
+      "cid": 12900,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "IMPERIAL ORDER",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "61740673"
+      ],
+      "cid": 4960,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LAST TURN",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "28566710"
+      ],
+      "cid": 5406,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RED REBOOT",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23002292"
+      ],
+      "cid": 13622,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RETURN FROM THE DIFFERENT DIMENSION",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "27174286"
+      ],
+      "cid": 6078,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RIVALRY OF WARLORDS",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "90846359"
+      ],
+      "cid": 5622,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ROYAL OPPRESSION",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "93016201"
+      ],
+      "cid": 5399,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SELF-DESTRUCT BUTTON",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "57585212"
+      ],
+      "cid": 5916,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SIXTH SENSE",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "3280747"
+      ],
+      "cid": 5945,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUMMON LIMIT",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "23516703"
+      ],
+      "cid": 7652,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "THERE CAN BE ONLY ONE",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "24207889"
+      ],
+      "cid": 13447,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TRAP DUSTSHOOT",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "64697231"
+      ],
+      "cid": 5446,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ULTIMATE OFFERING",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "80604091",
+        "80604092"
+      ],
+      "cid": 4851,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "VANITY'S EMPTINESS",
+      "cardType": "Trap",
+      "status": "Forbidden",
+      "copyLimit": 0,
+      "codes": [
+        "5851097"
+      ],
+      "cid": 9153,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LEFT ARM OF THE FORBIDDEN ONE",
+      "cardType": "Monster",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "7902349"
+      ],
+      "cid": 4026,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LEFT LEG OF THE FORBIDDEN ONE",
+      "cardType": "Monster",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "44519536"
+      ],
+      "cid": 4024,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RIGHT ARM OF THE FORBIDDEN ONE",
+      "cardType": "Monster",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "70903634"
+      ],
+      "cid": 4025,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RIGHT LEG OF THE FORBIDDEN ONE",
+      "cardType": "Monster",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "8124921"
+      ],
+      "cid": 4023,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ASTROGRAPH SORCERER",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "76794549"
+      ],
+      "cid": 12906,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BYSTIAL DRUISWURM",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "6637331"
+      ],
+      "cid": 17764,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BYSTIAL MAGNAMHUT",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "33854624"
+      ],
+      "cid": 17762,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CUPSY☆YUMMY",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "31425736"
+      ],
+      "cid": 21365,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DRACOTAIL MULULU",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "7375867"
+      ],
+      "cid": 21358,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DROLL & LOCK BIRD",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "94145021",
+        "94145022"
+      ],
+      "cid": 9279,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "EXODIA THE FORBIDDEN ONE",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "33396948",
+        "33396949",
+        "33396950",
+        "33396951"
+      ],
+      "cid": 4027,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "EXT RYZEAL",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "34022970"
+      ],
+      "cid": 20575,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FAIRY TAIL - SNOW",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "55623480"
+      ],
+      "cid": 12441,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GRIFFOH",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "97462632"
+      ],
+      "cid": 22953,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KELDO THE SACRED PROTECTOR",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "63542003"
+      ],
+      "cid": 17603,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "K9-66A JOKUL",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "28642461"
+      ],
+      "cid": 21377,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MALISS <P> DORMOUSE",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "32061192"
+      ],
+      "cid": 20584,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MALISS <P> WHITE RABBIT",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "69272449"
+      ],
+      "cid": 20582,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MATHMECH CIRCULAR",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "36521307"
+      ],
+      "cid": 17430,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MISCELLANEOUSAURUS",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "38572779"
+      ],
+      "cid": 12763,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MUDORA THE SWORD ORACLE",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "99937011"
+      ],
+      "cid": 17604,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PSY-FRAMEGEAR GAMMA",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "38814750"
+      ],
+      "cid": 12070,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUBSTITOAD",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "20663556"
+      ],
+      "cid": 7601,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TEARLAMENTS HAVNIS",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "37961969"
+      ],
+      "cid": 17416,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TEARLAMENTS MERRLI",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "74078255"
+      ],
+      "cid": 17414,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TEARLAMENTS SCHEIREN",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "572850"
+      ],
+      "cid": 17415,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TENPAI DRAGON CHUNDRA",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "91810826"
+      ],
+      "cid": 19859,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "VANQUISH SOUL HOLLIE SUE",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "93156774"
+      ],
+      "cid": 21433,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ZOODIAC RATPIER",
+      "cardType": "Monster/Effect",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "78872731"
+      ],
+      "cid": 12749,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FIENDSMITH'S LACRIMA",
+      "cardType": "Monster/Fusion",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "46640168"
+      ],
+      "cid": 20214,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GEM-KNIGHT MASTER DIAMOND",
+      "cardType": "Monster/Fusion",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "39512984"
+      ],
+      "cid": 10001,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PHANTOM OF YUBEL",
+      "cardType": "Monster/Fusion",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "80453041"
+      ],
+      "cid": 20037,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "LINKURIBOH",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "41999284"
+      ],
+      "cid": 13346,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PERFECTRON HYDRADRIVE DRAGON",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "13203964"
+      ],
+      "cid": 22743,
+      "effectiveDate": "2026-11-11"
+    },
+    {
+      "name": "STRIKER DRAGON",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "73539069"
+      ],
+      "cid": 14721,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUMMON SORCERESS",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "61665245"
+      ],
+      "cid": 13554,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUNAVALON DRYAS",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "93896655"
+      ],
+      "cid": 15861,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUNVINE HEALER",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "65563871"
+      ],
+      "cid": 15866,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "YUMMY★SNATCHY",
+      "cardType": "Monster/Link",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "30581601",
+        "30581602"
+      ],
+      "cid": 21371,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "T.G. HYPER LIBRARIAN",
+      "cardType": "Monster/Synchro",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "90953320"
+      ],
+      "cid": 9554,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DAIGUSTO EMERAL",
+      "cardType": "Monster/Xyz",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "581014"
+      ],
+      "cid": 9822,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER 40: GIMMICK PUPPET OF STRINGS",
+      "cardType": "Monster/Xyz",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "75433814"
+      ],
+      "cid": 10216,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NUMBER C40: GIMMICK PUPPET OF DARK STRINGS",
+      "cardType": "Monster/Xyz",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "69170557"
+      ],
+      "cid": 11015,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RYZEAL DETONATOR",
+      "cardType": "Monster/Xyz",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "34909328"
+      ],
+      "cid": 20578,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SUPERDREADNOUGHT RAIL CANNON GUSTAV MAX",
+      "cardType": "Monster/Xyz",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "56910167"
+      ],
+      "cid": 9963,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "\"A CASE FOR K9\"",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "80181649"
+      ],
+      "cid": 21385,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BONFIRE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "85106525",
+        "85106526"
+      ],
+      "cid": 19027,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BRANDED FUSION",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "44362883"
+      ],
+      "cid": 17066,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BRANDED IN HIGH SPIRITS",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "29948294"
+      ],
+      "cid": 16541,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BRANDED OPENING",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "36637374"
+      ],
+      "cid": 16243,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "BRILLIANT FUSION",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "7394770"
+      ],
+      "cid": 11840,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CARD DESTRUCTION",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "72892473"
+      ],
+      "cid": 4821,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CARD OF DEMISE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "59750328"
+      ],
+      "cid": 5576,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CHAIN STRIKE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "91623717"
+      ],
+      "cid": 6904,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CHAOS SPACE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "99266988"
+      ],
+      "cid": 15478,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "CHICKEN GAME",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "67616300"
+      ],
+      "cid": 11851,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DIVINE WIND OF MIST VALLEY",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "15854426"
+      ],
+      "cid": 9350,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FINAL COUNTDOWN",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "95308449"
+      ],
+      "cid": 5788,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "FOOLISH BURIAL",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "81439173",
+        "81439174"
+      ],
+      "cid": 5236,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GATEWAY OF THE SIX",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "27970830"
+      ],
+      "cid": 8602,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "GOLD SARCOPHAGUS",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "75500286"
+      ],
+      "cid": 6161,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "HARPIE'S FEATHER DUSTER",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "18144506",
+        "18144507",
+        "18144508"
+      ],
+      "cid": 4678,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "INFERNITY LAUNCHER",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "66957584"
+      ],
+      "cid": 8823,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "INSTANT FUSION",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "1845204"
+      ],
+      "cid": 6901,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "INTO THE VOID",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "93946239"
+      ],
+      "cid": 8824,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "KETU DRACOTAIL",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "6153210"
+      ],
+      "cid": 21361,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MAGICAL MID-BREAKER FIELD",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "71650854"
+      ],
+      "cid": 12466,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MONSTER GATE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "43040603"
+      ],
+      "cid": 5980,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MONSTER REBORN",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "83764718",
+        "83764719",
+        "83764720"
+      ],
+      "cid": 4842,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "OBEDIENCE SCHOOLED",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "72537897"
+      ],
+      "cid": 10992,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ONE DAY OF PEACE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "33782437"
+      ],
+      "cid": 9778,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ONE FOR ONE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "2295440",
+        "2295441"
+      ],
+      "cid": 8197,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "POT OF PROSPERITY",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "84211599"
+      ],
+      "cid": 15756,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PROHIBITED POWER PATRON PORTAL - TERMINUS",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "25661743"
+      ],
+      "cid": 22565,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RADIANT TYPHOON CHANT",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "67115133"
+      ],
+      "cid": 21827,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "RAHU DRACOTAIL",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "32548318"
+      ],
+      "cid": 21362,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "REASONING",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "58577036"
+      ],
+      "cid": 5530,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "REINFORCEMENT OF THE ARMY",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "32807846",
+        "32807847",
+        "32807848"
+      ],
+      "cid": 5328,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SANGEN KAIMEN",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "66730191"
+      ],
+      "cid": 19901,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SANGEN SUMMONING",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "30336082"
+      ],
+      "cid": 19900,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SEKKA'S LIGHT",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "24940422"
+      ],
+      "cid": 13616,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SET ROTATION",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "73468603"
+      ],
+      "cid": 12978,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SKY STRIKER MECHA - HORNET DRONES",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "52340444"
+      ],
+      "cid": 13674,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SLASH DRAW",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "71344451"
+      ],
+      "cid": 13814,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SYNCHRO OVERTAKE",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "99243014"
+      ],
+      "cid": 16256,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TERRAFORMING",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "73628505"
+      ],
+      "cid": 5537,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "THAT GRASS LOOKS GREENER",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "11110587"
+      ],
+      "cid": 12801,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TOON BOOKMARK",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "91500017"
+      ],
+      "cid": 15472,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "TOON TABLE OF CONTENTS",
+      "cardType": "Spell",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "89997728"
+      ],
+      "cid": 5474,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MAGICAL EXPLOSION",
+      "cardType": "Trap",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "32723153"
+      ],
+      "cid": 6444,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "NATURIA SACRED TREE",
+      "cardType": "Trap",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "3734202"
+      ],
+      "cid": 11408,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SKILL DRAIN",
+      "cardType": "Trap",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "82732705"
+      ],
+      "cid": 5740,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SOLEMN JUDGMENT",
+      "cardType": "Trap",
+      "status": "Limited",
+      "copyLimit": 1,
+      "codes": [
+        "41420027"
+      ],
+      "cid": 4861,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DRACOTAIL LUKIAS",
+      "cardType": "Monster/Effect",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "75003700"
+      ],
+      "cid": 21354,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "ICE RYZEAL",
+      "cardType": "Monster/Effect",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "8633261"
+      ],
+      "cid": 20574,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SWORD RYZEAL",
+      "cardType": "Monster/Effect",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "35844557"
+      ],
+      "cid": 20572,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "DRACOTAIL ARTHALION",
+      "cardType": "Monster/Fusion",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "33760966"
+      ],
+      "cid": 21359,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "MALISS IN UNDERGROUND",
+      "cardType": "Spell",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "68337209",
+        "68337210"
+      ],
+      "cid": 20588,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "PURRELY SLEEPY MEMORY",
+      "cardType": "Spell",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "21347668"
+      ],
+      "cid": 18524,
+      "effectiveDate": "2026-10-19"
+    },
+    {
+      "name": "SKY STRIKER MOBILIZE - ENGAGE!",
+      "cardType": "Spell",
+      "status": "Semi-Limited",
+      "copyLimit": 2,
+      "codes": [
+        "63166095",
+        "63166096",
+        "63166097"
+      ],
+      "cid": 13671,
+      "effectiveDate": "2026-10-19"
+    }
+  ]
+}

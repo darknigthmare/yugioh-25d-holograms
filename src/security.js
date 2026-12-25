@@ -28,3 +28,13 @@ export function safeImageUrl(value, fallback = '') {
     return fallback;
   }
 }
+
+// A saved preference may still point at an illustration from an older build.
+// Leave the preference in storage while the game uses the plain back.
+export function safeCardBackUrl(value) {
+  const valid = safeImageUrl(value);
+  if (!valid) return '';
+  const path = new URL(valid).pathname;
+  return /^\/(?:custom-card-back\.png$|(?:portraits|sigils|playmats|tokens\/portraits)\/|sealed\/\d+\.webp$|environments\/(?!field-art\/))/i.test(path)
+    ? '' : valid;
+}

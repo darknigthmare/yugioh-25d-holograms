@@ -46,6 +46,7 @@ export class DuelGame {
   constructor(callbacks = {}, options = {}) {
     const callbackOptions = callbacks.options || {};
     this.rulesMode = options.rulesMode || callbackOptions.rulesMode || callbacks.rulesMode || 'strict';
+    this.resolveCard = options.resolveCard;
     const requestedDifficulty = options.aiDifficulty || callbackOptions.aiDifficulty || callbacks.aiDifficulty || 'normal';
     this.aiDifficulty = ['easy', 'normal', 'hard'].includes(requestedDifficulty)
       ? requestedDifficulty
@@ -86,6 +87,7 @@ export class DuelGame {
   reset() {
     this.cancelPendingAsyncWork();
     this._duelGeneration += 1;
+    this._sandboxCardSequence = 0;
     this.triggers.reset();
     this.fieldRules.reset();
     this._flushingScriptedTriggersGeneration = null;
@@ -459,12 +461,26 @@ export class DuelGame {
     const defaultDeck = this.rulesMode === 'strict'
       ? this.createStrictDefaultDeck()
       : [...STARTER_CARDS];
-    const basePlayerDeck = Array.isArray(playerDeck) ? playerDeck : defaultDeck;
-    const baseOpponentDeck = Array.isArray(opponentDeck) ? opponentDeck : defaultDeck;
+    const resolveDeck = cards => this.resolveCard
+      ? Array.from(cards, card => this.resolveCard(card?.id))
+      : cards;
+    const basePlayerDeck = resolveDeck(Array.isArray(playerDeck) ? playerDeck : defaultDeck);
+    const baseOpponentDeck = resolveDeck(Array.isArray(opponentDeck) ? opponentDeck : defaultDeck);
 
     // An explicitly empty Extra Deck is intentional and must stay empty.
-    const basePlayerExtra = Array.isArray(playerExtra) ? playerExtra : [...EXTRA_DECK_CARDS];
-    const baseOpponentExtra = Array.isArray(opponentExtra) ? opponentExtra : [...EXTRA_DECK_CARDS];
+    const basePlayerExtra = resolveDeck(Array.isArray(playerExtra) ? playerExtra : [...EXTRA_DECK_CARDS]);
+    const baseOpponentExtra = resolveDeck(Array.isArray(opponentExtra) ? opponentExtra : [...EXTRA_DECK_CARDS]);
+
+    if (this.resolveCard && (
+      [...basePlayerDeck, ...baseOpponentDeck].some(card => !card || card.belongsInExtraDeck || card.extra_type)
+      || [...basePlayerExtra, ...baseOpponentExtra].some(card => !card || !(card.belongsInExtraDeck || card.extra_type))
+    )) {
+      const issues = ['Carte inconnue ou section de Deck incorrecte.'];
+      this.log(`Deck refusé : ${issues[0]}`, 'danger');
+      this.callbacks.onAnimation({ type: 'deck-invalid', issues });
+      this.stateChanged();
+      return false;
+    }
 
     if (basePlayerDeck.length === 0 || baseOpponentDeck.length === 0) {
       const issues = ['Le Main Deck ne peut pas être vide.'];
@@ -492,11 +508,12 @@ export class DuelGame {
     let opponentInstances = [];
 
     if (this.rulesMode === 'sandbox') {
+      // Native templates include 64-bit race masks which JSON cannot encode.
       while (playerInstances.length < 25) {
-        playerInstances.push(...JSON.parse(JSON.stringify(basePlayerDeck)));
+        playerInstances.push(...structuredClone(basePlayerDeck));
       }
       while (opponentInstances.length < 25) {
-        opponentInstances.push(...JSON.parse(JSON.stringify(baseOpponentDeck)));
+        opponentInstances.push(...structuredClone(baseOpponentDeck));
       }
     } else {
       playerInstances = JSON.parse(JSON.stringify(basePlayerDeck));
@@ -590,19 +607,35 @@ export class DuelGame {
     return cardState;
   }
 
-  /**
-   * Adds external card data to a hand while preserving the CardState contract.
-   * This is used by the sandbox card search, whose API results are plain objects.
-   */
+  /** The public search accepts only a passcode, never API statistics or art. */
+  addSandboxCard(id) {
+    if (this.rulesMode !== 'sandbox' || this.winner || this._duelEnded || this.isResolvingAction
+      || this.currentTurn !== 'player' || !['main1', 'main2'].includes(this.currentPhase)) return null;
+    const template = this.resolveCard?.(id);
+    if (!template) return null;
+    if (!template.belongsInExtraDeck && !template.extra_type) return this.addCardToHand(template);
+    const card = new CardState(template);
+    card.uid = `p_sandbox_${++this._sandboxCardSequence}_${card.id}`;
+    card.ownerId = card.controllerId = 'player';
+    card.location = 'extra_deck';
+    this.playerExtraDeck.push(card);
+    this.stateChanged();
+    return card;
+  }
+
   addCardToHand(cardData, target = 'player') {
     if (!cardData || (target !== 'player' && target !== 'opponent')) return null;
+    if (this.resolveCard) {
+      cardData = this.resolveCard(cardData.id);
+      if (!cardData || cardData.belongsInExtraDeck || cardData.extra_type) return null;
+    }
 
     const cardState = cardData instanceof CardState ? cardData : new CardState(cardData);
     if (this.rulesMode === 'strict' && !this.isStrictlySupportedMainDeckCard(cardState)) {
       this.log(`Mode TCG strict : **${cardState.name}** ne peut pas être ajouté à la Main par le Sandbox.`, 'danger');
       return null;
     }
-    cardState.uid = `${target === 'player' ? 'p' : 'o'}_sandbox_${Date.now()}_${cardState.id}`;
+    cardState.uid = `${target === 'player' ? 'p' : 'o'}_sandbox_${++this._sandboxCardSequence}_${cardState.id}`;
     cardState.ownerId = target;
     cardState.controllerId = target;
     cardState.location = 'hand';
@@ -761,7 +794,7 @@ export class DuelGame {
       const cardsToDiscard = hand.length - this.turn.handLimit;
       if (this.currentTurn === 'player') {
         this.isDiscarding = true;
-        this.log(`Limite de main TCG : Vous devez vous défausser de ${cardsToDiscard} carte(s). Double-cliquez sur vos cartes en main.`, 'danger');
+        this.log(`Limite de main de ${this.turn.handLimit}. Choisissez ${cardsToDiscard} carte${cardsToDiscard > 1 ? 's' : ''} dans votre main, puis confirmez la défausse.`, 'danger');
         this.stateChanged();
         return false;
       } else {
@@ -770,7 +803,9 @@ export class DuelGame {
           this.opponentHand.splice(this.opponentHand.indexOf(card), 1);
           this.field.sendToGraveyard(card, 'opponent');
           this.log(`L'adversaire se défausse de **${card.name}** pour la limite de main.`, 'opponent');
-          this.callbacks.onAnimation({ type: 'lp-loss', target: 'opponent', damage: 0 });
+          if (card.location === 'graveyard') {
+            this.callbacks.onAnimation({ type: 'discard', target: card.ownerId || 'opponent', card, publicDiscard: true });
+          }
         }
       }
     }
@@ -789,7 +824,9 @@ export class DuelGame {
     this.field.sendToGraveyard(card, 'player');
 
     this.log(`Vous défaussez **${card.name}** pour la limite de main.`, 'player');
-    this.callbacks.onAnimation({ type: 'discard', target: 'player', card });
+    if (card.location === 'graveyard') {
+      this.callbacks.onAnimation({ type: 'discard', target: card.ownerId || 'player', card, publicDiscard: true });
+    }
 
     if (this.playerHand.length <= this.turn.handLimit) {
       this.isDiscarding = false;
@@ -797,9 +834,8 @@ export class DuelGame {
       this.stateChanged();
 
       this.scheduleAction(() => {
-        this.phases.currentTurnOwner = 'opponent';
-        this.phases.currentPhase = 'draw';
-        this.phases.turnCount++;
+        if (this.currentPhase !== 'end' || this.currentTurn !== 'player' || this.isDiscarding) return;
+        this.phases.nextPhase();
         this.startPhaseFlow();
       }, 800);
     } else {

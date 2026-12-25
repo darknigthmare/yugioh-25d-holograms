@@ -1,3 +1,5 @@
+import { identityResults } from './CardIdentity.js';
+import evidence from './FieldAtlasEvidence.json' with { type: 'json' };
 import { FIELD_SPELL_ENVIRONMENT_CATALOG, FIELD_SPELL_CATALOGUE_ADDITIONS } from './FieldSpellEnvironmentCatalog.js';
 import { FIELD_SPELL_CARD_DATA_SNAPSHOT } from './FieldSpellCardDataSnapshot.js';
 import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
@@ -39,6 +41,8 @@ export const FIELD_SPELL_COVERAGE = Object.freeze(FIELD_SPELL_ENVIRONMENT_CATALO
   const rules = rulesById.get(entry.cardId);
   return Object.freeze({
     ...entry,
+    tcgLimit: evidence.catalogue[entry.cardId]?.limit ?? null,
+    scenarioCount: evidence.catalogue[entry.cardId]?.scenarios ?? 0,
     localizedName: rules?.name || entry.name,
     publication: FIELD_SPELL_CATALOGUE_ADDITIONS[entry.cardId] || null,
     sourceArtUrl: reference?.assetPath || null,
@@ -85,9 +89,15 @@ function searchText(value) {
 
 export function filterFieldSpellCoverage({ query = '', status = 'all', engine = 'legacy' } = {}, entries = FIELD_SPELL_COVERAGE) {
   const search = searchText(query.trim());
+  const ids = new Set(search ? identityResults(query, 15000) : []);
   const passcode = /^\d+$/.test(search) ? search.replace(/^0+(?=\d)/, '') : null;
   return entries.filter(card => {
     const available = engine === 'native' ? card.nativeGameplayAvailable : card.gameplayImplemented;
+    if (status === 'eligible' && !(card.tcgLimit > 0)) return false;
+    if (status === 'restricted' && ![1, 2].includes(card.tcgLimit)) return false;
+    if (status === 'forbidden' && card.tcgLimit !== 0) return false;
+    if (status === 'outside' && card.tcgLimit !== null) return false;
+    if (status === 'three-plus' && !(card.scenarioCount >= 3)) return false;
     if (status === 'playable' && !available) return false;
     if (status === 'pending-rules' && available) return false;
     if (status === 'native-effect-tested' && !card.nativeEffectTested) return false;
@@ -95,7 +105,7 @@ export function filterFieldSpellCoverage({ query = '', status = 'all', engine = 
     if (status === 'pending-model' && card.hasInspectedGeometry) return false;
     if (status === 'source-reconstructed' && !card.hasSourceReconstructedGeometry) return false;
     if (status === 'pending-reconstruction' && card.hasSourceReconstructedGeometry) return false;
-    return !search || (passcode !== null && card.cardId === passcode)
-      || searchText(`${card.name} ${card.localizedName} ${card.cardId} ${card.rulesText || ''}`).includes(search);
+    return !search || ids.has(Number(card.cardId)) || (passcode !== null && card.cardId === passcode)
+      || searchText(`${card.name} ${card.localizedName} ${card.cardId} ${card.rulesText || ''} ${card.effectText || ''}`).includes(search);
   });
 }

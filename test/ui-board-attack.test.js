@@ -1,3 +1,4 @@
+import { tokenDisplayName } from '../src/ui/TokenNames.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -70,7 +71,8 @@ async function fixture({ startingPlayer = 'opponent', defender, extraAttacker = 
   const fieldListeners = new Map();
   const field = { addEventListener: (name, listener) => fieldListeners.set(name, listener),
     dispatch: event => fieldListeners.get('click')?.(event) };
-  const context = vm.createContext({ game, selectedHandUid: null, selectedAttackerIndex: null,
+  const context = vm.createContext({ game, tokenDisplayName, selectedHandUid: null, selectedAttackerIndex: null,
+    battleTargeting: { clear() {}, refresh() {} },
     activeDialog: null, pendingDecisionResolver: null,
     document: {
       getElementById: id => id === 'parallax-container' ? field : null,
@@ -265,6 +267,50 @@ test('CSS 3D forwarding preserves native zone events and refuses coordinate-free
     const control = f.forwardAt(target, { clientX: 5, clientY: 5, control: true });
     assert.equal(control.prevented, false);
     assert.deepEqual(f.submissions, []);
+    assert.equal(f.game.opponentLP, 8000);
+  } finally { f.game.dispose(); }
+});
+
+test('a Battle Phase monster menu keeps the effect command and target selection independent', async () => {
+  const f = await fixture({ defender: {} });
+  try {
+    const attacker = f.getZone('player', 'monster', 0);
+    const available = f.game.getAvailableActions.bind(f.game);
+    const uid = f.game.playerMonsters[0].uid;
+    const effect = { kind: 'SELECT_ACTIVATE', id: 'offered', label: 'Effet rapide', cardUid: uid };
+    f.game.getAvailableActions = side => ({ ...available(side), nativeActions: [effect] });
+    const requests = [], answers = [], calls = [];
+    f.context.requestUiDecision = async request => { requests.push(request); return answers.shift(); };
+    f.game.activateNativeAction = async id => { calls.push(id); };
+    answers.push(null, effect.id, 'attack');
+    await attacker.click();
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(Array.from(requests[0].choices, choice => choice.value), ['attack', effect.id]);
+    await attacker.click();
+    assert.deepEqual(calls, [effect.id]);
+    assert.equal(f.context.selectedAttackerIndex, null);
+    await attacker.click();
+    assert.equal(f.context.selectedAttackerIndex, 0);
+    assert.equal(f.getZone('opponent', 'monster', 3).classList.contains('can-target'), true);
+    await attacker.click();
+    assert.equal(requests.length, 3, 'deselecting the attacker does not open another effect menu');
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.deepEqual(f.submissions, []);
+  } finally { f.game.dispose(); }
+});
+
+test('a vanished defender cannot silently turn into a direct attack', async () => {
+  const f = await fixture({ defender: {} });
+  try {
+    await f.getZone('player', 'monster', 0).click();
+    const defender = f.getZone('opponent', 'monster', 3);
+    const get = f.game.getMonsterEntry.bind(f.game);
+    f.game.getMonsterEntry = (side, reference) => side === 'opponent' ? null : get(side, reference);
+    await defender.click();
+    assert.deepEqual(f.submissions, []);
+    assert.equal(f.context.selectedAttackerIndex, null);
+    assert.equal(defender.classList.contains('can-target'), false);
     assert.equal(f.game.opponentLP, 8000);
   } finally { f.game.dispose(); }
 });

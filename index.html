@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Yu-Gi-Oh! 2.5D Hologram Duel Simulator</title>
-  <link rel="icon" type="image/png" href="/custom-card-back.png">
+  <link rel="icon" type="image/webp" href="/sealed/marque-fr.webp">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/src/ui/MatchClock.css">
+  <link rel="stylesheet" href="/src/ui/DuelistAvatarPicker.css">
 </head>
 <body>
   <a class="skip-link" href="#parallax-container">Aller au plateau de duel</a>
@@ -19,23 +21,41 @@
         Bienvenue dans l'arène holographique de KaibaCorp. Choisissez votre Deck de départ ou construisez-le sur mesure avant de commencer le duel.
       </p>
 
+      <div class="campaign-entry sealed-entry">
+        <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
+        <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
+      </div>
+      <div class="campaign-entry">
+        <div><strong>CARTES ET ÉDITIONS</strong><p id="artwork-status">Recherchez une carte par nom ou numéro et consultez ses images locales.</p></div>
+        <button type="button" class="btn" id="btn-open-artwork">BIBLIOTHÈQUE</button>
+      </div>
+      <div class="campaign-entry">
+        <div><strong>GALERIE DES MONSTRES</strong><p>Consultez les cartes, comparez les illustrations et composez votre Deck.</p></div>
+        <button type="button" id="btn-open-gallery" class="btn">VOIR LES MONSTRES</button>
+      </div>
+      <div class="campaign-entry">
+        <div><strong>MAGIES ET PIÈGES</strong><p>Recherchez un effet, essayez les animations et ajoutez des cartes à votre Deck.</p></div>
+        <button type="button" id="btn-open-sigils" class="btn">VOIR LES CARTES</button>
+      </div>
       <div class="campaign-entry">
         <div><strong>PARCOURS SOLO · 12 DÉFIS</strong><p id="campaign-summary">Découvrez les mécaniques, puis visez les médailles.</p></div>
         <button type="button" id="btn-open-campaign" class="btn btn-magenta">OUVRIR LE PARCOURS</button>
       </div>
       <div id="duelist-avatar-picker-root"></div>
-      <details class="coverage-disclosure"><summary>Ce que ce simulateur prend réellement en charge</summary>
-        <p id="simulator-card-coverage">Projet fan non officiel. Le mode strict porte sur les cartes locales implémentées. Le catalogue de Terrains distingue les illustrations, les décors 3D et les effets jouables.</p>
+      <details class="coverage-disclosure"><summary>Couverture du jeu · cartes, images et règles</summary>
+        <p id="simulator-card-coverage">Projet fan non officiel. Les chiffres portent sur le catalogue embarqué.</p>
+        <div id="duel-coverage"></div>
+        <p>Le jeu affiche les images disponibles et les données de chaque carte. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
         <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. Pas de multijoueur en ligne ni de reprise d’un duel interrompu. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
       <div class="campaign-entry field-atlas-entry">
-        <div><strong>CATALOGUE DES TERRAINS</strong><p>Comparez l’illustration originale, le décor 3D et les règles intégrées.</p></div>
+        <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches, dont 339 avec une illustration à comparer et à projeter sur le plateau.</p></div>
         <button type="button" id="btn-open-field-atlas" class="btn">EXPLORER LES TERRAINS</button>
       </div>
       <div class="campaign-entry token-atlas-entry">
-        <div><strong>ATLAS DES JETONS</strong><p>Explorez les Jetons et leurs modèles 3D, puis retrouvez-les dans le Duel.</p></div>
+        <div><strong>ATLAS DES JETONS</strong><p>Consultez les Jetons, leurs éditions imprimées et les cartes qui les créent.</p></div>
         <button type="button" id="btn-open-token-atlas" class="btn">EXPLORER LES JETONS</button>
       </div>
       <h3 class="free-duel-heading">DUEL LIBRE</h3>
@@ -46,18 +66,18 @@
             <input type="radio" name="game-mode" value="strict" checked>
             <span>
               <strong>TCG Advanced (strict)</strong>
-              <small>Catalogue TCG complet du moteur et liste Advanced du 21/09/2026.</small>
+              <small>Liste Advanced du <span id="tcg-list-date"></span>. Limites à jour au <span id="tcg-list-check"></span>.</small>
             </span>
           </label>
           <label class="config-option">
             <input type="radio" name="game-mode" value="native" aria-describedby="mode-description">
-            <span><strong>Duel libre • tous les Terrains</strong><small>339 Terrains, y compris OCG et cartes annoncées. Sans liste de restrictions.</small></span>
+            <span><strong>Duel libre • tous les Terrains</strong><small>344 Terrains, y compris OCG et cartes annoncées. Sans liste de restrictions.</small></span>
           </label>
           <label class="config-option">
             <input type="radio" name="game-mode" value="sandbox" aria-describedby="mode-description">
             <span>
               <strong>Anime Sandbox</strong>
-              <small>Recherche API et liberté d’expérimentation activées.</small>
+              <small>Cartes du catalogue et effets simplifiés.</small>
             </span>
           </label>
         </fieldset>
@@ -127,12 +147,39 @@
           <button type="button" class="btn" data-builder-preset="joey">JOEY</button>
           <label><input type="checkbox" id="builder-add-to-side"> Ajouter au Side Deck</label>
         </div>
+        <details id="ydk-panel">
+          <summary>Importer ou exporter un Deck YDK</summary>
+          <p>Choisissez un fichier ou collez une liste YDK de 64 Kio maximum. Vérifiez-la avec Ctrl + Entrée ou ⌘ + Entrée. Les corrections restent dans le brouillon jusqu’au remplacement du Deck.</p>
+          <input type="file" id="ydk-file" accept=".ydk,.txt" hidden>
+          <textarea id="ydk-text" aria-describedby="ydk-status" rows="5" spellcheck="false" aria-label="Liste YDK à vérifier" placeholder="#main&#10;89631139&#10;46986414&#10;#extra&#10;!side"></textarea>
+          <div class="builder-toolbar">
+            <button type="button" class="btn" id="ydk-open">Choisir un fichier</button>
+            <button type="button" class="btn" id="ydk-check">Vérifier la liste</button>
+            <button type="button" class="btn" id="ydk-export">Exporter mon Deck</button>
+          </div>
+          <div role="status"><p id="ydk-status"></p><ul id="ydk-issues"></ul></div>
+          <div id="ydk-tools" class="ydk-actions" role="group" aria-label="Corrections de la liste YDK" hidden>
+            <button type="button" class="btn" id="ydk-batch" hidden></button>
+            <button type="button" class="btn" id="ydk-confirm" hidden></button>
+            <button type="button" class="btn" id="ydk-back" hidden>Annuler la sélection</button>
+            <button type="button" class="btn" id="ydk-undo" hidden>Annuler la dernière correction</button>
+          </div>
+          <div id="ydk-suggestions" role="group" aria-label="Lignes à corriger" hidden></div>
+          <section id="ydk-preview" aria-labelledby="ydk-heading" hidden>
+            <h4 id="ydk-heading" tabindex="-1">Modifications de votre Deck</h4>
+            <div id="ydk-comparison"></div>
+            <div class="ydk-actions">
+              <button type="button" class="btn" id="ydk-cancel">Annuler</button>
+              <button type="button" class="btn" id="ydk-apply" hidden>Remplacer mon Deck</button>
+            </div>
+          </section>
+        </details>
         <div class="builder-panels">
           <!-- Card Library List -->
           <div class="builder-panel">
             <div class="panel-subheader">BIBLIOTHÈQUE DE CARTES</div>
             <label for="builder-card-search">Rechercher une carte</label>
-            <input type="search" id="builder-card-search" placeholder="Nom, texte ou numéro de carte">
+            <input type="search" id="builder-card-search" placeholder="Nom FR ou EN, effet, numéro, CID ou édition">
             <label for="builder-card-filter">Type de carte</label>
             <select id="builder-card-filter"><option value="all">Toutes</option><option value="field">Terrains</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
             <p id="builder-catalogue-status" class="config-description" role="status"></p>
@@ -148,6 +195,10 @@
               <span id="deck-size-val">Taille: 0/40</span>
               <span id="deck-validity-badge" class="badge-status danger">Non Valide</span>
             </div>
+            <div class="builder-images">
+              <span id="builder-image-count"></span>
+              <button type="button" class="btn" id="builder-images" hidden>Voir les images du Deck</button>
+            </div>
             <div id="builder-my-deck-list" class="builder-deck-sections">
               <!-- Rendered dynamically -->
             </div>
@@ -159,6 +210,10 @@
     </div>
   </div>
 
+  <div id="monster-gallery-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mg-title" data-dismissible="true" tabindex="-1"></div>
+  <div id="sigil-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="sg-title" data-dismissible="true" tabindex="-1"></div>
+  <div id="artwork-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="al-title" data-dismissible="true" tabindex="-1"></div>
+  <div id="sealed-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="se-title" data-dismissible="true" tabindex="-1"></div>
   <div id="duelist-avatar-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="duelist-avatar-title" data-dismissible="true"></div>
   <div id="token-atlas-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="token-atlas-title" data-dismissible="true"></div>
 
@@ -167,18 +222,49 @@
       <div class="field-atlas-header"><h2 id="field-atlas-title" class="modal-title">CATALOGUE DES TERRAINS</h2><button type="button" id="btn-close-field-atlas" class="btn">RETOUR</button></div>
       <p id="field-atlas-summary" class="config-description">Chargement du catalogue…</p>
       <div class="field-atlas-tools">
-        <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom ou passcode" autocomplete="off"></label>
-        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les Terrains</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option><option value="source-reconstructed">Volumes reconstruits</option><option value="pending-reconstruction">Volumes à reconstruire</option><option value="modeled">Décors étudiés</option><option value="pending-model">Décors à étudier</option></select></label>
+        <label>Catalogue<select id="field-atlas-scope" class="search-input"><option value="illustrated">Atlas illustré · 339</option><option value="text">Fiches sans image · 5</option><option value="complete">Tous les Terrains · 344</option></select></label>
+        <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom, numéro ou texte d’effet" autocomplete="off"></label>
+        <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les statuts</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option></select></label>
       </div>
       <div class="field-atlas-body">
         <div class="field-atlas-browser"><p id="field-atlas-results" role="status" aria-live="polite"></p><div id="field-atlas-list" class="field-atlas-list"></div><div class="field-atlas-pagination"><button type="button" id="field-atlas-prev" class="btn">PRÉCÉDENT</button><button type="button" id="field-atlas-next" class="btn">SUIVANT</button></div></div>
-        <article id="field-atlas-detail" class="field-atlas-detail">
-          <h3 id="field-atlas-name"></h3><p id="field-atlas-passcode"></p><p id="field-atlas-publication"></p>
-          <div class="field-atlas-comparison"><figure><img id="field-atlas-source" width="624" height="624" alt=""><figcaption>Illustration originale conservée intégralement</figcaption></figure><figure><div id="field-atlas-canvas"></div><figcaption id="field-atlas-preview-status" role="status"></figcaption></figure></div>
-          <div class="field-atlas-angles" role="group" aria-label="Angle de la vue 3D"><button type="button" class="btn" data-atlas-angle="0">FACE</button><button type="button" class="btn" data-atlas-angle="0.65">TROIS QUARTS</button><button type="button" class="btn" data-atlas-angle="1.57">CÔTÉ</button></div>
+        <article id="field-atlas-detail" class="field-atlas-detail" data-mode="study" data-focus="both" tabindex="-1" aria-labelledby="field-atlas-name">
+          <div class="field-atlas-heading">
+            <div><h3 id="field-atlas-name"></h3><p id="field-atlas-passcode"></p></div>
+            <button type="button" class="btn" id="field-atlas-add" hidden>Ajouter au Deck</button>
+          </div>
+          <p id="field-atlas-publication"></p>
+          <p id="field-atlas-reference" hidden></p>
+          <p id="field-atlas-feedback" role="status"></p>
+          <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
+            <button type="button" data-atlas-mode="study" aria-pressed="true">Carte et illustration</button>
+            <button type="button" data-atlas-mode="duel" aria-pressed="false">Sur le plateau</button>
+          </div>
+          <div class="field-atlas-comparison"><figure><img id="field-atlas-source" width="624" height="624" alt=""><figcaption>Illustration originale conservée intégralement</figcaption></figure><figure id="field-atlas-print"><img id="field-atlas-scan" alt=""><figcaption>Carte complète · exemplaire fourni</figcaption></figure><figure id="field-atlas-board"><div id="field-atlas-canvas"></div><figcaption id="field-atlas-preview-status" role="status"></figcaption></figure></div>
+          <div class="field-atlas-cameras" hidden role="group" aria-label="Caméra du plateau">
+            <button type="button" data-atlas-camera="player" aria-pressed="true">Joueur</button>
+            <button type="button" data-atlas-camera="diagonal-left" aria-pressed="false">Gauche</button>
+            <button type="button" data-atlas-camera="diagonal-right" aria-pressed="false">Droite</button>
+            <button type="button" data-atlas-camera="overview" aria-pressed="false">Globale</button>
+            <button type="button" data-atlas-camera="console" aria-pressed="false">Console</button>
+          </div>
+          <div class="field-atlas-fx" hidden>
+            <button type="button" class="btn" id="field-atlas-play">Voir l’activation</button>
+            <input id="field-atlas-time" type="range" min="0" max="100" step="1" value="0" aria-label="Progression de l’effet d’activation">
+          </div>
+          <div class="field-atlas-focus" role="group" aria-label="Vue des références">
+            <button type="button" class="btn" data-atlas-focus="both" aria-pressed="true">Comparer</button>
+            <button type="button" class="btn" data-atlas-focus="art" aria-pressed="false">Illustration seule</button>
+            <button type="button" class="btn" data-atlas-focus="card" aria-pressed="false">Carte seule</button>
+          </div>
+          <div class="field-atlas-stats"><span id="field-atlas-limit"></span><span id="field-atlas-scenarios"></span></div>
+          <details id="field-atlas-checks" hidden><summary>Scénarios vérifiés en Duel libre</summary><ul></ul></details>
           <p id="field-atlas-model-status" class="config-description"></p><h4 id="field-atlas-rule-status"></h4><p id="field-atlas-effect"></p><a id="field-atlas-rules-link" target="_blank" rel="noopener noreferrer">Texte officiel Konami</a>
         </article>
-        <p id="field-atlas-empty" hidden>Aucun Terrain ne correspond à cette recherche.</p>
+        <div id="field-atlas-empty" hidden>
+          <p id="field-atlas-empty-message"></p>
+          <button type="button" class="btn" id="field-atlas-expand" hidden>Rechercher dans les 344 fiches</button>
+        </div>
       </div>
     </div>
   </div>
@@ -204,6 +290,11 @@
     <div class="modal-content" tabindex="-1">
       <h2 id="gameover-title" class="modal-title">DUEL TERMINÉ</h2>
       <p id="gameover-text" class="modal-text">Le gagnant est déterminé.</p>
+      <div class="siding-times">
+        <span id="result-match-clock" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="result-side-clock" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="result-side-alert" class="siding-alert hidden" role="status"></span>
+      </div>
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
@@ -220,6 +311,12 @@
         Échangez une carte de votre Main/Extra Deck avec une carte compatible du Side Deck. Les tailles doivent rester identiques.
       </p>
       <p id="side-deck-score" class="match-score-line" aria-live="polite"></p>
+      <div class="siding-times">
+        <span id="side-deck-order" role="status"></span>
+        <span id="side-deck-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
+        <span id="side-deck-countdown" class="match-status hidden" role="timer" aria-live="off"></span>
+        <span id="side-deck-alert" class="siding-alert hidden" role="status"></span>
+      </div>
       <p id="side-deck-feedback" class="config-description" role="status" aria-live="polite"></p>
       <div id="side-deck-editor" class="side-deck-editor"></div>
       <fieldset id="first-player-choice" class="config-group first-player-choice">
@@ -250,23 +347,36 @@
       <div class="scoreboard">
         <!-- Opponent Score -->
         <div class="player-score opponent">
-          <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
+          <button type="button" id="btn-attack-direct" hidden>ATTAQUE DIRECTE</button>
+          <div class="duelist-identity">
+            <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
+            <span class="duel-hand-total" id="opponent-hand-total"></span>
+          </div>
           <div class="lp-display-wrapper">
             <div id="opponent-lp" class="lp-value" aria-hidden="true">8000</div>
+            <div class="duel-life-track" aria-hidden="true"><i id="opponent-life-fill"></i></div>
+            <span id="opponent-life-change" class="duel-life-change" hidden aria-hidden="true"></span>
             <div id="opponent-lp-loss" class="lp-loss-indicator hidden"></div>
           </div>
         </div>
 
-        <!-- VS Spacer -->
-        <div class="vs-divider" style="font-family: var(--font-display); font-weight:900; color:var(--text-dim);">VS</div>
+        <div class="duel-turn" id="duel-turn">
+          <span id="duel-turn-number">VS</span>
+          <strong id="duel-turn-phase"></strong>
+        </div>
 
         <!-- Player Score -->
         <div class="player-score player">
           <div class="lp-display-wrapper">
             <div id="player-lp" class="lp-value" aria-hidden="true">8000</div>
+            <div class="duel-life-track" aria-hidden="true"><i id="player-life-fill"></i></div>
+            <span id="player-life-change" class="duel-life-change" hidden aria-hidden="true"></span>
             <div id="player-lp-loss" class="lp-loss-indicator hidden"></div>
           </div>
-          <span id="player-label" class="player-label">JOUEUR (VOUS)</span>
+          <div class="duelist-identity">
+            <span id="player-label" class="player-label">JOUEUR (VOUS)</span>
+            <span class="duel-hand-total" id="player-hand-total"></span>
+          </div>
         </div>
       </div>
 
@@ -283,8 +393,11 @@
         <button type="button" id="btn-settings" class="btn">OPTIONS</button>
         <button type="button" id="btn-reset" class="btn btn-cancel">ABANDONNER LE DUEL</button>
       </div>
+      <p id="board-fx-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <p id="lp-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     </header>
+
+    <div id="duel-roll-notice" class="duel-roll-notice" hidden aria-hidden="true"></div>
 
     <!-- Left Sidebar: Logs and search engine -->
     <aside class="sidebar-left glass-panel">
@@ -294,6 +407,14 @@
         <div class="panel-header">
           <span>JOURNAL DE COMBAT</span>
         </div>
+        <details id="duel-chain-history" class="duel-chain-history" hidden>
+          <summary>Dernière Chaîne</summary>
+          <ol aria-label="Maillons dans l’ordre de résolution"></ol>
+        </details>
+        <details class="duel-record" id="duel-record" hidden>
+          <summary>Résultats du duel</summary>
+          <ol aria-label="Dernières variations de LP et résultats publics"></ol>
+        </details>
         <div id="log-content" class="log-content" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Journal de combat, zone défilable">
           <!-- Populated dynamically -->
         </div>
@@ -302,17 +423,18 @@
       <!-- Card Search Engine -->
       <div id="sandbox-panel" class="search-panel hidden" aria-hidden="true">
         <div class="panel-header">
-          <span>MODE SANDBOX — CARTES API</span>
+          <span>MODE SANDBOX — CATALOGUE</span>
         </div>
-        <p class="search-note">Ajoutez une carte à votre main pendant votre Main Phase.</p>
+        <p class="search-note">Pendant votre Main Phase, ajoutez une carte à votre main ou à votre Extra Deck selon son type.</p>
         <div class="search-input-wrapper">
           <label class="sr-only" for="search-input">Rechercher une carte dans la base</label>
-          <input type="text" id="search-input" class="search-input" placeholder="Rechercher une carte...">
+          <input type="text" id="search-input" class="search-input" placeholder="Nom ou numéro de carte" maxlength="128">
         </div>
-        <div id="search-results" class="search-results">
-          <!-- Dynamically populated from API -->
+        <div id="search-results" class="search-results" aria-live="polite">
         </div>
       </div>
+      <!-- Nonmodal field prompt; cards and zones remain visible and reachable. -->
+      <section id="board-decision-prompt" class="board-decision-prompt hidden" role="region" aria-label="Choix sur le terrain" tabindex="-1"></section>
     </aside>
 
     <!-- Center Section: 3D Arena -->
@@ -458,7 +580,10 @@
           <li><strong>Combat :</strong> Passez en Battle Phase, cliquez sur votre monstre puis sur une cible rouge.</li>
           <li><strong>Fin du tour :</strong> Le bouton dédié permet de sauter la Battle Phase depuis Main 1. Touchez ensuite une carte surlignée pour répondre ou passez la priorité.</li>
           <li><strong>Effet/position :</strong> Cliquez ou touchez votre monstre puis choisissez l’action ; R change directement sa position.</li>
-          <li><strong>Extra Deck :</strong> Fusion, Synchro, Xyz et Lien utilisent les matériels légaux et les Zones Monstre Extra.</li>
+          <li><strong>Choix dans une pile</strong> Touchez la zone éclairée, puis la carte souhaitée. Échap revient aux zones sans valider.</li>
+          <li><strong>Chaîne</strong> Les Maillons s’affichent dans l’ordre de résolution. Consultez le résultat dans le Journal de combat.</li>
+          <li><strong>Zones condamnées</strong> Les zones barrées redeviennent disponibles quand l’effet prend fin.</li>
+          <li><strong>Extra Deck</strong> Vous pouvez Invoquer un monstre Fusion, Synchro ou Xyz dans une zone principale libre. Les monstres Lien et Pendule face recto venant de l’Extra Deck nécessitent une Zone Monstre Extra ou une zone principale pointée par un monstre Lien.</li>
           <li><strong>Pendule :</strong> Activez deux Échelles aux extrémités, puis utilisez le bouton dédié quand il apparaît.</li>
           <li><strong>Match :</strong> Entre les Duels, échangez une carte compatible avec le Side Deck ; le Dueliste autorisé choisit qui commence.</li>
         </ul>
@@ -477,17 +602,22 @@
 
       <!-- Control Panel -->
       <div class="command-panel">
-        <p id="turn-status" class="turn-status" role="status" aria-live="polite">Choisissez un deck pour commencer.</p>
-        <p id="discard-status" class="discard-status hidden" role="alert">
-          Limite de main : sélectionnez une carte à défausser avec un clic, un toucher, Entrée ou Espace.
-        </p>
-        <div class="phase-indicator-box" role="status" aria-live="polite" aria-label="Phase actuelle : aucune partie en cours">
+        <div class="turn-command">
+          <p id="turn-status" class="turn-status" role="status" aria-live="polite">Choisissez un deck pour commencer.</p>
+          <button type="button" id="btn-shuffle-hand" hidden disabled aria-label="Mélanger ma main" title="Mélanger ma main">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 6h3c5 0 8 12 13 12h4m-4-4 4 4-4 4M2 18h3c2 0 3.5-1.8 5-4m4-5c1.5-2 2.5-3 4-3h4m-4-4 4 4-4 4"/>
+            </svg>
+            Main
+          </button>
+        </div>
+        <div class="phase-indicator-box" role="group" aria-live="polite" aria-label="Phase actuelle : aucune partie en cours">
           <span class="phase-step" id="phase-draw" title="Phase de Pioche" data-phase-label="Phase de Pioche" aria-hidden="true">DP</span>
           <span class="phase-step" id="phase-standby" title="Standby Phase" data-phase-label="Standby Phase" aria-hidden="true">SP</span>
           <span class="phase-step" id="phase-main1" title="Main Phase 1" data-phase-label="Main Phase 1" aria-hidden="true">M1</span>
-          <span class="phase-step" id="phase-battle" title="Battle Phase" data-phase-label="Battle Phase" aria-hidden="true">BP</span>
-          <span class="phase-step" id="phase-main2" title="Main Phase 2" data-phase-label="Main Phase 2" aria-hidden="true">M2</span>
-          <span class="phase-step" id="phase-end" title="End Phase" data-phase-label="End Phase" aria-hidden="true">EP</span>
+          <button type="button" class="phase-step" id="phase-battle" title="Passer en Battle Phase" aria-label="BP · Passer en Battle Phase" data-phase-label="Battle Phase" disabled>BP</button>
+          <button type="button" class="phase-step" id="phase-main2" title="Passer en Main Phase 2" aria-label="M2 · Passer en Main Phase 2" data-phase-label="Main Phase 2" disabled>M2</button>
+          <button type="button" class="phase-step" id="phase-end" title="Terminer le tour en passant en End Phase" aria-label="EP · Terminer le tour en passant en End Phase" data-phase-label="End Phase" disabled>EP</button>
         </div>
         <div class="command-actions">
           <button type="button" id="btn-native-actions" class="btn hidden">ACTIONS DES CARTES</button>
@@ -520,9 +650,6 @@
         <button type="button" id="btn-close-public-zone" class="btn btn-magenta">FERMER</button>
       </div>
     </div>
-
-    <!-- Nonmodal field prompt; cards and zones remain visible and reachable. -->
-    <section id="board-decision-prompt" class="board-decision-prompt hidden" role="region" aria-label="Choix sur le terrain" tabindex="-1"></section>
 
     <!-- Card placement actions stay alongside the field. -->
     <div id="action-modal" class="modal-overlay board-action-prompt hidden" role="dialog" aria-modal="false" aria-labelledby="action-modal-title" aria-describedby="action-modal-description" data-dismissible="true">
@@ -560,18 +687,23 @@
 
           <span class="settings-label">OU CHOISIR UN STYLE PRÉDÉFINI :</span>
           <div class="card-back-presets" role="group" aria-label="Styles de dos prédéfinis">
-            <button type="button" class="btn btn-preset-back" data-url="/custom-card-back.png">KC Holo Blue</button>
             <button type="button" class="btn btn-preset-back" data-url="/cards/small/89631139.jpg">Yeux Bleus</button>
             <button type="button" class="btn btn-preset-back" data-url="">Style Classique</button>
           </div>
-          <label for="select-real-environment">ENVIRONNEMENT DE BASE DE LA VUE RÉELLE :</label>
+          <label for="select-real-environment">COULEURS DE LA VUE RÉELLE</label>
           <select id="select-real-environment" class="search-input" aria-describedby="real-environment-help">
-            <option value="clearing">Clairière boisée</option>
-            <option value="cave">Grotte / Ruines</option>
+            <option value="clearing">Clairière</option>
+            <option value="cave">Grotte</option>
           </select>
           <p id="real-environment-help" class="modal-inline-help">
-            Utilisé uniquement en Vue Réelle lorsqu’aucune Magie de Terrain résolue n’est active.
+            Couleurs de fond en Vue Réelle lorsqu’aucune Magie de Terrain résolue n’est active.
           </p>
+          <fieldset class="duel-mix">
+            <legend>MIXAGE AUDIO</legend>
+            <label for="mix-music">Musique <input type="range" id="mix-music" min="0" max="100" value="100"><output for="mix-music">100 %</output></label>
+            <label for="mix-sfx">Effets <input type="range" id="mix-sfx" min="0" max="100" value="100"><output for="mix-sfx">100 %</output></label>
+            <p id="mix-note">Le réglage est enregistré à chaque changement.</p>
+          </fieldset>
           <button type="button" id="btn-toggle-commentary" class="btn" aria-pressed="true">COMMENTAIRE VOCAL : ON</button>
         </div>
         <button type="button" id="btn-close-settings" class="btn btn-magenta btn-block">APPLIQUER</button>

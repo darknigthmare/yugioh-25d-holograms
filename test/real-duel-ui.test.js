@@ -395,7 +395,8 @@ test('Real view reprojects both scenic fade layers on camera motion and uses the
   const hand = fixture.documentRef.createElement('div');
   fixture.app.appendChild(hand);
   let bounds = { width: 1440.4, height: 800.3 };
-  fixture.field.getBoundingClientRect = () => bounds;
+  let reads = 0;
+  fixture.field.getBoundingClientRect = () => { reads += 1; return bounds; };
   const camera = new PerspectiveCamera(36, 1440 / 800, 0.1, 120);
   camera.position.set(0, 15, 25);
   camera.lookAt(0, 0, 0);
@@ -432,7 +433,9 @@ test('Real view reprojects both scenic fade layers on camera motion and uses the
   camera.fov = 39;
   camera.updateProjectionMatrix();
   const priorRenders = renders;
+  const priorReads = reads;
   cameraUpdate();
+  assert.equal(reads, priorReads, 'no forced layout during camera interpolation');
   assert.equal(renders, priorRenders + 1, 'the board and scenery share one camera update');
   view.backdropLayers.forEach((backdrop, index) => assert.notEqual(backdrop.style.transform, before[index]));
   bounds = { width: 390.2, height: 660.4 };
@@ -442,6 +445,19 @@ test('Real view reprojects both scenic fade layers on camera motion and uses the
     assert.equal(backdrop.style.width, '390px');
     assert.equal(backdrop.style.height, '660px');
   }
+  scene.getCamera = () => null;
+  cameraUpdate();
+  assert.equal(layer.dataset.backdropProjection, undefined);
+  for (const backdrop of view.backdropLayers) {
+    assert.equal(backdrop.dataset.projected, undefined);
+    assert.equal(backdrop.style.transform, '');
+    assert.equal(backdrop.style.width, '');
+    assert.equal(backdrop.style.height, '');
+  }
+  scene.getCamera = () => camera;
+  cameraUpdate();
+  assert.equal(layer.dataset.backdropProjection, 'world');
+  assert.ok(view.backdropLayers.every(backdrop => backdrop.style.width === '390px'));
   assert.equal(fixture.existingCard.parentNode, fixture.existingZone);
   view.dispose();
 });
@@ -801,7 +817,7 @@ test('RealDuelView lazily mounts one non-interactive layer without moving the bo
   );
   assert.equal(
     layer.style.getPropertyValue('--real-environment-backdrop-fallback'),
-    'url("/environments/field-spells/59197169-yami-original.webp")'
+    'none'
   );
   assert.equal(
     layer.style.getPropertyValue('--real-environment-backdrop-opacity'),
@@ -847,6 +863,8 @@ test('RealDuelView crossfades safe dedicated backdrops without moving gameplay n
     umiLayer.style.backgroundImage,
     'url("/environments/field-art/22702055.jpg")'
   );
+  assert.equal(yamiLayer.style.getPropertyValue('--real-painting-edges'), yamiLayer.style.backgroundImage);
+  assert.equal(umiLayer.style.getPropertyValue('--real-painting-edges'), umiLayer.style.backgroundImage);
   assert.equal(fixture.board.parentNode, fixture.wrapper);
   assert.equal(fixture.existingCard.parentNode, fixture.existingZone);
 
@@ -875,9 +893,15 @@ test('RealDuelView crossfades safe dedicated backdrops without moving gameplay n
     child => child.dataset.active === 'true'
   );
   assert.notEqual(chaosLayer.style.backgroundImage, gatewayBackdrop);
+  view.update({ playerFieldSpell: null });
+  const landscape = backdropLayers.find(child => child.dataset.active === 'true');
+  assert.equal(landscape.style.getPropertyValue('--real-painting-edges'), '',
+    'slot recycled for a wide landscape must not retain a previous painting');
+  assert.equal(chaosLayer.style.getPropertyValue('--real-painting-edges'), chaosLayer.style.backgroundImage,
+    'the outgoing artwork retains its own edge colors while fading');
 });
 
-test('RealDuelView exposes only fallback until decode and rejects stale or disposed loads', async () => {
+test('RealDuelView exposes a plain surface until decode and rejects stale or disposed loads', async () => {
   const fixture = createDomFixture();
   const imageHarness = createDeferredImageHarness();
   const view = new RealDuelView({
@@ -899,10 +923,11 @@ test('RealDuelView exposes only fallback until decode and rejects stale or dispo
   );
   assert.equal(imageHarness.requests.length, 1);
   assert.equal(imageHarness.requests[0].src, yamiDedicatedUrl);
+  assert.ok(backdropLayers.every(slot => slot.style.getPropertyValue('--real-painting-edges') === ''));
   assert.equal(
     backdropLayers.find(child => child.dataset.active === 'true')
       .style.backgroundImage,
-    'url("/environments/field-spells/59197169-yami-original.webp")'
+    'none'
   );
   assert.equal(
     backdropLayers.some(child => child.style.backgroundImage.includes(
@@ -921,11 +946,12 @@ test('RealDuelView exposes only fallback until decode and rejects stale or dispo
   assert.equal(
     backdropLayers.find(child => child.dataset.active === 'true')
       .style.backgroundImage,
-    'url("/environments/field-spells/22702055-umi-original.webp")'
+    'none'
   );
 
   imageHarness.requests[0].resolve();
   await flushBackdropDecode();
+  assert.ok(backdropLayers.every(slot => slot.style.getPropertyValue('--real-painting-edges') === ''));
   assert.equal(
     backdropLayers.some(child => child.style.backgroundImage.includes(
       yamiDedicatedUrl
@@ -947,6 +973,7 @@ test('RealDuelView exposes only fallback until decode and rejects stale or dispo
   );
   assert.ok(decodedLayer.style.backgroundImage.includes(umiDedicatedUrl));
   assert.equal(decodedLayer.style.backgroundImage, `url("${umiDedicatedUrl}")`);
+  assert.equal(decodedLayer.style.getPropertyValue('--real-painting-edges'), decodedLayer.style.backgroundImage);
   assert.equal(decodedLayer.style.backgroundSize, 'contain');
   assert.equal(decodedLayer.style.filter, 'none');
   assert.equal(layer.dataset.referenceArt, 'true');

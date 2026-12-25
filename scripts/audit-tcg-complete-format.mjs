@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -15,7 +14,14 @@ import { loadTcgFormatFixture, officialFormatRows, verifyOfficialRow, verifyLife
 const root = path.resolve(new URL('..', import.meta.url).pathname);
 const baseCommit = 'b8e216cd53ccc640366c91755268291afb1840d2';
 const artifactRoot = 'docs/audits/artifacts/tcg-complete-2026-10-08';
+const outputPath = 'docs/audits/artifacts/tcg-advanced-2026-12-20.json';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+// The historical report pins the pre-change code and each unchanged resource.
+// Reading it locally also keeps this audit offline in a partial Git checkout.
+const archive = await readFile(path.join(root,`${artifactRoot}/report.json`));
+assert.equal(digest(archive),'5116ce024f5f97e5536061c588d64b0ddeec65b248b9200623040cb9368bb892');
+const historical = JSON.parse(archive);
+assert.equal(historical.baseCommit,baseCommit);
 const fixture = await loadTcgFormatFixture();
 const sourceRows = officialFormatRows.map(row => verifyOfficialRow(fixture,row));
 const lifecycle = verifyLifecycleCases(fixture);
@@ -28,7 +34,7 @@ assert.equal(targetedChecks.tests,281);assert.equal(targetedChecks.pass,281);ass
 // to the same unchanged CardNameRules module for data-URL module resolution.
 const beforePath = `${artifactRoot}/before-match-engine.js.txt`;
 const beforeBytes = await readFile(path.join(root,beforePath));
-assert.deepEqual(beforeBytes,execFileSync('git',['show',`${baseCommit}:src/core/MatchEngine.js`],{cwd:root}));
+assert.equal(digest(beforeBytes),historical.dependencies.find(d=>d.path===beforePath).sha256);
 const beforeSource = beforeBytes.toString().replace("from './CardNameRules.js'",`from '${pathToFileURL(path.join(root,'src/core/CardNameRules.js')).href}'`);
 const {MatchEngine: BeforeMatchEngine} = await import(`data:text/javascript;base64,${Buffer.from(beforeSource).toString('base64')}`);
 const before = new BeforeMatchEngine();
@@ -88,13 +94,13 @@ for(const filename of ['src/core/MatchEngine.js','src/ui/MatchController.js','sr
 }
 const resourcesPreserved=[];
 for(const filename of ['public/native/card-data.json','public/native/scripts.json','public/native/manifest.json','public/native/field-banlists.json','src/core/CardNameRules.js']) {
-  const bytes=await readFile(path.join(root,filename));const previous=execFileSync('git',['show',`${baseCommit}:${filename}`],{cwd:root,maxBuffer:64*1024*1024});
-  assert.deepEqual(bytes,previous);resourcesPreserved.push({path:filename,byteIdenticalToBase:true,bytes:bytes.length,sha256:digest(bytes)});
+  const bytes=await readFile(path.join(root,filename));const previous=historical.resourcesPreserved.find(d=>d.path===filename);
+  assert.ok(previous.byteIdenticalToBase);assert.equal(digest(bytes),previous.sha256);resourcesPreserved.push({path:filename,byteIdenticalToBase:true,bytes:bytes.length,sha256:digest(bytes)});
 }
-const output={format:'tcg-complete-format-audit-v1',date:'2026-10-08',auditedAtUtc:new Date().toISOString(),ok:true,baseCommit,
+const output={format:'tcg-complete-format-audit-v1',date:TCG_ADVANCED_BANLIST_METADATA.asOf,auditedAtUtc:new Date().toISOString(),ok:true,baseCommit,
   scope:'Complete official Advanced restriction table, trusted CDB copy identities, provider regional eligibility, registered Deck/Side/Match rules and optional KDE-E Swiss expiry; not a certification of all card interactions or every territory-specific promo release.',
   officialList:TCG_ADVANCED_BANLIST_METADATA,officialRowsTested:sourceRows.length,lifecycleCasesTested:lifecycle.length,
-  officialRows:sourceRows,lifecycle,targetedChecks,beforeAfter,unknownListBypass:{beforeAccepted:previousUnknownList,afterRejected:true},
+  officialRows:sourceRows,lifecycle,historicalSeptemberChecks:targetedChecks,beforeAfter,unknownListBypass:{beforeAccepted:previousUnknownList,afterRejected:true},
   catalogue:{canonicalSearchable:catalogue.size,regionalEligibility:regional},premade,campaign,swissPolicy:TCG_SWISS_POLICY,
   resourcesPreserved,dependencies,
   limitations:[
@@ -102,11 +108,11 @@ const output={format:'tcg-complete-format-audit-v1',date:'2026-10-08',auditedAtU
     'CDB TCG scope verifies the pinned provider snapshot, not an official publication date for every card or European promo.',
     'The app clock integration and compiled browser end-to-end evidence are supplied by the root task separately.',
     'These are real catalogue registration and Match state tests, not native in-Duel WASM executions.',
-    'The historical May list stays the historical small local snapshot to preserve existing Match saves; current new Matches use the complete September table.',
+    'Existing May and September Matches retain their saved lists. New Matches use the complete October table.',
     'Physical-event rules about sleeves, marked cards, judge penalties, attendance and translation documents are outside a digital duel runtime.'
   ]};
-await writeFile(path.join(root,`${artifactRoot}/report.json`),JSON.stringify(output,null,2)+'\n');
+await writeFile(path.join(root,outputPath),JSON.stringify(output,null,2)+'\n');
 console.log(JSON.stringify({ok:true,officialRows:sourceRows.length,lifecycleCases:lifecycle.length,
   catalogue:catalogue.size,eligible:regional.eligible,rejected:regional.rejected,
   premade:premade.length,campaign:campaign.length,beforeAfter:beforeAfter.length,
-  report:`${artifactRoot}/report.json`}));
+  report:outputPath}));

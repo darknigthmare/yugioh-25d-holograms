@@ -452,7 +452,8 @@ test('normal and hard AI profiles can use a legal Synchro line while easy does n
 });
 
 test('hand-limit discard pauses End Phase and moves the explicitly chosen card to the Graveyard', async () => {
-  const game = new DuelGame();
+  const animations = [];
+  const game = new DuelGame({ onAnimation: event => animations.push(event) });
   game.startPhaseFlow = () => {};
   game.phases.currentPhase = 'end';
   game.playerHand = Array.from({ length: 7 }, (_, index) => createCard({
@@ -470,6 +471,11 @@ test('hand-limit discard pauses End Phase and moves the explicitly chosen card t
   assert.equal(game.isDiscarding, false);
   assert.ok(game.playerGraveyard.includes(chosen));
   assert.equal(chosen.location, 'graveyard');
+  assert.deepEqual(animations.filter(event => event.type === 'discard'),
+    [{ type: 'discard', target: 'player', card: chosen, publicDiscard: true }]);
+  assert.equal(game.currentPhase, 'draw');
+  assert.equal(game.currentTurn, 'opponent');
+  assert.equal(game.turnCount, 2);
 });
 
 test('a discard timer from an old duel cannot advance a freshly reset duel', async () => {

@@ -1,0 +1,216 @@
+import { scriptCode, setSpellTrap } from './NativeDisruptionStrategy.js';
+
+// The engine supplies attackers first, then legal defenders after costs.
+// The board is only an estimate while deciding whether to initiate a battle.
+// Only a face-up defender can expose stats to this policy.
+function matchup(attack, defender, difficulty) {
+  if (!defender || defender.isSetFaceDown) {
+    const estimate = difficulty === 'hard' ? 1800 : 1200;
+    return { margin: attack - estimate, damage: 0, hidden: true };
+  }
+  const defense = defender.position === 'defense';
+  const margin = attack - (defense ? defender.currentDef : defender.currentAtk);
+  return { margin, damage: defense ? 0 : Math.max(0, margin), hidden: false };
+}
+
+export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp) {
+  const forced = !prompt.to_m2 && !prompt.to_ep;
+  let best = null;
+  for (const [index, ref] of prompt.attacks.entries()) {
+    const card = resolve(ref);
+    if (!card) continue;
+    const attack = card.currentAtk;
+    const direct = ref.can_direct === true;
+    const visible = defenders.map(defender => matchup(attack, defender, difficulty));
+    const promising = direct || visible.some(v => v.margin > 0);
+    if (difficulty !== 'easy' && !forced && !promising) continue;
+    // In hard mode, a direct finish comes first. Otherwise leave the
+    // strongest attacker for later if a weaker one can clear a blocker.
+    const priority = difficulty !== 'hard' ? attack
+      : direct && attack >= lp ? Infinity
+      : visible.some(v => v.damage >= lp) ? Number.MAX_SAFE_INTEGER
+      : promising ? -attack : -Infinity;
+    if (!best || priority > best.priority) best = { index, priority };
+  }
+  return best?.index ?? (forced && prompt.attacks.length ? 0 : null);
+}
+
+export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp) {
+  const attack = attacker.currentAtk;
+  let best;
+  for (const [index, ref] of prompt.selects.entries()) {
+    // Only compare actual targets offered by the core. A hidden card is
+    // scored uniformly without reading its passcode or consulting a mirror.
+    const target = ref.position === 1 || ref.position === 4 ? resolve(ref) : null;
+    const { margin, damage, hidden } = matchup(attack, target, difficulty);
+    // Clear a public monster ahead of an unknown one. On hard, eliminate
+    // the strongest manageable threat unless battle damage can end the duel.
+    const priority = margin <= 0 ? margin : damage >= lp ? Infinity
+      : hidden ? 1 : 2 + (difficulty === 'hard' ? target.currentAtk : damage);
+    if (!best || priority > best.priority) best = { index, priority };
+  }
+  return best?.index;
+}
+
+// The core offers this yes/no choice only for optional replays. There is
+// no new list of legal targets yet. Reassess public stats and the original
+// direct-attack permission, then let the next native prompt choose a target.
+export function continueNativeAttack(attacker, defenders, direct, difficulty) {
+  return direct || !defenders.length || defenders.some(card => matchup(attacker.currentAtk, card, difficulty).margin > 0);
+}
+
+// At the last pre-calculation window use only a boost that changes the
+// outcome, including a lethal attack. The Lua script checks attributes,
+// archetype, timing and costs. No hidden defender or private ID is queried.
+export function useNativeBattleBoost(code, description, battle) {
+  if (!battle || ![37742478, 26914168, 85215458].includes(code)) return false;
+  const { own, other, attacking, opposingLP } = battle;
+  if (!own || own.isSetFaceDown || other?.isSetFaceDown) return false;
+  const kalut = code === 85215458, dark = code === 26914168;
+  if (description !== (BigInt(code) << 20n) + (kalut ? 0n : 1n)) return false;
+  const defending = !attacking && own.position === 'defense';
+  const vsDefense = attacking && other?.position === 'defense';
+  if ((!dark && defending) || (dark && vsDefense) || (!other && !kalut)) return false;
+  const ours = defending ? own.currentDef : own.currentAtk;
+  const theirs = vsDefense ? other.currentDef : other?.currentAtk ?? 0;
+  const margin = ours - theirs;
+  const after = margin + (kalut ? 1400 : other.currentAtk);
+  if (after <= margin) return false;
+  if (margin <= 0 && after > 0) return true;
+  if (defending && margin < 0 && after === 0) return true;
+  return !defending && !vsDefense && margin < opposingLP && after >= opposingLP;
+}
+
+// These are the only optional attack triggers used below. Utopia can
+// legally negate its controller's own attack. Do not spend a material on it.
+const UTOPIA = 84013237, FADER = 19665973, SCARECROW = 18964575;
+const ROYAL_DECREE = 51452091, WIDESPREAD_RUIN = 77754944;
+const LUMENIZE = 57115864, JAVELIN = 96355986;
+
+// Tactical estimates for public continuous effects at attack declaration.
+// The engine still offers every legal response and resolves the actual effect.
+// Never infer how a monster was Summoned from its name or card type.
+const trapImmune = new Set([
+  86188410, 41589166, 72144675, 72566043, 11443677, 44968687 // Wildheart, Shien, Troposphere, Litmus, Tyrant, Fisherman III
+]);
+const effectImmune = new Set([
+  10000090, 10669138, 11738489, 27240101, 67547370, 71222868, 76815942, 86221741, 87182127, 101403030,
+  19700943, 41517789, 86274272 // Dododo Bot, Star Eater and Ulti-Apelio only while attacking
+]);
+const destructionImmune = new Set([34408491, 55410871, 20654247, 37818794]); // Beelze, Chaos MAX, Chaos Dragon, Dragoon
+const destructionTraps = new Set([89041555, 44095762, 75902998, 56120475, WIDESPREAD_RUIN, 22047978]);
+
+export function nativeAttackDefenses(attacker, backRows, enabled, cardReader) {
+  const active = card => card && !card.isSetFaceDown && !card.effectNegated && (card.nativeStatus & enabled);
+  const code = card => scriptCode(card.nativeCode ?? card.id, cardReader);
+  const decree = backRows.some(card => active(card) && code(card) === ROYAL_DECREE);
+  const id = active(attacker) ? code(attacker) : null;
+  const allEffects = effectImmune.has(id);
+  const materials = [1688285, 6511113, 59071624].includes(id) && attacker.xyzMaterials?.length > 0;
+  return {
+    decree, allEffects, trapsIneffective: allEffects || trapImmune.has(id) || materials,
+    indestructible: destructionImmune.has(id), nonTargetDestruction: id === 50939127
+  };
+}
+
+// A tie on highest ATK is decided during resolution. Prefer the actual
+// attacker. Lumenize can still strengthen the attacked LIGHT monster even
+// if the attack itself cannot be negated. Use only offered, visible slots.
+export function attackDefenseTarget(prompt, { attack, chain, selectionHint, cardReader }) {
+  if (!attack?.defending || prompt.min !== 1 || prompt.max !== 1 || !Array.isArray(chain)) return null;
+  const link = chain.at(-1);
+  if (link?.triggering_controller !== prompt.player || link.triggering_location !== 8
+    || link.controller !== prompt.player || link.location !== 8 || link.description !== 0n) return null;
+  const code = scriptCode(link.code, cardReader);
+  let slot;
+  if (code === WIDESPREAD_RUIN && [502, 502n].includes(selectionHint)) slot = attack.attackerSlot;
+  if (code === LUMENIZE && [514, 514n].includes(selectionHint)) slot = attack.defenderSlot;
+  if (!slot) return null;
+  const index = prompt.selects.findIndex(ref => ref.controller === slot.controller && ref.location === 4
+    && ref.sequence === slot.sequence && ref.overlay_sequence == null && [1, 4].includes(ref.position));
+  return index < 0 ? null : [index];
+}
+
+function threatened(attack) {
+  if (!attack) return true;
+  if (!attack.defending) return false;
+  if (!attack.inAttackPosition) return true; // Some monsters use DEF to attack.
+  if (attack.direct) return attack.atk > 0;
+  if (attack.defender == null) return true;
+  return attack.atk > attack.defender
+    || (attack.defendingInAttack && attack.atk > 0 && attack.atk === attack.defender);
+}
+
+export function useNativeAttackTrigger(ref, { attack, cardReader }) {
+  // A single optional trigger comes through SelectEffectYesNo. The
+  // description there is the system question, not the Lua effect string.
+  if (ref.controller !== ref.player || ref.overlay_sequence != null || !attack) return true;
+  const code = scriptCode(ref.code, cardReader);
+  if (code === UTOPIA && ref.location === 4 && [1, 4].includes(ref.position)) return !attack.allEffects && threatened(attack);
+  if (code === FADER && ref.location === 2) return Boolean(attack.direct && threatened(attack));
+  return true;
+}
+
+// Higher ranks win. Prefer a lethal Cylinder, then cards clearing several
+// attackers. Against just one monster conserve mass removal when possible.
+// Only evaluate cards already offered by the native scripts. In particular
+// Drowning, Trap Hole of Spikes and Blast Held by a Tribute each have
+// different requirements on the declared attack.
+function defensiveTrapRank(code, attack) {
+  if (attack?.decree) return 0;
+  // Javelin only reads ATK to gain LP. Lumenize applies its boost to
+  // another card independently of the success of the attack negation.
+  if (attack?.trapsIneffective && code !== JAVELIN && code !== LUMENIZE) return 0;
+  if (destructionTraps.has(code) && (attack?.indestructible
+    || (attack?.nonTargetDestruction && code !== 56120475))) return 0;
+  const multiple = attack?.attackers > 1;
+  switch (code) {
+    case 62279055: return attack?.atk >= attack?.opposingLP ? 10 : 4; // Magic Cylinder
+    case 89041555: return 9; // Blast Held by a Tribute
+    case 47475363: // Drowning Mirror Force
+    case 5650082: // Storming Mirror Force
+    case 44095762: return multiple ? 8 : 5; // Mirror Force
+    case 40838625: return attack?.canSet === false ? 0 : multiple ? 8 : 5; // Quaking
+    case 75902998: // Trap Hole of Spikes
+    case 70342110: return 7; // Dimensional Prison
+    case 56120475: return 6; // Sakuretsu Armor
+    case WIDESPREAD_RUIN: return attack?.highest > attack?.atk ? 1 : 6;
+    case 14315573: return multiple ? 6 : 3; // Negate Attack
+    case 98427577: // Scrap-Iron Scarecrow
+    case 43250041: // Draining Shield
+    case 25642998: // Poseidon Wave
+    case LUMENIZE:
+    case 93138457: return 4; // Sonic Stun
+    case 94561645: return attack?.deckSize === 0 ? 0 : 4; // Counter Gate
+    case 26533075: return 3; // Security Orb
+    case 58169731: // Wall of Disruption
+    case JAVELIN: return 2;
+    case 22047978: return 1; // Battle Break
+    default: return 0;
+  }
+}
+
+export function nativeAttackResponse(prompt, { attack, chain, cardReader }, triggers) {
+  if (attack?.defending === false || !Array.isArray(chain)) return null;
+  // A mandatory attack trigger can open the chain first, clearing the
+  // timing bits. In this case require an active opposing attack on the
+  // synchronized board. Never stack a second defense behind our own.
+  const window = prompt.hint_timing === 0 && (prompt.hint_timing_other === 0x1000
+    || (prompt.hint_timing_other === 0 && chain.length > 0 && attack?.defending));
+  if (!window || chain.some(link => link?.triggering_controller !== 1 - prompt.player)) return null;
+  let best = null;
+  for (const [index, ref] of prompt.selects.entries()) {
+    if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) continue;
+    const code = scriptCode(ref.code, cardReader);
+    let rank = 0;
+    if (!triggers && setSpellTrap(ref) && ref.description === 0n) {
+      rank = defensiveTrapRank(code, attack);
+    } else if (triggers && !attack?.allEffects && code === UTOPIA && ref.location === 4 && [1, 4].includes(ref.position)
+      && ref.description === (BigInt(UTOPIA) << 20n)) rank = 3;
+    else if (ref.location === 2 && (triggers || !attack?.allEffects) && code === (triggers ? FADER : SCARECROW)
+      && ref.description === (BigInt(code) << 20n)) rank = 4;
+    if (rank > (best?.rank ?? 0)) best = { index, rank };
+  }
+  // With an opposing trigger pending, the visible stats may still change.
+  return best && (chain.length || best.rank === 10 || threatened(attack)) ? best.index : null;
+}
