@@ -272,6 +272,8 @@
 .duel-fx[data-fx=stance-attack]::before { animation: stance-turn .45s ease-out reverse both; }
 .duel-fx[data-fx=stance-defense]::before { animation: stance-turn .45s ease-out both; }
 @keyframes stance-turn { from { transform: none; } to { transform: rotate(90deg); } }
+.duel-fx[data-fx=destruction] { color:#ff9e61; }
+.duel-fx[data-fx=destruction]::before { border-style:dashed; }
 .duel-fx[data-fx=token-tribute] { color:#ffd568; }
 .duel-fx[data-fx=token-cost] { color:#ff8966; }
 .duel-fx[data-fx=token-release] { color:#9bffb5; }

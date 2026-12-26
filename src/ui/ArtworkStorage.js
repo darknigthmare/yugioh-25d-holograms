@@ -2,7 +2,7 @@ import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
 import { cardIdentity, cardReference, exactPrintIds, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 export { officialSearch };
-import { artworkOrigin, registerArtwork } from './LocalArtwork.js';
+import { artworkInfo, artworkOrigin, registerArtwork } from './LocalArtwork.js';
 
 const DB = 'duel-local-artwork';
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -188,6 +188,69 @@ export function frenchReviewCsv(items) {
   for (const {id,card,identity,limit} of items.filter(missingFrench)) {
     rows.push([id,identity.en || card.name,identity.passcode || '',limit == null ? 'Hors TCG' : 'TCG',
       identity.editions.join(' · '),identity.cid || '',cardReference(card)?.url || officialSearch(card),frenchReference(card)]);
+  }
+  return csv(rows);
+}
+
+// Read one local Blob at a time, independently of the visible preview. The
+// fingerprints stay in memory and are never exported, persisted or transmitted.
+export async function verifyArtwork(rows, {signal, progress=()=>{},
+  load=id=>request('images', store=>store.get(id)), decode, digest=async data => {
+    if (!globalThis.crypto?.subtle) return null;
+    const bytes = await globalThis.crypto.subtle.digest('SHA-256',await data.arrayBuffer());
+    return new Uint8Array(bytes).join('.');
+  }} = {}) {
+  const groups = new Map(), findings = new Map();
+  for (const row of rows) {
+    if (signal?.aborted) return null;
+    const {id} = row;
+    const stored = artworkInfo(id);
+    if (!stored || sourceOf(row) !== 'personal') continue;
+    const file = await load(id);
+    if (signal?.aborted) return null;
+    const inspected = await inspectArtwork(file,stored.kind,decode).catch(()=>null);
+    const info = inspected?.info;
+    const status = !file ? 'absent' : !info ? 'invalid'
+      : ['width','height','size'].some(k=>info[k]!==stored[k]) ? 'changed' : 'ok';
+    const result = { id, status, info, duplicates:null };
+    findings.set(id,result);
+    if (inspected) {
+      const key = await digest(inspected.data);
+      if (key === null) {
+        if (status === 'ok') result.status = 'uncompared';
+      } else {
+        const first = groups.get(key);
+        if (!first) groups.set(key,result);
+        else {
+          first.duplicates ??= [first.id];
+          first.duplicates.push(id);
+          result.duplicates = first.duplicates;
+        }
+      }
+    }
+    if (signal?.aborted) return null;
+    if (findings.size === 1 || findings.size % 10 === 0) progress(findings.size);
+  }
+  return findings;
+}
+
+export const artworkNeedsReview = result => !!result && (result.status !== 'ok' || !!result.duplicates);
+export function artworkFinding(result) {
+  if (!result) return '';
+  const label = {absent:'Fichier absent',invalid:'Image illisible',changed:'Taille ou dimensions modifiées',
+    ok:'Fichier lisible',uncompared:'Fichier lisible · comparaison indisponible'}[result.status];
+  const ids = result.duplicates;
+  if (!ids) return label;
+  const other = ids[0] === result.id ? ids[1] : ids[0];
+  return label+' · même fichier que '+other+(ids.length > 2 ? ' et '+(ids.length-2)+' autre(s)' : '');
+}
+
+export function artworkReviewCsv(findings, catalogue) {
+  const rows = [['Identifiant','Nom','Numéro imprimé','CID','Vérification','Largeur','Hauteur','Octets','Fiche Konami']];
+  for (const [id,result] of findings) {
+    const row = catalogue.get(id);
+    rows.push([id,row.title,row.identity?.passcode || '',row.identity?.cid || '',artworkFinding(result),
+      result.info?.width || '',result.info?.height || '',result.info?.size || '',officialSearch(row.card)]);
   }
   return csv(rows);
 }

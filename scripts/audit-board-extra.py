@@ -32,6 +32,9 @@ ANCHAMOUFRITE = '52296675'
 FOOLISH = '81439173'
 TOKUSANO, SKULL, BEAST, DRAGON = '50357013', '70781052', '83011277', '89631139'
 PAYMENT_OPENING = [TOKUSANO, SKULL, BEAST, DRAGON, BEAST]
+# Time Wizard (2) and three interchangeable copies of Mystic Tomato (4).
+WIZARD = '71625222'
+TRIPLE_OPENING = [TOKUSANO, BEAST, WIZARD, BEAST, BEAST]
 SHELL = '33365932'
 EFFECT_OPENING = [GENTRUDE, TYPHOON, ANCHAMOUFRITE, *xyz.OPENING[3:]]
 GY_OPENING = [*xyz.OPENING[:2], FOOLISH, *xyz.OPENING[3:]]
@@ -44,8 +47,9 @@ def fixture(scenario):
     # Two independent copies, a legal alternative, and a Fusion which cannot
     # be summoned in this position. Both Xyz monsters need two Level 4s.
     deck['extra'] = [COWBOY, UTOPIA, ULTIMATE, COWBOY]
-    if scenario == 'payment':
-        for index, code in zip([11, 14, 18, 4, 25], PAYMENT_OPENING):
+    if scenario in ('payment', 'triple'):
+        opening = TRIPLE_OPENING if scenario == 'triple' else PAYMENT_OPENING
+        for index, code in zip([11, 14, 18, 4, 25], opening):
             deck['main'][index] = code
     elif scenario == 'extra-effect':
         for index, code in zip([11, 14, 18], EFFECT_OPENING):
@@ -161,6 +165,63 @@ def run(page, url, out, view, scenario):
             id:e.dataset.id, uid:e.dataset.uid, enabled:e.getAttribute('aria-disabled')==='false'
         }))""")
 
+    if scenario == 'triple':
+        assert hand() == Counter(TRIPLE_OPENING)
+        click(f'#player-hand .card-entity[data-id="{TOKUSANO}"]')
+        click('.player-s-zone.active-zone')
+        click('#btn-action-faceup')
+        board.wait_dock(page, 'CHOISIR LES MATÉRIELS')
+        hand_zone = '#player-hand .board-decision-target'
+        copies = page.locator(hand_zone + f'[data-id="{BEAST}"]')
+        wizard = page.locator(hand_zone + f'[data-id="{WIZARD}"]')
+        confirm = page.locator('.board-decision-confirm')
+        ids = copies.evaluate_all('els=>els.map(e=>e.dataset.uid)')
+        assert len(set(ids)) == 3 and wizard.get_attribute('data-payment-value') == '2'
+        def press(item):
+            item.tap() if touch else item.click()
+
+        def ranks():
+            return copies.evaluate_all('els=>els.map(e=>e.dataset.decisionOrder||null)')
+
+        press(wizard)
+        press(copies.nth(1))
+        assert confirm.is_disabled() and copies.first.get_attribute('data-payment-ready') == 'true'
+        press(copies.nth(2))
+        assert confirm.is_enabled() and ranks() == [None, '2', '3']
+        assert '2 + 4 + 4 = 10' in page.inner_text('.board-decision-status')
+        if touch:
+            layout = page.locator('.board-picks').evaluate('''s => ({
+                visible:s.clientWidth, total:s.scrollWidth, controls:[...s.querySelectorAll('button')]
+                    .map(el => [el.offsetWidth, el.offsetHeight])
+            })''')
+            assert layout['visible'] >= layout['total'] - 1
+            assert len(layout['controls']) == 6 and all(min(size) >= 44 for size in layout['controls'])
+            view['layout'] = layout
+        capture('triple')
+        swaps = page.locator('.board-pick-swap')
+        assert swaps.count() == 3
+        press(swaps.nth(1))
+        assert confirm.is_disabled() and wizard.get_attribute('aria-disabled') == 'true'
+        assert copies.first.get_attribute('data-payment-ready') == 'true'
+        capture('triple-edit')
+        press(copies.first)
+        assert ranks() == ['2', None, '3'] and confirm.is_enabled()
+        assert count('gy') == 0
+        capture('triple-changed')
+        click('.board-selection-undo')
+        assert ranks() == [None, '2', '3'] and confirm.is_enabled()
+        press(swaps.nth(1))
+        press(copies.first)
+        assert ranks() == ['2', None, '3'] and count('gy') == 0
+        press(confirm)
+        settle()
+        assert count('gy') == 4 and count('deck') == 33 and sum(hand().values()) == 3
+        assert not page.locator('[data-payment-value], .board-pick, .board-pick-swap').count()
+        remaining = page.locator(f'#player-hand .card-entity[data-id="{BEAST}"]').get_attribute('data-uid')
+        assert remaining == ids[1]
+        view.update(initialCopies=ids, retained=remaining)
+        capture('triple-resolved')
+        return
     if scenario == 'payment':
         # A real exact Level-10 payment from the hand. The two Level 4s
         # have the same name and passcode, but only one copy may be spent.
@@ -467,6 +528,8 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--triple', dest='scenario', action='store_const', const='triple',
+                       help='Pay with three cards and replace the middle choice by an identical copy')
     modes.add_argument('--payment', dest='scenario', action='store_const', const='payment',
                        help='Pay an exact Level total with one of two identical cards in hand')
     modes.add_argument('--effect', dest='scenario', action='store_const', const='extra-effect',

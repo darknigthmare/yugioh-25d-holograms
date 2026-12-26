@@ -257,14 +257,14 @@ function backRowTargets(prompt, source, count) {
 // These Counter Traps have separate activation and summon effects.
 // Lua checks the action, available resources and restrictions (for instance,
 // Scolding must be the player's only Set card in the Spell & Trap Zone).
-const JUDGMENT = 41420027;
+const JUDGMENT = 41420027, JAMMER = 19252988, BRIBE = 77538567, WIRETAP = 34507039;
 const sharedCounters = [
   [JUDGMENT, 0], [84749824, 2000], [40605147, 1500], // Judgment, Warning, Strike
   [92512625, 3000], [82382815, 0] // Scolding, Champion's Vigilance
 ];
 const activationCosts = new Map([
   ...sharedCounters,
-  [3819470, 1000], [34507039, 0], // Seven Tools and Wiretap
+  [3819470, 1000], [WIRETAP, 0], [JAMMER, 0], [BRIBE, 0],
   [77414722, 0], [49010598, 0], [59344077, 0] // Jammer, Divine Wrath and Magic Drain
 ]);
 const summonCosts = new Map([
@@ -290,7 +290,7 @@ function monsterCounter(code, description, summon) {
 
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
-export function counterActivationIndex(prompt, { cardReader, lifePoints }, summon = false) {
+export function counterActivationIndex(prompt, { cardReader, lifePoints, attack }, summon = false) {
   if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
   const costs = summon ? summonCosts : activationCosts;
   let best = null;
@@ -300,13 +300,17 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints }, summo
     const monster = ref.location === MONSTER_ZONE && faceUp(ref.position)
       && monsterCounter(code, ref.description, summon);
     if (!monster) {
-      if (!setSpellTrap(ref) || !costs.has(code)) return;
+      if (attack?.decree || !setSpellTrap(ref) || !costs.has(code)) return;
       const description = code === 3167439 || code === 84965420 ? stringId(code) : 0n;
       if (ref.description !== description) return;
     }
     const cost = monster ? 0 : code === JUDGMENT ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
-    if (!best || cost < best.cost) best = { index, cost };
+    // Re-evaluate the remaining public offers each time priority returns.
+    // Use a battle-only answer first, keeping a general counter for the
+    // next exchange. Dark Bribe gives a draw even on a successful negate.
+    const rank = code === JAMMER ? -2 : code === WIRETAP ? -1 : code === BRIBE ? 1 : 0;
+    if (!best || cost < best.cost || (cost === best.cost && rank < best.rank)) best = { index, cost, rank };
   });
   return best?.index ?? null;
 }

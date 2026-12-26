@@ -278,6 +278,7 @@ function disposeObject3D(root) {
   const materials = new Set();
   const textures = new Set();
   root?.traverse?.(object => {
+    if (object.isInstancedMesh) object.dispose();
     if (object.geometry) geometries.add(object.geometry);
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (material) materials.add(material);
@@ -751,9 +752,9 @@ export class RealDuelScene3D {
       this._createRenderer();
       this._createScene();
       this._attachListeners();
-      this.resize();
+      // Set the camera and backing store before the first lit frame.
+      this.resize(undefined, undefined, { render:false });
       this.updateEnvironment(this.environment);
-      this.render();
     } catch (error) {
       this.webglAvailable = false;
       this._destroyRenderer();
@@ -886,46 +887,32 @@ export class RealDuelScene3D {
       roughness: 0.25
     });
     this._accentMaterials.push(railMaterial);
-    for (const x of [-8.18, 8.18]) {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.34, 20.45),
-        railMaterial
-      );
-      rail.position.set(x, 0.75, 0);
-      rail.castShadow = true;
-      arena.add(rail);
-    }
-    for (const z of [-10.18, 10.18]) {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(16.6, 0.34, 0.28),
-        railMaterial
-      );
-      rail.position.set(0, 0.75, z);
-      rail.castShadow = true;
-      arena.add(rail);
-    }
-
+    // The four rails and seven seams never move independently. Batch
+    // by material, keeping the original dimensions, opacity and shadow flags.
+    const box = new THREE.BoxGeometry(1,1,1);
+    const batch = (name, material, pieces) => {
+      const mesh = new THREE.InstancedMesh(box, material, pieces.length);
+      mesh.name = name;
+      const matrix = new THREE.Matrix4();
+      pieces.forEach(([x,y,z,w,h,d],i) =>
+        mesh.setMatrixAt(i, matrix.makeScale(w,h,d).setPosition(x,y,z)));
+      arena.add(mesh);
+      return mesh;
+    };
+    batch('arena-rails', railMaterial, [
+      ...[-8.18,8.18].map(x => [x,.75,0,.28,.34,20.45]),
+      ...[-10.18,10.18].map(z => [0,.75,z,16.6,.34,.28])
+    ]).castShadow = true;
     const seamMaterial = new THREE.MeshBasicMaterial({
       color: '#151c21',
       transparent: true,
       opacity: 0.7
     });
-    for (let z = -7.5; z <= 7.5; z += 5) {
-      const seam = new THREE.Mesh(
-        new THREE.BoxGeometry(15.7, 0.018, 0.04),
-        seamMaterial
-      );
-      seam.position.set(0, RealDuelScene3D.ARENA_TOP_Y, z);
-      arena.add(seam);
-    }
-    for (const x of [-5.25, 0, 5.25]) {
-      const seam = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, 0.018, 19.7),
-        seamMaterial
-      );
-      seam.position.set(x, RealDuelScene3D.ARENA_TOP_Y, 0);
-      arena.add(seam);
-    }
+    const y = RealDuelScene3D.ARENA_TOP_Y;
+    batch('arena-seams', seamMaterial, [
+      ...[-7.5,-2.5,2.5,7.5].map(z => [0,y,z,15.7,.018,.04]),
+      ...[-5.25,0,5.25].map(x => [x,y,0,.04,.018,19.7])
+    ]);
     this.scene.add(arena);
 
     this.scene.add(this._createConsole({
@@ -1587,7 +1574,7 @@ export class RealDuelScene3D {
     return true;
   }
 
-  resize(width, height) {
+  resize(width, height, { render = true } = {}) {
     if (!this.renderer || !this.camera || !this.root) return false;
     const bounds = this.root.getBoundingClientRect?.();
     const nextWidth = Math.max(
@@ -1611,7 +1598,7 @@ export class RealDuelScene3D {
     this.camera.aspect = nextWidth / nextHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(nextWidth, nextHeight, false);
-    this.render();
+    if (render) this.render();
     this._notifyCameraUpdate();
     return true;
   }

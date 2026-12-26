@@ -21,6 +21,16 @@
         Bienvenue dans l'arène holographique de KaibaCorp. Choisissez votre Deck de départ ou construisez-le sur mesure avant de commencer le duel.
       </p>
 
+      <section id="duel-resume" hidden aria-labelledby="duel-resume-title">
+        <strong id="duel-resume-title">Duel en cours</strong>
+        <p id="duel-resume-detail"></p>
+        <p id="duel-resume-error" role="status"></p>
+        <nav aria-label="Sauvegarde du Duel">
+          <button type="button" class="btn btn-magenta" id="btn-resume-duel">REPRENDRE LE DUEL</button>
+          <button type="button" class="btn" id="btn-delete-duel">EFFACER LA SAUVEGARDE</button>
+        </nav>
+      </section>
+
       <div class="campaign-entry sealed-entry">
         <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
         <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
@@ -219,6 +229,7 @@
         </div>
       </div>
 
+      <p class="modal-inline-help">Duel libre, TCG et Match enregistrent le dernier choix proposé dans ce navigateur. Les deux Decks et les décisions sont conservés localement jusqu’à la fin du Duel. Sur un appareil partagé, pensez à effacer la sauvegarde.</p>
       <div class="start-action-bar"><button type="button" id="btn-start-duel" class="btn btn-magenta">DÉMARRER LE DUEL LIBRE</button></div>
     </div>
   </div>
@@ -421,6 +432,7 @@
       <p id="lp-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     </header>
 
+    <p id="duel-save-warning" hidden role="alert">Sauvegarde impossible. Gardez cette page ouverte.</p>
     <div id="duel-roll-notice" class="duel-roll-notice" hidden aria-hidden="true"></div>
 
     <!-- Left Sidebar: Logs and search engine -->
@@ -702,6 +714,11 @@
     <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" data-dismissible="true">
       <div class="modal-content" tabindex="-1">
         <h2 id="settings-modal-title" class="modal-title">OPTIONS DE PERSONNALISATION</h2>
+        <section id="duel-backup" hidden aria-label="Sauvegarde locale">
+          <strong>Reprise du Duel</strong>
+          <p id="duel-backup-status" role="status"></p>
+          <button type="button" class="btn" id="btn-suspend-duel">SAUVEGARDER ET QUITTER</button>
+        </section>
         <button type="button" id="btn-settings-avatars" class="btn">CHOISIR MON AVATAR</button>
         <button type="button" id="btn-settings-token-atlas" class="btn">EXPLORER LES JETONS</button>
         <div class="settings-form">

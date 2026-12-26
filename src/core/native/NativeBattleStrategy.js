@@ -13,11 +13,100 @@ function matchup(attack, defender, difficulty) {
   return { margin, damage: defense ? 0 : Math.max(0, margin), hidden: false };
 }
 
+const MIST = 55727845, SHARK = 37279508, PRIME = 31801517, LIGHTNING = 56832966, SPLASH = 96864105;
+const GALAXY_EYES = 93717133;
+const active = card => card && !card.isSetFaceDown && !card.effectNegated &&
+  (card.nativeStatus & 0x400) && !(card.nativeStatus & 0x4000001);
+
+// Public continuous effects may be supplied by either player. Eternal
+// Soul only protects the controller's monsters with the specified name.
+// Do not identify a Set card, even when testing for an archetype.
+function immunity(card, board, attacking = false) {
+  if (!card || card.isSetFaceDown) return {};
+  const code = active(card) ? card.nativeCode : null;
+  const rows = board?.rows ?? [];
+  const soul = card.currentNameCode === 46986414 && rows.some(row => active(row)
+    && row.nativeCode === 48680970 && row.controllerId === card.controllerId);
+  const mound = card.currentLevel >= 10 && rows.some(row => active(row) && row.nativeCode === 269012);
+  const tenyi = card.isEffectMonster === false && rows.some(row => active(row) && row.nativeCode === 39730727);
+  const all = soul || effectImmune.has(code) && (attacking || !attackOnly.has(code));
+  return { all, monster: all || tenyi, destroy: mound || destructionImmune.has(code) };
+}
+
+// Estimate the benefit of one payment, without assuming the core will
+// offer it. At activation the live prompt and the current stats are checked
+// again, so a change of position or a negation can save the materials.
+function usefulPayment(own, other, attacking, lp, board) {
+  if (!active(own) || !other || other.isSetFaceDown || own.position === 'defense') return false;
+  const materials = own.xyzMaterials;
+  if (!materials?.length) return false;
+  const defense = attacking && other.position === 'defense';
+  const power = defense ? other.currentDef : other.currentAtk;
+  const margin = own.currentAtk - power;
+  let gain, factor = 1, afterFactor = 1;
+  switch (own.nativeCode) {
+    case MIST:
+      if (immunity(other, board, !attacking).monster) return false;
+      gain = defense ? Math.floor(other.currentAtk / 2) : other.currentAtk;
+      break;
+    case SHARK:
+      if (defense || immunity(other, board, !attacking).monster) return false;
+      gain = Math.min(1000, other.currentAtk);
+      break;
+    case PRIME: {
+      gain = (board?.ranks ?? own.rank) * 200;
+      const dragons = materials.filter(m => m.nativeCode === GALAXY_EYES).length;
+      if (!dragons) factor = 0.5;
+      if (!dragons || materials.length === 1) afterFactor = 0.5;
+      break;
+    }
+    case LIGHTNING:
+      if (materials.length < 2 || !materials.some(m => m.nativeCode === UTOPIA)) return false;
+      gain = 5000 - own.currentAtk;
+      break;
+    case SPLASH:
+      gain = other.currentAtk;
+      break;
+    default: return false;
+  }
+  if (!(gain > 0) || !(margin + gain > 0)) return false;
+  return margin <= 0 || (!defense && margin * factor < lp && (margin + gain) * afterFactor >= lp);
+}
+
+export function optionalXyzBattleEffect(ref, player, {attack, battle}, single = false) {
+  if (ref.controller !== player || ref.location !== 4 || ref.overlay_sequence != null || ![1,4].includes(ref.position)) return null;
+  const code = ref.code;
+  const declaration = code === MIST || code === SHARK;
+  if (!declaration && ![PRIME, LIGHTNING, SPLASH].includes(code)) return null;
+  const context = declaration ? attack?.duel : battle;
+  if (!context || (single && code !== SHARK)) return null;
+  const { own, other, attacking, opposingLP, board } = context;
+  if (own?.nativeCode !== code || own.nativeRef?.sequence !== ref.sequence) return null;
+  const description = single ? 221n : (BigInt(code) << 20n) + (code === LIGHTNING ? 1n : 0n);
+  if (ref.description !== description) return null;
+  return !attack?.protectedByWaboku && usefulPayment(own, other, attacking, opposingLP, board);
+}
+
+// Prime Photon Dragon deals half battle damage without Galaxy-Eyes.
+// Pay with another material when possible, using only the actual host.
+export function primeDetachTarget(prompt, { selectionHint, chain }) {
+  if (![519,519n].includes(selectionHint) || prompt.min !== 1 || prompt.max !== 1) return null;
+  const link = chain?.at(-1);
+  if (link?.controller !== prompt.player || link.triggering_controller !== prompt.player
+    || link.location !== 4 || link.code !== PRIME || link.description !== BigInt(PRIME) << 20n) return null;
+  if (!prompt.selects.every(ref => ref.controller === prompt.player && ref.location === 4
+    && ref.sequence === link.sequence && Number.isInteger(ref.overlay_sequence))) return null;
+  const index = prompt.selects.findIndex(ref => ref.code !== GALAXY_EYES);
+  return index < 0 ? null : [index];
+}
+
 // These mandatory effects remove the target independently of combat
 // damage or battle destruction. Only a public position is used for Sets.
-function effectAttack(attacker, defender) {
+function effectAttack(attacker, defender, board) {
   if (!defender || attacker.effectNegated || attacker.isSetFaceDown
     || !(attacker.nativeStatus & 0x400) || (attacker.nativeStatus & 0x4000001)) return false;
+  const protection = immunity(defender, board);
+  if (protection.monster || (protection.destroy && attacker.nativeCode !== 44178886)) return false;
   const defense = defender.position === 'defense';
   switch (attacker.nativeCode) {
     case 26593852: // Ally of Justice Catastor
@@ -36,7 +125,7 @@ function effectAttack(attacker, defender) {
   }
 }
 
-export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, protectedByWaboku = false) {
+export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, protectedByWaboku = false, board = null) {
   const forced = !prompt.to_m2 && !prompt.to_ep;
   const protectedBattle = protectedByWaboku && difficulty !== 'easy';
   let best = null;
@@ -46,21 +135,22 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
     const attack = card.currentAtk;
     const direct = ref.can_direct === true;
     const visible = defenders.map(defender => matchup(attack, defender, difficulty));
-    const removes = defenders.some(target => effectAttack(card, target));
-    const promising = removes || (!protectedBattle && (direct || visible.some(v => v.margin > 0)));
+    const removes = defenders.some(target => effectAttack(card, target, board));
+    const paid = !protectedBattle && defenders.some(target => usefulPayment(card, target, true, lp, board));
+    const promising = paid || removes || (!protectedBattle && (direct || visible.some(v => v.margin > 0)));
     if (difficulty !== 'easy' && !forced && !promising) continue;
     // In hard mode, a direct finish comes first. Otherwise leave the
     // strongest attacker for later if a weaker one can clear a blocker.
     const priority = difficulty !== 'hard' ? attack
       : !protectedBattle && !removes && direct && attack >= lp ? Infinity
-      : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i])) ? Number.MAX_SAFE_INTEGER
+      : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i], board)) ? Number.MAX_SAFE_INTEGER
       : promising ? -attack : -Infinity;
     if (!best || priority > best.priority) best = { index, priority };
   }
   return best?.index ?? (forced && prompt.attacks.length ? 0 : null);
 }
 
-export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, protectedByWaboku = false) {
+export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, protectedByWaboku = false, board = null) {
   const attack = attacker.currentAtk;
   let best;
   for (const [index, ref] of prompt.selects.entries()) {
@@ -70,8 +160,10 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
     const { margin, damage, hidden } = matchup(attack, target, difficulty);
     // Clear a public monster ahead of an unknown one. On hard, eliminate
     // the strongest manageable threat unless battle damage can end the duel.
-    const removes = effectAttack(attacker, target ?? (ref.position === 8 ? { isSetFaceDown: true, position: 'defense' } : null));
+    const removes = effectAttack(attacker, target ?? (ref.position === 8 ? { isSetFaceDown: true, position: 'defense' } : null), board);
+    const paid = !protectedByWaboku && usefulPayment(attacker, target, true, lp, board);
     const priority = removes ? 1e6 + (hidden ? 0 : target.currentAtk)
+      : paid ? 1e5 + target.currentAtk
       : protectedByWaboku ? Math.min(0, margin)
       : margin <= 0 ? margin : damage >= lp ? Infinity
       : hidden ? 1 : 2 + (difficulty === 'hard' ? target.currentAtk : damage);
@@ -83,10 +175,11 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
 // The core offers this yes/no choice only for optional replays. There is
 // no new list of legal targets yet. Reassess public stats and the original
 // direct-attack permission, then let the next native prompt choose a target.
-export function continueNativeAttack(attacker, defenders, direct, difficulty, protectedByWaboku = false) {
-  if (defenders.some(target => effectAttack(attacker, target))) return true;
+export function continueNativeAttack(attacker, defenders, direct, difficulty, protectedByWaboku = false, board = null) {
+  if (defenders.some(target => effectAttack(attacker, target, board))) return true;
   if (protectedByWaboku) return false;
-  return direct || !defenders.length || defenders.some(card => matchup(attacker.currentAtk, card, difficulty).margin > 0);
+  return direct || !defenders.length || defenders.some(card => matchup(attacker.currentAtk, card, difficulty).margin > 0
+    || usefulPayment(attacker, card, true, Infinity, board));
 }
 
 // At the last pre-calculation window use only a boost that changes the
@@ -123,6 +216,7 @@ const LUMENIZE = 57115864, JAVELIN = 96355986;
 const trapImmune = new Set([
   86188410, 41589166, 72144675, 72566043, 11443677, 44968687 // Wildheart, Shien, Troposphere, Litmus, Tyrant, Fisherman III
 ]);
+const attackOnly = new Set([19700943, 41517789, 86274272]);
 const effectImmune = new Set([
   10000090, 10669138, 11738489, 27240101, 67547370, 71222868, 76815942, 86221741, 87182127, 101403030,
   19700943, 41517789, 86274272 // Dododo Bot, Star Eater and Ulti-Apelio only while attacking
@@ -135,11 +229,12 @@ export function nativeAttackDefenses(attacker, backRows, enabled, cardReader) {
   const code = card => scriptCode(card.nativeCode ?? card.id, cardReader);
   const decree = backRows.some(card => active(card) && code(card) === ROYAL_DECREE);
   const id = active(attacker) ? code(attacker) : null;
-  const allEffects = effectImmune.has(id);
+  const protection = immunity(attacker, { rows: backRows }, true);
+  const allEffects = effectImmune.has(id) || protection.all;
   const materials = [1688285, 6511113, 59071624].includes(id) && attacker.xyzMaterials?.length > 0;
   return {
     decree, allEffects, trapsIneffective: allEffects || trapImmune.has(id) || materials,
-    indestructible: destructionImmune.has(id), nonTargetDestruction: id === 50939127
+    indestructible: destructionImmune.has(id) || protection.destroy, nonTargetDestruction: id === 50939127
   };
 }
 

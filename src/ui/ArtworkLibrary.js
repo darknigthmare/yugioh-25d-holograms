@@ -2,6 +2,7 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
+import { verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
@@ -19,6 +20,8 @@ const layout = `
       <button id="al-close" type="button">Retour au menu</button>
     </header>
     <div class="al-total"><strong id="al-ratio"></strong><span id="al-counts"></span>
+      <button id="al-check" hidden>Vérifier mes imports</button>
+      <button id="al-report" hidden>Rapport CSV</button>
       <button id="al-export">Exporter les manquantes</button>
       <button id="al-export-fr" hidden>Exporter les titres à vérifier</button>
       <button id="al-export-selection" hidden>Manquantes du filtre</button>
@@ -36,16 +39,17 @@ const layout = `
         <input hidden multiple id="al-files" type="file" accept=".jpeg,.jpg,.webp,.png">
         <input hidden multiple id="al-folder" type="file" webkitdirectory>
         <button id="al-select">Choisir les fichiers</button><button id="al-directory">Choisir un dossier</button>
-        <button hidden id="al-cancel">Arrêter</button>
+
       </div>
     </details>
+    <button hidden id="al-cancel">Arrêter</button>
     <div id="al-info" role="status"></div>
     <div class="al-filters">
       <input id="al-search" aria-label="Nom français, anglais ou japonais, numéro, CID, PID ou édition" type="search" placeholder="Nom, numéro, CID, PID ou édition" autocomplete="off">
       <select id="al-filter" aria-label="Source des images">
         <option value="all">Toutes les cartes</option><option value="local">Images disponibles</option>
         <option value="variants">Avec variantes</option><option value="front">Cartes complètes</option><option value="bundled">Illustrations seules</option>
-        <option value="personal">Mes imports</option><option value="missing">Images manquantes</option>
+        <option value="personal">Mes imports</option><option value="issues" hidden>Imports à vérifier</option><option value="missing">Images manquantes</option>
       </select>
       <select id="al-family" aria-label="Type de carte"><option value="all">Tous les types</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
       <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
@@ -72,6 +76,7 @@ const layout = `
           <div class="al-meta">
             <small id="al-code"></small><h3 id="al-name"></h3><p id="al-en" lang="en"></p>
             <span id="al-origin"></span>
+            <p id="al-finding" hidden></p>
             <p id="al-stats"></p>
             <div id="al-prints" hidden>
               <label for="al-edition" id="al-editions-label"></label>
@@ -154,12 +159,20 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     + fmt(cards.filter(row => row.identity?.announced).length) + ' titres annoncés';
   const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
+  let findings = null;
+  const issues = $('filter').querySelector('[value="issues"]');
+  function clearFindings() {
+    findings = null;
+    $('report').hidden = issues.hidden = true;
+    if ($('filter').value === 'issues') $('filter').value = 'personal';
+  }
   const current = () => !closed && !root.classList.contains('hidden');
   const message = text => { $('info').textContent = text; };
 
   function counts() {
     const personal = cards.filter(row => sourceOf(row) === 'personal').length;
     const total = included + personal;
+    $('check').hidden = !personal || !storageReady;
     $('ratio').textContent = fmt(total) + ' / ' + fmt(cards.length) + ' · ' + fmt(Number((100*total/cards.length).toFixed(2))) + ' %';
     $('counts').textContent = fmt(included) + ' incluses  ·  ' + fmt(personal) + ' personnelles  ·  ' + fmt(cards.length-total) + ' manquantes';
     $('export').disabled = total === cards.length;
@@ -263,6 +276,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       community.textContent = 'Fiche communautaire · ' + record.provider + ' ↗';
     }
     $('remove').hidden = sourceOf(row) !== 'personal';
+    const finding = findings?.get(id);
+    $('finding').hidden = !finding;
+    $('finding').textContent = artworkFinding(finding);
+    $('finding').classList.toggle('over',artworkNeedsReview(finding));
   }
   function showVersion() {
     const { id } = selected;
@@ -332,6 +349,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope === 'history' && !row.identity.unnumbered.length
         || scope === 'noCode' && row.identity.editions.length) return false;
       if (q && !ranked.has(row.id) && (isNumberedQuery(q) || /^\d+$/.test(q) || !row.key.includes(q))) return false;
+      if (source === 'issues') return artworkNeedsReview(findings?.get(row.id));
       if (source === 'variants') return Object.hasOwn(artworkVariants,row.id);
       return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
     });
@@ -349,12 +367,13 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
 
   function lock(value) {
     busy = value;
-    for (const id of ['select','directory','kind','remove','export']) $(id).disabled = value || (!storageReady && id !== 'export');
+    for (const id of ['select','directory','kind','remove','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
     $('cancel').hidden = !value || !controller;
   }
   async function change(action) {
     if (busy || !storageReady) return;
     lock(true);
+    clearFindings();
     try { await action(); }
     catch (e) {
       message(e?.name === 'QuotaExceededError' ? 'Espace insuffisant. Les images déjà enregistrées sont conservées.' : 'Le navigateur n’a pas pu enregistrer les images.');
@@ -367,6 +386,34 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       filter();
     }
   }
+  $('check').onclick = () => {
+    if (busy || !storageReady) return;
+    controller = new AbortController();
+    change(async () => {
+      const rows = cards.filter(row=>sourceOf(row)==='personal');
+      const progress = n => message('Vérification locale · '+fmt(n)+' / '+fmt(rows.length));
+      progress(0);
+      try {
+        findings = await verifyArtwork(rows,{signal:controller.signal,progress});
+      } catch {
+        message('Lecture des imports impossible. Vérifiez le stockage du navigateur.');
+        return;
+      }
+      if (!findings) { message('Vérification arrêtée. Tous les fichiers sont conservés.'); return; }
+      const flagged = [...findings.values()].filter(artworkNeedsReview).length;
+      issues.hidden = !flagged;
+      issues.textContent = 'Imports à vérifier · '+fmt(flagged);
+      $('report').hidden = false;
+      $('filter').value = flagged ? 'issues' : 'personal';
+      $('family').value = $('scope').value = 'all';
+      $('search').value = '';
+      message(quantity(findings.size,'import contrôlé','imports contrôlés')+' · '+fmt(flagged)
+        +' à vérifier. Seuls les fichiers identiques sont repérés comme doublons. Comparez le dessin à la fiche de la carte.');
+    });
+  };
+  $('report').onclick = () => {
+    if (findings && !busy) download('verification-des-imports.csv',artworkReviewCsv(findings,items));
+  };
   function load(files) {
     if (!files.length || busy || !storageReady) return;
     controller = new AbortController();
@@ -388,7 +435,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   function dismiss() {
     if (busy) {
       controller?.abort();
-      message('Fin de l’enregistrement en cours. Les ajouts terminés seront conservés.');
+      message('Arrêt en cours. Les ajouts terminés seront conservés.');
       return;
     }
     closed = true;

@@ -1,3 +1,4 @@
+import { publicDestruction } from './PublicDuelVisuals.js';
 import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 import { publicBoardEffect, boardEffectKey } from './PublicBoardEffect.js';
 import { DuelRecap, battleStepLabel } from './DuelRecap.js';
@@ -293,6 +294,23 @@ export class DuelHUD {
       if (result.rollId) this.rollId = result.rollId;
       this.present(result, event.target);
     }
+    if (event.type === 'native-mass-destruction') {
+      const result = publicDestruction(event);
+      const key = 'destruction:'+event.linkNumber;
+      if (!result || this.keys.has(key)) return;
+      this.keys.add(key);
+      const { slots } = result;
+      const title = (slots.length === 1 ? '1 destruction' : slots.length+' destructions')+' · Maillon '+event.linkNumber;
+      const positions = slots.map(zoneCaption);
+      this.recap.record('zone',title,positions,'zone',slots.map(slot => slot.owner));
+      this.writeCaption('destruction',title,positions.join(' / '));
+      if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      for (const slot of slots) {
+        const zone = effectZone(this.doc,slot);
+        if (zone) this.markZone(zone,{kind:'destruction'});
+      }
+      return;
+    }
     const fx = publicBoardEffect(event);
     if (!fx || !Object.hasOwn(effects, fx.kind)) return;
     const key = boardEffectKey(fx, this.sequence);
@@ -318,6 +336,12 @@ export class DuelHUD {
 
   describeEffect(fx,event) {
     const [title, position] = effectCaption(fx);
+    if (!this.writeCaption(fx.kind,title,position)) return;
+    // The Token journal already holds this receipt with the public name.
+    if (!fx.kind.startsWith('token-')) this.recap.recordZone(title,position,fx,event);
+  }
+
+  writeCaption(kind,title,position) {
     const label = title+' · '+position;
     // One polite announcement per synchronous batch. Multiple confirmations
     // from a pile remain a single signal. The bounded log retains each action.
@@ -332,10 +356,8 @@ export class DuelHUD {
         this.announcer.textContent = group+(labels.length>3 ? '. Suite dans les effets de zone.' : '');
       });
     }
-    if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
+    if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(kind)) return false;
     this.pendingCaption.add(label);
-    // The Token journal already holds this receipt with the public name.
-    if (!fx.kind.startsWith('token-')) this.recap.recordZone(title,position,fx,event);
     const row = this.doc.createElement('li');
     const heading = this.doc.createElement('b');
     heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;
@@ -344,6 +366,7 @@ export class DuelHUD {
     if (this.zoneHistory.children.length > 24) this.zoneHistory.lastElementChild.remove();
     this.zoneSummary.textContent = 'Effets de zone · '+this.zoneHistory.children.length;
     this.zoneRecord.hidden = false;
+    return true;
   }
 
   markZone(zone, fx, leaving = false, angle = 0) {
@@ -361,7 +384,7 @@ export class DuelHUD {
     layer.setAttribute('aria-hidden', 'true');
     const symbol = this.doc.createElement('b');
     const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
-    symbol.textContent = (arrow ? '➜' : effects[fx.kind]) + (fx.amount || '');
+    symbol.textContent = (arrow ? '➜' : fx.kind === 'destruction' ? '✷' : effects[fx.kind]) + (fx.amount || '');
     if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
     if (fx.linkNumber && (fx.kind === 'resolve' || fx.kind.startsWith('negate-'))) {
       symbol.dataset.link = 'M' + fx.linkNumber;

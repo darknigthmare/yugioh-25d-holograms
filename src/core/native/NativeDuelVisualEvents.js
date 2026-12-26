@@ -4,6 +4,7 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
+import { MASS_PROFILES } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
@@ -33,8 +34,7 @@ const REDIRECT_REASON = 0x4000000;
 // Public source codes whose simultaneous destruction is shown in a single
 // animation. The list selects presentation only, never eligibility or targets.
 // Include alternate prints carried by CHAINING with their own physical code.
-const MASS_DESTRUCTION_SOURCES = new Set([12580477, 12580478, 53129443, 18144506, 18144507,
-  18144508, 14532163, 14532164, 19613556, 44095762, 53582587]);
+const MASS_DESTRUCTION_SOURCES = new Set(Object.keys(MASS_PROFILES).map(Number));
 const TOKEN_TYPE = 0x4000;
 const RELEASE_REASON = 2;
 const TEMPORARY_REASON = 4;
@@ -126,7 +126,7 @@ export function createNativeVisualContext(options = {}) {
     pendingSummonOrigins: new Map(),
     battleDestroyed: new Set(), lifePoints: [...(options.lifePoints ?? [8000, 8000])],
     activeAttack: null, battleLifecycle: createNativeBattleLifecycle(), confirmSourceLink: null, materialKinds: new Set(), tributeMaterialCount: 0,
-    fusionMaterialCount: 0,
+    fusionMaterialCount: 0, ritualMaterialCount: 0,
     publicSummonSequence: 0, publicSetSequence: 0, nativeTurnCount: 0, publicRollSequence: 0 };
 }
 
@@ -140,6 +140,7 @@ function ensureContext(context) {
   context.battleDestroyed ??= new Set();
   context.lifePoints ??= [8000, 8000];
   context.materialKinds ??= new Set();
+  context.ritualMaterialCount ??= 0;
   context.fusionMaterialCount ??= 0;
   context.tributeMaterialCount ??= 0;
   context.publicSummonSequence ??= 0;
@@ -180,6 +181,7 @@ function exactStats(query) {
 
 function clearMaterialEvidence(context) {
   context.materialKinds.clear();
+  context.ritualMaterialCount = 0;
   context.fusionMaterialCount = 0;
   context.tributeMaterialCount = 0;
   context.pendingSummonOrigins.clear();
@@ -210,6 +212,7 @@ function recordMaterialEvidence(query, context) {
   for (const [kind, flag] of Object.entries(MATERIAL_SUMMON_REASONS)) {
     if (reason & flag) context.materialKinds.add(kind);
   }
+  if (reason & MATERIAL_SUMMON_REASONS.ritual) context.ritualMaterialCount += 1;
   if (reason & MATERIAL_SUMMON_REASONS.fusion) context.fusionMaterialCount += 1;
   if (reason & NORMAL_SUMMON_REASON) context.tributeMaterialCount += 1;
 }
@@ -518,6 +521,8 @@ export function translateNativeVisualEvents(message, context = {}) {
           card, faceDown: !card, hidden: !card,
           position: pose(summon.loc.position), summonType, tributeCount,
           nativeSummonConfirmed: true,
+          ...(summonType === 'ritual' && singleSummon && context.ritualMaterialCount
+            ? { ritualMaterialCount: context.ritualMaterialCount } : {}),
           ...(summonType === 'fusion' && singleSummon && context.fusionMaterialCount
             ? { fusionMaterialCount: context.fusionMaterialCount } : {}),
           ...(summonType === 'pendulum' ? { pendulumGroup: pendulumGroups.get(summon.destination.owner) } : {}),

@@ -1,3 +1,4 @@
+import { boardPaymentExample } from './BoardPayment.js';
 import { centerBoardTarget, showBoardSelection } from './BoardSelectionGuide.js';
 import { renderChainRows } from './BoardDuelEvents.js';
 import { createPlacementMap, navigateBoardCards } from './BoardPlacement.js';
@@ -180,6 +181,7 @@ export class DuelBoardDecisionController {
       (target.choices || [target]).map(choice => String(choice.value))));
     this._selected = new Set([...this._selected].filter(value => values.has(value)));
     if (!this._selected.has(this._replacing)) this._replacing = null;
+    if (this._swaps.some(edit => !values.has(edit.before) || !values.has(edit.after))) this._swaps = [];
     if (this._mode !== plan.mode) {
       this._render(plan);
       if (effectQuestion(this._request)) this._promptForTarget();
@@ -198,7 +200,7 @@ export class DuelBoardDecisionController {
     const field = this.documentRef.getElementById('parallax-container');
     if (field && field.dataset.duelView !== this._boardView) {
       this._boardView = field.dataset.duelView;
-      const last = this._replacing ?? [...this._selected].at(-1);
+      const last = this._replacing ?? this._swaps.at(-1)?.after ?? [...this._selected].at(-1);
       const target = this._targets.find(t => !t.pile && !handTarget(t) && String(t.value) === last);
       if (target) centerBoardTarget(field, target.element);
     }
@@ -227,6 +229,7 @@ export class DuelBoardDecisionController {
     this._selected.clear();
     this._replacing = null;
     this._replacements = null;
+    this._swaps = [];
     this._sequenceSelection = [];
     this._editor = null;
     this._announcementSelection = null;
@@ -553,6 +556,12 @@ export class DuelBoardDecisionController {
       if (bounds(this._request).maximum > 1) {
         this._undo = this._button('↶ RETIRER', 'board-selection-undo', () => {
           if (this._replacing !== null) return this._replacePick(null);
+          if (this._swaps.length) {
+            const { before, after } = this._swaps.pop();
+            this._selected = new Set([...this._selected].map(id => id === after ? before : id));
+            this._updateSelection();
+            return;
+          }
           const last = [...this._selected].at(-1);
           if (last == null) return;
           this._toggle(last);
@@ -917,10 +926,15 @@ export class DuelBoardDecisionController {
     if (this._replacing !== null) {
       if (this._replacing === value) return this._replacePick(null);
       if (!this._replacements.has(value)) return;
+      // Reverting a middle-rank edit must not remove the last material.
+      this._swaps.push({ before: this._replacing, after: value });
+      if (this._swaps.length > 32) this._swaps.shift();
       this._selected = new Set([...this._selected].map(id => id === this._replacing ? value : id));
       this._replacing = null;
-    } else if (this._selected.has(value)) this._selected.delete(value);
-    else if (this._singlePreview()) {
+    } else if (this._selected.has(value)) {
+      this._swaps = [];
+      this._selected.delete(value);
+    } else if (this._singlePreview()) {
       // Only a preview. The engine receives the choice on explicit confirmation.
       if ((this._request.canAddToSelection && !this._request.canAddToSelection([], value))
         || !isBoardDecisionSelectionValid(this._request, [value])) {
@@ -931,8 +945,10 @@ export class DuelBoardDecisionController {
     } else if (this._request.canAddToSelection && !this._request.canAddToSelection([...this._selected], value)) {
       this._status('Cette carte ne permet pas de payer le coût avec votre sélection actuelle.');
       return;
-    } else if (this._selected.size < bounds(this._request).maximum) this._selected.add(value);
-    else { this._status(`Limite de sélection atteinte (${bounds(this._request).maximum}).`); return; }
+    } else if (this._selected.size < bounds(this._request).maximum) {
+      this._swaps = [];
+      this._selected.add(value);
+    } else { this._status(`Limite de sélection atteinte (${bounds(this._request).maximum}).`); return; }
     this._updateSelection();
   }
 
@@ -1016,7 +1032,10 @@ export class DuelBoardDecisionController {
     if (this._undo) {
       this._undo.disabled = !values.length;
       this._undo.textContent = editing ? '↶ ANNULER LE REMPLACEMENT'
+        : this._swaps.length ? `↶ RÉTABLIR LE CHOIX ${ranks.get(this._swaps.at(-1).after)}`
         : values.length ? `↶ RETIRER LE CHOIX ${values.length}` : '↶ RETIRER';
+      this._undo.title = this._undo.textContent.slice(2);
+      this._undo.setAttribute('aria-label', this._undo.title);
     }
     this._confirm.disabled = editing || !valid;
     this._placementMap?.update(this._selected);
@@ -1030,10 +1049,13 @@ export class DuelBoardDecisionController {
     this._confirm.textContent = weighted
       ? `${verb} · ${values.length} CARTE${values.length > 1 ? 'S' : ''}`
       : `${verb} (${values.length}/${maximum})`;
+    let example;
     if (this._selectionStrip) {
       const choices = new Map(this._targets.flatMap(target => target.choices ?? [target])
         .map(item => [String(item.value), item]));
-      this._showPicks(values.map(value => choices.get(value)));
+      const picks = values.map(value => choices.get(value));
+      if (weighted && valid && !editing && picks.length >= 2) example = boardPaymentExample(this._request, picks);
+      this._showPicks(picks, example);
     }
     if (editing) {
       const rank = ranks.get(this._replacing);
@@ -1056,6 +1078,12 @@ export class DuelBoardDecisionController {
       ? this._request.selectionSummary(values) : '';
     if (selectionKinds.has(this._request.nativeKind) && maximum === 1 && values.length && !this._confirm.disabled) {
       this._status((summary ? summary + ' ' : '') + 'Confirmez ou touchez une autre carte.');
+      return;
+    }
+    if (example) {
+      const label = example.multiple ? 'Exemple · ' : '';
+      const note = example.required ? ' (obligatoires entre parenthèses)' : '';
+      this._status(label + example.expression + note + ' · Coût atteint.');
       return;
     }
     if (weighted && summary) {
@@ -1099,11 +1127,14 @@ export class DuelBoardDecisionController {
       : picks.length ? 'Touchez un choix pour le retirer.' : 'Touchez une carte éclairée pour l’ajouter.');
   }
 
-  _showPicks(picks) {
+  _showPicks(picks, example) {
     const strip = this._selectionStrip;
     const discard = this.host.classList.contains('board-discard-open');
     const editable = !discard && selectionKinds.has(this._request.nativeKind)
       && bounds(this._request).maximum > 1 && picks.length < this._request.candidates.length;
+    const compact = !discard && selectionKinds.has(this._request.nativeKind)
+      && picks.length >= 3 && picks.every(target => !target.pile);
+    strip.classList.toggle('board-picks-compact', compact);
     strip.hidden = !picks.length;
     strip.replaceChildren();
     for (const [index, target] of picks.entries()) {
@@ -1121,12 +1152,25 @@ export class DuelBoardDecisionController {
       button.disabled = this._replacing !== null;
       button.setAttribute('aria-label', this._stepSelection ? target.label : `Retirer le choix ${index + 1} · ${target.label}`);
       button.title = button.getAttribute('aria-label');
+      const amount = example?.amounts[index];
+      if (amount !== undefined) {
+        button.setAttribute('data-payment-example', String(amount));
+        button.setAttribute('aria-label', button.title + ' · ' + (example.multiple ? 'exemple ' : 'valeur ') + amount);
+      }
       const caption = this.documentRef.createElement('span');
       const prefix = this._stepSelection ? '' : `${index + 1}. `;
       caption.textContent = prefix + (target.name || target.label);
       button.appendChild(caption);
       const slot = this.documentRef.createElement('span');
-      slot.textContent = `${slotLabel(target)} ×`.trim();
+      const source = slotLabel(target);
+      slot.textContent = `${source} ×`.trim();
+      if (compact) {
+        const location = source.replace('Adv. ', 'A·');
+        const detail = amount === undefined ? target.weights?.join('/') : String(amount);
+        button.setAttribute('data-pick-rank', String(index + 1));
+        button.setAttribute('data-pick-slot', detail ? `${location}·${detail}` : location);
+        button.title = button.getAttribute('aria-label');
+      }
       button.appendChild(slot);
       if (editable) {
         const active = this._replacing === target.value;
@@ -1138,8 +1182,10 @@ export class DuelBoardDecisionController {
         swap.setAttribute('aria-label', swap.title);
       }
     }
-    if (this._replacing !== null) {
-      strip.querySelector('.board-pick-swap[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const rank = this._replacing ?? this._swaps.at(-1)?.after;
+    if (rank != null) {
+      const index = picks.findIndex(item => item.value === rank);
+      strip.children[index]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     } else {
       strip.scrollLeft = strip.scrollWidth;
       strip.scrollTop = strip.scrollHeight;

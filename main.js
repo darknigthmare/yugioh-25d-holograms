@@ -8,6 +8,8 @@ import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/V
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
+import { encodeDuelSave, readDuelSave, resolveDuelSave } from './src/ui/DuelResume.js';
+import './src/ui/DuelResume.css';
 import { renderSideTools } from './src/ui/MatchSideDeck.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
 import { DuelViewController } from './src/ui/DuelViewController.js';
@@ -152,6 +154,7 @@ const STORAGE_KEYS = Object.freeze({
   statistics: 'ygo_duel_statistics',
   duelistAvatar: 'ygo_duelist_avatar_v1',
   activeMatch: 'ygo_active_match_v1',
+  activeDuel: 'ygo_active_duel_v1',
   realBaseEnvironment: 'ygo_real_base_environment'
 });
 
@@ -724,6 +727,7 @@ const campaignController = new SoloCampaignController({
     openDialog(startModal, document.getElementById('btn-open-campaign'));
   },
   onLaunch: async mission => {
+    if (!allowNewDuel()) { openDialog(startModal, resumeButton); return; }
     campaignPreviousPreferences ||= { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
     selectedGameMode = 'strict';
     selectedAiDifficulty = mission.aiDifficulty;
@@ -754,6 +758,7 @@ function leaveCampaign() {
   document.getElementById('campaign-duel-status').classList.add('hidden');
 }
 startBtn.addEventListener('click', async () => {
+  if (!allowNewDuel()) return;
   leaveCampaign();
   stopMatchClock();
   clearPersistedMatch();
@@ -1655,6 +1660,15 @@ if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
     inputCardBack.removeAttribute('aria-invalid');
     if (realEnvironmentSelect) {
       realEnvironmentSelect.value = realBaseEnvironmentId;
+    }
+    const backup = document.getElementById('duel-backup');
+    backup.hidden = !activeDuelInProgress || activeCampaignMissionId || game?.engine !== 'ocgcore-wasm';
+    suspendButton.disabled = !game?._record || game?.isResolvingAction || Boolean(pendingDecisionResolver || game?.nativeError);
+    if (!backup.hidden) {
+      if (!suspendButton.disabled) persistActiveDuel(game._record);
+      else document.getElementById('duel-backup-status').textContent = game?._record
+        ? 'Terminez la décision ou attendez la fin de l’action pour quitter.'
+        : 'Sauvegarde indisponible. Gardez cette page ouverte.';
     }
     openDialog(settingsModal, inputCardBack);
   });
@@ -2699,7 +2713,7 @@ async function resolveOpeningFirstPlayer(sessionLabel = 'Duel') {
 /**
  * Initializes the game core
  */
-async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
+async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume = null) {
   privateCardInspection.clear();
   publicCardConfirmation.clear();
   const launchGeneration = ++duelLaunchGeneration;
@@ -2771,7 +2785,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   let extraIds = [];
   let sideIds = [];
 
-  if (currentSelectedDeckId === 'custom' && !campaignMission && !matchLaunch) {
+  if (currentSelectedDeckId === 'custom' && !campaignMission && !matchLaunch && !resume) {
     const normalized = normalizeCustomDeckIds(customDeckMainIds, customDeckExtraIds);
     customDeckMainIds = normalized.main;
     customDeckExtraIds = normalized.extra;
@@ -2813,7 +2827,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     .map(id => allTemplates.find(t => normalizeStrictCardId(t.id) === normalizeStrictCardId(id)))
     .filter(Boolean);
 
-  if (!campaignMission && !matchLaunch && (
+  if (!campaignMission && !matchLaunch && !resume && (
     playerMainCards.length !== mainIds.length || playerExtraCards.length !== extraIds.length || playerSideCards.length !== sideIds.length
     || opponentMainCards.length !== opponentPreset.main.length || opponentExtraCards.length !== opponentPreset.extra.length
     || opponentSideCards.length !== (opponentPreset.side?.length ?? 0)
@@ -2886,8 +2900,16 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   } else {
     matchController = null;
     pendingMatchLaunch = null;
-    singleStartingPlayer = (await resolveOpeningFirstPlayer('Duel')).firstPlayer;
-    if (!currentLaunch()) return;
+    if (resume) {
+      playerMainCards = resume.decks.player.mainDeck;
+      playerExtraCards = resume.decks.player.extraDeck;
+      opponentMainCards = resume.decks.opponent.mainDeck;
+      opponentExtraCards = resume.decks.opponent.extraDeck;
+      singleStartingPlayer = resume.record.startingPlayer;
+    } else {
+      singleStartingPlayer = (await resolveOpeningFirstPlayer('Duel')).firstPlayer;
+      if (!currentLaunch()) return;
+    }
   }
 
   const opponentLabel = document.getElementById('opponent-label');
@@ -2924,9 +2946,12 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
       // The core may resolve a win or play the entire AI turn before
       // startDuel returns. The Duel is already running during this window.
       activeDuelInProgress = true;
-      duelStartedAt = Date.now();
+      duelStartedAt = resume?.startedAt ?? Date.now();
+      if (!resume) clearDuelSave();
       onDuelStarted?.();
     },
+    onCheckpoint: !campaignMission && selectedGameMode !== 'sandbox'
+      ? record => { if (currentLaunch()) persistActiveDuel(record); } : null,
     onStateChange: state => { if (currentLaunch()) updateUI(state); },
     onLog: (msg, type) => {
       if (!currentLaunch()) return;
@@ -2963,7 +2988,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     opponentMainCards,
     playerExtraCards,
     opponentExtraCards,
-    { startingPlayer: startingPlayerId }
+    { startingPlayer: startingPlayerId, replay: resume?.record }
   );
   if (!currentLaunch() || game !== launchedGame) {
     launchedGame.dispose?.();
@@ -2977,6 +3002,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
     announceStatus('Le deck a été refusé. Consultez le journal de combat pour connaître les erreurs.');
     return;
   }
+  if (selectedGameMode === 'sandbox') clearDuelSave();
   if (!activeDuelInProgress) duelStartedAt = Date.now();
   activeDuelInProgress = true;
   positionMobileBoardForPlayer();
@@ -2984,7 +3010,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null) {
   const matchSuffix = selectedDuelSeries === 'match'
     ? `, Duel ${matchLaunch?.gameNumber || 1} du Match`
     : '';
-  announceStatus(
+  announceStatus(resume ? `Duel repris au tour ${game.turnCount}.` :
     `Duel lancé en mode ${selectedGameMode === 'strict' ? 'TCG Advanced strict' : selectedGameMode === 'native' ? 'Duel libre • tous les Terrains' : 'Anime Sandbox'}${matchSuffix}, difficulté ${selectedAiDifficulty}. `
     + `${startingPlayerId === 'player' ? 'Vous commencez.' : 'L’adversaire commence.'}`
   );
@@ -4305,6 +4331,143 @@ function buildAISideDeckDraft() {
   return draft;
 }
 
+const resumePanel = document.getElementById('duel-resume');
+const resumeError = document.getElementById('duel-resume-error');
+const resumeButton = document.getElementById('btn-resume-duel');
+const deleteDuelButton = document.getElementById('btn-delete-duel');
+const suspendButton = document.getElementById('btn-suspend-duel');
+let resumingDuel = false;
+let lastDuelSave = null;
+
+function showSavedDuel() {
+  const text = readStoredValue(STORAGE_KEYS.activeDuel);
+  resumePanel.hidden = !text;
+  if (!text) return;
+  resumeError.textContent = '';
+  const detail = document.getElementById('duel-resume-detail');
+  try {
+    const state = readDuelSave(text);
+    const mode = state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
+    detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
+      + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
+    resumeButton.hidden = false;
+  } catch {
+    detail.textContent = 'Cette sauvegarde est illisible ou incompatible.';
+    resumeButton.hidden = true;
+  }
+}
+
+function clearDuelSave() {
+  lastDuelSave = null;
+  document.getElementById('duel-save-warning').hidden = true;
+  removeStoredValue(STORAGE_KEYS.activeDuel);
+  resumePanel.hidden = true;
+}
+
+function persistActiveDuel(record) {
+  if (!activeDuelInProgress || activeCampaignMissionId || !game || game._duelEnded || game.nativeError) return false;
+  const box = document.getElementById('duel-backup');
+  let saved = false;
+  try {
+    if (record) {
+      const now = Date.now();
+      const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
+        difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
+        clock: matchClock?.serialize() ?? null, savedAt: now, startedAt: duelStartedAt || now });
+      if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
+        saved = true;
+        lastDuelSave = text;
+      }
+    }
+  } catch { /* A failed local write must never stop the live Duel. */ }
+  box.classList.toggle('failed', !saved);
+  document.getElementById('duel-save-warning').hidden = saved;
+  document.getElementById('duel-backup-status').textContent = saved
+    ? 'Dernier choix proposé enregistré dans ce navigateur.' + (matchClock ? ' Le temps Swiss continue de courir.' : '')
+    : 'Ce choix n’a pas pu être sauvegardé. Gardez cette page ouverte.';
+  return saved;
+}
+
+function allowNewDuel() {
+  return !resumingDuel && (resumePanel.hidden || window.confirm('Remplacer la sauvegarde du Duel interrompu ?'));
+}
+
+deleteDuelButton.addEventListener('click', () => {
+  if (resumingDuel || !window.confirm('Effacer définitivement cette sauvegarde et le score éventuel du Match ?')) return;
+  clearDuelSave();
+  showSavedDuel();
+  if (!resumePanel.hidden) resumeError.textContent = 'Suppression impossible. Vérifiez le stockage du navigateur.';
+  else document.getElementById('start-modal-title').focus();
+});
+
+suspendButton.addEventListener('click', () => {
+  if (activeDialog !== settingsModal || !activeDuelInProgress || pendingDecisionResolver
+    || !game?._prompt || game.isResolvingAction || game.nativeError) return;
+  if (matchClock?.expired) { finishMatchAtTime(); return; }
+  if (!persistActiveDuel(game._record)) return;
+  returnToConfiguration();
+  // Remove the previous hand and inspection details from the suspended
+  // interface, including behind a translucent start dialog.
+  updateInspector(null);
+  document.querySelectorAll('#player-hand, .card-zone, #log-content, #extra-deck-list, #public-zone-list, #decision-options, #side-deck-editor')
+    .forEach(element => element.replaceChildren());
+  showSavedDuel();
+  requestAnimationFrame(() => { if (activeDialog === startModal) resumeButton.focus(); });
+});
+
+resumeButton.addEventListener('click', async () => {
+  if (activeDialog !== startModal || resumingDuel || activeDuelInProgress) return;
+  const raw = readStoredValue(STORAGE_KEYS.activeDuel);
+  resumingDuel = true;
+  resumeError.textContent = 'Vérification du Duel…';
+  startModal.querySelector('.modal-content').inert = true;
+  const unlock = () => {
+    resumingDuel = false;
+    startModal.querySelector('.modal-content').inert = false;
+  };
+  let activated = false;
+  try {
+    const saved = readDuelSave(raw);
+    await ensureNativeCatalogue();
+    if (readStoredValue(STORAGE_KEYS.activeDuel) !== raw || activeDialog !== startModal) {
+      showSavedDuel();
+      return;
+    }
+    const { controller, launch, decks } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode));
+    leaveCampaign();
+    selectedGameMode = saved.mode;
+    selectedDuelSeries = launch ? 'match' : 'single';
+    selectedAiDifficulty = saved.difficulty;
+    selectDeckChoice([...choiceCards].find(card => card.dataset.deckId === saved.deck));
+    updateModeControls();
+    matchController = controller;
+    pendingMatchLaunch = launch;
+    syncMatchClock(saved.clock);
+    if (controller?.getViewModel().status === 'complete') return;
+    startHologramHum();
+    await initGameInstance(launch, () => {
+      activated = true;
+      unlock();
+      closeDialog(startModal, { restoreFocus: false });
+      resumePanel.hidden = true;
+    }, { ...saved, decks });
+    if (!activated && activeDialog === startModal) throw new Error('Reprise interrompue');
+  } catch {
+    if (!activated && activeDialog === startModal) {
+      duelLaunchGeneration++;
+      stopMatchClock();
+      game?.dispose?.();
+      game = matchController = pendingMatchLaunch = null;
+      activeDuelInProgress = false;
+      stopHologramHum();
+      resumeError.textContent = 'Impossible de reproduire le Duel. Vérifiez le chargement ou la version du jeu et réessayez. Sauvegarde conservée.';
+    }
+  } finally {
+    unlock();
+    if (!activated && activeDialog === startModal) resumeButton.focus();
+  }
+});
+
 function persistMatchBetweenDuels() {
   const view = matchController?.getViewModel();
   if (selectedDuelSeries !== 'match' || view?.status !== 'between_games') {
@@ -4402,6 +4565,7 @@ function finishMatchAtTime() {
   const view = matchController?.getViewModel();
   if (view?.tournamentPolicy !== 'TCG_EU_SWISS' || !['active', 'between_games'].includes(view.status)) return false;
   const result = matchController.endMatchAtTime();
+  clearDuelSave();
   updateMatchScoreboard();
   duelLaunchGeneration += 1;
   stopMatchClock();
@@ -4556,6 +4720,14 @@ window.addEventListener('beforeunload', event => {
 
 window.addEventListener('pagehide', () => {
   if (!activeDuelInProgress) persistMatchBetweenDuels();
+  // Refresh only the clock. The current prompt could belong to the AI.
+  else if (matchClock && lastDuelSave && readStoredValue(STORAGE_KEYS.activeDuel) === lastDuelSave) {
+    try {
+      const state = readDuelSave(lastDuelSave);
+      const text = encodeDuelSave({ ...state, clock: matchClock.serialize() });
+      if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) lastDuelSave = text;
+    } catch { /* The previous checkpoint still carries its absolute deadline. */ }
+  }
 });
 
 function renderSideDeckEditor() {
@@ -5102,6 +5274,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     return;
   }
   if (game && recordedFinishedGames.has(game)) return;
+  clearDuelSave();
   const result = normalizeDuelResult(resultOrWinner, legacyDetails);
   lastDuelResult = result;
   activeDuelInProgress = false;
@@ -5990,10 +6163,10 @@ if (import.meta.env.DEV) {
 }
 
 queueMicrotask(async () => {
-  if (!readStoredValue(STORAGE_KEYS.activeMatch)) return;
+  if (!readStoredValue(STORAGE_KEYS.activeMatch)) { showSavedDuel(); return; }
   try {
     await ensureNativeCatalogue();
-    restorePersistedMatchBetweenDuels();
+    if (!restorePersistedMatchBetweenDuels()) showSavedDuel();
   } catch {
     announceStatus('Le catalogue du Match sauvegardé n’a pas pu être chargé. Réessayez en rechargeant la page.');
   }

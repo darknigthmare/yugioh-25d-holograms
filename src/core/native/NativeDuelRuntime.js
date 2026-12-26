@@ -127,6 +127,7 @@ export class NativeDuelRuntime {
       || seed.every(value => value === 0n)) {
       throw new TypeError('seed must contain four BigInts and may not be all zero');
     }
+    this.seed = Object.freeze([...seed]);
     this.handle = this.core.createDuel({
       flags: this.options.flags ?? NATIVE_TCG_DUEL_FLAGS,
       seed,

@@ -1,4 +1,4 @@
-import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
@@ -634,7 +634,9 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       if (kind === 'SELECT_SUM' || kind === 'SELECT_TRIBUTE') {
         request.canAddToSelection = paymentExtensionCheck(prompt, kind);
         const target = kind === 'SELECT_SUM' ? prompt.amount : prompt.min;
-        const requirement = kind === 'SELECT_SUM' && !prompt.select_max ? 'exactement' : 'au moins';
+        request.paymentTarget = target;
+        request.paymentExact = kind === 'SELECT_SUM' && !prompt.select_max;
+        const requirement = request.paymentExact ? 'exactement' : 'au moins';
         request.description = `${request.description} La valeur totale doit atteindre ${requirement} ${target}.`;
         if (kind === 'SELECT_SUM' && prompt.select_max) {
           request.description += ' Évitez les cartes superflues.';
@@ -974,6 +976,7 @@ function optionalChainIndex(prompt, options) {
     // together the core instead asks repeatedly via SelectChain. A pass here
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
+    if (!chain.length && optionalXyzBattleEffect(ref, prompt.player, options)) return true;
     if (triggers) return graveTrigger(ref, code)
       || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
         && [2, 4].includes(ref.location)); // Ponix, summon from hand or search on summon
@@ -1041,6 +1044,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_EFFECTYN':
       response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection)
         ?? useRemovalTrigger(prompt, prompt.player, options, true)
+        ?? optionalXyzBattleEffect(prompt, prompt.player, options, true)
         ?? useNativeAttackTrigger(prompt, options) };
       break;
     case 'SELECT_YESNO': response = { type, yes: true }; break;
@@ -1052,6 +1056,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
       response = { type, indicies: discard ?? sanctuaryReplacementTarget(prompt, options)
         ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
         ?? recoveryTarget(prompt, options)
+        ?? primeDetachTarget(prompt, options)
         ?? attackDefenseTarget(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
@@ -1130,7 +1135,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     }
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
-    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 575, 575n].includes(options.selectionHint);
+    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 519, 519n, 575, 575n].includes(options.selectionHint);
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);

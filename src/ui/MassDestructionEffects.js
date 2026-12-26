@@ -61,7 +61,74 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
-  if (shape === 'forked-bolts' || shape === 'storm-bolts') {
+  if (shape === 'burst-stream' || shape === 'dark-magic') {
+    const arcane = shape === 'dark-magic';
+    const paths = slots.map(slot => slot.clone().setY(.28));
+    const axes = paths.map(path => new THREE.Quaternion().setFromUnitVectors(up,path.clone().normalize()));
+    layer('focus-beams',new THREE.CylinderGeometry(.07,.21,1,10),brightMaterial,1,(t,a,k,i) => {
+      const front = clamp(t/.38), back = clamp((t-.34)/.42);
+      pose.position.copy(paths[i]).multiplyScalar((front+back)*.5);
+      pose.quaternion.copy(axes[i]);
+      pose.scale.y = paths[i].length() * (front-back);
+    });
+    layer('focus-waves',new THREE.TorusGeometry(.43,.066,6,arcane ? 6 : 32),material,3,(t,a,k,i) => {
+      const u = clamp((t-.08*k)/.72);
+      pose.position.copy(paths[i]).multiplyScalar(u);
+      pose.quaternion.copy(axes[i]);
+      pose.rotateX(Math.PI/2);
+      pose.rotateZ(a+u*TAU);
+      pose.scale.setScalar((arcane ? 1.8 : 1.3)*pulse(u));
+    });
+  } else if (shape === 'needle-ceiling' || shape === 'final-destiny') {
+    const fire = shape === 'final-destiny';
+    layer('falling-shards',new THREE.ConeGeometry(fire ? .34 : .11,1.8,6),brightMaterial,fire ? 3 : 7,(t,a,k) => {
+      const u = clamp((t-.022*k)/.54);
+      const h = 4*(1-u*u);
+      pose.position.x += .57*Math.cos(a) + (fire ? h*.46 : 0);
+      pose.position.z += .57*Math.sin(a);
+      pose.position.y += h+.42;
+      pose.rotation.z = Math.PI-(fire ? .43 : 0);
+      pose.scale.setScalar(1-clamp((t-.63)/.32));
+    });
+    layer('shard-ripples',new THREE.TorusGeometry(1,.06,6,24),material,2,(t,a,k) => {
+      const u = clamp((t-.45-k*.09)/.46);
+      pose.position.y += .08+u*.44;
+      pose.rotation.x = Math.PI/2;
+      pose.scale.setScalar(1.35*u);
+    });
+  } else if (shape === 'catastrophe' || shape === 'lightning-vortex') {
+    const storm = shape === 'lightning-vortex';
+    const strand = tube(sample(28,u => new THREE.Vector3(Math.cos(u*TAU)*(.25+u),3*u,
+      Math.sin(u*TAU)*(.25+u))));
+    layer('spiral-discharge',strand,brightMaterial,3,(t,a) => {
+      pose.rotation.y = a+TAU*t;
+      pose.scale.setScalar(pulse(t));
+    });
+    layer('swept-fragments',new THREE.OctahedronGeometry(.15),material,9,(t,a,k) => {
+      const r = (storm ? 1-t : t)*1.32;
+      pose.position.x += r*Math.cos(a+TAU*t);
+      pose.position.z += r*Math.sin(a+TAU*t);
+      pose.position.y += pulse(t)*(1+k*.22);
+      pose.rotation.set(a,t*TAU,.36);
+      pose.scale.set(.85,storm ? 2.45 : .88,.79).multiplyScalar(pulse(t));
+    });
+  } else if (shape === 'burning-attack' || shape === 'burning-magic') {
+    const twin = shape === 'burning-magic';
+    layer('flame-helix',new THREE.OctahedronGeometry(.21),brightMaterial,10,(t,a,k) => {
+      const u = clamp((t-.014*k)/.85), r = .2+.82*pulse(u);
+      const angle = a+TAU*u*(twin && k%2 ? -1 : 1);
+      pose.position.x += r*Math.cos(angle);
+      pose.position.z += r*Math.sin(angle);
+      pose.position.y += 2.6*u;
+      pose.rotation.set(.36,angle,.17);
+      pose.scale.set(.6,2.4,.7).multiplyScalar(pulse(u));
+    });
+    layer('flame-seal',new THREE.TorusGeometry(.87,.076,5,5),material,twin ? 2 : 1,(t,a,k) => {
+      pose.rotation.set(Math.PI/2,0,(k ? -1 : 1)*TAU*t);
+      pose.position.y += .24 + (twin ? 1.5*k : .4)*t;
+      pose.scale.setScalar(pulse(t));
+    });
+  } else if (shape === 'forked-bolts' || shape === 'storm-bolts') {
     const storm = shape === 'storm-bolts';
     const bolt = tube([[0, 0, 0], [.36, .95, .1], [.03, .98, 0], [.68, 2, .15],
       [.28, 2.08, -.1], [.85, 3.2, .07], [.47, 3.12, .16], [.95, 4.8, 0]]

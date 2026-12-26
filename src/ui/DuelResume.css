@@ -1,0 +1,36 @@
+#duel-resume, #duel-backup {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1px solid #388c91;
+  border-radius: 10px;
+  background: #0a2132;
+  color: #d7ecf6;
+  text-align: left;
+  font: 550 .89rem/1.45 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+#duel-resume strong { color: #91fff2; font-size: 1.05rem; }
+#duel-resume p, #duel-backup p { margin: 4px 0; }
+#duel-resume nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+#duel-resume button, #duel-backup button { min-height:44px; margin:0; }
+#duel-resume button:disabled { opacity:.55; cursor:default; }
+#duel-resume-error:not(:empty), #duel-backup.failed { color:#ffd193; }
+#duel-backup button { margin-top:6px; width:100%; }
+#duel-resume[hidden], #duel-backup[hidden], #btn-resume-duel[hidden] { display:none; }
+@media (max-width:560px) {
+  #duel-resume button { width:100%; }
+}
+#duel-save-warning {
+  position: fixed;
+  inset: auto 8px 8px auto;
+  z-index: 20;
+  padding: 5px 10px;
+  max-width: min(94vw, 360px);
+  margin: 0;
+  color: #ffda92;
+  background: #291d10;
+  border: 1px solid #a87b41;
+  border-radius: 6px;
+  font: 650 .82rem/1.35 var(--font-ui);
+  pointer-events: none;
+}

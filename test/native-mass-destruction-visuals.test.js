@@ -1,3 +1,4 @@
+import { resolveDuelSoundCue } from '../src/ui/DuelSoundCues.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Matrix4, PerspectiveCamera, Scene } from 'three';
@@ -11,6 +12,14 @@ import { RealDuelView } from '../src/ui/RealDuelView.js';
 const inputs = await loadNativeAuditInputs();
 const core = await inputs.coreModule.default({ ...inputs.initializer, sync: true });
 const fixtures = [
+  [17655904, 'burst-stream','focus-beams',['1m0','1m1','1m2','1m4','1e5']],
+  [2314238, 'dark-magic-attack','focus-beams',['1s1','1f0']],
+  [49702428, 'burning-attack','flame-helix',['1m0','1m1','1m4','1e5']],
+  [75190122, 'burning-magic','flame-helix',['1m0','1m1','1m2','1m4','1e5','1s1','1f0']],
+  [69162969, 'lightning-vortex','spiral-discharge',['1m0','1m1','1m4','1e5']],
+  [18591904, 'final-destiny','falling-shards',['0m1','0s4','1m0','1m1','1m2','1m4','1e5','1s1','1f0']],
+  [38411870, 'needle-ceiling','falling-shards',['0m0','1m0','1m1','1m4','1e5']],
+  [1224927, 'catastrophe','spiral-discharge',['1s1','1f0']],
   [12580477, 'raigeki', 'lightning-forks', ['1m0', '1m1', '1m2', '1m4', '1e5']],
   [53129443, 'dark-hole', 'gravity-core', ['0m1', '0e5', '1m0', '1m1', '1m2', '1m4', '1e5']],
   [18144506, 'feather-duster', 'feather-sweep', ['1s1', '1f0']],
@@ -28,15 +37,19 @@ async function duel(code, option, protection) {
     s.add(74677422, 1, 4, 0).add(89631139, 1, 4, 1).add(46986414, 1, 4, 2, 8)
       .add(70781052, 1, 4, 4, 4).add(77637979, 1, 4, 5)
       .add(14087893, 1, 8, 1, 8).add(80921533, 1, 8, 5);
-    if (code === 44095762) {
+    if ([44095762,1224927].includes(code)) {
       s.add(code, 0, 8, 2, 8).baseDecks().start();
       endTurn(s); enterBattle(s);
       battleAttack(s, 89631139, null, { chainCodes: [code] });
-    } else if (code === 53582587) {
+    } else if ([38411870,53582587].includes(code)) {
       s.add(code, 1, 8, 2, 8).add(91152256, 0, 2).baseDecks().start();
       perform(s, 'summon', 91152256, { chainCodes: [code] });
     } else {
       if (![14532163, 14532164].includes(code)) s.add(89631139, 0, 4, 1).add(14087893, 0, 8, 4, 8);
+      if ([2314238,75190122].includes(code)) s.add(46986414,0,4,0);
+      if ([49702428,75190122].includes(code)) s.add(38033121,0,4,2);
+      if (code === 69162969) s.add(91152256,0,2);
+      if (code === 18591904) for (const id of [91152256,97590747,89631139,46986414,70781052]) s.add(id,0,2);
       if (code === 53129443) s.add(77637979, 0, 4, 5);
       if (protection === 30576089) s.add(protection, 1, 4, 3);
       if (protection === 6853254) s.add(protection, 1, 16);
@@ -91,12 +104,13 @@ for (const [code, id, motif, names, option] of fixtures) {
       const results = events.filter(e => e.type === 'native-mass-destruction');
       assert.equal(results.length, 1);
       const [result] = results;
+      assert.equal(resolveDuelSoundCue(result).id,'mass-'+id);
       assert.equal(result.sourceSide, declaration.target);
       assert.equal(result.sourceZoneIndex, declaration.zoneIndex);
       assert.deepEqual(result.slots, slotsFor(names, player));
       assert.ok(Object.isFrozen(result.slots) && result.slots.every(Object.isFrozen));
       assert.equal(view.playAnimation(declaration), true);
-      assert.equal(scene._combatEffects[0].profile.id, [44095762, 53582587].includes(code) ? 'trap-rune' : 'spell-rune');
+      assert.equal(scene._combatEffects[0].profile.id, [44095762, 53582587,38411870,1224927].includes(code) ? 'trap-rune' : 'spell-rune');
       for (const event of events.filter(e => e.type === 'destroy')) {
         assert.equal(view.playAnimation(event), true, 'no duplicate DOM explosion');
         assert.equal(createPublicCombatVisual(event, {}), null);
@@ -184,6 +198,7 @@ test('projection bounds, private getters, DOM positions, hidden tabs and reduced
     { slots: [] }, { slots: [slot, slot] }, { slots: [null] }, { slots: [{ ...ref, zoneIndex: -1 }] },
     { slots: [{ ...ref, zoneType: 'hand' }] }, { sourceSide: 'team' }, { card: { id: '999' } }]) {
     assert.equal(createPublicCombatVisual({ ...event, ...invalid }, {}), null);
+    assert.equal(resolveDuelSoundCue({ ...event, ...invalid }), null);
   }
   const projection = createPublicCombatVisual(event, {});
   assert.deepEqual(projection.destructionSlots, [{ owner: 'opponent', zoneType: 'main', zoneIndex: 1 }]);

@@ -296,3 +296,24 @@ test('battle substeps use the confirmed phase and do not expose a pending prompt
   hud.update({ engine:'ocgcore-wasm',currentTurn:'player',turnCount:2,currentPhase:'main2',nativeBattleStep:'damage' });
   assert.equal(nodes['duel-turn-phase'].textContent,'Main 2');
 });
+
+test('one public destruction record per link, no private slot reads or duplicate marks on the 3D view', () => {
+  const {hud,zone} = fixture();
+  const slots = ['player','opponent'].map(owner=>({owner,zoneIndex:1,zoneType:'main',get card(){return trap();}}));
+  const result = {type:'native-mass-destruction',resolved:true,sourceSide:'player',sourceZoneIndex:0,
+    linkNumber:2,card:{id:'53129443',get name(){return trap();}},slots};
+  for (const event of [{...result,private:true},{...result,negated:true},
+    {...result,slots:[slots[0],slots[0]]},{...result,slots:[{owner:'player',zoneType:'main',zoneIndex:1,hidden:true}]}]) hud.handle(event);
+  assert.equal(hud.zoneHistory.children.length,0);
+  hud.handle(result,true);
+  hud.handle({...result});
+  assert.equal(zone.children.length,0);
+  const records = hud.recap.timeline.rows;
+  assert.equal(records.length,1);
+  assert.deepEqual(records[0].sides,['player','opponent']);
+  assert.deepEqual(records[0].lines,['Vous · Monstre 2','Adversaire · Monstre 2']);
+  hud.handle({type:'chain-end'});
+  hud.handle({...result});
+  assert.equal(zone.children[0].dataset.fx,'destruction');
+  assert.equal(hud.zoneHistory.children.length,2);
+});

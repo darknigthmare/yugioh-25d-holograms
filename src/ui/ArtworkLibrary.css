@@ -118,3 +118,6 @@
 #al-japanese:not(:empty),#al-other:not(:empty) {margin:7px 0;color:#b1d5e8;line-height:1.55;overflow-wrap:anywhere}
 #al-japanese {font-family:"Noto Sans CJK JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif}
 #al-history button {width:100%;margin:2px 0 7px;line-height:1.3;white-space:normal}
+#al-finding { color:#9ce7cb; margin:6px 0; overflow-wrap:anywhere; }
+#al-finding.over { color:#ffd58b; border-left:2px solid currentColor; padding-left:8px; }
+#al-cancel { margin:0 0 8px; }

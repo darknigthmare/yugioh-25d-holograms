@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3, WebGLRenderTarget } from 'three';
+import { Matrix4, Vector3, WebGLRenderTarget } from 'three';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 import { FIELD_ENVIRONMENT_REGISTRY } from '../src/ui/FieldEnvironmentRegistry.js';
 
@@ -31,11 +31,15 @@ test('the 10 static shadow casters fit the actual shadow projection on phones an
     let count = 0;
     view.scene.traverse(mesh => {
       if (!mesh.castShadow || !mesh.geometry) return;
-      count++;
       const points = mesh.geometry.attributes.position;
-      for (let i = 0; i < points.count; i++) {
-        v.fromBufferAttribute(points, i).applyMatrix4(mesh.matrixWorld).project(shadow.camera);
-        assert.ok(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1, mesh.name);
+      const matrix = new Matrix4();
+      for (let j = 0; j < (mesh.isInstancedMesh ? mesh.count : 1); j++) {
+        count++;
+        if (mesh.isInstancedMesh) mesh.getMatrixAt(j,matrix);
+        for (let i = 0; i < points.count; i++) {
+          v.fromBufferAttribute(points, i).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).project(shadow.camera);
+          assert.ok(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1, mesh.name);
+        }
       }
     });
     assert.equal(count, 10);
@@ -87,4 +91,20 @@ test('registered environments modulate the bounce and ground opacity while keepi
   }
   assert.ok(levels.size > 5);
   view.dispose();
+});
+
+test('eleven fixed boxes share two draws and release the shared buffer and instance data once', () => {
+  const view = setup();
+  const rails = view.scene.getObjectByName('arena-rails');
+  const seams = view.scene.getObjectByName('arena-seams');
+  assert.equal(rails.count,4);
+  assert.equal(seams.count,7);
+  assert.equal(rails.geometry,seams.geometry);
+  assert.equal(rails.castShadow,true);
+  assert.equal(seams.castShadow,false);
+  const releases = [0,0,0];
+  [rails,seams,seams.geometry].forEach((value,i) => value.addEventListener('dispose',()=>releases[i]++));
+  view.dispose();
+  view.dispose();
+  assert.deepEqual(releases,[1,1,1]);
 });

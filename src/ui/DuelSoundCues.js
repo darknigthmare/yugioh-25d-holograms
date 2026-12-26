@@ -1,3 +1,4 @@
+import { publicDestruction } from './PublicDuelVisuals.js';
 import { publicBoardEffect, publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
 
 // Pure projection of public announcements. No card, private hand position,
@@ -120,6 +121,13 @@ export function resolveDuelSoundCue(event) {
     if (!signal) return null;
     return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
   }
+  if (event.type === 'native-mass-destruction') {
+    const result = publicDestruction(event);
+    if (!result) return null;
+    // One impact for the entire resolving link, centred on the affected side.
+    const balance = result.slots.reduce((sum,slot)=>sum+(slot.owner === 'player' ? 1 : -1),0);
+    return { id:'mass-'+result.profile, pitch:1, pan:.33*balance/result.slots.length };
+  }
   if (event.type === 'token-use' || event.type === 'token-departure') {
     const signal = publicBoardEffect(event);
     return signal && { id:signal.kind, pitch:1, pan:panFor({ to:signal.anchor }) };
@@ -167,6 +175,21 @@ const phrases = {
   'reveal-extra': [[0, 659, 145, 988, 'triangle'], [113, 988, 219], [186, 1319, 239], [241, 1976, 213]],
   'stance-attack': [[0, 196, 141, 587, 'triangle'], [62, 294, 188, 880], [174, 880, 221]],
   'stance-defense': [[0, 659, 154, 330], [71, 494, 194, 247, 'triangle'], [184, 165, 216, 110]],
+  'mass-raigeki': [[0, 1740, 64, 105, 'triangle'], [50, 1215, 96, 93], [105, 149, 266, 47, 'triangle']],
+  'mass-dark-hole': [[0, 433, 483, 41], [30, 881, 403, 66, 'triangle'], [270, 178, 262, 31]],
+  'mass-feather-duster': [[0, 373, 225, 1253], [49, 622, 264, 1965], [137, 976, 230, 315]],
+  'mass-lightning-storm': [[0, 1705, 61, 110, 'triangle'], [73, 1982, 98, 117, 'triangle'], [158, 238, 323, 39]],
+  'mass-heavy-storm': [[0, 124, 311, 708, 'triangle'], [80, 182, 322, 653], [220, 488, 244, 83]],
+  'mass-mirror-force': [[0, 874, 129, 1581], [92, 1756, 223, 355], [99, 2317, 298, 383, 'triangle']],
+  'mass-torrential-tribute': [[0, 159, 267, 485], [30, 98, 386, 768], [191, 669, 280, 117, 'triangle']],
+  'mass-burst-stream': [[0, 370, 245, 1630], [52, 784, 223, 1830], [193, 540, 293, 51, 'triangle']],
+  'mass-dark-magic-attack': [[0, 151, 335, 409], [70, 648, 273, 240], [211, 194, 237, 64, 'triangle']],
+  'mass-burning-attack': [[0, 492, 143, 1112, 'triangle'], [104, 1512, 232, 97], [162, 312, 262, 51]],
+  'mass-burning-magic': [[0, 266, 289, 1143], [0, 1326, 273, 243], [218, 421, 318, 61, 'triangle']],
+  'mass-lightning-vortex': [[0, 294, 184, 1141], [115, 1508, 177, 80, 'triangle'], [245, 142, 236, 45]],
+  'mass-needle-ceiling': [0,29,53,84].map((t,i) => [t,1913-i*217,87,243,'triangle']),
+  'mass-catastrophe': [[0, 87, 320, 49, 'triangle'], [69, 211, 181, 78], [173, 176, 261, 43]],
+  'mass-final-destiny': [[0, 1211, 295, 141], [174, 280, 264, 52, 'triangle'], [309, 138, 276, 37]],
   'token-tribute': [[0, 214, 240, 95, 'triangle'], [70, 428, 258, 1070]],
   'token-cost': [[0, 633, 76, 182, 'triangle'], [92, 495, 163, 91, 'triangle']],
   'token-release': [[0, 228, 172, 705], [33, 598, 237, 1104]],

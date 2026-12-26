@@ -132,6 +132,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     readStoredJson: () => payload,
     writeStoredValue: (key, value) => { writes.set(key, value); return true; },
     clearPersistedMatch: () => { removals.push('active'); writes.delete('active'); },
+    clearDuelSave: noop, persistActiveDuel: noop,
     TCGMatchClock: ControlledMatchClock,
     setInterval: callback => { const id = intervals.size + 1; intervals.set(id, callback); return id; },
     clearInterval: id => intervals.delete(id),

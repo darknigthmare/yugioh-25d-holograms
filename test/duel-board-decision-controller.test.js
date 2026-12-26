@@ -1673,3 +1673,75 @@ test('ordinary multiple picks can change between field and pile without leaking 
   f.host.querySelector('.board-decision-confirm').click();
   assert.deepEqual(f.results, [['c', 'b']]);
 });
+
+test('three materials show a real total and undo successive changes in place after redraw, including rank zero', () => {
+  const f = fixture();
+  const zones = () => [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const [a, b, c, otherA, otherB] = zones();
+  const d = translateNativePrompt({ type: 23, player: 0, amount: 10, select_max: 0, min: 3, max: 3,
+    selects: [2, 4, 4, 1 | (2 << 16), 3 | (4 << 16)].map((amount, sequence) =>
+      ({ controller: 0, location: 4, sequence, amount, code: 0 })) },
+  { resolveCard() { assert.fail('A payment cannot use the identity of a hidden card'); } });
+  assert.ok(f.controller.show(d.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const undo = f.host.querySelector('.board-selection-undo');
+  const swap = index => f.host.querySelectorAll('.board-pick-swap')[index].click();
+  const status = () => f.host.querySelector('.board-decision-status').textContent;
+  const amounts = () => f.host.querySelectorAll('.board-pick').map(el => el.getAttribute('data-payment-example'));
+  a.click(); b.click();
+  assert.ok(confirm.disabled);
+  assert.deepEqual(amounts(), [null, null]);
+  c.click();
+  assert.match(status(), /2 \+ 4 \+ 4 = 10/);
+  assert.ok(f.host.querySelector('.board-picks-compact'));
+  swap(1);
+  assert.deepEqual(amounts(), [null, null, null]);
+  assert.ok(confirm.disabled);
+  otherB.click();
+  assert.match(status(), /Exemple · 2 \+ 4 \+ 4 = 10/);
+  assert.deepEqual(amounts(), ['2', '4', '4']);
+  swap(0);
+  otherA.click();
+  assert.match(undo.textContent, /RÉTABLIR LE CHOIX 1/);
+  f.board.replaceChildren();
+  const fresh = zones();
+  const ranks = () => fresh.map(el => el.getAttribute('data-decision-order'));
+  assert.ok(f.controller.refresh());
+  assert.deepEqual(ranks(), [null, null, '3', '1', '2']);
+  swap(1);
+  undo.click(); // Only cancel the uncommitted replacement.
+  assert.deepEqual(ranks(), [null, null, '3', '1', '2']);
+  undo.click();
+  assert.deepEqual(ranks(), ['1', null, '3', null, '2']);
+  undo.click();
+  assert.deepEqual(ranks(), ['1', '2', '3', null, null]);
+  assert.match(undo.textContent, /RETIRER LE CHOIX 3/);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [0, 1, 2] });
+});
+
+test('a later removal, a new prompt or list fallback cannot undo an edit from another selection', () => {
+  const f = fixture();
+  const [a, b, c, copy] = [0,1,2,3].map(n => f.zone(n));
+  const d = translateNativePrompt({ type: 15, player: 0, min: 3, max: 3,
+    selects: [0,1,2,3].map(sequence => ({ controller: 0, location: 4, sequence, code: 0 })) });
+  const button = name => f.host.querySelector('.board-' + name);
+  assert.ok(f.controller.show(d.request));
+  a.click(); b.click(); c.click();
+  button('pick-swap').click(); copy.click();
+  const stale = button('selection-undo');
+  c.click();
+  assert.match(stale.textContent, /RETIRER LE CHOIX 2/);
+  c.click();
+  button('pick-swap').click(); a.click();
+  let selected;
+  f.controller.onFallback = (_, choices) => { selected = choices; };
+  button('decision-fallback').click();
+  assert.deepEqual(selected, ['0','1','2']);
+  assert.ok(f.controller.show(d.request, selected));
+  stale.click();
+  assert.match(button('selection-undo').textContent, /RETIRER LE CHOIX 3/);
+  button('decision-confirm').click();
+  assert.deepEqual(f.results, [selected]);
+});

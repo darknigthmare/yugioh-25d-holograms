@@ -6329,3 +6329,47 @@ body.modal-open .board-selection-guide { display:none; }
 #player-hand .board-decision-target[data-payment-ready="true"][data-payment-value]::before {
   content: '✓ ' attr(data-payment-value);
 }
+
+/* Three rank pairs fit side by side at 320px. Longer selections scroll in
+   whole pairs. Full names remain on desktop, in tooltips and spoken labels. */
+@media (max-width: 1050px) {
+  .board-picks-compact:not([hidden]) {
+    gap: 4px;
+    padding-inline: 0;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .board-picks-compact > :is(.board-pick-row, .board-pick) {
+    gap: 2px;
+    flex: 1 0 90px;
+    scroll-snap-align: start;
+  }
+  .board-picks-compact .board-pick {
+    justify-content: center;
+    flex-direction: column;
+    gap: 1px;
+    text-align: center;
+    padding: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    font: 700 .74rem/1.2 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+  }
+  .board-picks-compact .board-pick > span { display: none; }
+  .board-picks-compact .board-pick::before { content: attr(data-pick-rank) ' ×'; }
+  .board-picks-compact .board-pick::after {
+    content: attr(data-pick-slot);
+    color: #ffdd90;
+    font-size: .68rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .board-picks-compact .board-pick:disabled { opacity: .8; }
+  .board-picks-compact .board-pick-row:has([aria-pressed="true"]) .board-pick { border-color: #ffda72; }
+  .app-container .sidebar-left .board-decision-prompt:has(.board-picks-compact) {
+    max-height: min(41dvh, 300px);
+    padding-inline: 9px;
+  }
+}
