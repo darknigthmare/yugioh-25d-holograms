@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check all dated entries, the 116 direct references and cross-page controls offline."""
+"""Check French title reviews, the five missing Field images and their filtered exports offline."""
 import csv
 import importlib.util
 import io
@@ -9,6 +9,9 @@ from urllib.parse import parse_qs, urlparse
 spec = importlib.util.spec_from_file_location('browser', Path(__file__).with_name('audit-token-actions.py'))
 browser = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(browser)
+spec = importlib.util.spec_from_file_location('fields', Path(__file__).with_name('audit-supplementary-fields.py'))
+fields = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fields)
 
 
 def check(page, url, width, output):
@@ -84,22 +87,65 @@ def check(page, url, width, output):
     assert page.is_visible('#al-empty') and not page.is_visible('#al-review-nav')
     page.fill('#al-search', '')
     page.select_option('#al-scope', 'missingFrNoCid')
-    assert not page.is_visible('#al-review-nav')
-    assert page.locator('#al-grid button').count() == 6
-    for i in range(6):
-        page.locator('#al-grid button').nth(i).click()
-        text = page.inner_text('#al-reviewed')
+    assert page.is_visible('#al-review-nav')
+    no_cid = tour()
+    assert len(no_cid) == len({row[0] for row in no_cid}) == 6
+    for i, (_, href, text, position) in enumerate(no_cid, 1):
         assert '26/12/2026' in text and 'CID non confirmé' in text and 'Aucun titre publié' not in text
-        query = parse_qs(urlparse(page.get_attribute('#al-review', 'href')).query)
+        query = parse_qs(urlparse(href).query)
         assert query['request_locale'] == ['fr'] and 'cid' not in query
+        assert position == f'Fiche {i} / 6'
     page.locator('#al-reviewed').scroll_into_view_if_needed()
     page.screenshot(path=output / f'french-no-cid-{width}.png')
     layout()
+    page.select_option('#al-scope', 'missingFrTcg')
+    assert page.is_visible('#al-review-nav')
+    tcg = tour()
+    assert len(tcg) == len({row[0] for row in tcg}) == 8
+    for i, (_, href, text, position) in enumerate(tcg, 1):
+        assert '26/12/2026' in text and position == f'Fiche {i} / 8'
+        assert parse_qs(urlparse(href).query)['request_locale'] == ['fr']
+    page.select_option('#al-scope', 'missingFields')
+    assert page.is_visible('#al-review-nav') and not page.is_visible('#al-export-fr')
+
+    def export_fields():
+        with page.expect_download() as downloaded:
+            click('#al-export-selection')
+        assert downloaded.value.suggested_filename == 'illustrations-manquantes-selection.csv'
+        data = downloaded.value.path().read_text(encoding='utf-8-sig')
+        return list(csv.reader(io.StringIO(data), delimiter=';'))[1:]
+
+    missing = export_fields()
+    assert {row[0] for row in missing} == set(fields.FIELDS) and len(missing) == 5
+    for i, row in enumerate(missing, 1):
+        if i > 1:
+            click('#al-review-next')
+        assert page.inner_text('#al-review-position') == f'Fiche {i} / 5'
+        assert page.locator('#al-grid button[aria-pressed=true]').get_attribute('data-card') == row[0]
+        number, edition, cid = fields.FIELDS[row[0]]
+        assert row[2] == row[0] + '.jpg' and row[4:7] == [number, edition, str(cid)]
+        assert all(v in page.inner_text('#al-field-check') for v in [row[2], number, edition, str(cid)])
+        assert page.get_attribute('#al-review', 'href') == row[8]
+        assert urlparse(row[8]).hostname == 'www.db.yugioh-card.com'
+        query = parse_qs(urlparse(row[8]).query)
+        assert query['request_locale'] == ['ja'] and query['cid'] == [str(cid)]
+        layout()
+    assert page.is_disabled('#al-review-next')
+    page.screenshot(path=output / f'field-references-{width}.png')
+    page.fill('#al-search', 'CID 23882')
+    assert page.inner_text('#al-review-position') == 'Fiche 1 / 1'
+    assert [row[0] for row in export_fields()] == ['101403071']
+    page.select_option('#al-filter', 'local')
+    assert page.is_visible('#al-empty') and not page.is_visible('#al-export-selection')
+    page.fill('#al-search', '')
+    page.select_option('#al-filter', 'all')
     page.select_option('#al-scope', 'fr')
+    assert not page.is_visible('#al-field-check')
     assert not page.is_visible('#al-reviewed') and not page.is_visible('#al-review-nav')
     assert not page.is_visible('#al-review') and not page.is_visible('#al-export-fr')
     layout()
     return dict(width=width, dated=122, direct=len(records), noCid=6, csv=len(linked),
+                tcg=len(tcg), fields=len(missing), fieldCsv=len(missing), filteredCsv=1,
                 forward=True, backward=True, filtered=True, empty=True, layout=True)
 
 

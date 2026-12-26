@@ -324,13 +324,23 @@ function safeMassNegation(chain, player, cardReader) {
   });
 }
 
+// A single replacement draw can be left alone when the next effect
+// may search or summon. A second link changes the situation entirely.
+export function minorDraw(chain,player,cardReader) {
+  const top = chain?.length===1 && chain[0];
+  return top?.controller===1-player && top.triggering_controller===1-player
+    && top.triggering_location===SPELL_TRAP && top.location===SPELL_TRAP
+    && faceUp(top.position) && top.overlay_sequence==null && top.description===0n
+    && [83968380,70368879].includes(scriptCode(top.code,cardReader));
+}
+
 // Fixed Spell damage is public. Do not spend a scarce answer when
 // the payment alone would cost more than the damage we can absorb.
 const fixedDamage = new Map([[76103675,200], [46130346,500], [19523799,800], [46918794,1000]]);
 
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
-export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownZones, ownDeckSize }, summon = false) {
+export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownZones, ownDeckSize, lastHandResponse }, summon = false) {
   if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
   const costs = summon ? summonCosts : activationCosts;
   // A single replacement draw rarely merits a discard, half our LP,
@@ -345,7 +355,7 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
   // Chain. Never accept it blindly with fewer than two cards in Deck.
   if (source === GIFT && ownDeckSize >= 2) return null;
   const damage = fixedDamage.get(source);
-  const minor = [83968380,70368879].includes(source)
+  const minor = minorDraw(chain,prompt.player,cardReader)
     || (damage && lifePoints > 2 * damage);
   let best = null;
   prompt.selects.forEach((ref, index) => {
@@ -369,7 +379,10 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
     // next exchange. Dark Bribe gives a draw even on a successful negate.
     // With no opposing hand, Drain cannot be bought off. Prefer it
     // over paying a discard and losing the next offered Magic Jammer.
-    const rank = code === JAMMER ? -2 : code === WIRETAP || code === 82382815
+    // If Jammer would consume the only hand response, prefer another
+    // certain zero-LP answer such as Bribe. A lone Jammer still fires.
+    const rank = code===MAGIC_JAMMER && lastHandResponse ? 2
+      : code === JAMMER ? -2 : code === WIRETAP || code === 82382815
       || (code === MAGIC_DRAIN && opposingZones?.hand_size === 0) ? -1
       : code === BRIBE || code === IRON_THUNDER ? 1 : 0;
     // Magic Drain allows a Spell discard. Only the opponent's public

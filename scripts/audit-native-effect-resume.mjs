@@ -12,12 +12,12 @@ import { readDuelSave, encodeDuelSave, replayHistory } from '../src/ui/DuelResum
 const effects = [83764718,4178474,98045062,14087893]; // Reborn, Break, Controller, Book
 const team = { startingDrawCount:0, drawCountPerTurn:0 };
 const deck = STARTER_CARDS.filter(c => c.type === 'Normal Monster').slice(0,20).flatMap(c=>[c,c]);
-const blue = 89631139, dark = 46986414;
+const blue = 89631139, dark = 46986414, snake = 99745551;
 
 async function play({ resources, coreModule }, core, variant, replay) {
   const { OcgMessageType:M } = coreModule;
   const chain = new PublicChain(), timeline = new DuelTimeline();
-  const checkpoints = new Map(), questions = [];
+  const checkpoints = new Map(), questions = [], transitions = [], events = [];
   let started = false, restored = false;
   const history = replayHistory(null,180,{
     observe(turn,batch) {
@@ -34,21 +34,28 @@ async function play({ resources, coreModule }, core, variant, replay) {
     },
     onAnimation(event) {
       assert.ok(started,'animation during replay');
+      if (variant.followUp) events.push([event.type,event.stage,event.linkNumber]);
       timeline.turn=game.turnCount;
       timeline.receive(event);
       chain.receive(event);
     },
     onCheckpoint(record) {
       const link = game._resolvingLink || game.chain.links.length;
-      if (!link || game.pendingNativeDecision.player !== game.playerController) return;
+      if (!record.transition && (!link || game.pendingNativeDecision?.player !== game.playerController)) return;
       const save = encodeDuelSave({record,mode:'native',turn:game.turnCount,
         deck:'custom',difficulty:'normal',startedAt:1,savedAt:2,match:null,clock:null});
-      checkpoints.set((record.confirmed ? 'after' : 'before') + record.steps.length,save);
+      if (record.transition) {
+        if (variant.followUp) transitions.push({save,events:events.length,questions:questions.length});
+      } else checkpoints.set((record.confirmed ? 'after' : 'before') + record.steps.length,save);
     },
     onDecision(request) {
       assert.ok(started,'question during replay');
       const p=game.pendingNativeDecision;
       const link=game._resolvingLink || game.chain.links.length;
+      if (!link && variant.followUp && p.type===M.SELECT_EFFECTYN) {
+        questions.push({at:game._record.steps.length,kind:request.nativeKind,link});
+        return true;
+      }
       if (!link) { assert.equal(p.type,M.SELECT_CHAIN); return null; }
       const hint=Number(game.runtime.selectionHint?.id || 0);
       questions.push({at:game._record.steps.length,kind:request.nativeKind,link,
@@ -83,8 +90,8 @@ async function play({ resources, coreModule }, core, variant, replay) {
     add(blue,'player',4,0,1);
     add(blue,'opponent',4,0,1);
     add(dark,'opponent',4,1,1);
-    add(blue,'player',2,0,8);
-    add(dark,'player',2,1,8);
+    add(variant.followUp ? snake : blue,'player',2,0,8);
+    add(variant.followUp ? snake : dark,'player',2,1,8);
     add(dark,'player',16,0,1);
     assert.ok(await game.start(),game.nativeError);
     if (!replay) assert.ok(await game.activateSetSpellTrap(0),game.nativeError);
@@ -94,9 +101,9 @@ async function play({ resources, coreModule }, core, variant, replay) {
       field:game.runtime.queryField(), chain:chain.rows(), journal:timeline.entries('chain'),
       lp:[game.playerLP,game.opponentLP], trace:game._record.trace, steps:game._record.steps
     };
-    assert.deepEqual(final.chain.map(row=>row.n),[4,3,2,1]);
+    assert.deepEqual(final.chain.map(row=>row.n),variant.followUp ? [1] : [4,3,2,1]);
     assert.equal(chain.finished,true);
-    return {checkpoints,questions,final};
+    return {checkpoints,questions,final,transitions,events};
   } finally { game.dispose(); }
 }
 
@@ -137,6 +144,49 @@ export async function auditEffectResume({before=false} = {}) {
     confirmed:rows.filter(r=>r.after).length,rows};
 }
 
+// The discard for Raigeki Break now triggers Tsuchinoko after the
+// four-link Chain, without another player command in between.
+export async function auditChainTransitions({before=false} = {}) {
+  const inputs = await loadNativeAuditInputs();
+  const core = await inputs.coreModule.default({...inputs.initializer,sync:true});
+  const rows=[];
+  for (const mode of [0,1]) for (const target of [0,1]) {
+    const variant={mode,target,followUp:true};
+    const source=await play(inputs,core,variant);
+    const marks=source.events.flatMap(([type,stage,link],i)=>{
+      if (type==='chain-pop' && link===1) return [{stage:'start',link,length:i+1}];
+      if (type==='chain-end') return [{stage:'end',link:0,length:i+1}];
+      if (type==='chain-resolve') return [{stage,link,length:i+1}];
+      return [];
+    });
+    assert.equal(source.final.journal.length,2);
+    assert.deepEqual(marks.map(m=>m.link),[1,4,4,3,3,2,2,1,1,0,1,1,1,0]);
+    assert.equal(source.transitions.length,before ? 0 : marks.length);
+    let chain=0;
+    for (const [index,{stage,link,length}] of marks.entries()) {
+      if (stage==='start') chain++;
+      const row={mode,target,chain,stage,link,verified:false};
+      const snapshot=source.transitions[index];
+      if (snapshot) {
+        const {record}=readDuelSave(snapshot.save);
+        const point=record.transition;
+        assert.deepEqual([point.chain,point.stage,point.link],[chain,stage,link]);
+        assert.ok(snapshot.events>=length && snapshot.events<(marks[index+1]?.length ?? Infinity));
+        const resumed=await play(inputs,core,variant,record);
+        assert.deepEqual(resumed.final,source.final);
+        assert.deepEqual(resumed.questions,source.questions.slice(snapshot.questions));
+        assert.deepEqual(resumed.events,source.events.slice(snapshot.events));
+        assert.deepEqual(resumed.transitions.map(r=>r.save),source.transitions.slice(index+1).map(r=>r.save));
+        Object.assign(row,{verified:true,answers:record.steps.length,eventsLeft:resumed.events.length,
+          questionsLeft:resumed.questions.length,bytes:Buffer.byteLength(snapshot.save)});
+      }
+      rows.push(row);
+    }
+  }
+  return {effects:[...effects,snake],variants:4,points:rows.length,verified:rows.filter(r=>r.verified).length,rows};
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  console.log(JSON.stringify(await auditEffectResume(),null,2));
+  const audit=process.argv.includes('--transitions') ? auditChainTransitions : auditEffectResume;
+  console.log(JSON.stringify(await audit(),null,2));
 }

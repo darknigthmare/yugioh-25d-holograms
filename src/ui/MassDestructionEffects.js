@@ -61,6 +61,38 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
+  if (shape === 'rise-pair' || shape === 'rise-wave') {
+    // Two intertwining streams leave the public pile. Stagger each zone,
+    // with an expanding seal at the instant its own streams land.
+    const count = shape === 'rise-pair' ? 16 : 12;
+    layer('revival-streams', new THREE.OctahedronGeometry(.105), material, count, (t, a, k, i) => {
+      const travel = clamp((t - Math.floor(k/2) * .018) / .56);
+      const turn = travel * TAU + turns[i] + (k % 2) * Math.PI;
+      const arc = Math.sin(Math.PI * travel);
+      pose.position.multiplyScalar(travel);
+      pose.position.x += .38 * arc * Math.sin(turn);
+      pose.position.y += .14 + arc * (2.65 + .22 * (i % 3));
+      pose.position.z += .38 * arc * Math.cos(turn);
+      pose.rotation.set(turn, a, t * 5);
+      pose.scale.setScalar(arc * (1.36 - .05 * k));
+    });
+    layer('revival-seals', new THREE.TorusGeometry(.8,.046,5,32,TAU*.43), brightMaterial, 2, (t,a,k) => {
+      const land = clamp((t - .39) / .61);
+      pose.position.y += .13 + .15 * pulse(land);
+      pose.rotation.set(Math.PI/2,0,a + land * TAU);
+      pose.scale.setScalar(pulse(land) * 1.15);
+    });
+    layer('revival-rays', new THREE.CylinderGeometry(.025,.075,1,6), dimMaterial, 6, (t,a,k) => {
+      const rise = clamp((t - .45) / .55);
+      const height = pulse(rise) * (k % 2 ? 2.8 : 1.65);
+      pose.position.x += .57 * Math.cos(a);
+      pose.position.z += .57 * Math.sin(a);
+      pose.position.y += .12 + height / 2 + rise * rise;
+      pose.scale.set(1,height,1);
+    });
+    return;
+  }
+
   if (shape?.startsWith('arrival-')) {
     const wave = shape === 'arrival-wave', reentry = shape === 'arrival-reentry';
     // Travel from the public banished pile along one arc per final zone.

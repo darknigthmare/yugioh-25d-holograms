@@ -569,3 +569,33 @@ test('two Xyz hosts lost in one Chain cannot be replaced by new occupants of the
   assert.match(logs[0].message,/Les deux cibles ont quitté leur Zone Monstre/);
   assert.equal(publicBoardEffect(notice),null);
 });
+
+test('Xyz zone reuse requires a completed public summon, still present at resolution', () => {
+  const x = loc(0,4,0), y = loc(1,4,0);
+  for (const mode of ['public','failed','departed','set','concealed','different','negated']) {
+    const context = createNativeVisualContext({getCardMetadata:id => ({id})});
+    const send = msg => translateNativeVisualEvents(msg,context);
+    send({...x,type:70,code:33113958,chain_size:1});
+    send({type:83,cards:[x,y]});
+    send({...spell,type:70,code:97077563,chain_size:2});
+    send({...spell,type:70,code:94192409,chain_size:3});
+    send({type:72,chain_size:3});
+    send({type:50,from:y,to:loc(1,64,0,8),get card(){return trap();},reason:64});
+    send({type:73,chain_size:3});
+    send({type:72,chain_size:2});
+    const slot = mode === 'different' ? loc(1,4,1) : mode === 'concealed' ? loc(1,4,0,8) : y;
+    send({...slot,type:62,get code(){return mode === 'concealed' ? trap() : 27288416;}});
+    if (mode === 'failed') send({type:50,from:slot,to:loc(1,16,0),card:27288416});
+    send({type:63});
+    if (mode === 'departed') send({type:50,from:slot,to:loc(1,16,0),card:27288416});
+    if (mode === 'set') send({...slot,type:53,prev_position:1,position:8,get code(){return trap();}});
+    send({type:73,chain_size:2});
+    send({type:72,chain_size:1});
+    if (mode === 'negated') send({type:76,chain_size:1});
+    const result = send({type:73,chain_size:1});
+    const notices = result.events.filter(e=>e.type === 'xyz-transfer-interrupted');
+    assert.equal(notices.length,mode === 'negated' ? 0 : 1);
+    assert.equal(!!notices[0]?.reoccupied,mode === 'public');
+    assert.equal(result.logs.some(log=>log.message.includes('réoccupée')),mode === 'public');
+  }
+});

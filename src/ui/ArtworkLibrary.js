@@ -71,6 +71,7 @@ const layout = `
         <option value="frEditions">Éditions avec un code -FR</option>
         <option value="ja">Titres et alias japonais</option>
         <option value="missingJa">Sans titre ni alias japonais</option>
+        <option value="missingFields">Terrains sans illustration</option>
         <option value="missingFr">Sans titre ni alias français</option>
         <option value="missingFrTcg">Sans titre français · TCG</option>
         <option value="missingFrOutside">Sans titre français · Hors TCG</option>
@@ -118,6 +119,7 @@ const layout = `
           <div id="al-alias"></div>
           <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
           <p id="al-reviewed" hidden></p>
+          <p id="al-field-check" hidden></p>
           <a id="al-review" hidden target="_blank" rel="noopener noreferrer"></a>
           <nav id="al-review-nav" aria-label="Fiches à revérifier" hidden>
             <button type="button" id="al-review-prev" aria-label="Fiche précédente">←</button>
@@ -257,8 +259,14 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     reviewed.textContent = reviewed.hidden ? '' : 'Contrôle du ' + releaseLabel(frenchReviewDate) + ' · '
       + (cid ? 'Aucun titre publié sur la fiche française de Konami.' : 'CID non confirmé. Aucune fiche française à consulter directement.')
       + ' Aucun titre trouvé dans les deux index complémentaires.';
+    const scope = $('scope').value;
+    const field = scope === 'missingFields';
+    const reference = $('field-check');
+    reference.hidden = !field;
+    reference.textContent = field ? [editions[0], passcode && 'Nº imprimé ' + passcode,
+      cid && 'CID ' + cid, 'Fichier attendu ' + id + '.jpg'].filter(Boolean).join(' · ') : '';
     const reviewNav = $('review-nav');
-    reviewNav.hidden = $('scope').value !== 'missingFrCid';
+    reviewNav.hidden = !field && !scope.startsWith('missingFr');
     if (!reviewNav.hidden) {
       const index = matches.indexOf(row);
       $('review-position').textContent = 'Fiche ' + (index+1) + ' / ' + matches.length;
@@ -266,10 +274,14 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       $('review-next').disabled = index+1>=matches.length;
     }
     const review = $('review');
-    review.hidden = !missingFrench(row);
+    review.hidden = !field && !missingFrench(row);
     review.removeAttribute('href');
     review.textContent = '';
-    if (!review.hidden) {
+    if (field) {
+      review.href = officialSearch(card);
+      review.textContent = (cid ? 'Vérifier cette édition chez Konami' : 'Rechercher le Terrain chez Konami')
+        + (locale ? ' · ' + locale.toUpperCase() : '') + ' ↗';
+    } else if (!review.hidden) {
       review.href = frenchReference(card);
       review.textContent = (reviewed.hidden ? 'Titre français non confirmé · ' : '')
         + (cid ? 'Vérifier la fiche française' : 'Rechercher par nom chez Konami') + ' ↗';
@@ -432,6 +444,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope === 'frEditions' && !row.identity.editions.some(isFrenchEdition)
         || scope === 'ja' && !(row.identity.ja || row.identity.aliasJa)
         || scope === 'missingJa' && (row.identity.ja || row.identity.aliasJa)
+        || scope === 'missingFields' && (!row.card.isFieldSpell || sourceOf(row) !== 'missing')
         || scope.startsWith('missingFr') && !missingFrench(row)
         || scope === 'missingFrTcg' && row.limit == null
         || scope === 'missingFrOutside' && row.limit != null
@@ -540,7 +553,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   $('next').onclick = () => { page++; render(); };
   function stepReview(delta) {
     const index = matches.indexOf(selected)+delta;
-    if ($('scope').value !== 'missingFrCid' || !matches[index]) return;
+    if ($('review-nav').hidden || !matches[index]) return;
     if (page === Math.floor(index/PAGE)) select(matches[index]);
     else {
       page = Math.floor(index/PAGE);
@@ -550,7 +563,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     // of editions or the last grid page changes the height on mobile.
     $('review').focus({preventScroll:true});
     $('review-nav').scrollIntoView({block:'nearest'});
-    $('reviewed').scrollIntoView({block:'nearest'});
+    $($('field-check').hidden ? 'reviewed' : 'field-check').scrollIntoView({block:'nearest'});
   }
   $('review-prev').onclick = () => stepReview(-1);
   $('review-next').onclick = () => stepReview(1);

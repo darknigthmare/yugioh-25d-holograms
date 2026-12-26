@@ -763,3 +763,70 @@ for (const turns of [2,3]) for (const departures of [0,1,2]) {
     });
   }
 }
+
+// A revival targets the Graveyard before Compulsory Evacuation Device
+// removes an Xyz monster. Reusing the slot does not restore the relation.
+async function reoccupy(t,{first,source,slots,revival,departures,fill}) {
+  const dragon = 33113958, shark = 59479050, evacuate = 94192409;
+  const replacements = [27288416, 15303296];
+  const steps = [...Array(Math.max(1,fill)).fill(revival), ...Array(departures).fill(evacuate)];
+  const receipts = [], summoned = [], detached = [];
+  let armed = false, i = 0, target = 0, grave = 0;
+  const order = [source,1-source];
+  const zones = [...slots, ...(fill ? order.slice(0,fill).map(s => slots[s]) : [[0,1,2,3,4].find(z=>!slots.includes(z))])];
+  const {game} = await duel(t, {
+    first, setup(add) {
+      add(dragon,L.EXTRA);
+      add(shark,L.EXTRA);
+      steps.forEach((card,j) => add(card,L.SZONE,4-j));
+      for (let j=0;j<Math.max(1,fill);j++) add(replacements[j],L.GRAVE,0,P.FACEUP_ATTACK);
+      for (let j=0;j<4;j++) add(j===3 ? 40374923 : 45894482,L.MZONE,j,P.FACEUP_ATTACK);
+    },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_CHAIN && armed && steps.length) {
+        const card = steps.shift();
+        const index = prompt.selects.findIndex(c => c.code === card);
+        assert.ok(index >= 0);
+        return index;
+      }
+      if (prompt.type === M.SELECT_PLACE) {
+        const zoneIndex = zones[i++];
+        const candidate = request.candidates.find(c => c.boardRef.zoneType === 'monster' && c.boardRef.zoneIndex === zoneIndex);
+        assert.ok(candidate);
+        return [candidate.uid];
+      }
+      if (prompt.type === M.SELECT_OPTION) return request.choices.at(-1).value;
+      if (prompt.type !== M.SELECT_CARD) return;
+      if (request.candidates[0].boardRef.zoneType !== 'monster') {
+        return [request.candidates[grave++].uid];
+      }
+      const zoneIndex = slots[order[target++]];
+      return [request.candidates.find(c => c.boardRef.zoneIndex === zoneIndex).uid];
+    }
+  });
+  const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+  for (const code of [dragon,shark]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+  game.callbacks.onAnimation = e => { if (e.type.startsWith('xyz-transfer')) receipts.push(e); };
+  armed = true;
+  assert.ok(await game.activateMonsterEffect({owner:'player',zoneType:'main',zoneIndex:slots[0]}));
+  assert.deepEqual(steps,[]);
+  assert.equal(game.playerExtraDeck.length,departures);
+  for (const zone of zones.slice(2)) summoned.push(+game.playerMonsters[zone]?.id);
+  assert.deepEqual(summoned.sort(),replacements.slice(0,Math.max(1,fill)).sort());
+  for (const index of order.slice(0,departures)) detached.push(...expected[index]);
+  assert.ok(detached.every(uid=>ids(game.playerGraveyard).includes(uid)));
+  if (departures===1) assert.deepEqual(ids(game.playerMonsters[slots[1-source]].xyzMaterials),expected[1-source]);
+  assert.equal(receipts.length,1);
+  assert.equal(receipts[0].type,'xyz-transfer-interrupted');
+  return receipts[0];
+}
+
+for (const departures of [1,2]) for (let fill=0;fill<=departures;fill++) {
+  for (const first of ['player','opponent']) {
+    test(`Xyz with ${departures} evacuations and ${fill} reoccupied slots, ${first} starts`, async t => {
+      const source = Number(first === 'player');
+      const receipt = await reoccupy(t,{first,source,slots:[0,1],revival:97077563,departures,fill});
+      assert.equal(Number(!!receipt.reoccupied)+Number(!!receipt.secondReoccupied),fill);
+    });
+  }
+}

@@ -16,7 +16,9 @@ export function resolutionLimit(win) {
 // stay put. Keep the lighter buffer until the whole burst has finished.
 export function adaptiveBuffer(width, height, dpr, count, wasBusy) {
   const busy = count >= 4 || (wasBusy && count > 0);
-  const budget = busy ? 1280 * 900 : 1920 * 1080;
+  // A 1440×800 desktop already met the old busy limit, so animation
+  // bursts paid the entire shading cost even with Adaptive selected.
+  const budget = busy ? 960 * 720 : 1920 * 1080;
   const ratio = Math.min(dpr, busy ? 1 : 1.5, Math.sqrt(budget / Math.max(1, width * height)));
   return { busy, ratio };
 }
@@ -30,6 +32,58 @@ export function frameSummary(intervals) {
     frames: intervals.length, elapsedMs:round(duration), fps:round(1000 * intervals.length / duration),
     p95Ms:round(sorted[Math.ceil(.95 * intervals.length)-1]),
     slowPercent:round(100 * intervals.filter(ms => ms > 1000/30).length / intervals.length)
+  };
+}
+
+// WebGL timer queries run asynchronously. Never wait for a result, expose
+// device identifiers or substitute CPU frame intervals for GPU work.
+export function gpuTimer(gl) {
+  let ext;
+  try { ext = gl?.getExtension('EXT_disjoint_timer_query_webgl2'); } catch { return null; }
+  if (!ext) return null;
+  let active = null, failed = false;
+  const pending = [], values = [];
+  function end() {
+    if (!active) return;
+    gl.endQuery(ext.TIME_ELAPSED_EXT);
+    pending.push(active);
+    active = null;
+  }
+  function dispose() {
+    end();
+    for (const q of pending) gl.deleteQuery(q);
+    pending.length = 0;
+  }
+  function read() {
+    if (failed) return;
+    if (gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+      failed = true;
+      dispose();
+      return;
+    }
+    while (pending.length && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
+      const q = pending.shift();
+      const elapsed = gl.getQueryParameter(q, gl.QUERY_RESULT);
+      gl.deleteQuery(q);
+      if (Number.isFinite(elapsed) && elapsed > 0) values.push(elapsed / 1e6);
+    }
+  }
+  return {
+    begin() {
+      read();
+      if (failed || active || pending.length >= 4) return;
+      active = gl.createQuery();
+      if (active) gl.beginQuery(ext.TIME_ELAPSED_EXT, active);
+    },
+    end, dispose,
+    summary() {
+      end();
+      read();
+      dispose();
+      if (failed || values.length < 3) return null;
+      const {frames,p95Ms} = frameSummary(values);
+      return {frames,p95Ms};
+    }
   };
 }
 
@@ -93,7 +147,7 @@ export function setupArenaBenchmark(panel, save) {
       ? ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect']
       : ['token-fusion','token-synchro','token-link'];
     const samples = [];
-    let scene, effects = [], frame, timeout;
+    let scene, effects = [], frame, timeout, timer;
     const stop = message => {
       if (cancel !== abort) return;
       cancel = null;
@@ -101,6 +155,7 @@ export function setupArenaBenchmark(panel, save) {
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', abort);
       window.removeEventListener('resize', resize);
+      timer?.dispose();
       scene?.canvas?.removeEventListener('webglcontextlost', lose);
       for (const fx of effects) fx.dispose();
       scene?.dispose();
@@ -145,7 +200,7 @@ export function setupArenaBenchmark(panel, save) {
         scene.scene.add(fx.group);
         effects.push(fx);
       }
-      const { ratio } = adaptiveBuffer(scene.canvas.clientWidth, scene.canvas.clientHeight, dpr, kinds.length, false);
+      const { ratio } = adaptiveBuffer(scene.canvas.clientWidth, scene.canvas.clientHeight, dpr, Math.max(kinds.length,markers?.reactingZones ?? 0), false);
       includeMode(ratio,'Adaptatif');
       const passes = [...ratios];
       const pass = () => {
@@ -154,6 +209,7 @@ export function setupArenaBenchmark(panel, save) {
         const label = labels.join(' / ');
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
+        timer = gpuTimer(scene.renderer.getContext());
         let drawCalls = 0, triangles = 0;
         let warmup, previous, first;
         const draw = now => {
@@ -176,14 +232,19 @@ export function setupArenaBenchmark(panel, save) {
             for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
             if (occupied) updateArenaPulses(scene,elapsed,reduced);
             batches.update();
+            if (first !== undefined) timer?.begin();
             if (!scene.render()) return lose();
+            timer?.end();
             drawCalls = Math.max(drawCalls,scene.renderer.info.render.calls);
             triangles = Math.max(triangles,scene.renderer.info.render.triangles);
             if (elapsed < 2400 || intervals.length < 5) {
               frame = requestAnimationFrame(draw);
               return;
             }
-            samples.push({ label, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
+            const gpu = timer?.summary() ?? null;
+            timer = null;
+            const worstMs = round(Math.max(...intervals));
+            samples.push({ label, gpu, worstMs, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
             if (samples.length < passes.length) return pass();
             const name = stress ? 'arena-six-mixed' : 'arena-three-effects';
             report = { version:occupied ? 3 : 2, scene:occupied ? name+'-pulses' : name,
@@ -192,7 +253,9 @@ export function setupArenaBenchmark(panel, save) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
               row.textContent = sample.label + ' · ' + sample.width + ' × ' + sample.height + ' px · ' +
-                n(sample.drawCalls) + ' appels de dessin · ' + n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms';
+                n(sample.drawCalls) + ' appels de dessin · ' + n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · maximum ' +
+                n(sample.worstMs) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms' +
+                (sample.gpu ? ' · P95 GPU ' + n(sample.gpu.p95Ms) + ' ms sur ' + n(sample.gpu.frames) + ' images' : ' · mesure GPU indisponible');
               results.append(row);
             }
             download.hidden = false;

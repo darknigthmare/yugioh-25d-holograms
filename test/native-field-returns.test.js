@@ -141,3 +141,118 @@ test('return receipts reject hidden origins, costs, incomplete or stale summons,
     assert.equal(resolveDuelSoundCue(invalid),null);
   }
 });
+
+// Genuine simultaneous Special Summons. Keep the two visible piles separate
+// and never derive a batch from the number of cards that were targeted.
+const revivals = [
+  ...[2,3,4,5].flatMap(n => [[54447022,n],[74845897,n],[77778835,n]]),
+  [96383838,3],[6214163,2],
+  ...[1,2,3].flatMap(occupied => [[54447022,5-occupied,occupied],[74845897,5,occupied],
+    [77778835,5,occupied],[6214163,2,occupied]]),
+  [96383838,3,1],[96383838,3,2]
+];
+
+async function playRevival([code,n,occupied=0]) {
+  const s = await makeSession(inputs,core,'GY '+code);
+  try {
+    const ids = code===74845897 ? [373085,816427,1533292,1662004,2377034]
+      : code===96383838 ? [756652,1929294,2830619]
+        : code===77778835 ? [76812113,76812113,76812113,91932350,91932350]
+          : [89631139,46986414,91152256,74677422,70781052];
+    for (let i=0;i<n;i++) s.add(ids[i],0,16,0,1);
+    for (let i=0;i<occupied;i++) s.add(91152256,0,4,i);
+    if (code===43434803) s.add(89631139,1,16,0,1);
+    if ([6214163,77778835].includes(code)) {
+      s.add(91152256,0,2);
+      s.add(code,0,8,2,8);
+    } else s.add(code,0,2);
+    s.baseDecks().start();
+    perform(s,'activate',code,{select:p => p.selects.map(v=>v.code)});
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const [index,fixture] of revivals.entries()) {
+  test('simultaneous GY revivals '+index+' · '+fixture[0]+' in the native engine', async t => {
+    const messages = await playRevival(fixture);
+    const [code,n,occupied=0] = fixture;
+    const count = code===6214163 ? 2 : Math.min(n,5-occupied);
+    const moves = messages.filter(m=>m.type===50 && m.from.location===16 && m.to.location===4);
+    assert.equal(moves.length,count);
+    for (const viewer of [0,1]) {
+      const events = eventsFor(messages,viewer);
+      const groups = events.filter(e=>e.type==='native-field-return');
+      const summons = events.filter(e=>e.type==='summon' && e.nativeRevivalConfirmed);
+      assert.equal(summons.length,count);
+      assert.ok(summons.every(e=>e.nativeReturnGrouped && !publicSummonSound(e) && !createPublicCombatVisual(e,{})));
+      const owner = viewer===0?'player':'opponent';
+      const slots = moves.map(m=>({owner,zoneIndex:m.to.sequence,zoneType:'main'}));
+      assert.equal(groups.length,1);
+      const [event] = groups;
+      assert.deepEqual(event.slots,slots);
+      assert.equal(event.sourceZone,'graveyard');
+      assert.equal(event.sourceSide,owner);
+      assert.equal(event.card,undefined);
+      const profile = count===2?'revival-pair':'revival-wave';
+      const visual = createPublicCombatVisual(event,{});
+      assert.deepEqual(visual.source,{owner,zoneType:'graveyard'});
+      assert.deepEqual(visual.returnSlots,slots);
+      assert.equal(visual.profile,profile);
+      assert.equal(resolveDuelSoundCue(event).id,'mass-'+profile);
+      const {view,scene}=viewFixture(t);
+      view.gameState.getMonsterEntries = side => side===owner ? slots.map(slot=>({...slot,card:{}})) : [];
+      assert.ok(view.playAnimation(event));
+      assert.equal(view.playAnimation({...event}),false);
+      assert.equal(scene._combatEffects.length,1);
+      assert.equal(scene._monsterPoses.size,count);
+      const [effect]=scene._combatEffects;
+      assert.equal(effect.group.getObjectByName('revival-rays').count,6*count);
+      assert.equal(effect.group.getObjectByName('revival-seals').count,2*count);
+      const trails=effect.group.getObjectByName('revival-streams');
+      effect.update(.26);
+      const start=trails.instanceMatrix.array.slice();
+      effect.update(.54);
+      assert.ok(trails.instanceMatrix.array.every(Number.isFinite));
+      assert.notDeepEqual(start,trails.instanceMatrix.array);
+      scene.clearCombatEffects();
+      assert.equal(scene._monsterPoses.size,0);
+    }
+  });
+}
+
+test('single and concealed GY summons keep their individual visibility and sound', async () => {
+  for (const fixture of [[83764718,1],[54447022,1],[43434803,1]]) {
+    const events = eventsFor(await playRevival(fixture));
+    assert.ok(!events.some(e=>e.type==='native-field-return'));
+    const summons = events.filter(e=>e.type==='summon');
+    if (fixture[0]===43434803) {
+      assert.equal(summons.length,2);
+      assert.ok(summons.every(e=>!e.card && !publicSummonSound(e) && !e.nativeRevivalConfirmed));
+    } else {
+      assert.equal(summons.length,1);
+      assert.equal(publicSummonSound(summons[0]),'revival');
+      assert.equal(createPublicCombatVisual(summons[0],{}).profile,'revival');
+    }
+  }
+});
+
+test('public GY receipts require the same confirmation, distinct zones and matching origins', () => {
+  const packets = (sequence,controller=0,reason=2048,position=1) => {
+    const to={controller,position:1,sequence,location:4};
+    return [{type:50,card:46986414,reason,from:{controller,location:16,sequence,position},to},
+      {...to,type:62,code:46986414}];
+  };
+  const finish={type:63};
+  const groups = messages=>eventsFor(messages).filter(e=>e.type==='native-field-return');
+  for (const suffix of [[finish,...packets(1)],packets(1,1),packets(0),packets(1,0,128),
+    packets(1,0,2048,8),[...packets(1),{type:11}],[packets(1)[0],{...packets(1)[1],code:89631139}]]) {
+    assert.equal(groups([...packets(0),...suffix,finish]).length,0);
+  }
+  const both=groups([...packets(0),...packets(1),...packets(1,1),...packets(0,1),finish,finish]);
+  assert.deepEqual(both.map(e=>e.sourceSide),['player','opponent']);
+  for (const patch of [{sourceZone:'deck'},{sourceZone:null},{summoned:false},{slots:both[0].slots.slice(0,1)}]) {
+    const event={...both[0],...patch};
+    assert.equal(createPublicCombatVisual(event,{}),null);
+    assert.equal(resolveDuelSoundCue(event),null);
+  }
+});

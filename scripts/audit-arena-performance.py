@@ -60,6 +60,8 @@ def check(page, url, width, output):
         assert 0 < sample['drawCalls'] < (24 if width == 1440 else 41)
         assert sample['triangles'] > 0
         assert sample['frames'] >= 5 and sample['elapsedMs'] >= 2399
+        assert sample['worstMs'] >= sample['p95Ms']
+        assert sample['gpu'] is None or sample['gpu']['frames'] >= 3 and sample['gpu']['p95Ms'] >= 0
         assert sample['fps'] > 0 and sample['p95Ms'] > 0 and 0 <= sample['slowPercent'] <= 100
     # Repeat with the same effects and pixel ratios. Compare the number of
     # calls, independent of host timing, on the full twelve-zone board.
@@ -92,6 +94,8 @@ def check(page, url, width, output):
         assert full['drawCalls'] == base['drawCalls'] + 2, (base, full)
         assert full['triangles'] > base['triangles']
         assert full['frames'] >= 5 and full['elapsedMs'] >= 2399
+        assert full['worstMs'] >= full['p95Ms']
+        assert full['gpu'] is None or full['gpu']['frames'] >= 3 and full['gpu']['p95Ms'] >= 0
         assert full['fps'] > 0 and full['p95Ms'] > 0 and 0 <= full['slowPercent'] <= 100
     panel.locator('select').select_option('adaptive')
     page.reload(wait_until='domcontentloaded')

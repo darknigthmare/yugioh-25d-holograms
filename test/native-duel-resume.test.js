@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
 import { NATIVE_DECISION_PROMPT_KINDS, translateNativePrompt, resolveNativeDuelPrompt } from '../src/core/native/NativeDuelDecisions.js';
-import { decisionCheckpoint, validDecisionCheckpoint, matchesDecision } from '../src/core/native/NativeDecisionCheckpoint.js';
+import { chainTransition, sameChainTransition, decisionCheckpoint, validDecisionCheckpoint, matchesDecision } from '../src/core/native/NativeDecisionCheckpoint.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
@@ -383,4 +383,55 @@ test('confirmation metadata is bounded, contextual and contains no opponent hint
   for (const patch of [{decision:null},{steps:[]},{pending:15},{confirmed:11},{trace:5},{priority:1}]) {
     assert.equal(validDecisionCheckpoint({...record,...patch}),false);
   }
+});
+
+test('Chain transitions distinguish successive Chains, negations and intermediate resolution messages', () => {
+  const M={CHAINING:70,CHAIN_SOLVING:72,CHAIN_SOLVED:73,CHAIN_END:74,CHAIN_NEGATED:75,CHAIN_DISABLED:76};
+  const transitions=[
+    [70,1,'start',1], [70,2,null], [72,2,'solving',1], [75,1,'negated',1],
+    [73,2,'resolved',1], [72,1,'solving',1], [76,1,'disabled',1],
+    [73,1,'resolved',1], [74,0,'end',1], [70,1,'start',2]
+  ];
+  let serial=0;
+  for (const [offset,[type,link,stage,chain]] of transitions.entries()) {
+    const point=chainTransition({type,chain_size:link,code:89631139},M,serial,offset);
+    if (!stage) { assert.equal(point,null);continue; }
+    serial=point.chain;
+    assert.deepEqual(point,{chain,link,stage,offset});
+    assert.ok(validDecisionCheckpoint({transition:point}));
+    assert.ok(sameChainTransition(point,structuredClone(point)));
+    for (const patch of [{stage:'unknown'},{offset:offset+1},{link:link+1},{chain:chain+1}]) {
+      assert.equal(sameChainTransition(point,{...point,...patch}),false);
+    }
+    const label=resumeCheckpointLabel({record:{transition:point}});
+    assert.ok(label.includes('Chaîne '+chain));
+    assert.doesNotMatch(label,/89631139|undefined/);
+  }
+  assert.equal(serial,2);
+  assert.equal(chainTransition({type:M.CHAIN_END},M,0,9),null);
+});
+
+test('reject impossible, ambiguous or forged Chain events before publishing the Duel',async t=>{
+  const source=scenario('native');
+  t.after(()=>source.game.dispose());
+  assert.ok(await source.game.startDuel(...source.args));
+  const saved=readDuelSave(source.save());
+  const point={chain:1,link:1,stage:'start',offset:0};
+  const record={...saved.record,transition:point};
+  const read=(patch,extra={})=>readDuelSave(encodeDuelSave({...saved,record:{...record,...patch},...extra}));
+  for (const patch of [{chain:0},{link:255},{offset:-1},{stage:'end'},{code:89631139},{stage:'unknown'}]) {
+    assert.throws(()=>read({transition:{...point,...patch}}));
+  }
+  for (const patch of [{pending:15},{confirmed:16},{priority:1},{decision:{}}]) {
+    assert.throws(()=>read(patch));
+  }
+  assert.throws(()=>read({},{selection:{values:['1']}}));
+  const bad=scenario('native');
+  t.after(()=>bad.game.dispose());
+  let published=false;
+  bad.game.callbacks.onDuelStarted=()=>{published=true;};
+  assert.equal(await bad.game.startDuel(...bad.args,{replay:read({}).record}),false);
+  assert.equal(published,false);
+  assert.equal(bad.saves.length,0);
+  assert.equal(bad.events.length,0);
 });

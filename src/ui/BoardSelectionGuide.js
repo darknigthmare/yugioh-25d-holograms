@@ -249,6 +249,15 @@ export function showMaterialStack({ host, pile, buttons, confirm, route }) {
   return {
     clear,
     first: () => !tray.hidden ? cards.find(item => !item.button.disabled)?.button : null,
+    focusSelected() {
+      const current = cards.find(c => c.button.getAttribute('aria-pressed') === 'true');
+      if (!current) return;
+      if (tray.hidden) current.source.focus({ preventScroll: true });
+      else {
+        current.button.focus({ preventScroll: true });
+        strip.scrollLeft += centerX(current.button.getBoundingClientRect()) - centerX(strip.getBoundingClientRect());
+      }
+    },
     update(element, ranks) {
       zone = element;
       for (const { button, source, value } of cards) {

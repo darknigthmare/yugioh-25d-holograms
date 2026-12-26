@@ -71,3 +71,49 @@ def resume_confirmation(page, click, view, kind):
     click('#btn-resume-duel')
     page.locator('#start-modal').wait_for(state='hidden')
     view.setdefault('confirmed',[]).append(dict(kind=kind, answers=count, **decision))
+
+
+def capture_transition(page, chain, stage, link):
+    """Stop subsequent writes after the real public Chain event reaches storage."""
+    page.evaluate("""([chain,stage,link]) => {
+      const write = Storage.prototype.setItem;
+      const key = 'ygo_active_duel_v1';
+      window.transitionSnapshot=null;
+      Storage.prototype.setItem=function(name,value) {
+        if(this!==localStorage || name!==key) return write.apply(this,arguments);
+        if(window.transitionSnapshot) return;
+        const result=write.apply(this,arguments);
+        const state=JSON.parse(value.slice(value.indexOf(':')+1));
+        const point=state.record.transition;
+        if(point && point.chain===chain && point.stage===stage && point.link===link) {
+          if(state.selection || state.record.priority || state.record.confirmed || state.record.pending)
+            throw Error('ambiguous checkpoint');
+          window.transitionSnapshot=value;
+        }
+        return result;
+      };
+    }""",[chain,stage,link])
+
+
+def resume_transition(page, click, view, following=None):
+    """Reload a captured checkpoint, optionally stopping at the very next event."""
+    page.wait_for_function('()=>!!window.transitionSnapshot',timeout=20000)
+    point=page.evaluate("""()=>{
+      const text=window.transitionSnapshot;
+      if(text!==localStorage.getItem('ygo_active_duel_v1')) throw Error('transition overwritten');
+      return JSON.parse(text.slice(text.indexOf(':')+1)).record.transition;
+    }""")
+    assert set(point)=={'chain','stage','link','offset'}
+    page.reload(wait_until='domcontentloaded')
+    page.locator('#btn-resume-duel').wait_for(state='visible')
+    label=page.inner_text('#duel-resume-detail')
+    assert 'Chaîne '+str(point['chain']) in label
+    if point['link'] and point['stage']!='start':
+        assert 'Maillon '+str(point['link']) in label
+    assert {'start':'Début de Chaîne','end':'Chaîne terminée','solving':'en résolution',
+            'resolved':'résolu'}[point['stage']] in label
+    if following:
+        capture_transition(page,*following)
+    click('#btn-resume-duel')
+    page.locator('#start-modal').wait_for(state='hidden')
+    view.setdefault('transitions',[]).append(point)

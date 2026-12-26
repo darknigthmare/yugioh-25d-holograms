@@ -352,8 +352,12 @@ export class DuelHUD {
       const title = 'Transfert Xyz sans effet · Maillon '+n;
       const position = (second ? 'Les deux cibles ont quitté leur Zone Monstre · '+zoneCaption(from)+' et '+zoneCaption(second)
         : 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from)) + controlHistory(event.controlLinks);
-      this.writeCaption(event.type,title,position);
-      this.recap.record('zone',title,[position],'zone',[from.owner,second?.owner]);
+      const occupied = [event.reoccupied === true && from, event.secondReoccupied === true && second].filter(Boolean);
+      const note = occupied.length === 2 ? 'Zones réoccupées · Les nouveaux monstres ne sont pas ciblés'
+        : occupied.length ? 'Zone réoccupée · '+zoneCaption(occupied[0])+' · Le nouveau monstre n’est pas ciblé' : '';
+      const lines = note ? [position,note] : [position];
+      this.writeCaption(event.type,title,lines.join(' · '));
+      this.recap.record('zone',title,lines,'zone',[from.owner,second?.owner]);
       return;
     }
     const result = publicDuelResult(event);
@@ -377,10 +381,10 @@ export class DuelHUD {
         : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
       const title = returned ? (event.summoned
-        ? count+(many ? ' Invocations Spéciales' : ' Invocation Spéciale')+' depuis le bannissement'
+        ? count+(many ? ' Invocations Spéciales' : ' Invocation Spéciale')+(result.sourceZone === 'graveyard' ? ' depuis le Cimetière' : ' depuis le bannissement')
         : 'Retour sur le Terrain sans Invocation') : count+' '+label+' · Maillon '+event.linkNumber;
       const positions = slots.map(slot => zoneCaption(slot) + (slot.count ? ' × ' + slot.count : ''));
-      if (returned) positions.unshift(zoneCaption({owner:event.sourceSide,zoneType:'banished'})+' →');
+      if (returned) positions.unshift(zoneCaption({owner:event.sourceSide,zoneType:result.sourceZone})+' →');
       this.recap.record('zone',title,positions,'zone',slots.map(slot => slot.owner));
       this.writeCaption(kind,title,positions.join(' / '));
       if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;

@@ -113,11 +113,17 @@ export function publicGroupResult(event) {
     if (concealed(event) || event.hidden !== false || event.faceDown !== false || event.resolved !== true
       || event.negated || !SIDES.includes(event.sourceSide) || typeof event.summoned !== 'boolean'
       || !Number.isSafeInteger(event.group) || event.group < 1 || event.group > 1e9) return null;
+    const {sourceZone = 'banished'} = event;
+    if (sourceZone !== 'graveyard' && sourceZone !== 'banished') return null;
     const slots = publicGroupSlots(event.slots,null);
     if (!slots || slots.some(slot => !['main','extra'].includes(slot.zoneType))
       || (!event.summoned && slots.length !== 1)) return null;
+    if (sourceZone === 'graveyard') {
+      if (!event.summoned || slots.length < 2) return null;
+      return { profile:slots.length === 2 ? 'revival-pair' : 'revival-wave', slots, sourceZone, destination:'monster' };
+    }
     const profile = !event.summoned ? 'field-reentry' : slots.length > 1 ? 'field-wave' : 'field-release';
-    return { profile,slots,destination:'monster' };
+    return { profile,slots,sourceZone,destination:'monster' };
   }
   const move = event?.type === 'native-mass-move';
   if ((!move && event?.type !== 'native-mass-destruction') || concealed(event) || event.resolved !== true
@@ -273,7 +279,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     owner = event.sourceSide;
     if (type === 'native-field-return') {
       kind = event.summoned ? 'summon' : 'activate';
-      source = { owner, zoneType:'banished' };
+      source = { owner, zoneType:result.sourceZone };
     } else {
       kind = 'activate';
       card = publicCard(event.card);

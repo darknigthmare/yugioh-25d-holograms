@@ -52,6 +52,8 @@ def fixture(scenario):
 
 
 def run(page, url, out, view, scenario):
+    from board_resume_check import capture_transition, resume_transition
+    transitions = view.get('transitionsRequested')
     deck = fixture(scenario)
     touch = view['touch']
     view.update(stages=[], pageErrors=[], nativeFailures=[], trace=[])
@@ -396,7 +398,11 @@ def run(page, url, out, view, scenario):
     if scenario == 'simultaneous':
         # Two different optional triggers offered together after a single
         # discard. The remaining trigger may be declined independently.
+        if transitions:
+            capture_transition(page,1,'end',0)
         play(DESTRUCTION)
+        if transitions:
+            resume_transition(page,click,view)
         board.wait_dock(page, 'EFFETS DÉCLENCHEURS OPTIONNELS')
         pile = '#player-graveyard-zone'
         decline = page.locator('.board-trigger-decline')
@@ -409,7 +415,11 @@ def run(page, url, out, view, scenario):
         page.keyboard.press('Escape')
         assert decline.is_visible() and not page.locator('.board-pile-option').count()
         click(pile)
+        if transitions:
+            capture_transition(page,2,'start',1)
         click('.board-pile-option[aria-label*="Tsuchinoko"]')
+        if transitions:
+            resume_transition(page,click,view)
         page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
         assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
         if view.get('resumeRequested'):
@@ -418,14 +428,23 @@ def run(page, url, out, view, scenario):
             page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
             assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
         capture('remaining')
+        if transitions:
+            capture_transition(page,2,'solving',1)
         confirm('.board-trigger-decline',16,'SELECT_CHAIN')
+        if transitions:
+            resume_transition(page,click,view)
         board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA ZONE':
             click('.player-m-zone.board-decision-target')
             click('.board-decision-confirm')
             board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA POSITION':
+            if transitions:
+                capture_transition(page,2,'resolved',1)
             confirm('.board-decision-option:has-text("DÉFENSE FACE RECTO")',19,'SELECT_POSITION')
+        if transitions:
+            resume_transition(page,click,view,(2,'end',0))
+            resume_transition(page,click,view)
         settle()
         assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == 1
         assert not page.locator('[data-board-response]').count()
@@ -502,7 +521,12 @@ def run(page, url, out, view, scenario):
             view['guideViews'].append(mode)
             if mode != 'compact':
                 capture('chain-' + mode)
+        if transitions:
+            capture_transition(page,1,'solving',2)
         confirm('.board-priority-pass:has-text("PASSER LA PRIORITÉ")',16,'SELECT_CHAIN')
+        if transitions:
+            for point in [(1,'resolved',2),(1,'solving',1),(1,'resolved',1),(1,'end',0),None]:
+                resume_transition(page,click,view,point)
         settle()
         click('#duel-chain-history summary')
         capture('history')
@@ -557,9 +581,12 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     parser.add_argument('--resume', action='store_true', help='Reload with a journal filter or a pending Chain response')
+    parser.add_argument('--transitions', action='store_true', help='Reload successively while the Chain resolves')
     parser.add_argument('scenario', choices=OPENING)
     args = parser.parse_args()
     scenario = args.scenario
+    if args.transitions and (args.resume or scenario not in ('chain','simultaneous')):
+        parser.error('--transitions requires chain or simultaneous, without --resume')
     if args.resume and scenario not in ('hud','zones','chain','simultaneous'):
         parser.error('--resume requires hud, zones, simultaneous or chain')
     args.output = args.output or ROOT.parent / f'board-{scenario}-audit'
@@ -575,6 +602,8 @@ def main():
             for width in args.width or ([1440, 390, 320] if scenario == 'hud' else [1440, 390]):
                 height, touch = (844, True) if width < 500 else (1000, False)
                 view = {'width': width, 'height': height, 'touch': touch}
+                if args.transitions:
+                    view['transitionsRequested'] = True
                 if args.resume:
                     view['resumeRequested'] = True
                 report['viewports'].append(view)

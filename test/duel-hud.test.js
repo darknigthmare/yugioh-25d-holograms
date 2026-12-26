@@ -479,3 +479,28 @@ test('simultaneous field returns distinguish the two origin piles and temporary 
   assert.equal(rows.filter(row => row.title === '5 Invocations Spéciales depuis le bannissement').length,2);
   assert.ok(rows.some(row => row.title === 'Retour sur le Terrain sans Invocation'));
 });
+
+test('Xyz recap identifies the reused slot and rejects unverified occupancies without reading cards', () => {
+  const from = {owner:'player',zoneType:'main',zoneIndex:0};
+  const secondFrom = {owner:'opponent',zoneType:'main',zoneIndex:1};
+  const base = {type:'xyz-transfer-interrupted',from,secondFrom,linkNumber:1,hidden:false,faceDown:false,
+    nativeTransfer:true,resolved:true};
+  for (const [a,b,line] of [[true,false,'Zone réoccupée · Vous · Monstre 1 · Le nouveau monstre n’est pas ciblé'],
+    [false,true,'Zone réoccupée · Adversaire · Monstre 2 · Le nouveau monstre n’est pas ciblé'],
+    [true,true,'Zones réoccupées · Les nouveaux monstres ne sont pas ciblés'],[1,'true',undefined]]) {
+    const {hud,zone} = fixture();
+    hud.handle({...base,reoccupied:a,secondReoccupied:b,get card(){return trap();}});
+    assert.equal(hud.recap.timeline.entries('zone')[0].lines[1],line);
+    assert.equal(zone.children.length,0);
+  }
+});
+
+test('a public revival wave names the correct graveyard and ignores repeat receipts', () => {
+  const {hud}=fixture();
+  const event={type:'native-field-return',group:1,sourceZone:'graveyard',sourceSide:'player',
+    hidden:false,faceDown:false,resolved:true,summoned:true,
+    slots:[0,1,2].map(zoneIndex=>({owner:'player',zoneType:'main',zoneIndex})),get card(){return trap();}};
+  hud.handle(event);
+  hud.handle(event);
+  assert.deepEqual(hud.recap.timeline.rows.map(r=>r.title),['3 Invocations Spéciales depuis le Cimetière']);
+});

@@ -241,8 +241,8 @@ function fixedPlan(attackers, targets, lp, board) {
   function score(available,remaining,depth,damage) {
     const finish = damage >= lp;
     const cleared = Math.min(targets.length,depth);
-    let best = (finish ? 11-depth : cleared)*100 + Math.min(.99,damage/100000);
-    if (finish || depth===5 || !available) return best;
+    let best = (finish ? 13-depth : cleared)*100 + Math.min(.99,damage/100000);
+    if (finish || depth===6 || !available) return best;
     const key = ((damage*128+remaining)*128+available);
     if (memo.has(key)) return memo.get(key);
     for (let a=available; a; a &= a-1) {
@@ -262,7 +262,7 @@ function fixedPlan(attackers, targets, lp, board) {
     : score(all ^ (1 << row),live ^ (1 << col),1,hits[row][col]);
 }
 
-// Search at most five declarations. Reassess public stats and offers
+// Search at most six declarations. Reassess public stats and offers
 // after every resolution. A monster-only second attack cannot go direct.
 function attackPlan(attacker, target, followers, targets, lp, board) {
   // For dynamic boards cap work per first choice deterministically.
@@ -302,15 +302,15 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
     const cleared = targets.length - left.length;
     const finish = damage >= lp;
     // Prefer a finish, then removals, material savings, and damage.
-    const rank = finish ? 11 - depth : cleared;
-    // If five removals tie, keep a fresh ally available for a direct
+    const rank = finish ? 13 - depth : cleared;
+    // If six removals tie, keep a fresh ally available for a direct
     // declaration. An attack-all monster that has already attacked cannot
     // perform that job. This is a tie-break only, never forecast damage.
-    const reserve = depth === 5 && !left.length && !finish
+    const reserve = depth === 6 && !left.length && !finish
       ? Math.max(0,...waiting.map(c => c.hasAttacked || c.attacksDeclaredThisTurn ? 0 : c.currentAtk)) : 0;
     const tieBreak = Math.min(0.99,reserve/100000);
     best = Math.max(best, rank * 100 - cost + Math.min(0.99, (damage + tieBreak) / 100000));
-    if (finish || depth === 5 || !budget) return;
+    if (finish || depth === 6 || !budget) return;
     if (destroyed && state?.monsters) state = { ...state,
       monsters:state.monsters.filter(other => other !== defender),
       ranks:state.ranks - (defender.rank || 0) };

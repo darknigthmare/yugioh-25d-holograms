@@ -133,7 +133,12 @@ export class DuelBoardDecisionController {
     this._announcementSelection = plan.mode === 'announcement' ? selected : null;
     const allowed = new Set(request.candidates?.map(item => String(item.uid)));
     this._selected = new Set(request.multiple && Array.isArray(selected) ? selected.map(String).filter(value => allowed.has(value)) : []);
-    this._groupValue = request.type === 'native-pile-actions' ? plan.targets[0]?.value : undefined;
+    // A resumed transfer may have already selected a material. Reopen
+    // only its current public pile and use the fresh native option ordinals.
+    const material = request.xyzRoute && request.nativeKind === 'SELECT_CARD' && this._selected.size === 1
+      ? plan.targets.find(t => t.pile && t.choices?.every(c => c.materialNumber)
+        && t.choices.some(c => this._selected.has(String(c.value)))) : null;
+    this._groupValue = request.type === 'native-pile-actions' ? plan.targets[0]?.value : material?.value;
     this._render(plan);
     this._listen('click', event => this._click(event));
     this._listen('keydown', event => this._keydown(event));
@@ -153,12 +158,15 @@ export class DuelBoardDecisionController {
     if (!request.multiple && !focusPanel && !this._stepSelection) this._promptForTarget();
     // A selection made in the optional list may sit beyond the visible hand.
     const lastPick = this._selectionStrip && [...this._selected].at(-1);
-    const initial = (lastPick && this._targets.find(t => String(t.value) === lastPick))
+    const initial = material || (lastPick && this._targets.find(t => String(t.value) === lastPick))
       || (this._hasHandChoice() && this._targets.find(handTarget)) || this._targets[0];
     const first = focusPanel ? this._actions.querySelector('input, button')
       : initial?.element ?? this._actions?.querySelector('button');
     this._focusedTargetValue = initial?.value;
-    first?.focus?.({ preventScroll: true });
+    if (material) {
+      centerBoardTarget(this.documentRef.getElementById('parallax-container'), material.element, true);
+      this._materialStack?.focusSelected();
+    } else first?.focus?.({ preventScroll: true });
     // A resumed Xyz route may start on the opposite half of a panned
     // board. Recenter only this restored choice, never the passive endpoint.
     if (request.xyzRoutes && lastPick && initial && String(initial.value) === lastPick) {
@@ -225,6 +233,10 @@ export class DuelBoardDecisionController {
       const last = this._replacing ?? this._swaps.at(-1)?.after ?? [...this._selected].at(-1);
       const target = this._targets.find(t => !t.pile && !handTarget(t) && String(t.value) === last);
       if (target) centerBoardTarget(field, target.element);
+      else if (this._materialStack && this._request.xyzRoute) {
+        const pile = this._targets.find(t => t.value === this._groupValue);
+        if (pile) centerBoardTarget(field, pile.element, true);
+      }
     }
     if (focusedTarget?.element.isConnected === false) {
       this._targets.find(target => target.value === focusedTarget.value)?.element.focus?.({ preventScroll: true });
@@ -936,6 +948,10 @@ export class DuelBoardDecisionController {
     }
     if (target.pile || target.choices?.length > 1) {
       this._groupValue = target.value;
+      if (this._request.xyzRoute) {
+        this.host.scrollTop = 0;
+        centerBoardTarget(this.documentRef.getElementById('parallax-container'), target.element, true);
+      }
       this._renderActions(this._planSnapshot);
       (this._materialStack?.first() ?? this._actions.querySelector('button'))?.focus?.({ preventScroll: true });
       if (!this._request.multiple && !this._stepSelection) this._status(target.pile

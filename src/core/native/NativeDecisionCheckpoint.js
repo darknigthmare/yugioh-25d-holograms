@@ -32,7 +32,9 @@ export function decisionCheckpoint(prompt, player, chain, resolving, hint, confi
 }
 
 export function validDecisionCheckpoint(record) {
-  const {confirmed,pending,decision} = record;
+  const {confirmed,pending,decision,transition} = record;
+  if (transition !== undefined) return pending === undefined && confirmed === undefined && decision === undefined
+    && record.priority === undefined && validChainTransition(transition);
   if (pending === undefined && confirmed === undefined) return decision === undefined;
   if (record.priority !== undefined || (pending !== undefined && confirmed !== undefined)) return false;
   const kind = nativeDecisionKind({type:confirmed === undefined ? pending : confirmed});
@@ -55,4 +57,32 @@ export function matchesDecision(record, expected) {
   if (!expected || expected.confirmed !== record.confirmed || expected.pending !== record.pending) return false;
   if (!record.decision) return expected.decision.side === 'player'; // validated legacy save
   return Object.entries(expected.decision).every(([key,value]) => record.decision[key] === value);
+}
+
+// An authoritative batch may contain several automatic resolutions with no
+// new decision, including the end of one Chain and the start of the next.
+// Keep the public location in the message stream, never the events themselves.
+export function chainTransition(message, types, chain, offset) {
+  const {type, chain_size:link} = message;
+  if (type === types.CHAINING && link === 1) return {chain:chain+1,link,stage:'start',offset};
+  if (!chain) return null;
+  if (type === types.CHAIN_END) return {chain,link:0,stage:'end',offset};
+  if (!Number.isInteger(link) || link<1 || link>255) return null;
+  if (type === types.CHAIN_SOLVING) return {chain,link,stage:'solving',offset};
+  if (type === types.CHAIN_SOLVED) return {chain,link,stage:'resolved',offset};
+  if (type === types.CHAIN_NEGATED) return {chain,link,stage:'negated',offset};
+  if (type === types.CHAIN_DISABLED) return {chain,link,stage:'disabled',offset};
+  return null;
+}
+
+function validChainTransition(point) {
+  if (!point || Object.keys(point).length!==4 || !Number.isSafeInteger(point.chain) || point.chain<1
+    || !Number.isSafeInteger(point.offset) || point.offset<0 || !Number.isInteger(point.link)) return false;
+  if (point.stage==='end') return point.link===0;
+  if (point.stage==='start') return point.link===1;
+  return ['solving','resolved','negated','disabled'].includes(point.stage) && point.link>=1 && point.link<=255;
+}
+
+export function sameChainTransition(a,b) {
+  return !!a && !!b && a.chain===b.chain && a.link===b.link && a.stage===b.stage && a.offset===b.offset;
 }

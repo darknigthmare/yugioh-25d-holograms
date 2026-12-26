@@ -29,6 +29,10 @@ function examples() {
   return [
     ...tokens,
     ...native({...move(4,64),from:{...main,location:32}}),
+    ...[2,3].flatMap(n => native(...Array.from({length:n},(_,sequence)=>[
+      {...move(4,2048),from:{...main,location:16},to:{...main,sequence}},
+      {...main,sequence,type:62,code:123}
+    ]).flat(),{type:63})),
     ...[1,2].flatMap(n => native(...Array.from({length:n},(_,sequence)=>[
       {...move(4,2048),from:{...main,location:32},to:{...main,sequence}},
       {...main,sequence,type:62,code:123}
@@ -72,7 +76,7 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 106);
+  assert.equal(DUEL_SOUND_IDS.length, 108);
 });
 
 test('stance changes sound once on a public turn, Xyz changes pan to the host without reading private fields', () => {

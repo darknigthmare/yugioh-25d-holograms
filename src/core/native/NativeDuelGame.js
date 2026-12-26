@@ -7,7 +7,7 @@ import { validateCustomDeck } from '../../ui/DeckBuilderRules.js';
 import { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
 import { MAX_DUEL_RESPONSES, deckCodes, encodeReplay, orderedReplayMain, replayChecksum,
   replayRevision, verifyReplay } from './NativeDuelReplay.js';
-import { decisionCheckpoint, matchesDecision, validDecisionCheckpoint } from './NativeDecisionCheckpoint.js';
+import { chainTransition, sameChainTransition, decisionCheckpoint, matchesDecision, validDecisionCheckpoint } from './NativeDecisionCheckpoint.js';
 import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
@@ -145,6 +145,7 @@ export class NativeDuelGame {
     this._statusFlags = new Map();
     this._resolvingLink = null;
     this._chainStatus = 'idle';
+    this._chainSerial = 0;
     this._intent = null;
     this._summonProcedure = null;
     this._prompt = null;
@@ -921,11 +922,35 @@ export class NativeDuelGame {
       const command = batch.prompt && [M.SELECT_IDLECMD, M.SELECT_BATTLECMD].includes(batch.prompt.type);
       const playerCommand = command && this.sideForPlayer(batch.prompt.player) === 'player';
       if (playerCommand) { this._intent = null; this._summonProcedure = null; }
-      this.isResolvingAction = Boolean(batch.prompt) && !playerCommand;
+      this.isResolvingAction = !playerCommand;
       this.isResolvingEffect = this.chain.chainStatus === 'resolving';
       const priority = batch.prompt?.type === M.SELECT_CHAIN && this.chain.chainStatus === 'building'
         ? this.chain.links.length : 0;
-      if (this._replay) {
+      const transitions = new Map();
+      if (this._record) {
+        for (const [offset,message] of batch.messages.entries()) {
+          const point = chainTransition(message, M, this._chainSerial, offset);
+          if (!point) continue;
+          this._chainSerial = point.chain;
+          transitions.set(offset,point);
+        }
+      }
+      let firstLive = 0;
+      if (this._replay?.transition && this._record.steps.length === this._replay.steps.length
+        && this._record.trace === this._replay.trace) {
+        // The core advances atomically to the next offer. Verify the complete
+        // batch before publishing its replayed prefix. Only the remaining
+        // messages can produce live sounds, animations or further saves.
+        const point = this._replay.transition;
+        if (batch.status === S.END || this._duelEnded || !sameChainTransition(point,transitions.get(point.offset))) {
+          throw new Error('Le déroulement de la Chaîne a changé.');
+        }
+        firstLive = point.offset + 1;
+        const prefix = batch.messages.slice(0,firstLive)
+          .map(message => translateNativeVisualEvents(message, this._visualContext));
+        this.callbacks.onReplayBatch?.(this,prefix);
+        if (!this._finishReplay(generation)) return false;
+      } else if (this._replay) {
         // Rebuild private views and battle context silently. Never emit a
         // second animation, speech, decision, victory or statistics update.
         const translated = batch.messages.map(message => translateNativeVisualEvents(message, this._visualContext));
@@ -952,21 +977,25 @@ export class NativeDuelGame {
           continue;
         }
         const isPriority = this._replay.priority !== undefined;
-        if (this._record.trace !== this._replay.trace || this._replay.confirmed !== undefined
+        if (this._replay.transition || this._record.trace !== this._replay.trace || this._replay.confirmed !== undefined
           || (this._replay.pending !== undefined && !matchesDecision(this._replay, this._decisionCheckpoint(false)))
           || (isPriority ? !priority || priority !== this._replay.priority : batch.prompt.player !== this.playerController)) {
           throw new Error('La décision en attente a changé.');
         }
-        batch.messages = [];
+        firstLive = batch.messages.length;
         if (!this._finishReplay(generation)) return false;
       }
-      if (playerCommand) this._checkpoint();
-      // Priority can belong to either side. An empty offer can also end
-      // the Chain, so retain it even when the adapter passes automatically.
-      else if (priority) this._checkpoint({priority});
+      // Do not unlock a following command until this batch's intermediate
+      // saves are complete. A listener might otherwise submit the next turn.
+      const publishing = firstLive < batch.messages.length && transitions.size > 0;
+      if (!publishing) {
+        if (playerCommand) this._checkpoint();
+        else if (priority) this._checkpoint({priority});
+      } else if (playerCommand) this.isResolvingAction = true;
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
-      for (const message of batch.messages || []) {
+      for (let offset=firstLive; offset<batch.messages.length; offset++) {
+        const message = batch.messages[offset];
         const translated = translateNativeVisualEvents(message, this._visualContext);
         for (const event of translated.events || []) {
           this.callbacks.onAnimation(event);
@@ -976,6 +1005,19 @@ export class NativeDuelGame {
           this.log(entry.message, entry.type);
           if (generation !== this._duelGeneration || runtime.closed) return false;
         }
+        const point = transitions.get(offset);
+        if (point && !this._duelEnded && batch.status !== S.END) {
+          this._checkpoint({transition:point});
+          if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
+        }
+      }
+      if (publishing && !this._duelEnded && batch.status !== S.END) {
+        if (playerCommand) {
+          this.isResolvingAction = false;
+          this._checkpoint();
+          this.stateChanged();
+        } else if (priority) this._checkpoint({priority});
+        if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
       }
       if (this._duelEnded || batch.status === S.END) {
         if (!this._duelEnded) throw new Error('Native duel ended without a WIN message');

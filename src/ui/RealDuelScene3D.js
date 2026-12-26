@@ -1840,7 +1840,10 @@ export class RealDuelScene3D {
   _resizeAdaptiveBuffer(resized = false) {
     if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) return false;
     const dpr = Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit);
-    const { busy, ratio } = adaptiveBuffer(this._width, this._height, dpr, this._combatEffects.length, this._busyBuffer);
+    // A grouped revival occupies only one effect, but can animate five
+    // zones. Do not double-count the zones belonging to separate effects.
+    const load = Math.max(this._combatEffects.length, this._monsterPoses.size);
+    const { busy, ratio } = adaptiveBuffer(this._width, this._height, dpr, load, this._busyBuffer);
     this._busyBuffer = busy;
     if (resized || this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setDrawingBufferSize(this._width, this._height, ratio);

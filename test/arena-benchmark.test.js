@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adaptiveBuffer, frameSummary, resolutionLimit, resolutionMode } from '../src/ui/ArenaBenchmark.js';
+import { adaptiveBuffer, frameSummary, gpuTimer, resolutionLimit, resolutionMode } from '../src/ui/ArenaBenchmark.js';
 
 test('frame timings include dropped frames and use the 95th percentile by rank', () => {
   const values = [120,40,...Array(18).fill(10)];
@@ -66,4 +66,75 @@ test('benchmark reactions loop each 900 ms and freeze at 46% with reduced motion
   for (const t of [0,450,900,1125]) updateArenaPulses(scene,t,false);
   for (const t of [0,450,900,1125]) updateArenaPulses(scene,t,true);
   assert.deepEqual(samples,[0,.5,0,.25,.46,.46,.46,.46]);
+});
+
+test('grouped reactions use a single lower-resolution burst only in Adaptive, then restore the buffer', async () => {
+  const { RealDuelScene3D } = await import('../src/ui/RealDuelScene3D.js');
+  const { Scene } = await import('three');
+  const view = new RealDuelScene3D({adaptiveResolution:true, windowRef:{devicePixelRatio:1}});
+  let ratio = 1;
+  const changes = [];
+  view.scene = new Scene();
+  view.renderer = {getPixelRatio:()=>ratio, setDrawingBufferSize(w,h,r){ changes.push([w,h,r]);ratio=r; }};
+  view._width=1440;
+  view._height=800;
+  const zones=Array.from({length:5}, (_,zoneIndex)=>({owner:'player',zoneType:'main',faceUp:true,zoneIndex,card:{}}));
+  view.updateFieldHolograms(zones);
+  for (const zone of zones) {
+    assert.ok(view._startMonsterPose(zone,'summon',0,900));
+    view._resizeAdaptiveBuffer();
+  }
+  assert.equal(changes.length,1);
+  assert.ok(Math.abs(ratio**2 - .6)<1e-10);
+  view._updateMonsterPoses(450);
+  view._resizeAdaptiveBuffer();
+  view._updateMonsterPoses(920);
+  view._resizeAdaptiveBuffer();
+  assert.deepEqual(changes[1],[1440,800,1]);
+  assert.equal(changes.length,2);
+  assert.equal(view._busyBuffer,false);
+  view.adaptiveResolution=false;
+  for (const zone of zones) view._startMonsterPose(zone,'summon',1000,900);
+  assert.equal(view._resizeAdaptiveBuffer(),false);
+  assert.equal(changes.length,2);
+  view.clearCombatEffects();
+  view.updateFieldHolograms([]);
+});
+
+test('GPU timers never stall on pending work and invalidate disjoint samples', () => {
+  for (const gl of [null,{}, {getExtension(){throw Error('disabled');}}]) assert.equal(gpuTimer(gl),null);
+  function fixture() {
+    const gl = {
+      created:0, disposed:new Set(), active:null, available:false, disjoint:false,
+      QUERY_RESULT_AVAILABLE:1, QUERY_RESULT:2,
+      getExtension:name => name==='EXT_disjoint_timer_query_webgl2' && {TIME_ELAPSED_EXT:3,GPU_DISJOINT_EXT:4},
+      getParameter(key){assert.equal(key,4); return this.disjoint;},
+      createQuery(){return ++this.created;},
+      beginQuery(type,q){assert.equal(type,3); assert.equal(this.active,null); this.active=q;},
+      endQuery(type){assert.equal(type,3); assert.ok(this.active); this.active=null;},
+      getQueryParameter(q,key){
+        if (key===1) return this.available;
+        assert.ok(this.available);
+        return q*1e6;
+      },
+      deleteQuery(q){assert.ok(!this.disposed.has(q)); this.disposed.add(q);}
+    };
+    return gl;
+  }
+  const gl=fixture(), timer=gpuTimer(gl);
+  for(let i=0;i<32;i++) {timer.begin(); timer.end();}
+  assert.equal(gl.created,4);
+  gl.available=true;
+  timer.begin();timer.end();
+  assert.deepEqual(timer.summary(),{frames:5,p95Ms:5});
+  assert.equal(gl.disposed.size,5);
+  const interrupted=gpuTimer(gl);
+  for(let i=0;i<4;i++){interrupted.begin();interrupted.end();}
+  gl.disjoint=true;
+  assert.equal(interrupted.summary(),null);
+  gl.disjoint=false;
+  const cancelled=gpuTimer(gl);
+  cancelled.begin();cancelled.dispose();cancelled.dispose();
+  assert.equal(gl.active,null);
+  assert.equal(gl.created,gl.disposed.size);
 });

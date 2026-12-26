@@ -34,7 +34,7 @@ export function readDuelSave(text) {
     || !Array.isArray(record.steps) || record.steps.length > MAX_DUEL_RESPONSES
     || (record.priority !== undefined && (!Number.isInteger(record.priority) || record.priority < 1
       || record.priority > 255 || record.confirmed !== undefined || state.selection != null))
-    || !validDecisionCheckpoint(record) || (record.confirmed !== undefined && state.selection != null)
+    || !validDecisionCheckpoint(record) || ((record.confirmed !== undefined || record.transition) && state.selection != null)
     || !decks(record.main, 40, 60) || !decks(record.extra, 0, 15) || !decks(record.shuffled, 40, 60)
     || (state.match !== null && (typeof state.match !== 'string' || state.mode !== 'strict'))
     || (state.clock !== null && !state.match)) invalid();
@@ -61,6 +61,14 @@ const decisionLabels = {
 // Only public Chain progress and generic choices. Never echo a stored hint,
 // value, position, card name or opponent action in the start screen.
 export function resumeCheckpointLabel({record,selection}) {
+  if (record.transition) {
+    const {chain,link,stage} = record.transition;
+    const label = 'Chaîne ' + chain;
+    if (stage === 'start') return label + ' · Début de Chaîne';
+    if (stage === 'end') return label + ' · Chaîne terminée';
+    const action = {solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé'};
+    return label + ' · Maillon ' + link + ' · ' + action[stage];
+  }
   if (record.priority) return 'Priorité au Maillon ' + record.priority;
   const {confirmed,pending,decision} = record;
   if (!decision) return confirmed ? 'Choix confirmé' : selection ? 'Sélection à terminer' : '';

@@ -2034,3 +2034,19 @@ test('an Overlay Eater destination preview cannot copy private, malformed or uno
   assert.equal(request(source,{...target,controller:1}).xyzRoutes,undefined);
   assert.equal(request(source,target,hint+1).xyzRoutes,undefined);
 });
+
+test('resuming a material reopens its offered stack and focuses the selected copy without answering', () => {
+  const hosts = [{owner:'player',zoneType:'main',zoneIndex:2},{owner:'opponent',zoneType:'main',zoneIndex:2}];
+  const f = materialFixture([materialAt(4),materialAt(1)],1,{transferHosts:hosts,selectionHint:578});
+  const request = f.decision.request;
+  assert.ok(request.xyzRoute);
+  assert.ok(f.controller.show(request,['9']));
+  assert.equal(f.cards().length,0);
+  assert.ok(f.controller.show(request,['0']));
+  assert.deepEqual(f.cards().map(c=>c.dataset.number),['2','5']);
+  assert.equal(f.cards()[1].getAttribute('aria-pressed'),'true');
+  assert.equal(f.document.activeElement,f.cards()[1]);
+  assert.deepEqual(f.results,[]);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]),{type:5,indicies:[0]});
+});

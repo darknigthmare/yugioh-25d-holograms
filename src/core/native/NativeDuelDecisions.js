@@ -1,7 +1,7 @@
 import { calculationResponse, damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
-import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
+import { scriptCode, minorDraw, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateName, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -1032,6 +1032,32 @@ function negationTarget(prompt, { chain, selectionHint, cardReader }) {
   return index < 0 ? null : [index];
 }
 
+// Timing is supplied by the trigger-order prompt, never inferred from
+// the turn or card text. Reserve draws already committed by an earlier
+// mandatory or optional link so we do not empty the Deck mid-chain.
+const battleDraws = new Map([
+  [3370104,[16,0n]], // Cyber Phoenix
+  [41386308,[16,1n]], // Mathematician
+  [601193,[16,1n]], // Virgil
+  [22093873,[4,0n]], // Masked HERO Divine Wind
+  [69461394,[4,0n]], // Ally of Justice Field Marshal
+  [69394324,[4,1n]], // Destiny HERO - Dominance
+  [43413875,[4,2n]] // Flower Cardian Zebra Grass with Moon
+]);
+const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709,...battleDraws.keys()]);
+export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader},single=false) {
+  if (ref.controller!==player || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)
+    || ![4,16].includes(ref.location)) return null;
+  const code=scriptCode(ref.code,cardReader);
+  const effect=battleDraws.get(code);
+  if (!effect || ref.location!==effect[0]
+    || ref.description!==(single ? 221n : (BigInt(code)<<20n)+effect[1])) return null;
+  const reserved = (chain ?? []).filter(link=>link.triggering_controller===player
+    && [4,8,16].includes(link.location) && [1,4,5].includes(link.position)
+    && pendingDraws.has(scriptCode(link.code,cardReader))).length;
+  return ownDeckSize>reserved;
+}
+
 function optionalChainIndex(prompt, options) {
   const { chain, cardReader } = options;
   if (!Array.isArray(chain)) return null;
@@ -1050,9 +1076,9 @@ function optionalChainIndex(prompt, options) {
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
     if (!chain.length && optionalXyzBattleEffect(ref, prompt.player, options)) return true;
-    if (triggers) return graveTrigger(ref, code)
+    if (triggers) return battleDrawChoice(ref,prompt.player,options) ?? (graveTrigger(ref, code)
       || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
-        && [2, 4].includes(ref.location)); // Ponix, summon from hand or search on summon
+        && [2, 4].includes(ref.location))); // Ponix, summon from hand or search on summon
     // A second Crow may cover a distinct earlier link, even when our
     // first Crow is on top. Direct negations still require an opposing link.
     if ((opposingLink || code === 24508238) && shouldChainDisruption(ref, prompt.player, options)) return true;
@@ -1068,7 +1094,8 @@ function optionalChainIndex(prompt, options) {
       if (!chain.length && ((timing | ownTiming) & 0x2000)
         && useNativeBattleBoost(code, ref.description, options.battle)) return true;
       if (!integer(code, 1) || ref.description !== (BigInt(code) << 20n)) return false;
-      if (opposingLink) return HAND_NEGATES.has(code);
+      if (opposingLink) return HAND_NEGATES.has(code)
+        && !(code===14558127 && minorDraw(chain,prompt.player,cardReader));
       // Kuriboh's script checks positive incoming damage at damage calculation.
       return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
     }
@@ -1133,6 +1160,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   switch (kind) {
     case 'SELECT_EFFECTYN':
       response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection)
+        ?? battleDrawChoice(prompt,prompt.player,options,true)
         ?? useRemovalTrigger(prompt, prompt.player, options, true)
         ?? optionalXyzBattleEffect(prompt, prompt.player, options, true)
         ?? useNativeAttackTrigger(prompt, options) };
@@ -1234,10 +1262,12 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 519, 519n, 575, 575n].includes(options.selectionHint);
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
+    const singleDraw = single && prompt.controller===prompt.player && [4,16].includes(prompt.location)
+      && [1,4,5].includes(prompt.position) && battleDraws.has(scriptCode(prompt.code,options.cardReader));
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
     const sanctuary = kind === 'SELECT_CARD' && options.sanctuaryPlayer === prompt.player
       && [521, 521n].includes(options.selectionHint);
-    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal || sanctuary)
+    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal || sanctuary || singleDraw)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();
       options.chain = field?.chain;
@@ -1249,6 +1279,15 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       }
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
+      // Inspect a single card only in the choosing AI's own hand and
+      // only with a real choice involving Magic Jammer. Do not copy
+      // identities into the prompt, the history or external policies.
+      const flags = runtime.constants?.OcgQueryFlags?.CODE;
+      if (flags && kind==='SELECT_CHAIN' && options.ownZones?.hand_size===1 && prompt.selects.length>1
+        && prompt.selects.some(ref=>ref.controller===prompt.player && setSpellTrap(ref) && ref.code===77414722)) {
+        const last = runtime.queryCard?.({controller:prompt.player,location:2,sequence:0,flags});
+        options.lastHandResponse = valuableHandResponse(scriptCode(last?.code,options.cardReader));
+      }
       options.graveTargets = runtime.graveTargets;
       options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;
     }

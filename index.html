@@ -66,7 +66,7 @@
         <label>Résolution de la prochaine Vue Réelle
           <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon les effets</option><option value="eco">Éco · jusqu’à 1×</option></select>
         </label>
-        <p>En mode adaptatif, la 3D réduit sa résolution à partir de quatre effets simultanés et la rétablit à la fin des effets. Le texte et les cartes restent nets.</p>
+        <p>En mode adaptatif, la 3D réduit sa résolution dès que quatre effets ou quatre zones réagissent ensemble. La résolution initiale revient après l’animation. Le texte et les cartes restent nets.</p>
         <label><input id="arena-mixed" type="checkbox"> Six effets simultanés (Xyz, compteurs et annulations) au lieu de trois effets de Jetons</label>
         <label><input id="arena-pulses" type="checkbox"> Occuper les 12 zones avec des repères lumineux, dont 6 en réaction simultanée</label>
         <div id="arena-sample" hidden></div>
@@ -74,7 +74,7 @@
         <button type="button" class="btn" id="arena-start">Tester la fluidité</button>
         <p role="status"></p><ul></ul>
         <button type="button" class="btn" id="arena-download" hidden>Enregistrer les mesures en JSON</button>
-        <p>Le P95 indique le délai que 95 % des images ne dépassent pas. Une valeur basse indique un affichage plus régulier. Le test ne mesure pas les calculs de l’IA.</p>
+        <p>Le P95 indique le délai que 95 % des images ne dépassent pas. Une valeur basse indique un affichage plus régulier. La mesure GPU, si disponible, indique la durée du dessin sur cet appareil. Le test exclut les calculs de l’IA.</p>
       </details>
       <div class="campaign-entry field-atlas-entry">
         <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches, dont 339 avec une illustration à comparer et à projeter sur le plateau.</p></div>

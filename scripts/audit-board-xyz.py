@@ -254,6 +254,17 @@ def run(page, url, out, view):
         confirm = page.locator('.board-xyz-confirm')
         assert confirm.is_disabled()
         assert route in confirm.text_content()
+        tray = page.locator('.board-xyz-stack')
+        tray.wait_for(state='visible', timeout=6500)
+        view['tray'] = tray.evaluate("""e=>{
+            const r=e.getBoundingClientRect(),dock=document.querySelector('#board-decision-prompt').getBoundingClientRect();
+            const z=document.querySelector('.board-decision-target').getBoundingClientRect();
+            return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,dock:dock.top,
+                overlapsHost:r.left<z.right && r.right>z.left && r.top<z.bottom && r.bottom>z.top};
+        }""")
+        rect = view['tray']
+        assert 0 <= rect['left'] < rect['right'] <= view['width'] and 0 <= rect['top'] < rect['bottom'] <= view['height']
+        assert not rect['overlapsHost'] and (not touch or rect['bottom'] <= rect['dock']+1)
         click('.board-xyz-material[data-number="1"]')
         if touch:
             click('.board-xyz-material[data-number="2"]')
@@ -282,6 +293,26 @@ def run(page, url, out, view):
                     <= button.querySelector('span').getBoundingClientRect().top-button.getBoundingClientRect().top
             }''')
         capture('transfer')
+        if cross and view['resumeMaterial']:
+            # Resume the second choice independently. The native ordinal and
+            # stack must be restored without submitting the answer.
+            page.reload(wait_until='domcontentloaded')
+            click('#btn-resume-duel')
+            page.locator('#start-modal').wait_for(state='hidden')
+            board.wait_dock(page, 'TRANSFERT XYZ · ' + route)
+            tray.wait_for(state='visible',timeout=6500)
+            restored = tray.locator('.board-xyz-material[aria-pressed="true"]')
+            assert restored.count() == 1 and material_name in restored.get_attribute('aria-label')
+            assert confirm.is_enabled() and route in confirm.text_content()
+            view['materialResumed'] = restored.evaluate("""e=>{
+                const r=e.getBoundingClientRect();
+                return {number:e.dataset.number,focus:e===document.activeElement,
+                    hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))};
+            }""")
+            assert view['materialResumed']['number'] == '2' and view['materialResumed']['hit'], view
+            if not touch:
+                assert view['materialResumed']['focus'], view
+            capture('resumed-material')
         if touch:
             click('.board-xyz-confirm')
         else:
@@ -476,6 +507,8 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--short', action='store_true', help='Use 568 and 667 px heights on small phones')
+    parser.add_argument('--resume-material', action='store_true', help='Reload with the chosen material before final confirmation')
     scenario = parser.add_mutually_exclusive_group()
     scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt','long'], const='same', help='Transfer one chosen material between two field stacks')
     parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
@@ -493,7 +526,9 @@ def main():
         try:
             for width in args.width or [1440, 390]:
                 height, touch = (844, True) if width < 500 else (1000, False)
-                view = {'width': width, 'height': height, 'touch': touch, 'positionOnly': args.position_only, 'transfer': args.transfer, 'webglDisabled': args.no_webgl}
+                if args.short and touch:
+                    height = 568 if width <= 320 else 667
+                view = {'width': width, 'height': height, 'resumeMaterial':args.resume_material, 'touch': touch, 'positionOnly': args.position_only, 'transfer': args.transfer, 'webglDisabled': args.no_webgl}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')
