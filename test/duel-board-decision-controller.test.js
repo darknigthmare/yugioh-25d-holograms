@@ -1961,3 +1961,73 @@ test('Xyz route is available only for one source in an announced pair, and never
     assert.equal(request.xyzRoute,undefined);
   }
 });
+
+test('cross-field preview reverses with the donor and an offscreen receiver stays a passive marker', () => {
+  const f = projectedFixture();
+  const own = f.zone(0), opposing = f.zone(0,'opponent');
+  own.rect = {left:-220,top:220,right:-152,bottom:321,width:68,height:101};
+  opposing.rect = {left:220,top:119,right:288,bottom:220,width:68,height:101};
+  const hosts = ['player','opponent'].map(owner => ({owner,zoneType:'main',zoneIndex:0}));
+  const prompt = {type:15,player:0,min:1,max:1,can_cancel:false,selects:[0,1].map(controller =>
+    ({controller,location:4,sequence:0,position:1,code:0}))};
+  const decision = translateNativePrompt(prompt,{transferHosts:hosts,selectionHint:532});
+  assert.ok(f.controller.show(decision.request));
+  own.click();
+  const stale = f.document.querySelector('.board-direct-confirm');
+  assert.match(stale.getAttribute('aria-label'), /M1 → Adv. M1/);
+  opposing.click();
+  stale.click();
+  assert.deepEqual(f.results,[]);
+  const markers = f.document.querySelectorAll('.board-transfer-marker');
+  assert.deepEqual(markers.map(m => m.textContent),['Départ','Arrivée']);
+  assert.deepEqual(markers.map(m => m.dataset.bearing),['','←']);
+  assert.match(f.document.querySelector('.board-direct-confirm').getAttribute('aria-label'),/Adv. M1 → M1/);
+  f.document.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results,[['1']]);
+  assert.equal(f.document.querySelectorAll('.board-transfer-marker').length,0);
+  const target = translateNativePrompt({...prompt,selects:[prompt.selects[0]]},{
+    transferOrigin:hosts[1],selectionHint:81816475 * 2 ** 20 + 1});
+  assert.equal(target.request.title,'PILE D’ARRIVÉE');
+  assert.ok(f.controller.show(target.request));
+  own.click();
+  assert.equal(opposing.classList.contains('board-decision-target'),false);
+  assert.match(f.document.querySelector('.board-direct-confirm').getAttribute('aria-label'), /Transférer · Adv. M1 → M1/);
+  f.document.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results,[['1'],['0']]);
+  assert.equal(f.callbacks.size,0);
+  const field = f.document.getElementById('parallax-container');
+  field.classList.add('board-pan-mode');
+  field.scrollLeft = field.scrollTop = 0;
+  opposing.rect = {left:590,top:520,right:650,bottom:620,width:60,height:100};
+  assert.ok(f.controller.show(decision.request,['1']));
+  assert.deepEqual([field.scrollLeft,field.scrollTop],[380,402]);
+  assert.deepEqual(f.controller.selectedValues(),['1']);
+  field.scrollLeft = 0;
+  assert.ok(f.controller.refresh());
+  assert.equal(field.scrollLeft,0);
+  f.controller.clear();
+  assert.equal(f.callbacks.size,0);
+});
+
+test('an Overlay Eater destination preview cannot copy private, malformed or unoffered route data', () => {
+  const hint = 81816475 * 2 ** 20 + 1;
+  const target = {controller:0,location:4,sequence:1,position:1,code:0};
+  const source = {owner:'opponent',zoneType:'extra',zoneIndex:0};
+  const secret = () => assert.fail('material identity or concealed host was read');
+  const request = (transferOrigin, ref = target, selectionHint = hint) => translateNativePrompt({
+    type:15,player:0,min:1,max:1,can_cancel:false,selects:[ref]
+  },{transferOrigin,selectionHint}).request;
+  const valid = request({...source, get card(){return secret();}, get code(){return secret();}});
+  assert.deepEqual(valid.xyzRoutes[0].from,source);
+  assert.ok(Object.isFrozen(valid.xyzRoutes[0].from));
+  assert.equal(valid.selectionSummary(['0']),'Adv. Extra 1 → M2.');
+  assert.equal(valid.selectionSummary(['7']),'');
+  for (const patch of [{owner:'player'}, {hidden:true}, {isHidden:true}, {faceDown:true}, {private:true},
+    {zoneType:'hand',get zoneIndex(){return secret();}}, {zoneIndex:2}]) {
+    const origin = Object.defineProperties({...source},Object.getOwnPropertyDescriptors(patch));
+    assert.equal(request(origin).xyzRoutes,undefined);
+  }
+  assert.equal(request(source,{...target,sequence:5}).xyzRoutes,undefined);
+  assert.equal(request(source,{...target,controller:1}).xyzRoutes,undefined);
+  assert.equal(request(source,target,hint+1).xyzRoutes,undefined);
+});

@@ -61,7 +61,37 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
-  if (shape === 'extra-stack') {
+  if (shape === 'return-grave' || shape?.startsWith('release-')) {
+    // Animate the public banished pile. The number of facets is constant,
+    // unrelated to the size, order or identity of its cards.
+    const grave = shape === 'return-grave', hand = shape === 'release-hand';
+    const extra = shape === 'release-extra';
+    layer('release-gates',new THREE.TorusGeometry(.78,.046,5,32,TAU*.71),material,3,(t,a,k) => {
+      const u = clamp((t-k*.052)/.87);
+      pose.rotation.set(Math.PI/2+.24*pulse(u),0,a+(extra?-1:1)*TAU*u);
+      pose.position.y += .14 + (grave ? 1-u : u)*(.42+k*.37);
+      pose.scale.setScalar(Math.sqrt(pulse(u))*(grave?1.64-u:.72+u*.88));
+    });
+    layer('release-sparks',new THREE.OctahedronGeometry(.085),brightMaterial,12,(t,a,k) => {
+      const u = clamp((t-.05*(k%4))/.83), spin = a+(extra?-1:1)*TAU*u;
+      const r = .14+(grave?1-u:hand?u:pulse(u))*1.12;
+      pose.position.x += Math.cos(spin)*r;
+      pose.position.y += .16 + (grave ? 1-u*u : hand ? u : pulse(u))*(1.66+.23*(k%4));
+      pose.position.z += Math.sin(spin)*r;
+      pose.rotation.y = spin;
+      pose.scale.set(1,2.7,1).multiplyScalar(pulse(u));
+    });
+    if (!grave) {
+      const rim = new THREE.RingGeometry(.89,1,4,1,Math.PI/4).scale(.64,.93,1);
+      layer('release-fan',rim,material,3,(t,a,k) => {
+        const u = clamp((t-.058*k)/.88), side = k-1;
+        pose.position.x += side*pulse(u)*(hand?1.13:.61);
+        pose.position.y += .23 + (hand ? u*2.35 : pulse(u)*1.44) + k*.12;
+        pose.rotation.set(Math.PI/2-.91*pulse(u),0,side*.54*pulse(u)+(hand?0:u*Math.PI*(extra?-1:1)));
+        pose.scale.setScalar(Math.sqrt(pulse(u)));
+      });
+    }
+  } else if (shape === 'extra-stack') {
     // Abstract layers converge into a single stack. They carry no card data.
     const sheet = (t,a,k) => {
       const u = clamp((t-.05*k)/.82), spread = pulse(u)*(1-u);

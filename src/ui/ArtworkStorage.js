@@ -122,9 +122,90 @@ async function request(store, action) {
 // separate key in the same stores, leaving all legacy images in place.
 const printKey = (id,edition) => id+':'+edition;
 const printRange = id => IDBKeyRange.bound(id+':',id+':\uffff');
+// Keep choices separate from image metadata. The same index can hold a
+// pending choice even before that print is imported on a second device.
+const preferenceKey = id => 'preference:'+id;
+const preferenceFormat = 'duel-artwork-preferences';
+export const MAX_PREFERENCE_BYTES = 1024*1024;
+const preferences = new Map();
+
+function validPreference(id,edition) {
+  if (!Number.isSafeInteger(id) || id < 1 || id > 999999999 || id !== nativeArtworkId(id)
+      || !cardIdentity(id) || artworkOrigin(id) === 'bundled'
+      || getLocalCardImagePath(id,'small') || getNativeCardReferenceArt(id)) return false;
+  if (edition === null) return true;
+  if (typeof edition !== 'string' || edition.length > 25) return false;
+  const ref = artworkFileReference(edition+'.png');
+  return ref?.id === id && ref.edition === edition;
+}
+
+export function parseArtworkPreferences(text) {
+  const invalid = () => { throw new Error('Fichier de préférences invalide.'); };
+  if (typeof text !== 'string' || text.length > MAX_PREFERENCE_BYTES) invalid();
+  const data = JSON.parse(text);
+  if (data?.format !== preferenceFormat || data.version !== 1 || Object.keys(data).length !== 3
+    || !Array.isArray(data.choices) || !data.choices.length || data.choices.length > 15000) invalid();
+  const choices = new Map();
+  for (const pair of data.choices) {
+    if (!Array.isArray(pair) || pair.length !== 2 || choices.has(pair[0]) || !validPreference(...pair)) invalid();
+    choices.set(pair[0],pair[1]);
+  }
+  return choices;
+}
+
+export function exportArtworkPreferences(choices = preferences) {
+  return JSON.stringify({format:preferenceFormat,version:1,choices:[...choices].sort(([a],[b])=>a-b)});
+}
+
+function storedPreferences(rows) {
+  const result = new Map();
+  for (const r of rows) {
+    if (!r || typeof r !== 'object') continue;
+    const id = r.cardId ?? r.id;
+    const edition = r.edition ?? null;
+    // V32 stored the active choice on the image record itself.
+    if (r.id === preferenceKey(id)) {
+      if (validPreference(id,edition)) result.set(id,edition);
+    } else if (r.preferred === true && !result.has(id) && (r.id === id || r.id === printKey(id,edition))
+      && validPreference(id,edition)) result.set(id,edition);
+  }
+  return result;
+}
+
+export function artworkPreferenceSummary(choices = preferences) {
+  let pending = 0, changed = 0;
+  for (const [id,edition] of choices) {
+    if (!personalArtworks(id).some(record=>(record.edition ?? null) === edition)) pending++;
+    if (preferences.get(id) !== edition) changed++;
+  }
+  return {total:choices.size, pending, changed};
+}
+
+// Never trust a preview after another tab has changed a preference. Merging
+// and checking the snapshot share a single transaction on the metadata only.
+export async function restoreArtworkPreferences(text) {
+  const choices = parseArtworkPreferences(text);
+  const db = await connect();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('index','readwrite');
+    const index = tx.objectStore('index');
+    let applied = false;
+    tx.oncomplete = () => resolve(applied);
+    tx.onabort = () => reject(tx.error);
+    const all = index.getAll();
+    all.onsuccess = () => {
+      const current = storedPreferences(all.result);
+      for (const id of choices.keys()) if (current.get(id) !== preferences.get(id)) return;
+      for (const [id,edition] of choices) index.put({id:preferenceKey(id),cardId:id,edition});
+      applied = true;
+    };
+  });
+}
+
 export async function refreshArtwork() {
   const rows = await request('index', store => store.getAll());
   const valid = rows.filter(r => {
+    if (!r || typeof r !== 'object') return false;
     const id = r.cardId ?? r.id;
     return Number.isSafeInteger(id) && id > 0 && id <= 999999999
       && (r.id === id || (typeof r.edition === 'string' && r.id === printKey(id,r.edition)))
@@ -132,6 +213,12 @@ export async function refreshArtwork() {
       && !getLocalCardImagePath(id,'small') && !getNativeCardReferenceArt(id)
       && artworkOrigin(id) !== 'bundled';
   });
+  preferences.clear();
+  for (const [id,edition] of storedPreferences(rows)) preferences.set(id,edition);
+  for (const record of valid) {
+    const id = record.cardId ?? record.id;
+    if (preferences.has(id)) record.preferred = (record.edition ?? null) === preferences.get(id);
+  }
   return registerArtwork(valid, key => request('images', store => store.get(key)));
 }
 
@@ -163,6 +250,7 @@ async function update(id, {entry, remove, prefer}) {
           index.delete(current.id);
           images.delete(current.id);
         } else {
+          index.put({id:preferenceKey(id),cardId:id,edition:current.edition ?? null});
           for (const v of versions) index.put({...v,preferred:v.id === current.id});
         }
       }

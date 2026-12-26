@@ -258,6 +258,8 @@ function backRowTargets(prompt, source, count) {
 // Lua checks the action, available resources and restrictions (for instance,
 // Scolding must be the player's only Set card in the Spell & Trap Zone).
 const MAGIC_DRAIN = 59344077, GIFT = 5915629;
+const IRON_THUNDER = 12682213, VANITY = 24838456, MAGIC_JAMMER = 77414722;
+const halfLP = new Set([41420027,IRON_THUNDER,VANITY]);
 const JUDGMENT = 41420027, JAMMER = 19252988, BRIBE = 77538567, WIRETAP = 34507039;
 const sharedCounters = [
   [JUDGMENT, 0], [84749824, 2000], [40605147, 1500], // Judgment, Warning, Strike
@@ -266,7 +268,7 @@ const sharedCounters = [
 const activationCosts = new Map([
   ...sharedCounters,
   [3819470, 1000], [WIRETAP, 0], [JAMMER, 0], [BRIBE, 0],
-  [77414722, 0], [49010598, 0], [59344077, 0] // Jammer, Divine Wrath and Magic Drain
+  [IRON_THUNDER, 0], [VANITY, 0], [MAGIC_JAMMER, 0], [49010598, 0], [MAGIC_DRAIN, 0] // Jammer, Divine Wrath and Magic Drain
 ]);
 const summonCosts = new Map([
   ...sharedCounters,
@@ -289,13 +291,41 @@ function monsterCounter(code, description, summon) {
   }
 }
 
+// Only use Iron Thunder when the opposite column is clear on our
+// side. Read occupancy, never the identity of a concealed card. This
+// Counter Trap itself is explicitly excluded by its resolution.
+function safeColumn(link, ref, zones) {
+  if (!zones?.monsters || !zones.spells || link?.controller !== 1-ref.controller
+    || link.triggering_controller !== link.controller || link.triggering_location !== link.location
+    || link.triggering_sequence !== link.sequence || link.overlay_sequence != null
+    || !faceUp(link.position) || ![MONSTER_ZONE,SPELL_TRAP].includes(link.location)) return false;
+  const col = 4 - link.sequence;
+  if (!Number.isInteger(col) || col < 0 || col > 4) return false;
+  const extra = col === 1 ? 5 : col === 3 ? 6 : null;
+  return !zones.monsters[col] && (extra === null || !zones.monsters[extra])
+    && (!zones.spells[col] || ref.sequence === col);
+}
+
+// Vanity's Call also negates friendly activations. Restrict its use to
+// defending against an opponent's opening play and their counter to our
+// single-use answer. Never erase our own opening play or a teammate's
+// persistent monster effect. The core decides if a fourth link is legal.
+function safeMassNegation(chain, player, cardReader) {
+  return chain?.length === 3 && chain.every((link,index) => {
+    const owner = index === 1 ? player : 1-player;
+    return link?.controller === owner && link.triggering_controller === owner && faceUp(link.position)
+      && link.location === SPELL_TRAP && link.triggering_location === SPELL_TRAP
+      && link.overlay_sequence == null && (owner !== player || activationCosts.has(scriptCode(link.code,cardReader)));
+  });
+}
+
 // Fixed Spell damage is public. Do not spend a scarce answer when
 // the payment alone would cost more than the damage we can absorb.
 const fixedDamage = new Map([[76103675,200], [46130346,500], [19523799,800], [46918794,1000]]);
 
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
-export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownDeckSize }, summon = false) {
+export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownZones, ownDeckSize }, summon = false) {
   if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
   const costs = summon ? summonCosts : activationCosts;
   // A single replacement draw rarely merits a discard, half our LP,
@@ -320,17 +350,23 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
       && monsterCounter(code, ref.description, summon);
     if (!monster) {
       if (attack?.decree || !setSpellTrap(ref) || !costs.has(code)) return;
-      const description = code === 3167439 || code === 84965420 ? stringId(code) : 0n;
+      if (code === IRON_THUNDER && !safeColumn(chain?.at(-1),ref,ownZones)) return;
+      if (code === VANITY && !safeMassNegation(chain,prompt.player,cardReader)) return;
+      const description = code === 3167439 || code === 84965420 || code === IRON_THUNDER ? stringId(code) : 0n;
       if (ref.description !== description) return;
     }
-    const cost = monster ? 0 : code === JUDGMENT ? Math.floor(lifePoints / 2) : costs.get(code);
+    const cost = monster ? 0 : halfLP.has(code) ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
     // A one-shot monster effect or Vigilance can protect the board later.
-    if (minor && (monster || cost > 0 || [BRIBE,77414722,82382815,MAGIC_DRAIN].includes(code))) return;
+    if (minor && (monster || cost > 0 || [BRIBE,MAGIC_JAMMER,82382815,MAGIC_DRAIN].includes(code))) return;
     // Re-evaluate the remaining public offers each time priority returns.
     // Use a battle-only answer first, keeping a general counter for the
     // next exchange. Dark Bribe gives a draw even on a successful negate.
-    const rank = code === JAMMER ? -2 : code === WIRETAP || code === 82382815 ? -1 : code === BRIBE ? 1 : 0;
+    // With no opposing hand, Drain cannot be bought off. Prefer it
+    // over paying a discard and losing the next offered Magic Jammer.
+    const rank = code === JAMMER ? -2 : code === WIRETAP || code === 82382815
+      || (code === MAGIC_DRAIN && opposingZones?.hand_size === 0) ? -1
+      : code === BRIBE || code === IRON_THUNDER ? 1 : 0;
     // Magic Drain allows a Spell discard. Only the opponent's public
     // hand size is known. Recheck after each draw or activation cost.
     const risk = Number(code === MAGIC_DRAIN && opposingZones?.hand_size > 0);

@@ -14,10 +14,10 @@ const bribe = 77538567, tools = 3819470, blue = 89631139;
 const team = { startingDrawCount: 0, drawCountPerTurn: 0 };
 const deck = STARTER_CARDS.filter(c => c.type === 'Normal Monster').slice(0,20).flatMap(c=>[c,c]);
 
-async function exchange({ resources, coreModule }, core, opening, difficulty, replay) {
+async function exchange({ resources, coreModule }, core, opening, difficulty, replay, before) {
   const { OcgMessageType:M } = coreModule;
   const chain = new PublicChain(), timeline = new DuelTimeline();
-  const checkpoints = [];
+  const checkpoints = [], confirmations = [];
   let started = false, restored = false;
   const history = replayHistory(null,180,{
     observe(turn,batch) {
@@ -30,7 +30,14 @@ async function exchange({ resources, coreModule }, core, opening, difficulty, re
     field:game.runtime.queryField(), chain:chain.rows(), journal:timeline.entries('chain'),
     lp:[game.playerLP,game.opponentLP]
   });
-  let checkpoint;
+  const capture = (record,link) => {
+    if (checkpoints.at(-1)?.link === link) return;
+    const save = encodeDuelSave({record,mode:'native',turn:game.turnCount,
+      deck:'custom',difficulty,startedAt:1,savedAt:2,match:null,clock:null});
+    checkpoints.push({link,save,snapshot:structuredClone({
+      field:game.runtime.queryField(),prompt:game.pendingNativeDecision,lp:[game.playerLP,game.opponentLP]
+    })});
+  };
   const game = new NativeDuelGame({
     onReplayBatch: history.observe,
     onDuelStarted() {
@@ -43,15 +50,21 @@ async function exchange({ resources, coreModule }, core, opening, difficulty, re
       timeline.receive(event);
       chain.receive(event);
     },
-    onCheckpoint(record) { checkpoint = record; },
+    onCheckpoint(record) {
+      // The old engine saved only human decisions with offered answers.
+      if (before && game.pendingNativeDecision?.type === M.SELECT_CHAIN && game.chain.links.length) {
+        capture(record,game.chain.links.length);
+      } else if (record?.priority) capture(record,record.priority);
+      else if (record?.confirmed === M.SELECT_CHAIN && game.chain.links.length && game.chain.chainStatus==='building') {
+        confirmations.push({link:game.chain.links.length,save:encodeDuelSave({record,mode:'native',
+          turn:game.turnCount,deck:'custom',difficulty,startedAt:1,savedAt:2,match:null,clock:null})});
+      }
+    },
     onDecision(request) {
       assert.equal(request.nativeKind,'SELECT_CHAIN');
       assert.equal(game.pendingNativeDecision.type,M.SELECT_CHAIN);
       const last = game.runtime.queryField().chain.at(-1);
       if (last?.triggering_controller === game.controllerForSide('opponent')) {
-        const save = encodeDuelSave({record:checkpoint,mode:'native',turn:game.turnCount,
-          deck:'custom',difficulty,startedAt:1,savedAt:2,match:null,clock:null});
-        checkpoints.push({snapshot:structuredClone(result()),save});
         return 0;
       }
       return null;
@@ -80,23 +93,35 @@ async function exchange({ resources, coreModule }, core, opening, difficulty, re
     assert.deepEqual(final.chain.filter(row=>row.status==='activation').map(row=>row.n),[8,6,4,2]);
     assert.deepEqual(final.lp,[8000,7000]);
     assert.equal(chain.finished,true);
-    return {checkpoints,final};
+    return {checkpoints,confirmations,final};
   } finally { game.dispose(); }
 }
 
-export async function auditChainResume() {
+export async function auditChainResume({before=false} = {}) {
   const inputs = await loadNativeAuditInputs();
   const core = await inputs.coreModule.default({...inputs.initializer,sync:true});
   const rows = [];
   for (const opening of [mirror,waboku]) for (const difficulty of ['normal','hard']) {
-    const source = await exchange(inputs,core,opening,difficulty);
-    assert.deepEqual(source.checkpoints.map(item=>item.snapshot.chain.length),[1,3,5,7]);
-    for (const [index,{snapshot,save}] of source.checkpoints.entries()) {
+    const source = await exchange(inputs,core,opening,difficulty,undefined,before);
+    assert.deepEqual(source.checkpoints.map(item=>item.link),before ? [1,3,5,7] : [1,2,3,4,5,6,7,8,9]);
+    assert.deepEqual(source.confirmations.map(item=>item.link),before ? [] : [1,3,5,7]);
+    for (const [index,{link,save}] of source.checkpoints.entries()) {
       const record = readDuelSave(save).record;
-      const next = await exchange(inputs,core,opening,difficulty,record);
+      const next = await exchange(inputs,core,opening,difficulty,record,before);
       assert.deepEqual(next.checkpoints,source.checkpoints.slice(index));
       assert.deepEqual(next.final,source.final);
-      rows.push({opening,difficulty,atLink:snapshot.chain.length,steps:record.steps.length,
+      // Human answers have another boundary immediately after submission.
+      // Replay from there too, without presenting the confirmed choice again.
+      const confirmation=source.confirmations.find(item=>item.link===link);
+      if (confirmation) {
+        const accepted=readDuelSave(confirmation.save).record;
+        assert.equal(accepted.steps.length,record.steps.length+1);
+        const resumed=await exchange(inputs,core,opening,difficulty,accepted,before);
+        assert.deepEqual(resumed.checkpoints,source.checkpoints.slice(index+1));
+        assert.deepEqual(resumed.confirmations,source.confirmations.filter(item=>item.link>link));
+        assert.deepEqual(resumed.final,source.final);
+      }
+      rows.push({opening,difficulty,atLink:link,steps:record.steps.length,confirmed:!!confirmation,
         bytes:Buffer.byteLength(save),links:next.final.chain.length,negated:[8,6,4,2],
         samePendingState:true,sameFinalState:true,sameJournal:true});
     }

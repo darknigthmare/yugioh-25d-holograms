@@ -89,8 +89,8 @@ function publicGroupSlots(slots, moveId) {
     if (concealed(slot)) return null;
     const { owner, zoneType, zoneIndex } = slot ?? {};
     if (!SIDES.includes(owner) || (moveId && !acceptsMoveOrigin(moveId,zoneType))) return null;
-    if (zoneType === 'graveyard' && moveId) {
-      const key = owner + ':graveyard';
+    if (moveId && (zoneType === 'graveyard' || zoneType === 'banished')) {
+      const key = owner + ':' + zoneType;
       if (seen.has(key) || zoneIndex !== undefined || !Number.isInteger(slot.count) || slot.count < 1 || slot.count > 150) return null;
       seen.add(key);
       refs.push(Object.freeze({owner,zoneType,count:slot.count}));
@@ -295,7 +295,9 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
       || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
     if (type === 'activate' && event.nativeChain === true && MOVE_PROFILES[Number(card?.id)]) {
-      profile = [42703248,64697431,18895832,5758500,67169062,51790181,90928333,96947648,81191584,99995595,32441317,95286165].includes(Number(card.id)) ? 'spell-rune' : 'trap-rune';
+      profile = [42703248,64697431,18895832,5758500,67169062,51790181,90928333,96947648,
+        81191584,99995595,32441317,95286165,48976825,6343408,68663748,23701465,76766706,64014615]
+        .includes(Number(card.id)) ? 'spell-rune' : 'trap-rune';
     }
     if (type === 'activate' && event.nativeChain === true && MASS_PROFILES[Number(card?.id)]) {
       profile = [44095762, 53582587, 38411870, 1224927].includes(Number(card.id)) ? 'trap-rune' : 'spell-rune';
@@ -334,8 +336,8 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
       ? Object.freeze({ ...target }) : undefined;
   return Object.freeze({ kind, source: locate(source), ...(sourceRef ? { sourceRef } : {}),
     ...(kind === 'summon' && event.nativeSummonConfirmed === true ? { nativeSummonConfirmed: true } : {}),
-    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(slot => slot.zoneType === 'graveyard'
-      ? positionResolver({ owner:slot.owner, zoneType:'graveyard' }) || slot : locate(slot))) } : {}),
+    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(slot => slot.count
+      ? positionResolver({ owner:slot.owner, zoneType:slot.zoneType }) || slot : locate(slot))) } : {}),
     ...(summonDetail ? { summonDetail: Object.freeze(summonDetail) } : {}),
     ...(target ? { target: locate(target) } : {}), ...(targetRef ? { targetRef } : {}),
     ...(card ? { card } : {}), ...(profile ? { profile } : {}),

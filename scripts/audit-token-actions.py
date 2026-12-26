@@ -123,7 +123,7 @@ def check(page, url, width, output):
                 contextRestored=True, errors=errors)
 
 
-def run_browser(check_view, description):
+def run_browser(check_view, description, *, high_density_mobile=False):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--dist', type=Path, default=Path('dist'))
     parser.add_argument('--output', type=Path, required=True)
@@ -140,7 +140,9 @@ def run_browser(check_view, description):
         try:
             for width in args.width or [1440, 390, 320]:
                 page = browser.new_page(viewport={'width': width, 'height': 945 if width > 500 else 844},
-                                        has_touch=width < 500, reduced_motion='reduce')
+                                        has_touch=width < 500, reduced_motion='reduce',
+                                        device_scale_factor=2 if high_density_mobile and width == 390 else 1,
+                                        is_mobile=high_density_mobile and width == 390)
                 try:
                     views.append(check_view(page, f'http://127.0.0.1:{server.server_port}', width, args.output))
                     print('OK', width, flush=True)

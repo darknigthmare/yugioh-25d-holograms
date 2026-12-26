@@ -33,16 +33,44 @@ export function resolveHologramPartJoint(name) {
   return JOINT_NAMES.BODY;
 }
 
+const BODY_SHADER = /* glsl */`
+mat3 hologramRotateX(float angle) {
+  float c = cos(angle), s = sin(angle);
+  return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c);
+}
+vec3 hologramBody(vec3 value, mat3 bodyRotation, vec4 life) {
+  vec3 center = vec3(0.0, 0.1, 0.0);
+  value = bodyRotation * (value - center) * life.y + center;
+  value += vec3(life.w, life.x, life.z);
+  return value;
+}
+`;
+
+// Zone markers have only the body joint. Their actions share the same transform
+// as the individual rig, with one motion and tilt per visible instance.
+export function bindZonePoseInstances(material) {
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
+attribute vec3 zoneViewOrigin;
+attribute float zoneTilt;
+attribute vec4 zoneMotion;
+${BODY_SHADER}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+transformed = hologramBody(transformed, hologramRotateX(zoneTilt), zoneMotion);`)
+      .replace('#include <project_vertex>', `
+vec4 mvPosition = vec4(mat3(modelViewMatrix) * mat3(instanceMatrix) * transformed + zoneViewOrigin, 1.0);
+gl_Position = projectionMatrix * mvPosition;`);
+  };
+  material.customProgramCacheKey = () => 'zone-poses-v1';
+}
+
 const RIG_SHADER = /* glsl */`
 attribute float hologramJoint;
 uniform vec4 uHologramPose;
 uniform vec4 uHologramLife;
 uniform vec4 uHologramAnchors;
 uniform vec2 uHologramShoulder;
-mat3 hologramRotateX(float angle) {
-  float c = cos(angle), s = sin(angle);
-  return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c);
-}
+${BODY_SHADER}
 mat3 hologramRotateZ(float angle) {
   float c = cos(angle), s = sin(angle);
   return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0);
@@ -76,10 +104,7 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
   mat3 bodyRotation = hologramRotateX(uHologramPose.z);
   if (normalOnly) return bodyRotation * jointRotation * value;
   value = jointRotation * (value - pivot) + pivot;
-  vec3 center = vec3(0.0, 0.1, 0.0);
-  value = bodyRotation * (value - center) * uHologramLife.y + center;
-  value += vec3(uHologramLife.w, uHologramLife.x, uHologramLife.z);
-  return value;
+  return hologramBody(value, bodyRotation, uHologramLife);
 }
 `;
 

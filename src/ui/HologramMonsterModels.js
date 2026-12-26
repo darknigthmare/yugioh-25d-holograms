@@ -39,7 +39,10 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
       geometry.dispose();
       return;
     }
-    const joint = new Float32Array(geometry.attributes.position.count);
+    // These meshes use vertex colours only. Drop texture coordinates before
+    // expanding indexed triangles and store the 0–10 joint numbers losslessly.
+    geometry.deleteAttribute('uv');
+    const joint = new Uint8Array(geometry.attributes.position.count);
     // The clasped hands must move together; the source rodent holds its blade
     // on the opposite side to the generic warrior. Rotation is around X, so
     // the existing rig pivot remains valid for either shoulder at y=2.37.
@@ -492,7 +495,7 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     const normalized = geometries.map(geometry => geometry.index ? geometry.toNonIndexed() : geometry);
     const geometry = mergeGeometries(normalized, false);
     geometries.forEach(original => original.dispose());
-    normalized.forEach(original => { if (!geometries.includes(original)) original.dispose(); });
+    normalized.forEach((expanded,i) => { if (expanded !== geometries[i]) expanded.dispose(); });
     const mesh = new THREE.Mesh(geometry, materials[key]);
     mesh.name = `${profile.id}-${key}`;
     mesh.castShadow = key !== 'glow' && key !== 'eye';

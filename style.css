@@ -1821,6 +1821,7 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   flex-shrink: 0;
 }
 #arena-performance { overflow-wrap:anywhere; }
+#arena-performance label { display:block; }
 #arena-performance select, #arena-performance progress { width:100%; margin:.5rem 0; }
 #arena-performance progress { accent-color:#55ebdc; }
 #arena-performance .btn { max-width:100%; white-space:normal; }
@@ -6276,6 +6277,28 @@ body.modal-open .board-selection-guide { display:none; }
   border-color: #c5fffa;
   border-radius: 9px;
 }
+.board-transfer-marker { font-size: 11px; min-width: 62px; }
+/* Draw all eight bearings without relying on glyph availability. */
+.board-transfer-marker[data-bearing]:not([data-bearing=""])::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  margin-inline-start: 3px;
+  background: currentColor;
+  clip-path: polygon(0 40%, 57% 40%, 38% 20%, 52% 6%, 96% 50%, 52% 94%, 38% 80%, 57% 60%, 0 60%);
+  transform: rotate(var(--bearing, 0deg));
+}
+.board-transfer-marker[data-bearing="↘"] { --bearing: 45deg; }
+.board-transfer-marker[data-bearing="↓"] { --bearing: 90deg; }
+.board-transfer-marker[data-bearing="↙"] { --bearing: 135deg; }
+.board-transfer-marker[data-bearing="←"] { --bearing: 180deg; }
+.board-transfer-marker[data-bearing="↖"] { --bearing: 225deg; }
+.board-transfer-marker[data-bearing="↑"] { --bearing: 270deg; }
+.board-transfer-marker[data-bearing="↗"] { --bearing: 315deg; }
+.board-transfer-marker[data-endpoint="from"] { color: #141d28; background: #ffda72; border-color: #fff3bb; }
+.board-transfer-marker[data-endpoint="to"] { color: #03151c; background: #6ef6dc; border-color: #d7fff8; }
 .board-direct-confirm:hover, .board-direct-confirm:focus-visible { background: #fff1b1; outline: 2px solid #ffdc92; }
 /* Keep measurements available while a marker is outside the visible field. */
 .board-selection-guide > [hidden] { display: block !important; visibility: hidden; pointer-events: none; }

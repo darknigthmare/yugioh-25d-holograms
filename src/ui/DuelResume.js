@@ -30,6 +30,10 @@ export function readDuelSave(text) {
     || state.startedAt < 1 || !Number.isSafeInteger(state.savedAt) || state.savedAt < 1
     || !['player', 'opponent'].includes(record?.startingPlayer)
     || !Array.isArray(record.steps) || record.steps.length > MAX_DUEL_RESPONSES
+    || (record.priority !== undefined && (!Number.isInteger(record.priority) || record.priority < 1
+      || record.priority > 255 || record.confirmed !== undefined || state.selection != null))
+    || (record.confirmed !== undefined && (!Number.isInteger(record.confirmed) || !record.steps.length
+      || state.selection != null))
     || !decks(record.main, 40, 60) || !decks(record.extra, 0, 15) || !decks(record.shuffled, 40, 60)
     || (state.match !== null && (typeof state.match !== 'string' || state.mode !== 'strict'))
     || (state.clock !== null && !state.match)) invalid();

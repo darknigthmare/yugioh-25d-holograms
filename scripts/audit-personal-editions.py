@@ -2,6 +2,7 @@
 """Exercise legacy numeric IDs, parallel editions, CSV, default choice and selective repair."""
 import base64
 import csv
+import json
 import importlib.util
 from pathlib import Path
 
@@ -69,6 +70,55 @@ def check(page, url, width, output):
     reload()
     displayed('YS11-FR039',211)
     assert 'Duel' in page.inner_text('#al-version option:checked')
+    # Preferences contain canonical identifiers only. No Blob or filename
+    # should leave the profile even when an image is later removed.
+    click('#al-preferences summary')
+    with page.expect_download() as downloaded:
+        click('#al-save-preferences')
+    backup=downloaded.value.path().read_bytes()
+    prefs=json.loads(backup)
+    assert prefs=={'version':1,'format':'duel-artwork-preferences','choices':[[27551,'YS11-FR039']]}
+    def restore(data,message,action=None):
+        if action: page.once('dialog',lambda dialog:getattr(dialog,action)())
+        page.set_input_files('#al-preference-file',dict(name='choix.json',mimeType='application/json',buffer=data))
+        page.wait_for_function("s=>document.querySelector('#al-info').textContent.includes(s)",arg=message)
+        page.wait_for_selector('#al-load-preferences:enabled')
+    page.select_option('#al-edition','LODT-FR063')
+    click('#al-prefer')
+    page.wait_for_selector('#al-check:enabled')
+    displayed('LODT-FR063',209)
+    bad=json.dumps(dict(prefs,choices=prefs['choices']+[[483,'YS11-FR039']])).encode()
+    restore(bad,'invalide')
+    displayed('LODT-FR063',209)
+    restore(backup,'annulé','dismiss')
+    displayed('LODT-FR063',209)
+    restore(backup,'1 choix enregistré','accept')
+    displayed('YS11-FR039',211)
+    restore(backup,'déjà enregistrés')
+    # Add a second preference before that file exists, then import the
+    # matching print *after* another print of the same card.
+    merged=json.dumps(dict(prefs,choices=[[483,'DUAD-EN059']])).encode()
+    restore(merged,'1 en attente','accept')
+    assert '2 choix enregistrés' in page.inner_text('#al-preference-count')
+    assert page.inner_text('#al-results').endswith('sur 1')
+    page.locator('#al-preferences').scroll_into_view_if_needed()
+    page.screenshot(path=output / f'preferences-{width}.png')
+    page.set_input_files('#al-files',[file('DUAD-FR059',1),file('DUAD-EN059',2)])
+    page.wait_for_function("()=>document.querySelector('#al-info').textContent.includes('2 ajouts')")
+    page.wait_for_selector('#al-check:enabled')
+    page.fill('#al-search','483')
+    displayed('DUAD-EN059',211)
+    assert '0 en attente' in page.inner_text('#al-preference-count')
+    with page.expect_download() as downloaded:
+        click('#al-save-preferences')
+    assert json.loads(downloaded.value.path().read_bytes())['choices']==[[483,'DUAD-EN059'],[27551,'YS11-FR039']]
+    for name in ['DUAD-EN059','DUAD-FR059']:
+        page.select_option('#al-edition',name)
+        page.once('dialog',lambda d:d.accept())
+        click('#al-remove')
+        page.wait_for_selector('#al-check:enabled')
+    reload()
+    displayed('YS11-FR039',211)
     page.evaluate("""async ()=>{
       await new Promise((resolve,reject)=>{
         const req=indexedDB.open('duel-local-artwork')
@@ -109,6 +159,8 @@ def check(page, url, width, output):
     displayed('LODT-FR063',209)
     assert not errors and not page.evaluate('csp')
     return dict(width=width,legacy=True,added=2,duplicatesBlocked=3,editions=3,cards=1,selectedAfterReload=True,
+                preferences=dict(exportedBytes=len(backup),images=0,invalidRejected=True,cancelled=True,
+                                 restored=True,idempotent=True,merged=True,matchedAfterImport=True),
                 findings=result,wrongEditionRejected=True,repaired=True,remaining=2,errors=errors)
 
 if __name__ == '__main__':

@@ -1,3 +1,5 @@
+import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
+
 // Fixed screen-space elements stay upright when the CSS3D camera tilts the
 // field. Use the actual zone projection instead of assuming a board scale.
 const gap = 8;
@@ -42,15 +44,18 @@ function position(node, rect) {
 // The real renderer resets the scroll origin to align its two canvases.
 // On returning to the panned phone view, restore the selected slot once.
 // Restrict movement to the board so the hand and the dock do not scroll.
-export function centerBoardTarget(field, element) {
+export function centerBoardTarget(field, element, leaveRoomForStack = false) {
   if (!field?.classList.contains('board-pan-mode') || !element?.isConnected) return;
   const frame = field.getBoundingClientRect();
   const zone = element.getBoundingClientRect();
   field.scrollLeft += centerX(zone) - centerX(frame);
-  field.scrollTop += centerY(zone) - centerY(frame);
+  // A transfer opens its tray immediately below the source. Keep a little
+  // vertical space for the tray without scrolling the card past the top.
+  const offset = leaveRoomForStack ? clamp((frame.bottom-frame.top-zone.bottom+zone.top)/2 - 12, 0, 32) : 0;
+  field.scrollTop += centerY(zone) - centerY(frame) + offset;
 }
 
-export function showBoardSelection({ host, targets, placement, selected, confirm, labelFor }) {
+export function showBoardSelection({ host, targets, placement, selected, confirm, labelFor, route, finishTransfer }) {
   const doc = host.ownerDocument;
   const win = doc.defaultView;
   const field = doc.getElementById('parallax-container');
@@ -73,6 +78,24 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
     node.dataset.unavailable = zone.element.getAttribute('aria-disabled') ?? 'false';
     badges.push({ zone, node });
   }
+  // The receiving monster need not itself be eligible to give a material.
+  // Never turn this passive endpoint into a candidate or change its tab order.
+  if (route && anchor) {
+    for (const [endpoint,caption] of [['from','Départ'],['to','Arrivée']]) {
+      const loc = route[endpoint];
+      if (!['main','extra'].includes(loc?.zoneType)) continue;
+      const selector = nativeBoardTargetSelector({ side:loc.owner,zoneIndex:loc.zoneIndex,
+        zoneType:loc.zoneType === 'main' ? 'monster' : 'extra-monster' });
+      const element = selector && doc.querySelector(selector);
+      if (!element) continue;
+      const node = doc.createElement('span');
+      node.className = 'board-zone-marker board-transfer-marker';
+      node.textContent = caption;
+      node.dataset.endpoint = endpoint;
+      node.setAttribute('aria-hidden','true');
+      badges.push({zone:{element},node,caption});
+    }
+  }
   if (!badges.length && !anchor) return null;
   const layer = doc.createElement('div');
   layer.className = 'board-selection-guide';
@@ -82,8 +105,10 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
     action = doc.createElement('button');
     action.className = 'board-direct-confirm';
     action.type = 'button';
-    action.textContent = '✓ Confirmer';
-    action.setAttribute('aria-label', selected.size > 1
+    action.textContent = finishTransfer ? '✓ Transférer' : '✓ Confirmer';
+    action.setAttribute('aria-label', route
+      ? (finishTransfer ? 'Transférer · ' : 'Confirmer la pile de départ · ') + route.label
+      : selected.size > 1
       ? 'Confirmer les ' + selected.size + ' choix' : 'Confirmer · ' + labelFor(anchor));
     action.setAttribute('aria-describedby', 'board-decision-status');
     action.addEventListener('click', event => {
@@ -103,15 +128,29 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
     if (!host.isConnected || !field.isConnected || !layer.isConnected) { clear(); return; }
     const frame = fieldFrame(field, win);
     const rects = new Map(targets.map(t => [t, t.element.getBoundingClientRect()]));
+    for (const {zone} of badges) if (!rects.has(zone)) rects.set(zone,zone.element.getBoundingClientRect());
     const controls = [host, field.querySelector('.real-duel-camera-controls')]
       .filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
     const reserved = [...controls];
     // Measure in one pass, then write. Visibility preserves intrinsic sizes
     // while a target is clipped by a scrolling phone or a camera transition.
-    const locations = badges.map(({ zone, node }) => {
+    const locations = badges.map(({ zone, node, caption }) => {
       const r = rects.get(zone);
       const w = node.offsetWidth, h = node.offsetHeight;
-      const mark = box(centerX(r) - w / 2, centerY(r) - h / 2, w, h);
+      let x = centerX(r) - w / 2, y = centerY(r) - h / 2;
+      if (caption) {
+        // A panned phone can show only one stack. Keep the missing endpoint
+        // at the field edge, with a compass arrow instead of a false target.
+        const edgeX = clamp(x,frame.left,frame.right-w);
+        const edgeY = clamp(y,frame.top,frame.bottom-h);
+        const outside = Math.abs(x-edgeX) > 1 || Math.abs(y-edgeY) > 1;
+        const arrow = outside ? ['→','↘','↓','↙','←','↖','↑','↗'][
+          (Math.round(Math.atan2(y-edgeY,x-edgeX)*4/Math.PI)+8)%8] : '';
+        if (node.dataset.bearing !== arrow) node.dataset.bearing = arrow;
+        x = edgeX;
+        y = edgeY;
+      }
+      const mark = box(x,y,w,h);
       if (!r.width || !r.height || !inside(mark, frame) || reserved.some(o => intersects(mark, o))) return null;
       reserved.push(mark);
       return mark;

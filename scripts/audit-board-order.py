@@ -244,7 +244,12 @@ def run(page, url, out, view, baseline, keep):
         if touch:
             assert not page.locator('#decision-options .board-order-list').count()
         capture('complete')
+        if view.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page,25)
         click(CONFIRM)
+        if view.get('resumeRequested'):
+            resume_confirmation(page,click,view,'SORT_CARD')
 
     page.locator('input[name="game-mode"][value="strict"]').check()
     click('[data-deck-id="custom"]')

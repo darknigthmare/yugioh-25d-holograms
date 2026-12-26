@@ -33,6 +33,26 @@ export function frameSummary(intervals) {
   };
 }
 
+// Ten Main Monster Zones and two shared Extra Monster Zones. Empty
+// public descriptors exercise the same markers without inventing cards.
+export function setupArenaPulses(scene) {
+  const zones = ['player','opponent'].flatMap((owner,side) => Array.from({length:6},(_,i) => ({
+    faceUp:true, card:{}, owner, zoneType:i===5?'extra':'main', zoneIndex:i===5?side:i
+  })));
+  scene.updateFieldHolograms(zones);
+  for (const [i,kind] of ['attack','recoil','casting','recoil','attack','summon'].entries()) {
+    const index = [0,3,5,7,10,11][i];
+    scene._startMonsterPose(zones[index],kind,0,900);
+  }
+  return { occupiedZones:scene._fieldHolograms.size, reactingZones:scene._monsterPoses.size };
+}
+
+// The benchmark owns the only frame clock. The duel itself stays paused.
+export function updateArenaPulses(scene, elapsed, reduced) {
+  const progress = reduced ? .46 : (elapsed % 900) / 900;
+  for (const pose of scene._monsterPoses.values()) pose.animation.update(progress);
+}
+
 export function setupArenaBenchmark(panel, save) {
   const host = panel.querySelector('#arena-sample');
   const status = panel.querySelector('[role=status]');
@@ -40,6 +60,7 @@ export function setupArenaBenchmark(panel, save) {
   const progress = panel.querySelector('progress');
   const select = panel.querySelector('select');
   const mixed = panel.querySelector('#arena-mixed');
+  const pulses = panel.querySelector('#arena-pulses');
   const download = panel.querySelector('#arena-download');
   const results = panel.querySelector('ul');
   select.value = resolutionMode(window);
@@ -67,6 +88,7 @@ export function setupArenaBenchmark(panel, save) {
     const includeMode = (ratio,label) => ratios.set(ratio,[...(ratios.get(ratio) || []),label]);
     includeMode(Math.min(dpr,1),'Éco');
     const stress = mixed.checked;
+    const occupied = pulses.checked;
     const kinds = stress
       ? ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect']
       : ['token-fusion','token-synchro','token-link'];
@@ -85,7 +107,7 @@ export function setupArenaBenchmark(panel, save) {
       progress.hidden = host.hidden = true;
       status.textContent = message;
       start.textContent = 'Tester la fluidité';
-      mixed.disabled = select.disabled = false;
+      pulses.disabled = mixed.disabled = select.disabled = false;
     };
     const abort = () => stop('Test interrompu. Relancez-le en gardant cette fenêtre visible et à la même taille.');
     const lose = () => stop('WebGL indisponible ou interrompu. Le plateau classique reste accessible.');
@@ -101,7 +123,7 @@ export function setupArenaBenchmark(panel, save) {
     timeout = setTimeout(expire, 45000);
     host.hidden = progress.hidden = false;
     host.scrollIntoView({block:'center', behavior:'instant'});
-    download.hidden = mixed.disabled = select.disabled = true;
+    download.hidden = pulses.disabled = mixed.disabled = select.disabled = true;
     report = null;
     results.replaceChildren();
     progress.value = 0;
@@ -116,6 +138,7 @@ export function setupArenaBenchmark(panel, save) {
       scene.mount();
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
+      const markers = occupied ? setupArenaPulses(scene) : null;
       const batches = new BoardEffectBatches(scene.scene);
       for (const [i,kind] of kinds.entries()) {
         const fx = createBoardEffect3D({batches,kind,amount:4,anchor:[(i%3-1)*3,.62,i<3?1.4:-1.4]});
@@ -151,6 +174,7 @@ export function setupArenaBenchmark(panel, save) {
             const elapsed = now - (first ?? now);
             progress.value = (samples.length + Math.min(elapsed / 2400, 1)) / passes.length;
             for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
+            if (occupied) updateArenaPulses(scene,elapsed,reduced);
             batches.update();
             if (!scene.render()) return lose();
             drawCalls = Math.max(drawCalls,scene.renderer.info.render.calls);
@@ -161,7 +185,9 @@ export function setupArenaBenchmark(panel, save) {
             }
             samples.push({ label, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
             if (samples.length < passes.length) return pass();
-            report = { version:2, scene:stress ? 'arena-six-mixed' : 'arena-three-effects', reducedMotion:reduced, samples };
+            const name = stress ? 'arena-six-mixed' : 'arena-three-effects';
+            report = { version:occupied ? 3 : 2, scene:occupied ? name+'-pulses' : name,
+              ...markers, reducedMotion:reduced, samples };
             for (const sample of samples) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
@@ -171,6 +197,7 @@ export function setupArenaBenchmark(panel, save) {
             }
             download.hidden = false;
             stop((passes.length === 1 ? 'Même résolution pour les trois modes dans cette scène. ' : 'Trois modes comparés. ') +
+              (occupied ? markers.occupiedZones + ' zones occupées, ' + markers.reactingZones + ' en réaction. ' : '') +
               (samples.some(s => s.frames < 20) ? 'Peu d’images mesurées, résultat indicatif. ' : '') +
               (reduced ? 'Mouvements réduits.' : 'Animations actives.'));
           } catch { lose(); }

@@ -169,7 +169,8 @@ test('attack cancellation still clears a queued impact when motion is disabled o
     assert.equal(scene._monsterPoses.size, 0);
     assert.equal(harness.pending.size, 0);
     assert.equal(scene.running, false);
-    assert.equal(scene.scene.children.length, 8, 'static creatures remain visible');
+    assert.equal(scene._fieldHolograms.size, 8);
+    assert.equal(scene._pulseBatches.reduce((n, batch) => n + batch.count, 0), 8, 'all static markers stay visible across both layers');
     if (mode === 'hidden') assert.equal(harness.renders, renders, 'hidden cancellation does not render a hidden frame');
     disposal.assertCount(1);
     harness.cleanup();

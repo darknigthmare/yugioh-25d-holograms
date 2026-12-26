@@ -539,14 +539,50 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
   }
 }
 
+const transferHost = host => ['player','opponent'].includes(host?.owner) && !host.hidden && !host.private && !host.faceDown
+  && !host.isHidden && !host.isSetFaceDown
+  && ['main','extra'].includes(host.zoneType) && integer(host.zoneIndex,0,host.zoneType === 'main' ? 4 : 1);
+const transferSlot = ({owner,zoneType,zoneIndex}) => Object.freeze({owner,zoneType,zoneIndex});
+const transferLabel = host => (host.owner === 'opponent' ? 'Adv. ' : '')
+  + (host.zoneType === 'main' ? 'M' : 'Extra ') + (host.zoneIndex + 1);
+const routeLabel = (from,to) => transferLabel(from)+' → '+transferLabel(to);
+
+function previewTransfer(request, routes) {
+  request.xyzRoutes = Object.freeze(routes.map(({from,to}) => Object.freeze({
+    from:transferSlot(from), to:transferSlot(to), label:routeLabel(from,to)
+  })));
+  request.selectionSummary = values => {
+    const index = request.candidates.findIndex(c => c.uid === values[0]);
+    return index < 0 ? '' : request.xyzRoutes[index].label + '.';
+  };
+}
+
+// Overlay Eater selects its destination at resolution. An empty field does
+// not imply a failed target. The core can simply omit both selections.
+function describeTransferDestination(request, origin, hint) {
+  if (!transferHost(origin) || origin.owner !== 'opponent' || request.side !== 'player'
+    || ![81816475 * 2 ** 20 + 1,81816475n * 2n ** 20n + 1n].includes(hint) || request.minimum !== 1 || request.maximum !== 1) return;
+  const routes = [];
+  for (const {boardRef:ref} of request.candidates) {
+    if (ref?.side !== 'player' || ref.material || !['monster','extra-monster'].includes(ref.zoneType)) return;
+    const to = Object.freeze({ owner:ref.side, zoneType:ref.zoneType === 'monster' ? 'main' : 'extra', zoneIndex:ref.zoneIndex });
+    if (!transferHost(to) || (origin.zoneType === 'extra' && to.zoneType === 'extra' && origin.zoneIndex === to.zoneIndex)) return;
+    routes.push({from:origin,to});
+  }
+  if (!routes.length) return;
+  request.title = 'PILE D’ARRIVÉE';
+  request.description = 'Choisissez quel monstre recevra le Matériel de ' + transferLabel(origin) + '.';
+  request.confirmLabel = 'TRANSFÉRER';
+  previewTransfer(request,routes);
+}
+
 // Only two public Xyz targets announced for this resolving link can
 // establish a route. Generic attachment and detachment prompts stay generic.
 function describeTransfer(request, hosts, hint) {
   const material = [578,578n].includes(hint);
   if (!material && ![532,532n].includes(hint)) return;
   if (request.minimum !== 1 || request.maximum !== 1 || request.side !== 'player'
-    || hosts?.length !== 2 || !hosts.every(host => ['player','opponent'].includes(host?.owner)
-      && ['main','extra'].includes(host.zoneType) && integer(host.zoneIndex,0,host.zoneType === 'main' ? 4 : 1))) return;
+    || hosts?.length !== 2 || !hosts.every(transferHost)) return;
   const [a,b] = hosts;
   if (a.zoneType === b.zoneType && a.zoneIndex === b.zoneIndex && (a.owner === b.owner || a.zoneType === 'extra')) return;
   const sources = request.candidates.map(({ boardRef:ref }) => hosts.find(host =>
@@ -554,14 +590,13 @@ function describeTransfer(request, hosts, hint) {
       && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
   if (!sources.length || sources.includes(undefined)) return;
   if (!material) {
+    previewTransfer(request,sources.map(from => ({from,to:from === a ? b : a})));
     request.title = 'PILE DE DÉPART';
     request.description = 'Choisissez le monstre qui cède un Matériel Xyz à l’autre cible.';
     return;
   }
   if (!sources.every(source => source === sources[0])) return;
-  const label = host => (host.owner === 'opponent' ? 'Adv. ' : '')
-    + (host.zoneType === 'main' ? 'M' : 'Extra ') + (host.zoneIndex + 1);
-  request.xyzRoute = label(sources[0]) + ' → ' + label(sources[0] === a ? b : a);
+  request.xyzRoute = routeLabel(sources[0],sources[0] === a ? b : a);
   request.title = 'TRANSFERT XYZ · ' + request.xyzRoute;
   request.description = 'Choisissez le Matériel à transférer puis confirmez.';
   request.confirmLabel = 'TRANSFÉRER';
@@ -655,6 +690,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         return candidate;
       };
       request.candidates = refs.map(weightedCandidate);
+      if (kind === 'SELECT_CARD' && options.transferOrigin) describeTransferDestination(request, options.transferOrigin, options.selectionHint);
       if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
@@ -1177,6 +1213,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       const field = runtime.queryField?.();
       options.chain = field?.chain;
       options.opposingZones = field?.players?.[1 - prompt.player];
+      options.ownZones = field?.players?.[prompt.player];
       if (sanctuary) options.sanctuaryRestrictions = sanctuaryRestrictions(runtime, field, prompt.player);
       if (removal) {
         options.removalProtection = nativeRemovalProtection(runtime, 1 - prompt.player, options.opposingZones, options.cardReader);

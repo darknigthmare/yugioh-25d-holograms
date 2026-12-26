@@ -2,6 +2,8 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
+import { artworkPreferenceSummary, exportArtworkPreferences, parseArtworkPreferences, restoreArtworkPreferences,
+  MAX_PREFERENCE_BYTES } from './ArtworkStorage.js';
 import { preferArtwork, artworkEdition, canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
@@ -41,6 +43,17 @@ const layout = `
         <button id="al-select">Choisir les fichiers</button><button id="al-directory">Choisir un dossier</button>
 
       </div>
+    </details>
+    <details id="al-preferences" class="al-preferences">
+      <summary>Préférences d’édition pour les Duels</summary>
+      <p>Choisissez « Utiliser en Duel » sur la fiche d’une carte. Le fichier JSON contient uniquement les identifiants et les codes d’édition choisis. Les images restent sur cet appareil.</p>
+      <p id="al-preference-count"></p>
+      <div class="al-import">
+        <button id="al-save-preferences">Exporter mes choix</button>
+        <button id="al-load-preferences">Importer mes choix</button>
+        <input hidden id="al-preference-file" type="file" accept=".json,application/json">
+      </div>
+      <p>Vous pouvez importer les choix avant vos images. En attendant le fichier correspondant, le Duel utilise une image disponible ou la carte sans illustration.</p>
     </details>
     <button hidden id="al-cancel">Arrêter</button>
     <div id="al-info" role="status"></div>
@@ -179,6 +192,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     const personal = cards.filter(row => sourceOf(row) === 'personal').length;
     const total = included + personal;
     $('check').hidden = !personal || !storageReady;
+    const preferences = artworkPreferenceSummary();
+    $('save-preferences').disabled = !storageReady || !preferences.total;
+    $('preference-count').textContent = quantity(preferences.total,'choix enregistré','choix enregistrés')
+      + ' · ' + fmt(preferences.pending) + ' en attente d’image';
     $('ratio').textContent = fmt(total) + ' / ' + fmt(cards.length) + ' · ' + fmt(Number((100*total/cards.length).toFixed(2))) + ' %';
     $('counts').textContent = fmt(included) + ' incluses  ·  ' + fmt(personal) + ' personnelles  ·  ' + fmt(cards.length-total) + ' manquantes';
     $('export').disabled = total === cards.length;
@@ -419,7 +436,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
 
   function lock(value) {
     busy = value;
-    for (const id of ['select','directory','kind','remove','prefer','repair','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
+    for (const id of ['select','directory','kind','remove','prefer','repair','export','check','report','save-preferences','load-preferences']) $(id).disabled = value || (!storageReady && id !== 'export');
     $('cancel').hidden = !value || !controller;
   }
   async function change(action, keepReport=false) {
@@ -556,6 +573,38 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }
   };
   $('cancel').onclick = () => controller?.abort();
+  $('save-preferences').onclick = () => {
+    if (!busy && artworkPreferenceSummary().total) {
+      download('preferences-editions.json',exportArtworkPreferences(),'application/json');
+    }
+  };
+  $('load-preferences').onclick = () => $('preference-file').click();
+  $('preference-file').onchange = e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file || busy || !current()) return;
+    change(async () => {
+      let text, choices;
+      try {
+        if (file.size > MAX_PREFERENCE_BYTES) throw new Error();
+        text = await file.text();
+        choices = parseArtworkPreferences(text);
+      } catch {
+        message('Fichier de préférences invalide. Aucun choix modifié.');
+        return;
+      }
+      const {pending,changed} = artworkPreferenceSummary(choices);
+      if (!changed) { message('Tous ces choix sont déjà enregistrés.'); return; }
+      if (!current() || !confirm('Enregistrer '+fmt(changed)+' choix'
+        +' sur cet appareil ? '+fmt(pending)+' en attente d’image. Les autres cartes et les fichiers seront conservés.')) {
+        message('Import annulé. Aucun choix modifié.');
+        return;
+      }
+      const applied = await restoreArtworkPreferences(text);
+      message(applied ? quantity(changed,'choix enregistré','choix enregistrés')+' · '+fmt(pending)+' en attente d’image.'
+        : 'Les préférences ont changé dans un autre onglet. Aucun remplacement effectué.');
+    },true);
+  };
   $('select').onclick = () => $('files').click();
   $('directory').hidden = !('webkitdirectory' in $('folder'));
   $('directory').onclick = () => $('folder').click();
@@ -568,10 +617,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   function downloadMissing(rows, filtered=false) {
     download(filtered ? 'illustrations-manquantes-selection.csv' : 'illustrations-manquantes.csv', missingCsv(rows));
   }
-  function download(name, data) {
+  function download(name, data, type='text/csv;charset=utf-8') {
     const link = document.createElement('a');
     link.download = name;
-    link.href = URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
+    link.href = URL.createObjectURL(new Blob([data],{type}));
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   }

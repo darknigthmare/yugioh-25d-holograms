@@ -393,3 +393,40 @@ test('one resolving link can send cards from the same pile to two Decks',()=>{
   assert.deepEqual(hud.recap.timeline.rows.map(row=>row.title).sort(),
     ['2 retours au Deck · Maillon 2','3 retours à l’Extra Deck · Maillon 2']);
 });
+
+test('an interrupted Xyz transfer leaves one public notice, no false movement and no card identity', () => {
+  const {hud,zone} = fixture();
+  const from = {owner:'opponent',zoneType:'main',zoneIndex:1};
+  const notice = {type:'xyz-transfer-interrupted',from,linkNumber:1,hidden:false,faceDown:false,
+    nativeTransfer:true,resolved:true};
+  for (const patch of [{hidden:true},{private:true},{faceDown:true},{linkNumber:0},{nativeTransfer:false},
+    {resolved:false},{from:{...from,zoneIndex:5}},{from:{...from,zoneType:'deck',get zoneIndex(){return trap();}}}]) {
+    hud.handle({...notice,...patch,get card(){return trap();}});
+  }
+  assert.equal(hud.zoneHistory.children.length,0);
+  hud.handle({...notice,get card(){return trap();}});
+  hud.handle(notice);
+  const entries = hud.recap.timeline.entries('zone',{side:'opponent'});
+  assert.equal(entries.length,1);
+  assert.match(entries[0].title,/Transfert Xyz sans effet · Maillon 1/);
+  assert.deepEqual(entries[0].lines,['Une cible a quitté sa Zone Monstre · Adversaire · Monstre 2']);
+  assert.equal(zone.children.length,0);
+  assert.equal(hud.zoneHistory.children.length,1);
+});
+
+test('returns from banishment preserve only public counts and distinguish Extra Deck and Graveyard',()=>{
+  const {hud} = fixture();
+  for (const [code,destination,count] of [[48976825,'graveyard',3],[64014615,'extra-deck',2],[64014615,'deck',1]]) {
+    const event = {type:'native-mass-move',destination,resolved:true,sourceSide:'player',sourceZoneIndex:1,
+      linkNumber:code===48976825?2:1,card:{id:String(code),get name(){return trap();}},
+      slots:[{owner:'opponent',zoneType:'banished',count,get code(){return trap();}}]};
+    hud.handle(event);
+    hud.handle({...event});
+  }
+  const rows = hud.recap.timeline.rows;
+  assert.equal(rows.length,3);
+  assert.deepEqual(rows.map(row=>row.title).sort(),[
+    '1 retour au Deck · Maillon 1','2 retours à l’Extra Deck · Maillon 1','3 retours au Cimetière · Maillon 2'
+  ]);
+  assert.ok(rows.every(row=>row.lines[0].includes('Cartes bannies × ')));
+});

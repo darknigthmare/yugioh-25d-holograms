@@ -34,12 +34,20 @@ GILA = '45894482'
 MAMMOTH = '40374923'
 DRAGON = '33113958'
 SHARK = '59479050'
-TRANSFER = [GILA, GILA, GILA, MAMMOTH, '48976825']
+SPY = '7672244'
+WOK = '80161395'
+
+
+def opening(transfer):
+    if not transfer:
+        return OPENING
+    last = {'cross': SPY, 'interrupt': WOK}.get(transfer, '48976825')
+    return [GILA, GILA, GILA, MAMMOTH, last]
 
 
 def fixture(transfer=False):
     deck = piles.fixture(False)
-    for index, code in zip([11, 14, 18, 4, 25], TRANSFER if transfer else OPENING):
+    for index, code in zip([11, 14, 18, 4, 25], opening(transfer)):
         deck['main'][index] = code
     deck['extra'] = [DRAGON, SHARK] if transfer else [COWBOY]
     assert len(deck['main']) == 40 and max(Counter(deck['main']).values()) <= 3
@@ -100,7 +108,7 @@ def run(page, url, out, view):
     page.wait_for_selector('#player-hand .card-entity')
     settle()
 
-    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(TRANSFER if view.get('transfer') else OPENING)
+    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(opening(view.get('transfer')))
     if view.get('transfer'):
         # Three Special Summons and one Normal Summon let the native engine
         # offer both Rank 3 Xyz Monsters on the first turn.
@@ -149,18 +157,96 @@ def run(page, url, out, view):
 
         assert 'Mammoth Graveyard' in stacks([2, 2])[1][1]
         capture('two-stacks')
+        cross = view['transfer'] == 'cross'
+        interrupt = view['transfer'] == 'interrupt'
+        if cross:
+            click(f'#player-hand .card-entity[data-id="{SPY}"]')
+            click('.player-s-zone.active-zone')
+            click('#btn-action-faceup')
+            board.wait_dock(page, 'CHOISIR LES CARTES')
+            click(hosts[1] + '.board-decision-target')
+            click('.board-decision-confirm')
+            hosts[1] = '.opponent-m-zone[data-index="0"]'
+            zone(hosts[1])
+            settle()
+            assert 'Mammoth Graveyard' in stacks([2, 2])[1][1]
+            capture('control')
         click('#btn-native-actions')
         board.wait_dock(page, 'EFFETS ET INVOCATIONS')
         click(hosts[0] + '.board-decision-target')
         click('.board-decision-option:has-text("Transférer")')
         click(hosts[0] + '.board-decision-target')
         click(hosts[1] + '.board-decision-target')
+        if interrupt:
+            # The second Chain Link pays the cost by tributing a target.
+            # No choice of a donor or material should follow.
+            click(f'#player-hand .board-decision-target[data-id="{WOK}"]')
+            zone('.player-s-zone[data-index="0"]')
+            click(hosts[0] + '.board-decision-target')
+            settle()
+            log = page.locator('#log-content .log-entry').all_text_contents()
+            notices = page.locator('.duel-zone-record li').all_text_contents()
+            view['interruption'] = [x for x in notices if 'Transfert Xyz' in x]
+            assert len(view['interruption']) == 1 and 'sans effet' in view['interruption'][0], notices
+            assert sum('Transfert Xyz sans effet' in x for x in log) == 1
+            assert page.locator(hosts[1] + ' .public-xyz-badge').text_content().strip() == 'Xyz 2'
+            assert not page.locator('.board-transfer-marker, .board-xyz-stack').count()
+            assert count('gy') == 4 and count('extra') == 0
+            capture('interrupted')
+            # The replay must restore the receipt once, without re-announcing it
+            # or reconstructing a card from the current occupant of the slot.
+            page.reload(wait_until='domcontentloaded')
+            click('#btn-resume-duel')
+            page.locator('#start-modal').wait_for(state='hidden')
+            settle()
+            assert page.locator('.duel-zone-record li').all_text_contents() == notices
+            assert not page.locator('#board-fx-announcer').text_content()
+            assert count('gy') == 4 and count('extra') == 0
+            click('#btn-duel-recap')
+            click('#duel-recap [data-filter="zone"]')
+            rows = page.locator('#duel-recap .duel-recap-list li').all_text_contents()
+            view['interruptionResumed'] = [x for x in rows if 'Transfert Xyz' in x]
+            assert len(view['interruptionResumed']) == 1 and 'sans effet' in view['interruptionResumed'][0], rows
+            capture('resumed-recap')
+            click('.duel-recap-close')
+            return
         board.wait_dock(page, 'PILE DE DÉPART')
         capture('pair')
+        route = ('Adv. M1' if cross else 'M2') + ' → ' + ('Extra 1' if touch else 'M1')
+        if cross:
+            click(hosts[0] + '.board-decision-target')
+            assert ' → Adv. M1' in page.locator('#board-decision-status').text_content()
         click(hosts[1] + '.board-decision-target')
+        assert route in page.locator('#board-decision-status').text_content()
+        assert route in page.locator('.board-direct-confirm').get_attribute('aria-label')
+        markers = page.locator('.board-transfer-marker')
+        assert markers.all_text_contents() == ['Départ', 'Arrivée']
+        view['markers'] = markers.evaluate_all('els=>els.map(e=>({label:e.textContent,visible:!e.hidden,bearing:e.dataset.bearing}))')
+        assert all(m['visible'] for m in view['markers']), view['markers']
+        capture('preview')
+        if cross:
+            # Reload with an unconfirmed donor. The native engine must offer
+            # the same pair again before the route or confirm button returns.
+            page.reload(wait_until='domcontentloaded')
+            click('#btn-resume-duel')
+            page.locator('#start-modal').wait_for(state='hidden')
+            board.wait_dock(page, 'PILE DE DÉPART')
+            assert page.locator(hosts[1] + '.board-decision-selected').count() == 1
+            view['routeResumed'] = page.locator('#board-decision-status').text_content()
+            assert route in view['routeResumed']
+            assert route in page.locator('.board-direct-confirm').get_attribute('aria-label')
+            assert markers.all_text_contents() == ['Départ', 'Arrivée']
+            capture('resumed-preview')
+            view['resumedMarkers'] = markers.evaluate_all('''els=>els.map(e=>{
+                const arrow=getComputedStyle(e,'::after');
+                return {visible:!e.hidden,bearing:e.dataset.bearing,arrow:arrow.clipPath !== 'none'};
+            })''')
+            assert all(m['visible'] for m in view['resumedMarkers']), view['resumedMarkers']
+            assert view['resumedMarkers'][0]['bearing'] == ''
+            assert all(not m['bearing'] or m['arrow'] for m in view['resumedMarkers'])
         click('.board-decision-confirm')
+        assert not markers.count()
         click(hosts[1] + '.board-decision-target')
-        route = 'M2 → ' + ('Extra 1' if touch else 'M1')
         board.wait_dock(page, 'TRANSFERT XYZ · ' + route)
         confirm = page.locator('.board-xyz-confirm')
         assert confirm.is_disabled()
@@ -186,7 +272,7 @@ def run(page, url, out, view):
             assert confirm.evaluate('e=>document.activeElement===e')
             page.keyboard.press('Enter')
         settle()
-        assert not confirm.count() and count('gy') == 0 and count('extra') == 0
+        assert not confirm.count() and count('gy') == int(cross) and count('extra') == 0
         assert 'Mammoth Graveyard' in stacks([3, 1])[0][2]
         capture('after')
         return
@@ -374,7 +460,7 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument('--transfer', action='store_true', help='Transfer one chosen material between two field stacks')
+    scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt'], const='same', help='Transfer one chosen material between two field stacks')
     parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
     scenario.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
     args = parser.parse_args()

@@ -7,7 +7,7 @@ const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
-const groupSymbols = { hand:'↶',deck:'↻',banished:'◈',destruction:'✷' };
+const groupSymbols = { hand:'↶',deck:'↻','extra-deck':'⤴',banished:'◈',destruction:'✷' };
 const effects = {
   'token-tribute':'↑', 'token-cost':'−', 'token-release':'⇡', 'token-departure':'✧',
   'token-link':'↗', 'token-synchro':'◎', 'token-fusion':'∞', 'token-ritual':'△',
@@ -327,6 +327,22 @@ export class DuelHUD {
       this.keys.clear();
       this.sequence++;
     }
+    if (event.type === 'xyz-transfer-interrupted') {
+      const {linkNumber:n,from} = event;
+      if (event.nativeTransfer !== true || event.resolved !== true || event.hidden !== false || event.faceDown !== false
+        || event.isHidden || event.isSetFaceDown || !Number.isInteger(n) || n < 1 || n > 255 || !sides.includes(from?.owner)
+        || from.private || from.hidden || from.faceDown || from.isHidden || from.isSetFaceDown
+        || !['main','extra'].includes(from.zoneType) || !Number.isInteger(from.zoneIndex)
+        || from.zoneIndex < 0 || from.zoneIndex >= (from.zoneType === 'main' ? 5 : 2)) return;
+      const key = 'xyz-interrupted:'+n;
+      if (this.keys.has(key)) return;
+      this.keys.add(key);
+      const title = 'Transfert Xyz sans effet · Maillon '+n;
+      const position = 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from);
+      this.writeCaption(event.type,title,position);
+      this.recap.record('zone',title,[position],'zone',[from.owner]);
+      return;
+    }
     const result = publicDuelResult(event);
     if (result && (!result.rollId || result.rollId > this.rollId)) {
       if (result.rollId) this.rollId = result.rollId;
@@ -342,6 +358,7 @@ export class DuelHUD {
       const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
       const many = count > 1;
       const label = kind === 'hand' ? (many ? 'retours en main' : 'retour en main')
+        : kind === 'graveyard' ? (many ? 'retours au Cimetière' : 'retour au Cimetière')
         : kind === 'extra-deck' ? (many ? 'retours à l’Extra Deck' : 'retour à l’Extra Deck')
         : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');

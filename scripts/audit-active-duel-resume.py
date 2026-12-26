@@ -115,7 +115,10 @@ def partial(page, click, snapshot, case):
     click('.decision-return-board')
     click(held(events.TOMATO))
     assert len(draft()['values']) == 2
+    from board_resume_check import capture_confirmation, resume_confirmation
+    capture_confirmation(page,23 if saved['kind']=='SELECT_SUM' else 15)
     click('.board-decision-confirm')
+    resume_confirmation(page,click,case,saved['kind'])
     board.settle(page, [], touch)
     assert draft() is None
     assert page.locator('#player-gy-count').inner_text() == '3'

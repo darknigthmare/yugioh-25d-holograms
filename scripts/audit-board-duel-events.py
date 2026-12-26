@@ -494,7 +494,12 @@ def run(page, url, out, view, scenario):
             view['guideViews'].append(mode)
             if mode != 'compact':
                 capture('chain-' + mode)
+        if view.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page,16)
         click('.board-priority-pass:has-text("PASSER LA PRIORITÉ")')
+        if view.get('resumeRequested'):
+            resume_confirmation(page,click,view,'SELECT_CHAIN')
         settle()
         click('#duel-chain-history summary')
         capture('history')

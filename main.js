@@ -4374,6 +4374,8 @@ function showSavedDuel() {
     const mode = state.campaign ? 'Défi · ' + getMission(state.campaign.id).title
       : state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
+      + (state.record.priority ? ' · Priorité au Maillon '+state.record.priority
+        : state.record.confirmed ? ' · Choix confirmé' : state.selection ? ' · Sélection à terminer' : '')
       + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
     resumeButton.hidden = false;
   } catch {

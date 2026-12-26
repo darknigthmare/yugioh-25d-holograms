@@ -28,6 +28,9 @@ function examples() {
   });
   return [
     ...tokens,
+    ...[48976825,6343408,1154611,24707869,68663748,23701465,76766706,64014615,64014615].flatMap((code,i) =>
+      native({...chain,code},{type:72,chain_size:1},{...move(i<5?16:i<7?2:i===7?1:64,i<5?0x20040:64),
+        from:{...main,location:32}},{type:73,chain_size:1})),
     ...[90928333,96947648,81191584,99995595,29826127,36280194,16255442,78910579].flatMap(code =>
       native({...chain,code},{type:72,chain_size:1},{...move(2,64),from:{...main,location:16}},{type:73,chain_size:1})),
     ...[32441317,95286165,5650082,94192409].flatMap(code =>
@@ -64,7 +67,7 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 94);
+  assert.equal(DUEL_SOUND_IDS.length, 103);
 });
 
 test('stance changes sound once on a public turn, Xyz changes pan to the host without reading private fields', () => {

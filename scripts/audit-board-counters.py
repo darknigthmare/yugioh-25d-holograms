@@ -188,7 +188,12 @@ def run(page, url, out, case, baseline, decline):
             check_allocation([1, 0, 0] if code == EXEMPLAR else payment)
         assert not page.locator(f'{ROW} .board-counter-plus:enabled').count()
         check_counters(capture('allocated'), [4, 1, 1])
+        if case.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page,22)
         click(CONFIRM)
+        if case.get('resumeRequested'):
+            resume_confirmation(page,click,case,'SELECT_COUNTER')
 
     def sequential():
         # Explicit opt-in for the former sequential interface. Never silently

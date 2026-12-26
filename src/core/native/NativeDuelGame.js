@@ -12,7 +12,7 @@ import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
 import { resolveNativeDuelPrompt, validateNativeDuelResponse } from './NativeDuelDecisions.js';
 import { createFieldTargetTracker, fieldProtectionState } from './NativeFieldProtection.js';
-import { createNativeVisualContext, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
+import { createNativeVisualContext, nativeLocationToCardRef, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { createNativePublicRevealPolicy } from './NativePublicRevealPolicy.js';
@@ -204,13 +204,32 @@ export class NativeDuelGame {
     const { OcgResponseType: R, SelectIdleCMDAction: I } = runtime.constants;
     const reposition = response.type === R.SELECT_IDLECMD && response.action === I.SELECT_POS_CHANGE
       ? this._prompt?.pos_changes?.[response.index] : null;
+    const confirmed = this._isSelection(this._prompt);
+    // Overlay Eater chooses an opposing material before requesting its
+    // destination. Remember only the public host of the accepted answer,
+    // including while replaying. No material index or card identity survives.
+    const link = this._visualContext?.resolvingLink;
+    const hint = runtime.selectionHint;
+    const material = link?.loc.code === 81816475 && link.card && !link.negated
+      && response.type === R.SELECT_CARD && response.indicies?.length === 1
+      && hint?.player === this.playerController && Number(hint.id) === 81816475 * 2 ** 20 + 2
+      ? this._prompt.selects?.[response.indicies[0]] : null;
     runtime.respond(response);
+    if (material?.location === 4 && material.controller !== this.playerController
+      && Number.isInteger(material.overlay_sequence) && material.overlay_sequence >= 0) {
+      const host = nativeLocationToCardRef({controller:material.controller, location:4,
+        sequence:material.sequence}, this.playerController);
+      if (host) link.transferOrigin = host;
+    }
     if (this._record) {
       if (this._record.steps.length === MAX_DUEL_RESPONSES) {
         this._record = null;
         this.callbacks.onCheckpoint?.(null);
       } else {
         this._record.steps.push([this._record.trace, structuredClone(response)]);
+        // The native response is now queued. Preserve it even if the page
+        // closes before the next advance (including costs and targets).
+        if (confirmed && !this._replay) this._checkpoint({confirmed:this._prompt.type});
       }
     }
     // POS_CHANGE also fires for effects and combat reveals. Only the accepted
@@ -900,6 +919,8 @@ export class NativeDuelGame {
       if (playerCommand) { this._intent = null; this._summonProcedure = null; }
       this.isResolvingAction = Boolean(batch.prompt) && !playerCommand;
       this.isResolvingEffect = this.chain.chainStatus === 'resolving';
+      const priority = batch.prompt?.type === M.SELECT_CHAIN && this.chain.chainStatus === 'building'
+        ? this.chain.links.length : 0;
       if (this._replay) {
         // Rebuild private views and battle context silently. Never emit a
         // second animation, speech, decision, victory or statistics update.
@@ -915,21 +936,29 @@ export class NativeDuelGame {
           }
           const response = next[1];
           if (command) this._restoreCommandContext(batch.prompt, response);
+          const accepted = index + 1 === this._replay.steps.length && this._replay.confirmed !== undefined;
+          if (accepted && (this._replay.priority !== undefined || this._record.trace !== this._replay.trace
+            || !this._isSelection(batch.prompt) || this._replay.confirmed !== batch.prompt.type)) {
+            throw new Error('La confirmation ne correspond pas au choix enregistré.');
+          }
           if (!this._respondIfCurrent(response, generation, runtime)) return false;
           this._prompt = this.pendingNativeDecision = null;
+          if (accepted && !this._finishReplay(generation)) return false;
           if (index % 32 === 31) await new Promise(resolve => setTimeout(resolve, 0));
           continue;
         }
-        if (this._record.trace !== this._replay.trace || batch.prompt.player !== this.playerController) {
+        const isPriority = this._replay.priority !== undefined;
+        if (this._record.trace !== this._replay.trace || this._replay.confirmed !== undefined
+          || (isPriority ? !priority || priority !== this._replay.priority : batch.prompt.player !== this.playerController)) {
           throw new Error('La décision en attente a changé.');
         }
-        this._replay = null;
         batch.messages = [];
-        this.callbacks.onDuelStarted?.();
-        if (!this.isDuelGenerationCurrent(generation)) return false;
-        this.log('Duel repris sur cet appareil.', 'system');
+        if (!this._finishReplay(generation)) return false;
       }
       if (playerCommand) this._checkpoint();
+      // Priority can belong to either side. An empty offer can also end
+      // the Chain, so retain it even when the adapter passes automatically.
+      else if (priority) this._checkpoint({priority});
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
       for (const message of batch.messages || []) {
@@ -958,7 +987,10 @@ export class NativeDuelGame {
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        transferOrigin: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
+          ? this._visualContext?.resolvingLink?.transferOrigin : undefined,
         transferHosts: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
+          && !this._visualContext?.resolvingLink?.transferLost
           ? this._visualContext?.resolvingLink?.transferHosts : undefined,
         fieldProtection: side === 'opponent' && batch.prompt.type === M.SELECT_EFFECTYN
           ? fieldProtectionState(this.opponentFieldSpell, this._statusFlag('DESTROY_CONFIRMED'),
@@ -972,7 +1004,7 @@ export class NativeDuelGame {
         isPublicCard: reference => this._isPublicCard(reference),
         sideForPlayer: player => this.sideForPlayer(player),
         onDecision: request => {
-          if (side === 'player' && this.isDuelGenerationCurrent(generation)) this._checkpoint();
+          if (!priority && side === 'player' && this.isDuelGenerationCurrent(generation)) this._checkpoint();
           return this.callbacks.onDecision({ ...request, rulesMode: this.rulesMode,
             turn: this.currentTurn, phase: this.currentPhase });
         },
@@ -995,8 +1027,26 @@ export class NativeDuelGame {
     return false;
   }
 
-  _checkpoint() {
-    if (this._record && this.callbacks.onCheckpoint) this.callbacks.onCheckpoint(this._record);
+  _isSelection(prompt) {
+    if (!this._record || prompt.player !== this.playerController) return false;
+    const M = this.runtime.constants.OcgMessageType;
+    if (prompt.type === M.SELECT_CHAIN) return prompt.selects.length > 0;
+    return [M.SELECT_CARD, M.SELECT_TRIBUTE, M.SELECT_SUM, M.SELECT_PLACE,
+      M.SELECT_DISFIELD, M.SELECT_COUNTER, M.SORT_CARD, M.SORT_CHAIN].includes(prompt.type);
+  }
+
+  _finishReplay(generation) {
+    this._replay = null;
+    this.callbacks.onDuelStarted?.();
+    if (!this.isDuelGenerationCurrent(generation)) return false;
+    this.log('Duel repris sur cet appareil.', 'system');
+    return true;
+  }
+
+  _checkpoint(boundary) {
+    if (this._record && this.callbacks.onCheckpoint) {
+      this.callbacks.onCheckpoint(boundary ? { ...this._record, ...boundary } : this._record);
+    }
   }
 
   _restoreCommandContext(prompt, response) {

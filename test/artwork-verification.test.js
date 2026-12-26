@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { exportArtworkPreferences, parseArtworkPreferences, artworkPreferenceSummary, MAX_PREFERENCE_BYTES } from '../src/ui/ArtworkStorage.js';
 import { repairArtwork, canRepairArtwork, verifyArtwork, artworkNeedsReview, artworkFinding, artworkReviewCsv } from '../src/ui/ArtworkStorage.js';
 import { registerArtwork, artworkInfo, personalArtworks } from '../src/ui/LocalArtwork.js';
 
@@ -145,4 +146,25 @@ test('legacy and additional prints share one card and verify their own files ind
   assert.equal(csv.trim().split('\r\n').length,4);
   assert.doesNotMatch(csv,/27551:/);
   assert.match(csv,/LODT-EN063/);
+});
+
+test('portable edition choices contain no artwork, preserve legacy choices and fail closed',t=>{
+  const expected=new Map([[27551,'YS11-FR039'],[483,null]]);
+  const exported=exportArtworkPreferences(expected);
+  assert.deepEqual(JSON.parse(exported),{format:'duel-artwork-preferences',version:1,choices:[[483,null],[27551,'YS11-FR039']]});
+  assert.deepEqual(parseArtworkPreferences(exported),expected);
+  registerArtwork([{id:27551,edition:'YS11-FR039',kind:'art'}]);
+  t.after(()=>registerArtwork([]));
+  assert.deepEqual(artworkPreferenceSummary(expected),{total:2,changed:2,pending:1});
+  const valid=JSON.parse(exported);
+  for (const choices of [[],[null],[[0,null]],[[483]],[[483,'DUAD-EN059',1]],
+      [['483','DUAD-EN059']],[[27551,'DUAD-EN059']],[[483,'duad-en059']],[[483,'CID-21470']],
+      [[483,'../../483.png']],[[483,'data:image/png;base64,AAA']],[[645087,null]],
+      [[89631139,null]],[[483,null],[483,'DUAD-EN059']],[[483,'DUAD-EN059'],[1,null]]]) {
+    assert.throws(()=>parseArtworkPreferences(JSON.stringify({...valid,choices})));
+  }
+  for(const text of ['{}','{',' '.repeat(MAX_PREFERENCE_BYTES+1),
+     JSON.stringify({...valid,images:[]}),JSON.stringify({...valid,version:2})]) {
+    assert.throws(()=>parseArtworkPreferences(text));
+  }
 });

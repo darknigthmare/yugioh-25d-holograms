@@ -578,3 +578,104 @@ for (const accept of [true,false]) {
     assert.deepEqual(ids(game.playerMonsters[1].xyzMaterials),accept ? [first] : [first,second]);
   });
 }
+
+// Both monsters and their materials start on our side. Shien's Spy changes
+// control without changing the owner of the host or any physical material.
+async function transferAcrossField(t, {first,source,copy,zone,extra,mode}) {
+  const dragon = 33113958, shark = 59479050, spy = 7672244, eater = 81816475;
+  let summon = 0, armed = false;
+  const receipts = [], previews = [], actual = [];
+  const {game} = await duel(t, {
+    first,
+    setup(add) {
+      add(dragon,L.EXTRA);
+      add(shark,L.EXTRA);
+      add(spy);
+      if (mode === 'interrupt') add(94192409,L.SZONE,3);
+      if (mode === 'control') {
+        add(98045062); // Enemy Controller
+        add(celtic,L.MZONE,4,P.FACEUP_ATTACK);
+      }
+      if (mode === 'eater') add(eater,L.GRAVE,0,P.FACEUP_ATTACK);
+      for (let i=0;i<4;i++) add(i===3 ? 40374923 : 45894482,L.MZONE,i,P.FACEUP_ATTACK);
+    },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_CHAIN && armed && ['interrupt','control'].includes(mode)) {
+        armed = false;
+        return request.choices.find(c => c.value !== null).value;
+      }
+      if (prompt.type === M.SELECT_PLACE) {
+        if (request.candidates[0].boardRef.zoneType === 'spell') return [request.candidates[0].uid];
+        const step = summon++;
+        const side = step === 2 ? 'opponent' : 'player';
+        const zoneIndex = step === 2 ? zone : step === 3 ? 1 : step;
+        const zoneType = step === 0 && extra ? 'extra-monster' : 'monster';
+        return [request.candidates.find(c => c.boardRef.side === side && c.boardRef.zoneType === zoneType
+          && c.boardRef.zoneIndex === zoneIndex).uid];
+      }
+      if (prompt.type === M.SELECT_OPTION) return request.choices.at(-1).value;
+      if (mode === 'control' && prompt.type === M.SELECT_UNSELECT_CARD && Number(game.runtime.selectionHint?.id) === 500) {
+        return request.choices.find(c => c.boardRef?.zoneIndex === 4).value;
+      }
+      if (prompt.type !== M.SELECT_CARD) return;
+      const hint = Number(game.runtime.selectionHint.id);
+      if (hint === 520) return [request.candidates.length === 1 ? request.candidates[0].uid
+        : request.candidates.find(c => c.boardRef.zoneIndex === 1).uid];
+      if (request.candidates[0].materialNumber) {
+        actual.push(request.xyzRoute ?? null);
+        return [request.candidates.find(c => c.materialNumber === copy+1).uid];
+      }
+      const side = (hint === 505 || mode === 'eater' ? 1-source : source) === 1 ? 'opponent' : 'player';
+      const pick = request.candidates.find(c => mode === 'control'
+        ? c.boardRef.zoneIndex === source : c.boardRef.side === side);
+      if (hint !== 505) previews.push(request.selectionSummary?.([pick.uid]) ?? null);
+      return [pick.uid];
+    }
+  });
+  const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+  const locs = [{owner:'player',zoneType:extra?'extra':'main',zoneIndex:0},
+    {owner:'opponent',zoneType:'main',zoneIndex:zone}];
+  const stack = i => game.getMonsterEntry(locs[i].owner,locs[i])?.card;
+  for (const code of [dragon,shark]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+  assert.ok(await game.playSpellTrap(game.playerHand.find(c=>+c.id===spy).uid,1));
+  assert.deepEqual([0,1].map(i => ids(stack(i).xyzMaterials)),expected);
+  game.callbacks.onAnimation = e => { if (e.type.startsWith('xyz-transfer')) receipts.push(e); };
+  armed = true;
+  if (mode === 'eater') {
+    const action = game.getAvailableActions('player').nativeActions.find(a => +a.card?.id === eater);
+    assert.ok(await game.activateNativeAction(action.id));
+    assert.deepEqual(game.playerBanished.map(c => +c.id),[eater]);
+  } else assert.ok(await game.activateMonsterEffect(locs[0]));
+  const destination = 1-source;
+  if (mode === 'control') {
+    // At Link 2 the opponent's host changes sides but stays related to
+    // Link 1. The source and receiver must follow their new addresses.
+    assert.equal(stack(1),undefined);
+    locs[1] = {owner:'player',zoneType:'main',zoneIndex:1};
+  }
+  const labels = [extra ? 'Extra 1' : 'M1',mode === 'control' ? 'M2' : 'Adv. M'+(zone+1)];
+  const path = labels[source]+' → '+labels[destination];
+  if (mode === 'interrupt') {
+    assert.equal(stack(destination),undefined);
+    assert.deepEqual(ids(stack(source).xyzMaterials),expected[source]);
+    assert.deepEqual(ids(game.playerGraveyard).slice(1,3),expected[destination]);
+    assert.deepEqual(game.playerExtraDeck.map(c => +c.id),[destination ? shark : dragon]);
+    assert.deepEqual([previews,actual],[[],[]]);
+    assert.deepEqual(receipts,[{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
+      from:locs[destination],hidden:false,faceDown:false}]);
+  } else {
+    expected[destination].push(expected[source].splice(copy,1)[0]);
+    assert.deepEqual([0,1].map(i => ids(stack(i).xyzMaterials)),expected);
+    assert.deepEqual(actual,[mode === 'eater' ? null : path]);
+    assert.deepEqual(previews,[path+'.']);
+    assert.deepEqual(receipts,[{type:'xyz-transfer',nativeTransfer:true,from:locs[source],
+      to:locs[destination],hidden:false,faceDown:false}]);
+  }
+}
+
+for (const mode of ['dragon','interrupt','eater','control']) for (const first of ['player','opponent']) {
+  for (const source of mode === 'eater' ? [1] : [0,1]) {
+    test(`Cross-field Xyz ${mode}, source ${source}, ${first} starts`, t =>
+      transferAcrossField(t,{first,source,mode,copy:source,zone:0,extra:first==='opponent'}));
+  }
+}

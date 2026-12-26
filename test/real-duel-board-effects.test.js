@@ -506,3 +506,35 @@ test('graveyard and banishment effects share compatible geometry across both pub
   assert.equal(batches.size,0);
   scene.dispose();
 });
+
+test('Xyz target departures follow the announced pair, including control changes and replaced occupants', () => {
+  const x = loc(0,4,0), y = loc(1,4,0), z = loc(0,4,2);
+  const departed = {owner:'player',zoneType:'main',zoneIndex:2};
+  for (const mode of ['move','swap','negated','missing','unrelated','altered']) {
+    const context = createNativeVisualContext({getCardMetadata:id => ({id})});
+    const send = msg => translateNativeVisualEvents(msg,context);
+    send({...x,type:70,code:33113958,chain_size:1});
+    send({type:83,cards:mode === 'missing' ? [x] : [x,y]});
+    send({...spell,type:70,code:94192409,chain_size:2});
+    send({type:72,chain_size:2});
+    if (mode === 'swap') send({type:55,card1:{...y,code:59479050},card2:{...z,code:45894482}});
+    else if (mode !== 'unrelated') send({type:50,from:y,to:z,card:59479050,reason:2048});
+    send({type:50,from:z,to:loc(0,64,0,8),get card(){return trap();},reason:64});
+    send({type:50,from:loc(0,2,0),to:z,card:59479050});
+    assert.equal(send({type:73,chain_size:2}).events.some(e=>e.type === 'xyz-transfer-interrupted'),false);
+    send({type:72,chain_size:1});
+    if (mode === 'negated') send({type:76,chain_size:1});
+    if (mode === 'altered') send({type:50,card:45894482,from:{...x,overlay_sequence:1},
+      to:{...z,overlay_sequence:1},reason:0x200008});
+    const result = send({type:73,chain_size:1});
+    const notices = result.events.filter(e=>e.type === 'xyz-transfer-interrupted');
+    if (!['swap','move'].includes(mode)) assert.equal(notices.length,0);
+    else {
+      assert.deepEqual(notices,[{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
+        from:departed,hidden:false,faceDown:false}]);
+      assert.equal(publicBoardEffect(notices[0]),null);
+      assert.match(result.logs[0].message,/Une cible a quitté sa Zone Monstre/);
+      assert.equal(send({type:73,chain_size:1}).events.some(e=>e.type === 'xyz-transfer-interrupted'),false);
+    }
+  }
+});

@@ -159,6 +159,11 @@ export class DuelBoardDecisionController {
       : initial?.element ?? this._actions?.querySelector('button');
     this._focusedTargetValue = initial?.value;
     first?.focus?.({ preventScroll: true });
+    // A resumed Xyz route may start on the opposite half of a panned
+    // board. Recenter only this restored choice, never the passive endpoint.
+    if (request.xyzRoutes && lastPick && initial && String(initial.value) === lastPick) {
+      centerBoardTarget(this.documentRef.getElementById('parallax-container'), initial.element, true);
+    }
     if (this._hasHandChoice() && initial && handTarget(initial)) {
       first?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
     }
@@ -1081,8 +1086,12 @@ export class DuelBoardDecisionController {
     this._clearSelectionGuide?.();
     this._clearSelectionGuide = null;
     if ((this._placementMap || selectionKinds.has(this._request.nativeKind)) && this._groupValue === undefined) {
+      const routes = this._request.xyzRoutes;
+      const route = routes && values.length === 1
+        ? routes[this._request.candidates.findIndex(c => c.uid === values[0])] : null;
       this._clearSelectionGuide = showBoardSelection({ host: this.host, targets: this._targets,
-        placement: Boolean(this._placementMap), selected: this._selected, confirm: this._confirm, labelFor: slotLabel });
+        placement: Boolean(this._placementMap), selected: this._selected, confirm: this._confirm, labelFor: slotLabel,
+        route, finishTransfer: !!route && this._request.confirmLabel === 'TRANSFÉRER' });
     }
     const verb = this._request.confirmLabel || 'CONFIRMER';
     this._confirm.textContent = weighted

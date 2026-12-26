@@ -297,3 +297,35 @@ for (const [type,kind] of [[21,'SORT_CHAIN'],[25,'SORT_CARD'],[22,'SELECT_COUNTE
     assert.deepEqual(response,type===22 ? {type:13,counters:complete} : {type:15,order:[1,2,0]});
   });
 }
+
+test('a confirmed zone survives an interruption before advance, without replaying the question',async t=>{
+  const source=scenario('native'), next=scenario('native');
+  t.after(()=>{source.game.dispose();next.game.dispose();});
+  assert.ok(await source.game.startDuel(...source.args));
+  source.game.callbacks.onDecision = request=>{
+    assert.equal(request.nativeKind,'SELECT_PLACE');
+    return ['1'];
+  };
+  const action=source.game.getAvailableActions().nativeActions.find(item=>item.kind==='SELECT_MONSTER_SET');
+  assert.ok(await source.game.activateNativeAction(action.id));
+  const confirmed=source.saves.find(record=>record.confirmed===18);
+  assert.ok(confirmed);
+  assert.equal(confirmed.steps.length,2);
+  assert.equal(confirmed.trace,confirmed.steps.at(-1)[0]);
+  const saved=readDuelSave(source.save());
+  const text=encodeDuelSave({...saved,record:confirmed});
+  next.game.callbacks.onDecision=()=>assert.fail('confirmed choice repeated');
+  assert.ok(await next.game.startDuel(...next.args,{replay:readDuelSave(text).record}),next.game.nativeError);
+  assert.deepEqual(next.snapshot(),source.snapshot());
+  assert.deepEqual(next.saves.at(-1),source.saves.at(-1));
+  assert.throws(()=>readDuelSave(encodeDuelSave({...saved,record:confirmed,selection:{values:['1']}})));
+  assert.throws(()=>readDuelSave(encodeDuelSave({...saved,record:{...confirmed,priority:1}})));
+  for(const patch of [{confirmed:15},{trace:confirmed.trace+1},{confirmed:null},{priority:1,confirmed:undefined}]) {
+    const bad=scenario('native');
+    try{
+      assert.equal(await bad.game.startDuel(...bad.args,{replay:{...confirmed,...patch}}),false);
+      assert.equal(bad.saves.length,0);
+      assert.equal(bad.events.length,0);
+    } finally { bad.game.dispose(); }
+  }
+});

@@ -29,6 +29,7 @@ const FACEDOWN = 10;
 const DESTROY_REASON = 1;
 const BATTLE_REASON = 0x20;
 const EFFECT_REASON = 0x40;
+const RETURN_REASON = 0x20000;
 const DISCARD_REASON = 0x4000;
 const REDIRECT_REASON = 0x4000000;
 // Public source codes whose simultaneous destruction is shown in a single
@@ -215,6 +216,24 @@ function publicTransferHost(ref, loc) {
   return Object.freeze({ owner:ref.owner, zoneType:ref.hostZoneType, zoneIndex:ref.zoneIndex });
 }
 
+// A host leaving the field breaks the original target relation. Tracking
+// public positions avoids matching by name, code, or a later occupant.
+const sameHost = (a,b) => a.owner === b.owner && a.zoneType === b.zoneType && a.zoneIndex === b.zoneIndex;
+function trackTransferHost(context, from, to, swap = false) {
+  if (!['main','extra'].includes(from?.zoneType)) return;
+  for (const link of context.chains.values()) {
+    if (!link.transferHosts || link.negated || link.transferLost || link.transferred) continue;
+    const destination = ['main','extra'].includes(to?.zoneType);
+    link.transferHosts = link.transferHosts.map(host => {
+      if (swap && destination && sameHost(host,to)) return from;
+      if (!sameHost(host,from)) return host;
+      if (destination) return to;
+      link.transferLost = host;
+      return host;
+    });
+  }
+}
+
 function recordMaterialEvidence(query, context) {
   const reason = query?.reason;
   if (!Number.isInteger(reason) || !(reason & MATERIAL_REASON)) return;
@@ -375,10 +394,17 @@ function observeMassDestruction(link, from, reason) {
 }
 
 function observeMassMove(link, from, to, msg) {
-  const grave = from?.zoneType === 'graveyard';
+  const pile = from?.zoneType === 'graveyard' || from?.zoneType === 'banished';
   if (!link?.card || link.negated || link.source.zoneType !== 'spell'
-    || !(grave ? publicLocation(msg.from) : fieldZone(from)) || !acceptsMoveOrigin(link.loc.code,from.zoneType)
-    || msg.reason !== EFFECT_REASON || !moveProfile(link.loc.code,to?.zoneType)) return false;
+    || !(pile ? publicLocation(msg.from) : fieldZone(from)) || !acceptsMoveOrigin(link.loc.code,from.zoneType)
+    || !moveProfile(link.loc.code,to?.zoneType)) return false;
+  if (from.zoneType === 'banished') {
+    // All supported returns go to the original owner's pile. A cost or
+    // redirection does not confirm a recovery, even during the same link.
+    const grave = to.zoneType === 'graveyard';
+    if (from.owner !== to.owner || (grave && !publicLocation(msg.to))
+      || msg.reason !== (grave ? EFFECT_REASON | RETURN_REASON : EFFECT_REASON)) return false;
+  } else if (msg.reason !== EFFECT_REASON) return false;
   // A Set card can disappear from a public slot without exposing its identity.
   // Do not infer the destination from the effect text or reveal a private index.
   if (to.zoneType === 'banished' && !publicLocation(msg.to)) return false;
@@ -386,11 +412,11 @@ function observeMassMove(link, from, to, msg) {
   const groups = link.movedSlots ??= new Map();
   if (!groups.has(to.zoneType)) groups.set(to.zoneType,new Map());
   const slots = groups.get(to.zoneType);
-  if (grave) {
+  if (pile) {
     // Only the number of departures and the public pile survive resolution.
-    const key = from.owner + ':graveyard';
+    const key = from.owner + ':' + from.zoneType;
     const count = (slots.get(key)?.count ?? 0) + 1;
-    slots.set(key,Object.freeze({ owner:from.owner, zoneType:'graveyard', count }));
+    slots.set(key,Object.freeze({ owner:from.owner, zoneType:from.zoneType, count }));
   } else rememberSlot(slots,from);
   return true;
 }
@@ -572,6 +598,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       const from = ref(msg.from);
       const to = ref(msg.to);
       if (!from && !to) break;
+      trackTransferHost(context, from, to);
       const previous = context.publicCards.get(locKey(msg.from));
       const card = to && publicLocation(msg.to) ? publicCard(msg.card, msg.to, context) : null;
       // Overlay destinations have position=0 and therefore carry no new
@@ -631,6 +658,7 @@ export function translateNativeVisualEvents(message, context = {}) {
         const destination = publicTransferHost(to, msg.to);
         if (source && destination && (source.zoneType !== destination.zoneType
           || source.zoneIndex !== destination.zoneIndex || (source.zoneType === 'main' && source.owner !== destination.owner))) {
+          link.transferred = true;
           add({ type:'xyz-transfer', nativeTransfer:true, from:source, to:destination, hidden:false, faceDown:false });
         }
       }
@@ -793,6 +821,11 @@ export function translateNativeVisualEvents(message, context = {}) {
         ...(negated ? { negation: msg.type === MESSAGE.CHAIN_NEGATED ? 'activation' : 'effect' } : {}),
         negated: negated || link?.negated === true });
       if (msg.type === MESSAGE.CHAIN_SOLVED) {
+        if (link?.transferLost && link === context.resolvingLink && !link.negated && !link.transferred) {
+          add({ type:'xyz-transfer-interrupted', nativeTransfer:true, resolved:true, linkNumber:msg.chain_size,
+            from:link.transferLost, hidden:false, faceDown:false });
+          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. Une cible a quitté sa Zone Monstre.',link.source.owner);
+        }
         if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
           const slots = Object.freeze([...link.destroyedSlots.values()]);
           add({ type: 'native-mass-destruction', resolved: true, card: link.card, linkNumber: msg.chain_size,
@@ -806,9 +839,11 @@ export function translateNativeVisualEvents(message, context = {}) {
             add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
               sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
             const action = destination === 'hand' ? 'renvoie en main' : destination === 'deck' ? 'renvoie au Deck'
-              : destination === 'extra-deck' ? 'renvoie à l’Extra Deck' : 'bannit';
+              : destination === 'extra-deck' ? 'renvoie à l’Extra Deck'
+              : destination === 'graveyard' ? 'renvoie au Cimetière' : 'bannit';
             const graves = slots.filter(slot => slot.zoneType === 'graveyard');
-            const origin = [slots.length > graves.length && 'du Terrain',
+            const origin = slots[0].zoneType === 'banished' ? 'parmi les cartes bannies'
+              : [slots.length > graves.length && 'du Terrain',
               graves.length && (graves.length > 1 ? 'des Cimetières' : 'du Cimetière')].filter(Boolean).join(' et ');
             const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
             log(`${safeName(link.card).trim() || 'Effet'} ${action} ${count} carte${count>1?'s':''} ${origin}.`,link.source.owner);
@@ -962,6 +997,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       break;
     case MESSAGE.SWAP: {
       const first = ref(msg.card1); const second = ref(msg.card2);
+      trackTransferHost(context, first, second, true);
       const firstCard = publicLocation(msg.card1) ? publicCard(msg.card1.code, msg.card1, context, { query: false }) : null;
       const secondCard = publicLocation(msg.card2) ? publicCard(msg.card2.code, msg.card2, context, { query: false }) : null;
       if (first && second) add({ type: 'swap', from: first, to: second,
@@ -978,6 +1014,7 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.REMOVE_CARDS:
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
+        trackTransferHost(context, destination, null);
         forgetMovedLocation(loc, context); context.pendingSummons.delete(locKey(loc));
         if (destination) add({ type: 'move', from: destination, to: null, card: null, hidden: true });
       }

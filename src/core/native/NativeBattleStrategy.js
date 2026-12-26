@@ -169,6 +169,22 @@ const doubles = new Set([11765832,16178681,16178682,16178683,16178684]);
 const reflects = card => active(card) && card.nativeCode === 94004268;
 const battleSafe = card => active(card) && [31305911,31305912,23205979,34408491,2129638,21435914].includes(card.nativeCode);
 
+// Read live sources again after each Chain. Sanctuary protects either
+// duelist's Fairy, while Spirit Barrier only protects its controller.
+function avoidsBattleDamage(card, board) {
+  return board?.rows?.some(row => active(row) && (
+    (row.nativeCode === 53239672 && row.controllerId === card.controllerId)
+    || (row.nativeCode === 56433456 && card.currentRace === 'Fairy')));
+}
+
+// The second hit of Bye Bye Damage is effect damage, on the other side.
+// A conversion into LP or full prevention cannot salvage a lethal hit.
+function effectDamageBlocked(recipient, board) {
+  return board?.monsters?.some(source => active(source) && (
+    source.nativeCode === 12298909 // Prime Material Dragon, both players
+    || (source.controllerId === recipient.controllerId && source.nativeCode === 9637706))); // Des Wombat
+}
+
 // Signed damage from the attacker's perspective. Never consult a Set
 // identity, or confuse effect damage with the battle damage described here.
 function battleDamage(attacker, target, margin, board) {
@@ -176,12 +192,11 @@ function battleDamage(attacker, target, margin, board) {
   const code = active(attacker) ? attacker.nativeCode : null;
   const defense = target?.position === 'defense';
   if (defense && !piercing.has(code)) return 0;
-  if (target && board?.rows?.some(row => active(row) && row.nativeCode === 53239672
-    && row.controllerId === target.controllerId)) return 0;
+  if (target && avoidsBattleDamage(target,board)) return 0;
   let amount = defense && code === 55410871 ? margin * 2 : margin;
   // Piercing is determined before reflection. Multipliers that only
   // apply to the opponent's damage no longer apply after reflection.
-  if (reflects(target)) return -amount;
+  if (reflects(target)) return avoidsBattleDamage(attacker,board) ? 0 : -amount;
   if (target && doubles.has(code)) amount *= 2;
   if (code === 9603356 || (code === PRIME && !attacker.xyzMaterials?.some(m => m.nativeCode === GALAXY_EYES)))
     amount = Math.floor(amount / 2);
@@ -199,9 +214,18 @@ function extraAttack(card, board) {
       || card.nativeCode === 94568601 || chainAttack.has(card.nativeCode)));
 }
 
-// Search at most three declarations. Reassess public stats and offers
+// A wall that cannot be destroyed still makes a good piercing target.
+// Hidden monsters retain the same estimate regardless of identity.
+function usefulHit(target, match) {
+  return match.margin > 0 && (match.damage > 0 || (match.damage === 0 && !battleSafe(target)));
+}
+
+// Search at most four declarations. Reassess public stats and offers
 // after every resolution. A monster-only second attack cannot go direct.
 function attackPlan(attacker, target, followers, targets, lp, board) {
+  // Bound the last ply on crowded boards. Do not cut a line midway
+  // through comparing one attacker with another on the same board.
+  const limit = (followers.length + 1) * targets.length > 20 ? 3 : 4;
   function outcome(card, defender, board) {
     if (!defender || defender.isSetFaceDown) return null;
     if (effectAttack(card, defender, board)) return { damage:0, cost:0 };
@@ -223,7 +247,7 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
   function search(card, defender, waiting, remaining, state, depth, damage, cost) {
     const hit = defender ? outcome(card,defender,state)
       : { damage:battleDamage(card,null,card.currentAtk,state), cost:0 };
-    if (!hit || hit.damage < 0) return;
+    if (!hit || hit.damage < 0 || (!hit.damage && battleSafe(defender) && !effectAttack(card,defender,state))) return;
     damage += hit.damage;
     cost += hit.cost;
     const destroyed = defender && (!battleSafe(defender) || effectAttack(card,defender,state));
@@ -231,9 +255,15 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
     const cleared = targets.length - left.length;
     const finish = damage >= lp;
     // Prefer a finish, then removals, material savings, and damage.
-    const rank = finish ? 7 - depth : cleared;
-    best = Math.max(best, rank * 100 - cost + Math.min(0.99, damage / 100000));
-    if (finish || depth === 3) return;
+    const rank = finish ? 9 - depth : cleared;
+    // If four removals tie, keep a fresh ally available for a direct
+    // declaration. An attack-all monster that has already attacked cannot
+    // perform that job. This is a tie-break only, never forecast damage.
+    const reserve = depth === 4 && !left.length && !finish
+      ? Math.max(0,...waiting.map(c => c.hasAttacked || c.attacksDeclaredThisTurn ? 0 : c.currentAtk)) : 0;
+    const tieBreak = Math.min(0.99,reserve/100000);
+    best = Math.max(best, rank * 100 - cost + Math.min(0.99, (damage + tieBreak) / 100000));
+    if (finish || depth === limit) return;
     if (destroyed && state?.monsters) state = { ...state,
       monsters:state.monsters.filter(other => other !== defender),
       ranks:state.ranks - (defender.rank || 0) };
@@ -250,13 +280,14 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
     }
     // A chain attack must follow immediately. Other allies may still
     // attack once that declaration resolves.
-    const next = repeated ? [...waiting,repeated] : waiting;
+    // A departing opponent also weakens a Purgatrio waiting to attack.
+    // Carry that change through every intervening ally's declaration.
+    let next = repeated ? [...waiting,repeated] : waiting;
+    if (destroyed) next = next.map(c => active(c) && c.nativeCode === 12307878
+      ? { ...c, currentAtk:c.currentAtk-200 } : c);
     const immediate = repeated && chainAttack.has(card.nativeCode);
-    for (const other of immediate ? [repeated] : next) {
-      const rest = next.filter(c => c !== other);
-      // Purgatrio loses 200 ATK with every departing opposing card.
-      const following = active(other) && other.nativeCode === 12307878 && destroyed
-        ? { ...other,currentAtk:other.currentAtk-200 } : other;
+    for (const following of immediate ? [repeated] : next) {
+      const rest = next.filter(c => c !== following);
       if (!left.length) {
         const alreadyUsed = following.hasAttacked || following.attacksDeclaredThisTurn;
         if (!alreadyUsed || (!sweeper(following,state) && !monsterOnly.has(following.nativeCode)))
@@ -297,11 +328,12 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
     const visible = defenders.map(defender => matchup(card, defender, difficulty, board));
     const removes = defenders.some(target => effectAttack(card, target, board));
     const paid = !protectedBattle && defenders.some(target => usefulPayment(card, target, true, lp, board));
-    const promising = paid || removes || (!protectedBattle && (direct || visible.some(v => v.margin > 0 && v.damage >= 0)));
+    const promising = paid || removes || (!protectedBattle && (direct || visible.some((v,i) => usefulHit(defenders[i],v))));
     if (difficulty !== 'easy' && !forced && !promising) continue;
     // In hard mode, a direct finish comes first. Otherwise leave the
     // strongest attacker for later if a weaker one can clear a blocker.
-    const priority = difficulty !== 'hard' ? attack
+    const reserve = plan && defenders.length >= 4 && offered.length >= 4;
+    const priority = difficulty !== 'hard' && !reserve ? attack
       : !protectedBattle && !removes && direct && battleDamage(card,null,attack,board) >= lp ? Infinity
       : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i], board)) ? Number.MAX_SAFE_INTEGER
       : promising ? -attack : -Infinity;
@@ -328,7 +360,7 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
     const removes = effectAttack(attacker, target ?? (ref.position === 8 ? { isSetFaceDown: true, position: 'defense' } : null), board);
     const paid = !protectedByWaboku && usefulPayment(attacker, target, true, lp, board);
     const priority = removes ? 1e6 + (hidden ? 0 : target.currentAtk)
-      : damage < 0 ? -Infinity
+      : damage < 0 || (!damage && battleSafe(target) && !paid) ? -Infinity
       : paid ? 1e5 + target.currentAtk
       : protectedByWaboku ? Math.min(0, margin)
       : margin <= 0 ? margin : damage >= lp ? Infinity
@@ -346,8 +378,7 @@ export function continueNativeAttack(attacker, defenders, direct, difficulty, pr
   if (defenders.some(target => effectAttack(attacker, target, board))) return true;
   if (protectedByWaboku) return false;
   return direct || !defenders.length || defenders.some(card => {
-    const { margin, damage } = matchup(attacker,card,difficulty,board);
-    return (margin > 0 && damage >= 0) || usefulPayment(attacker,card,true,Infinity,board);
+    return usefulHit(card,matchup(attacker,card,difficulty,board)) || usefulPayment(attacker,card,true,Infinity,board);
   });
 }
 
@@ -388,9 +419,10 @@ export function damageProtectionIndex(prompt, { battle, chain, lifePoints, cardR
   if (difference < 0 || (!difference && (defense || !other.currentAtk))) return null;
   // The reflected damage is applied before the core checks victory.
   // A draw is still possible when the incoming damage is lethal.
-  if (damage >= lifePoints && !(damage * 2 >= battle.opposingLP)) return null;
+  const reflected = damage > 0 && !effectDamageBlocked(other,board) ? damage * 2 : 0;
+  if (damage >= lifePoints && !(reflected >= battle.opposingLP)) return null;
   const protectedCard = immunity(own,board).all || battleSafe(own) || (active(own) && trapImmune.has(own.nativeCode));
-  if (protectedCard && damage <= 0) return null;
+  if (protectedCard && !reflected) return null;
   const index = prompt.selects.findIndex(ref => ref.controller === prompt.player && ref.client_mode === 0
     && ref.overlay_sequence == null && setSpellTrap(ref) && ref.description === 0n
     && scriptCode(ref.code,cardReader) === 20735371);

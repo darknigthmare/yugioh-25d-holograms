@@ -7,7 +7,7 @@ import {
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
 import { BoardEffectBatches } from './BoardEffectBatches.js';
 import { createBoardEffect3D } from './BoardEffect3D.js';
-import { createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
+import { bindZonePoseInstances, createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
 import { createDuelistGestureController } from './DuelistAvatarGestures.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 
@@ -303,7 +303,7 @@ function createZonePulse(defense) {
     new Float32Array(geometry.getAttribute('position').count), 1
   ));
   const material = new THREE.MeshBasicMaterial({
-    color: defense ? '#82e3ff' : '#f4db95', transparent: true, opacity: .8,
+    color: defense ? '#82e3ff' : '#f4db95', transparent: true, opacity: .8, forceSinglePass: true,
     depthWrite: false, side: THREE.DoubleSide
   });
   const ring = new THREE.Mesh(geometry, material);
@@ -419,6 +419,10 @@ export class RealDuelScene3D {
       }
     };
     this._fieldHolograms = new Map();
+    this._pulseBatches = [];
+    this._pulseAxis = new THREE.Vector3();
+    this._pulseView = new THREE.Matrix4();
+    this._pulseOrigin = new THREE.Vector3();
     this._combatEffects = [];
     this._monsterPoses = new Map();
     this._effectsPausedAt = null;
@@ -913,7 +917,7 @@ export class RealDuelScene3D {
       opacity: 0.7
     });
     const y = RealDuelScene3D.ARENA_TOP_Y;
-    batch('arena-seams', seamMaterial, [
+    this._seams = batch('arena-seams', seamMaterial, [
       ...[-7.5,-2.5,2.5,7.5].map(z => [0,y,z,15.7,.018,.04]),
       ...[-5.25,0,5.25].map(x => [x,y,0,.04,.018,19.7])
     ]);
@@ -1280,10 +1284,110 @@ export class RealDuelScene3D {
       disposeObject3D(entry.object);
       this._fieldHolograms.delete(key);
     }
+    this._batchZonePulses();
     this._publishFieldEffectAnchors();
     this.render();
     // No WebGL mesh may suppress the DOM reference or its stat plate.
     return { renderedKeys: [] };
+  }
+
+  // The marker and the translucent board lines overlap. Three sorts a whole
+  // InstancedMesh by one centre, so split the markers at the depth of the lines
+  // and recheck the split as the camera moves. No card data enters a batch.
+  _batchZonePulses() {
+    const entries = this._fieldHolograms;
+    if (entries.size < 2) {
+      this._pulseBatches.forEach(batch => {
+        batch.removeFromParent();
+        disposeObject3D(batch);
+      });
+      this._pulseBatches.length = 0;
+      for (const { object } of entries.values()) object.children[0].visible = true;
+      return;
+    }
+    for (const { object } of entries.values()) {
+      object.children[0].visible = false;
+      object.updateMatrix();
+    }
+    this._updateZoneMotions(true);
+  }
+
+  _makePulseBatch(ring) {
+    const geometry = ring.geometry.clone();
+    geometry.deleteAttribute('hologramJoint');
+    for (const [name, size] of [['zoneMotion', 4], ['zoneTilt', 1], ['zoneViewOrigin', 3]]) {
+      const attribute = new THREE.InstancedBufferAttribute(new Float32Array(12 * size), size);
+      geometry.setAttribute(name, attribute.setUsage(THREE.DynamicDrawUsage));
+    }
+    const material = ring.material.clone();
+    material.color.set(0xffffff);
+    bindZonePoseInstances(material);
+    const batch = new THREE.InstancedMesh(geometry, material, 12);
+    batch.name = 'public-zone-pulses';
+    batch.count = 0;
+    batch.frustumCulled = false;
+    this.scene.add(batch);
+    return batch;
+  }
+
+  _updateZoneMotions(force = false) {
+    if (this._fieldHolograms.size < 2) return;
+    // Keep view translations at the same precision as Three's individual
+    // modelViewMatrix uniforms. Rounding world positions first shifts subpixels.
+    this.camera?.updateMatrixWorld?.();
+    const view = this.camera?.matrixWorldInverse;
+    const moved = view && !this._pulseView.equals(view);
+    if (moved) this._pulseView.copy(view);
+    const axis = this._pulseAxis.set(0, 0, -1);
+    if (this.camera?.quaternion) axis.applyQuaternion(this.camera.quaternion);
+    if (this._seams && !this._seams.boundingSphere) this._seams.computeBoundingSphere();
+    const depth = this._seams?.boundingSphere.center.dot(axis) ?? 0;
+    for (const entry of this._fieldHolograms.values()) {
+      const layer = entry.object.position.dot(axis) + .05 * axis.y > depth ? 1 : 0;
+      if (layer !== entry.layer) force = true;
+      entry.layer = layer;
+    }
+    if (force) this._pulseBatches.forEach(batch => { batch.count = 0; });
+    for (const entry of this._fieldHolograms.values()) {
+      const { object, layer } = entry;
+      const ring = object.children[0];
+      const batch = this._pulseBatches[layer] ??= this._makePulseBatch(ring);
+      if (force) {
+        entry.instance = batch.count++;
+        batch.setMatrixAt(entry.instance, object.matrix);
+        batch.setColorAt(entry.instance, ring.material.color);
+      }
+      const i = entry.instance;
+      if (force || moved) {
+        const origin = this._pulseOrigin.copy(object.position).applyMatrix4(this._pulseView);
+        batch.geometry.attributes.zoneViewOrigin.setXYZ(i, origin.x, origin.y, origin.z);
+      }
+      const { zoneMotion, zoneTilt } = batch.geometry.attributes;
+      const { life, pose } = object.userData.poseRig;
+      const { x, y, z, w } = life.value;
+      if (force || zoneTilt.getX(i) !== Math.fround(pose.value.z)
+        || zoneMotion.getX(i) !== Math.fround(x) || zoneMotion.getY(i) !== Math.fround(y)
+        || zoneMotion.getZ(i) !== Math.fround(z) || zoneMotion.getW(i) !== Math.fround(w)) {
+        zoneTilt.setX(i, pose.value.z);
+        zoneMotion.setXYZW(i, x, y, z, w);
+        batch.userData.motionChanged = true;
+      }
+    }
+    this._pulseBatches.forEach(batch => {
+      if (force) {
+        batch.visible = batch.count > 0;
+        if (!batch.visible) return;
+        batch.computeBoundingSphere();
+        batch.instanceMatrix.needsUpdate = true;
+        batch.instanceColor.needsUpdate = true;
+      }
+      if (force || moved) batch.geometry.attributes.zoneViewOrigin.needsUpdate = true;
+      if (batch.userData.motionChanged) {
+        const { zoneMotion, zoneTilt } = batch.geometry.attributes;
+        zoneMotion.needsUpdate = zoneTilt.needsUpdate = true;
+        batch.userData.motionChanged = false;
+      }
+    });
   }
 
   /** Public effect coordinates only. Do not claim a model was constructed. */
@@ -1335,6 +1439,7 @@ export class RealDuelScene3D {
     if (!['player', 'opponent'].includes(slot?.owner)) return null;
     const sign = slot.owner === 'player' ? 1 : -1;
     const y = RealDuelScene3D.ARENA_TOP_Y;
+    if (slot.zoneType === 'banished' && slot.zoneIndex === undefined) return [6.8 * sign, y, 1.24 * sign];
     if (slot.zoneType === 'graveyard' && slot.zoneIndex === undefined) return [6.8 * sign, y, 3.4 * sign];
     if (!Number.isInteger(slot.zoneIndex)) return null;
     if (slot.zoneType === 'field' && slot.zoneIndex === 0) return [-6.8 * sign, y, 3.4 * sign];
@@ -1710,6 +1815,7 @@ export class RealDuelScene3D {
     }
     this._resizeAdaptiveBuffer();
     this._boardBatches?.update();
+    this._updateZoneMotions();
     this.renderer.render(this.scene, this.camera);
     return true;
   }
@@ -1736,6 +1842,8 @@ export class RealDuelScene3D {
     this.camera = null;
     this._cameraTransition = null;
     this._animatedVisualsActive = false;
+    this._pulseBatches.length = 0;
+    this._seams = null;
     this._fieldHolograms.clear();
     this._publishFieldEffectAnchors();
     this._cameraUpdateCallback = null;

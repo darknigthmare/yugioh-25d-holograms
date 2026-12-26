@@ -14,9 +14,6 @@ def check(page, url, width, output):
     page.set_default_timeout(65000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
-    if width == 390:
-        page.context.new_cdp_session(page).send('Emulation.setDeviceMetricsOverride', {
-            'width': width, 'height': 844, 'deviceScaleFactor': 2, 'mobile': True})
     if width != 320:
         page.emulate_media(reduced_motion='no-preference')
     page.goto(url, wait_until='domcontentloaded')
@@ -38,9 +35,11 @@ def check(page, url, width, output):
     mixed = panel.locator('#arena-mixed')
     if width != 1440:
         mixed.check()
+    pulses = panel.locator('#arena-pulses')
+    assert not pulses.is_checked()
     start.click()
     canvas.wait_for()
-    assert mixed.is_disabled()
+    assert mixed.is_disabled() and pulses.is_disabled()
     page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
     page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
     assert ready.is_visible(), panel.locator('[role=status]').inner_text()
@@ -62,6 +61,38 @@ def check(page, url, width, output):
         assert sample['triangles'] > 0
         assert sample['frames'] >= 5 and sample['elapsedMs'] >= 2399
         assert sample['fps'] > 0 and sample['p95Ms'] > 0 and 0 <= sample['slowPercent'] <= 100
+    # Repeat with the same effects and pixel ratios. Compare the number of
+    # calls, independent of host timing, on the full twelve-zone board.
+    # Playwright restores the context's device scale after full-panel captures.
+    # Configure the scale on the context itself so the two runs are comparable.
+    assert page.evaluate('devicePixelRatio') == (2 if width == 390 else 1)
+    pulses.check()
+    start.click()
+    canvas.wait_for()
+    assert pulses.is_disabled() and mixed.is_disabled() and not ready.is_visible()
+    page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
+    anchors = panel.locator('[data-field-effect-anchors]').evaluate('e => JSON.parse(e.dataset.fieldEffectAnchors)')
+    assert len(anchors) == 12 and all(a['cardId'] == '' for a in anchors)
+    assert len({(a['owner'], a['zoneType'], a['zoneIndex']) for a in anchors}) == 12
+    assert {a['zoneIndex'] for a in anchors if a['zoneType'] == 'extra'} == {0, 1}
+    page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
+    assert ready.is_visible() and pulses.is_enabled() and mixed.is_enabled(), panel.locator('[role=status]').inner_text()
+    assert canvas.count() == 0 and panel.evaluate("e => e.scrollWidth <= e.clientWidth+1")
+    assert '12 zones occupées, 6 en réaction' in panel.locator('[role=status]').inner_text()
+    panel.screenshot(path=output / f'arena-pulses-{width}.png')
+    with page.expect_download() as download:
+        ready.click()
+    occupied = json.loads(download.value.path().read_text())
+    assert occupied['version'] == 3 and occupied['scene'] == result['scene'] + '-pulses'
+    assert occupied['occupiedZones'] == 12 and occupied['reactingZones'] == 6
+    assert occupied['reducedMotion'] == result['reducedMotion']
+    assert len(occupied['samples']) == len(result['samples'])
+    for base, full in zip(result['samples'], occupied['samples']):
+        assert all(full[k] == base[k] for k in ['label', 'pixelRatio', 'width', 'height'])
+        assert full['drawCalls'] == base['drawCalls'] + 2, (base, full)
+        assert full['triangles'] > base['triangles']
+        assert full['frames'] >= 5 and full['elapsedMs'] >= 2399
+        assert full['fps'] > 0 and full['p95Ms'] > 0 and 0 <= full['slowPercent'] <= 100
     panel.locator('select').select_option('adaptive')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
@@ -75,8 +106,8 @@ def check(page, url, width, output):
     page.get_by_text('WebGL indisponible', exact=False).first.wait_for()
     assert canvas.count() == 0 and not ready.is_visible() and not errors, errors
     return dict(width=width, renderer='Chromium SwiftShader', physicalDevice=False,
-                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, **result)
+                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, pulses=occupied, **result)
 
 
 if __name__ == '__main__':
-    browser.run_browser(check, __doc__)
+    browser.run_browser(check, __doc__, high_density_mobile=True)

@@ -31,7 +31,15 @@ const moves = {
   78910579:['aquamirror-cycle','hand','graveyard'],
   32441317:['de-synchro','extra-deck'],
   95286165:['de-fusion','extra-deck'],
-  94192409:['compulsory-evacuation','hand']
+  94192409:['compulsory-evacuation','hand'],
+  48976825:['burial-return','graveyard','banished'],
+  6343408:['miracle-dig','graveyard','banished'],
+  1154611:['leanchoilia','graveyard','banished'],
+  24707869:['bright-future','graveyard','banished'],
+  68663748:['fortunes-future','graveyard','banished'],
+  23701465:['primal-seed','hand','banished'],
+  76766706:['chaos-seed','hand','banished'],
+  64014615:['acquisitiveness','deck','banished']
 };
 export const MOVE_PROFILES = Object.freeze(Object.fromEntries(
   Object.entries(moves).map(([id,[profile]]) => [id,profile])));
@@ -39,13 +47,16 @@ export const moveDestination = id => Object.hasOwn(moves,id) ? moves[id][1] : nu
 export function acceptsMoveOrigin(id,zoneType) {
   if (!Object.hasOwn(moves,id)) return false;
   const source = moves[id][2] ?? 'field';
-  return source === 'both' || source === (zoneType === 'graveyard' ? 'graveyard' : 'field');
+  if (zoneType === 'banished' || source === 'banished') return source === zoneType;
+  if (zoneType === 'graveyard') return source === 'both' || source === 'graveyard';
+  return source !== 'graveyard' && ['main','extra','spell','pendulum','field'].includes(zoneType);
 }
 
 // A Fusion, Synchro, Xyz or Link Monster can return to the Extra Deck
 // instead of the hand or Main Deck. Only the confirmed destination counts.
 const extraReturns = new Set([5650082,81665333,47475363,48216773,67169062,98954106,46652477,51790181,94192409]);
 export function moveProfile(id,destination) {
+  if (destination === 'extra-deck' && [23701465,76766706,64014615].includes(id)) return 'release-extra';
   if (destination === 'extra-deck' && extraReturns.has(id)) return 'extra-recall';
   return destination && destination === moveDestination(id) ? MOVE_PROFILES[id] : null;
 }

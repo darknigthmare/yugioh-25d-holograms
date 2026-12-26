@@ -498,3 +498,108 @@ for (const fixture of recalls) {
     }
   });
 }
+
+// Counts are indexed by native controller, never by the viewer's seat.
+const recoveries = [
+  [48976825,'burial-return',[89631139,46986414,23995346],{graveyard:[3,0]}],
+  [48976825,'burial-return',[89631139,46986414,23995346],{graveyard:[1,2]},2],
+  [6343408,'miracle-dig',[89631139,46986414,23995346,91152256,77637979],{graveyard:[3,0]}],
+  [1154611,'leanchoilia',[46986414],{graveyard:[1,0]}],
+  [1154611,'leanchoilia',[46986414],{graveyard:[0,1]},1],
+  [24707869,'bright-future',[58453942,58453942],{graveyard:[2,0]}],
+  [68663748,'fortunes-future',[34471458],{graveyard:[1,0]}],
+  [23701465,'primal-seed',[46986414,91152256],{hand:[2,0]}],
+  [23701465,'primal-seed',[23995346,91152256],{hand:[1,0],'extra-deck':[1,0]}],
+  [76766706,'chaos-seed',[7572887],{hand:[1,0]}],
+  [76766706,'chaos-seed',[84013237],{'extra-deck':[1,0]}],
+  [64014615,'acquisitiveness',[46986414,89631139,91152256],{deck:[3,0]}],
+  [64014615,'acquisitiveness',[46986414,89631139,91152256],{deck:[2,1]},1],
+  [64014615,'acquisitiveness',[23995346,89631139,91152256],{deck:[2,0],'extra-deck':[1,0]}],
+  [64014615,'acquisitiveness',[23995346,89631139,91152256],{deck:[1,1],'extra-deck':[0,1]},2],
+  [64014615,'acquisitiveness',[23995346,77637979,286392],{'extra-deck':[1,2]},2],
+];
+
+async function recoveryDuel([code,,ids,,other=0],position=1) {
+  const s = await makeSession(inputs,core,'return '+code);
+  try {
+    for (const [i,id] of ids.entries()) s.add(id,i<other?1:0,32,0,position);
+    if (code===23701465) s.add(72989439,0,4,0);
+    if (code===76766706) s.add(89631139,0,4,0).add(46986414,0,4,1);
+    if ([1154611,24707869].includes(code)) s.add(code,0,8,2,8);
+    else s.add(code,0,2);
+    for (let i=0;i<4;i++) s.add(46986414,0,1).add(89631139,1,1);
+    s.baseDecks().start();
+    perform(s,'activate',code,{codes:ids});
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const [index,fixture] of recoveries.entries()) {
+  const [code,id,,expected] = fixture;
+  test('WASM return from banishment '+index+' '+id+' counts only confirmed moves and shuffles',async t=>{
+    const messages = await recoveryDuel(fixture);
+    for (const viewer of [0,1]) {
+      const events = eventsFor(messages,viewer);
+      const groups = events.filter(e=>e.type==='native-mass-move');
+      const {view,scene} = viewFixture(t);
+      const side = i=>i===viewer?'player':'opponent';
+      assert.equal(groups.length,Object.keys(expected).length);
+      let count = 0;
+      for (const [destination,counts] of Object.entries(expected)) {
+        const group = groups.find(e=>e.destination===destination);
+        const slots = counts.flatMap((n,i)=>n?[{owner:side(i),zoneType:'banished',count:n}]:[]);
+        assert.deepEqual(group.slots,slots);
+        count += counts[0]+counts[1];
+        const profile = destination==='extra-deck'?'release-extra':id;
+        assert.equal(group.card.id,String(code));
+        assert.equal(resolveDuelSoundCue(group)?.id,'mass-'+profile);
+        const locations = [];
+        const visual = createPublicCombatVisual(group,{},ref=>{locations.push(ref);});
+        assert.equal(locations.filter(r=>r.zoneType==='banished').length,slots.length);
+        assert.ok(locations.filter(r=>r.zoneType==='banished').every(r=>!('count' in r) && !('zoneIndex' in r)));
+        assert.equal(visual.destructionSlots.length,slots.length);
+        assert.ok(view.playAnimation(group));
+        assert.equal(view.playAnimation({...group}),false);
+        const effect = scene._combatEffects.at(-1);
+        assert.equal(effect.profile.id,profile);
+        const sparks = effect.group.getObjectByName('release-sparks');
+        assert.equal(sparks.count,12*slots.length);
+        effect.update(.26);
+        const before = sparks.instanceMatrix.array.slice();
+        effect.update(.64);
+        assert.ok(sparks.instanceMatrix.array.every(Number.isFinite));
+        assert.notDeepEqual(before,sparks.instanceMatrix.array);
+      }
+      const departures = events.filter(e=>e.nativeMassMove);
+      assert.equal(departures.length,count);
+      assert.ok(departures.every(e=>!resolveDuelSoundCue(e)));
+      const shuffles = events.filter(e=>e.type==='shuffle' && e.zoneType==='deck');
+      assert.deepEqual(shuffles.map(e=>e.target).sort(),(expected.deck??[]).flatMap((n,i)=>n?[side(i)]:[]).sort());
+      assert.ok(shuffles.every(e=>resolveDuelSoundCue(e).id==='shuffle'));
+      scene._onFrame(1500);
+      assert.equal(scene._combatEffects.length,0);
+    }
+  });
+}
+
+test('recovery signals exclude hidden banishment, costs, unconfirmed returns and invalid destinations',async()=>{
+  const hidden = await recoveryDuel(recoveries[3],8);
+  assert.ok(hidden.some(m=>m.from?.location===32 && m.to?.location===16));
+  for (const viewer of [0,1]) assert.ok(!eventsFor(hidden,viewer).some(e=>e.type==='native-mass-move'));
+  const link={type:70,code:48976825,controller:0,location:8,sequence:1,position:1,chain_size:1};
+  const move={type:50,card:46986414,reason:0x20040,from:{controller:1,location:32,sequence:2,position:1},
+    to:{controller:1,location:16,sequence:2,position:5}};
+  const groups = (...moves)=>eventsFor([link,{type:72,chain_size:1},...moves,{type:73,chain_size:1}])
+    .filter(e=>e.type==='native-mass-move');
+  for(const patch of [{reason:64},{reason:128},{reason:0x200c0},{to:{...move.to,location:1}},
+    {to:{...move.to,controller:0}},{from:{...move.from,location:16}},{from:{...move.from,position:8}}]) {
+    assert.deepEqual(groups({...move,...patch}),[]);
+  }
+  assert.deepEqual(groups(move,{type:76,chain_size:1}),[]);
+  const [group] = groups(move);
+  for(const patch of [{zoneIndex:0},{hidden:true},{count:0},{count:151},{zoneType:'graveyard'}]) {
+    const event={...group,slots:[{...group.slots[0],...patch}]};
+    assert.equal(resolveDuelSoundCue(event),null);
+    assert.equal(createPublicCombatVisual(event,{}),null);
+  }
+});
