@@ -61,7 +61,9 @@ function viewStub(engine) {
       querySelector() { return node(`${selector}/option`); } });
     return nodes.get(selector);
   };
+  node('#field-atlas-source').parentElement = node('figure');
   return { engine, visible: false, generation: 0, preview: null,
+    detail: { querySelectorAll: () => [], classList:{toggle(){}} },
     dialog: { querySelector: node, querySelectorAll: () => [] },
     filter: node('filter'), render() {}, nodes };
 }

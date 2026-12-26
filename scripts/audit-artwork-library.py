@@ -81,10 +81,21 @@ def check(page, url, width, output):
     page.fill('#al-search','PID 99999999')
     assert page.is_visible('#al-empty')
     page.fill('#al-search','')
-    for label, amount in [('announced',19),('frEditions',13949),('ja',14326),('missingJa',30),('missingFr',122),('noNumber',6)]:
+    for label, amount in [('announced',19),('frEditions',13949),('ja',14326),('missingJa',30),('missingFr',122),('missingFrTcg',8),('missingFrOutside',114),('missingFrNoCid',6),('noNumber',6)]:
         page.select_option('#al-scope',label)
         n = ''.join(page.inner_text('#al-results').split())
         assert n.endswith('sur'+str(amount)), (label,n)
+        if label.startswith('missingFr'):
+            assert 'request_locale=fr' in page.get_attribute('#al-review','href')
+            with page.expect_download() as downloaded:
+                click('#al-export-fr')
+            names = list(csv.reader(io.StringIO(downloaded.value.path().read_text(encoding='utf-8-sig')), delimiter=';'))
+            assert len(names) == amount + 1 and len({row[0] for row in names[1:]}) == amount
+            assert all('request_locale=fr' in row[-1] for row in names[1:])
+            if label == 'missingFrTcg':
+                assert all(row[3] == 'TCG' for row in names[1:])
+        else:
+            assert not page.is_visible('#al-export-fr')
     page.select_option('#al-scope','all')
     page.fill('#al-search', 'IMPH-FR001')
     assert 'Helpoemer, Choriste' in page.inner_text('#al-name')

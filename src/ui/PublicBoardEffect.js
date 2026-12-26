@@ -2,7 +2,7 @@
 // Reconstruct only the visible address. Never forward a card, hand index,
 // overlay index, pile ordinal, native query, or mutable game reference.
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
-const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'counter-change', 'discard']);
+const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard']);
 const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
 const deckPile = zone => zone === 'deck' || zone === 'extra-deck';
 const fieldZone = zone => typeof zone === 'string' && Object.hasOwn(fields, zone);
@@ -126,6 +126,14 @@ export function publicBoardEffect(event) {
     if (type === 'move' && arrival && (!event.card || concealed(event.card))) return null;
     return arrival;
   }
+  if (type === 'chain-resolve') {
+    // A solved link confirms resolution only. It does not imply that its
+    // target still exists or that the operation was applied.
+    if (event.stage !== 'resolved' || event.negated !== false || !validLink(event.linkNumber)) return null;
+    const anchor = address(event, true);
+    if (!anchor || !event.card || concealed(event.card)) return null;
+    return Object.freeze({ kind:'resolve', anchor, linkNumber:event.linkNumber });
+  }
   if (type === 'chain-negated') {
     const anchor = address(event, true);
     if (!anchor || !validLink(event.linkNumber) || event.stage !== 'negated' || event.negated !== true
@@ -156,7 +164,7 @@ export function publicBoardEffect(event) {
 export function boardEffectKey(effect, chainSequence) {
   if (!effect?.linkNumber) return null;
   const base = `board:${chainSequence}:${effect.linkNumber}`;
-  if (effect.kind !== 'target') return `${base}:negation`;
+  if (effect.kind !== 'target') return `${base}:outcome`;
   const { owner, zoneType, zoneIndex } = effect.anchor;
   return `${base}:target:${zoneType === 'extra' ? 'shared' : owner}:${zoneType}:${zoneIndex ?? ''}`;
 }

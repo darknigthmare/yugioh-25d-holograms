@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 const profiles = Object.freeze({
+  resolve: ['#38edbd', '#e3fff7', 840],
   'negate-activation': ['#ff305c', '#ffd2bb', 1020],
   'negate-effect': ['#c563ff', '#ffecff', 1000],
   target: ['#ffad19', '#fff8ac', 840],
@@ -427,6 +428,18 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         obj.rotation.set(.28,a,.14);
         obj.scale.set(.88,1.4,.88);
       });
+    } else if (kind === 'resolve') {
+      // Draw the two strokes from their shared corner, in camera space.
+      const short = bar('resolve-down', -Math.PI/4, .39, .125, bright);
+      const long = bar('resolve-up', Math.PI/4, .8, .125, bright);
+      animated.push(t => {
+        const a = short.scale.x = phase(t,.05,.22);
+        const b = long.scale.x = phase(t,.2,.44);
+        short.position.set(-.12-.138*(2-a),-.25+.138*(2-a),0);
+        long.position.set(-.12+.283*b,-.25+.283*b,0);
+      });
+      const wave = rim('resolve-pulse',.78,.045,bright);
+      animated.push(t => wave.scale.setScalar(.91+.6*phase(t,.41,.88)));
     } else if (kind === 'equip') {
       for (const side of sides) {
         const link = mesh('equip-link', new THREE.TorusGeometry(.253,.065,6,24), side>0 ? bright : primary);
@@ -448,7 +461,10 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         // visible behind one stroke rather than replaying an attack shield.
         for (const side of sides) {
           const orbit = rim('broken-circuit',.422,.069,primary,glyph,2.34);
-          orbit.rotation.z = 1.185 + (side>0 ? Math.PI : 0);
+          animated.push(t => {
+            orbit.rotation.z = 1.185 + (side>0 ? Math.PI : 0) + side*.8*(1-phase(t,.02,.38));
+            orbit.position.x = side*.07*phase(t,.38,.7);
+          });
         }
         bar('disabled-effect', Math.PI/4,1.35,.132,bright);
       }

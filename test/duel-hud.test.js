@@ -86,6 +86,23 @@ test('public indicators survive the next state projection and reset their timers
   assert.equal(hud.history.children.length, 1);
 });
 
+test('journal sides follow public rolls and LP receipts even outside the participant’s own turn', () => {
+  const { hud } = fixture();
+  const log = hud.recap.timeline;
+  hud.handle({type:'hand-result',nativeHandConfirmed:true,player:3,opponent:2});
+  log.turn=3;
+  hud.handle(dice);
+  hud.handle(life);
+  log.turn=4;
+  hud.handle({...dice,type:'coin-toss',target:'player',results:[true],nativeRollId:2});
+  hud.handle({...dice,private:true,get target(){ return trap(); }});
+  const tones=scope=>log.entries('result',scope).map(row=>row.tone);
+  assert.deepEqual(tones({side:'player'}),['coin','damage','hand']);
+  assert.deepEqual(tones({side:'opponent'}),['dice','hand']);
+  assert.deepEqual(tones({side:'player',turn:3}),['damage']);
+  assert.deepEqual(tones({side:'opponent',turn:4}),[]);
+});
+
 test('compact board and arena consume all mapped effects without double rendering, movement or leaks', () => {
   const { hud, win, zone, timers } = fixture();
   const loc = { owner:'player', zoneType:'main', zoneIndex:0 };
@@ -105,6 +122,7 @@ test('compact board and arena consume all mapped effects without double renderin
       nativeStanceChange:true,nativePositionChange:true,publicReveal:false,card:{} })),
     ...['attach','detach'].map(change=>({ type:'move', nativeMaterial:{change,...loc},hidden:false,faceDown:false,
       to:{ zoneType:change === 'attach' ? 'overlay' : 'graveyard' },card:{} })),
+    { ...source, type:'chain-resolve', stage:'resolved', negated:false, card:{}, linkNumber:3 },
     ...['activation','effect'].map((negation,i)=>({ ...source, type:'chain-negated', negation, negated:true,
       stage:'negated', card:{}, linkNumber:i+1 }))];
   for (const e of events) { hud.handle(e, false); hud.handle(e, false); }

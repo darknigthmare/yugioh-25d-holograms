@@ -656,6 +656,13 @@ test('Field Environment resolver uses the configured base and never uses transla
 });
 
 test('face-down, pending, unresolved and negated candidates cannot reveal an environment', () => {
+  for (const flag of [{hidden:true}, {isHidden:true}, {private:true}, {isPublic:false}, {isSetFaceDown:true}]) {
+    const wrapper = {...flag, get card(){assert.fail('read a private card');}};
+    const card = {...activeFieldCard('24056179'), ...flag, get id(){assert.fail('read a private ID');}};
+    for (const opponentFieldSpell of [wrapper,card,{card}]) {
+      assert.equal(resolveFieldEnvironmentSelection({opponentFieldSpell}).sourceCardId,null);
+    }
+  }
   for (const state of [
     { hidden: true },
     { redacted: true },
@@ -1421,4 +1428,41 @@ test('DuelViewController rolls back a failed Real view and detaches its button o
   fixture.button.dispatch('click');
   await Promise.resolve();
   assert.equal(controller.getMode(), modeAtDisposal);
+});
+
+test('personal Fields follow the resolved public slot, never a hidden or failed activation', async t => {
+  const {registerArtwork} = await import('../src/ui/LocalArtwork.js');
+  const {personalFieldIds} = await import('../src/ui/PersonalField.js');
+  registerArtwork(personalFieldIds.map(id=>({id:Number(id),kind:'art'})), async () => null);
+  t.after(() => registerArtwork([],undefined));
+  const fixture = createDomFixture();
+  const view = new RealDuelView({documentRef:fixture.documentRef,fieldElement:fixture.field,boardElement:fixture.board});
+  const layer = await view.activate({});
+  const active = () => layer.children.find(child=>child.dataset.active==='true');
+  for (const id of personalFieldIds) {
+    for (const flag of [{isSetFaceDown:true}, {resolvedSuccessfully:false}, {fieldActivationState:'pending'}]) {
+      view.update({playerFieldSpell:activeFieldCard(id,1,flag)});
+      assert.equal(active().querySelector('.personal-field'),null);
+    }
+    const card = activeFieldCard(id);
+    view.update({playerFieldSpell:card});
+    const frame = active().querySelector('.personal-field');
+    assert.ok(frame,id);
+    assert.equal(active().dataset.backdropFit,'contain');
+    assert.equal(active().style.backgroundImage,'none');
+    assert.equal(frame.querySelector('.local-artwork').dataset.source,'personal');
+    view.update({playerFieldSpell:card});
+    assert.equal(active().querySelector('.personal-field'),frame);
+    view.deactivate();
+    assert.equal(layer.querySelector('.personal-field'),null);
+    await view.activate({playerFieldSpell:card});
+    assert.ok(active().querySelector('.personal-field'));
+    assert.notEqual(active().querySelector('.personal-field'),frame);
+    view.update({});
+    assert.equal(active().querySelector('.personal-field'),null);
+  }
+  view.update({playerFieldSpell:activeFieldCard('59197169')});
+  assert.equal(active().querySelector('.personal-field'), null);
+  assert.match(active().style.backgroundImage,/59197169/);
+  view.dispose();
 });

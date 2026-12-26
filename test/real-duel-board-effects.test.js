@@ -270,13 +270,13 @@ test('material cues only disclose the public host and reject malformed, private 
   }
 });
 
-test('all twenty cue types use finite bounded geometry and release every GPU resource once', () => {
+test('all twenty-one cue types use finite bounded geometry and release every GPU resource once', () => {
   const anchor = [0,.62,4], source = [4,.62,-5];
   const camera = new THREE.PerspectiveCamera();
   camera.rotation.set(-.4,.6,0);
   const cues = [
     { kind:'target' }, { kind:'equip', source }, { kind:'cancel-target', source },
-    { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
+    { kind:'resolve' }, { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
     { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
     { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' },
     { kind:'stance-attack' }, { kind:'stance-defense' }, { kind:'xyz-attach' }, { kind:'xyz-detach' },
@@ -337,4 +337,43 @@ test('arbitrary world endpoints and missing public sources cannot create a beam'
   for (const input of bad) assert.equal(scene.playBoardEffect(input),false);
   assert.equal(scene._combatEffects.length,0);
   assert.equal(pending.size,0);
+});
+
+test('only a publicly solved link projects a resolution once, never a target or a private source', () => {
+  const { view, scene, translate:t } = fixture();
+  const solving = t({type:72, chain_size:1});
+  assert.equal(publicBoardEffect(solving), null);
+  const event = t({type:73, chain_size:1});
+  const result = publicBoardEffect(event);
+  assert.deepEqual(result, { kind:'resolve', anchor:origin, linkNumber:1 });
+  for (const bad of [{hidden:true}, {private:true}, {faceDown:true}, {negated:true},
+    {stage:'solving'}, {linkNumber:256}, {zoneType:'hand'}, {zoneType:'deck'}]) {
+    assert.equal(publicBoardEffect({...event, ...bad, get card(){return trap();}}), null);
+  }
+  assert.equal(publicBoardEffect({...event, card:{isSetFaceDown:true}}), null);
+  assert.equal(view.playAnimation(event), true);
+  assert.equal(view.playAnimation({...event}), false);
+  assert.equal(scene._combatEffects.length,1);
+  assert.equal(scene._monsterPoses.size,0);
+  assert.equal(view.playAnimation({...event, type:'chain-negated', negated:true, negation:'effect',stage:'negated'}),false);
+  scene.deactivate();
+});
+
+test('one visible destruction splits into a single bounded batch with falling, disposable fragments', async () => {
+  const { createCombatVisualEffect } = await import('../src/ui/CombatVisualEffects.js');
+  const fx = createCombatVisualEffect({kind:'destroy', source:[1,.62,3]});
+  const batch = fx.group.getObjectByName('destruction-fractured-light-shards');
+  assert.equal(batch.count,18);
+  let releases = 0;
+  batch.addEventListener('dispose', () => releases++);
+  const heights = [.1,.45,.99].map(time => {
+    fx.update(time);
+    assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+    return batch.instanceMatrix.array[13];
+  });
+  assert.ok(heights[0] < heights[1] && heights[1] > heights[2] && heights[2] >= 0);
+  fx.dispose();
+  fx.dispose();
+  assert.equal(releases,1);
+  assert.equal(createCombatVisualEffect({kind:'destroy', reducedMotion:true}).group.children.length,0);
 });

@@ -1444,3 +1444,117 @@ test('a map button uses the new zone after a redraw and falls back without answe
   assert.deepEqual(f.results, []);
   assert.equal(f.host.querySelector('.board-placement'), null);
 });
+
+test('a single choice can move between camps, then be cleared, without exposing a face or submitting early', () => {
+  const f = fixture();
+  const here = f.zone(1), there = f.zone(3, 'opponent');
+  const prompt = translateNativePrompt({ type: 15, player: 0, min: 1, max: 1, can_cancel: false,
+    selects: [{ controller: 1, location: 4, sequence: 3, code: 0 }, { controller: 0, location: 4, sequence: 1, code: 0 }]
+  }, { resolveCard: () => assert.fail('Concealed identity') });
+  assert.ok(f.controller.show(prompt.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  here.click();
+  there.click();
+  assert.equal(here.getAttribute('aria-pressed'), 'false');
+  assert.equal(there.getAttribute('aria-pressed'), 'true');
+  assert.match(f.host.querySelector('.board-decision-status').textContent, /autre carte/);
+  there.click();
+  assert.equal(confirm.disabled, true);
+  there.click();
+  here.click();
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(prompt.toResponse(f.results[0]), { type: 5, indicies: [1] });
+});
+
+test('a new single material uses the new payment alone and an invalid one preserves the old choice', () => {
+  for (const type of [20, 23]) {
+    const f = fixture();
+    const [a, b, invalid] = [0, 1, 2].map(n => f.zone(n));
+    const prompt = translateNativePrompt({ type, player: 0, min: type === 20 ? 2 : 1, max: 1,
+      amount: 2, select_max: 0, selects: [2, 2, 1].map((amount, sequence) =>
+        ({ controller: 0, location: 4, sequence, amount, release_param: amount, code: 0 })) });
+    assert.ok(f.controller.show(prompt.request));
+    a.click();
+    assert.equal(b.getAttribute('aria-disabled'), 'false');
+    f.controller.refresh();
+    assert.equal(invalid.getAttribute('aria-disabled'), 'true');
+    b.click();
+    invalid.click();
+    assert.equal(a.getAttribute('aria-pressed'), 'false');
+    assert.equal(b.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(f.results, []);
+    f.host.querySelector('.board-decision-confirm').click();
+    assert.deepEqual(prompt.toResponse(f.results[0]), { type: type === 20 ? 12 : 14, indicies: [1] });
+  }
+});
+
+test('arrow navigation follows the facing player and skips absent cards without changing a selection', () => {
+  const f = fixture();
+  const p = f.zone(1), left = f.zone(4, 'opponent'), right = f.zone(0, 'opponent');
+  const prompt = translateNativePrompt({ type: 15, player: 0, min: 1, max: 1, can_cancel: false,
+    selects: [right, p, left].map(el => ({ controller: +(el !== p), location: 4, sequence: +el.dataset.index, code: 0 })) });
+  assert.ok(f.controller.show(prompt.request));
+  p.click();
+  const move = (from, key, to) => {
+    assert.equal(f.document.dispatch('keydown', from, { key }).prevented, true);
+    assert.equal(f.document.activeElement, to);
+  };
+  move(p, 'ArrowUp', left);
+  move(left, 'ArrowRight', right);
+  move(right, 'Home', left);
+  move(left, 'End', right);
+  move(right, 'ArrowDown', p);
+  assert.equal(f.document.dispatch('keydown', p, { key: 'ArrowUp', altKey: true }).prevented, false);
+  assert.equal(p.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(f.results, []);
+});
+
+test('projected costs use offered values and only the live confirmation can submit after substitution', () => {
+  const f = fixture();
+  const field = f.make('main', f.document.body, { id: 'parallax-container' });
+  field.rect = { left: 0, top: 0, right: 480, bottom: 400 };
+  field.clientWidth = 480;
+  field.clientHeight = 400;
+  f.host.rect = { left: 0, top: 420, right: 400, bottom: 500, width: 400, height: 80 };
+  const callbacks = new Set();
+  Object.assign(f.document.defaultView, {
+    innerWidth: 480, innerHeight: 500,
+    requestAnimationFrame(fn) { callbacks.add(fn); return fn; },
+    cancelAnimationFrame(fn) { callbacks.delete(fn); }
+  });
+  const create = f.document.createElement;
+  f.document.createElement = tag => {
+    const node = create(tag);
+    node.style = {};
+    node.offsetWidth = tag === 'button' ? 106 : 28;
+    node.offsetHeight = tag === 'button' ? 44 : 22;
+    node.remove = () => {
+      if (!node.parentElement) return;
+      node.parentElement.children = node.parentElement.children.filter(el => el !== node);
+      node.parentElement = null;
+    };
+    return node;
+  };
+  const a = f.zone(0), b = f.zone(1);
+  a.rect = { left: 80, top: 120, right: 155, bottom: 225, width: 75, height: 105 };
+  b.rect = { left: 180, top: 120, right: 255, bottom: 225, width: 75, height: 105 };
+  const d = translateNativePrompt({ type: 23, player: 0, amount: 4, min: 1, max: 1, select_max: 0,
+    selects: [4, (4 << 16) | 2].map((amount, sequence) => ({ controller: 0, location: 4, sequence, amount, code: 0 }))
+  }, { resolveCard: () => assert.fail('Hidden card') });
+  assert.ok(f.controller.show(d.request));
+  const direct = () => f.document.querySelector('.board-direct-confirm');
+  assert.deepEqual(f.document.querySelectorAll('.board-zone-marker').map(m => m.textContent), ['4', '2 / 4']);
+  assert.equal(direct(), null);
+  a.click();
+  const stale = direct();
+  b.click();
+  stale.click();
+  assert.deepEqual(f.results, []);
+  assert.equal(callbacks.size, 1);
+  assert.equal(direct().getAttribute('aria-label'), 'Confirmer · M2');
+  direct().click();
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [1] });
+  assert.equal(callbacks.size, 0);
+  assert.equal(f.document.querySelector('.board-selection-guide'), null);
+});

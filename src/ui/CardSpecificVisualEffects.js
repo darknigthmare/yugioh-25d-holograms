@@ -333,13 +333,18 @@ export function populateCardSpecificVisualEffect({ options, profile, group, trav
     const fault = circle('destruction-fracture-ring', .7, travel, true, brightMaterial, Math.PI * 1.65);
     animated.push(progress => {
       const burst = THREE.MathUtils.smoothstep(progress, .08, .8);
+      const flight = Math.max(0, (progress-.08)/.92);
       for (let i = 0; i < 18; i += 1) {
         const a = i * 2.399963, height = 1 - (i + .5) / 18 * 2;
         const radius = Math.sqrt(1 - height * height) * burst * (1.1 + i % 3 * .18);
         pose.rotation.set(i * .7 + progress * 2, i * .3, progress * 3);
         position.copy(travel);
         position.x += Math.cos(a) * radius;
-        position.y += .6 + height * burst * 1.4 - burst * burst * .75;
+        // Absolute time keeps the fall deterministic when seeking or pausing.
+        // Settle all shards above the slot, never under the board.
+        const altitude = .42 + flight*(3.25 + 1.6*height - 5.65*flight);
+        const bounce = .11*Math.sin(Math.PI * THREE.MathUtils.clamp(-altitude/.72,0,1));
+        position.y += Math.max(.085, altitude) + bounce;
         position.z += Math.sin(a) * radius;
         commit(shards, i, position, scale.set(.35, 1.3, .6).multiplyScalar(1 - progress * .7), orientation.copy(pose.quaternion));
       }

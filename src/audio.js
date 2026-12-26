@@ -346,11 +346,11 @@ function attackSound(ctx, pan, destPan, motif) {
   osc.stop(now + 0.45);
 }
 
-export function playExplosion(pan = 0) {
-  playEffect(explosionSound, pan);
+export function playExplosion(pan = 0, battle = false) {
+  playEffect(explosionSound, pan, battle);
 }
 
-function explosionSound(ctx, pan) {
+function explosionSound(ctx, pan, battle) {
   const now = ctx.currentTime;
 
   const noiseSource = ctx.createBufferSource();
@@ -358,7 +358,7 @@ function explosionSound(ctx, pan) {
 
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(1000, now);
+  filter.frequency.setValueAtTime(battle ? 620 : 1650, now);
   filter.frequency.exponentialRampToValueAtTime(100, now + 0.8);
 
   const gain = ctx.createGain();
@@ -373,8 +373,8 @@ function explosionSound(ctx, pan) {
   const metallicGain = ctx.createGain();
 
   metallicOsc.type = 'triangle';
-  metallicOsc.frequency.setValueAtTime(2000, now);
-  metallicOsc.frequency.linearRampToValueAtTime(100, now + 0.6);
+  metallicOsc.frequency.setValueAtTime(battle ? 214 : 1870, now);
+  metallicOsc.frequency.exponentialRampToValueAtTime(battle ? 46 : 192, now + (battle ? .34 : .21));
 
   metallicGain.gain.setValueAtTime(0.08, now);
   metallicGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
@@ -382,6 +382,19 @@ function explosionSound(ctx, pan) {
   metallicOsc.connect(metallicGain);
   metallicGain.connect(pannedOutput(ctx, pan));
 
+  // A short second fracture shares the filtered noise buffer. Battle
+  // impacts keep the single low transient instead.
+  if (!battle) {
+    const crack = ctx.createBufferSource();
+    crack.buffer = noiseSource.buffer;
+    const snap = ctx.createGain();
+    snap.gain.setValueAtTime(.047, now+.073);
+    snap.gain.exponentialRampToValueAtTime(.0001, now+.14);
+    crack.connect(snap);
+    snap.connect(pannedOutput(ctx, pan));
+    crack.start(now+.073);
+    crack.stop(now+.15);
+  }
   noiseSource.start(now);
   metallicOsc.start(now);
 

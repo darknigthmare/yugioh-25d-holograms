@@ -94,10 +94,51 @@ export function sanctuaryReplacementPlayer(prompt, response, constants) {
   return prompt.player;
 }
 
+const NO_FIRE_SUMMON = new Set([
+  42009836, 47084486, // Fossil Dyna and Vanity’s Fiend
+  10963799, 19740112, 46145256, 73356503, 84478195 // non-FIRE Barrier Statues
+]);
+
+// Estimate only the follow-up, never replacement eligibility. The core
+// already provided the list of FIRE cards and still enforces all effects.
+export function sanctuaryRestrictions(runtime, field, player) {
+  const Q = runtime?.constants?.OcgQueryFlags;
+  const own = field?.players?.[player];
+  const result = {
+    banish: false, noSearch: own?.deck_size === 0,
+    noSummon: own?.deck_size === 0 || !!runtime.turnEffects?.usedUlcanix(player),
+    full: own?.monsters?.slice(0, 5).filter(Boolean).length === 5
+  };
+  if (!Q?.STATUS || !Q.CODE || !Q.POSITION || typeof runtime.queryCard !== 'function') return result;
+  for (const controller of [0, 1]) {
+    const zones = field?.players?.[controller];
+    for (const [location, slots] of [[4, zones?.monsters], [8, zones?.spells]]) {
+      for (const [sequence, slot] of (slots ?? []).entries()) {
+        if (![1, 4, 5].includes(slot?.position)) continue;
+        const card = runtime.queryCard({ controller, location, sequence,
+          flags: Q.CODE | Q.POSITION | Q.STATUS | (Q.ALIAS ?? 0) });
+        if (!card?.isPublic || ![1, 4, 5].includes(card.position) || !(card.status & 0x400)
+          || (card.status & 0x4000001)) continue; // disabled or forbidden
+        if (location === 4) {
+          const code = runtime.turnEffects?.activeCode(card, controller, sequence) ?? card.code;
+          if (NO_FIRE_SUMMON.has(code) || (code === 72634965 && controller !== player)) result.noSummon = true;
+          if (code === 61528025 || code === 94853057) result.banish = true;
+          if (code === 71564252) result.noSearch = true;
+        } else {
+          if (card.code === 1149109) result.noSearch = result.noSummon = true; // Deck Lockdown
+          if (card.code === 59305593) result.noSearch = true;
+          if (card.code === 30241314 || card.code === 81674782) result.banish = true;
+        }
+      }
+    }
+  }
+  return result;
+}
+
 // Eligibility (including any changed attributes) belongs to the core.
 // Prefer a useful destruction trigger to losing an attacker, then preserve
 // hand responses. Resolve ties by printed combat power and offered order.
-export function sanctuaryReplacementTarget(prompt, { selectionHint, sanctuaryPlayer, cardReader }) {
+export function sanctuaryReplacementTarget(prompt, { selectionHint, sanctuaryPlayer, cardReader, sanctuaryRestrictions: locks = {} }) {
   if (sanctuaryPlayer !== prompt.player || ![521,521n].includes(selectionHint) ||
       prompt.min !== 1 || prompt.max !== 1 || prompt.can_cancel || typeof cardReader !== 'function' ||
       !Array.isArray(prompt.selects) || prompt.selects.length < 2) return null;
@@ -108,7 +149,10 @@ export function sanctuaryReplacementTarget(prompt, { selectionHint, sanctuaryPla
     const data = cardReader(ref.code);
     // Ulcanix may immediately summon Garunix. Ponix returns and Barong
     // searches next Standby Phase. No Deck contents are inspected.
-    const priority = ref.code === ULCANIX ? 0 : ref.code === PONIX ? 1 : ref.code === BARONG ? 2
+    const freesZone = ref.location === 4 && ref.sequence < 5;
+    const priority = !locks.banish && ref.code === ULCANIX && !locks.noSummon && (!locks.full || freesZone) ? 0
+      : !locks.banish && ref.code === PONIX ? 1
+      : !locks.banish && ref.code === BARONG && !locks.noSearch ? 2
       : keepNativeHandTrap(ref,cardReader) ? 4 : 3;
     const power = Math.max(0,data?.attack ?? 0,data?.defense ?? 0);
     return { index,priority,power };

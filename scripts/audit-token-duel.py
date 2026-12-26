@@ -31,6 +31,58 @@ def fixture(creator):
     return deck
 
 
+def check_projection(page, view):
+    # The marker follows the chosen slot in screen coordinates. Its adjacent
+    # confirmation must leave the hit areas of ALL other choices unobstructed.
+    page.wait_for_function('''() => {
+        const marker = document.querySelector('.board-zone-marker[data-selected="true"]')
+        const action = document.querySelector('.board-direct-confirm')
+        if (!marker?.checkVisibility({visibilityProperty:true}) || !action?.checkVisibility({visibilityProperty:true})
+            || marker.textContent !== 'M1' || getComputedStyle(marker).pointerEvents !== 'none') return false
+        const rect = el => el.getBoundingClientRect()
+        const frame = rect(document.querySelector('#parallax-container'))
+        const zone = rect(document.querySelector('.player-m-zone.board-decision-selected'))
+        const a = rect(action), m = rect(marker)
+        const inside = r => r.left >= frame.left && r.right <= frame.right &&
+            r.top >= frame.top && r.bottom <= frame.bottom
+        const x = r => r.left + r.width/2, y = r => r.top + r.height/2
+        const blocked = [...document.querySelectorAll('.board-decision-target, .real-duel-camera-controls, #board-decision-prompt')]
+            .map(rect).some(r => a.right > r.left && a.left < r.right && a.bottom > r.top && a.top < r.bottom)
+        return a.height >= 44 && inside(a) && inside(m) && !blocked &&
+          Math.abs(x(m)-x(zone)) <= 1 && Math.abs(y(m)-y(zone)) <= 1 &&
+          document.elementFromPoint(x(a),y(a)) === action
+    }''', timeout=15000)
+    state = page.evaluate('''() => {
+        const mode = document.querySelector('#btn-toggle-view').dataset.viewMode
+        const preset = document.querySelector('.real-duel-camera-controls')?.dataset.cameraPreset
+        const action = document.querySelector('.board-direct-confirm').getBoundingClientRect()
+        const marker = document.querySelector('.board-zone-marker[data-selected="true"]').getBoundingClientRect()
+        return {mode, preset:mode === 'real' ? preset : null,
+          marker:[marker.x, marker.y, marker.width, marker.height].map(Math.round),
+          button:[action.x, action.y, action.width, action.height].map(Math.round)}
+    }''')
+    view.setdefault('projectionChecks', []).append(state)
+
+
+def camera_tour(page, view):
+    for mode in ('arena', 'real', 'compact'):
+        board.click(page, '.board-chain-view' if view['touch'] else '#btn-toggle-view', view['touch'])
+        ui.wait_until(page, '''mode => {
+          const toggle = document.querySelector('#btn-toggle-view')
+          return toggle.dataset.viewMode === mode && toggle.getAttribute('aria-busy') !== 'true'
+        }''', mode, timeout=60)
+        page.wait_for_function('''() => !document.querySelector('#duel-board')
+            .getAnimations({subtree:true}).some(a => a.transitionProperty === 'height' && a.playState === 'running')''')
+        if mode == 'real':
+            for preset in ('player', 'diagonal-left', 'diagonal-right', 'console', 'overview'):
+                board.click(page, f'.real-duel-camera-button[data-camera-preset="{preset}"]', view['touch'])
+                ui.wait_until(page, '''p => document.querySelector('.real-duel-camera-controls')
+                    .dataset.cameraPreset === p''', preset)
+                check_projection(page, view)
+        else:
+            check_projection(page, view)
+
+
 def run(page, url, out, view):
     sheep = view['scenario'] == 'sheep'
     creator, tokens, name, english, points, level = (
@@ -102,7 +154,13 @@ def run(page, url, out, view):
                 assert page.locator('.board-placement-slot[aria-pressed="true"]').count() == 1
                 if loc in (0, 4):
                     board.capture(page, out, f'zone-{loc+1}', view)
-                click('.board-decision-confirm')
+                if loc == 0:
+                    check_projection(page, view)
+                    if view.get('cameraTour'):
+                        camera_tour(page, view)
+                    click('.board-direct-confirm')
+                else:
+                    click('.board-decision-confirm')
                 view['placements'].append(loc)
                 ui.wait_until(page, 's => !document.querySelector(s)', zone)
             if not sheep:
@@ -124,6 +182,7 @@ def run(page, url, out, view):
     view['opening'] = ids
     play(creator)
     ui.wait_until(page, '([sel,n]) => document.querySelectorAll(sel).length === n', [OWN, len(tokens)])
+    assert not page.locator('.board-selection-guide').count()
     journal = page.locator('#log-content').text_content()
     view['announcedTokens'] = journal.count('Vous invoquez ' + name)
     assert view['announcedTokens'] == len(tokens) and english not in journal, journal
@@ -223,7 +282,32 @@ def run(page, url, out, view):
     assert page.locator(tab).get_attribute('aria-pressed') == 'true'
     view['tokenFilter'] = page.locator('#duel-recap .duel-recap-list li').all_inner_texts()
     assert view['tokenFilter'] == view['tokenHistory']
+    side = page.get_by_role('combobox', name='Joueur concerné')
+    turn = page.get_by_role('combobox', name='Tour du duel')
+    controls = page.locator('#duel-recap .duel-recap-filters')
+    entries = page.locator('#duel-recap .duel-recap-list li')
+    turn.select_option('1', timeout=3000)
+    side.select_option('player')
+    view['tokenPlayerTurn1'] = entries.all_inner_texts()
+    assert view['tokenPlayerTurn1'] == view['tokenHistory']
+    assert controls.evaluate('el=>el.scrollWidth <= el.clientWidth')
+    assert controls.locator('select, button').evaluate_all(
+        'nodes=>nodes.every(el=>el.getBoundingClientRect().height >= 44)')
     board.capture(page, out, 'token-filter', view)
+    side.select_option('opponent')
+    assert entries.count() == 1 and 'Aucun résultat' in entries.first.inner_text()
+    assert page.locator(tab).text_content() == 'Jetons · 0'
+    assert controls.get_by_role('status').text_content() == '0 entrées'
+    click('#duel-recap .duel-recap-clear')
+    assert side.input_value() == turn.input_value() == ''
+    all_tab = page.locator('#duel-recap [data-filter="all"]')
+    assert all_tab.get_attribute('aria-pressed') == 'true'
+    if not touch:
+        all_tab.press('End')
+        assert page.locator(tab).evaluate('el => document.activeElement === el')
+        assert entries.all_inner_texts() == view['tokenHistory']
+        page.keyboard.press('ArrowLeft')
+        assert page.locator('#duel-recap [data-filter="zone"]').get_attribute('aria-pressed') == 'true'
     click('#duel-recap [data-filter="zone"]')
     assert page.locator('#duel-recap .duel-recap-list li').all_inner_texts() == rows
     click('#duel-recap .duel-recap-close')
@@ -241,6 +325,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT.parent / 'token-duel')
     parser.add_argument('--width', type=int, action='append')
     parser.add_argument('--scenario', choices=('sheep', 'adventurer'), default='sheep')
+    parser.add_argument('--camera-tour', action='store_true', help='Check a live placement through all five 3D cameras.')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()
@@ -259,7 +344,7 @@ def main():
         try:
             for width in args.width or [1440, 390, 320]:
                 height, touch = (844, True) if width < 500 else (1000, False)
-                view = {'width': width, 'height': height, 'touch': touch, 'scenario': args.scenario}
+                view = {'width': width, 'height': height, 'touch': touch, 'scenario': args.scenario, 'cameraTour': args.camera_tour}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

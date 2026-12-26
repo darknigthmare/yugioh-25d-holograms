@@ -668,25 +668,16 @@ function readFiniteSequence(candidate, card) {
   return Number.NEGATIVE_INFINITY;
 }
 
+function concealedField(state) {
+  return state?.hidden === true || state?.isHidden === true || state?.private === true
+    || state?.redacted === true || state?.concealed === true
+    || state?.public === false || state?.isPublic === false
+    || state?.isSetFaceDown === true || state?.isFaceDown === true || state?.faceDown === true
+    || ['hidden','private'].includes(String(state?.visibility ?? '').trim().toLowerCase());
+}
+
 function isCandidateFaceUpAndResolved(candidate, card) {
   const states = [candidate, card];
-  if (states.some(state => (
-    state?.hidden === true
-    || state?.redacted === true
-    || state?.concealed === true
-    || state?.public === false
-    || String(state?.visibility ?? '').trim().toLowerCase() === 'hidden'
-    || String(state?.visibility ?? '').trim().toLowerCase() === 'private'
-  ))) {
-    return false;
-  }
-  if (states.some(state => (
-    state?.isSetFaceDown === true
-    || state?.isFaceDown === true
-    || state?.faceDown === true
-  ))) {
-    return false;
-  }
   if (states.some(state => (
     state?.activationPending === true
     || state?.isPendingActivation === true
@@ -786,17 +777,15 @@ function collectActiveCandidates(gameState) {
   const seenStableKeys = new Set();
 
   for (const entry of collectRawCandidates(gameState)) {
+    // Reject a redacted wrapper before touching its card, then validate
+    // resolution and visibility before reading any identity or passcode.
+    if (concealedField(entry.candidate)) continue;
     const card = getCardFromCandidate(entry.candidate);
-    if (!card || seenObjects.has(card)) continue;
-
-    const cardId = normalizeCardId(card.id ?? card.cardId ?? card.passcode);
-    if (
-      !cardId
-      || !isFieldSpellCandidate(entry.candidate, card)
+    if (!card || seenObjects.has(card) || concealedField(card)
       || !isCandidateFaceUpAndResolved(entry.candidate, card)
-    ) {
-      continue;
-    }
+      || !isFieldSpellCandidate(entry.candidate, card)) continue;
+    const cardId = normalizeCardId(card.id ?? card.cardId ?? card.passcode);
+    if (!cardId) continue;
 
     const sequence = readFiniteSequence(entry.candidate, card);
     const uid = String(card.uid ?? card.instanceId ?? '').trim();

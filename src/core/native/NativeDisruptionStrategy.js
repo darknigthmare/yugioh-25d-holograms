@@ -73,6 +73,7 @@ export function valuableHandResponse(code) {
 // spend the only copy of a response before an opposing GY effect is on chain.
 export function reserveNativeResponse(ref, opposingBackRow, cardReader) {
   if (ref.location !== HAND && ref.location !== SPELL_TRAP) return false;
+  if (ref.location === SPELL_TRAP && ref.code === 12607053 && ref.description === 0n) return true; // Waboku
   const code = disruptionCode(ref, cardReader);
   return code === CROW || code === CALLED || (removals.has(code) && !opposingBackRow);
 }

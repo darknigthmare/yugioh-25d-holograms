@@ -7,7 +7,7 @@ const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'C
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
 const effects = {
-  target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
+  resolve: '✓', target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
   banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
   graveyard: '✦', discard: '↓', 'extra-return': '↑',
   relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●',
@@ -15,7 +15,7 @@ const effects = {
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
 const captions = {
-  target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
+  resolve:'Résolution', target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
   'negate-activation':'Activation annulée', 'negate-effect':'Effet annulé',
   graveyard:'Envoi au Cimetière', discard:'Défausse', 'extra-return':'Retour face visible',
   banish:'Bannissement', control:'Changement de contrôle', swap:'Échange', relocate:'Déplacement',
@@ -237,10 +237,10 @@ export class DuelHUD {
     }, lifetime));
   }
 
-  present(result) {
+  present(result, target = result.target) {
     const { title, values, kind } = result;
     this.recap.timeline.recordLife(result);
-    this.recap.record('result',title,[values.join(' · ')],result.reason || kind);
+    this.recap.record('result',title,[values.join(' · ')],result.reason || kind,kind === 'hand' ? sides : [target]);
     const line = this.doc.createElement('li');
     line.dataset.outcome = result.reason || kind;
     const heading = this.doc.createElement('b');
@@ -285,7 +285,7 @@ export class DuelHUD {
     const result = publicDuelResult(event);
     if (result && (!result.rollId || result.rollId > this.rollId)) {
       if (result.rollId) this.rollId = result.rollId;
-      this.present(result);
+      this.present(result, event.target);
     }
     const fx = publicBoardEffect(event);
     if (!fx || !Object.hasOwn(effects, fx.kind)) return;
@@ -356,6 +356,9 @@ export class DuelHUD {
     const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
     symbol.textContent = (arrow ? '➜' : effects[fx.kind]) + (fx.amount || '');
     if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
+    if (fx.linkNumber && (fx.kind === 'resolve' || fx.kind.startsWith('negate-'))) {
+      symbol.dataset.link = 'M' + fx.linkNumber;
+    }
     layer.append(symbol);
     zone.append(layer);
     this.expire(layer, 950);

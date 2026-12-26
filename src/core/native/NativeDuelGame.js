@@ -1053,6 +1053,7 @@ export class NativeDuelGame {
       ...nativeAttackDefenses(attacker, [...this.playerSpells, ...this.opponentSpells],
         this._statusFlag('EFFECT_ENABLED'), this.runtime.options.cardReader),
       attackerSlot: slot(attacker), defenderSlot: visible ? slot(target) : null,
+      protectedByWaboku: this.runtime.turnEffects?.waboku(this.controllerForSide('opponent')),
       defending: true, direct: !pair.target, atk: attacker.currentAtk, opposingLP: this.playerLP,
       inAttackPosition: attacker.position === 'attack',
       canSet: !attacker.isLinkMonster && !attacker.isToken,
@@ -1072,6 +1073,7 @@ export class NativeDuelGame {
     if (!attacker || attacker.isSetFaceDown || (pair.target && (!target || target.isSetFaceDown))) return null;
     const attacking = attacker.controllerId === 'opponent';
     if (target ? target.controllerId === attacker.controllerId : !attacking) return null;
+    if (this.runtime.turnEffects?.waboku(attacking ? this.playerController : 1 - this.playerController)) return null;
     return { own: attacking ? attacker : target, other: attacking ? target : attacker,
       attacking, opposingLP: this.playerLP };
   }
@@ -1087,7 +1089,8 @@ export class NativeDuelGame {
       if (![30, 30n].includes(prompt.description) || !this._nativeBattleLifecycle.replayOffered
         || this._resolveCard(this._battlePair?.attacker)?.uid !== attacker.uid) return null;
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
-      const yes = continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty);
+      const yes = !this.runtime.turnEffects?.waboku(this.playerController)
+        && continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty);
       return { type: R.SELECT_YESNO, yes };
     }
     // Costs and choices made for another player's attack are independent.
@@ -1109,7 +1112,8 @@ export class NativeDuelGame {
       .sort((a, b) => b.value - a.value)[0]?.index;
     if (prompt.type === M.SELECT_BATTLECMD) {
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
-      const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP);
+      const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP,
+        this.runtime.turnEffects?.waboku(this.playerController));
       if (index != null) {
         const ref = prompt.attacks[index];
         this._aiAttacker = { uid: this._resolveCard(ref)?.uid, direct: defenders.length > 0 && ref.can_direct === true };

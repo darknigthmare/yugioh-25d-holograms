@@ -630,7 +630,7 @@ document.getElementById('btn-open-field-atlas').addEventListener('click', async 
   openDialog(fieldAtlasDialog, document.getElementById('field-atlas-search'));
   try {
     fieldAtlasLoader ||= import('./src/ui/FieldSpellAtlas.js');
-    const [{ FieldSpellAtlas }] = await Promise.all([fieldAtlasLoader, loadJapaneseNames()]);
+    const [{ FieldSpellAtlas }] = await Promise.all([fieldAtlasLoader, loadJapaneseNames(), artworkReady]);
     if (activeDialog !== fieldAtlasDialog) return;
     fieldAtlas ||= new FieldSpellAtlas(fieldAtlasDialog, {
       loadCatalogue: async () => ({ resources: await ensureNativeCatalogue(), toolkit: nativeCatalogueToolkit }),
@@ -5457,7 +5457,7 @@ function handleGameAnimations(event) {
           ? findMonsterZoneElement(boardEl, side, { zoneType, zoneIndex: idx }) : null;
     if (!zoneEl) return;
     if (destroyed) {
-      playExplosion(getZonePan(side, idx));
+      playExplosion(getZonePan(side, idx), event.nativeBattleDestruction === true);
       if (!rendered3D && getMotionDuration(500)) {
         const { x, y } = getLocalCoords(zoneEl, boardEl);
         createExplosion(boardEl, x, y, side === 'player' ? '#ff3300' : '#ff00cc');

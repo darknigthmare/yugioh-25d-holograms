@@ -3,6 +3,7 @@
  * callers render its messages and explicitly answer its selection prompts.
  * Assets/readers are injected so initialization never fetches during a duel.
  */
+import { createNativeTurnEffects } from './NativeTurnEffects.js';
 import { createRemovalProtectionTracker } from './NativeRemovalProtection.js';
 import { sanctuaryReplacementPlayer } from './NativeFieldProtection.js';
 import { loadNativeCoreWasm } from './NativeCoreAssets.js';
@@ -115,6 +116,7 @@ export class NativeDuelRuntime {
     this.sanctuaryPlayer = null;
     this.graveTargets = [];
     this.removalProtection = createRemovalProtectionTracker();
+    this.turnEffects = createNativeTurnEffects();
     this.summonAttempt = null;
     this.errors = [];
   }
@@ -210,6 +212,7 @@ export class NativeDuelRuntime {
         const M = this.constants.OcgMessageType;
         if (message.type !== M?.HINT && message.type !== M?.SELECT_CARD) this.sanctuaryPlayer = null;
         this.removalProtection.observe(message, M);
+        this.turnEffects.observe(message, M);
         // Both timing hints are zero during summon negation. The controller
         // in SPSUMMONING is the destination (e.g. a Kaiju), not necessarily
         // the summoner. Remember only the command player and procedure.
@@ -247,6 +250,7 @@ export class NativeDuelRuntime {
         this.sanctuaryPlayer = null;
         this.graveTargets = [];
         this.removalProtection.reset();
+        this.turnEffects.reset();
         this.summonAttempt = null;
         this.ended = true;
         return { status, prompt: null, messages };
@@ -318,6 +322,7 @@ export class NativeDuelRuntime {
     this.selectionHint = null;
     this.graveTargets = [];
     this.removalProtection.reset();
+    this.turnEffects.reset();
     this.summonAttempt = null;
     this.closed = true;
   }

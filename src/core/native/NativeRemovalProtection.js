@@ -88,14 +88,17 @@ export function nativeRemovalProtection(runtime, controller, zones, cardReader) 
       flags: location === 8 ? flags | (Q.EQUIP_CARD ?? 0) : flags });
     return card?.isPublic && faceUp(card) ? card : null;
   }
-  const monsters = zones.monsters.map((slot, index) => read(slot, index, 4)).filter(Boolean);
-  const active = monsters.filter(enabled);
+  const monsters = zones.monsters.map((slot, index) => read(slot, index, 4));
+  const active = zones.monsters.map((slot, index) => {
+    const card = monsters[index];
+    return enabled(card) ? runtime.turnEffects?.activeCode(card, controller, index) ?? card.code : null;
+  }).filter(Boolean);
   const rows = zones.spells.map((slot, index) => read(slot, index, 8));
-  const grave = active.some(card => card.code === ULTIMATE_SPIRIT)
+  const grave = active.includes(ULTIMATE_SPIRIT)
     || onlyProtectedMonsters(runtime, controller, zones, rows, Q);
-  if (active.some(card => card.code === KNIGHT)) return { grave, spells: true };
+  if (active.includes(KNIGHT)) return { grave, spells: true };
 
-  const sets = active.map(card => protectedSets.get(card.code)).filter(Boolean);
+  const sets = active.map(code => protectedSets.get(code)).filter(Boolean);
   // D - Force requires a face-up Plasma by current name. A negated
   // Plasma still satisfies that condition. D - Force itself must be live.
   const plasma = card => card?.alias === PLASMA;
@@ -103,8 +106,8 @@ export function nativeRemovalProtection(runtime, controller, zones, cardReader) 
     return { grave, spells: true };
   }
   if (runtime.removalProtection?.protectsEvilEye(controller)) sets.push(0x129);
-  const fieldProtected = active.some(card => card.code === ONARI);
-  const castleProtected = active.some(card => card.code === CARRIAGE);
+  const fieldProtected = active.includes(ONARI);
+  const castleProtected = active.includes(CARRIAGE);
   const columnProtected = rows[5]?.code === DEFENSE_ZONE && enabled(rows[5]);
   // Check each occupied slot. A protected Field may coexist with a free
   // Trap, or with another card protected by a different continuous effect.

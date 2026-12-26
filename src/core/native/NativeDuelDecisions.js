@@ -1,5 +1,5 @@
 import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
-import { fieldProtectionChoice, sanctuaryReplacementTarget } from './NativeFieldProtection.js';
+import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
@@ -898,6 +898,7 @@ const GRAVE_TRIGGERS = new Map([
   [30328508, 1], [51023024, 1],             // Shaddoll Squamata, Reeshaddoll Wendi
   [20758643, 1], [57143342, 1],             // Graff and Cir
   [61901281, 0], [99234526, 0],             // Collapserpent and Wyverburster
+  [44455560, 1],                            // Fire King Courtier Ulcanix
   [50720316, 1]                             // Elemental HERO Shadow Mist
 ]);
 const VEILER = 97268402, IMPERMANENCE = 10045474;
@@ -973,7 +974,9 @@ function optionalChainIndex(prompt, options) {
     // together the core instead asks repeatedly via SelectChain. A pass here
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
-    if (triggers) return graveTrigger(ref, code);
+    if (triggers) return graveTrigger(ref, code)
+      || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
+        && [2, 4].includes(ref.location)); // Ponix, summon from hand or search on summon
     if (opposingLink && shouldChainDisruption(ref, prompt.player, options)) return true;
     if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
       return END_PHASE_TRIGGERS.has(code) && ref.description === (BigInt(code) << 20n) + 1n;
@@ -1129,11 +1132,14 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
-    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal)
+    const sanctuary = kind === 'SELECT_CARD' && options.sanctuaryPlayer === prompt.player
+      && [521, 521n].includes(options.selectionHint);
+    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal || sanctuary)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();
       options.chain = field?.chain;
       options.opposingZones = field?.players?.[1 - prompt.player];
+      if (sanctuary) options.sanctuaryRestrictions = sanctuaryRestrictions(runtime, field, prompt.player);
       if (removal) {
         options.removalProtection = nativeRemovalProtection(runtime, 1 - prompt.player, options.opposingZones, options.cardReader);
       }

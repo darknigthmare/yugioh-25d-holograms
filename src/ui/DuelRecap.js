@@ -120,25 +120,31 @@ export class DuelTimeline {
     this.step = null;
     this.turn = 0;
   }
-  add(kind,title,lines,tone=kind) {
-    const row = { kind,title,lines,tone,turn:this.turn };
+  add(kind,title,lines,tone=kind,participants=[]) {
+    // Index public participants, never the active player or words in a card name.
+    const row = { kind,title,lines,tone,turn:this.turn,sides:sides.filter(side=>participants.includes(side)) };
     this.rows.unshift(row);
     if (this.rows.length > 64) this.rows.pop();
     return row;
   }
   recordZone(title, position, fx, event) {
     const tokens = tokenMovementLines(fx,event);
-    if (!tokens.length) return this.add('zone', title, [position]);
-    return this.addToken(title,tokens);
+    const participants = [fx?.source?.owner,fx?.anchor?.owner];
+    if (!tokens.length) return this.add('zone',title,[position],'zone',participants);
+    return this.addToken(title,tokens,participants);
   }
-  addToken(title,lines) {
-    const row = this.add('zone',title,lines);
+  addToken(title,lines,participants) {
+    const row = this.add('zone',title,lines,'zone',participants);
     row.token = true;
     return row;
   }
-  entries(filter) {
-    if (filter === 'all') return this.rows;
-    return this.rows.filter(row => filter === 'token' ? row.token === true : row.kind === filter);
+  entries(filter,{side,turn}={}) {
+    return this.rows.filter(row => {
+      if (turn != null && row.turn !== turn) return false;
+      if (filter === 'token' ? !row.token : filter !== 'all' && row.kind !== filter) return false;
+      const participants = filter === 'token' && row.tokenSides ? row.tokenSides : row.sides;
+      return side == null || participants.includes(side);
+    });
   }
   // These are receipts already validated by publicDuelResult. The native
   // DAMAGE message does not say whether battle or an effect was the cause.
@@ -165,7 +171,7 @@ export class DuelTimeline {
       const position = slot(event.zoneType, event.zoneIndex);
       if (!position) return null;
       const name = publicTokenName(event.card,event.target);
-      return name ? this.addToken(title, [actor(event.target)+' · '+position+' · '+name]) : null;
+      return name ? this.addToken(title, [actor(event.target)+' · '+position+' · '+name], [event.target]) : null;
     }
     if (['chain-pop','chain-negated','chain-resolve','chain-end','target'].includes(event.type)) {
       if (event.type==='target' && (!Number.isInteger(event.linkNumber)
@@ -183,6 +189,8 @@ export class DuelTimeline {
       this.chainRow.title = title+(negated.length ? ' · '+negated.map(row=>'M'+row.n+' '+row.state.toLowerCase()).join(', ') : '');
       this.chainRow.lines = lines;
       this.chainRow.targets = rows.map(row=>row.targets.map(loc=>actor(loc.side)+' · '+loc.name));
+      this.chainRow.sides = sides.filter(side=>rows.some(row=>row.source?.side===side
+        || row.targets.some(target=>target.side===side)));
       this.chainRow.tone = negated.length ? 'cancel' : 'chain';
       return this.chainRow;
     }
@@ -206,7 +214,12 @@ export class DuelTimeline {
       const position = slot(event.zoneType,event.zoneIndex);
       if (!position || !sides.includes(event.target) || position!==(path.side===event.target ? path.source:path.destination)) return null;
       const name = publicTokenName(event.card,event.target);
-      if (name) row.token = true;
+      if (name) {
+        row.token = true;
+        // A battle involves both players, but only one may have lost a Token.
+        row.tokenSides ??= [];
+        if (!row.tokenSides.includes(event.target)) row.tokenSides.push(event.target);
+      }
       const label=actor(event.target)+' · '+position+(name ? ' · '+name : '');
       if (!this.step.destroyed.includes(label)) this.step.destroyed.push(label);
       return row;
@@ -239,7 +252,7 @@ export class DuelTimeline {
         || event.replayCount<=this.attack.count)) return null;
       if (!again && id===this.attack?.id) return null;
       this.calculation = this.step = null;
-      const row = again ? this.attack.row : this.add('battle','Attaque déclarée',[path.label]);
+      const row = again ? this.attack.row : this.add('battle','Attaque déclarée',[path.label],'battle',sides);
       if (again) { row.title='Attaque rejouée'; row.lines.push('Replay · '+path.label); }
       this.attack = { id,row,path,count:again?event.replayCount:0 };
       return row;
@@ -312,13 +325,49 @@ export class DuelRecap {
       const button=make('button',null,name);
       button.type='button';
       button.dataset.filter=key;
-      button.addEventListener('click',()=>{this.filter=key;this.render();this.list.scrollTop=0;});
+      button.addEventListener('click',()=>{this.filter=key;this.applyFilters();});
       this.tabs.append(button);
     }
+    this.tabs.addEventListener('keydown',event=>{
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const buttons = [...this.tabs.children];
+      const index = buttons.indexOf(event.target);
+      const destination = { Home:0, End:buttons.length-1, ArrowLeft:(index+buttons.length-1)%buttons.length,
+        ArrowRight:(index+1)%buttons.length };
+      if (index<0 || !Object.hasOwn(destination,event.key)) return;
+      event.preventDefault();
+      const button = buttons[destination[event.key]];
+      button.focus();
+      button.click();
+    });
+    const controls=make('div','duel-recap-filters');
+    const select=(name,label,all)=>{
+      const box=make('select','duel-recap-'+name);
+      box.setAttribute('aria-label',label);
+      box.append(this.option('',all));
+      box.addEventListener('change',()=>this.applyFilters());
+      controls.append(box);
+      return box;
+    };
+    this.side=select('side','Joueur concerné','Tous les joueurs');
+    for (const side of sides) this.side.append(this.option(side,actor(side)));
+    this.turn=select('turn','Tour du duel','Tous les tours');
+    this.count=make('span','duel-recap-count');
+    this.count.setAttribute('role','status');
+    this.clear=make('button','duel-recap-clear','Réinitialiser');
+    this.clear.type='button';
+    this.clear.setAttribute('aria-label','Réinitialiser les filtres');
+    this.clear.addEventListener('click',()=>{
+      this.filter='all';
+      this.side.value=this.turn.value='';
+      this.applyFilters();
+      this.tabs.firstElementChild.focus();
+    });
+    controls.append(this.count,this.clear);
     this.list=make('ol','duel-recap-list');
     this.list.tabIndex=0;
     this.list.setAttribute('aria-label','64 dernières entrées, les plus récentes en premier');
-    this.dialog.append(head,this.context,this.tabs,this.list);
+    this.dialog.append(head,this.context,this.tabs,controls,this.list);
     doc.body.append(this.dialog);
     this.trigger.addEventListener('click',event=>{
       event.stopPropagation();
@@ -338,7 +387,13 @@ export class DuelRecap {
     this.guide=null;
     this.choice=null;
     this.filter='all';
+    if (this.ready) {
+      this.side.value='';
+      this.turn.replaceChildren(this.turn.firstElementChild);
+      this.count.textContent='';
+    }
     this.trigger.hidden=true;
+    this.displayed=[];
     this.list?.replaceChildren();
     this.context?.replaceChildren();
   }
@@ -364,29 +419,75 @@ export class DuelRecap {
     this.trigger.dataset.pending=String(Boolean(this.choice));
     this.trigger.setAttribute('aria-label',label+'. '+instruction+'. Ouvrir le journal du duel');
     this.trigger.title='Journal du duel · '+(this.choice || detail);
-    if (this.dialog.open) this.render();
+    this.requestRender();
   }
-  record(kind,title,lines,tone) {
-    this.timeline.add(kind,title,lines,tone);
-    if (this.dialog.open) this.render();
+  record(kind,title,lines,tone,participants) {
+    this.timeline.add(kind,title,lines,tone,participants);
+    this.requestRender();
   }
   recordZone(title,position,fx,event) {
     this.timeline.recordZone(title,position,fx,event);
-    if (this.dialog.open) this.render();
+    this.requestRender();
   }
   handle(event) {
-    if (this.timeline.receive(event) && this.dialog.open) this.render();
+    if (this.timeline.receive(event)) this.requestRender();
+  }
+  requestRender() {
+    // A native batch may add several receipts and update the same Chain.
+    if (!this.dialog.open || this.renderPending) return;
+    this.renderPending=true;
+    queueMicrotask(()=>{
+      this.renderPending=false;
+      if (this.dialog.open && this.guide) this.render();
+    });
+  }
+  option(value,label) {
+    const option=this.make('option',null,label);
+    option.value=String(value);
+    return option;
+  }
+  applyFilters() {
+    this.list.scrollTop=0;
+    this.render();
+  }
+  updateTurns(turn) {
+    const turns=new Set(this.timeline.rows.map(row=>row.turn));
+    if (this.timeline.turn) turns.add(this.timeline.turn);
+    // Keep an expired selection explicit and empty until the user clears it.
+    if (turn!=null) turns.add(turn);
+    const ordered=[...turns].sort((a,b)=>b-a);
+    const options=this.turn.options;
+    if (options.length===ordered.length+1 && ordered.every((n,i)=>String(n)===options[i+1].value)) return;
+    this.turn.replaceChildren(options[0],...ordered.map(n=>this.option(n,n?'Tour '+n:'Avant le duel')));
+    this.turn.value=turn==null?'':String(turn);
   }
   render() {
+    // When reading older entries, anchor to the first visible receipt. Stay
+    // at the top if already following live play or changing the filters.
+    let anchor, offset;
+    if (this.list.scrollTop>0) {
+      const top=this.list.getBoundingClientRect().top;
+      const index=[...this.list.children].findIndex(item=>item.getBoundingClientRect().bottom>top);
+      anchor=this.displayed[index];
+      if (anchor) offset=this.list.children[index].getBoundingClientRect().top;
+    }
     const {label,detail}=this.guide;
-    this.context.replaceChildren(this.make('strong',null,label),
-      this.make('p',null,this.choice ? this.choice+'. Fermez le journal pour répondre.' : detail));
+    const hint=this.choice ? this.choice+'. Fermez le journal pour répondre.' : detail;
+    if (this.context.textContent!==label+hint) {
+      this.context.replaceChildren(this.make('strong',null,label),this.make('p',null,hint));
+    }
+    const scope={ side:this.side.value || null, turn:this.turn.value==='' ? null : Number(this.turn.value) };
+    this.updateTurns(scope.turn);
+    const rows=this.timeline.entries(this.filter,scope);
+    const count=rows.length+(rows.length===1?' entrée':' entrées');
+    if (this.count.textContent!==count) this.count.textContent=count;
+    this.clear.disabled=this.filter==='all' && !scope.side && scope.turn==null;
     for (const button of this.tabs.children) {
       button.setAttribute('aria-pressed',String(button.dataset.filter===this.filter));
-      if (button.dataset.filter==='token') button.textContent='Jetons · '+this.timeline.entries('token').length;
+      if (button.dataset.filter==='token') button.textContent='Jetons · '+this.timeline.entries('token',scope).length;
     }
     const items=[];
-    for (const row of this.timeline.entries(this.filter)) {
+    for (const row of rows) {
       const item=this.make('li');
       item.dataset.tone=row.tone;
       item.append(this.make('small',null,(row.turn?'T'+row.turn+' · ':'')+filters[row.kind]),
@@ -412,8 +513,11 @@ export class DuelRecap {
       }
       items.push(item);
     }
-    if (!items.length) items.push(this.make('li','duel-recap-empty',this.filter==='token'
-      ? 'Aucune action de Jeton dans les 64 dernières entrées.' : 'Aucune entrée pour le moment.'));
+    if (!items.length) items.push(this.make('li','duel-recap-empty',this.clear.disabled
+      ? 'Aucune entrée pour le moment.' : 'Aucun résultat pour ces filtres dans les 64 dernières entrées.'));
     this.list.replaceChildren(...items);
+    this.displayed=rows;
+    const index=anchor ? rows.indexOf(anchor) : -1;
+    if (index!==-1) this.list.scrollTop+=items[index].getBoundingClientRect().top-offset;
   }
 }

@@ -13,8 +13,11 @@ function matchup(attack, defender, difficulty) {
   return { margin, damage: defense ? 0 : Math.max(0, margin), hidden: false };
 }
 
-export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp) {
+export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, protectedByWaboku = false) {
   const forced = !prompt.to_m2 && !prompt.to_ep;
+  // Waboku stops damage and battle destruction for the rest of the turn.
+  // Leave mandatory attacks and their legal targets entirely to the core.
+  if (!forced && protectedByWaboku && difficulty !== 'easy') return null;
   let best = null;
   for (const [index, ref] of prompt.attacks.entries()) {
     const card = resolve(ref);
@@ -84,7 +87,7 @@ export function useNativeBattleBoost(code, description, battle) {
 // These are the only optional attack triggers used below. Utopia can
 // legally negate its controller's own attack. Do not spend a material on it.
 const UTOPIA = 84013237, FADER = 19665973, SCARECROW = 18964575;
-const ROYAL_DECREE = 51452091, WIDESPREAD_RUIN = 77754944;
+const WABOKU = 12607053, ROYAL_DECREE = 51452091, WIDESPREAD_RUIN = 77754944;
 const LUMENIZE = 57115864, JAVELIN = 96355986;
 
 // Tactical estimates for public continuous effects at attack declaration.
@@ -133,7 +136,7 @@ export function attackDefenseTarget(prompt, { attack, chain, selectionHint, card
 
 function threatened(attack) {
   if (!attack) return true;
-  if (!attack.defending) return false;
+  if (!attack.defending || attack.protectedByWaboku) return false;
   if (!attack.inAttackPosition) return true; // Some monsters use DEF to attack.
   if (attack.direct) return attack.atk > 0;
   if (attack.defender == null) return true;
@@ -158,6 +161,8 @@ export function useNativeAttackTrigger(ref, { attack, cardReader }) {
 // different requirements on the declared attack.
 function defensiveTrapRank(code, attack) {
   if (attack?.decree) return 0;
+  // Protects the player and their monsters, without affecting the attacker.
+  if (code === WABOKU) return attack?.defending && !attack.protectedByWaboku ? 3 : 0;
   // Javelin only reads ATK to gain LP. Lumenize applies its boost to
   // another card independently of the success of the attack negation.
   if (attack?.trapsIneffective && code !== JAVELIN && code !== LUMENIZE) return 0;
@@ -191,7 +196,7 @@ function defensiveTrapRank(code, attack) {
 }
 
 export function nativeAttackResponse(prompt, { attack, chain, cardReader }, triggers) {
-  if (attack?.defending === false || !Array.isArray(chain)) return null;
+  if (attack?.defending === false || attack?.protectedByWaboku || !Array.isArray(chain)) return null;
   // A mandatory attack trigger can open the chain first, clearing the
   // timing bits. In this case require an active opposing attack on the
   // synchronized board. Never stack a second defense behind our own.

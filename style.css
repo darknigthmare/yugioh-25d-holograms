@@ -6228,3 +6228,56 @@ ol.ydk-list {padding-left:24px}
   #duel-recap .duel-recap-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #duel-recap .duel-recap-tabs button { padding-inline: 3px; }
 }
+
+/* The camera projects the slot, the player reads and confirms it upright. */
+body.modal-open .board-selection-guide { display:none; }
+.board-selection-guide {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 9;
+}
+.board-zone-marker, .board-direct-confirm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid #65f8ff;
+  color: #b7fcff;
+  background: #051321ee;
+  box-shadow: 0 2px 6px #000b;
+  white-space: nowrap;
+  font: 700 13px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.board-zone-marker {
+  min-width: 24px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  text-align: center;
+}
+.board-zone-marker[data-selected="true"] { color: #142031; background: #ffda72; border-color: #fff3bb; }
+.board-zone-marker[data-unavailable="true"] { color: #abb9c5; border-color: #808a96; text-decoration: line-through; }
+.board-direct-confirm {
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: #081b24;
+  background: #69eee8;
+  border-color: #c5fffa;
+  border-radius: 9px;
+}
+.board-direct-confirm:hover, .board-direct-confirm:focus-visible { background: #fff1b1; outline: 2px solid #ffdc92; }
+/* Keep measurements available while a marker is outside the visible field. */
+.board-selection-guide > [hidden] { display: block !important; visibility: hidden; pointer-events: none; }
+
+/* Personal Field files stay inside the same camera plane as the Atlas. */
+.personal-field { position:absolute; inset:0; pointer-events:none; }
+.personal-field > .local-artwork[data-crop] { width:100cqmin; height:100cqmin; margin:auto; }
+.atlas-import { display:block; position:relative; width:100%; aspect-ratio:1; background:#060b10; border-radius:9px; overflow:hidden; }
+.field-atlas-comparison img[hidden] { display:none; }
+.field-atlas-detail.atlas-art-only[data-mode="study"] .field-atlas-comparison { grid-template-columns:minmax(0,1fr); }
+.field-atlas-detail.atlas-art-only[data-mode="study"][data-focus="card"] figure:first-child { display:block; }

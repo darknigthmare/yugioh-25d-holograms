@@ -72,6 +72,9 @@ test('an offline response can be retried and a stale load cannot reopen a closed
   assert.equal(view.expand.hidden, false);
   assert.match(view.emptyMessage.textContent, /illustré/);
   assert.equal(view.drawn, undefined);
+  const local = {...view, scope:{value:'illustrated'}};
+  await FieldSpellAtlas.prototype.loadSupplement.call(local);
+  assert.equal(local.drawn,true);
   view.loadCatalogue = async () => ({ resources, toolkit });
   const held = FieldSpellAtlas.prototype.loadSupplement.call(view);
   FieldSpellAtlas.prototype.close.call(view);
@@ -79,7 +82,9 @@ test('an offline response can be retried and a stale load cannot reopen a closed
   assert.equal(view.supplement, undefined);
   assert.equal(view.drawn, undefined);
   view.visible = true;
-  await FieldSpellAtlas.prototype.loadSupplement.call(view);
+  const loading = FieldSpellAtlas.prototype.loadSupplement.call(view);
+  view.generation++; // A search changes the current selection.
+  await loading;
   assert.equal(view.drawn, true);
   assert.equal(view.supplement.length, 5);
 });

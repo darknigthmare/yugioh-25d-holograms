@@ -19,13 +19,15 @@ function journal(ui) {
   });
   return {timeline,context:null,feed(message) {
     for (const event of ui.translateNativeVisualEvents(message,this.context).events) {
+      // The standalone harness has no HUD.update. Mirror the public NEW_TURN counter.
+      timeline.turn = this.context.nativeTurnCount;
       hud.handle(event,true);
       hud.handle(event,true);
     }
   }};
 }
 
-export async function auditTokenJournal(baseline) {
+export async function auditTokenJournal(baseline, inspect) {
   const inputs = await loadNativeAuditInputs();
   const core = await inputs.coreModule.default({...inputs.initializer,sync:true});
   const {OcgLocation:L,OcgPosition:P} = inputs.coreModule;
@@ -97,6 +99,7 @@ export async function auditTokenJournal(baseline) {
         const summons = rows.filter(r=>r.title==='Jeton invoqué' && r.lines.some(l=>l.includes('Jeton Fluffy')));
         assert.equal(summons.length,2,id);
         row[view.version] = {named:named.length,filtered:view.timeline.entries?.('token').length??0};
+        inspect?.(id,view.timeline,view.version);
         if (view.version!=='V26') continue;
         row.lines = named.flatMap(r=>r.lines);
         assert.equal(named.length,count,id+' '+JSON.stringify(rows));

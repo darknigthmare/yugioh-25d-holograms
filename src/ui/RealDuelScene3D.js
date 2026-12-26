@@ -424,6 +424,12 @@ export class RealDuelScene3D {
       else if (this.active) this.start();
     };
     this._boundResize = () => this.resize();
+    this._boundShadowRestore = () => {
+      // WebGLRenderer replaces its internal shadow manager on restoration.
+      if (this.disposed || !this._directionalLight) return;
+      this._configureArenaShadows(this._width, true);
+      if (this.active && !this.documentRef?.hidden) this.render();
+    };
   }
 
   getCamera() {
@@ -784,14 +790,46 @@ export class RealDuelScene3D {
     renderer.setPixelRatio?.(
       Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit)
     );
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.canvas.addEventListener?.('webglcontextrestored', this._boundShadowRestore);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     this.root.appendChild(this.canvas);
     this.root.dataset.webglAvailable = 'true';
     return renderer;
+  }
+
+  _releaseArenaShadows() {
+    const shadow = this._directionalLight?.shadow;
+    if (!shadow) return;
+    shadow.dispose();
+    // Three reallocates on the next shadow pass only for a null map.
+    shadow.map = null;
+    shadow.mapPass = null;
+  }
+
+  _configureArenaShadows(width, force = false) {
+    const shadow = this._directionalLight?.shadow;
+    if (!shadow) return;
+    const size = width <= 600 ? 512 : 1024;
+    if (!force && shadow.mapSize.x === size) return;
+    if (shadow.map || shadow.mapPass) this._releaseArenaShadows();
+    shadow.mapSize.set(size, size);
+    // The projected platform and consoles occupy [-12.2,12.6] on both
+    // axes, at depths 12.8–34.1. Leave a margin for the ground shadow.
+    Object.assign(shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 8, far: 44 });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.00025;
+    shadow.normalBias = 0.6 * (28 / size);
+    // Only the static arena casts. Camera moves, emissive signals and
+    // the public event rings never change this light-space depth map.
+    shadow.autoUpdate = false;
+    shadow.needsUpdate = true;
+    if (this.renderer?.shadowMap) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+    if (this.root?.dataset) this.root.dataset.shadowMapSize = String(size);
   }
 
   _createScene() {
@@ -806,11 +844,7 @@ export class RealDuelScene3D {
     this._directionalLight = new THREE.DirectionalLight('#fff4dc', 2.2);
     this._directionalLight.position.set(-7, 18, 14);
     this._directionalLight.castShadow = true;
-    this._directionalLight.shadow.mapSize.set(1024, 1024);
-    this._directionalLight.shadow.camera.left = -22;
-    this._directionalLight.shadow.camera.right = 22;
-    this._directionalLight.shadow.camera.top = 28;
-    this._directionalLight.shadow.camera.bottom = -15;
+    this._configureArenaShadows(this._width, true);
     this.scene.add(this._directionalLight);
 
     const groundGeometry = new THREE.CircleGeometry(48, 48);
@@ -1108,7 +1142,14 @@ export class RealDuelScene3D {
       color(this.environment.fog?.color, palette.background),
       Math.min(0.065, Math.max(0.002, Number(this.environment.fog?.density) * 0.09 || 0.012))
     );
-    this._groundMaterial?.color?.set('#0b0f0d');
+    // Balance the bounce and contact shadow on the WebGL surfaces only.
+    // The CSS artwork remains untouched behind a transparent receiver.
+    const raw = Number(this.environment.lighting?.intensity);
+    const intensity = Number.isFinite(raw) ? THREE.MathUtils.clamp(raw, 0.35, 1.25) : 0.8;
+    if (this._groundMaterial) {
+      this._groundMaterial.color.set('#0b0f0d');
+      this._groundMaterial.opacity = 0.16 + 0.20 * intensity;
+    }
     this._applyEnvironmentSurfaceMaterials(palette, accent, tint);
     for (const material of this._accentMaterials) {
       material.color.copy(accent);
@@ -1117,16 +1158,11 @@ export class RealDuelScene3D {
     this._hemiLight?.color?.set(this.environment.lighting?.ambient);
     this._hemiLight?.groundColor?.set(palette.ground);
     if (this._hemiLight) {
-      this._hemiLight.intensity = Math.max(
-        0.35,
-        Number(this.environment.lighting?.intensity) || 0.8
-      );
+      this._hemiLight.intensity = Math.max(0.65, intensity);
     }
     this._directionalLight?.color?.set(this.environment.lighting?.directional);
     if (this._directionalLight) {
-      this._directionalLight.intensity = 1.5 + (
-        Number(this.environment.lighting?.intensity) || 0.8
-      );
+      this._directionalLight.intensity = 1.5 + intensity;
     }
     if (this.root) {
       this.root.dataset.environmentId = this.environment.id;
@@ -1565,6 +1601,7 @@ export class RealDuelScene3D {
     if (nextWidth === this._width && nextHeight === this._height) return true;
     this._width = nextWidth;
     this._height = nextHeight;
+    this._configureArenaShadows(nextWidth);
     this._cameraTransition = null;
     this.root?.removeAttribute?.('data-camera-transitioning');
     if (!this._requiresAnimationFrame()) this._stopFrameLoop();
@@ -1677,6 +1714,8 @@ export class RealDuelScene3D {
     this._duelistAvatars.clear();
     this._duelistGestures.clear();
     this._duelistGestureEvents = new WeakSet();
+    this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
+    this._releaseArenaShadows();
     disposeObject3D(this.scene);
     this.scene?.clear?.();
     this.renderer?.renderLists?.dispose?.();

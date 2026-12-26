@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
-import { artworkCatalogue, sourceOf, missingCsv, importArtwork, inspectArtwork,
+import { artworkCatalogue, sourceOf, missingCsv, missingFrench, frenchReviewCsv, importArtwork, inspectArtwork,
   imageType, artworkFileId, officialSearch } from '../src/ui/ArtworkStorage.js';
 import { registerArtwork, artworkOrigin, mountArtwork } from '../src/ui/LocalArtwork.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
@@ -15,6 +15,16 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   const included = items.filter(item => sourceOf(item) !== 'missing');
   assert.equal(items.length,14356);
   assert.equal(included.length,498);
+  const review = items.filter(missingFrench);
+  assert.equal(review.length,122);
+  assert.equal(review.filter(item=>item.limit != null).length,8);
+  assert.equal(review.filter(item=>item.identity.cid).length,116);
+  const lines = frenchReviewCsv(items).trimEnd().split('\r\n');
+  assert.equal(lines.length,123);
+  assert.ok(lines.slice(1).every(row=>row.includes('request_locale=fr')));
+  assert.ok(lines.find(row=>row.startsWith('"68811206";')).includes('ope=1&keyword=Tyler'));
+  assert.ok(!lines.some(row=>row.startsWith('"483";')));
+  assert.equal(frenchReviewCsv(included).trimEnd().split('\r\n').length,1+included.filter(missingFrench).length);
   assert.equal(included.filter(row => row.limit !== null).length,483);
   assert.equal(items.filter(row => row.limit > 0).length,13693);
   assert.equal(sourceOf(map.get(43422537)),'front');

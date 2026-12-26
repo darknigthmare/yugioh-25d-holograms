@@ -1,3 +1,4 @@
+import { paintPersonalField, personalField } from './PersonalField.js';
 import {
   isSafeFieldEnvironmentBackdropUrl,
   resolveFieldEnvironmentSelection
@@ -680,6 +681,7 @@ export class RealDuelView {
 
   _applyBackdropCrossfade({
     backgroundImage,
+    personalId,
     backdropFilter,
     backdropFit = 'cover',
     visualKey
@@ -696,6 +698,7 @@ export class RealDuelView {
     const nextLayer = this.backdropLayers[nextIndex];
     if (!nextLayer) return false;
 
+    paintPersonalField(nextLayer, personalId);
     nextLayer.style.backgroundImage = backgroundImage;
     // Keep the decoded image local to its fade slot. The other layer may
     // still show a previous illustration or the neutral base during loading.
@@ -819,6 +822,7 @@ export class RealDuelView {
   _requestBackdropTransition({
     backdropUrl,
     backdropCss,
+    personalId,
     fallbackBackdropCss,
     backdropFilter,
     backdropFit = 'cover',
@@ -837,6 +841,7 @@ export class RealDuelView {
     ) {
       return this._applyBackdropCrossfade({
         backgroundImage: finalBackgroundImage,
+        personalId,
         backdropFilter,
         backdropFit,
         visualKey: finalVisualKey
@@ -1080,6 +1085,13 @@ export class RealDuelView {
   deactivate() {
     if (this.disposed) return false;
     this.active = false;
+    // A file can be removed or replaced while this view is inactive.
+    for (const layer of this.backdropLayers) {
+      const frame = layer.querySelector?.('.personal-field');
+      if (!frame) continue;
+      frame.remove();
+      this._backdropVisualKey = this._backdropTargetVisualKey = null;
+    }
     // A Chain can finish while another visual mode owns the duel callbacks.
     this._animationChainSequence += 1;
     for (const zone of this.boardElement?.querySelectorAll?.('.has-real-hologram-model') || []) {
@@ -1148,8 +1160,11 @@ export class RealDuelView {
     const backdropCss = showReference ? `url("${url}")` : 'none';
     const fallbackBackdropCss = 'none';
     const backdropFilter = 'none';
-    const backdropFit = showReference ? 'contain' : 'cover';
+    const personalId = selection.isFallback && personalField(selection.sourceCardId)
+      ? selection.sourceCardId : null;
+    const backdropFit = showReference || personalId ? 'contain' : 'cover';
     const backdropVisualKey = [
+      personalId,
       backdropCss,
       fallbackBackdropCss,
       backdropFilter,
@@ -1210,6 +1225,7 @@ export class RealDuelView {
       `${Number(environment.transitionDuration) || 0}ms`
     );
     this._requestBackdropTransition({
+      personalId,
       backdropUrl: environment.backdropUrl,
       backdropCss,
       fallbackBackdropCss,

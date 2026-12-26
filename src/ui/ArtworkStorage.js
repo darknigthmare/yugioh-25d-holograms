@@ -155,16 +155,39 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
   return report;
 }
 
-export function missingCsv(items) {
+function csv(rows) {
   const quote = value => {
     const text = String(value);
     return '"' + (/^[\s\uFEFF]*[=+@-]/.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
   };
+  return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
+}
+
+export function missingCsv(items) {
   const rows = [['Identifiant','Nom du jeu','Fichier attendu','Nom français','Numéro imprimé','Référence','CID','Type de lien','Konami','Fiche de référence']];
   for (const {id,card} of items.filter(item => sourceOf(item) === 'missing')) {
     const identity = cardIdentity(id);
     rows.push([id,card.name,id + '.jpg',identity?.fr || '',identity?.passcode || '',
       identity?.editions[0] || identity?.unnumbered[0]?.name || '',identity?.cid || '',identity?.cid ? 'Fiche' : 'Recherche',officialSearch(card),cardReference(card)?.url || '']);
   }
-  return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
+  return csv(rows);
+}
+
+// The three sources remain distinct. An announced title is searchable,
+// but must never become the printed title of an earlier edition.
+export const missingFrench = ({identity}) => !identity.fr && !identity.masterDuel && !identity.announced;
+
+export function frenchReference(card) {
+  const url = new URL(officialSearch(card));
+  url.searchParams.set('request_locale','fr');
+  return url.href;
+}
+
+export function frenchReviewCsv(items) {
+  const rows = [['Identifiant','Nom du jeu','Numéro imprimé','Catalogue','Éditions','CID','Référence','Vérification en français']];
+  for (const {id,card,identity,limit} of items.filter(missingFrench)) {
+    rows.push([id,identity.en || card.name,identity.passcode || '',limit == null ? 'Hors TCG' : 'TCG',
+      identity.editions.join(' · '),identity.cid || '',cardReference(card)?.url || officialSearch(card),frenchReference(card)]);
+  }
+  return csv(rows);
 }

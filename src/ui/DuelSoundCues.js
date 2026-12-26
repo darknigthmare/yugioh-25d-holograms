@@ -131,9 +131,9 @@ export function resolveDuelSoundCue(event) {
 // optional final Hz, optional waveform]. The audio clock handles all timing.
 const phrases = {
   link: [[0, 392, 91, 494, 'triangle'], [40, 784, 162], [45, 1175, 99]],
-  resolve: [[0, 784, 91], [46, 587, 125], [78, 392, 144]],
-  'activation-negated': [[0, 932, 101, 233, 'triangle'], [53, 207, 141, 98], [90, 139, 149, 69, 'triangle']],
-  'effect-negated': [[0, 659, 81, 554], [61, 659, 86, 494], [119, 277, 128, 185, 'triangle']],
+  resolve: [[0, 720, 72, 1150, 'triangle'], [39, 1140, 156, 520], [84, 438, 152, 422]],
+  'activation-negated': [[0, 932, 101, 233, 'triangle'], [53, 207, 141, 98], [18, 1230, 48, 147, 'square'], [90, 139, 149, 69, 'triangle']],
+  'effect-negated': [[0, 659, 88, 442], [74, 660, 87, 427, 'triangle'], [119, 277, 128, 185, 'triangle']],
   'attack-negated': [[0, 98, 85, 740, 'triangle'], [30, 831, 153, 139, 'triangle'], [52, 440, 180, 110]],
   halt: [[0, 330, 97, 165], [85, 247, 140, 123]],
   replay: [[0, 415, 73], [58, 622, 99], [134, 932, 184, 988]],

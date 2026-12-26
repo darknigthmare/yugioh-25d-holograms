@@ -412,3 +412,23 @@ test('a device without Web Audio does not prevent muted settings or duel actions
   assert.deepEqual(audio.setAudioMix({ sfx: .32, music: .34 }), { sfx: .32, music: .34 });
   assert.equal(contexts.length, 0);
 });
+
+test('effect fracture and battle impact differ, use the same mixer and coalesce mass destruction', async t => {
+  const {audio, contexts, hide} = await audioMock(t);
+  audio.playExplosion(0, false);
+  const ctx = contexts[0];
+  audio.playExplosion(-1, false);
+  assert.equal(ctx.oscillators.length, 1);
+  ctx.currentTime += .1;
+  audio.playExplosion(1, true);
+  assert.equal(ctx.oscillators.length, 2);
+  assert.deepEqual(ctx.oscillators.map(o=>o.frequency.value),[1870,214]);
+  assert.ok(ctx.oscillators.every(o=>o.stopAt-o.startAt <= .61));
+  ctx.currentTime += .1;
+  hide(true);
+  audio.playExplosion();
+  hide(false);
+  audio.setAudioMix({sfx:0});
+  audio.playExplosion();
+  assert.equal(ctx.oscillators.length, 2);
+});

@@ -2,7 +2,7 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
-import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
+import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
 import { createCardPrint } from './CardPrint.js';
@@ -20,6 +20,7 @@ const layout = `
     </header>
     <div class="al-total"><strong id="al-ratio"></strong><span id="al-counts"></span>
       <button id="al-export">Exporter les manquantes</button>
+      <button id="al-export-fr" hidden>Exporter les titres à vérifier</button>
       <button id="al-export-selection" hidden>Manquantes du filtre</button>
     </div>
     <div class="al-options">
@@ -53,6 +54,9 @@ const layout = `
         <option value="ja">Titres et alias japonais</option>
         <option value="missingJa">Sans titre ni alias japonais</option>
         <option value="missingFr">Sans titre ni alias français</option>
+        <option value="missingFrTcg">Sans titre français · TCG</option>
+        <option value="missingFrOutside">Sans titre français · Hors TCG</option>
+        <option value="missingFrNoCid">Sans titre français · CID à confirmer</option>
         <option value="noNumber">Numéro non attribué ou non confirmé</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
     </div>
     <div class="al-split">
@@ -89,6 +93,7 @@ const layout = `
           <div id="al-reference"></div>
           <div id="al-alias"></div>
           <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
+          <a id="al-review" hidden target="_blank" rel="noopener noreferrer"></a>
           <div id="al-japanese" lang="ja"></div>
           <div id="al-other" lang="en"></div>
           <div id="al-history"></div>
@@ -199,6 +204,14 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }
     const {masterDuel, unnumbered} = row.identity;
     $('alias').textContent = masterDuel && masterDuel !== fr ? 'Nom français dans Master Duel · ' + masterDuel : '';
+    const review = $('review');
+    review.hidden = !missingFrench(row);
+    review.removeAttribute('href');
+    review.textContent = '';
+    if (!review.hidden) {
+      review.href = frenchReference(card);
+      review.textContent = 'Titre français non confirmé · ' + (cid ? 'Vérifier la fiche française' : 'Rechercher par nom chez Konami') + ' ↗';
+    }
     $('history').replaceChildren(...unnumbered.map(({name,date,url,pid}) => {
       const link = document.createElement('a');
       link.textContent = name + ' · Japon · ' + date.split('-').reverse().join('/') + ' · Sans numéro ↗';
@@ -311,7 +324,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope === 'frEditions' && !row.identity.editions.some(isFrenchEdition)
         || scope === 'ja' && !(row.identity.ja || row.identity.aliasJa)
         || scope === 'missingJa' && (row.identity.ja || row.identity.aliasJa)
-        || scope === 'missingFr' && (row.identity.fr || row.identity.masterDuel || row.identity.announced)
+        || scope.startsWith('missingFr') && !missingFrench(row)
+        || scope === 'missingFrTcg' && row.limit == null
+        || scope === 'missingFrOutside' && row.limit != null
+        || scope === 'missingFrNoCid' && row.identity.cid
         || scope === 'noNumber' && row.identity.passcode
         || scope === 'history' && !row.identity.unnumbered.length
         || scope === 'noCode' && row.identity.editions.length) return false;
@@ -320,7 +336,9 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
     });
     if (q) matches.sort((a,b) => (ranked.get(a.id) ?? items.size) - (ranked.get(b.id) ?? items.size));
-    $('export-selection').hidden = !(q || family !== 'all' || scope !== 'all' || source !== 'all')
+    const review = scope.startsWith('missingFr');
+    $('export-fr').hidden = !review || !matches.length;
+    $('export-selection').hidden = review || !(q || family !== 'all' || scope !== 'all' || source !== 'all')
       || !matches.some(row => sourceOf(row) === 'missing');
     $('empty').textContent = scope === 'review' && !q && family === 'all' && source === 'all'
       ? 'Aucun dépassement de limite sur les cartes reconnues du Deck. L’éditeur vérifie aussi sa taille et ses sections.'
@@ -411,12 +429,16 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   for (const id of ['files','folder']) $(id).onchange = e => {
     load(Array.from(e.target.files)); e.target.value = '';
   };
+  $('export-fr').onclick = () => download('titres-francais-a-verifier.csv', frenchReviewCsv(matches));
   $('export').onclick = () => downloadMissing(cards);
   $('export-selection').onclick = () => downloadMissing(matches,true);
   function downloadMissing(rows, filtered=false) {
+    download(filtered ? 'illustrations-manquantes-selection.csv' : 'illustrations-manquantes.csv', missingCsv(rows));
+  }
+  function download(name, data) {
     const link = document.createElement('a');
-    link.download = filtered ? 'illustrations-manquantes-selection.csv' : 'illustrations-manquantes.csv';
-    link.href = URL.createObjectURL(new Blob([missingCsv(rows)],{type:'text/csv;charset=utf-8'}));
+    link.download = name;
+    link.href = URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
   }
