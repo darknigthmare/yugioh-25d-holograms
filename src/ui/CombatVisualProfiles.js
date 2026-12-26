@@ -219,6 +219,16 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     else id = /trap/i.test(card.type || card.card_type || '') ? 'trap-rune' : 'spell-rune';
   }
   const profiles = {
+    'soul-release': { color:'#38c6ff', secondary:'#fcffe9', duration:1260, shape:'soul-wisps' },
+    'big-burn': { color:'#ff5125', secondary:'#ffe557', duration:1040, shape:'soul-burst' },
+    'fiend-comedian': { color:'#bd49ff', secondary:'#99f9cf', duration:1120, shape:'soul-wisps' },
+    'drowning-mirror': { color:'#348fff', secondary:'#a7ffff', duration:1240, shape:'return-whirlpool' },
+    'escape-device': { color:'#ff387b', secondary:'#ffecd1', duration:990, shape:'return-deck' },
+    'pot-avarice': { color:'#25c454', secondary:'#ffe887', duration:1190, shape:'return-deck' },
+    'jar-avarice': { color:'#bb65fa', secondary:'#e2fd76', duration:1090, shape:'return-deck' },
+    'transmigration': { color:'#fc6aa3', secondary:'#ffefac', duration:1070, shape:'return-whirlpool' },
+    'benevolence': { color:'#19dbd7', secondary:'#fff1bc', duration:1040, shape:'return-deck' },
+    'hidden-spellbook': { color:'#7393ff', secondary:'#ffebb6', duration:980, shape:'return-whirlpool' },
     'trunade': { color:'#47dfff', secondary:'#edfaff', duration:1060, shape:'return-wind' },
     'hey-trunade': { color:'#64ffc7', secondary:'#ffffbc', duration:920, shape:'return-wind' },
     'storming-mirror': { color:'#a997ff', secondary:'#c4ffff', duration:1160, shape:'return-mirror' },

@@ -91,3 +91,30 @@ test('cancellation and changed metadata during decode prevent a repair attempt',
   assert.equal(await repair({signal:controller.signal,decode(){controller.abort();return decode();}}),'cancelled');
   assert.equal(await repair({decode(){registerArtwork([]);return decode();}}),'changed');
 });
+
+test('edition code survives a targeted repair and cannot be changed by a same-card file',async t=>{
+  registerArtwork([{id:483,kind:'art',width:220,height:210,size:4,edition:'DUAD-FR059'}]);
+  t.after(()=>registerArtwork([]));
+  let repairs=0;
+  const replace=async (id,original,status,replacement)=>{
+    assert.equal(replacement.info.edition,original.edition);
+    repairs++;
+    return 'repaired';
+  };
+  const upload=name=>repairArtwork(rows[0],{id:483,status:'invalid'},new File([jpeg(3)],name),{decode,replace});
+  for (const name of ['DUAD-EN059.jpg','483.jpg','CID-21470.webp']) assert.equal(await upload(name),'edition');
+  assert.equal(await upload('duad-fr059.jpg'),'repaired');
+  assert.equal(repairs,1);
+});
+
+test('mismatched and malformed edition codes are flagged and never exported',async t=>{
+  registerArtwork(rows.map(({id},index)=>({id,kind:'art',width:220,height:210,size:4,
+    edition:['DUAD-FR059','DUAD-EN059','LDD-F047','=HYPERLINK()','<secret>'][index]})));
+  t.after(()=>registerArtwork([]));
+  const results=await verifyArtwork(rows,{decode,load:()=>jpeg(3),digest:()=>null});
+  assert.deepEqual([...results.values()].map(row=>row.edition),['DUAD-FR059',false,false,false,false,null]);
+  assert.match(artworkFinding(results.get(2511)),/Édition incohérente/);
+  const csv=artworkReviewCsv(results,new Map(rows.map(row=>[row.id,row])));
+  assert.match(csv,/DUAD-FR059/);
+  assert.doesNotMatch(csv,/DUAD-EN059|LDD-F047|HYPERLINK|secret/);
+});

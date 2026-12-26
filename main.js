@@ -2946,7 +2946,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       return;
     }
   }
-  let history = resume ? replayHistory(campaignTracker, MAX_LOG_ENTRIES) : null;
+  let history = resume ? replayHistory(campaignTracker, MAX_LOG_ENTRIES, duelHUD.replayJournal(resume.filters)) : null;
   let pendingSelection = resume?.selection;
   game = new GameClass({
     onReplayBatch: (state, messages) => history?.observe(state, messages),
@@ -4394,6 +4394,20 @@ function savePendingSelection(values) {
   persistActiveDuel(game._record, partialSelection(game._record, game.pendingSelectionRequest, values));
 }
 
+// Updating a journal filter must never commit a new engine answer or replace a
+// partial selection. Even during an AI turn, edit only the last human checkpoint.
+duelHUD.recap.onFilterChange = filters => {
+  if (!activeDuelInProgress || !lastDuelSave || readStoredValue(STORAGE_KEYS.activeDuel) !== lastDuelSave) return;
+  try {
+    const text = encodeDuelSave({ ...readDuelSave(lastDuelSave), filters });
+    if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
+      lastDuelSave = text;
+      return;
+    }
+  } catch { /* The previous checkpoint remains restorable. */ }
+  announceStatus('Filtres du journal non enregistrés. La sauvegarde précédente est conservée.');
+};
+
 function persistActiveDuel(record, selection = null) {
   if (!activeDuelInProgress || !game || game._duelEnded || game.nativeError) return false;
   const box = document.getElementById('duel-backup');
@@ -4404,7 +4418,7 @@ function persistActiveDuel(record, selection = null) {
       const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
         difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
         ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId } } : {}),
-        ...(selection ? { selection } : {}),
+        ...(selection ? { selection } : {}), filters: duelHUD.recap.currentFilters(),
         clock: matchClock?.serialize() ?? null, savedAt: now, startedAt: duelStartedAt || now });
       if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
         saved = true;

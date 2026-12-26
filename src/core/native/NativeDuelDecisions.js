@@ -1,4 +1,4 @@
-import { optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
@@ -127,6 +127,8 @@ function cardCandidate(ref, index, prompt, options, known = mayLabelReference(re
   return { uid: String(index), name, label: nativeCandidateLabel(name, effectText, ref, prompt.player),
     ...(known && ([1, 16, 32, 64].includes(ref.location)
       || (ref.location === 4 && integer(ref.overlay_sequence))) ? { artId: String(ref.code) } : {}),
+    ...(ref.location === 4 && integer(ref.overlay_sequence, 0, 0xffffffff)
+      ? { materialNumber: ref.overlay_sequence + 1 } : {}),
     source: nativeCandidateSource(ref), boardRef: nativeBoardReference(ref, {
       choosingPlayer: prompt.player, side: options.side, sideForPlayer: options.sideForPlayer
     }) };
@@ -1013,7 +1015,7 @@ function optionalChainIndex(prompt, options) {
       && useRemovalTrigger(ref, prompt.player, options));
     if (removal >= 0) return removal;
   }
-  const defense = nativeAttackResponse(prompt, options, triggers);
+  const defense = damageProtectionIndex(prompt, options) ?? nativeAttackResponse(prompt, options, triggers);
   if (defense !== null || triggers) return defense;
   if (opposingLink) return counterActivationIndex(prompt, options);
   // A "would be Summoned" window precedes the success timing flags. Require

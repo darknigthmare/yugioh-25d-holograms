@@ -35,8 +35,12 @@ def check(page, url, width, output):
     click('#arena-performance summary')
     canvas.wait_for(state='detached')
     click('#arena-performance summary')
+    mixed = panel.locator('#arena-mixed')
+    if width != 1440:
+        mixed.check()
     start.click()
     canvas.wait_for()
+    assert mixed.is_disabled()
     page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
     page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
     assert ready.is_visible(), panel.locator('[role=status]').inner_text()
@@ -47,9 +51,13 @@ def check(page, url, width, output):
         ready.click()
     result = json.loads(download.value.path().read_text())
     assert result.keys() == {'version', 'scene', 'samples', 'reducedMotion'}
+    assert result['scene'] == ('arena-three-effects' if width == 1440 else 'arena-six-mixed')
+    assert result['version'] == 2 and mixed.is_enabled()
     assert result['reducedMotion'] == (width == 320)
     assert [sample['pixelRatio'] for sample in result['samples']] == ([1.5, 1] if width == 390 else [1])
     for sample in result['samples']:
+        assert 0 < sample['drawCalls'] < (24 if width == 1440 else 41)
+        assert sample['triangles'] > 0
         assert sample['frames'] >= 5 and sample['elapsedMs'] >= 2399
         assert sample['fps'] > 0 and sample['p95Ms'] > 0 and 0 <= sample['slowPercent'] <= 100
     panel.locator('select').select_option('eco')

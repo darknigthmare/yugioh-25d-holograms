@@ -4,7 +4,7 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
-import { MASS_PROFILES, moveDestination } from '../../ui/MassDestructionProfiles.js';
+import { MASS_PROFILES, moveDestination, acceptsMoveOrigin } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
@@ -366,12 +366,20 @@ function observeMassDestruction(link, from, reason) {
 }
 
 function observeMassMove(link, from, to, msg) {
-  if (!link?.card || link.negated || link.source.zoneType !== 'spell' || !fieldZone(from)
+  const grave = from?.zoneType === 'graveyard';
+  if (!link?.card || link.negated || link.source.zoneType !== 'spell'
+    || !(grave ? publicLocation(msg.from) : fieldZone(from)) || !acceptsMoveOrigin(link.loc.code,from.zoneType)
     || msg.reason !== EFFECT_REASON || !to || to.zoneType !== moveDestination(link.loc.code)) return false;
   // A Set card can disappear from a public slot without exposing its identity.
   // Never infer that a Token, an Extra Deck card or a face-down banish arrived.
   if (to.zoneType === 'banished' && !publicLocation(msg.to)) return false;
-  rememberSlot(link.movedSlots ??= new Map(),from);
+  const slots = link.movedSlots ??= new Map();
+  if (grave) {
+    // Only the number of departures and the public pile survive resolution.
+    const key = from.owner + ':graveyard';
+    const count = (slots.get(key)?.count ?? 0) + 1;
+    slots.set(key,Object.freeze({ owner:from.owner, zoneType:'graveyard', count }));
+  } else rememberSlot(slots,from);
   return true;
 }
 
@@ -776,8 +784,12 @@ export function translateNativeVisualEvents(message, context = {}) {
           const destination = moveDestination(link.loc.code);
           add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
             sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
-          const action = destination === 'hand' ? 'renvoie en main' : 'bannit';
-          log(`${safeName(link.card).trim() || 'Effet'} ${action} ${slots.length} carte${slots.length>1?'s':''} du Terrain.`,link.source.owner);
+          const action = destination === 'hand' ? 'renvoie en main' : destination === 'deck' ? 'renvoie au Deck' : 'bannit';
+          const graves = slots.filter(slot => slot.zoneType === 'graveyard');
+          const origin = [slots.length > graves.length && 'du Terrain',
+            graves.length && (graves.length > 1 ? 'des Cimetières' : 'du Cimetière')].filter(Boolean).join(' et ');
+          const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
+          log(`${safeName(link.card).trim() || 'Effet'} ${action} ${count} carte${count>1?'s':''} ${origin}.`,link.source.owner);
           link.movedSlots.clear();
         }
         if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {

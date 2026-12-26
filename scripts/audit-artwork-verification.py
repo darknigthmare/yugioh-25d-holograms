@@ -27,7 +27,7 @@ def check(page, url, width, output):
         return c.toDataURL().split(',')[1]
     })""")
     page.set_input_files('#al-files', [
-        dict(name=f'{code}.png', mimeType='image/png', buffer=base64.b64decode(image))
+        dict(name='lodt-en063.png' if code == 27551 else f'{code}.png', mimeType='image/png', buffer=base64.b64decode(image))
         for code, image in zip(ids, blank)
     ])
     page.wait_for_selector('#al-check:enabled')
@@ -61,6 +61,8 @@ def check(page, url, width, output):
     with open(downloaded.value.path(), encoding='utf-8-sig', newline='') as f:
         rows = list(csv.DictReader(f, delimiter=';'))
     result = {int(r['Identifiant']):r['Vérification'] for r in rows}
+    editions = {int(row['Identifiant']):row['Édition déclarée'] for row in rows if row['Édition déclarée']}
+    assert editions == {27551:'LODT-EN063'}
     assert sorted(result) == ids and len(rows) == len(ids), result
     assert 'même fichier que 2511' in result[483] and 'même fichier que 483' in result[2511]
     assert result[10000] == 'Fichier lisible'
@@ -94,8 +96,15 @@ def check(page, url, width, output):
     choose(27551)
     good = base64.b64decode(blank[3])
     replace('32864.png',good,'nom du fichier')
-    replace('27551.png',b'bad','Image invalide')
-    replace('27551.png',good,'27551 réparée')
+    assert page.input_value('#al-edition') == 'LODT-EN063'
+    assert 'Code du fichier conforme' in page.inner_text('#al-edition-note')
+    page.select_option('#al-edition','LODT-FR063')
+    assert 'autre édition (LODT-EN063)' in page.inner_text('#al-edition-note')
+    page.locator('#al-edition-note').scroll_into_view_if_needed()
+    page.screenshot(path=output / f'edition-{width}.png')
+    replace('LODT-FR063.png',good,'Édition différente')
+    replace('LODT-EN063.png',b'bad','Image invalide')
+    replace('LODT-EN063.png',good,'27551 réparée')
     assert not page.is_visible('#al-repair') and not page.is_visible('#al-report')
     click('#al-check')
     page.wait_for_selector('#al-report:enabled')
@@ -133,7 +142,7 @@ def check(page, url, width, output):
     page.wait_for_selector('#al-report:enabled')
     choose(27551)
     write_other_tab(False)
-    replace('27551.png',good,'import a changé')
+    replace('LODT-EN063.png',good,'import a changé')
     click('#al-check')
     page.wait_for_selector('#al-report:enabled')
     choose(27551)
@@ -141,7 +150,7 @@ def check(page, url, width, output):
     assert not page.is_visible('#al-repair')
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
     return dict(width=width, files=len(ids), flagged=5, afterRemoval=3, csv=result,
-                repaired=2, afterRepair=1, staleWriteRejected=True, errors=errors)
+                repaired=2, afterRepair=1, staleWriteRejected=True, editionMatched=True, wrongEditionRejected=True, editionExported=True, errors=errors)
 
 
 if __name__ == '__main__':

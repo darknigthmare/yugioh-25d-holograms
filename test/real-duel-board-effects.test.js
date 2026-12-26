@@ -440,3 +440,25 @@ test('six concurrent effects reuse six layers with independent opacity, camera, 
   scene.deactivate();
   assert.equal(disposed,18);
 });
+
+test('mixed Xyz, counter and negation markers batch only compatible layers, including signs',()=>{
+  const {scene,tick} = fixture();
+  for(const [i,kind] of ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect'].entries()) {
+    assert.ok(scene.playBoardEffect({kind,amount:4,anchor:[i,.62,1]}));
+  }
+  tick(180);
+  const batches = scene._boardBatches.batches;
+  for (const [layer,count] of Object.entries({'xyz-core':2,'xyz-minus':3,'xyz-trail':16,
+    'glyph-shadow':4,minus:3,'seal-rays':16,'activation-cross':2,'broken-circuit':2})) {
+    const {batch} = batches.get(layer);
+    assert.equal(batch.count,count);
+    assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+  }
+  for (let i=0; i<6; i++) assert.ok(scene.playBoardEffect({kind:'counter-add',amount:8,anchor:[i,.62,1]}));
+  tick(170);
+  assert.equal(batches.get('minus').batch.count,12);
+  assert.ok(!batches.has('counter-crystals') && !batches.has('glyph-bezel'));
+  scene.clearCombatEffects();
+  assert.equal(batches.size,0);
+  scene.dispose();
+});

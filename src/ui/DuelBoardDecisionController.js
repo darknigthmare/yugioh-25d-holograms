@@ -1,5 +1,5 @@
 import { boardPaymentExamples } from './BoardPayment.js';
-import { centerBoardTarget, showBoardSelection } from './BoardSelectionGuide.js';
+import { centerBoardTarget, showBoardSelection, showMaterialStack } from './BoardSelectionGuide.js';
 import { renderChainRows } from './BoardDuelEvents.js';
 import { createPlacementMap, navigateBoardCards } from './BoardPlacement.js';
 import { announcementForPrint, createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
@@ -21,6 +21,8 @@ const placementKinds = new Set(['SELECT_PLACE', 'SELECT_DISFIELD']);
 function slotLabel(target) {
   const ref = target.boardRef;
   if (handTarget(target)) return '#' + (Number(target.element.dataset.handIndex) + 1);
+  if (target.materialNumber) return (ref.side === 'opponent' ? 'Adv. ' : '')
+    + (ref.zoneType === 'extra-monster' ? 'Extra ' : 'M') + (ref.zoneIndex + 1) + ' · Xyz ' + target.materialNumber;
   if (target.pile) return target.pile;
   if (!ref) return '';
   const name = { spell: 'M/P', monster: 'M', field: 'Terrain', 'extra-monster': 'Extra' }[ref.zoneType];
@@ -101,7 +103,7 @@ export class DuelBoardDecisionController {
   // A replay can restore a local draft only for one-shot multiple prompts.
   // Never save identities, an uncommitted swap or a step owned by the core.
   selectedValues() {
-    return this._request?.multiple && selectionKinds.has(this._request.nativeKind)
+    return this._request?.multiple && (selectionKinds.has(this._request.nativeKind) || placementKinds.has(this._request.nativeKind))
       ? [...this._selected] : null;
   }
 
@@ -234,6 +236,8 @@ export class DuelBoardDecisionController {
 
   clear({ restoreFocus = true } = {}) {
     this._removePositionPreview();
+    this._materialStack?.clear();
+    this._materialStack = null;
     this._positionButtons = null;
     const wasActive = this.active;
     this._request = null;
@@ -362,6 +366,7 @@ export class DuelBoardDecisionController {
           : PILE_NAMES.get(ref?.zoneType);
         targets.push({ value, label, element, pile: pile && (ref.side === 'player' ? pile : pile + ' · Adversaire'),
           name: option.name, boardRef: ref, selected: option.selected === true, weights: option.nativeWeights,
+          materialNumber: ref?.material ? option.materialNumber : undefined,
           artId: pile ? option.artId : undefined,
           printCard: request.type === 'native-pile-actions' && ref?.side === 'player' ? option.printCard : null });
       }
@@ -512,6 +517,8 @@ export class DuelBoardDecisionController {
   }
 
   _renderActions(plan) {
+    this._materialStack?.clear();
+    this._materialStack = null;
     this._actions.replaceChildren();
     this._confirm = this._undo = null;
     const group = plan.mode === 'grouped' && plan.targets.find(target => target.value === this._groupValue);
@@ -921,7 +928,7 @@ export class DuelBoardDecisionController {
     if (target.pile || target.choices?.length > 1) {
       this._groupValue = target.value;
       this._renderActions(this._planSnapshot);
-      this._actions.querySelector('button')?.focus?.({ preventScroll: true });
+      (this._materialStack?.first() ?? this._actions.querySelector('button'))?.focus?.({ preventScroll: true });
       if (!this._request.multiple && !this._stepSelection) this._status(target.pile
         ? 'Choisissez une carte dans la zone.' : 'Choisissez l’action de cette carte.');
       return;
@@ -1062,6 +1069,13 @@ export class DuelBoardDecisionController {
       this._undo.setAttribute('aria-label', this._undo.title);
     }
     this._confirm.disabled = editing || !valid;
+    const pile = this._groupValue === undefined ? null : this._targets.find(t => t.value === this._groupValue);
+    if (pile && this._request.nativeKind === 'SELECT_CARD' && pile.choices.every(c => c.materialNumber)) {
+      this._materialStack ??= showMaterialStack({
+        host: this.host, pile, buttons: this._pileButtons, confirm: this._confirm
+      });
+      this._materialStack?.update(pile.element, ranks);
+    }
     this._placementMap?.update(this._selected);
     this._clearSelectionGuide?.();
     this._clearSelectionGuide = null;

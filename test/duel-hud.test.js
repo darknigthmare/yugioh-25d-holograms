@@ -43,7 +43,7 @@ function fixture() {
       dataset:{}, children:[], style:{ removeProperty() {} }, removeAttribute() {},
       setAttribute(k,v) { this[k]=v; }, append(...items) { this.children.push(...items); },
       before(v) { this.previous = v; },
-      prepend(v) { this.children.unshift(v); v.parent = this; }, replaceChildren() { this.children=[]; },
+      prepend(v) { this.children.unshift(v); v.parent = this; }, replaceChildren(...nodes) { this.children=nodes; for (const node of nodes) node.parent=this; },
       get lastElementChild() { return this.children.at(-1); },
       querySelector(selector) {
         if (selector === '.duel-fx') return this.children.find(e=>!e.removed);
@@ -334,4 +334,47 @@ test('group departures name public slots once without disclosing a hand or ident
     assert.deepEqual(row.lines,['Adversaire · Monstre 1','Adversaire · Monstre 2']);
     assert.equal(row.title,title+' · Maillon 2');
   }
+});
+
+test('replay keeps only bounded public receipts off-screen until verified, with no stale animations or announcements', async () => {
+  const {hud,zone,timers,nodes} = fixture();
+  const draft = hud.replayJournal();
+  const reveal = {type:'reveal', publicReveal:true, target:'player', zoneType:'deck', card:{}};
+  const repeated = {...dice,nativeRollId:40};
+  draft.observe(1,[{events:[{...life,private:true,get target(){return trap();}},{type:'inspect',get card(){return trap();}},
+    ...Array.from({length:40},(_,i)=>({...dice,nativeRollId:i+1})),repeated,
+    ...Array.from({length:39},()=>({type:'discard',target:'opponent',publicDiscard:true})),reveal,{...reveal}]}]);
+  draft.observe(2,[{events:[{...reveal},life]}]);
+  assert.equal(hud.recap.timeline.rows.length,0);
+  assert.equal(hud.history.children.length,0);
+  assert.equal(hud.zoneHistory.children.length,0);
+  draft.publish();
+  await Promise.resolve();
+  assert.equal(timers.size,0);
+  assert.equal(zone.children.length,0);
+  assert.equal(nodes['board-fx-announcer'].textContent,'');
+  assert.equal(hud.history.children.length,24);
+  assert.equal(hud.zoneHistory.children.length,24);
+  assert.equal(hud.recap.timeline.rows.length,64);
+  assert.equal(hud.recap.timeline.entries('result',{side:'player',turn:2}).length,1);
+  assert.equal(hud.recap.timeline.entries('zone').filter(r=>r.title==='Révélation publique').length,2);
+  hud.handle(repeated);
+  assert.equal(timers.size,0);
+  hud.handle({...dice,nativeRollId:41});
+  assert.equal(timers.size,1);
+});
+
+test('graveyard returns to Deck count cards while rendering one marker per public pile',()=>{
+  const {hud,zone} = fixture();
+  const event={type:'native-mass-move',destination:'deck',resolved:true,sourceSide:'player',sourceZoneIndex:1,
+    linkNumber:2,card:{id:'67169062',get name(){return trap();}},slots:[{
+      owner:'player',zoneType:'graveyard',count:5,get code(){return trap();}
+    }]};
+  hud.handle(event);
+  hud.handle({...event});
+  assert.equal(hud.zoneHistory.children.length,1);
+  assert.equal(zone.children[0].dataset.fx,'deck');
+  const [row]=hud.recap.timeline.rows;
+  assert.deepEqual(row.lines,['Vous · Cimetière × 5']);
+  assert.equal(row.title,'5 retours au Deck · Maillon 2');
 });

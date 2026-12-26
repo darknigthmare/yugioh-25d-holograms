@@ -1329,9 +1329,11 @@ export class RealDuelScene3D {
   _destructionEndpoint(slot) {
     const world = this._validatedWorldPosition(slot);
     if (world) return world;
-    if (!['player', 'opponent'].includes(slot?.owner) || !Number.isInteger(slot.zoneIndex)) return null;
+    if (!['player', 'opponent'].includes(slot?.owner)) return null;
     const sign = slot.owner === 'player' ? 1 : -1;
     const y = RealDuelScene3D.ARENA_TOP_Y;
+    if (slot.zoneType === 'graveyard' && slot.zoneIndex === undefined) return [6.8 * sign, y, 3.4 * sign];
+    if (!Number.isInteger(slot.zoneIndex)) return null;
     if (slot.zoneType === 'field' && slot.zoneIndex === 0) return [-6.8 * sign, y, 3.4 * sign];
     if (slot.zoneType === 'extra' && [0, 1].includes(slot.zoneIndex)) return [(slot.zoneIndex - .5) * 4.5, y, 0];
     if (!['main', 'spell'].includes(slot.zoneType) || slot.zoneIndex < 0 || slot.zoneIndex > 4) return null;

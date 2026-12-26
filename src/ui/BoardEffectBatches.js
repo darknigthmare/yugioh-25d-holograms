@@ -2,10 +2,15 @@ import * as THREE from 'three';
 
 // These motifs are identical across markers. Keep each marker's original
 // transforms, clock and tint, and submit one draw per shared shape. The scene
-// holds at most six effects, with up to eight particles in each Token cue.
+// holds at most six effects, with the per-effect maxima below.
+// The counter crystals overlap their rim. Keep both in the original transparent draw order.
 const layers = {
   'slot-pulse':1, 'slot-trace':1, 'slot-radiance':4,
-  'token-prism':1, 'token-orbit':1, 'token-particles':8
+  'token-prism':1, 'token-orbit':1, 'token-particles':8,
+  'xyz-core':1, 'xyz-halo':1, 'xyz-orbit':1, 'xyz-bead':1, 'xyz-minus':2, 'xyz-trail':8,
+  'glyph-shadow':1, minus:2, 'seal-rays':8,
+  'activation-cross':2, 'broken-circuit':2, 'focus-brackets':4, 'focus-ticks':4, 'focus-centre':1,
+  'card-shadow':1, 'card-rim':1, 'card-gem':1, 'pile-chevron':4, 'pile-streaks':8
 };
 
 export class BoardEffectBatches {
@@ -17,6 +22,8 @@ export class BoardEffectBatches {
   }
 
   bind(object, name) {
+    if (name === 'xyz-plus') name = 'xyz-minus';
+    if (name === 'plus') name = 'minus';
     if (!Object.hasOwn(layers, name)) return;
     let layer = this.batches.get(name);
     if (!layer) {

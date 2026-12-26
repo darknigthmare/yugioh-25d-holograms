@@ -10,9 +10,23 @@ export const MASS_PROFILES = Object.freeze({
 
 // These Spells and Traps have a known public group destination. The native
 // translator must still confirm each departure, including any redirections.
-export const MOVE_PROFILES = Object.freeze({
-  42703248:'trunade', 64697431:'hey-trunade', 5650082:'storming-mirror', 81665333:'retreat',
-  20522190:'dark-mirror', 18895832:'system-down', 63193536:'over-capacity', 15155568:'sword-flash'
-});
-export const moveDestination = id => !Object.hasOwn(MOVE_PROFILES,id) ? null
-  : [42703248,64697431,5650082,81665333].includes(Number(id)) ? 'hand' : 'banished';
+const moves = {
+  42703248:['trunade','hand'], 64697431:['hey-trunade','hand'],
+  5650082:['storming-mirror','hand'], 81665333:['retreat','hand'],
+  20522190:['dark-mirror','banished'], 18895832:['system-down','banished','both'],
+  63193536:['over-capacity','banished'], 15155568:['sword-flash','banished'],
+  5758500:['soul-release','banished','graveyard'], 95472621:['big-burn','banished','graveyard'],
+  81172176:['fiend-comedian','banished','graveyard'], 81172177:['fiend-comedian','banished','graveyard'],
+  47475363:['drowning-mirror','deck'], 48216773:['escape-device','deck'],
+  67169062:['pot-avarice','deck','graveyard'], 98954106:['jar-avarice','deck','graveyard'],
+  46652477:['transmigration','deck','graveyard'], 51790181:['benevolence','deck','graveyard'],
+  21840375:['hidden-spellbook','deck','graveyard']
+};
+export const MOVE_PROFILES = Object.freeze(Object.fromEntries(
+  Object.entries(moves).map(([id,[profile]]) => [id,profile])));
+export const moveDestination = id => Object.hasOwn(moves,id) ? moves[id][1] : null;
+export function acceptsMoveOrigin(id,zoneType) {
+  if (!Object.hasOwn(moves,id)) return false;
+  const source = moves[id][2] ?? 'field';
+  return source === 'both' || source === (zoneType === 'graveyard' ? 'graveyard' : 'field');
+}

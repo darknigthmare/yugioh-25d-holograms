@@ -1,5 +1,5 @@
 const SIDES = ['player', 'opponent'];
-import { MASS_PROFILES, MOVE_PROFILES, moveDestination } from './MassDestructionProfiles.js';
+import { MASS_PROFILES, MOVE_PROFILES, moveDestination, acceptsMoveOrigin } from './MassDestructionProfiles.js';
 const BOARD_SLOT_COUNTS = Object.freeze({ main: 5, spell: 5, extra: 2, field: 1 });
 const SUMMON_VISUAL_PROFILES = Object.freeze({
   fusion: 'fusion-summon', synchro: 'synchro-summon', xyz: 'xyz-summon',
@@ -80,7 +80,7 @@ function publicSummonDetail(event) {
   }
 }
 
-function publicGroupSlots(slots) {
+function publicGroupSlots(slots, moveId) {
   // Two rows of five per side, two Field Zones and two shared Extra Zones.
   if (!Array.isArray(slots) || !slots.length || slots.length > 24) return null;
   const refs = [];
@@ -88,7 +88,15 @@ function publicGroupSlots(slots) {
   for (const slot of slots) {
     if (concealed(slot)) return null;
     const { owner, zoneType, zoneIndex } = slot ?? {};
-    if (!SIDES.includes(owner) || !Object.hasOwn(BOARD_SLOT_COUNTS, zoneType)
+    if (!SIDES.includes(owner) || (moveId && !acceptsMoveOrigin(moveId,zoneType))) return null;
+    if (zoneType === 'graveyard' && moveId) {
+      const key = owner + ':graveyard';
+      if (seen.has(key) || zoneIndex !== undefined || !Number.isInteger(slot.count) || slot.count < 1 || slot.count > 150) return null;
+      seen.add(key);
+      refs.push(Object.freeze({owner,zoneType,count:slot.count}));
+      continue;
+    }
+    if (!Object.hasOwn(BOARD_SLOT_COUNTS, zoneType)
       || !Number.isInteger(zoneIndex) || zoneIndex < 0 || zoneIndex >= BOARD_SLOT_COUNTS[zoneType]) return null;
     const key = publicMonsterVisualKey(zoneType === 'extra' ? 'shared' : owner, zoneType, zoneIndex);
     if (seen.has(key)) return null;
@@ -106,10 +114,11 @@ export function publicGroupResult(event) {
     || event.negated === true || !SIDES.includes(event.sourceSide)
     || !Number.isInteger(event.sourceZoneIndex) || event.sourceZoneIndex < 0 || event.sourceZoneIndex >= 5
     || !Number.isInteger(event.linkNumber) || event.linkNumber < 1 || event.linkNumber > 255) return null;
-  const slots = publicGroupSlots(event.slots);
-  if (!slots || concealed(event.card)) return null;
+  if (concealed(event.card)) return null;
   const id = event.card.id;
   if (!['string','number'].includes(typeof id) || !/^\d{1,9}$/.test(id)) return null;
+  const slots = publicGroupSlots(event.slots,move ? Number(id) : null);
+  if (!slots) return null;
   if (move) {
     const destination = moveDestination(Number(id));
     if (!destination || destination !== event.destination) return null;
@@ -325,7 +334,8 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
       ? Object.freeze({ ...target }) : undefined;
   return Object.freeze({ kind, source: locate(source), ...(sourceRef ? { sourceRef } : {}),
     ...(kind === 'summon' && event.nativeSummonConfirmed === true ? { nativeSummonConfirmed: true } : {}),
-    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(locate)) } : {}),
+    ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(slot => slot.zoneType === 'graveyard'
+      ? positionResolver({ owner:slot.owner, zoneType:'graveyard' }) || slot : locate(slot))) } : {}),
     ...(summonDetail ? { summonDetail: Object.freeze(summonDetail) } : {}),
     ...(target ? { target: locate(target) } : {}), ...(targetRef ? { targetRef } : {}),
     ...(card ? { card } : {}), ...(profile ? { profile } : {}),

@@ -311,3 +311,99 @@ test('negated, unrelated, concealed and redirected movements cannot create a gro
     assert.equal(resolveDuelSoundCue({...event,...change}),null);
   }
 });
+
+// A single pile has one visual anchor even when several cards move.
+const pileMoves = [
+  [5758500,'soul-release','banished',[],[3,2]],
+  [95472621,'big-burn','banished',[],[5,3]],
+  [81172176,'fiend-comedian','banished',[],[0,3]],
+  [18895832,'system-down','banished',['1m3','1m4'],[0,2]],
+  [47475363,'drowning-mirror','deck',['1m0','1m1'],[0,0]],
+  [48216773,'escape-device','deck',['0m0','1m0'],[0,0]],
+  [67169062,'pot-avarice','deck',[],[5,0]],
+  [98954106,'jar-avarice','deck',[],[5,0]],
+  [46652477,'transmigration','deck',[],[2,0]],
+  [51790181,'benevolence','deck',[],[2,0]],
+  [21840375,'hidden-spellbook','deck',[],[2,0]]
+];
+async function pileDuel(code,option=1) {
+  const s = await makeSession(inputs, core, 'pile movement '+code);
+  try {
+    s.add(74677422,1,4,0).add(89631139,1,4,1).add(46986414,1,4,2,8)
+      .add(70095154,1,4,3,4).add(70095154,1,4,4,4).add(77637979,1,4,5);
+    for(const id of [74677422,89631139,46986414,70095154,70095154,14087893,83764718]) s.add(id,0,16);
+    for(const id of [70095154,70095154,46986414]) s.add(id,1,16);
+    for(let i=0;i<5;i++) s.add(14087893,0,1);
+    if(code===47475363) {
+      s.add(code,0,8,2,8).baseDecks().start();
+      endTurn(s); enterBattle(s);
+      battleAttack(s,89631139,null,{chainCodes:[code]});
+    } else if(code===95472621) {
+      s.add(code,1,8,2,8).add(83764718,0,2).baseDecks().start();
+      perform(s,'activate',83764718,{chainCodes:[code]});
+    } else {
+      if(code===48216773) s.add(74677422,0,4,0);
+      if([98954106,46652477,81172176,48216773,21840375].includes(code)) s.add(code,0,8,2,8);
+      else s.add(code,0,2);
+      s.baseDecks().start();
+      perform(s,'activate',code,code===5758500 ? {codes:[70095154,46986414]} : code===81172176 ? {option} : {});
+    }
+    assert.deepEqual(s.duel.errors,[]);
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for(const [code,id,destination,names,counts] of pileMoves) {
+  test('WASM '+id+' counts public cards by pile, renders and sounds once from either side', async t=>{
+    const messages = await pileDuel(code);
+    for (const player of [0,1]) {
+      const events = eventsFor(messages,player);
+      const results = events.filter(e=>e.type==='native-mass-move');
+      assert.equal(results.length,1);
+      const [result] = results;
+      const expected = slotsFor(names,player);
+      for(const [side,count] of counts.entries()) {
+        if(count) expected.push({owner:side===player?'player':'opponent',zoneType:'graveyard',count});
+      }
+      assert.equal(result.destination,destination);
+      assert.deepEqual(result.slots,expected);
+      const moves = events.filter(e=>e.nativeMassMove);
+      assert.equal(moves.length,names.length+counts[0]+counts[1]);
+      assert.ok(moves.every(e=>e.to.zoneType===destination && !resolveDuelSoundCue(e)));
+      if(code===47475363) assert.ok(events.some(e=>e.type==='move' && e.to?.zoneType==='extra-deck' && !e.nativeMassMove));
+      assert.equal(resolveDuelSoundCue(result).id,'mass-'+id);
+      const {view,scene} = viewFixture(t);
+      assert.ok(view.playAnimation(result));
+      assert.equal(view.playAnimation({...result}),false);
+      const effect = scene._combatEffects[0];
+      assert.equal(effect.profile.id,id);
+      const batch = effect.group.getObjectByName(destination==='deck'?'return-fan':code===18895832?'banish-portals':'soul-trails');
+      assert.equal(batch.count, expected.length*(destination==='deck'?3:code===18895832?2:14));
+      effect.update(.25);
+      const before = batch.instanceMatrix.array.slice();
+      effect.update(.64);
+      assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+      assert.notDeepEqual(before,batch.instanceMatrix.array);
+      scene._onFrame(1500);
+      assert.equal(scene._combatEffects.length,0);
+    }
+  });
+}
+
+test('the other coin result, costs, wrong origins and private arrivals do not emit a pile result', async ()=>{
+  assert.ok(!eventsFor(await pileDuel(81172176,0)).some(e=>e.type==='native-mass-move'));
+  const chain={type:70,code:5758500,controller:0,location:8,sequence:1,position:1,chain_size:1};
+  const move={type:50,card:14087893,reason:64,from:{controller:1,location:16,sequence:3,position:1},
+    to:{controller:1,location:32,sequence:2,position:1}};
+  for(const patch of [{reason:128},{to:{...move.to,position:8}},{from:{...move.from,location:2}},
+    {from:{...move.from,location:4}},{from:{...move.from,position:8}}]){
+    assert.ok(!eventsFor([chain,{type:72,chain_size:1},{...move,...patch},{type:73,chain_size:1}])
+      .some(e=>e.type==='native-mass-move'));
+  }
+  const result=eventsFor([chain,{type:72,chain_size:1},move,{type:73,chain_size:1}]).find(e=>e.type==='native-mass-move');
+  for(const change of [{zoneIndex:0},{count:0},{count:151},{count:1.2},{hidden:true}]){
+    const altered={...result,slots:[{...result.slots[0],...change}]};
+    assert.equal(resolveDuelSoundCue(altered),null);
+    assert.equal(createPublicCombatVisual(altered,{}),null);
+  }
+});

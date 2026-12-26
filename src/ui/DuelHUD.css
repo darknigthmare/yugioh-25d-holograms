@@ -535,5 +535,7 @@
 }
 
 .duel-fx[data-fx=hand] { color:#67fadd; }
+.duel-fx[data-fx=deck] { color:#7fffea; }
+.duel-fx[data-fx=deck]::before { border-style:dashed; }
 .duel-fx[data-fx=banished] { color:#d5a5ff; }
 .duel-fx[data-fx=banished]::before { border-style:double; }

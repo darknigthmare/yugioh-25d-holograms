@@ -7,7 +7,7 @@ const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
-const groupSymbols = { hand:'↶',banished:'◈',destruction:'✷' };
+const groupSymbols = { hand:'↶',deck:'↻',banished:'◈',destruction:'✷' };
 const effects = {
   'token-tribute':'↑', 'token-cost':'−', 'token-release':'⇡', 'token-departure':'✧',
   'token-link':'↗', 'token-synchro':'◎', 'token-fusion':'∞', 'token-ritual':'△',
@@ -129,10 +129,17 @@ export function connectDuelMix(doc, { saved, save, getAudioMix, setAudioMix }) {
 }
 
 export class DuelHUD {
-  constructor(doc) {
+  constructor(doc, replay = false) {
     this.doc = doc;
     this.win = doc.defaultView;
-    this.recap = new DuelRecap(doc);
+    this.recap = new DuelRecap(replay ? null : doc);
+    if (replay) {
+      this.replaying = true;
+      this.resetJournal();
+      this.history = doc.createElement('ol');
+      this.zoneHistory = doc.createElement('ol');
+      return;
+    }
     this.record = doc.getElementById('duel-record');
     this.history = this.record.querySelector('ol');
     this.announcer = doc.getElementById('board-fx-announcer');
@@ -145,7 +152,6 @@ export class DuelHUD {
     this.record.before(this.zoneRecord);
     this.notice = doc.getElementById('duel-roll-notice');
     this.timers = new Map();
-    this.keys = new Set();
     this.reset();
   }
 
@@ -169,11 +175,7 @@ export class DuelHUD {
     this.record.hidden = true;
     this.record.open = false;
     this.notice.replaceChildren();
-    this.seen = new WeakSet();
-    this.keys.clear();
-    this.rollId = 0;
-    this.turn = 0;
-    this.sequence = 0;
+    this.resetJournal();
     this.doc.getElementById('duel-turn').removeAttribute('data-side');
     this.doc.getElementById('duel-turn').removeAttribute('data-phase');
     this.doc.getElementById('duel-turn').removeAttribute('aria-label');
@@ -188,6 +190,36 @@ export class DuelHUD {
       const wrapper = fill.parentNode.parentNode;
       for (const attr of ['data-size', 'role', 'aria-label', 'title']) wrapper.removeAttribute(attr);
     }
+  }
+
+  resetJournal() {
+    this.seen = new WeakSet();
+    this.keys = new Set();
+    this.rollId = this.turn = this.sequence = 0;
+  }
+
+  // Buffer detached, bounded lists using the same public receipts as live play.
+  // Never attach them until the engine has verified the entire response trace.
+  replayJournal(filters) {
+    const draft = new DuelHUD(this.doc, true);
+    return {
+      observe(turn, messages) {
+        draft.recap.timeline.turn = draft.turn = Number.isSafeInteger(turn) && turn > 0 ? turn : 0;
+        draft.pendingCaption = new Set();
+        for (const {events} of messages) for (const event of events) draft.handle(event, true);
+      },
+      publish: () => {
+        this.recap.timeline = draft.recap.timeline;
+        this.recap.restoreFilters(filters);
+        this.keys = draft.keys;
+        this.sequence = draft.sequence;
+        this.rollId = draft.rollId;
+        this.history.replaceChildren(...draft.history.children);
+        this.zoneHistory.replaceChildren(...draft.zoneHistory.children);
+        this.refreshHistory();
+        this.refreshZoneHistory();
+      }
+    };
   }
 
   closeRecap() { this.recap.close(); }
@@ -245,6 +277,11 @@ export class DuelHUD {
     }, lifetime));
   }
 
+  refreshHistory() {
+    this.record.querySelector('summary').textContent = 'LP et lancers · ' + this.history.children.length;
+    this.record.hidden = !this.history.children.length;
+  }
+
   present(result, target = result.target) {
     const { title, values, kind } = result;
     this.recap.timeline.recordLife(result);
@@ -256,8 +293,8 @@ export class DuelHUD {
     line.append(heading, ' ' + values.join(' · '));
     this.history.prepend(line);
     if (this.history.children.length > 24) this.history.lastElementChild.remove();
-    this.record.querySelector('summary').textContent = 'LP et lancers · ' + this.history.children.length;
-    this.record.hidden = false;
+    if (this.replaying) return;
+    this.refreshHistory();
     if (kind === 'life') {
       const badge = this.doc.getElementById(result.target + '-life-change');
       badge.dataset.outcome = result.reason;
@@ -302,11 +339,13 @@ export class DuelHUD {
       this.keys.add(key);
       const { slots } = result;
       const kind = result.destination || 'destruction';
-      const many = slots.length > 1;
+      const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
+      const many = count > 1;
       const label = kind === 'hand' ? (many ? 'retours en main' : 'retour en main')
+        : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
-      const title = slots.length+' '+label+' · Maillon '+event.linkNumber;
-      const positions = slots.map(zoneCaption);
+      const title = count+' '+label+' · Maillon '+event.linkNumber;
+      const positions = slots.map(slot => zoneCaption(slot) + (slot.count ? ' × ' + slot.count : ''));
       this.recap.record('zone',title,positions,'zone',slots.map(slot => slot.owner));
       this.writeCaption(kind,title,positions.join(' / '));
       if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -369,9 +408,13 @@ export class DuelHUD {
     row.append(heading, position);
     this.zoneHistory.prepend(row);
     if (this.zoneHistory.children.length > 24) this.zoneHistory.lastElementChild.remove();
-    this.zoneSummary.textContent = 'Effets de zone · '+this.zoneHistory.children.length;
-    this.zoneRecord.hidden = false;
+    if (!this.replaying) this.refreshZoneHistory();
     return true;
+  }
+
+  refreshZoneHistory() {
+    this.zoneSummary.textContent = 'Effets de zone · '+this.zoneHistory.children.length;
+    this.zoneRecord.hidden = !this.zoneHistory.children.length;
   }
 
   markZone(zone, fx, leaving = false, angle = 0) {

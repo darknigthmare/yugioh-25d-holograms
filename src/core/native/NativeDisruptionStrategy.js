@@ -288,6 +288,10 @@ function monsterCounter(code, description, summon) {
   }
 }
 
+// Fixed Spell damage is public. Do not spend a scarce answer when
+// the payment alone would cost more than the damage we can absorb.
+const fixedDamage = new Map([[76103675,200], [46130346,500], [19523799,800], [46918794,1000]]);
+
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
 export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain }, summon = false) {
@@ -297,10 +301,13 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
   // or giving the opponent that same draw via Dark Bribe. Preserve those
   // answers for the next chain. Do not waive a response to a larger chain.
   const top = chain?.length === 1 && chain[0];
-  const minor = !summon && top?.triggering_controller === 1 - prompt.player
+  const visible = !summon && top?.triggering_controller === 1 - prompt.player
     && top.controller === 1 - prompt.player && top.location === SPELL_TRAP && faceUp(top.position)
-    && top.triggering_location === SPELL_TRAP && top.description === 0n
-    && [83968380,70368879].includes(scriptCode(top.code,cardReader));
+    && top.triggering_location === SPELL_TRAP && top.description === 0n && top.overlay_sequence == null;
+  const source = visible ? scriptCode(top.code,cardReader) : null;
+  const damage = fixedDamage.get(source);
+  const minor = [83968380,70368879].includes(source)
+    || (damage && lifePoints > 2 * damage);
   let best = null;
   prompt.selects.forEach((ref, index) => {
     if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return;
@@ -314,11 +321,12 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
     }
     const cost = monster ? 0 : code === JUDGMENT ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
-    if (minor && (cost > 0 || code === BRIBE || code === 77414722)) return;
+    // A one-shot monster effect or Vigilance can protect the board later.
+    if (minor && (monster || cost > 0 || [BRIBE,77414722,82382815].includes(code))) return;
     // Re-evaluate the remaining public offers each time priority returns.
     // Use a battle-only answer first, keeping a general counter for the
     // next exchange. Dark Bribe gives a draw even on a successful negate.
-    const rank = code === JAMMER ? -2 : code === WIRETAP ? -1 : code === BRIBE ? 1 : 0;
+    const rank = code === JAMMER ? -2 : code === WIRETAP || code === 82382815 ? -1 : code === BRIBE ? 1 : 0;
     if (!best || cost < best.cost || (cost === best.cost && rank < best.rank)) best = { index, cost, rank };
   });
   return best?.index ?? null;

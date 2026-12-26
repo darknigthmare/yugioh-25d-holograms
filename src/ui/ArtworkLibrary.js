@@ -2,7 +2,7 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
-import { canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
+import { artworkEdition, canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
@@ -32,7 +32,7 @@ const layout = `
     </div>
     <details class="al-load">
       <summary>Importer des images sur cet appareil</summary>
-      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez le fichier par numéro, identifiant du jeu, édition ou CID. Cette carte accepte les noms 00000483.jpg, 483.jpg, DUAD-FR059.jpg et CID-21470.jpg. Les références qui désignent plusieurs entrées sont ignorées. Le numéro est contrôlé, le dessin reste à vérifier. Les images déjà disponibles sont conservées.</p>
+      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez le fichier par numéro, identifiant du jeu, édition ou CID. Cette carte accepte les noms 00000483.jpg, 483.jpg, DUAD-FR059.jpg et CID-21470.jpg. Les références qui désignent plusieurs entrées sont ignorées. Un code d’édition unique est conservé et contrôlé à la réparation. Vérifiez le dessin sur la carte. Les images déjà disponibles sont conservées.</p>
       <p>De 128 à 6 000 pixels par côté, 16 Mpx et 12 Mio maximum par image. Le stockage dépend de l’espace du navigateur. Les fichiers restent dans ce profil et peuvent être effacés avec les données du site.</p>
       <div class="al-import">
         <select id="al-kind" aria-label="Format de l’import"><option value="auto">Détection automatique</option><option value="scan">Cartes entières</option><option value="art">Illustrations seules</option></select>
@@ -82,7 +82,8 @@ const layout = `
             <p id="al-stats"></p>
             <div id="al-prints" hidden>
               <label for="al-edition" id="al-editions-label"></label>
-              <select id="al-edition"></select>
+              <select id="al-edition" aria-describedby="al-edition-note"></select>
+              <p id="al-edition-note" role="status" hidden></p>
             </div>
             <div id="al-variants" hidden>
               <label for="al-version">Illustration affichée</label>
@@ -257,7 +258,9 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }));
     const ref = normalizeSearch($('search').value).replaceAll(' ','');
     const exact = editions.find(v => normalizeSearch(v).replaceAll(' ','') === ref);
-    if (exact) $('edition').value = exact;
+    const edition = artworkEdition(id);
+    if (exact || edition) $('edition').value = exact || edition;
+    showEdition();
     $('link').textContent = (cid ? 'Fiche Konami · ' + locale.toUpperCase() : 'Rechercher chez Konami') + ' ↗';
     $('rule').textContent = limit === null ? 'Hors catalogue TCG' : limit === 0 ? 'Interdite en TCG' :
       'TCG · ' + limit + ' exemplaire' + (limit > 1 ? 's' : '') + ' maximum';
@@ -300,7 +303,19 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     $('preview').replaceChildren(image);
     $('origin').textContent = 'Illustration ' + version.id;
   }
-  $('version').onchange = showVersion;
+  function showEdition() {
+    const note = $('edition-note');
+    const code = artworkEdition(selected.id);
+    note.hidden = sourceOf(selected) !== 'personal' && !$('version').value;
+    if (note.hidden) return;
+    note.textContent = code === false ? 'Édition de l’import incohérente.'
+      : !code ? 'Aucune édition confirmée pour cette illustration.'
+      : $('edition').value === code ? 'Code du fichier conforme à cette édition. Vérifiez le dessin.'
+      : 'L’image affichée a été importée pour une autre édition (' + code + ').';
+    note.classList.toggle('over',code === false || !!code && code !== $('edition').value);
+  }
+  $('edition').onchange = showEdition;
+  $('version').onchange = () => { showVersion(); showEdition(); };
   function render() {
     const start = page * PAGE;
     const visible = matches.slice(start,start+PAGE);
@@ -487,6 +502,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
           repaired:'Image '+row.id+' réparée. Relancez la vérification pour actualiser le rapport.',
           changed:'Cet import a changé. Aucun remplacement effectué. Relancez la vérification.',
           protected:'Cet import ne peut pas être remplacé.',
+          edition:'Édition différente. Utilisez '+artworkEdition(row.id)+'.jpg, .png ou .webp.',
           mismatch:'Vérifiez le nom du fichier. Pour cette carte, utilisez '+row.id+'.png, '+row.id+'.jpg ou '+row.id+'.webp.',
           invalid:'Image invalide. Choisissez un JPG, PNG ou WebP conforme aux limites d’import.',
           cancelled:'Réparation annulée. Fichier conservé.'

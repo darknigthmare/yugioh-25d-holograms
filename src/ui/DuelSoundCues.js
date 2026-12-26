@@ -125,8 +125,12 @@ export function resolveDuelSoundCue(event) {
     const result = publicGroupResult(event);
     if (!result) return null;
     // One impact for the entire resolving link, centred on the affected side.
-    const balance = result.slots.reduce((sum,slot)=>sum+(slot.owner === 'player' ? 1 : -1),0);
-    return { id:'mass-'+result.profile, pitch:1, pan:.33*balance/result.slots.length };
+    let balance = 0, count = 0;
+    for (const slot of result.slots) {
+      count += slot.count ?? 1;
+      balance += (slot.owner === 'player' ? 1 : -1) * (slot.count ?? 1);
+    }
+    return { id:'mass-'+result.profile, pitch:1, pan:.33*balance/count };
   }
   if (event.type === 'token-use' || event.type === 'token-departure') {
     const signal = publicBoardEffect(event);
@@ -142,6 +146,16 @@ export function resolveDuelSoundCue(event) {
 // Original, sample-free motifs. Each voice is [onset ms, Hz, duration ms,
 // optional final Hz, optional waveform]. The audio clock handles all timing.
 const phrases = {
+  'mass-soul-release': [[0,244,468,1330,'triangle'],[98,355,490,1890],[234,862,305,2118]],
+  'mass-big-burn': [[0,203,286,38,'triangle'],[44,1582,114,52],[108,546,363,65,'triangle']],
+  'mass-fiend-comedian': [[0,1460,137,156],[79,179,187,980,'triangle'],[184,1280,316,74]],
+  'mass-drowning-mirror': [[0,498,482,64],[122,205,182,1182],[274,875,346,107,'triangle']],
+  'mass-escape-device': [[0,153,131,1174,'triangle'],[86,1250,188,198],[218,199,155,48]],
+  'mass-pot-avarice': [[0,199,266,802],[122,492,312,158,'triangle'],[323,156,132,54]],
+  'mass-jar-avarice': [[0,338,328,1083],[141,766,210,203],[261,217,217,56,'triangle']],
+  'mass-transmigration': [[0,1440,284,250],[115,297,321,1615],[276,442,233,165,'triangle']],
+  'mass-benevolence': [[0,203,190,542],[113,780,183,376],[264,579,270,1205]],
+  'mass-hidden-spellbook': [[0,1106,122,490],[52,904,146,416],[104,811,179,186],[233,309,138,52,'triangle']],
   'mass-trunade': [[0,193,375,817,'triangle'],[83,299,342,983],[213,1550,151,519]],
   'mass-hey-trunade': [[0,277,187,1152],[96,345,213,1471,'triangle'],[290,1244,155,694]],
   'mass-storming-mirror': [[0,1640,190,224],[87,156,460,1340],[165,376,450,1578,'triangle']],

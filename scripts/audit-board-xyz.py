@@ -199,13 +199,45 @@ def run(page, url, out, view):
             return images.length === size && images.every(img => img.complete && img.naturalWidth > 0
                 && new URL(img.src).origin === location.origin);
         }""", size, timeout=8)
-        click(f'.board-pile-option[aria-label*="{name}"]')
+        tray = page.locator('.board-xyz-stack')
+        tray.wait_for(state='visible', timeout=4000)
+        cards = tray.locator('.board-xyz-material')
+        numbers = cards.evaluate_all('els=>els.map(e=>Number(e.dataset.number))')
+        assert numbers == list(range(1, size+1))
+        assert cards.evaluate_all('els=>els.map(e=>e.getAttribute("aria-label"))') == labels
+        assert tray.locator('.board-xyz-confirm').is_disabled()
+        if size == 2:
+            click('.board-xyz-material[data-number="1"]')
+            assert page.locator('.board-pick[aria-label*="Carte 1"]').count() == 1
+            assert page.locator('.board-xyz-confirm').is_enabled()
+            if touch:
+                click('.board-xyz-material[data-number="2"]')
+            else:
+                page.keyboard.press('ArrowRight')
+                assert cards.last.evaluate('e=>document.activeElement===e')
+                page.keyboard.press('Enter')
+            assert page.locator('.board-pick[aria-label*="Carte 2"]').count() == 1
+        else:
+            click('.board-xyz-material[data-number="1"]')
+        assert tray.locator(f'[aria-pressed="true"][aria-label*="{name}"]').count() == 1
         assert page.locator('.board-pile-option[aria-pressed="true"]').count() == 1
         assert page.locator('.board-decision-confirm').is_enabled()
         assert count('gy') == 3 - size
+        buttons = tray.locator('button').evaluate_all('''items=>items.map(e=>{
+            const r=e.getBoundingClientRect();
+            return {w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+        })''')
+        assert all(b['w']>=44 and b['h']>=44 and b['hit'] for b in buttons), buttons
+        view.setdefault('stacks', []).append(dict(numbers=numbers,buttons=buttons,chosen=name))
         capture(stage)
-        click('.board-decision-confirm')
+        if touch:
+            click('.board-xyz-confirm')
+        else:
+            page.keyboard.press('End')
+            assert tray.locator('.board-xyz-confirm').evaluate('e=>document.activeElement===e')
+            page.keyboard.press('Enter')
         settle()
+        assert not tray.count()
 
     check_badge(2)
     capture('cowboy')

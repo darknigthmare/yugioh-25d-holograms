@@ -22,6 +22,15 @@ export function boardConfirmationBox(frame, target, obstacles, width, height) {
   ].find(r => inside(r, frame) && !obstacles.some(rect => intersects(r, rect))) ?? null;
 }
 
+function fieldFrame(field, win) {
+  const bounds = field.getBoundingClientRect();
+  return {
+    left: Math.max(0, bounds.left) + 3, top: Math.max(0, bounds.top) + 3,
+    right: Math.min(win.innerWidth, bounds.left + field.clientWidth) - 3,
+    bottom: Math.min(win.innerHeight, bounds.top + field.clientHeight) - 3
+  };
+}
+
 function position(node, rect) {
   const hidden = !rect;
   if (node.hidden !== hidden) node.hidden = hidden;
@@ -92,12 +101,7 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
   };
   const paint = () => {
     if (!host.isConnected || !field.isConnected || !layer.isConnected) { clear(); return; }
-    const bounds = field.getBoundingClientRect();
-    const frame = {
-      left: Math.max(0, bounds.left) + 3, top: Math.max(0, bounds.top) + 3,
-      right: Math.min(win.innerWidth, bounds.left + field.clientWidth) - 3,
-      bottom: Math.min(win.innerHeight, bounds.top + field.clientHeight) - 3
-    };
+    const frame = fieldFrame(field, win);
     const rects = new Map(targets.map(t => [t, t.element.getBoundingClientRect()]));
     const controls = [host, field.querySelector('.real-duel-camera-controls')]
       .filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
@@ -122,4 +126,100 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
   };
   paint();
   return clear;
+}
+
+// Mirror only the choices in the open pile. The projected host itself cannot
+// identify a material, and its displayed order need not match a wire index.
+export function showMaterialStack({ host, pile, buttons, confirm }) {
+  const doc = host.ownerDocument;
+  const win = doc.defaultView;
+  const field = doc.getElementById('parallax-container');
+  if (!field || !win?.requestAnimationFrame) return null;
+  const layer = doc.createElement('div');
+  layer.className = 'board-selection-guide';
+  const tray = layer.appendChild(doc.createElement('div'));
+  tray.className = 'board-xyz-stack';
+  tray.setAttribute('role', 'group');
+  tray.setAttribute('aria-label', pile.label);
+  let zone = pile.element;
+  const mirror = (parent, source, css) => {
+    const button = parent.appendChild(doc.createElement('button'));
+    button.type = 'button';
+    button.className = css;
+    button.setAttribute('aria-describedby', 'board-decision-status');
+    button.addEventListener('click', event => {
+      event.stopPropagation();
+      if (layer.isConnected && !tray.hidden && zone.isConnected && host.contains(source)
+        && !source.disabled && !source.hidden && !host.closest('[inert]')
+        && !doc.body.classList.contains('modal-open')) source.click();
+    });
+    return button;
+  };
+  const strip = tray.appendChild(doc.createElement('div'));
+  strip.className = 'board-xyz-materials';
+  const sources = new Map(buttons.map(({ value, button }) => [value, button]));
+  const cards = [...pile.choices].sort((a,b) => a.materialNumber - b.materialNumber).map(choice => {
+    const source = sources.get(choice.value);
+    const button = mirror(strip, source, 'board-xyz-material');
+    button.title = choice.label;
+    button.dataset.number = String(choice.materialNumber);
+    const image = source.querySelector('img');
+    if (image) {
+      const print = button.appendChild(doc.createElement('img'));
+      print.alt = '';
+      print.draggable = false;
+      print.addEventListener('error', () => { print.hidden = true; }, { once: true });
+      print.src = image.src;
+    }
+    button.appendChild(doc.createElement('span')).textContent = choice.name || choice.label;
+    return { button, source, value: choice.value };
+  });
+  const action = mirror(tray, confirm, 'board-xyz-confirm');
+  action.textContent = 'Confirmer';
+  tray.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const items = [...cards.map(item => item.button), action].filter(b => !b.disabled);
+    const index = items.indexOf(event.target);
+    if (index < 0 || !['ArrowRight','ArrowLeft','Home','End','ArrowDown','ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : index + (['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 1);
+    items[next]?.focus({ preventScroll: true });
+    if (items[next] && items[next] !== action) {
+      strip.scrollLeft += centerX(items[next].getBoundingClientRect()) - centerX(strip.getBoundingClientRect());
+    }
+  });
+  doc.body.appendChild(layer);
+  let frameId;
+  const clear = () => {
+    win.cancelAnimationFrame(frameId);
+    layer.remove();
+  };
+  const paint = () => {
+    if (!host.isConnected || !field.isConnected || !layer.isConnected) { clear(); return; }
+    const frame = fieldFrame(field, win);
+    const obstacles = [host, field.querySelector('.real-duel-camera-controls'),
+      ...field.querySelectorAll('.board-decision-target')].filter(Boolean).map(el => el.getBoundingClientRect());
+    const rect = zone.getBoundingClientRect();
+    position(tray, rect.width && rect.height && boardConfirmationBox(frame, rect, obstacles, tray.offsetWidth, tray.offsetHeight));
+    frameId = win.requestAnimationFrame(paint);
+  };
+  paint();
+  return {
+    clear,
+    first: () => !tray.hidden ? cards.find(item => !item.button.disabled)?.button : null,
+    update(element, ranks) {
+      zone = element;
+      for (const { button, source, value } of cards) {
+        const rank = ranks.get(String(value));
+        button.disabled = source.disabled;
+        button.setAttribute('aria-pressed', String(Boolean(rank)));
+        button.setAttribute('aria-label', source.getAttribute('aria-label'));
+        button.dataset.pick = rank ? '✓ ' + rank : '';
+      }
+      action.disabled = confirm.disabled;
+      action.setAttribute('aria-label', 'Confirmer la sélection · ' + ranks.size);
+    }
+  };
 }

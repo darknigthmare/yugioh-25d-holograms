@@ -45,14 +45,33 @@ export const sourceOf = item => item.front ? 'front' : artworkOrigin(item.id) ||
 export function artworkFileId(name) {
   return Number(/^(\d{1,9})\.(?:jpe?g|png|webp)$/i.exec(name)?.[1]) || null;
 }
-export function resolveArtworkFile(name) {
+// A CID or a card number identifies a card, never a particular printing.
+// Only keep a unique catalogue code. Never store a user's filename or path.
+export function artworkFileReference(name) {
   const numeric = artworkFileId(name);
-  if (numeric) return nativeArtworkId(numeric);
+  if (numeric) return { id:nativeArtworkId(numeric) };
   const match = /^(?:cid[-_ ]?([1-9]\d{0,7})|([a-z0-9]{2,12}-[a-z0-9]{1,12}))\.(?:jpe?g|png|webp)$/i.exec(name);
   if (!match) return null;
   const ids = exactPrintIds(match[1] ? 'CID '+match[1] : match[2]);
-  return ids.length === 1 ? ids[0] : null;
+  if (ids.length !== 1) return null;
+  const id = ids[0];
+  if (match[1]) return { id };
+  const edition = match[2].toUpperCase();
+  return cardIdentity(id)?.editions.includes(edition) ? { id, edition } : null;
 }
+
+export function resolveArtworkFile(name) {
+  return artworkFileReference(name)?.id ?? null;
+}
+
+export function artworkEdition(id) {
+  const code = artworkInfo(id)?.edition;
+  if (code == null) return null;
+  if (typeof code !== 'string' || code.length > 25) return false;
+  const ref = artworkFileReference(code+'.jpg');
+  return ref?.id === id && ref.edition === code ? code : false;
+}
+
 export function imageType(bytes) {
   const match = (offset, ...values) => values.every((v,i) => bytes[offset+i] === v);
   if (match(0,255,216,255)) return 'image/jpeg';
@@ -145,7 +164,7 @@ async function replaceDamaged(id, expected, status, entry, signal, decode) {
     const metadata = index.get(id);
     const image = images.get(id);
     image.onsuccess = () => {
-      if (!metadata.result || ['id','size','width','height','kind'].some(key=>metadata.result[key] !== expected[key])) return;
+      if (!metadata.result || ['id','size','width','height','kind','edition'].some(key=>metadata.result[key] !== expected[key])) return;
       const file = image.result;
       if ((status === 'absent') !== (file === undefined)) return;
       const deadline = Date.now()+5000;
@@ -175,12 +194,16 @@ export async function repairArtwork(row, finding, file, {
 } = {}) {
   if (!canRepairArtwork(row,finding)) return 'protected';
   const stored = artworkInfo(row.id);
-  if (resolveArtworkFile(file?.name) !== row.id) return 'mismatch';
+  const ref = artworkFileReference(file?.name);
+  if (ref?.id !== row.id) return 'mismatch';
+  const edition = artworkEdition(row.id);
+  if (edition && edition !== ref.edition) return 'edition';
   if (signal?.aborted) return 'cancelled';
   const entry = await inspectArtwork(file,kind,decode).catch(()=>null);
   if (signal?.aborted) return 'cancelled';
   if (!entry) return 'invalid';
   if (stored !== artworkInfo(row.id)) return 'changed';
+  if (ref.edition) entry.info.edition = ref.edition;
   return replace(row.id,stored,finding.status,entry,signal,decode);
 }
 
@@ -195,7 +218,8 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
   const saved = new Set();
   for (const file of files) {
     if (signal?.aborted) { report.stopped=true; break; }
-    const id = resolveArtworkFile(file.name);
+    const ref = artworkFileReference(file.name);
+    const id = ref?.id;
     const row = catalogue.get(id);
     if (!row) report.unknown++;
     else if (sourceOf(row) !== 'missing' || saved.has(id)) report.existing++;
@@ -203,8 +227,11 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
       const entry = await inspectArtwork(file,kind).catch(() => null);
       if (signal?.aborted) { report.stopped=true; break; }
       if (!entry) report.invalid++;
-      else if (await update(id,entry)) { saved.add(id); report.added++; }
-      else report.existing++;
+      else {
+        if (ref.edition) entry.info.edition = ref.edition;
+        if (await update(id,entry)) { saved.add(id); report.added++; }
+        else report.existing++;
+      }
     }
     report.processed++;
     if (report.processed % 25 === 0 || report.processed === 1) progress(report);
@@ -270,7 +297,7 @@ export async function verifyArtwork(rows, {signal, progress=()=>{},
     const info = inspected?.info;
     const status = !file ? 'absent' : !info ? 'invalid'
       : ['width','height','size'].some(k=>info[k]!==stored[k]) ? 'changed' : 'ok';
-    const result = { id, status, info, duplicates:null };
+    const result = { id, status, info, edition:artworkEdition(id), duplicates:null };
     findings.set(id,result);
     if (inspected) {
       const key = await digest(inspected.data);
@@ -292,11 +319,11 @@ export async function verifyArtwork(rows, {signal, progress=()=>{},
   return findings;
 }
 
-export const artworkNeedsReview = result => !!result && (result.status !== 'ok' || !!result.duplicates);
+export const artworkNeedsReview = result => !!result && (result.status !== 'ok' || result.edition === false || !!result.duplicates);
 export function artworkFinding(result) {
   if (!result) return '';
   const label = {absent:'Fichier absent',invalid:'Image illisible',changed:'Taille ou dimensions modifiées',
-    ok:'Fichier lisible',uncompared:'Fichier lisible · comparaison indisponible'}[result.status];
+    ok:'Fichier lisible',uncompared:'Fichier lisible · comparaison indisponible'}[result.status] + (result.edition === false ? ' · Édition incohérente' : '');
   const ids = result.duplicates;
   if (!ids) return label;
   const other = ids[0] === result.id ? ids[1] : ids[0];
@@ -304,11 +331,11 @@ export function artworkFinding(result) {
 }
 
 export function artworkReviewCsv(findings, catalogue) {
-  const rows = [['Identifiant','Nom','Numéro imprimé','CID','Vérification','Largeur','Hauteur','Octets','Fiche Konami']];
+  const rows = [['Identifiant','Nom','Numéro imprimé','CID','Vérification','Largeur','Hauteur','Octets','Fiche Konami','Édition déclarée']];
   for (const [id,result] of findings) {
     const row = catalogue.get(id);
     rows.push([id,row.title,row.identity?.passcode || '',row.identity?.cid || '',artworkFinding(result),
-      result.info?.width || '',result.info?.height || '',result.info?.size || '',officialSearch(row.card)]);
+      result.info?.width || '',result.info?.height || '',result.info?.size || '',officialSearch(row.card),result.edition || '']);
   }
   return csv(rows);
 }

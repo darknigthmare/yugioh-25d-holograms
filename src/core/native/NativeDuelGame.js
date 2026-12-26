@@ -1006,10 +1006,14 @@ export class NativeDuelGame {
       this._summonProcedure = response.action === I.SELECT_SPECIAL_SUMMON
         && this._resolveCard(prompt.special_summons[response.index])?.isPendulumScale ? 'pendulum' : null;
     } else if (ai && response.action === B.SELECT_BATTLE) {
-      const ref = prompt.attacks[response.index];
-      this._aiAttacker = { uid: this._resolveCard(ref)?.uid,
-        direct: this.getMonsterEntries('player').length > 0 && ref.can_direct === true };
+      this._rememberAttacker(prompt,response.index);
     }
+  }
+
+  _rememberAttacker(prompt, index) {
+    const offered = prompt.attacks.map(ref => this._resolveCard(ref)?.uid);
+    this._aiAttacker = { uid: offered[index], offered,
+      direct: this.getMonsterEntries('player').length > 0 && prompt.attacks[index].can_direct === true };
   }
 
   _validateResponse(prompt, response) {
@@ -1196,7 +1200,7 @@ export class NativeDuelGame {
         && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
     const board = this._aiBattleBoard();
     board.followers = board.monsters.filter(card => card.controllerId === 'opponent'
-      && card.uid !== attacker.uid && card.position === 'attack' && !card.hasAttacked);
+      && card.uid !== attacker.uid && card.position === 'attack' && this._aiAttacker.offered.includes(card.uid));
     const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP,
       this.runtime.turnEffects?.waboku(this.playerController), board);
     return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
@@ -1215,8 +1219,7 @@ export class NativeDuelGame {
       const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP,
         this.runtime.turnEffects?.waboku(this.playerController), this._aiBattleBoard());
       if (index != null) {
-        const ref = prompt.attacks[index];
-        this._aiAttacker = { uid: this._resolveCard(ref)?.uid, direct: defenders.length > 0 && ref.can_direct === true };
+        this._rememberAttacker(prompt,index);
         return pick(R.SELECT_BATTLECMD, B.SELECT_BATTLE, index);
       }
       if (prompt.to_m2) return pick(R.SELECT_BATTLECMD, B.TO_M2);

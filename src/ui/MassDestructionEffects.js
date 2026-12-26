@@ -61,7 +61,43 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
-  if (shape === 'return-wind' || shape === 'return-mirror') {
+  if (shape === 'return-deck' || shape === 'return-whirlpool') {
+    // Abstract stack, independent of the order or number of cards in the Deck.
+    const water = shape === 'return-whirlpool';
+    layer('return-fan',new THREE.BoxGeometry(1.05,.045,1.48),material,3,(t,a,k) => {
+      const u = clamp((t-k*.052)/.88);
+      const spread = pulse(u), spin = u*(water ? TAU : Math.PI);
+      const angle = spin + a, r = (water ? 1.24 : .87)*spread*(1-u);
+      pose.position.x += Math.sin(angle)*r;
+      pose.position.z += Math.cos(angle)*r;
+      pose.position.y += .14 + .09*k + 1.52*spread;
+      pose.rotation.set(.72*spread,spin+(k-1)*spread,0);
+      pose.scale.setScalar(clamp(u*8)*clamp((1-u)*7));
+    });
+    layer('return-swirl',new THREE.TorusGeometry(.92,.044,5,32,Math.PI*1.35),brightMaterial,4,(t,a,k) => {
+      const u = clamp(t*1.24-.071*k);
+      pose.position.y += .18 + (water ? 2*(1-u) : pulse(u)) + .09*k;
+      pose.rotation.set(Math.PI/2+.24*pulse(u),0,a+TAU*u);
+      pose.scale.setScalar((1.85-u)*pulse(u));
+    });
+  } else if (shape === 'soul-wisps' || shape === 'soul-burst') {
+    const burst = shape === 'soul-burst';
+    layer('soul-halo',new THREE.TorusGeometry(.8,.066,6,36),material,2,(t,a,k) => {
+      const u = clamp(t*1.18-.17*k);
+      pose.position.y += .18+u*(burst ? 1.23 : 2.6);
+      pose.rotation.set(Math.PI/2+.18*Math.cos(a+t*TAU),0,a);
+      pose.scale.setScalar(pulse(u)*(burst ? 1+u*1.8 : 1.7-u));
+    });
+    layer('soul-trails',new THREE.OctahedronGeometry(.15),brightMaterial,14,(t,a,k) => {
+      const u = clamp(t*1.32-.023*k), r = burst ? 2.15*u : 1.27*(1-u);
+      const theta = a + (burst ? 0 : TAU*u);
+      pose.position.x += Math.cos(theta)*r;
+      pose.position.z += Math.sin(theta)*r;
+      pose.position.y += .15+(burst ? (1.45+.32*(k%4))*pulse(u) : 3.04*u);
+      pose.rotation.set(.38,theta,burst ? 1.24*u : .23);
+      pose.scale.set(.73,burst ? 2.15 : 2.98,.73).multiplyScalar(pulse(u));
+    });
+  } else if (shape === 'return-wind' || shape === 'return-mirror') {
     // Lift a blank outline from each vacated slot. The arc fades before
     // reaching either hand, so it cannot single out a card in a private fan.
     const wind = shape === 'return-wind';

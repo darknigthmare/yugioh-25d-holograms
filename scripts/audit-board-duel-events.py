@@ -78,6 +78,61 @@ def run(page, url, out, view, scenario):
     def count(pile):
         return int(page.locator(f'#player-{pile}-count').inner_text())
 
+    def resume(kind, side):
+        # Keep the draft and the same latest confirmed response, even when
+        # filters change in the middle of an unconfirmed zone selection.
+        def checkpoint():
+            return page.evaluate("""() => {
+              const raw = localStorage.getItem('ygo_active_duel_v1');
+              const {selection,filters,record} = JSON.parse(raw.slice(raw.indexOf(':')+1));
+              return {selection,filters,trace:record.trace,answers:record.steps.length};
+            }""")
+
+        button = f'#duel-recap [data-filter="{kind}"]'
+        rows = page.locator('#duel-recap .duel-recap-list li')
+        zones = page.locator('.duel-zone-record li')
+        results = page.locator('#duel-record li')
+        click('#btn-duel-recap')
+        full = rows.all_text_contents()
+        all_zones, all_results = zones.all_text_contents(), results.all_text_contents()
+        draft = checkpoint().get('selection')
+        click(button)
+        page.locator('.duel-recap-side').select_option(side)
+        page.locator('.duel-recap-turn').select_option('1')
+        filtered = rows.all_text_contents()
+        before = checkpoint()
+        assert before['filters'] == {'kind':kind, 'side':side, 'turn':1}
+        assert before.get('selection') == draft
+        if scenario == 'zones':
+            assert draft['kind'] == 'SELECT_DISFIELD' and len(draft['values']) == 1
+        else:
+            assert len(all_results) == 5 and len(filtered) >= 1
+        page.reload(wait_until='domcontentloaded')
+        click('#btn-resume-duel')
+        page.locator('#start-modal').wait_for(state='hidden')
+        if draft:
+            board.wait_dock(page)
+        else:
+            settle()
+        assert checkpoint() == before
+        assert zones.all_text_contents() == all_zones and results.all_text_contents() == all_results
+        assert not page.locator('#duel-roll-notice').is_visible()
+        assert page.locator('#board-fx-announcer').text_content() == ''
+        click('#btn-duel-recap')
+        assert page.locator(button).get_attribute('aria-pressed') == 'true'
+        assert page.locator('.duel-recap-side').input_value() == side
+        assert page.locator('.duel-recap-turn').input_value() == '1'
+        assert rows.all_text_contents() == filtered
+        capture('resumed-filter')
+        click('.duel-recap-clear')
+        assert rows.all_text_contents() == full
+        assert checkpoint()['filters'] == {'kind':'all', 'side':'', 'turn':None}
+        assert checkpoint().get('selection') == draft
+        click('.duel-recap-close')
+        view['resume'] = dict(filters=before['filters'], entries=len(full), filtered=len(filtered),
+                              results=len(all_results), zones=len(all_zones), answers=before['answers'],
+                              selection=draft and draft['kind'])
+
     if scenario == 'hud':
         click('.coverage-disclosure summary')
         page.locator('#duel-coverage').scroll_into_view_if_needed()
@@ -191,6 +246,8 @@ def run(page, url, out, view, scenario):
         click('#duel-record summary')
         view['outcomes'] = life.all_text_contents()
         capture('ledger')
+        if view.get('resumeRequested'):
+            resume('result','player')
         page.reload(wait_until='domcontentloaded')
         for channel, value in saved.items():
             assert page.locator('#mix-' + channel).input_value() == str(int(value * 100))
@@ -287,6 +344,11 @@ def run(page, url, out, view, scenario):
         away = page.locator('.board-placement-row').first.locator('.board-placement-slot')
         assert away.all_text_contents() == ['5', '4', '3', '2', '1']
         click(own + '.board-decision-target')
+        if view.get('resumeRequested'):
+            resume('chain','player')
+            assert page.locator(own + '.board-decision-selected').count() == 1
+            assert page.locator('.board-placement-slot[aria-pressed="true"]').count() == 1
+            capture('resumed-zone')
         assert page.locator('.board-decision-confirm').is_disabled()
         click('.board-placement-slot[aria-label="Adversaire — Zone Monstre 5"]')
         assert page.locator(other + '.board-decision-selected').count() == 1
@@ -476,9 +538,12 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--resume', action='store_true', help='Reload zones or hud while a journal filter is active')
     parser.add_argument('scenario', choices=OPENING)
     args = parser.parse_args()
     scenario = args.scenario
+    if args.resume and scenario not in ('hud','zones'):
+        parser.error('--resume requires hud or zones')
     args.output = args.output or ROOT.parent / f'board-{scenario}-audit'
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()
@@ -492,6 +557,8 @@ def main():
             for width in args.width or ([1440, 390, 320] if scenario == 'hud' else [1440, 390]):
                 height, touch = (844, True) if width < 500 else (1000, False)
                 view = {'width': width, 'height': height, 'touch': touch}
+                if args.resume:
+                    view['resumeRequested'] = True
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

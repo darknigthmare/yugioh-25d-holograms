@@ -1510,7 +1510,7 @@ test('arrow navigation follows the facing player and skips absent cards without 
   assert.deepEqual(f.results, []);
 });
 
-test('projected costs use offered values and only the live confirmation can submit after substitution', () => {
+function projectedFixture() {
   const f = fixture();
   const field = f.make('main', f.document.body, { id: 'parallax-container' });
   field.rect = { left: 0, top: 0, right: 480, bottom: 400 };
@@ -1536,6 +1536,12 @@ test('projected costs use offered values and only the live confirmation can subm
     };
     return node;
   };
+  return { ...f, callbacks };
+}
+
+test('projected costs use offered values and only the live confirmation can submit after substitution', () => {
+  const f = projectedFixture();
+  const { callbacks } = f;
   const a = f.zone(0), b = f.zone(1);
   a.rect = { left: 80, top: 120, right: 155, bottom: 225, width: 75, height: 105 };
   b.rect = { left: 180, top: 120, right: 255, bottom: 225, width: 75, height: 105 };
@@ -1829,4 +1835,105 @@ test('five variable materials cycle through complete examples without changing r
   next.click();
   assert.deepEqual(f.results, [ranks]);
   assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [3, 2, 1, 4, 0] });
+});
+
+function materialFixture(selects, maximum = 1, options = {}) {
+  const f = projectedFixture();
+  const zone = f.zone(2, selects[0].controller === 1 ? 'opponent' : 'player');
+  zone.rect = { left: 120, top: 180, right: 195, bottom: 285, width: 75, height: 105 };
+  const decision = translateNativePrompt({ type: 15, player: 0, min: maximum, max: maximum,
+    can_cancel: false, selects }, options);
+  assert.ok(f.controller.show(decision.request));
+  return { ...f, decision, zone, cards: () => f.document.querySelectorAll('.board-xyz-material'),
+    direct: () => f.document.querySelector('.board-xyz-confirm') };
+}
+
+const materialAt = overlay_sequence => ({ controller: 0, code: 97590747, location: 4, sequence: 2, overlay_sequence });
+
+test('the Xyz tray follows physical order, keeps nonconsecutive duplicates and confirms only a live wire choice', () => {
+  const f = materialFixture([materialAt(4), materialAt(0), materialAt(2)]);
+  assert.equal(f.cards().length, 0);
+  f.zone.click();
+  const cards = f.cards();
+  assert.deepEqual(cards.map(card => card.dataset.number), ['1','3','5']);
+  assert.equal(f.direct().disabled, true);
+  cards[0].click();
+  assert.deepEqual(f.controller.selectedValues(), ['1']);
+  assert.equal(f.direct().disabled, false);
+  cards[1].click();
+  assert.deepEqual(f.controller.selectedValues(), ['2']);
+  assert.equal(cards[0].getAttribute('aria-pressed'), 'false');
+  assert.equal(cards[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(f.host.querySelector('.board-pick').children[1].textContent, 'M3 · Xyz 3 ×');
+  f.controller.refresh();
+  assert.equal(f.callbacks.size, 1);
+  assert.equal(f.cards()[1].getAttribute('aria-pressed'), 'true');
+  const stale = f.direct();
+  f.document.dispatch('keydown', cards[1], { key: 'Escape' });
+  assert.equal(f.cards().length, 0);
+  assert.equal(f.callbacks.size, 0);
+  f.zone.click();
+  stale.click();
+  cards[2].click();
+  assert.deepEqual(f.results, []);
+  assert.deepEqual(f.controller.selectedValues(), ['2']);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [2] });
+  assert.equal(f.callbacks.size, 0);
+  assert.equal(f.cards().length, 0);
+});
+
+test('the Xyz tray rejects incomplete costs, preserves pick order and mirrors replacement and undo', () => {
+  const f = materialFixture([materialAt(2), materialAt(1), materialAt(0)], 2);
+  f.zone.click();
+  const [a, b, c] = f.cards();
+  c.click();
+  f.direct().click();
+  assert.equal(f.direct().disabled, true);
+  a.click();
+  f.host.querySelector('.board-pick-swap').click();
+  assert.equal(a.disabled, true);
+  assert.equal(b.disabled, false);
+  assert.equal(f.direct().disabled, true);
+  b.click();
+  assert.deepEqual(f.controller.selectedValues(), ['1','2']);
+  assert.equal(b.dataset.pick, '✓ 1');
+  assert.equal(a.dataset.pick, '✓ 2');
+  f.host.querySelector('.board-selection-undo').click();
+  assert.equal(c.dataset.pick, '✓ 1');
+  assert.deepEqual(f.results, []);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [0,2] });
+});
+
+test('a masked Xyz choice reveals only its offered ordinal and inert trays cannot answer', () => {
+  const f = materialFixture([{ controller: 1, location: 4, sequence: 2, position: 8, overlay_sequence: 4,
+    get code() { throw Error('private identity'); }
+  }], 1, { resolveCard: () => assert.fail('hidden card'), isPublicCard: () => assert.fail('host consulted') });
+  f.controller.cardImage = () => assert.fail('unknown material');
+  f.zone.click();
+  const [choice] = f.cards();
+  assert.equal(choice.dataset.number, '5');
+  assert.match(choice.getAttribute('aria-label'), /Carte face verso.*Matériel Xyz adverse.*Carte 5/);
+  assert.equal(choice.querySelector('img'), null);
+  f.host.setAttribute('inert', '');
+  choice.click();
+  assert.deepEqual(f.controller.selectedValues(), []);
+  f.host.removeAttribute('inert');
+  choice.click();
+  f.document.body.classList.add('modal-open');
+  f.direct().click();
+  assert.deepEqual(f.results, []);
+  f.document.body.classList.remove('modal-open');
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [0] });
+});
+
+test('a host mixed with its own Xyz materials stays in the complete picker', () => {
+  const f = materialFixture([materialAt(0), { controller: 0, code: 12014404, location: 4, sequence: 2 }]);
+  f.zone.click();
+  assert.equal(f.cards().length, 0);
+  assert.equal(f.host.querySelectorAll('.board-pile-option').length, 2);
+  assert.deepEqual(f.results, []);
+  f.controller.clear();
 });

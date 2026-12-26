@@ -24,6 +24,7 @@ export function setupArenaBenchmark(panel, save) {
   const start = panel.querySelector('#arena-start');
   const progress = panel.querySelector('progress');
   const select = panel.querySelector('select');
+  const mixed = panel.querySelector('#arena-mixed');
   const download = panel.querySelector('#arena-download');
   const results = panel.querySelector('ul');
   select.value = resolutionLimit(window) === 1 ? 'eco' : 'standard';
@@ -48,6 +49,10 @@ export function setupArenaBenchmark(panel, save) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dpr = window.devicePixelRatio || 1;
     const ratios = [...new Set([Math.min(dpr,1.5), Math.min(dpr,1)])];
+    const stress = mixed.checked;
+    const kinds = stress
+      ? ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect']
+      : ['token-fusion','token-synchro','token-link'];
     const samples = [];
     let scene, effects = [], frame, timeout;
     const stop = message => {
@@ -63,7 +68,7 @@ export function setupArenaBenchmark(panel, save) {
       progress.hidden = host.hidden = true;
       status.textContent = message;
       start.textContent = 'Tester la fluidité';
-      select.disabled = false;
+      mixed.disabled = select.disabled = false;
     };
     const abort = () => stop('Test interrompu. Relancez-le en gardant cette fenêtre visible et à la même taille.');
     const lose = () => stop('WebGL indisponible ou interrompu. Le plateau classique reste accessible.');
@@ -79,7 +84,7 @@ export function setupArenaBenchmark(panel, save) {
     timeout = setTimeout(expire, 45000);
     host.hidden = progress.hidden = false;
     host.scrollIntoView({block:'center', behavior:'instant'});
-    download.hidden = select.disabled = true;
+    download.hidden = mixed.disabled = select.disabled = true;
     report = null;
     results.replaceChildren();
     progress.value = 0;
@@ -95,8 +100,8 @@ export function setupArenaBenchmark(panel, save) {
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
       const batches = new BoardEffectBatches(scene.scene);
-      for (const [i, use] of ['fusion','synchro','link'].entries()) {
-        const fx = createBoardEffect3D({batches,kind:'token-'+use,anchor:[(i-1)*3,.62,1.4]});
+      for (const [i,kind] of kinds.entries()) {
+        const fx = createBoardEffect3D({batches,kind,amount:4,anchor:[(i%3-1)*3,.62,i<3?1.4:-1.4]});
         scene.scene.add(fx.group);
         effects.push(fx);
       }
@@ -106,6 +111,7 @@ export function setupArenaBenchmark(panel, save) {
         const label = samples.length ? 'Éco' : ratios.length === 1 ? 'Standard et Éco' : 'Standard';
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
+        let drawCalls = 0, triangles = 0;
         let warmup, previous, first;
         const draw = now => {
           if (!host.isConnected || !panel.open || document.hidden || window.devicePixelRatio !== dpr) return abort();
@@ -127,18 +133,20 @@ export function setupArenaBenchmark(panel, save) {
             for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
             batches.update();
             if (!scene.render()) return lose();
+            drawCalls = Math.max(drawCalls,scene.renderer.info.render.calls);
+            triangles = Math.max(triangles,scene.renderer.info.render.triangles);
             if (elapsed < 2400 || intervals.length < 5) {
               frame = requestAnimationFrame(draw);
               return;
             }
-            samples.push({ label, pixelRatio:ratio, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
+            samples.push({ label, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
             if (samples.length < ratios.length) return pass();
-            report = { version:1, scene:'arena-three-effects', reducedMotion:reduced, samples };
+            report = { version:2, scene:stress ? 'arena-six-mixed' : 'arena-three-effects', reducedMotion:reduced, samples };
             for (const sample of samples) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
               row.textContent = sample.label + ' · ' + sample.width + ' × ' + sample.height + ' px · ' +
-                n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms';
+                n(sample.drawCalls) + ' appels de dessin · ' + n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms';
               results.append(row);
             }
             download.hidden = false;

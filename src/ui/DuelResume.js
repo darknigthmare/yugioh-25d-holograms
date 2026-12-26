@@ -71,7 +71,7 @@ export function resolveDuelSave(state, engineOptions, progress) {
 
 // A selection is not a response. Keep only the indices offered by one
 // verified prompt, never pictures, labels, wire references or hand slots.
-const partialKinds = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE']);
+const partialKinds = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE', 'SELECT_PLACE', 'SELECT_DISFIELD']);
 export function partialSelection(record, request, values) {
   if (!record || !partialKinds.has(request?.nativeKind) || !request.multiple || request.side !== 'player'
     || !Array.isArray(values) || !values.length || values.length > 255
@@ -94,13 +94,14 @@ export function restoredSelection(record, request, saved) {
 // Buffer only public messages. Publish after the engine has verified the
 // complete transcript. Rebuild mission objectives using the same tracker
 // as live play, without persisting user-editable counts or achievement flags.
-export function replayHistory(tracker, limit) {
+export function replayHistory(tracker, limit, journal = null) {
   const logs = [{ message: 'Le duel commence !', type: 'duel-start' }];
   const chain = [];
   let locks = null;
   return {
     observe(state, messages) {
       tracker?.observeState(state);
+      journal?.observe(state.turnCount, messages);
       for (const { events, logs: entries } of messages) {
         for (const event of events) {
           if (event.private || event.type === 'inspect') continue;
@@ -117,6 +118,8 @@ export function replayHistory(tracker, limit) {
       }
     },
     publish(addLog, board, controller) {
+      journal?.publish();
+      journal = null;
       for (const { message, type } of logs) addLog(message, type);
       if (locks) board.handle(locks, controller);
       for (const event of chain) board.handle(event, controller);

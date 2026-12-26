@@ -243,3 +243,26 @@ test('replay journal is bounded, ignores private inspections and rehydrates only
   assert.deepEqual(published, ['B','C']);
   assert.deepEqual(board, [{ type: 'field-disabled', fieldMask: 2 }, { type: 'chain-pop', linkNumber: 1 }, { type: 'chain-negated' }]);
 });
+
+for (const [type, nativeKind] of [[18,'SELECT_PLACE'],[24,'SELECT_DISFIELD']]) {
+  test(nativeKind + ' drafts preserve both sides, ordered indices and explicit confirmation', () => {
+    for (const player of [0,1]) {
+      const record = {trace:145};
+      const {request,toResponse} = translateNativePrompt({type,player,count:2,field_mask:0xffeffffc},{side:'player'});
+      assert.equal(request.nativeKind,nativeKind);
+      const draft = partialSelection(record,request,['2']);
+      assert.deepEqual(draft,{trace:145,kind:nativeKind,values:['2']});
+      const restored = restoredSelection(record,request,draft);
+      assert.deepEqual(restored,['2']);
+      assert.equal(toResponse(restored),null);
+      const completed = partialSelection(record,request,[...restored,'1']);
+      assert.deepEqual(toResponse(restoredSelection(record,request,completed)).places,
+        [{player:1-player,location:4,sequence:4},{player,location:4,sequence:1}]);
+      assert.deepEqual(restoredSelection({trace:146},request,draft),[]);
+      assert.deepEqual(restoredSelection(record,{...request,side:'opponent'},draft),[]);
+      for (const values of [['1','1'],['0','1','2'],['3'],['01'],['player'],[0],null]) {
+        assert.deepEqual(restoredSelection(record,request,{...draft,values}),[]);
+      }
+    }
+  });
+}

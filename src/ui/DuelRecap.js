@@ -291,6 +291,7 @@ export class DuelRecap {
       return element;
     };
     this.timeline = new DuelTimeline();
+    if (!doc) return;
     this.trigger = make('button','duel-recap-button');
     this.trigger.type='button';
     this.trigger.id='btn-duel-recap';
@@ -434,7 +435,7 @@ export class DuelRecap {
   }
   requestRender() {
     // A native batch may add several receipts and update the same Chain.
-    if (!this.dialog.open || this.renderPending) return;
+    if (!this.dialog?.open || this.renderPending) return;
     this.renderPending=true;
     queueMicrotask(()=>{
       this.renderPending=false;
@@ -446,9 +447,22 @@ export class DuelRecap {
     option.value=String(value);
     return option;
   }
+  currentFilters() {
+    if (!this.ready) return null;
+    return { kind:this.filter, side:this.side.value, turn:this.turn.value === '' ? null : Number(this.turn.value) };
+  }
+  restoreFilters(saved) {
+    if (!this.ready || !saved) return;
+    this.filter = typeof saved.kind === 'string' && Object.hasOwn(filters,saved.kind) ? saved.kind : 'all';
+    this.side.value = sides.includes(saved.side) ? saved.side : '';
+    const turn = Number.isSafeInteger(saved.turn) && saved.turn >= 0 && saved.turn <= this.timeline.turn ? saved.turn : null;
+    this.updateTurns(turn);
+    this.turn.value = turn == null ? '' : String(turn);
+  }
   applyFilters() {
     this.list.scrollTop=0;
     this.render();
+    this.onFilterChange?.(this.currentFilters());
   }
   updateTurns(turn) {
     const turns=new Set(this.timeline.rows.map(row=>row.turn));
