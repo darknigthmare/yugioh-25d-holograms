@@ -234,6 +234,18 @@ export class NativeDuelRuntime {
               this.graveTargets.at(-1).push({ controller, location, sequence });
             }
           }
+        } else if (message.type === M?.MOVE && message.from?.location === this.constants.OcgLocation.GRAVE
+          && this.graveTargets.length) {
+          // A cost paid while building the chain can remove an earlier
+          // target. The remaining public GY slots compact immediately.
+          const { controller, sequence } = message.from;
+          this.graveTargets = this.graveTargets.map(targets => targets.flatMap(target => {
+            if (target.controller !== controller || target.sequence < sequence) return [target];
+            if (target.sequence === sequence) return [];
+            return [{ ...target, sequence: target.sequence - 1 }];
+          }));
+        } else if (message.type === M?.SWAP_GRAVE_DECK && this.graveTargets.length) {
+          this.graveTargets = this.graveTargets.map(targets => targets.filter(ref => ref.controller !== message.player));
         } else if (message.type === M?.CHAIN_SOLVING || message.type === M?.CHAIN_END
           || message.type === M?.NEW_TURN) this.graveTargets = [];
         if (message.type === this.constants.OcgMessageType?.NEW_TURN

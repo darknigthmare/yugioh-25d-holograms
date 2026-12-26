@@ -1,4 +1,4 @@
-import { publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
+import { publicBoardEffect, publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
 
 // Pure projection of public announcements. No card, private hand position,
 // raw protocol packet, live LP total or effect text is a sound source.
@@ -120,6 +120,10 @@ export function resolveDuelSoundCue(event) {
     if (!signal) return null;
     return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
   }
+  if (event.type === 'token-use' || event.type === 'token-departure') {
+    const signal = publicBoardEffect(event);
+    return signal && { id:signal.kind, pitch:1, pan:panFor({ to:signal.anchor }) };
+  }
   const id = cueId(event);
   if (!id) return null;
   // The same short motif rises with each link, then retraces it in reverse.
@@ -163,6 +167,14 @@ const phrases = {
   'reveal-extra': [[0, 659, 145, 988, 'triangle'], [113, 988, 219], [186, 1319, 239], [241, 1976, 213]],
   'stance-attack': [[0, 196, 141, 587, 'triangle'], [62, 294, 188, 880], [174, 880, 221]],
   'stance-defense': [[0, 659, 154, 330], [71, 494, 194, 247, 'triangle'], [184, 165, 216, 110]],
+  'token-tribute': [[0, 214, 240, 95, 'triangle'], [70, 428, 258, 1070]],
+  'token-cost': [[0, 633, 76, 182, 'triangle'], [92, 495, 163, 91, 'triangle']],
+  'token-release': [[0, 228, 172, 705], [33, 598, 237, 1104]],
+  'token-departure': [[0, 926, 203, 191], [42, 801, 292, 105]],
+  'token-link': [[0, 302, 65, 690, 'triangle'], [62, 543, 56, 912], [124, 702, 164, 1253]],
+  'token-synchro': [[0, 1024, 278, 736], [0, 415, 278, 736], [182, 1472, 147, 1472]],
+  'token-fusion': [[0, 181, 331, 562, 'triangle'], [0, 906, 331, 562, 'triangle']],
+  'token-ritual': [[0, 288, 393, 276], [48, 1152, 348, 1104], [124, 1728, 262, 1656]],
   'xyz-attach': [[0, 330, 220, 659, 'triangle'], [62, 988, 206, 659], [170, 1319, 314], [220, 659, 247]],
   'xyz-detach': [[0, 1319, 140, 988], [56, 659, 265, 330, 'triangle'], [157, 494, 378, 123]],
   coin: [[0, 1319, 184, 1568], [26, 1976, 125], [152, 1568, 178], [179, 2349, 145]],

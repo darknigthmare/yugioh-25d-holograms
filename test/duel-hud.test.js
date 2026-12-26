@@ -108,7 +108,12 @@ test('compact board and arena consume all mapped effects without double renderin
   const loc = { owner:'player', zoneType:'main', zoneIndex:0 };
   const source = { owner:'player', zoneType:'spell', zoneIndex:1 };
   const target = { type:'target', ...loc, linkNumber:1 };
-  const events = [target, { type:'cancel-target', source, to:loc }, { type:'equip', source, to:loc },
+  const token = { ...loc,target:'player',hidden:false,faceDown:false,
+    card:{id:'15341822',controllerId:'player',isToken:true,isSetFaceDown:false} };
+  const events = [
+    ...['tribute','release','cost','fusion','ritual','link','synchro'].map(nativeTokenUse =>
+      ({...token,type:'token-use',nativeTokenUse})),
+    {...token,type:'token-departure',nativeTokenEffect:true},target, { type:'cancel-target', source, to:loc }, { type:'equip', source, to:loc },
     ...[1,-1].map(delta=>({ ...loc, type:'counter-change', delta, count:1, counterType:4 })),
     ...['banished','graveyard','extra-deck'].map(zoneType=>({ type:'move', to:{owner:'player', zoneType},
       hidden:false, faceDown:false, card:{} })),

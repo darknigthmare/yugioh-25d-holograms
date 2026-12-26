@@ -1820,6 +1820,12 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   box-shadow: 0 5px 20px #09091eaa;
   flex-shrink: 0;
 }
+#arena-performance { overflow-wrap:anywhere; }
+#arena-performance select, #arena-performance progress { width:100%; margin:.5rem 0; }
+#arena-performance progress { accent-color:#55ebdc; }
+#arena-performance .btn { max-width:100%; white-space:normal; }
+#arena-performance ul { padding-left:1.2rem; color:#aaeee6; font-variant-numeric:tabular-nums; }
+#arena-sample { position:relative; height:clamp(210px,40svh,440px); border-radius:12px; overflow:hidden; background:#0a1828; }
 .coverage-disclosure { text-align: left; margin: 16px 0 24px; line-height: 1.6; }
 .coverage-disclosure summary, .campaign-mission summary { cursor: pointer; padding: 8px 0; }
 .free-duel-heading { text-align: left; margin: 12px 0; font-size: 1rem; }
@@ -6281,3 +6287,45 @@ body.modal-open .board-selection-guide { display:none; }
 .field-atlas-comparison img[hidden] { display:none; }
 .field-atlas-detail.atlas-art-only[data-mode="study"] .field-atlas-comparison { grid-template-columns:minmax(0,1fr); }
 .field-atlas-detail.atlas-art-only[data-mode="study"][data-focus="card"] figure:first-child { display:block; }
+
+/* A replacement edits one rank and keeps all other picks in place. */
+.board-pick-row {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 0 max(47%, 148px);
+}
+@media (min-width: 1051px) {
+  .board-pick-row { flex: none; }
+}
+.board-pick-row .board-pick { flex: 1 1 0; }
+.board-pick-row .board-pick-swap {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #65dce9;
+  border-radius: 6px;
+  background: #102539;
+  color: #b7fcff;
+  font: 700 1.25rem/1 system-ui, sans-serif;
+  letter-spacing: normal;
+  transform: none;
+}
+.board-pick-row .board-pick-swap:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: #ffda72;
+  color: #142031;
+  border-color: #fff3bb;
+}
+.board-decision-target[data-payment-ready="true"] { outline-color: #79ffc4 !important; }
+.board-zone-marker[data-payment-ready="true"],
+#player-hand .board-decision-target[data-payment-ready="true"][data-payment-value]::before,
+.board-decision-actions .board-pile-option[data-payment-ready="true"] {
+  background: #083931;
+  color: #b5ffdc;
+  border-color: #79ffc4;
+}
+.board-zone-marker[data-payment-ready="true"]::before,
+.board-pile-option[data-payment-ready="true"]::before { content: '✓ '; }
+#player-hand .board-decision-target[data-payment-ready="true"][data-payment-value]::before {
+  content: '✓ ' attr(data-payment-value);
+}

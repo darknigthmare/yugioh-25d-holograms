@@ -13,11 +13,32 @@ function matchup(attack, defender, difficulty) {
   return { margin, damage: defense ? 0 : Math.max(0, margin), hidden: false };
 }
 
+// These mandatory effects remove the target independently of combat
+// damage or battle destruction. Only a public position is used for Sets.
+function effectAttack(attacker, defender) {
+  if (!defender || attacker.effectNegated || attacker.isSetFaceDown
+    || !(attacker.nativeStatus & 0x400) || (attacker.nativeStatus & 0x4000001)) return false;
+  const defense = defender.position === 'defense';
+  switch (attacker.nativeCode) {
+    case 26593852: // Ally of Justice Catastor
+      return !defender.isSetFaceDown && !!defender.currentAttribute && defender.currentAttribute !== 'DARK';
+    case 71218746: // Drillroid
+    case 44178886: // Ehren, Lightsworn Monk
+      return defense;
+    case 4041838: // Ninja Grandmaster Sasuke
+      return defense && !defender.isSetFaceDown;
+    case 16222645: // Sasuke Samurai
+    case 47507260: // Mystic Swordsman LV2, LV4 and LV6
+    case 74591968:
+    case 60482781:
+      return defense && defender.isSetFaceDown;
+    default: return false;
+  }
+}
+
 export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, protectedByWaboku = false) {
   const forced = !prompt.to_m2 && !prompt.to_ep;
-  // Waboku stops damage and battle destruction for the rest of the turn.
-  // Leave mandatory attacks and their legal targets entirely to the core.
-  if (!forced && protectedByWaboku && difficulty !== 'easy') return null;
+  const protectedBattle = protectedByWaboku && difficulty !== 'easy';
   let best = null;
   for (const [index, ref] of prompt.attacks.entries()) {
     const card = resolve(ref);
@@ -25,20 +46,21 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
     const attack = card.currentAtk;
     const direct = ref.can_direct === true;
     const visible = defenders.map(defender => matchup(attack, defender, difficulty));
-    const promising = direct || visible.some(v => v.margin > 0);
+    const removes = defenders.some(target => effectAttack(card, target));
+    const promising = removes || (!protectedBattle && (direct || visible.some(v => v.margin > 0)));
     if (difficulty !== 'easy' && !forced && !promising) continue;
     // In hard mode, a direct finish comes first. Otherwise leave the
     // strongest attacker for later if a weaker one can clear a blocker.
     const priority = difficulty !== 'hard' ? attack
-      : direct && attack >= lp ? Infinity
-      : visible.some(v => v.damage >= lp) ? Number.MAX_SAFE_INTEGER
+      : !protectedBattle && !removes && direct && attack >= lp ? Infinity
+      : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i])) ? Number.MAX_SAFE_INTEGER
       : promising ? -attack : -Infinity;
     if (!best || priority > best.priority) best = { index, priority };
   }
   return best?.index ?? (forced && prompt.attacks.length ? 0 : null);
 }
 
-export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp) {
+export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, protectedByWaboku = false) {
   const attack = attacker.currentAtk;
   let best;
   for (const [index, ref] of prompt.selects.entries()) {
@@ -48,7 +70,10 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp) {
     const { margin, damage, hidden } = matchup(attack, target, difficulty);
     // Clear a public monster ahead of an unknown one. On hard, eliminate
     // the strongest manageable threat unless battle damage can end the duel.
-    const priority = margin <= 0 ? margin : damage >= lp ? Infinity
+    const removes = effectAttack(attacker, target ?? (ref.position === 8 ? { isSetFaceDown: true, position: 'defense' } : null));
+    const priority = removes ? 1e6 + (hidden ? 0 : target.currentAtk)
+      : protectedByWaboku ? Math.min(0, margin)
+      : margin <= 0 ? margin : damage >= lp ? Infinity
       : hidden ? 1 : 2 + (difficulty === 'hard' ? target.currentAtk : damage);
     if (!best || priority > best.priority) best = { index, priority };
   }
@@ -58,7 +83,9 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp) {
 // The core offers this yes/no choice only for optional replays. There is
 // no new list of legal targets yet. Reassess public stats and the original
 // direct-attack permission, then let the next native prompt choose a target.
-export function continueNativeAttack(attacker, defenders, direct, difficulty) {
+export function continueNativeAttack(attacker, defenders, direct, difficulty, protectedByWaboku = false) {
+  if (defenders.some(target => effectAttack(attacker, target))) return true;
+  if (protectedByWaboku) return false;
   return direct || !defenders.length || defenders.some(card => matchup(attacker.currentAtk, card, difficulty).margin > 0);
 }
 

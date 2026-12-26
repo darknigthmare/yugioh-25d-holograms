@@ -1,6 +1,7 @@
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { FIELD_SPELL_COVERAGE, getFieldSpellCoverageSummary, filterFieldSpellCoverage } from './FieldSpellCoverage.js';
 import { personalField, personalFieldIds } from './PersonalField.js';
+import { importArtwork, refreshArtwork, removeArtwork } from './ArtworkStorage.js';
 import { mountArtwork } from './LocalArtwork.js';
 import { getFieldEnvironment, FALLBACK_FIELD_ENVIRONMENT_ID, getFieldEnvironmentForCardId } from './FieldEnvironmentRegistry.js';
 import { cardIdentity, cardReference } from './CardIdentity.js';
@@ -80,7 +81,7 @@ export async function addAtlasField(view) {
 
 
 export class FieldSpellAtlas {
-  constructor(dialog, { engine = 'native', addCard = null, sound = null, loadCatalogue = null, isFreeMode = () => false } = {}) {
+  constructor(dialog, { engine = 'native', updateArtworkCount, addCard = null, sound = null, loadCatalogue = null, isFreeMode = () => false } = {}) {
     this.dialog = dialog;
     this.engine = engine;
     this.mode = 'study';
@@ -98,6 +99,23 @@ export class FieldSpellAtlas {
       if (!this.preview?.effect && !show()) return;
       this.preview.seek(t);
     });
+    this.updateArtworkCount = updateArtworkCount;
+    this.files = dialog.querySelector('#field-atlas-files');
+    this.report = dialog.querySelector('#field-atlas-report');
+    this.remove = dialog.querySelector('#field-atlas-remove');
+    this.upload = dialog.querySelector('#field-atlas-import');
+    const picker = dialog.querySelector('#field-atlas-file');
+    this.upload.addEventListener('click', () => picker.click());
+    picker.addEventListener('change', () => {
+      const files = Array.from(picker.files);
+      picker.value = '';
+      if (files.length) void this.changeFiles(files);
+    });
+    this.remove.addEventListener('click', () => {
+      if (this.selection?.personal && window.confirm('Retirer cette image personnelle de l’Atlas et de la bibliothèque sur cet appareil ?')) {
+        void this.changeFiles(null);
+      }
+    });
     this.addCard = addCard;
     this.isFreeMode = isFreeMode;
     this.add = dialog.querySelector('#field-atlas-add');
@@ -109,7 +127,7 @@ export class FieldSpellAtlas {
       if (!this.selection?.personal) return;
       const message = this.dialog.querySelector('#field-atlas-reference');
       message.hidden = false;
-      message.textContent = 'Import illisible. Retirez le fichier dans la bibliothèque avant de le réimporter.';
+      message.textContent = 'Import illisible. Retirez le fichier avant de le réimporter.';
     });
     this.control = (attr, key) => {
       for (const node of dialog.querySelectorAll('[' + attr + ']')) {
@@ -189,6 +207,53 @@ export class FieldSpellAtlas {
     this.generation++;
     this.preview?.dispose();
     this.preview = null;
+  }
+
+  async changeFiles(files) {
+    const card = this.selection;
+    if (this.upload.disabled || !card?.identity || !this.visible) return;
+    const generation = this.generation;
+    const id = Number(card.cardId);
+    this.upload.disabled = this.remove.disabled = true;
+    this.report.textContent = 'Mise à jour des images locales…';
+    let message;
+    try {
+      if (files) {
+        const accepted = files.length === 1 ? [id] : personalFieldIds.map(Number);
+        const catalogue = new Map(accepted.map(id => [id, { id }]));
+        const result = await importArtwork(files, catalogue);
+        message = [
+          result.added && 'Imports réussis · ' + result.added,
+          result.existing && 'Déjà présents · ' + result.existing,
+          result.invalid && 'Images illisibles ou trop grandes · ' + result.invalid,
+          result.unknown && (files.length === 1 ? 'Nom de fichier différent du Terrain affiché.' : 'Hors des cinq Terrains · ' + result.unknown)
+        ].filter(Boolean).join(' / ');
+      } else {
+        await removeArtwork(id);
+        message = 'Image retirée de cet appareil.';
+      }
+    } catch {
+      message = 'Enregistrement interrompu. Vérifiez le stockage du navigateur.';
+    } finally {
+      try {
+        const count = await refreshArtwork();
+        this.updateArtworkCount?.(count);
+      } catch {
+        message = 'Stockage local inaccessible. Vérifiez les autorisations du navigateur.';
+      }
+      this.upload.disabled = this.remove.disabled = false;
+    }
+    if (!this.visible) return;
+    const current = generation === this.generation;
+    if (current && !!personalField(id) !== !!card.personal) {
+      this.scope.value = 'complete';
+      this.filter.value = 'all';
+      this.query.value = card.identity.passcode || card.cardId;
+      this.page = 0;
+      this.clearSelection();
+    }
+    this.render();
+    if (current) this.report.textContent = message;
   }
 
   async loadSupplement() {
@@ -325,6 +390,10 @@ export class FieldSpellAtlas {
   }
 
   async select(card) {
+    this.files.hidden = !card.identity;
+    this.remove.hidden = !card.personal;
+    this.upload.hidden = !!card.personal;
+    this.report.textContent = '';
     this.selection = card;
     this.selectedId = card.cardId;
     const generation = ++this.generation;
@@ -399,7 +468,7 @@ export class FieldSpellAtlas {
         item.textContent = text;
         return item;
       }));
-      reference.textContent = 'Magie de Terrain · Fiche sans illustration. Dans la bibliothèque, importez le fichier ' + (passcode || card.cardId) + '.jpg ou son équivalent PNG ou WebP.'
+      reference.textContent = 'Magie de Terrain · Fiche sans illustration. Sur cet appareil, importez ' + (passcode || card.cardId) + '.jpg ou son équivalent PNG ou WebP. Pour un lot, utilisez les numéros, CID ou codes d’édition des cinq Terrains.'
         + (card.nativeGameplayAvailable ? ' · Jouable en Duel libre' : '');
       this.dialog.querySelector('#field-atlas-model-status').textContent = '';
       this.dialog.querySelector('#field-atlas-rule-status').textContent = 'Effet en anglais';

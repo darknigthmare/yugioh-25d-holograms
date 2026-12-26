@@ -1089,8 +1089,8 @@ export class NativeDuelGame {
       if (![30, 30n].includes(prompt.description) || !this._nativeBattleLifecycle.replayOffered
         || this._resolveCard(this._battlePair?.attacker)?.uid !== attacker.uid) return null;
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
-      const yes = !this.runtime.turnEffects?.waboku(this.playerController)
-        && continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty);
+      const yes = continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty,
+        this.runtime.turnEffects?.waboku(this.playerController));
       return { type: R.SELECT_YESNO, yes };
     }
     // Costs and choices made for another player's attack are independent.
@@ -1098,7 +1098,8 @@ export class NativeDuelGame {
     if (hint?.player !== prompt.player || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
       || !prompt.selects.every(ref => ref.controller === this.playerController
         && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
-    const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP);
+    const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP,
+      this.runtime.turnEffects?.waboku(this.playerController));
     return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
   }
 

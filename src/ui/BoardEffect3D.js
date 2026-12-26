@@ -20,6 +20,14 @@ const profiles = Object.freeze({
   reveal: ['#4cf6bf', '#fff8a4', 1080],
   'stance-attack': ['#ff795b', '#fff7a6', 910],
   'stance-defense': ['#59c5ff', '#dbffff', 910],
+  'token-tribute': ['#ffb235', '#fff6a2', 920],
+  'token-cost': ['#ff6847', '#ffe8c8', 760],
+  'token-release': ['#4cde98', '#ecffb7', 850],
+  'token-departure': ['#9bafcb', '#fcfeff', 840],
+  'token-link': ['#199bff', '#85ffff', 940],
+  'token-synchro': ['#2affa7', '#f4ffff', 980],
+  'token-fusion': ['#b956ff', '#ffccec', 1030],
+  'token-ritual': ['#7583fc', '#afeaff', 1070],
   'xyz-attach': ['#ffd15a', '#fff6cf', 1040],
   'xyz-detach': ['#b481ff', '#ffd2ff', 1040],
   banish: ['#7754ff', '#ff9fff', 1050]
@@ -219,6 +227,36 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
       axis.rotation.y = Math.PI/2*(attack ? 1-lift : lift);
       detail.scale.setScalar(.38+.23*lift);
       glyph.position.y += (attack ? 1 : -1)*.48*(lift-.76);
+    });
+  } else if (kind.startsWith('token-')) {
+    const use = kind.slice(6);
+    const core = mesh('token-prism', new THREE.OctahedronGeometry(.42), primary);
+    const orbit = rim('token-orbit',.53,.056,bright,glyph,TAU*.84);
+    const material = ['fusion','synchro','ritual','link'].includes(use);
+    const dissolve = use === 'departure';
+    const payment = use === 'cost';
+    const count = { fusion:2, synchro:6, ritual:3, link:4, tribute:5, release:7, cost:2, departure:8 }[use];
+    animated.push(t => {
+      const p = phase(t,.13,.86);
+      core.rotation.set(.27+t*2,t*TAU,.21);
+      core.scale.setScalar(1-.97*phase(t,.39,.88));
+      orbit.rotation.z = t * TAU * (payment ? -1 : 1);
+      orbit.scale.setScalar(dissolve ? .7+p : 1-.8*p);
+      if (!material) glyph.position.y += (payment ? -.45 : dissolve ? 0 : .69)*p;
+    });
+    repeat('token-'+use, new THREE.OctahedronGeometry(.16), bright, glyph, count, (part,i,t) => {
+      const p = phase(t,.04,.89);
+      let angle = TAU*i/count;
+      if (use === 'fusion') angle += TAU*1.52*p;
+      if (use === 'link') angle += TAU/8;
+      if (use === 'ritual') angle += Math.PI/2;
+      const r = material ? 1.21-.99*p : .27+.77*p;
+      part.rotation.z = angle;
+      part.scale.set(use === 'link' ? 1.75 : 1, use === 'ritual' ? 1.88 : .7, 1);
+      if (use === 'synchro') part.position.set(Math.cos(angle)*r,.34*Math.sin(angle)*r,0);
+      else if (payment) part.position.set((i-.5)*r,-p*.46,0);
+      else if (material || dissolve) part.position.set(Math.cos(angle)*r, Math.sin(angle)*r,0);
+      else part.position.set((i-(count-1)/2)*.24,.13+p*(1.13-Math.abs(i-(count-1)/2)*.26),0);
     });
   } else if (kind.startsWith('xyz-')) {
     // One orbital accent designates one event, never a count, a material

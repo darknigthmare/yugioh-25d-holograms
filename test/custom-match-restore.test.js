@@ -902,3 +902,110 @@ test('surrender preserves the Match while loading, then counts during the very f
   assert.equal(context.activeDuelInProgress,false);
   context.game.dispose();
 });
+
+test('Side history replays the last edit after native startup failure, ignores detached clicks and respects the deadline', async () => {
+  const { payload } = betweenGamesSave({ swiss: true });
+  const { context, writes, clockState } = sideFixture({
+    ...payload, clock: { version: 1, deadlineEpochMs: 1_020_000 }
+  });
+  assert.ok(context.restorePersistedMatchBetweenDuels());
+  context.matchController.chooseFirstPlayer('player', 'player');
+  const editor = renderSideFixture(context);
+  const action = key => editor.querySelector('.side-deck-summary')
+    .children.find(child => child.className === 'side-history').children.find(button => button.dataset.history === key);
+  const original = structuredClone(context.sideDeckDraft);
+  editor.children[1].children[0].children[1].children[0].click();
+  editor.children[2].children[1].children[0].click();
+  const first = structuredClone(context.sideDeckDraft);
+  editor.children[1].children[1].children[1].children[0].click();
+  editor.children[2].children[1].children[1].click();
+  const second = structuredClone(context.sideDeckDraft);
+  assert.notDeepEqual(first, original);
+  assert.notDeepEqual(first, second);
+  const stale = action('undo');
+  stale.click();
+  stale.click();
+  assert.deepEqual(context.sideDeckDraft, first);
+  assert.equal(context.matchController.getSideDeckReview('player').undo, 1);
+  context.loadNativeDuelModule = async () => { throw new Error('test: native startup unavailable'); };
+  await context.startNextDuel();
+  assert.match(context.sideDeckFeedback.textContent, /Réessayez/);
+  action('redo').click();
+  assert.deepEqual(context.sideDeckDraft, second);
+  const restored = MatchController.deserialize(JSON.parse(writes.get('active')).controller);
+  assert.deepEqual(restored.stepSideDeck('player', 'undo'), first);
+  assert.equal(restored.getViewModel().nextDuel.firstPlayerId, 'player');
+  clockState.wall += 20_000;
+  action('undo').click();
+  assert.equal(context.matchController.getViewModel().isDoubleLoss, true);
+  assert.deepEqual(context.sideDeckDraft, second);
+  assert.equal(writes.has('active'), false);
+});
+
+test('quota warning survives selection feedback and retry writes the latest legal Side without restarting a clock', () => {
+  const { payload } = betweenGamesSave({ swiss: true });
+  const { context, writes, nodes, clockState } = sideFixture({
+    ...payload, clock: { version: 1, deadlineEpochMs: 1_120_000 }
+  });
+  assert.ok(context.restorePersistedMatchBetweenDuels());
+  const editor = renderSideFixture(context);
+  const retry = nodes.get('side-save-retry');
+  const status = nodes.get('side-save-status');
+  const backup = writes.get('active');
+  const write = context.writeStoredValue;
+  context.writeStoredValue = () => false;
+  editor.children[1].children[0].children[1].children[0].click();
+  editor.children[2].children[1].children[0].click();
+  assert.equal(retry.hidden, false);
+  assert.equal(writes.get('active'), backup);
+  editor.children[1].children[0].children[1].children[0].click();
+  assert.match(status.textContent, /non sauvegardées/);
+  assert.equal(nodes.get('result-save-alert').classList.contains('hidden'), false);
+  retry.addEventListener = (_, callback) => { retry.click = callback; };
+  status.focus = () => { context.document.activeElement = status; };
+  vm.runInContext(mainSource.match(/document.getElementById\('side-save-retry'\).addEventListener[\s\S]*?\n\}\);/)[0], context);
+  context.writeStoredValue = write;
+  clockState.wall += 5_000;
+  retry.click();
+  assert.equal(retry.hidden, true);
+  assert.equal(context.document.activeElement, status);
+  assert.equal(nodes.get('result-save-alert').classList.contains('hidden'), true);
+  const saved = JSON.parse(writes.get('active'));
+  assert.equal(saved.clock.remainingMs, 115_000);
+  assert.deepEqual(MatchController.deserialize(saved.controller).getSideDeckEditorModel('player').draftDeck,
+    context.sideDeckDraft);
+});
+
+test('compact Duel 3 saves require the verified catalogue and restore both seats with full history', t => {
+  const options = { engineOptions: {
+    resolveCard: id => createNativeTcgCardTemplate(trustedResources, id),
+    ...trustedTcgPolicy,
+    isSupportedCard: (card, section) => isSupportedNativeCatalogueCard(trustedResources, card, section)
+  } };
+  const legacy = JSON.parse(duelThreeSave().controller);
+  delete legacy.controller.sideHistory;
+  const match = MatchController.deserialize(legacy, options);
+  const original = match.getSideDeckEditorModel('player');
+  assert.equal(match.getSideDeckReview('player').undo, 0);
+  match.resetSideDeckDraft('player', 'active');
+  match.stepSideDeck('player', 'undo');
+  const checkpoint = match.serializeCheckpoint();
+  assert.ok(Buffer.byteLength(checkpoint) < Buffer.byteLength(match.serialize()) / 5);
+  t.diagnostic(`Duel 3 controller with history, full ${Buffer.byteLength(match.serialize())} UTF-8 bytes, compact ${Buffer.byteLength(checkpoint)}`);
+  assert.throws(() => MatchController.deserialize(checkpoint), /catalogue/);
+  const data = JSON.parse(checkpoint);
+  for (const decks of [data.engine.state.activeDecks, data.engine.state.registeredDecks, data.controller.stagedDecks]) {
+    for (const deck of Object.values(decks)) for (const card of Object.values(deck).flat()) {
+      assert.deepEqual(Object.keys(card), ['id']);
+    }
+  }
+  const recovered = MatchController.deserialize(checkpoint, options);
+  assert.deepEqual(recovered.getViewModel(), match.getViewModel());
+  assert.deepEqual(recovered.getSideDeckEditorModel('player'), original);
+  assert.deepEqual(recovered.getSideDeckEditorModel('opponent'), match.getSideDeckEditorModel('opponent'));
+  assert.equal(recovered.getSideDeckReview('player').redo, 1);
+  data.controller.stagedDecks.opponent.mainDeck[0].id = 0;
+  assert.throws(() => recovered.restore(data), /Unknown saved card/);
+  assert.equal(recovered.serializeCheckpoint(), checkpoint);
+  assert.deepEqual(recovered.prepareNextDuel().launch, match.prepareNextDuel().launch);
+});

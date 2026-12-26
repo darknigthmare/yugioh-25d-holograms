@@ -50,6 +50,19 @@
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
+      <details class="coverage-disclosure" id="arena-performance">
+        <summary>Fluidité 3D · Tester cet appareil</summary>
+        <p>Le test affiche l’arène et trois effets sans lancer de duel. Laissez cette fenêtre visible quelques secondes. Les résultats restent sur votre appareil.</p>
+        <label>Résolution de la prochaine Vue Réelle
+          <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="eco">Éco · jusqu’à 1×</option></select>
+        </label>
+        <div id="arena-sample" hidden></div>
+        <progress value="0" max="1" aria-label="Progression du test" hidden></progress>
+        <button type="button" class="btn" id="arena-start">Tester la fluidité</button>
+        <p role="status"></p><ul></ul>
+        <button type="button" class="btn" id="arena-download" hidden>Enregistrer les mesures en JSON</button>
+        <p>Le P95 indique le délai que 95 % des images ne dépassent pas. Une valeur basse indique un affichage plus régulier. Le test ne mesure pas les calculs de l’IA.</p>
+      </details>
       <div class="campaign-entry field-atlas-entry">
         <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches, dont 339 avec une illustration à comparer et à projeter sur le plateau.</p></div>
         <button type="button" id="btn-open-field-atlas" class="btn">EXPLORER LES TERRAINS</button>
@@ -235,6 +248,12 @@
           </div>
           <p id="field-atlas-publication"></p>
           <p id="field-atlas-reference" hidden></p>
+          <div id="field-atlas-files" hidden>
+            <input id="field-atlas-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button type="button" class="btn" id="field-atlas-import">Importer des images</button>
+            <button type="button" class="btn" id="field-atlas-remove">Retirer mon image</button>
+            <p id="field-atlas-report" role="status"></p>
+          </div>
           <p id="field-atlas-feedback" role="status"></p>
           <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
             <button type="button" data-atlas-mode="study" aria-pressed="true">Carte et illustration</button>
@@ -295,6 +314,7 @@
         <span id="result-side-clock" class="match-status hidden" role="timer" aria-live="off"></span>
         <span id="result-side-alert" class="siding-alert hidden" role="status"></span>
       </div>
+      <p id="result-save-alert" class="match-save-warning hidden" role="status">Match non sauvegardé. Gardez cette page ouverte et réessayez dans le Side Deck.</p>
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
@@ -318,6 +338,10 @@
         <span id="side-deck-alert" class="siding-alert hidden" role="status"></span>
       </div>
       <p id="side-deck-feedback" class="config-description" role="status" aria-live="polite"></p>
+      <div class="side-save">
+        <span id="side-save-status" role="status" tabindex="-1"></span>
+        <button type="button" id="side-save-retry" hidden>Réessayer la sauvegarde</button>
+      </div>
       <div id="side-deck-editor" class="side-deck-editor"></div>
       <fieldset id="first-player-choice" class="config-group first-player-choice">
         <legend>QUI COMMENCE LE PROCHAIN DUEL ?</legend>

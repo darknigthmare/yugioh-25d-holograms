@@ -272,6 +272,14 @@
 .duel-fx[data-fx=stance-attack]::before { animation: stance-turn .45s ease-out reverse both; }
 .duel-fx[data-fx=stance-defense]::before { animation: stance-turn .45s ease-out both; }
 @keyframes stance-turn { from { transform: none; } to { transform: rotate(90deg); } }
+.duel-fx[data-fx=token-tribute] { color:#ffd568; }
+.duel-fx[data-fx=token-cost] { color:#ff8966; }
+.duel-fx[data-fx=token-release] { color:#9bffb5; }
+.duel-fx[data-fx=token-departure] { color:#b9c9de; }
+.duel-fx[data-fx=token-link] { color:#67cfff; }
+.duel-fx[data-fx=token-synchro] { color:#b6ffe6; }
+.duel-fx[data-fx=token-fusion] { color:#e7a2ff; }
+.duel-fx[data-fx=token-ritual] { color:#a3afff; }
 .duel-fx[data-fx=xyz-attach] { color: #ffda6d; }
 .duel-fx[data-fx=xyz-detach] { color: #c6abff; }
 .duel-fx[data-fx^=xyz]::before { aspect-ratio: 2; transform: rotate(-30deg); }

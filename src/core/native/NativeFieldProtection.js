@@ -104,8 +104,9 @@ const NO_FIRE_SUMMON = new Set([
 export function sanctuaryRestrictions(runtime, field, player) {
   const Q = runtime?.constants?.OcgQueryFlags;
   const own = field?.players?.[player];
+  let forbidden = !!runtime.turnEffects?.lancea?.();
   const result = {
-    banish: false, noSearch: own?.deck_size === 0,
+    banish: !forbidden && !!runtime.turnEffects?.shifter?.(), noSearch: own?.deck_size === 0,
     noSummon: own?.deck_size === 0 || !!runtime.turnEffects?.usedUlcanix(player),
     full: own?.monsters?.slice(0, 5).filter(Boolean).length === 5
   };
@@ -127,11 +128,14 @@ export function sanctuaryRestrictions(runtime, field, player) {
         } else {
           if (card.code === 1149109) result.noSearch = result.noSummon = true; // Deck Lockdown
           if (card.code === 59305593) result.noSearch = true;
+          if (card.code === 30459350) forbidden = true; // Imperial Iron Wall
           if (card.code === 30241314 || card.code === 81674782) result.banish = true;
         }
       }
     }
   }
+  // A prohibition beats every redirect, independent of zone order.
+  if (forbidden) result.banish = false;
   return result;
 }
 

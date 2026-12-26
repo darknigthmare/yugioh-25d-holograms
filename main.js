@@ -1,3 +1,4 @@
+import { setupArenaBenchmark } from './src/ui/ArenaBenchmark.js';
 import { tokenDisplayName } from './src/ui/TokenNames.js';
 import { bindDeckExchange } from './src/ui/DeckExchange.js';
 import { duelPhaseActions, requestDuelPhase } from './src/ui/DuelPhaseActions.js';
@@ -235,6 +236,7 @@ function announceStatus(message) {
   }, 20);
 }
 
+const cancelArenaBenchmark = setupArenaBenchmark(document.getElementById('arena-performance'), writeStoredValue);
 let activeDialog = null;
 let dialogNavigationRevision = 0;
 let dialogReturnFocus = null;
@@ -268,7 +270,10 @@ function getDialogFocusableElements(dialog) {
 function openDialog(dialog, preferredFocus = null) {
   if (!dialog) return;
   duelHUD.closeRecap?.();
-  if (activeDialog !== dialog) dialogNavigationRevision += 1;
+  if (activeDialog !== dialog) {
+    cancelArenaBenchmark();
+    dialogNavigationRevision += 1;
+  }
 
   if (activeDialog && activeDialog !== dialog) {
     activeDialog.classList.add('hidden');
@@ -301,6 +306,7 @@ function openDialog(dialog, preferredFocus = null) {
 }
 
 function closeDialog(dialog, { restoreFocus = true } = {}) {
+  if (dialog === startModal) cancelArenaBenchmark();
   if (!dialog) return;
   dialog.classList.add('hidden');
 
@@ -635,7 +641,7 @@ document.getElementById('btn-open-field-atlas').addEventListener('click', async 
     fieldAtlas ||= new FieldSpellAtlas(fieldAtlasDialog, {
       loadCatalogue: async () => ({ resources: await ensureNativeCatalogue(), toolkit: nativeCatalogueToolkit }),
       isFreeMode: () => selectedGameMode === 'native',
-      addCard: addFieldCard, sound: () => playActivation('field', -.65)
+      updateArtworkCount: artworkCount, addCard: addFieldCard, sound: () => playActivation('field', -.65)
     });
     fieldAtlas.open();
   } catch {
@@ -4306,18 +4312,35 @@ function persistMatchBetweenDuels() {
   }
   const payload = {
     version: 1,
-    controller: matchController.serialize(),
+    controller: matchController.serializeCheckpoint(),
     selectedDeckId: currentSelectedDeckId,
     aiDifficulty: selectedAiDifficulty,
     clock: matchClock?.serialize() ?? null,
     savedAt: Date.now()
   };
-  return writeStoredValue(STORAGE_KEYS.activeMatch, JSON.stringify(payload));
+  const saved = writeStoredValue(STORAGE_KEYS.activeMatch, JSON.stringify(payload));
+  // Persist the warning independently of transient card/selection feedback.
+  const status = document.getElementById('side-save-status');
+  status.classList.toggle('match-save-warning', !saved);
+  status.textContent = saved
+    ? 'Préparation sauvegardée sur cet appareil.'
+    : 'Dernières modifications non sauvegardées. Gardez cette page ouverte.';
+  document.getElementById('side-save-retry').hidden = saved;
+  document.getElementById('result-save-alert').classList.toggle('hidden', saved);
+  return saved;
 }
 
 function clearPersistedMatch() {
   removeStoredValue(STORAGE_KEYS.activeMatch);
+  document.getElementById('result-save-alert').classList.add('hidden');
+  document.getElementById('side-save-retry').hidden = true;
 }
+
+document.getElementById('side-save-retry').addEventListener('click', () => {
+  if (activeDialog !== sideDeckModal) return;
+  if (matchClock?.expired) { finishMatchAtTime(); return; }
+  if (persistMatchBetweenDuels()) document.getElementById('side-save-status').focus();
+});
 
 function stopMatchClock() {
   if (matchClockInterval !== null) clearInterval(matchClockInterval);
@@ -4526,7 +4549,7 @@ function abandonCurrentDuel() {
 }
 
 window.addEventListener('beforeunload', event => {
-  if (!activeDuelInProgress) return;
+  if (!activeDuelInProgress && document.getElementById('side-save-retry').hidden) return;
   event.preventDefault();
   event.returnValue = '';
 });
@@ -4655,10 +4678,9 @@ function renderSideDeckEditor() {
         renderSideDeckEditor();
         return;
       }
-      const saved = persistMatchBetweenDuels();
+      persistMatchBetweenDuels();
       selectedSideDeckCard = null;
       sideDeckFeedback.textContent = `${deckCard.name} et ${sideCard.name} ont été échangées.`;
-      if (!saved) sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
       renderSideDeckEditor();
     });
     tools.add(button, card);
@@ -4726,6 +4748,38 @@ function renderSideDeckEditor() {
     summary.appendChild(initial);
     appendChanges(review.registered, 'registered');
   }
+  if (review.undo || review.redo) {
+    const history = document.createElement('div');
+    history.className = 'side-history';
+    history.setAttribute('role', 'group');
+    history.setAttribute('aria-label', 'Historique de cette préparation');
+    for (const [direction, label, keys] of [
+      ['undo', 'Annuler', 'Control+z Meta+z'], ['redo', 'Rétablir', 'Control+y Control+Shift+z Meta+Shift+z']
+    ]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.history = direction;
+      button.disabled = !review[direction];
+      button.textContent = `${label} (${review[direction]})`;
+      button.title = direction === 'undo' ? 'Annuler la dernière modification (Ctrl + Z)'
+        : 'Rétablir la modification (Ctrl + Maj + Z)';
+      button.setAttribute('aria-keyshortcuts', keys);
+      button.addEventListener('click', () => {
+        if (button.disabled || !canEdit(button)) return;
+        const next = matchController.stepSideDeck('player', direction);
+        if (!next) return;
+        sideDeckDraft = next;
+        selectedSideDeckCard = null;
+        sideDeckFeedback.textContent = direction === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.';
+        persistMatchBetweenDuels();
+        renderSideDeckEditor();
+        (sideDeckEditor.querySelector(`[data-history="${direction}"]:enabled`)
+          || sideDeckEditor.querySelector('[data-history]:enabled'))?.focus({ preventScroll: true });
+      });
+      history.appendChild(button);
+    }
+    summary.appendChild(history);
+  }
   const addReset = (baseline, label) => {
     const reset = document.createElement('button');
     reset.type = 'button';
@@ -4735,10 +4789,9 @@ function renderSideDeckEditor() {
       if (!canEdit(reset)) return;
       sideDeckDraft = matchController.resetSideDeckDraft('player', baseline);
       selectedSideDeckCard = null;
-      const saved = persistMatchBetweenDuels();
+      persistMatchBetweenDuels();
       sideDeckFeedback.textContent = baseline === 'registered'
         ? 'Deck du Duel 1 rétabli.' : 'Échanges de cette préparation annulés.';
-      if (!saved) sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
       renderSideDeckEditor();
       sideDeckEditor.querySelector('.side-deck-summary')?.focus();
     });
@@ -4819,9 +4872,7 @@ function openSideDeckEditor() {
     input.checked = view.nextDuel.firstPlayerId === input.value;
     input.disabled = !chooserIsPlayer;
   });
-  if (!persistMatchBetweenDuels() && sideDeckFeedback) {
-    sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
-  }
+  persistMatchBetweenDuels();
 
   renderSideDeckEditor();
   updateNextDuelButtonState();
@@ -4843,14 +4894,24 @@ nextFirstPlayerInputs.forEach(input => {
       sideDeckFeedback.textContent = input.value === 'player'
         ? 'Vous avez choisi de commencer le prochain Duel.'
         : 'Vous avez choisi de laisser l’adversaire commencer.';
-      if (!persistMatchBetweenDuels()) {
-        sideDeckFeedback.textContent += ' Sauvegarde locale indisponible. Gardez cette page ouverte.';
-      }
+      persistMatchBetweenDuels();
       updateNextDuelButtonState();
     } catch (error) {
       sideDeckFeedback.textContent = error.message;
     }
   });
+});
+
+sideDeckModal.addEventListener('keydown', event => {
+  if (activeDialog !== sideDeckModal || event.defaultPrevented || event.isComposing || event.altKey
+    || !(event.ctrlKey || event.metaKey) || event.target.matches('input[type="search"], textarea, [contenteditable]')) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  const direction = key === 'y' || event.shiftKey ? 'redo' : 'undo';
+  const action = sideDeckEditor.querySelector(`[data-history="${direction}"]:enabled`);
+  if (!action) return;
+  event.preventDefault();
+  if (!event.repeat) action.click();
 });
 
 clearSideSelectionBtn?.addEventListener('click', () => {

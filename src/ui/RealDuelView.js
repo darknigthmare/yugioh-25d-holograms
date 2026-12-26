@@ -1,3 +1,4 @@
+import { resolutionLimit } from './ArenaBenchmark.js';
 import { paintPersonalField, personalField } from './PersonalField.js';
 import {
   isSafeFieldEnvironmentBackdropUrl,
@@ -342,7 +343,7 @@ export class RealDuelView {
       documentRef: this.documentRef,
       windowRef: this.windowRef,
       hostElement: this.layerElement,
-      pixelRatioLimit: 1.5,
+      pixelRatioLimit: resolutionLimit(this.windowRef),
       duelistAvatars: this.duelistAvatars
     });
     scene3D.setDuelistAvatars?.(this.duelistAvatars);

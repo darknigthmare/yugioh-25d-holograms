@@ -12,7 +12,7 @@ const aitsu = 48202661, drain = 82732705, fossil = 42009836, mirror = 44095762;
 const phantom = 30312361, knight = 41721210, spirit = 89604813, onari = 49451215;
 const dragon = 77723643, ariel = 97518132, destruction = 72892473, domain = 70122149;
 
-async function session({ resources, coreModule: C }, core, ai, cards, run) {
+export async function session({ resources, coreModule: C }, core, ai, cards, run, choose = null) {
   const { OcgMessageType: M, OcgResponseType: R, SelectIdleCMDAction: I } = C;
   const runtime = await createNativeDuelRuntime({ ...resources, coreModule: C, createCore: () => core,
     seed: [1n, 2n, 3n, 4n], team1: team, team2: team });
@@ -28,6 +28,11 @@ async function session({ resources, coreModule: C }, core, ai, cards, run) {
       }
       if (prompt.type === M.SELECT_IDLECMD) return prompt;
       if (prompt.type === M.SELECT_CARD && runtime.sanctuaryPlayer === ai) offers.push(prompt.selects.map(ref => ref.code));
+      const scripted = choose?.(prompt, messages, runtime);
+      if (scripted) {
+        runtime.respond(scripted);
+        continue;
+      }
       const answer = await resolveNativeDuelPrompt({ prompt, runtime, metadata: resources.metadata,
         side: prompt.player === ai ? 'opponent' : 'player', onDecision(request) {
           if (prompt.type === M.SELECT_CHAIN) {
@@ -98,7 +103,7 @@ const trials = [
   { name: 'radiance', monster: 94853057, banish: true },
 ];
 
-async function fire(inputs, core, trial) {
+export async function fire(inputs, core, trial) {
   const { ai, reverse, name, first, counter, monster, spell, own, hidden, disabled, next, blocked, banish } = trial;
   const foe = 1 - ai;
   const candidates = [ulcanix, banish ? aitsu : trial.substitute ?? ponix];
@@ -113,8 +118,22 @@ async function fire(inputs, core, trial) {
   if (monster) cards.push([monster, own ? ai : foe, 4, 0, hidden ? 8 : 1]);
   if (spell) cards.push([spell, foe, 8, 0, 1]);
   if (disabled) cards.push([drain, foe, 8, 1, 1]);
+  if (trial.wall) cards.push([30459350, trial.wall === 'own' ? ai : foe, 8, 2, trial.set ? 8 : 1]);
+  if (trial.decree) cards.push([51452091, foe, 8, 3, 1]);
+  if (trial.shifter) cards.push([91800273, trial.shifter === 'next' ? ai : foe, 2]);
+  if (trial.lancea) cards.push([34267821, ai, 2]);
   return session(inputs, core, ai, cards, async ({ messages, offers, activate, end, M }) => {
-    if (!ai) await end();
+    if (trial.shifter === 'next') {
+      if (ai) await end();
+      await activate(91800273);
+      await end();
+    } else {
+      if (!ai) await end();
+      if (trial.shifter) {
+        await activate(91800273);
+        if (trial.shifter === 'expired') { await end(); await end(); }
+      }
+    }
     if (first) {
       await activate(taker);
       assert.ok(messages.some(m => m.type === M.CHAINING && m.code === ulcanix));
@@ -123,6 +142,8 @@ async function fire(inputs, core, trial) {
     }
     const start = messages.length;
     await activate(mst);
+    if (trial.lancea) assert.ok(messages.some(m => m.type === M.CHAINING && m.code === 34267821));
+    if (trial.shifter) assert.ok(messages.some(m => m.type === M.CHAINING && m.code === 91800273));
     assert.equal(offers.length, 1);
     assert.deepEqual(offers[0].toSorted(), (first && !counter ? [...candidates, garunix] : candidates).toSorted());
     const moves = messages.slice(start).filter(m => m.type === M.MOVE && m.from.controller === ai && (m.reason & ~0x4000000) === 0x1000041);
@@ -137,7 +158,13 @@ async function fire(inputs, core, trial) {
     const combo = name !== 'chain' || messages.slice(start).some(m => m.type === M.MOVE && m.card === ponix
       && m.from.location === 2 && m.to.location === 4 && m.to.controller === ai);
     return { family: 'sanctuary', name, ai, reverse, expected, actual, resolved, combo, passed: expected === actual && resolved && combo };
-  });
+  }, trial.lancea ? (prompt, messages) => {
+    const C = inputs.coreModule;
+    if (prompt.type !== C.OcgMessageType.SELECT_CHAIN || prompt.player !== ai
+      || !messages.some(m => m.type === C.OcgMessageType.CHAINING && m.code === mst)) return null;
+    const index = prompt.selects.findIndex(r => r.code === 34267821);
+    return index < 0 ? null : { type: C.OcgResponseType.SELECT_CHAIN, index };
+  } : null);
 }
 
 async function copied(inputs, core, { copy, next, disabled, hand }) {

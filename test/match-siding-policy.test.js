@@ -250,3 +250,90 @@ test('resetting an unavailable Side Deck or an invalid baseline never changes th
   assert.throws(() => match.resetSideDeckDraft('opponent', 'registered'));
   assert.equal(match.serialize(), before);
 });
+
+test('individual Main and Extra changes resume in either direction without changing the other seat or starter', () => {
+  const player = registration(), opponent = registration();
+  const match = new MatchController();
+  match.startMatch({ decks: { player, opponent } });
+  match.recordDuelResult('opponent');
+  match.chooseFirstPlayer('player', 'opponent');
+  const first = exchange(player), second = exchange(first, 'extraDeck');
+  const ai = exchange(opponent, 'extraDeck');
+  assert.ok(match.stageSideDeck('player', first).valid);
+  assert.ok(match.stageSideDeck('opponent', ai).valid);
+  assert.ok(match.stageSideDeck('player', second).valid);
+  assert.deepEqual(match.stepSideDeck('player', 'undo'), first);
+  const mid = MatchController.deserialize(match.serialize());
+  const review = () => mid.getSideDeckReview('player');
+  assert.equal(review().undo, 1);
+  assert.equal(review().redo, 1);
+  assert.deepEqual(mid.stepSideDeck('player', 'undo'), player);
+  assert.equal(mid.getSideDeckEditorModel('player').hasStagedChanges, false);
+  assert.equal(mid.stepSideDeck('player', 'undo'), null);
+  assert.deepEqual(mid.stepSideDeck('player', 'redo'), first);
+  const invalid = { ...first, mainDeck: first.mainDeck.slice(1) };
+  assert.equal(mid.stageSideDeck('player', invalid).valid, false);
+  assert.ok(mid.stageSideDeck('player', first).valid);
+  assert.deepEqual(mid.stepSideDeck('player', 'redo'), second);
+  assert.equal(mid.stepSideDeck('player', 'redo'), null);
+  assert.deepEqual(mid.engine.getActiveDeck('player'), player);
+  assert.deepEqual(mid.engine.getScore(), { player: 0, opponent: 1 });
+  const { launch } = mid.prepareNextDuel();
+  assert.equal(launch.firstPlayerId, 'opponent');
+  assert.deepEqual(launch.decks, { player: second, opponent: ai });
+  assert.equal(mid.stepSideDeck('player', 'undo'), null);
+  assert.deepEqual(mid.toJSON().controller.sideHistory, {});
+  mid.recordDuelResult('player');
+  assert.equal(review().undo, 0);
+  assert.equal(review().redo, 0);
+});
+
+test('Duel 3 resets are single reversible changes and a new branch replaces redo', () => {
+  const match = new MatchController(), player = registration();
+  match.startMatch({ decks: { player } });
+  match.recordDuelResult('opponent');
+  match.chooseFirstPlayer('player', 'player');
+  const duel2 = exchange(player), draft = exchange(duel2, 'extraDeck');
+  assert.ok(match.prepareNextDuel({ player: duel2 }).valid);
+  match.recordDuelResult('draw');
+  match.recordRandomMethodWinner('opponent');
+  match.chooseFirstPlayer('opponent', 'player');
+  match.stageSideDeck('player', draft);
+  match.resetSideDeckDraft('player', 'registered');
+  match.resetSideDeckDraft('player', 'active');
+  assert.deepEqual(match.stepSideDeck('player', 'undo'), player);
+  assert.deepEqual(match.stepSideDeck('player', 'undo'), draft);
+  assert.equal(match.getSideDeckReview('player').redo, 2);
+  assert.deepEqual(match.stepSideDeck('player', 'redo'), player);
+  assert.ok(match.stageSideDeck('player', exchange(player, 'extraDeck')).valid);
+  assert.equal(match.stepSideDeck('player', 'redo'), null);
+  assert.equal(match.getViewModel().nextDuel.chooserPlayerId, 'opponent');
+  assert.equal(match.getViewModel().nextDuel.firstPlayerId, 'player');
+});
+
+test('Side history stays bounded, old saves work and corrupt history cannot add a card, copy or illegal zone', () => {
+  const match = new MatchController(), player = registration();
+  match.startMatch({ decks: { player }, tournamentPolicy: 'TCG_EU_SWISS' });
+  match.recordDuelResult('opponent');
+  for (let i = 0; i < 38; i++) assert.ok(match.stageSideDeck('player', i % 2 ? player : exchange(player)).valid);
+  assert.equal(match.getSideDeckReview('player').undo, 32);
+  const saved = match.toJSON();
+  for (const corrupt of [
+    history => { delete history.sideHistory; },
+    history => { history.sideHistory.player.undo.push(null); },
+    history => { history.sideHistory.player.undo[0][0] = 'unknown'; },
+    history => { const ids = history.sideHistory.player.undo[0]; ids[0] = ids[2]; },
+    history => { const ids = history.sideHistory.player.undo[0]; [ids[0], ids[40]] = [ids[40], ids[0]]; }
+  ]) {
+    const bad = structuredClone(saved);
+    corrupt(bad.controller);
+    const recovered = MatchController.deserialize(bad);
+    assert.deepEqual(recovered.getViewModel(), match.getViewModel());
+    assert.equal(recovered.getSideDeckReview('player').undo, 0);
+    assert.equal(recovered.stepSideDeck('player', 'undo'), null);
+    assert.deepEqual(recovered.getSideDeckEditorModel('player').draftDeck, player);
+  }
+  assert.equal(match.getSideDeckReview('player').undo, 32);
+  match.endMatchAtTime();
+  assert.deepEqual(match.toJSON().controller.sideHistory, {});
+});

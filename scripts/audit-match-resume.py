@@ -228,6 +228,14 @@ def run_case(page, url, output, case, captures):
     case['sideTimeAfterReload'] = page.locator('#side-deck-countdown').inner_text()
     capture('reload')
 
+    compact = page.evaluate(f'() => JSON.parse(JSON.parse({SAVED}).controller)')
+    assert compact['catalogueRequired']
+    for decks in (compact['engine']['state']['registeredDecks'], compact['engine']['state']['activeDecks'],
+                  compact['controller']['stagedDecks']):
+        assert all(list(card) == ['id'] for deck in decks.values() for cards in deck.values() for card in cards)
+    assert 'sauvegardée' in page.locator('#side-save-status').inner_text()
+    case['checkpointBytes'] = page.evaluate(f'() => new TextEncoder().encode({SAVED}).length')
+
     if cutoff:
         page.clock.fast_forward(120_000)
         page.locator('#side-deck-alert').wait_for(state='visible')
@@ -403,6 +411,43 @@ def run_duel_three(page, url, output, case, captures, fixture):
     verify()
     case['restored'] = page.locator('#side-deck-feedback').inner_text()
     assert 'Match restauré avant le Duel 3' in case['restored']
+    undo = summary.locator('[data-history="undo"]')
+    redo = summary.locator('[data-history="redo"]')
+    assert undo.is_enabled() and redo.is_disabled()
+    # Throw once, before setItem, leaving the last complete checkpoint intact.
+    page.evaluate('''() => {
+        const original = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key !== 'ygo_active_match_v1') return original.call(this, key, value);
+            Storage.prototype.setItem = original;
+            throw new DOMException('fixture', 'QuotaExceededError');
+        };
+    }''')
+    if mobile:
+        click(undo)
+    else:
+        undo.focus()
+        page.keyboard.press('Control+z')
+    retry = page.locator('#side-save-retry')
+    assert retry.is_visible() and redo.is_enabled()
+    assert 'Même composition qu’au dernier Duel' in summary.inner_text()
+    assert codes(checkpoint()) == codes(player)
+    case['storageWarning'] = page.locator('#side-save-status').inner_text()
+    assert 'non sauvegardées' in case['storageWarning']
+    click(retry)
+    assert retry.is_hidden() and checkpoint() is None
+    page.reload(wait_until='domcontentloaded')
+    page.locator('#side-deck-modal').wait_for(state='visible')
+    assert 'Même composition qu’au dernier Duel' in summary.inner_text()
+    assert redo.is_enabled()
+    if mobile:
+        click(redo)
+    else:
+        redo.focus()
+        page.keyboard.press('Control+Shift+z')
+    verify()
+    assert redo.is_disabled()
+    case['history'] = {'input': 'touch' if mobile else 'keyboard', 'restoredAfterRetry': True}
     if not mobile:
         page.route('**/assets/NativeDuelGame-*.js', lambda route: route.abort('failed'), times=1)
         click(page.locator('#btn-start-next-duel'))

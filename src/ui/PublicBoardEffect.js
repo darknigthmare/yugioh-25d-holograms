@@ -2,7 +2,7 @@
 // Reconstruct only the visible address. Never forward a card, hand index,
 // overlay index, pile ordinal, native query, or mutable game reference.
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
-const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard']);
+const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard', 'token-use', 'token-departure']);
 const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
 const deckPile = zone => zone === 'deck' || zone === 'extra-deck';
 const fieldZone = zone => typeof zone === 'string' && Object.hasOwn(fields, zone);
@@ -102,9 +102,24 @@ export function publicPileArrival(event) {
   return Object.freeze({ kind, anchor: Object.freeze({ owner, zoneType }) });
 }
 
+// Only confirmed departures carry a public Token receipt. Its former
+// address is sufficient even when another monster has taken that slot.
+const tokenUses = new Set(['tribute','cost','release','link','synchro','fusion','ritual']);
+function tokenDeparture(event) {
+  if (event.hidden !== false || event.faceDown !== false || !['main','extra'].includes(event.zoneType)) return null;
+  const anchor = address(event);
+  if (!anchor || anchor.owner !== event.target) return null;
+  const use = event.type === 'token-use' ? event.nativeTokenUse : null;
+  if (event.type === 'token-use' ? !tokenUses.has(use) : event.nativeTokenEffect !== true) return null;
+  const card = event.card;
+  if (!card || concealed(card) || card.isToken !== true || card.isSetFaceDown !== false || card.controllerId !== anchor.owner) return null;
+  return Object.freeze({ kind:'token-' + (use || 'departure'), anchor });
+}
+
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
+  if (type === 'token-use' || type === 'token-departure') return tokenDeparture(event);
   if (type === 'toggle-position' || (type === 'move' && event.nativeMaterial)) {
     const signal = publicMonsterSignal(event);
     if (!signal || !event.card || concealed(event.card)) return null;

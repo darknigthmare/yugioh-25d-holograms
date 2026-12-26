@@ -191,10 +191,30 @@ def run(page, url, out, view, scenario):
         beasts.last.tap() if touch else beasts.last.click()
         assert beasts.first.get_attribute('aria-disabled') == 'true'
         assert 'Il manque 6' in page.locator('.board-decision-status').inner_text()
+        skull = page.locator(selectors + f'[data-id="{SKULL}"]')
+        assert skull.get_attribute('data-payment-ready') == 'true'
         click(selectors + f'[data-id="{SKULL}"]')
         assert confirm.is_enabled() and page.locator('.board-pick').count() == 2
         assert 'Coût atteint' in page.locator('.board-decision-status').inner_text()
         capture('payment-pair')
+        # Swap the first payment in place, keeping the second choice locked.
+        # Cancelling an edit must never cancel or submit the underlying prompt.
+        swap = page.locator('.board-pick-swap').first
+        assert swap.bounding_box()['width'] >= 44 and swap.bounding_box()['height'] >= 44
+        click('.board-pick-swap')
+        assert confirm.is_disabled() and skull.get_attribute('aria-disabled') == 'true'
+        assert beasts.first.get_attribute('data-payment-ready') == 'true'
+        assert dragon.get_attribute('aria-disabled') == 'true'
+        capture('payment-replace')
+        click('.board-selection-undo') if touch else page.keyboard.press('Escape')
+        assert confirm.is_enabled() and beasts.last.get_attribute('data-decision-order') == '1'
+        click('.board-pick-swap')
+        beasts.first.tap() if touch else beasts.first.click()
+        assert confirm.is_enabled() and beasts.first.get_attribute('data-decision-order') == '1'
+        assert skull.get_attribute('data-decision-order') == '2'
+        assert beasts.last.get_attribute('aria-pressed') == 'false' and count('gy') == 0
+        view['replacement'] = beasts.first.get_attribute('data-uid')
+        capture('payment-changed')
         click('.board-pick')
         assert confirm.is_disabled() and page.locator('.board-pick').count() == 1
         assert 'Il manque 4' in page.locator('.board-decision-status').inner_text()
@@ -206,7 +226,7 @@ def run(page, url, out, view, scenario):
         click('.board-decision-confirm')
         settle()
         assert count('gy') == 3 and count('deck') == 33 and sum(hand().values()) == 4
-        assert not page.locator('[data-payment-value], .board-pick').count()
+        assert not page.locator('[data-payment-value], [data-payment-ready], .board-pick, .board-pick-swap').count()
         remaining = page.locator(f'#player-hand .card-entity[data-id="{BEAST}"]').get_attribute('data-uid')
         assert remaining == copies[0]
         view.update(initialCopies=copies, retained=remaining)

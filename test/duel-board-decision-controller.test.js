@@ -1558,3 +1558,118 @@ test('projected costs use offered values and only the live confirmation can subm
   assert.equal(callbacks.size, 0);
   assert.equal(f.document.querySelector('.board-selection-guide'), null);
 });
+
+test('a completed payment can replace one rank after a camera redraw without losing a required or double-valued material', () => {
+  const f = fixture();
+  const field = f.make('div', f.document.body, { id: 'parallax-container', 'data-duel-view': 'flat' });
+  const create = () => [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const [a, b, copy, partial] = create();
+  const decision = translateNativePrompt({ type: 23, player: 0, amount: 10, select_max: 0, min: 2, max: 3,
+    selects_must: [{ controller: 1, location: 4, sequence: 0, code: 0, amount: 1 }],
+    selects: [4, 5, (4 << 16) | 2, 3, 1].map((amount, sequence) =>
+      ({ controller: 0, location: 4, sequence, amount, code: 0 })) },
+  { resolveCard() { assert.fail('A payment cannot use the identity of a hidden card'); } });
+  assert.ok(f.controller.show(decision.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  a.click();
+  assert.equal(b.getAttribute('data-payment-ready'), 'true');
+  assert.match(b.getAttribute('aria-label'), /complète le coût/);
+  assert.equal(copy.getAttribute('data-payment-ready'), 'false');
+  assert.equal(partial.getAttribute('aria-disabled'), 'false');
+  b.click();
+  assert.equal(confirm.disabled, false);
+  const old = f.host.querySelector('.board-pick-swap');
+  old.click();
+  assert.equal(confirm.disabled, true);
+  assert.equal(copy.getAttribute('data-payment-ready'), 'true');
+  // 3 + 5 + the required 1 can be extended but does not pay immediately.
+  assert.equal(partial.getAttribute('aria-disabled'), 'true');
+  partial.click(); b.click(); confirm.click();
+  assert.equal(a.getAttribute('data-decision-order'), '1');
+  f.board.replaceChildren();
+  const [first, second, fresh] = create();
+  field.dataset.duelView = 'tilted';
+  assert.ok(f.controller.refresh());
+  old.click();
+  assert.equal(a.getAttribute('data-payment-ready'), null);
+  assert.equal(first.getAttribute('data-decision-order'), '1');
+  assert.equal(fresh.getAttribute('data-payment-ready'), 'true');
+  assert.equal(f.host.querySelector('.board-pick-swap').getAttribute('aria-pressed'), 'true');
+  fresh.click();
+  assert.equal(first.getAttribute('aria-pressed'), 'false');
+  assert.equal(fresh.getAttribute('data-decision-order'), '1');
+  assert.equal(second.getAttribute('data-decision-order'), '2');
+  assert.equal(confirm.disabled, false);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 14, indicies: [2, 1] });
+  assert.ok(decision.validate(decision.toResponse(f.results[0])));
+  assert.equal(fresh.getAttribute('data-payment-ready'), null);
+});
+
+test('replacement supports partial tributes, keyboard and touch cancellation, and ignores secondary dialogs', () => {
+  const f = fixture();
+  const [one, two, last, copy] = [0, 1, 2, 3].map(n => f.zone(n));
+  const decision = translateNativePrompt({ type: 20, player: 0, min: 3, max: 2, can_cancel: true,
+    selects: [1, 2, 1, 1].map((release_param, sequence) =>
+      ({ controller: 0, location: 4, sequence, release_param, code: 0 })) });
+  const key = (node, key) => f.document.dispatch('keydown', node, { key });
+  const edit = () => f.host.querySelector('.board-pick-swap');
+  const confirm = () => f.host.querySelector('.board-decision-confirm');
+  assert.ok(f.controller.show(decision.request));
+  one.click();
+  key(one, 'r');
+  assert.equal(edit().getAttribute('aria-pressed'), 'true');
+  assert.equal(last.getAttribute('aria-disabled'), 'false');
+  assert.equal(last.getAttribute('data-payment-ready'), 'false');
+  key(last, 'Enter');
+  assert.equal(two.getAttribute('data-payment-ready'), 'true');
+  two.click();
+  const dialog = f.make('div', f.document.body, { role: 'dialog', 'aria-modal': 'true' });
+  for (const cancel of [() => key(last, 'Escape'), () => edit().click(), () => last.click(),
+    () => f.host.querySelector('.board-selection-undo').click(), () => f.host.querySelector('.board-decision-cancel').click()]) {
+    edit().click();
+    assert.equal(copy.getAttribute('data-payment-ready'), 'true');
+    assert.equal(two.getAttribute('aria-disabled'), 'true');
+    key(dialog, 'Escape');
+    assert.equal(confirm().disabled, true);
+    cancel();
+    assert.equal(two.getAttribute('aria-disabled'), 'false');
+    assert.equal(confirm().disabled, false);
+    assert.equal(last.getAttribute('data-decision-order'), '1');
+    assert.equal(two.getAttribute('data-decision-order'), '2');
+  }
+  assert.deepEqual(f.results, []);
+  confirm().click();
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 12, indicies: [2, 1] });
+});
+
+test('ordinary multiple picks can change between field and pile without leaking a stale disabled state', () => {
+  const f = fixture(), a = f.zone(1), b = f.zone(2), pile = makePile(f, 'graveyard');
+  const request = { side: 'player', nativeKind: 'SELECT_CARD', required: true, multiple: true,
+    minimum: 2, maximum: 3, validSelections: [['a', 'b'], ['c', 'b'], ['d', 'a', 'b']],
+    candidates: [{ uid: 'a', label: 'M2', boardRef: boardRef(1) }, { uid: 'b', label: 'M3', boardRef: boardRef(2) },
+      { uid: 'c', label: 'Cimetière', boardRef: pileRef('graveyard') },
+      { uid: 'd', label: 'Cimetière', boardRef: pileRef('graveyard') }] };
+  let saved;
+  f.controller.onFallback = (_, choices) => { saved = choices; };
+  assert.ok(f.controller.show(request, ['a', 'b']));
+  const swap = () => f.host.querySelector('.board-pick-swap').click();
+  swap();
+  pile.click();
+  const [c, d] = f.host.querySelectorAll('.board-pile-option');
+  assert.equal(d.disabled, true);
+  d.click(); c.click();
+  assert.equal(d.disabled, false);
+  assert.equal(c.getAttribute('data-decision-order'), '1');
+  assert.equal(b.getAttribute('aria-disabled'), 'false');
+  assert.equal(a.getAttribute('aria-pressed'), 'false');
+  swap();
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.deepEqual(saved, ['c', 'b']);
+  assert.ok(f.controller.show(request, saved));
+  assert.equal(f.host.querySelector('.board-pick-swap').getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(f.results, []);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['c', 'b']]);
+});

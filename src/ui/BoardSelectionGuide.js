@@ -60,6 +60,7 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
     node.textContent = text;
     node.setAttribute('aria-hidden', 'true');
     node.dataset.selected = String(selected.has(String(zone.value)));
+    node.dataset.paymentReady = zone.element.getAttribute('data-payment-ready') ?? 'false';
     node.dataset.unavailable = zone.element.getAttribute('aria-disabled') ?? 'false';
     badges.push({ zone, node });
   }

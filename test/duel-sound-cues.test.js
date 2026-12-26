@@ -19,7 +19,15 @@ const native = (...messages) => {
 const ids = events => events.map(resolveDuelSoundCue).filter(Boolean).map(cue => cue.id);
 
 function examples() {
+  const tokens = [0x1a,0x82,0x402,0x40,0x10000008,0x80008,0x40048,0x10004a].flatMap(reason => {
+    const context = createNativeVisualContext({getCardMetadata:()=>({id:'15341822',isToken:true})});
+    const send = m => translateNativeVisualEvents(m,context).events;
+    send({type:62,...main,code:15341822});
+    send({type:63});
+    return send({...move(0,reason),to:{controller:0,location:0,position:0,sequence:0}});
+  });
   return [
+    ...tokens,
     ...native(chain, { type: 72, chain_size: 1 }, { type: 73, chain_size: 1 }),
     ...native({ type: 75, chain_size: 1 }, { type: 76, chain_size: 1 }),
     ...native(declare, { type: 112 }), ...native(declare, { type: 13, description: 30 }, { type: 10 }),
@@ -42,7 +50,7 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 40);
+  assert.equal(DUEL_SOUND_IDS.length, 48);
 });
 
 test('stance changes sound once on a public turn, Xyz changes pan to the host without reading private fields', () => {

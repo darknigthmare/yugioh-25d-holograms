@@ -32,7 +32,8 @@ test('reset, Match persistence and configuration return are explicit and reload-
   assert.match(htmlSource, /id="btn-return-config"/);
   assert.match(htmlSource, /id="btn-reset"[^>]*>ABANDONNER LE DUEL</);
   assert.match(mainSource, /MatchController\.deserialize\(payload\.controller, \{ engineOptions: nativeBuilderOptions\('strict'\) \}\)/);
-  assert.match(mainSource, /matchController\.serialize\(\)/);
+  assert.match(mainSource, /matchController\.serializeCheckpoint\(\)/);
+  assert.match(htmlSource, /id="side-save-retry" hidden/);
   assert.match(mainSource, /window\.addEventListener\('beforeunload'/);
   assert.doesNotMatch(mainSource, /window\.location\.reload/);
 });

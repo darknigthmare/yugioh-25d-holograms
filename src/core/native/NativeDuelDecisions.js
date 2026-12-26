@@ -977,7 +977,9 @@ function optionalChainIndex(prompt, options) {
     if (triggers) return graveTrigger(ref, code)
       || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
         && [2, 4].includes(ref.location)); // Ponix, summon from hand or search on summon
-    if (opposingLink && shouldChainDisruption(ref, prompt.player, options)) return true;
+    // A second Crow may cover a distinct earlier link, even when our
+    // first Crow is on top. Direct negations still require an opposing link.
+    if ((opposingLink || code === 24508238) && shouldChainDisruption(ref, prompt.player, options)) return true;
     if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
       return END_PHASE_TRIGGERS.has(code) && ref.description === (BigInt(code) << 20n) + 1n;
     }

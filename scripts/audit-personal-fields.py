@@ -17,8 +17,12 @@ def check(page, url, width, output):
     page.set_default_timeout(30000)
     page.goto(url, wait_until='domcontentloaded')
     click = page.tap if width < 500 else page.click
-    click('#btn-open-artwork')
-    page.wait_for_selector('#al-search')
+    click('#btn-open-field-atlas')
+    scope = '#field-atlas-scope'
+    search = '#field-atlas-search'
+    page.select_option(scope,'text')
+    page.fill(search,'24056179')
+    page.wait_for_selector('#field-atlas-import')
     files = []
     for i, (code, edition, cid) in enumerate(fields.FIELDS.values()):
         data = page.evaluate("""i => {
@@ -28,15 +32,32 @@ def check(page, url, width, output):
           return c.toDataURL();
         }""", i)
         files.append(dict(name=code+'.png', mimeType='image/png', buffer=base64.b64decode(data.split(',')[1])))
-    page.set_input_files('#al-files', files)
-    page.wait_for_function("() => document.querySelector('#al-info').textContent.includes('5 ajout')")
-    click('#al-close')
-    # A fresh load must also find files persisted by the library.
+    picker = '#field-atlas-file'
+    message = '#field-atlas-report'
+    page.set_input_files(picker,files[1])
+    page.wait_for_function("() => document.querySelector('#field-atlas-report').textContent.includes('différent')")
+    page.set_input_files(picker,dict(files[0],buffer=b'bad file'))
+    page.wait_for_function("() => document.querySelector('#field-atlas-report').textContent.includes('illisibles')")
+    files[1]['name'] = 'CID-23867.png'
+    files[2]['name'] = 'IMPH-JP059.png'
+    page.set_input_files(picker,[*files,files[0],dict(files[0],name='89631139.png')])
+    page.wait_for_function("() => document.querySelector('#field-atlas-report').textContent.includes('réussis')")
+    assert 'réussis · 5' in page.inner_text(message) and 'présents · 1' in page.inner_text(message)
+    assert 'Hors des cinq Terrains · 1' in page.inner_text(message)
+    page.wait_for_selector('#field-atlas-remove')
+    assert page.input_value(scope) == 'complete' and page.input_value(search) == '24056179'
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    click('#field-atlas-remove')
+    assert page.is_visible('#field-atlas-remove')
+    page.once('dialog', lambda dialog: dialog.accept())
+    click('#field-atlas-remove')
+    page.wait_for_selector('#field-atlas-import')
+    page.set_input_files(picker,files[0])
+    page.wait_for_selector('#field-atlas-remove')
+    # Reload must also find files persisted by the Atlas.
     page.reload(wait_until='domcontentloaded')
     click('#btn-open-field-atlas')
     page.wait_for_function("() => document.querySelector('#field-atlas-results').textContent.startsWith('344 ')")
-    scope = '#field-atlas-scope'
-    search = '#field-atlas-search'
     page.select_option(scope,'text')
     assert page.inner_text('#field-atlas-results').startswith('0 ')
     page.select_option(scope,'complete')
@@ -85,7 +106,7 @@ def check(page, url, width, output):
     assert page.inner_text('#field-atlas-results').startswith('1 ')
     assert not page.locator('#field-atlas-detail img[src],#field-atlas-detail canvas').count()
     assert not errors and not page.evaluate('csp'), [errors,page.evaluate('csp')]
-    return dict(width=width, files=5, projections=len(cameras)*5, deleted=1, errors=errors)
+    return dict(width=width, files=5, projections=len(cameras)*5, deleted=2, rejected=3, duplicates=1, errors=errors)
 
 
 if __name__ == '__main__':

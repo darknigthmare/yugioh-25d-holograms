@@ -270,11 +270,12 @@ test('material cues only disclose the public host and reject malformed, private 
   }
 });
 
-test('all twenty-one cue types use finite bounded geometry and release every GPU resource once', () => {
+test('all board cue types use finite bounded geometry and release every GPU resource once', () => {
   const anchor = [0,.62,4], source = [4,.62,-5];
   const camera = new THREE.PerspectiveCamera();
   camera.rotation.set(-.4,.6,0);
   const cues = [
+    ...['tribute','release','cost','fusion','ritual','link','synchro','departure'].map(use => ({kind:'token-'+use})),
     { kind:'target' }, { kind:'equip', source }, { kind:'cancel-target', source },
     { kind:'resolve' }, { kind:'negate-activation' }, { kind:'negate-effect' }, { kind:'banish' },
     { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
@@ -376,4 +377,26 @@ test('one visible destruction splits into a single bounded batch with falling, d
   fx.dispose();
   assert.equal(releases,1);
   assert.equal(createCombatVisualEffect({kind:'destroy', reducedMotion:true}).group.children.length,0);
+});
+
+test('Token cues keep only the confirmed former monster slot and reject hidden or contradictory receipts', () => {
+  const anchor = { owner:'opponent', zoneType:'main', zoneIndex:3 };
+  const secret = () => assert.fail('A Token signal must not inspect IDs, names, payments or destinations');
+  const card = { isToken:true, isSetFaceDown:false, controllerId:'opponent', get id(){return secret();}, get name(){return secret();} };
+  const receipt = { type:'token-use', nativeTokenUse:'fusion', target:'opponent', zoneType:'main', zoneIndex:3,
+    hidden:false, faceDown:false, card, get to(){return secret();}, get reason(){return secret();} };
+  assert.deepEqual(publicBoardEffect(receipt),{kind:'token-fusion',anchor});
+  const depart = Object.assign(Object.create(receipt),{type:'token-departure',nativeTokenEffect:true});
+  assert.deepEqual(publicBoardEffect(depart),{kind:'token-departure',anchor});
+  for (const patch of [{private:true},{hidden:true},{hidden:undefined},{faceDown:true},{zoneType:'hand'},
+    {zoneType:'field'},{zoneIndex:5},{owner:'player'},{nativeTokenUse:'xyz'},{nativeTokenUse:'__proto__'},
+    {type:'token-departure',nativeTokenEffect:false}]) {
+    const event = Object.assign(Object.create(receipt),patch);
+    Object.defineProperty(event,'card',{get:secret});
+    assert.equal(publicBoardEffect(event),null);
+  }
+  for (const override of [{controllerId:'player'},{isToken:false},{isSetFaceDown:true},{private:true}]) {
+    assert.equal(publicBoardEffect(Object.assign(Object.create(receipt),
+      {card:Object.assign(Object.create(card),override)})),null);
+  }
 });

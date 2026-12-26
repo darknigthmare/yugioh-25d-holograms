@@ -170,11 +170,36 @@ function rankedTargets(targets, count) {
   return targets.sort((a, b) => a.rank - b.rank).slice(0, count).map(t => t.index).sort((a, b) => a - b);
 }
 
+// Crow is a free-chain effect. An intervening draw trigger does not
+// prevent banishing a recovery target lower in the chain. Reserve the
+// exact slots already handled by our own links, including duplicate prints.
+// Never walk backwards through an incomplete target history.
+function crowTargets(chain, player, graveTargets, cardReader) {
+  const claimed = [], candidates = [];
+  const full = Array.isArray(graveTargets) && graveTargets.length === chain.length
+    && chain.every((_, i) => Array.isArray(graveTargets[i]));
+  for (let i = chain.length - 1; i >= (full ? 0 : chain.length - 1); i--) {
+    const link = chain[i];
+    if (link?.triggering_controller === player) {
+      if (link.controller !== player || !faceUp(link.position) || link.overlay_sequence != null) break;
+      const code = scriptCode(link.code, cardReader);
+      if (code !== CROW && code !== ARIEL && code !== CALLED) break;
+      if (!full) break;
+      claimed.push(...graveTargets[i]);
+      continue;
+    }
+    const target = graveTarget(CROW, link, player, graveTargets?.[i], cardReader);
+    if (target && !claimed.some(slot => sameSlot(target, slot))) candidates.push(target);
+  }
+  return candidates;
+}
+
 export function shouldChainDisruption(ref, player, { chain, graveTargets, cardReader }) {
   if (!Array.isArray(chain) || !chain.length || ref.controller !== player || ref.client_mode !== 0 || ref.overlay_sequence != null
     || (ref.location !== HAND && !setSpellTrap(ref))) return false;
   const code = disruptionCode(ref, cardReader);
-  if (!code || (code === CROW && ref.location !== HAND)) return false;
+  if (code === CROW) return ref.location === HAND && crowTargets(chain, player, graveTargets, cardReader).length > 0;
+  if (!code) return false;
   const link = chain.at(-1);
   return removals.has(code) ? opposingContinuousSource(link, player, cardReader)
     : Boolean(graveTarget(code, link, player, graveTargets?.[chain.length - 1], cardReader));
@@ -197,6 +222,15 @@ export function disruptionTargets(prompt, { chain, selectionHint, graveTargets, 
   const prior = chain.at(-2);
   if (code === CROW || code === CALLED) {
     if (![503, 503n].includes(selectionHint) || prompt.max !== 1) return null;
+    if (code === CROW) {
+      const earlier = chain.slice(0, -1);
+      const targets = crowTargets(earlier, player, graveTargets?.slice(0, earlier.length), cardReader);
+      for (const target of targets) {
+        const index = prompt.selects.findIndex(ref => sameSlot(ref, target));
+        if (index >= 0) return [index];
+      }
+      return null;
+    }
     const target = graveTarget(code, prior, player, graveTargets?.[chain.length - 2], cardReader);
     const index = target && prompt.selects.findIndex(ref => sameSlot(ref, target));
     return index != null && index >= 0 ? [index] : null;

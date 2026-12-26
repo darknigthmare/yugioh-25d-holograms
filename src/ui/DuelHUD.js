@@ -7,6 +7,8 @@ const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'C
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
 const effects = {
+  'token-tribute':'↑', 'token-cost':'−', 'token-release':'⇡', 'token-departure':'✧',
+  'token-link':'↗', 'token-synchro':'◎', 'token-fusion':'∞', 'token-ritual':'△',
   resolve: '✓', target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
   banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
   graveyard: '✦', discard: '↓', 'extra-return': '↑',
@@ -15,6 +17,10 @@ const effects = {
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
 const captions = {
+  'token-tribute':'Jeton sacrifié pour une Invocation', 'token-cost':'Jeton sacrifié pour un coût',
+  'token-release':'Jeton sacrifié', 'token-departure':'Jeton retiré par un effet',
+  'token-link':'Jeton · Matériel Lien', 'token-synchro':'Jeton · Matériel Synchro',
+  'token-fusion':'Jeton · Matériel Fusion', 'token-ritual':'Jeton · Matériel Rituel',
   resolve:'Résolution', target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
   'negate-activation':'Activation annulée', 'negate-effect':'Effet annulé',
   graveyard:'Envoi au Cimetière', discard:'Défausse', 'extra-return':'Retour face visible',
@@ -328,7 +334,8 @@ export class DuelHUD {
     }
     if (this.pendingCaption.has(label) && ['shuffle','reveal'].includes(fx.kind)) return;
     this.pendingCaption.add(label);
-    this.recap.recordZone(title,position,fx,event);
+    // The Token journal already holds this receipt with the public name.
+    if (!fx.kind.startsWith('token-')) this.recap.recordZone(title,position,fx,event);
     const row = this.doc.createElement('li');
     const heading = this.doc.createElement('b');
     heading.textContent = (this.turn ? 'T'+this.turn+' · ' : '')+title;

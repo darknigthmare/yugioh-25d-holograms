@@ -6,7 +6,7 @@
     "tcg": 13849,
     "tcgDeckEligible": 13693
   },
-  "soundSignatures": 40,
+  "soundSignatures": 48,
   "metrics": [
     [
       "sealed",
@@ -317,8 +317,8 @@
     [
       "vfx",
       "Effets de zone du HUD aussi construits en 3D",
-      21,
-      21
+      29,
+      29
     ]
   ]
 }
