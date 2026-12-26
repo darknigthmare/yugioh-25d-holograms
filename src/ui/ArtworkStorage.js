@@ -463,3 +463,65 @@ export function artworkReviewCsv(findings, catalogue) {
   }
   return csv(rows);
 }
+
+// A local reference point for the library. Numeric IDs and id:edition keys
+// belong to scans. A separate string key avoids touching the image index or
+// upgrading IndexedDB while an older tab is still playing.
+const inventoryKey = 'catalogue:reference:1';
+export function readCatalogueReference() {
+  return request('images', store => store.get(inventoryKey));
+}
+export async function saveCatalogueReference(reference) {
+  const db = await connect();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction('images','readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore('images').put(reference,inventoryKey);
+  });
+}
+
+// Keep titles from different sources separate. Track edition codes and
+// availability, never image bytes, user filenames or preference order.
+export function catalogueReference(cards) {
+  const rows = new Map();
+  for (const row of cards) {
+    const {fr,masterDuel,announced,cid,editions} = row.identity;
+    rows.set(row.id,[fr,masterDuel,announced,cid,editions,
+      sourceOf(row),personalArtworks(row.id).map(item=>item.edition || 'sans code')]);
+  }
+  return {date:Date.now(),rows};
+}
+
+const availability = {front:'carte complète',bundled:'illustration incluse',personal:'import personnel',missing:'absente'};
+export function catalogueChanges(reference,current) {
+  const changes = new Map();
+  for (const [id,row] of current.rows) {
+    const previous = reference.rows.get(id);
+    const lines = [];
+    if (!previous) lines.push('Nouvelle fiche');
+    else {
+      for (const [i,label] of ['Titre français','Alias Master Duel','Titre annoncé','CID'].entries()) {
+        if ((row[i] || '') !== (previous[i] || '')) lines.push(label+' · '+(previous[i] || '—')+' → '+(row[i] || '—'));
+      }
+      if (row[5] !== previous[5]) lines.push('Image · '+availability[previous[5]]+' → '+availability[row[5]]);
+      for (const i of [4,6]) {
+        const label = i===4 ? 'Éditions' : 'Imports';
+        const added = row[i].filter(code=>!previous[i].includes(code));
+        const removed = previous[i].filter(code=>!row[i].includes(code));
+        if (added.length) lines.push(label+' · + '+added.join(', '));
+        if (removed.length) lines.push(label+' · − '+removed.join(', '));
+      }
+    }
+    if (lines.length) changes.set(id,lines);
+  }
+  for (const id of reference.rows.keys()) {
+    if (!current.rows.has(id)) changes.set(id,['Fiche retirée du catalogue']);
+  }
+  return changes;
+}
+
+export function catalogueChangesCsv(changes,items) {
+  return csv([['Identifiant','Nom actuel','Changement'],...[...changes].flatMap(([id,lines])=>
+    lines.map(line=>[id,items.get(id)?.title || '',line]))]);
+}

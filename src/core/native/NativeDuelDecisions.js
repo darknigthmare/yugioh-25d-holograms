@@ -579,7 +579,7 @@ function describeTransferDestination(request, origin, hint) {
 
 // Only two public Xyz targets announced for this resolving link can
 // establish a route. Generic attachment and detachment prompts stay generic.
-function describeTransfer(request, hosts, hint, controls) {
+function describeTransfer(request, hosts, hint, controls, exchanges) {
   const material = [578,578n].includes(hint);
   if (!material && ![532,532n].includes(hint)) return;
   if (request.minimum !== 1 || request.maximum !== 1 || request.side !== 'player'
@@ -590,7 +590,8 @@ function describeTransfer(request, hosts, hint, controls) {
     host.owner === ref?.side && host.zoneIndex === ref.zoneIndex && !!ref.material === material
       && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
   if (!sources.length || sources.includes(undefined)) return;
-  const update = integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. ' : '';
+  const update = (integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. ' : '')
+    + (integer(exchanges,1,255) ? 'Zones échangées. ' : '');
   if (!material) {
     previewTransfer(request,sources.map(from => ({from,to:from === a ? b : a})));
     request.title = 'PILE DE DÉPART';
@@ -693,7 +694,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       };
       request.candidates = refs.map(weightedCandidate);
       if (kind === 'SELECT_CARD' && options.transferOrigin) describeTransferDestination(request, options.transferOrigin, options.selectionHint);
-      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint, options.transferControls);
+      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint, options.transferControls, options.transferExchanges);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
         const included = must.length === 1 ? 'Une carte obligatoire est déjà incluse.'
@@ -752,13 +753,22 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         request.description += count === 1 ? ' Une carte sélectionnée.' : ` ${count} cartes sélectionnées.`;
         if (prompt.can_finish) request.description += ' Vous pouvez confirmer.';
       }
-      const materials = !hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint));
+      // Arktos XII offers a sequence swap, not a Summon. The second
+      // choice must be one of the slots still offered by the native core.
+      const exchange = Number(options.selectionHint) === 50687050 * 2 ** 20 + 5
+        && prompt.min === 2 && prompt.max === 2
+        && [...prompt.select_cards, ...prompt.unselect_cards].every(c => c.location === 4
+          && integer(c.sequence,0,4) && c.overlay_sequence == null);
+      const materials = !exchange && (!hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint)));
+      if (exchange) request.description = count
+        ? 'Choisissez le second monstre du même camp pour échanger leurs zones.'
+        : 'Choisissez deux monstres du même camp pour échanger leurs zones.';
       choices([...(prompt.select_cards ?? []), ...(prompt.unselect_cards ?? [])], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
         const selected = index >= prompt.select_cards.length;
         return { ...candidateChoice(candidate, index, `${selected ? 'RETIRER' : 'AJOUTER'} — ${candidate.label}`),
           selected, name: candidate.name };
-      }, materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
+      }, exchange ? 'ÉCHANGER LES ZONES' : materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
       if (prompt.can_finish || prompt.can_cancel) {
         const confirm = materials ? 'CONFIRMER LES MATÉRIELS' : 'CONFIRMER LA SÉLECTION';
         request.choices.push({ value: null, label: prompt.can_finish ? confirm : 'ANNULER' });
@@ -991,6 +1001,7 @@ function chooseDiscardIndices(prompt, cardReader) {
     const value = DISCARD_SUMMONS.has(code) ? 0
       : DANGER_TRIGGERS.has(code) && !duplicate ? 1
       : duplicate ? 2
+      : code === 14558127 ? 5
       : valuableHandResponse(code) ? 4 : 3;
     return { index, value };
   });
@@ -1045,7 +1056,7 @@ const battleDraws = new Map([
   [43413875,[4,2n]] // Flower Cardian Zebra Grass with Moon
 ]);
 const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709,...battleDraws.keys()]);
-export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader},single=false) {
+export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDraw=0},single=false) {
   if (ref.controller!==player || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)
     || ![4,16].includes(ref.location)) return null;
   const code=scriptCode(ref.code,cardReader);
@@ -1055,7 +1066,9 @@ export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader},singl
   const reserved = (chain ?? []).filter(link=>link.triggering_controller===player
     && [4,8,16].includes(link.location) && [1,4,5].includes(link.position)
     && pendingDraws.has(scriptCode(link.code,cardReader))).length;
-  return ownDeckSize>reserved;
+  // Reserve the next regular draw as well. A legal optional draw can
+  // otherwise leave no way to survive the next Draw Phase.
+  return ownDeckSize > reserved + nextDraw;
 }
 
 function optionalChainIndex(prompt, options) {
@@ -1101,7 +1114,18 @@ function optionalChainIndex(prompt, options) {
     }
     return false;
   });
-  if (index >= 0) return index;
+  if (index >= 0) {
+    // When a single opposing Spell or Trap can be answered in two
+    // different ways, use the narrow counter first. Ash remains usable
+    // on a later monster effect this turn. Never guess a future card.
+    const response = prompt.selects[index];
+    if (!triggers && opposingLink && response.location===2
+      && scriptCode(response.code,cardReader)===14558127 && prompt.selects.length>1) {
+      const narrow = counterActivationIndex(prompt,{...options,preserveAsh:true});
+      if (narrow!==null) return narrow;
+    }
+    return index;
+  }
   // Let the actual trigger group open with Deck effects before adding
   // GY recovery links. Closing this window would decline the entire group.
   if (triggers) {
@@ -1279,6 +1303,8 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       }
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
+      const team = prompt.player ? runtime.options?.team2 : runtime.options?.team1;
+      options.nextDraw = team?.drawCountPerTurn ?? 1;
       // Inspect a single card only in the choosing AI's own hand and
       // only with a real choice involving Magic Jammer. Do not copy
       // identities into the prompt, the history or external policies.

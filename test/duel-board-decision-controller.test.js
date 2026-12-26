@@ -2050,3 +2050,76 @@ test('resuming a material reopens its offered stack and focuses the selected cop
   f.direct().click();
   assert.deepEqual(f.decision.toResponse(f.results[0]),{type:5,indicies:[0]});
 });
+
+test('Arktos only offers same-field slots from the core without resolving a concealed opponent', () => {
+  const f=projectedFixture();
+  const a=f.zone(0,'opponent'), b=f.zone(3,'opponent');
+  const slot = sequence=>({controller:1,location:4,sequence,position:8,get code(){assert.fail('concealed');}});
+  const options={selectionHint:50687050n*2n**20n+5n,resolveCard(){assert.fail('private');}};
+  const prompt={type:26,player:0,min:2,max:2,can_finish:false,can_cancel:false,select_cards:[slot(0),slot(3)],unselect_cards:[]};
+  const decision=translateNativePrompt(prompt,options);
+  assert.equal(decision.request.title,'ÉCHANGER LES ZONES');
+  assert.ok(f.controller.show(decision.request));
+  assert.match(a.getAttribute('aria-label'),/Carte face verso/);
+  assert.match(b.getAttribute('aria-label'),/Carte face verso/);
+  b.click();
+  assert.deepEqual(f.results,[1]);
+  const next=translateNativePrompt({...prompt,select_cards:[slot(0)],unselect_cards:[slot(3)]},options);
+  assert.match(next.request.description,/second monstre/);
+  assert.ok(f.controller.show(next.request));
+  a.click();
+  assert.deepEqual(f.results,[1,0]);
+  assert.notEqual(translateNativePrompt({...prompt,max:3},options).request.title,decision.request.title);
+});
+
+test('a resumed Xyz stack brings a phone board back into view without touching unrelated scroll areas', () => {
+  const hosts=[{owner:'player',zoneType:'main',zoneIndex:2},{owner:'opponent',zoneType:'main',zoneIndex:2}];
+  const f=materialFixture([materialAt(1),materialAt(0)],1,{transferHosts:hosts,selectionHint:578});
+  const field=f.document.getElementById('parallax-container');
+  field.classList.add('board-pan-mode');
+  field.scrollLeft=field.scrollTop=0;
+  let restores=0;
+  field.rect={left:0,top:-410,right:480,bottom:-10};
+  field.scrollIntoView=({block})=>{
+    restores++;
+    assert.equal(block,'start');
+    field.rect={left:0,top:0,right:480,bottom:400};
+  };
+  assert.ok(f.controller.show(f.decision.request,['1']));
+  assert.equal(restores,1);
+  assert.ok(f.controller.refresh());
+  assert.equal(restores,1);
+  assert.deepEqual(f.results,[]);
+});
+
+test('Xyz transfer markers stay above a short phone dock and track its moving edge', () => {
+  const f = projectedFixture();
+  const field = f.document.getElementById('parallax-container');
+  field.rect = {left:0,top:158,right:320,bottom:458};
+  field.clientWidth = 320;
+  field.clientHeight = 300;
+  Object.assign(f.document.defaultView,{innerWidth:320,innerHeight:568});
+  f.host.rect = {left:8,top:344,right:312,bottom:560,width:304,height:216};
+  const donor = f.zone(1), recipient = f.zone(0);
+  donor.rect = {left:0,top:285,right:80,bottom:401,width:80,height:116};
+  recipient.rect = {left:0,top:156,right:80,bottom:268,width:80,height:112};
+  const hosts = [0,1].map(zoneIndex => ({owner:'player',zoneType:'main',zoneIndex}));
+  const prompt = {type:15,player:0,min:1,max:1,can_cancel:false,selects:[0,1].map(sequence =>
+    ({controller:0,location:4,sequence,position:1,code:0}))};
+  const decision = translateNativePrompt(prompt,{transferHosts:hosts,selectionHint:532});
+  assert.ok(f.controller.show(decision.request));
+  donor.click();
+  const [start,end] = f.document.querySelectorAll('.board-transfer-marker');
+  assert.equal(start.hidden,false);
+  assert.equal(end.hidden,false);
+  assert.equal(start.style.transform,'translate3d(26px,314px,0)');
+  assert.equal(start.dataset.bearing,'↓');
+  assert.equal(end.dataset.bearing,'');
+  f.host.rect.top = 400;
+  f.host.rect.height = 160;
+  for (const tick of [...f.callbacks]) tick();
+  assert.equal(start.style.transform,'translate3d(26px,332px,0)');
+  assert.equal(start.dataset.bearing,'');
+  assert.deepEqual(f.results,[]);
+  f.controller.clear();
+});

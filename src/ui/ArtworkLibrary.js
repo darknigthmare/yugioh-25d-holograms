@@ -3,7 +3,8 @@ import { frenchReviewDate, reviewedFrenchTitle } from './FrenchTitleReview.js';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
-import { artworkPreferenceSummary, exportArtworkPreferences, parseArtworkPreferences, restoreArtworkPreferences,
+import { readCatalogueReference, saveCatalogueReference, catalogueReference, catalogueChanges, catalogueChangesCsv,
+  artworkPreferenceSummary, exportArtworkPreferences, parseArtworkPreferences, restoreArtworkPreferences,
   MAX_PREFERENCE_BYTES } from './ArtworkStorage.js';
 import { preferArtwork, artworkEdition, canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
@@ -56,6 +57,16 @@ const layout = `
       </div>
       <p>Vous pouvez importer les choix avant vos images. En attendant le fichier correspondant, le Duel utilise une image disponible ou la carte sans illustration.</p>
     </details>
+    <details class="al-preferences" id="al-inventory" hidden>
+      <summary>Suivi du catalogue<span id="al-inventory-count"></span></summary>
+      <p id="al-inventory-status" role="status"></p>
+      <p>Les titres français, les CID, les éditions et les images disponibles sont comparés sur cet appareil à chaque ouverture et après chaque import. Aucun fichier image n’est copié. Le CSV inclut aussi les fiches retirées.</p>
+      <div class="al-import">
+        <button id="al-inventory-save">Mémoriser le catalogue</button>
+        <button id="al-inventory-show" hidden>Voir les fiches modifiées</button>
+        <button id="al-inventory-export" hidden>Exporter les changements</button>
+      </div>
+    </details>
     <button hidden id="al-cancel">Arrêter</button>
     <div id="al-info" role="status"></div>
     <div class="al-filters">
@@ -66,7 +77,7 @@ const layout = `
         <option value="personal">Mes imports</option><option value="issues" hidden>Imports à vérifier</option><option value="missing">Images manquantes</option>
       </select>
       <select id="al-family" aria-label="Type de carte"><option value="all">Tous les types</option><option value="monster">Monstres</option><option value="spell">Magies</option><option value="trap">Pièges</option></select>
-      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
+      <select id="al-scope" aria-label="Sélection"><option value="all">Catalogue complet</option><option value="tcg">Jouables en TCG</option><option value="inventory" hidden>Fiches modifiées</option><option value="changes">Changements TCG depuis la V19</option><option value="ban">Interdites</option><option value="one">Limitées</option><option value="two">Semi-limitées</option><option value="deck">Mon Deck</option><option value="review">Mon Deck · limites dépassées</option><option value="cid">Avec fiche Konami</option><option value="noCid">Sans fiche confirmée</option><option value="fr">Nom français imprimé ou indexé</option><option value="md">Alias Master Duel</option>
         <option value="announced">Titres français annoncés</option>
         <option value="frEditions">Éditions avec un code -FR</option>
         <option value="ja">Titres et alias japonais</option>
@@ -115,6 +126,7 @@ const layout = `
         </div>
         <div id="al-empty" hidden>Aucune carte trouvée. Essayez un autre filtre.</div>
         <div id="al-reading">
+          <p id="al-delta" hidden></p>
           <div id="al-reference"></div>
           <div id="al-alias"></div>
           <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
@@ -198,6 +210,64 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   const current = () => !closed && !root.classList.contains('hidden');
   const message = text => { $('info').textContent = text; };
 
+  let reference, deltas = new Map(), saving = false;
+  const inventoryScope = $('scope').querySelector('[value="inventory"]');
+  function compare() {
+    if (!reference) return;
+    deltas = catalogueChanges(reference, catalogueReference(cards));
+    const total = [...deltas.keys()].filter(id=>items.has(id)).length;
+    inventoryScope.hidden = $('inventory-show').hidden = !total;
+    $('inventory-export').hidden = !deltas.size;
+    $('inventory-count').textContent = ' · '+quantity(deltas.size,'fiche modifiée','fiches modifiées');
+    $('inventory-status').textContent = 'Comparaison avec le relevé du '+new Date(reference.date).toLocaleString('fr-FR')+'.';
+    $('inventory-save').textContent = 'Actualiser le relevé';
+    if (!total && $('scope').value === 'inventory') $('scope').value = 'all';
+  }
+  if (storageReady) readCatalogueReference().then(saved=>{
+    if (!current()) return;
+    $('inventory').hidden = false;
+    if (!saved) {
+      $('inventory-status').textContent = 'Mémorisez le catalogue actuel pour suivre les prochains changements.';
+      return;
+    }
+    if (!(saved.rows instanceof Map) || !Number.isFinite(saved.date)
+      || [...saved.rows.values()].some(row=>!Array.isArray(row) || !Array.isArray(row[4]) || !Array.isArray(row[6]))) throw Error();
+    reference = saved;
+    compare();
+    if (selected) showDelta(selected);
+  }).catch(()=>{
+    reference = undefined;
+    $('inventory').hidden = false;
+    $('inventory-status').textContent = 'Relevé inaccessible. Vous pouvez en enregistrer un nouveau.';
+  });
+  $('inventory-save').onclick = async () => {
+    if (busy || saving || !storageReady) return;
+    if (reference && deltas.size && !confirm('Remplacer le relevé par le catalogue actuel et remettre le compteur à zéro ?')) return;
+    const next = catalogueReference(cards);
+    saving = $('inventory-save').disabled = true;
+    try {
+      await saveCatalogueReference(next);
+      if (!current()) return;
+      reference = next;
+      compare();
+      filter();
+    } catch { $('inventory-status').textContent = 'Enregistrement impossible. Le relevé précédent est conservé.'; }
+    finally { saving = $('inventory-save').disabled = false; }
+  };
+  $('inventory-export').onclick = () => download('changements-catalogue.csv',catalogueChangesCsv(deltas,items));
+  $('inventory-show').onclick = () => {
+    $('search').value = '';
+    $('filter').value = $('family').value = 'all';
+    $('scope').value = 'inventory';
+    filter();
+    $('scope').focus();
+    $('scope').scrollIntoView({block:'center'});
+  };
+  function showDelta(row) {
+    const lines = deltas.get(row.id);
+    $('delta').hidden = !lines;
+    $('delta').textContent = lines?.join('\n') || '';
+  }
   function counts() {
     const personal = cards.filter(row => sourceOf(row) === 'personal').length;
     const total = included + personal;
@@ -217,6 +287,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     $('reading').hidden = $('detail').hidden = !row;
     $('empty').hidden = Boolean(row);
     if (!row) { $('preview').replaceChildren(); return; }
+    showDelta(row);
     const { card, limit, id } = row;
     const imports = personalArtworks(id);
     const versions = artworkVariants[id] ?? [];
@@ -433,6 +504,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     updateCopies();
     matches = cards.filter(row => {
       if (scope === 'tcg' && !row.limit || scope === 'deck' && !owned.has(row.id)) return false;
+      if (scope === 'inventory' && !deltas.has(row.id)) return false;
       if (scope === 'changes' && !changes.has(row.id)
         || scope === 'ban' && row.limit !== 0 || scope === 'one' && row.limit !== 1
         || scope === 'two' && row.limit !== 2
@@ -488,6 +560,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       controller = null;
       lock(false);
       counts();
+      compare();
       filter();
     }
   }

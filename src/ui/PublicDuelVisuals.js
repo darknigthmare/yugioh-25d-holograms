@@ -118,6 +118,11 @@ export function publicGroupResult(event) {
     const slots = publicGroupSlots(event.slots,null);
     if (!slots || slots.some(slot => !['main','extra'].includes(slot.zoneType))
       || (!event.summoned && slots.length !== 1)) return null;
+    if (event.graveyardCount !== undefined) {
+      const n = event.graveyardCount;
+      if (sourceZone !== 'graveyard' || !event.summoned || !Number.isInteger(n) || n < 1 || n >= slots.length) return null;
+      return { profile:'mixed-return', slots, sourceZone, graveyardCount:n, destination:'monster' };
+    }
     if (sourceZone === 'graveyard') {
       if (!event.summoned || slots.length < 2) return null;
       return { profile:slots.length === 2 ? 'revival-pair' : 'revival-wave', slots, sourceZone, destination:'monster' };
@@ -193,7 +198,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
   let targetCard = null;
   let profile;
   let targetPoseKind;
-  let destructionSlots = null;
+  let destructionSlots = null, secondPile;
   let summonDetail = null;
   let ruleChange = null;
   const zoneRef = (side, zoneType, zoneIndex) => ({ owner: side, zoneType: zoneType || 'main', zoneIndex });
@@ -280,6 +285,10 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     if (type === 'native-field-return') {
       kind = event.summoned ? 'summon' : 'activate';
       source = { owner, zoneType:result.sourceZone };
+      if (result.graveyardCount) {
+        const pile = {owner,zoneType:'banished'};
+        secondPile = { graveyardCount:result.graveyardCount, banishedSource:positionResolver(pile) || pile };
+      }
     } else {
       kind = 'activate';
       card = publicCard(event.card);
@@ -358,7 +367,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
       ? Object.freeze({ ...target }) : undefined;
   const origin = type === 'native-field-return' ? positionResolver(source) || source : locate(source);
   return Object.freeze({ kind, source: origin,
-    ...(type === 'native-field-return' ? {returnSlots:Object.freeze(destructionSlots)} : {}), ...(sourceRef ? { sourceRef } : {}),
+    ...(type === 'native-field-return' ? {returnSlots:Object.freeze(destructionSlots), ...secondPile} : {}), ...(sourceRef ? { sourceRef } : {}),
     ...(kind === 'summon' && event.nativeSummonConfirmed === true ? { nativeSummonConfirmed: true } : {}),
     ...(destructionSlots ? { destructionSlots: Object.freeze(destructionSlots.map(slot => slot.count
       ? positionResolver({ owner:slot.owner, zoneType:slot.zoneType }) || slot : locate(slot))) } : {}),

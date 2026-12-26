@@ -37,12 +37,13 @@ DRAGON = '33113958'
 SHARK = '59479050'
 SPY = '7672244'
 WOK = '80161395'
+BOOK = '14087893'
 
 
 def opening(transfer):
     if not transfer:
         return OPENING
-    last = {'cross': SPY, 'long': SPY, 'interrupt': WOK}.get(transfer, '48976825')
+    last = {'cross': SPY, 'long': SPY, 'interrupt': WOK, 'book': BOOK}.get(transfer, '48976825')
     return [GILA, GILA, GILA, SHADOW if transfer == 'long' else MAMMOTH, last]
 
 
@@ -180,6 +181,20 @@ def run(page, url, out, view):
         click('.board-decision-option:has-text("Transférer")')
         click(hosts[0] + '.board-decision-target')
         click(hosts[1] + '.board-decision-target')
+        covered = view['transfer'] == 'book'
+        if covered:
+            # Turning the target face-down does not make it leave the field.
+            # The engine must still offer the correct physical pile.
+            click(f'#player-hand .board-decision-target[data-id="{BOOK}"]')
+            zone('.player-s-zone[data-index="0"]')
+            board.wait_dock(page, 'CHOISIR LES CARTES')
+            click(hosts[1] + '.board-decision-target')
+            click('.board-decision-confirm')
+            board.wait_dock(page, 'PILE DE DÉPART')
+            assert page.locator(hosts[1]+' .placed-facedown').count() == 1
+            assert not page.locator(hosts[1]+' .public-xyz-badge').count()
+            view['concealed'] = True
+            capture('covered')
         if interrupt:
             # The second Chain Link pays the cost by tributing a target.
             # No choice of a donor or material should follow.
@@ -227,7 +242,7 @@ def run(page, url, out, view):
         view['markers'] = markers.evaluate_all('els=>els.map(e=>({label:e.textContent,visible:!e.hidden,bearing:e.dataset.bearing}))')
         assert all(m['visible'] for m in view['markers']), view['markers']
         capture('preview')
-        if cross:
+        if cross or covered:
             # Reload with an unconfirmed donor. The native engine must offer
             # the same pair again before the route or confirm button returns.
             page.reload(wait_until='domcontentloaded')
@@ -293,7 +308,7 @@ def run(page, url, out, view):
                     <= button.querySelector('span').getBoundingClientRect().top-button.getBoundingClientRect().top
             }''')
         capture('transfer')
-        if cross and view['resumeMaterial']:
+        if (cross or covered) and view['resumeMaterial']:
             # Resume the second choice independently. The native ordinal and
             # stack must be restored without submitting the answer.
             page.reload(wait_until='domcontentloaded')
@@ -320,8 +335,19 @@ def run(page, url, out, view):
             assert confirm.evaluate('e=>document.activeElement===e')
             page.keyboard.press('Enter')
         settle()
-        assert not confirm.count() and count('gy') == int(cross) and count('extra') == 0
-        assert material_name in stacks([3, 1])[0][2]
+        assert not confirm.count() and count('gy') == int(cross or covered) and count('extra') == 0
+        if covered:
+            page.locator(hosts[0]).focus()
+            assert page.locator(hosts[0]+' .public-xyz-badge').text_content().strip() == 'Xyz 3'
+            names = page.locator('#inspector-display .public-material-list li').all_text_contents()
+            assert len(names) == 3 and material_name in names[2]
+            assert page.locator(hosts[1]+' .placed-facedown').count() == 1
+            assert not page.locator(hosts[1]+' .public-xyz-badge').count()
+            view['delivered'] = len(names)
+            view['transferNotices'] = [x for x in page.locator('.duel-zone-record li').all_text_contents() if 'Transfert de Matériel Xyz' in x]
+            assert len(view['transferNotices']) == 1 and 'sans effet' not in view['transferNotices'][0]
+        else:
+            assert material_name in stacks([3, 1])[0][2]
         capture('after')
         return
     if not view['positionOnly']:
@@ -510,7 +536,7 @@ def main():
     parser.add_argument('--short', action='store_true', help='Use 568 and 667 px heights on small phones')
     parser.add_argument('--resume-material', action='store_true', help='Reload with the chosen material before final confirmation')
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt','long'], const='same', help='Transfer one chosen material between two field stacks')
+    scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt','long','book'], const='same', help='Transfer one chosen material between two field stacks')
     parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
     scenario.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
     args = parser.parse_args()

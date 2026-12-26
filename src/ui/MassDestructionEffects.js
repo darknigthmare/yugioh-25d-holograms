@@ -27,7 +27,7 @@ function feather() {
 /** One set of buffers per resolved link, regardless of the number of slots.
  * Everything is relative to the source. The owning combat effect disposes
  * all buffers and materials on completion, cancellation or scene teardown. */
-export function populateMassDestruction(shape, slots, { group, material, brightMaterial, dimMaterial, animated }) {
+export function populateMassDestruction(shape, slots, { group, material, brightMaterial, dimMaterial, animated, banishedOffset, graveyardCount }) {
   const pose = new THREE.Object3D();
   const up = new THREE.Vector3(0, 1, 0);
   const turns = slots.map((_, i) => i * 2.399963);
@@ -60,6 +60,38 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     const hit = clamp((t - .28) / .72);
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
+
+  if (shape === 'mixed-return') {
+    // All paths use the same clock, including cross-field destinations.
+    // The points in the second set of arcs start at the banished pile.
+    delays.fill(0);
+    layer('return-streams', new THREE.OctahedronGeometry(.12), material, 16, (t,a,k,i) => {
+      const second = i >= graveyardCount;
+      const travel = clamp((t - Math.floor(k / 2) * .017) / .56);
+      const turn = travel * TAU * (second ? -1 : 1) + turns[i] + (k % 2) * Math.PI;
+      const arc = Math.sin(Math.PI * travel);
+      pose.position.multiplyScalar(travel);
+      if (second) pose.position.addScaledVector(banishedOffset,1-travel);
+      pose.position.x += .38 * arc * Math.sin(turn);
+      pose.position.z += .38 * arc * Math.cos(turn);
+      pose.position.y += .14 + arc * (second ? 3.6 : 2.4);
+      pose.rotation.set(turn,a,t*5);
+      pose.scale.setScalar(arc * (1.4 - .05 * k));
+    });
+    layer('return-halos',new THREE.TorusGeometry(.78,.045,5,32,TAU*.67),brightMaterial,2,(t,a,k,i) => {
+      const land = clamp((t - .41) / .59);
+      pose.position.y += .11 + k * .1 + pulse(land) * .52;
+      pose.rotation.set(Math.PI/2,0,a + (i >= graveyardCount ? -1 : 1) * land * TAU);
+      pose.scale.setScalar(pulse(land) * (1 + k * .24));
+    });
+    for (const mesh of group.children) {
+      if (!mesh.name.startsWith('return-')) continue;
+      const perSlot = mesh.count / slots.length;
+      const violet = new THREE.Color('#ad79ff'), green = new THREE.Color('#55ffb1');
+      for (let k=0;k<mesh.count;k++) mesh.setColorAt(k, k < graveyardCount * perSlot ? green : violet);
+    }
+    return;
+  }
 
   if (shape === 'rise-pair' || shape === 'rise-wave') {
     // Two intertwining streams leave the public pile. Stagger each zone,

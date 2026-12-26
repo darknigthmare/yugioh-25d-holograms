@@ -14,7 +14,7 @@ const bribe = 77538567, tools = 3819470, blue = 89631139;
 const team = { startingDrawCount: 0, drawCountPerTurn: 0 };
 const deck = STARTER_CARDS.filter(c => c.type === 'Normal Monster').slice(0,20).flatMap(c=>[c,c]);
 
-async function exchange({ resources, coreModule }, core, opening, difficulty, replay, before) {
+async function exchange({ resources, coreModule }, core, opening, difficulty, replay, before, includeCosts=false) {
   const { OcgMessageType:M } = coreModule;
   const chain = new PublicChain(), timeline = new DuelTimeline();
   const checkpoints = [], confirmations = [], transitions = [], events = [];
@@ -53,6 +53,7 @@ async function exchange({ resources, coreModule }, core, opening, difficulty, re
     },
     onCheckpoint(record) {
       if (record?.transition) {
+        if (record.transition.payments && !includeCosts) return;
         const save=encodeDuelSave({record,mode:'native',turn:game.turnCount,
           deck:'custom',difficulty,startedAt:1,savedAt:2,match:null,clock:null});
         transitions.push({save,events:events.length});
@@ -140,12 +141,12 @@ export async function auditChainResume({before=false} = {}) {
   return rows;
 }
 
-export async function auditLongTransitions({before=false} = {}) {
+export async function auditLongTransitions({before=false,includeCosts=false,legacyCosts=false} = {}) {
   const inputs = await loadNativeAuditInputs();
   const core = await inputs.coreModule.default({...inputs.initializer,sync:true});
   const rows=[];
   for (const opening of [mirror,waboku]) for (const difficulty of ['normal','hard']) {
-    const source=await exchange(inputs,core,opening,difficulty);
+    const source=await exchange(inputs,core,opening,difficulty,undefined,false,includeCosts);
     const marks=source.events.flatMap(([type,stage,link])=>{
       if (type==='chain-pop' && link===1) return [{stage:'start',link}];
       if (type==='chain-end') return [{stage:'end',link:0}];
@@ -153,19 +154,24 @@ export async function auditLongTransitions({before=false} = {}) {
       return [];
     });
     assert.deepEqual(marks.filter(m=>m.stage==='negated').map(m=>m.link),[8,6,4,2]);
-    assert.equal(source.transitions.length,before ? 0 : marks.length);
-    for (const [index,{stage,link}] of marks.entries()) {
+    if (includeCosts) marks.splice(1,0,{stage:'payment',link:9},{stage:'paid',link:9});
+    assert.equal(source.transitions.length,before ? 0 : marks.length-(legacyCosts ? 2 : 0));
+    let index=0;
+    for (const {stage,link} of marks) {
       const row={opening,difficulty,stage,link,verified:false};
-      const snapshot=source.transitions[index];
+      const missing=legacyCosts && (stage==='payment'||stage==='paid');
+      const snapshot=missing ? null : source.transitions[index];
       if (snapshot) {
         const {record}=readDuelSave(snapshot.save);
         const point=record.transition;
         assert.deepEqual([point.chain,point.stage,point.link],[1,stage,link]);
-        const resumed=await exchange(inputs,core,opening,difficulty,record);
+        if (stage==='payment'||stage==='paid') assert.equal(point.payments,1);
+        const resumed=await exchange(inputs,core,opening,difficulty,record,false,includeCosts);
         assert.deepEqual(resumed.final,source.final);
         assert.deepEqual(resumed.events,source.events.slice(snapshot.events));
         assert.deepEqual(resumed.transitions.map(r=>r.save),source.transitions.slice(index+1).map(r=>r.save));
         Object.assign(row,{verified:true,answers:record.steps.length,eventsLeft:resumed.events.length});
+        index++;
       }
       rows.push(row);
     }
@@ -174,6 +180,7 @@ export async function auditLongTransitions({before=false} = {}) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const audit=process.argv.includes('--transitions') ? auditLongTransitions : auditChainResume;
-  console.log(JSON.stringify(await audit(),null,2));
+  const includeCosts=process.argv.includes('--payments');
+  const audit=includeCosts || process.argv.includes('--transitions') ? auditLongTransitions : auditChainResume;
+  console.log(JSON.stringify(await audit({includeCosts}),null,2));
 }

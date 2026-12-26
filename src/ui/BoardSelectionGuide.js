@@ -43,10 +43,19 @@ function position(node, rect) {
 
 // The real renderer resets the scroll origin to align its two canvases.
 // On returning to the panned phone view, restore the selected slot once.
-// Restrict movement to the board so the hand and the dock do not scroll.
+// Restoring the previous page scroll can put the board entirely above
+// the viewport. Bring it back only for a restored or opened Xyz stack.
 export function centerBoardTarget(field, element, leaveRoomForStack = false) {
   if (!field?.classList.contains('board-pan-mode') || !element?.isConnected) return;
-  const frame = field.getBoundingClientRect();
+  let frame = field.getBoundingClientRect();
+  const dock = leaveRoomForStack && field.ownerDocument?.getElementById('board-decision-prompt')?.getBoundingClientRect();
+  // On short phones the board can fit the viewport while its lower third
+  // is covered by the dock, leaving no room for the open material tray.
+  if (leaveRoomForStack && (frame.top < 0 || frame.bottom > field.ownerDocument?.defaultView?.innerHeight
+      || (frame.top > 0 && dock?.height && frame.bottom > dock.top))) {
+    field.scrollIntoView?.({block:'start',inline:'nearest',behavior:'instant'});
+    frame = field.getBoundingClientRect();
+  }
   const zone = element.getBoundingClientRect();
   field.scrollLeft += centerX(zone) - centerX(frame);
   // A transfer opens its tray immediately below the source. Keep a little
@@ -142,7 +151,13 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
         // A panned phone can show only one stack. Keep the missing endpoint
         // at the field edge, with a compass arrow instead of a false target.
         const edgeX = clamp(x,frame.left,frame.right-w);
-        const edgeY = clamp(y,frame.top,frame.bottom-h);
+        // The mobile dock can overlap the lower half of a visible monster.
+        // Use the exposed edge above the dock, including space for the arrow.
+        const dock = controls[0];
+        const aboveDock = dock && dock.top > frame.top && dock.bottom >= frame.bottom
+          && edgeX < dock.right && edgeX+w > dock.left;
+        const bottom = aboveDock ? Math.min(frame.bottom, dock.top-gap) : frame.bottom;
+        const edgeY = clamp(y,frame.top,bottom-h);
         const outside = Math.abs(x-edgeX) > 1 || Math.abs(y-edgeY) > 1;
         const arrow = outside ? ['→','↘','↓','↙','←','↖','↑','↗'][
           (Math.round(Math.atan2(y-edgeY,x-edgeX)*4/Math.PI)+8)%8] : '';

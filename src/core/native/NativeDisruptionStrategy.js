@@ -340,7 +340,7 @@ const fixedDamage = new Map([[76103675,200], [46130346,500], [19523799,800], [46
 
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
-export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownZones, ownDeckSize, lastHandResponse }, summon = false) {
+export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownZones, ownDeckSize, lastHandResponse, preserveAsh }, summon = false) {
   if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
   const costs = summon ? summonCosts : activationCosts;
   // A single replacement draw rarely merits a discard, half our LP,
@@ -349,11 +349,14 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
   const top = chain?.length === 1 && chain[0];
   const visible = !summon && top?.triggering_controller === 1 - prompt.player
     && top.controller === 1 - prompt.player && top.location === SPELL_TRAP && faceUp(top.position)
-    && top.triggering_location === SPELL_TRAP && top.description === 0n && top.overlay_sequence == null;
-  const source = visible ? scriptCode(top.code,cardReader) : null;
+    && top.triggering_location === SPELL_TRAP && top.overlay_sequence == null;
+  const source = visible && top.description === 0n ? scriptCode(top.code,cardReader) : null;
   // A draw offered to us can unlock a discard payment on the next
   // Chain. Never accept it blindly with fewer than two cards in Deck.
   if (source === GIFT && ownDeckSize >= 2) return null;
+  // The actual counter offer establishes legality. Some activations
+  // (Foolish Burial) have a non-zero native description.
+  if (preserveAsh && !visible) return null;
   const damage = fixedDamage.get(source);
   const minor = minorDraw(chain,prompt.player,cardReader)
     || (damage && lifePoints > 2 * damage);
@@ -370,6 +373,12 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
       const description = code === 3167439 || code === 84965420 || code === IRON_THUNDER ? stringId(code) : 0n;
       if (ref.description !== description) return;
     }
+    // A guaranteed counter restricted to Spells or Traps leaves Ash
+    // available. Do not spend LP, tribute a monster, risk Magic Drain
+    // against a hand, or discard the only copy of Ash for this purpose.
+    if (preserveAsh && !(code===WIRETAP || code===BRIBE
+      || (code===MAGIC_DRAIN && opposingZones?.hand_size===0)
+      || (code===MAGIC_JAMMER && ownZones?.hand_size>1))) return;
     const cost = monster ? 0 : halfLP.has(code) ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
     // A one-shot monster effect or Vigilance can protect the board later.

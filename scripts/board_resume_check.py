@@ -73,9 +73,9 @@ def resume_confirmation(page, click, view, kind):
     view.setdefault('confirmed',[]).append(dict(kind=kind, answers=count, **decision))
 
 
-def capture_transition(page, chain, stage, link):
+def capture_transition(page, chain, stage, link, payments=None):
     """Stop subsequent writes after the real public Chain event reaches storage."""
-    page.evaluate("""([chain,stage,link]) => {
+    page.evaluate("""([chain,stage,link,payments]) => {
       const write = Storage.prototype.setItem;
       const key = 'ygo_active_duel_v1';
       window.transitionSnapshot=null;
@@ -85,14 +85,15 @@ def capture_transition(page, chain, stage, link):
         const result=write.apply(this,arguments);
         const state=JSON.parse(value.slice(value.indexOf(':')+1));
         const point=state.record.transition;
-        if(point && point.chain===chain && point.stage===stage && point.link===link) {
+        if(point && point.chain===chain && point.stage===stage && point.link===link
+            && (point.payments??null)===payments) {
           if(state.selection || state.record.priority || state.record.confirmed || state.record.pending)
             throw Error('ambiguous checkpoint');
           window.transitionSnapshot=value;
         }
         return result;
       };
-    }""",[chain,stage,link])
+    }""",[chain,stage,link,payments])
 
 
 def resume_transition(page, click, view, following=None):
@@ -103,7 +104,11 @@ def resume_transition(page, click, view, following=None):
       if(text!==localStorage.getItem('ygo_active_duel_v1')) throw Error('transition overwritten');
       return JSON.parse(text.slice(text.indexOf(':')+1)).record.transition;
     }""")
-    assert set(point)=={'chain','stage','link','offset'}
+    fields = {'chain','stage','link','offset'}
+    if point['stage'] in ('payment','paid'):
+        fields.add('payments')
+        assert point['payments']>0
+    assert set(point)==fields
     page.reload(wait_until='domcontentloaded')
     page.locator('#btn-resume-duel').wait_for(state='visible')
     label=page.inner_text('#duel-resume-detail')
@@ -111,7 +116,8 @@ def resume_transition(page, click, view, following=None):
     if point['link'] and point['stage']!='start':
         assert 'Maillon '+str(point['link']) in label
     assert {'start':'Début de Chaîne','end':'Chaîne terminée','solving':'en résolution',
-            'resolved':'résolu'}[point['stage']] in label
+            'resolved':'résolu','payment':'Paiement du coût · étape '+str(point.get('payments')),
+            'paid':'Coût payé'}[point['stage']] in label
     if following:
         capture_transition(page,*following)
     click('#btn-resume-duel')

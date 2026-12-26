@@ -75,14 +75,48 @@ export function chainTransition(message, types, chain, offset) {
   return null;
 }
 
+const paymentStage = stage => stage === 'payment' || stage === 'paid';
+const COST_REASON = 0x80;
+
+// Only the core knows whether a move is a cost. Keep the active link across
+// prompts (discard, tribute, targets) but close it at CHAINED, before any
+// resolution moves. Never derive costs from the card or a selection hint.
+export function createChainCheckpointTracker() {
+  let chain=0, activating=0, payments=0;
+  return (message,types,offset) => {
+    const {type,chain_size:link}=message;
+    const point=chainTransition(message,types,chain,offset);
+    if (point) chain=point.chain;
+    if (type === types.CHAINING) {
+      activating=Number.isInteger(link) && link>0 && link<=255 ? link : 0;
+      payments=0;
+    } else if (type === types.CHAINED) {
+      const completed=payments && link===activating && chain>0;
+      activating=0;
+      if (completed) return {chain,link,stage:'paid',offset,payments};
+    } else if (type === types.CHAIN_SOLVING || type === types.CHAIN_END || type === types.NEW_TURN) {
+      activating=0;
+    } else if (chain && activating) {
+      const cost = type === types.PAY_LPCOST && Number.isInteger(message.amount) && message.amount>0;
+      const move = type === types.MOVE && Number.isInteger(message.reason) && (message.reason & COST_REASON);
+      if (cost || move) return {chain,link:activating,stage:'payment',offset,payments:++payments};
+    }
+    return point;
+  };
+}
+
 function validChainTransition(point) {
-  if (!point || Object.keys(point).length!==4 || !Number.isSafeInteger(point.chain) || point.chain<1
+  if (!point || !Number.isSafeInteger(point.chain) || point.chain<1
     || !Number.isSafeInteger(point.offset) || point.offset<0 || !Number.isInteger(point.link)) return false;
+  if (paymentStage(point.stage)) return Object.keys(point).length===5 && point.link>=1 && point.link<=255
+    && Number.isSafeInteger(point.payments) && point.payments>=1;
+  if (Object.keys(point).length!==4) return false;
   if (point.stage==='end') return point.link===0;
   if (point.stage==='start') return point.link===1;
   return ['solving','resolved','negated','disabled'].includes(point.stage) && point.link>=1 && point.link<=255;
 }
 
 export function sameChainTransition(a,b) {
-  return !!a && !!b && a.chain===b.chain && a.link===b.link && a.stage===b.stage && a.offset===b.offset;
+  return !!a && !!b && a.chain===b.chain && a.link===b.link && a.stage===b.stage
+    && a.offset===b.offset && a.payments===b.payments;
 }

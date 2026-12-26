@@ -205,19 +205,33 @@ export function setupArenaBenchmark(panel, save) {
       const passes = [...ratios];
       const pass = () => {
         const [ratio, labels] = passes[samples.length];
-        scene.renderer.setPixelRatio(ratio);
+        const previousRatio = scene.renderer.getPixelRatio();
+        const transition = previousRatio === ratio ? null : { from:previousRatio, to:ratio };
         const label = labels.join(' / ');
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
         timer = gpuTimer(scene.renderer.getContext());
         let drawCalls = 0, triangles = 0;
         let warmup, previous, first;
+        let switchedAt;
         const draw = now => {
           if (!host.isConnected || !panel.open || document.hidden || window.devicePixelRatio !== dpr) return abort();
           try {
             // Shader compilation and driver startup can stall the first
             // frame. Time each measured pass separately from that work.
+            if (transition && switchedAt === undefined) {
+              // Keep resize + first frame out of the steady-state sample.
+              // This interval includes scheduling and is not GPU time.
+              switchedAt = now;
+              const begin = performance.now();
+              scene.renderer.setPixelRatio(ratio);
+              transition.resizeMs = round(performance.now()-begin);
+              if (!scene.render()) return lose();
+              frame = requestAnimationFrame(draw);
+              return;
+            }
             if (warmup === undefined) {
+              if (transition) transition.frameMs = round(now-switchedAt);
               clearTimeout(timeout);
               timeout = setTimeout(expire, 25000);
               warmup = now;
@@ -244,7 +258,7 @@ export function setupArenaBenchmark(panel, save) {
             const gpu = timer?.summary() ?? null;
             timer = null;
             const worstMs = round(Math.max(...intervals));
-            samples.push({ label, gpu, worstMs, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
+            samples.push({ label, gpu, transition, worstMs, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
             if (samples.length < passes.length) return pass();
             const name = stress ? 'arena-six-mixed' : 'arena-three-effects';
             report = { version:occupied ? 3 : 2, scene:occupied ? name+'-pulses' : name,
@@ -255,7 +269,9 @@ export function setupArenaBenchmark(panel, save) {
               row.textContent = sample.label + ' · ' + sample.width + ' × ' + sample.height + ' px · ' +
                 n(sample.drawCalls) + ' appels de dessin · ' + n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · maximum ' +
                 n(sample.worstMs) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms' +
-                (sample.gpu ? ' · P95 GPU ' + n(sample.gpu.p95Ms) + ' ms sur ' + n(sample.gpu.frames) + ' images' : ' · mesure GPU indisponible');
+                (sample.gpu ? ' · P95 GPU ' + n(sample.gpu.p95Ms) + ' ms sur ' + n(sample.gpu.frames) + ' images' : ' · mesure GPU indisponible') +
+                (sample.transition ? ' · changement de résolution en ' + n(sample.transition.resizeMs) +
+                  ' ms, image suivante après ' + n(sample.transition.frameMs) + ' ms' : '');
               results.append(row);
             }
             download.hidden = false;

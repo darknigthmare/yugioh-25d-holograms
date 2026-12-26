@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
 import { NATIVE_DECISION_PROMPT_KINDS, translateNativePrompt, resolveNativeDuelPrompt } from '../src/core/native/NativeDuelDecisions.js';
-import { chainTransition, sameChainTransition, decisionCheckpoint, validDecisionCheckpoint, matchesDecision } from '../src/core/native/NativeDecisionCheckpoint.js';
+import { createChainCheckpointTracker, chainTransition, sameChainTransition, decisionCheckpoint, validDecisionCheckpoint, matchesDecision } from '../src/core/native/NativeDecisionCheckpoint.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
@@ -434,4 +434,82 @@ test('reject impossible, ambiguous or forged Chain events before publishing the 
   assert.equal(published,false);
   assert.equal(bad.saves.length,0);
   assert.equal(bad.events.length,0);
+});
+
+test('cost markers survive prompt boundaries, distinguish multiple payments and ignore moves during resolution',()=>{
+  const M={CHAINING:70,CHAINED:71,CHAIN_SOLVING:72,CHAIN_END:74,NEW_TURN:40,MOVE:50,PAY_LPCOST:100};
+  const mark=createChainCheckpointTracker();
+  const move={type:50,reason:128,code:89631139,from:{location:2},to:{location:16}};
+  const lp={type:100,player:1,amount:1000};
+  assert.equal(mark(move,M,0),null);
+  assert.equal(mark(lp,M,0),null);
+  assert.equal(mark({type:70,chain_size:1},M,1).stage,'start');
+  assert.equal(mark({type:50,reason:64},M,2),null);
+  assert.equal(mark({type:100,amount:0},M,3),null);
+  assert.equal(mark({type:23},M,4),null);
+  const first=mark(move,M,0);
+  assert.deepEqual(first,{chain:1,link:1,stage:'payment',offset:0,payments:1});
+  assert.equal(resumeCheckpointLabel({record:{transition:first}}),'Chaîne 1 · Maillon 1 · Paiement du coût · étape 1');
+  assert.equal(mark({type:15},M,1),null);
+  const second=mark({...move,reason:16512},M,0);
+  assert.deepEqual(second,{...first,payments:2});
+  assert.equal(sameChainTransition(first,second),false);
+  const paid=mark({type:71,chain_size:1},M,3);
+  assert.deepEqual(paid,{...second,stage:'paid',offset:3});
+  assert.equal(mark(move,M,4),null);
+  assert.equal(mark({type:70,chain_size:2},M,0),null);
+  assert.deepEqual(mark(lp,M,1),{...first,link:2,offset:1});
+  assert.equal(mark({type:71,chain_size:2},M,2).payments,1);
+  assert.equal(mark({type:72,chain_size:2},M,3).stage,'solving');
+  assert.equal(mark(move,M,4),null);
+  assert.equal(mark({type:74},M,5).stage,'end');
+  assert.equal(mark({type:70,chain_size:1},M,6).chain,2);
+  assert.equal(mark({type:71,chain_size:1},M,7),null);
+  assert.equal(mark(lp,M,8),null);
+});
+
+test('the public payment label never includes cards, LP amounts or the player paying',()=>{
+  const point={chain:3,link:1,offset:2,stage:'paid',payments:2};
+  assert.ok(validDecisionCheckpoint({transition:point}));
+  assert.equal(resumeCheckpointLabel({record:{transition:point}}),'Chaîne 3 · Maillon 1 · Coût payé · activation enregistrée');
+  for(const patch of [{stage:'end'},{payments:null},{payments:0},{payments:-1},{payments:1.5},
+    {code:89631139},{side:'player'},{amount:1000},{link:0},{link:256}]){
+    assert.equal(validDecisionCheckpoint({transition:{...point,...patch}}),false);
+  }
+  assert.equal(validDecisionCheckpoint({transition:{chain:3,link:1,offset:2,stage:'payment'}}),false);
+});
+
+test('the core restores a real LP payment once and rejects a different payment number before publishing',async t=>{
+  const team={startingDrawCount:0,drawCountPerTurn:0};
+  async function prepare(replay) {
+    const run=scenario('native');
+    t.after(()=>run.game.dispose());
+    assert.ok(await run.game.initDecks(...run.args,{teams:[team,team],replay}),run.game.nativeError);
+    run.game.runtime.addCard({code:15259703,controller:0,location:8,sequence:0,position:8});
+    return run;
+  }
+  const source=await prepare();
+  assert.ok(await source.game.start());
+  assert.ok(await source.game.activateSetSpellTrap(0));
+  const paid=source.saves.find(r=>r.transition?.stage==='payment');
+  assert.equal(paid.transition.payments,1);
+  assert.equal(source.game.playerLP,7000);
+  assert.equal(source.events.filter(type=>type==='lp-loss').length,1);
+  const resumed=await prepare(paid);
+  assert.ok(await resumed.game.start(),resumed.game.nativeError);
+  assert.equal(resumed.game.playerLP,7000);
+  assert.deepEqual(resumed.snapshot(),source.snapshot());
+  assert.equal(resumed.events.includes('lp-loss'),false);
+  assert.deepEqual(resumed.saves,source.saves.slice(source.saves.indexOf(paid)+1));
+  for (const patch of [{payments:2},{stage:'paid'},{link:2}]) {
+    const changed={...paid,transition:{...paid.transition,...patch}};
+    assert.ok(validDecisionCheckpoint(changed));
+    const rejected=await prepare(changed);
+    let published=false;
+    rejected.game.callbacks.onDuelStarted=()=>{published=true;};
+    assert.equal(await rejected.game.start(),false);
+    assert.equal(published,false);
+    assert.equal(rejected.events.length,0);
+    assert.equal(rejected.saves.length,0);
+  }
 });

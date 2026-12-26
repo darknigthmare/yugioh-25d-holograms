@@ -1271,6 +1271,9 @@ export class RealDuelScene3D {
   /** Caller supplies public, face-up field descriptors. Hidden cards are never read. */
   updateFieldHolograms(descriptors = []) {
     if (this.disposed || !this.scene?.add) return { renderedKeys: [] };
+    // A chain can publish several decisions with the same public zones.
+    // The animation clock handles pose changes independently of this sync.
+    let changed = false;
     const retained = new Set();
     for (const descriptor of Array.isArray(descriptors) ? descriptors.slice(0, 12) : []) {
       if (!descriptor || descriptor.faceUp !== true || descriptor.hidden || descriptor.private
@@ -1291,6 +1294,7 @@ export class RealDuelScene3D {
       const signature = JSON.stringify([publicCardId, defense]);
       let entry = this._fieldHolograms.get(key);
       if (entry?.signature !== signature) {
+        changed = true;
         if (entry) {
           this._cancelMonsterPose(entry.object);
           entry.object.removeFromParent();
@@ -1303,6 +1307,9 @@ export class RealDuelScene3D {
       }
       const position = this._validatedWorldPosition(descriptor.worldPosition)
         || [(zoneIndex - (zoneType === 'extra' ? 0.5 : 2)) * (zoneType === 'extra' ? 4.5 : 2.25), RealDuelScene3D.ARENA_TOP_Y + 0.08, zoneType === 'extra' ? 0 : owner === 'player' ? 3.4 : -3.4];
+      if (!changed && (entry.owner !== owner || entry.zoneType !== zoneType || entry.zoneIndex !== zoneIndex
+        || entry.object.position.x !== position[0] || entry.object.position.y !== position[1]
+        || entry.object.position.z !== position[2])) changed = true;
       entry.owner = owner;
       entry.zoneType = zoneType;
       entry.zoneIndex = zoneIndex;
@@ -1318,10 +1325,15 @@ export class RealDuelScene3D {
       entry.object.removeFromParent();
       disposeObject3D(entry.object);
       this._fieldHolograms.delete(key);
+      changed = true;
     }
-    this._batchZonePulses();
-    this._publishFieldEffectAnchors();
-    this.render();
+    if (changed) {
+      this._batchZonePulses();
+      this._publishFieldEffectAnchors();
+      this.render();
+    } else if (this.root?.dataset && !this.root.dataset.fieldEffectAnchors) {
+      this._publishFieldEffectAnchors();
+    }
     // No WebGL mesh may suppress the DOM reference or its stat plate.
     return { renderedKeys: [] };
   }
@@ -1551,13 +1563,19 @@ export class RealDuelScene3D {
     const source = destructionSlots || event.nativeSummonConfirmed === true ? this._destructionEndpoint(event.source)
       : this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
     if (!source) return false;
+    let banishedSource;
+    if (event.profile === 'mixed-return') {
+      banishedSource = this._destructionEndpoint(event.banishedSource);
+      if (!banishedSource || !destructionSlots || !Number.isInteger(event.graveyardCount)
+        || event.graveyardCount < 1 || event.graveyardCount >= destructionSlots.length) return false;
+    }
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
       const marker = this._combatEffects.findIndex(effect => effect.boardKind);
       this._retireCombatEffect(this._combatEffects.splice(Math.max(0, marker), 1)[0]);
     }
-    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
+    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots, banishedSource });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
     if (event.kind === 'attack' && this._isPublicAttackId(duelistReaction?.attackId)) effect.publicAttackId = duelistReaction.attackId;
     // Multiple Pendulum placements are delivered individually from a single

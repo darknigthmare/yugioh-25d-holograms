@@ -570,7 +570,7 @@ test('two Xyz hosts lost in one Chain cannot be replaced by new occupants of the
   assert.equal(publicBoardEffect(notice),null);
 });
 
-test('Xyz zone reuse requires a completed public summon, still present at resolution', () => {
+test('Xyz zone reuse requires a completed summon and exposes only its posture at resolution', () => {
   const x = loc(0,4,0), y = loc(1,4,0);
   for (const mode of ['public','failed','departed','set','concealed','different','negated']) {
     const context = createNativeVisualContext({getCardMetadata:id => ({id})});
@@ -596,6 +596,36 @@ test('Xyz zone reuse requires a completed public summon, still present at resolu
     const notices = result.events.filter(e=>e.type === 'xyz-transfer-interrupted');
     assert.equal(notices.length,mode === 'negated' ? 0 : 1);
     assert.equal(!!notices[0]?.reoccupied,mode === 'public');
-    assert.equal(result.logs.some(log=>log.message.includes('réoccupée')),mode === 'public');
+    const covered = mode === 'set' || mode === 'concealed';
+    assert.equal(!!notices[0]?.faceDownOccupant,covered);
+    assert.equal(result.logs.some(log=>log.message.includes('réoccupée')),mode === 'public' || covered);
+    assert.equal(result.logs.some(log=>log.message.includes('face cachée')),covered);
+    assert.doesNotMatch(JSON.stringify(notices),/27288416|59479050|overlay|card|code|uid/i);
+  }
+});
+
+test('Xyz position swaps never inspect the code of the other face-down card or retain it in a public slot', () => {
+  const x = loc(0,4,0), y = loc(0,4,1), hidden = loc(0,4,2,8);
+  for (const reverse of [false,true]) {
+    const context = createNativeVisualContext({getCardMetadata:id=>({id})});
+    const send = msg => translateNativeVisualEvents(msg,context);
+    send({...x,type:70,code:33113958,chain_size:1});
+    send({type:83,cards:[x,y]});
+    send({...spell,type:70,code:50687050,chain_size:2});
+    send({type:72,chain_size:2});
+    const visible = {...x,code:33113958}, privateSlot = {...hidden,get code(){return trap();}};
+    const packet=reverse ? {card1:privateSlot,card2:visible}:{card1:visible,card2:privateSlot};
+    const event=send({type:55,...packet}).events[0];
+    assert.equal(event.hidden,true);
+    assert.equal(publicBoardEffect(event),null);
+    assert.equal(context.publicCodes.has('0:4:0:-'),false);
+    assert.equal(context.publicCodes.get('0:4:2:-'),33113958);
+    send({type:73,chain_size:2});
+    send({type:72,chain_size:1});
+    const transfer=send({type:50,card:45894482,from:{...loc(0,4,2),overlay_sequence:1},
+      to:{...y,overlay_sequence:2},reason:0x200008}).events.find(e=>e.type==='xyz-transfer');
+    assert.deepEqual(transfer.exchangeLinks,[2]);
+    assert.ok(Object.isFrozen(transfer.exchangeLinks));
+    assert.deepEqual([transfer.from.zoneIndex,transfer.to.zoneIndex],[2,1]);
   }
 });

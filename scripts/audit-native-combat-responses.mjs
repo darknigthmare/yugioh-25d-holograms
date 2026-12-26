@@ -19,6 +19,8 @@ export async function duel({resources,coreModule:C}, core, trial, run, choose = 
   const { OcgMessageType:M } = C;
   const messages = [];
   const all = type => messages.filter(m => m.type === type);
+  const aiTeam = trial.drawPerTurn == null ? team : {...team,drawCountPerTurn:trial.drawPerTurn};
+  const teams = [{...(trial.defending ? aiTeam : team),startingLP:trial.lp ?? 8000},trial.defending ? team : aiTeam];
   const game = new NativeDuelGame({
     onDecision(request) {
       const p = game.pendingNativeDecision;
@@ -39,7 +41,7 @@ export async function duel({resources,coreModule:C}, core, trial, run, choose = 
     }
   }, {
     rulesMode:'native', nativeResources:resources, aiDifficulty:trial.difficulty, aiDelay:0,
-    seed:[1n,2n,3n,4n], teams:[{...team,startingLP:trial.lp ?? 8000},team],
+    seed:[1n,2n,3n,4n], teams,
     validateDeck:()=>({valid:true,issues:[]}),
     runtimeOptions:{coreModule:C,createCore:()=>core,onMessages:batch=>messages.push(...batch)}
   });
@@ -50,7 +52,8 @@ export async function duel({resources,coreModule:C}, core, trial, run, choose = 
     const deck = [magician,blue,magician,blue].map(id=>({id}));
     const extra = trial.xyz === lightning ? [utopia,lightning] : trial.xyz ? [trial.xyz] : [];
     const startingPlayer = trial.defending ? 'opponent' : 'player';
-    assert.equal(await game.initDecks(deck,deck,[],extra.map(id=>({id})),{startingPlayer}),true);
+    const aiDeck = trial.deckSize == null ? deck : Array.from({length:trial.deckSize},()=>({id:blue}));
+    assert.equal(await game.initDecks(deck,aiDeck,[],extra.map(id=>({id})),{startingPlayer}),true);
     const result = await run({game,add,all,links,M});
     assert.equal(game.nativeError,null);
     assert.deepEqual(game.runtime.errors,[]);

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check French title reviews, the five missing Field images and their filtered exports offline."""
+import base64
 import csv
 import importlib.util
 import io
@@ -144,7 +145,45 @@ def check(page, url, width, output):
     assert not page.is_visible('#al-reviewed') and not page.is_visible('#al-review-nav')
     assert not page.is_visible('#al-review') and not page.is_visible('#al-export-fr')
     layout()
-    return dict(width=width, dated=122, direct=len(records), noCid=6, csv=len(linked),
+    # Disposable offline browser. No real scan is introduced by this test.
+    click('#al-inventory summary')
+    click('#al-inventory-save')
+    page.wait_for_function("() => document.querySelector('#al-inventory-count').textContent.includes('0 fiche')")
+    assert not page.is_visible('#al-inventory-export')
+    blank = page.evaluate("""() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 256;
+        return c.toDataURL().split(',')[1];
+    }""")
+    page.set_input_files('#al-files', dict(name='IMPH-JP071.png', mimeType='image/png', buffer=base64.b64decode(blank)))
+    page.wait_for_selector('#al-inventory-show')
+    assert '1 fiche modifiée' in page.inner_text('#al-inventory-count')
+    click('#al-close')
+    page.reload(wait_until='domcontentloaded')
+    click('#btn-open-artwork')
+    page.wait_for_selector('#al-inventory summary')
+    click('#al-inventory summary')
+    click('#al-inventory-show')
+    assert page.input_value('#al-scope') == 'inventory'
+    assert page.locator('#al-grid button').count() == 1
+    assert 'IMPH-JP071' in page.inner_text('#al-delta')
+    layout()
+    page.screenshot(path=output / f'inventory-{width}.png')
+    with page.expect_download() as downloaded:
+        click('#al-inventory-export')
+    lines = list(csv.reader(io.StringIO(downloaded.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
+    assert len(lines)==3 and all(r[0]=='101403071' for r in lines[1:])
+    assert 'import personnel' in lines[1][2] and 'IMPH-JP071' in lines[2][2]
+    page.once('dialog',lambda dialog:dialog.dismiss())
+    click('#al-inventory-save')
+    assert page.is_visible('#al-inventory-show')
+    page.once('dialog',lambda dialog:dialog.accept())
+    click('#al-inventory-save')
+    page.wait_for_selector('#al-inventory-show',state='hidden')
+    assert page.input_value('#al-scope') == 'all' and not page.is_visible('#al-inventory-export')
+    assert page.inner_text('#al-ratio').startswith('499')
+    layout()
+    return dict(inventory=True,width=width, dated=122, direct=len(records), noCid=6, csv=len(linked),
                 tcg=len(tcg), fields=len(missing), fieldCsv=len(missing), filteredCsv=1,
                 forward=True, backward=True, filtered=True, empty=True, layout=True)
 

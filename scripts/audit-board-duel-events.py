@@ -26,12 +26,15 @@ BOOK, RUSH, LANCE = '14087893', '70046172', '27243130'
 TOKUSANO, SKULL, TOMATO, BLUE = '50357013', '70781052', '83011277', '89631139'
 PYRON, FOOLISH, REBORN = '20438745', '81439173', '83764718'
 TOON, GOBLIN, DICE, CUP = '15259703', '45311864', '74137509', '37812118'
+TIGER = '83986578'
 DESTRUCTION, SNAKE, JACKALOPE, MOTHMAN = '72892473', '99745551', '43694650', '52350806'
 OPENING = {
     'hud': [JINN, TOON, GOBLIN, DICE, CUP],
     'zones': [GROUND, JINN, MST, '48305365', '48976825'],
     'chain': [JINN, BOOK, RUSH, LANCE, '48976825'],
     'simultaneous': [DESTRUCTION, SNAKE, JACKALOPE, JINN, BLUE],
+    'triple': [DESTRUCTION, SNAKE, JACKALOPE, TIGER, BLUE],
+    'payment': [TOKUSANO, SKULL, TOMATO, BLUE, TOON],
     'cost': [TOKUSANO, SKULL, TOMATO, BLUE, '48976825'],
     'trigger': ['76812113', '81439173', '83764718', '75500286', '48976825'],
     'gemini': [JINN, FOOLISH, REBORN, '75500286', '48976825'],
@@ -44,7 +47,7 @@ def fixture(scenario):
         deck['main'][index] = code
     if scenario == 'trigger':
         deck['main'][28] = '18940725'
-    elif scenario == 'simultaneous':
+    elif scenario in ('simultaneous','triple'):
         deck['main'][28] = MOTHMAN
     elif scenario == 'gemini':
         deck['main'][28] = PYRON
@@ -317,6 +320,48 @@ def run(page, url, out, view, scenario):
         capture('resolved')
         return
 
+    if scenario == 'payment':
+        if transitions:
+            capture_transition(page,1,'payment',1,1)
+        play(TOON)
+        if transitions:
+            resume_transition(page,click,view,(1,'paid',1,1))
+            resume_transition(page,click,view)
+        settle()
+        assert page.locator('#player-lp').text_content()=='7000'
+        assert count('gy')==0 and count('deck')==35
+        capture('lp')
+        play(TOKUSANO)
+        dock()
+        click(held(SKULL))
+        assert page.locator('.board-decision-confirm').is_disabled()
+        if transitions:
+            from board_resume_check import reload_prompt
+            selection=page.evaluate('''() => {
+              const text=localStorage.getItem('ygo_active_duel_v1');
+              return JSON.parse(text.slice(text.indexOf(':')+1)).selection.values;
+            }''')
+            assert len(selection)==1
+            reload_prompt(page,click,view,'SELECT_SUM',selection)
+            assert page.locator(held(SKULL)).get_attribute('aria-pressed') == 'true'
+        click(held(TOMATO))
+        assert page.locator('.board-decision-confirm').is_enabled()
+        capture('payment')
+        if transitions:
+            capture_transition(page,2,'payment',1,1)
+        click('.board-decision-confirm')
+        if transitions:
+            resume_transition(page,click,view,(2,'payment',1,2))
+            resume_transition(page,click,view,(2,'paid',1,2))
+            resume_transition(page,click,view)
+        settle()
+        assert page.locator('#player-lp').text_content()=='7000'
+        assert page.locator('#duel-record li[data-outcome="cost"]').count()==1
+        assert count('gy')==3 and count('deck')==33 and hand()[BLUE]>=1
+        view['paid']={'lp':7000,'graveyard':count('gy'),'deck':count('deck')}
+        capture('resolved')
+        return
+
     if scenario == 'cost':
         shuffle = page.locator('#btn-shuffle-hand')
         assert shuffle.is_visible()
@@ -395,7 +440,11 @@ def run(page, url, out, view, scenario):
         assert page.locator(own + ' .card-entity').count() == 1
         return
 
-    if scenario == 'simultaneous':
+    if scenario in ('simultaneous','triple'):
+        triple = scenario == 'triple'
+        if triple:
+            play(TIGER,creature=True)
+            settle()
         # Two different optional triggers offered together after a single
         # discard. The remaining trigger may be declined independently.
         if transitions:
@@ -444,11 +493,17 @@ def run(page, url, out, view, scenario):
             confirm('.board-decision-option:has-text("DÉFENSE FACE RECTO")',19,'SELECT_POSITION')
         if transitions:
             resume_transition(page,click,view,(2,'end',0))
+            if triple:
+                for point in [(3,'start',1),(3,'solving',1),(3,'resolved',1),(3,'end',0)]:
+                    resume_transition(page,click,view,point)
             resume_transition(page,click,view)
         settle()
-        assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == 1
+        assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == (0 if triple else 1)
         assert not page.locator('[data-board-response]').count()
-        assert sum(hand().values()) == 4 and count('gy') == 4
+        assert sum(hand().values()) == (3 if triple else 4) and count('gy') == 4
+        if triple:
+            assert page.locator(f'.player-m-zone .card-entity[data-id="{TIGER}"]').count()==1
+            view['resolved']={'hand':sum(hand().values()),'graveyard':count('gy'),'deck':count('deck')}
         capture('resolved')
         return
 
@@ -585,8 +640,8 @@ def main():
     parser.add_argument('scenario', choices=OPENING)
     args = parser.parse_args()
     scenario = args.scenario
-    if args.transitions and (args.resume or scenario not in ('chain','simultaneous')):
-        parser.error('--transitions requires chain or simultaneous, without --resume')
+    if args.transitions and (args.resume or scenario not in ('chain','simultaneous','triple','payment')):
+        parser.error('--transitions requires chain, simultaneous, triple or payment without --resume')
     if args.resume and scenario not in ('hud','zones','chain','simultaneous'):
         parser.error('--resume requires hud, zones, simultaneous or chain')
     args.output = args.output or ROOT.parent / f'board-{scenario}-audit'

@@ -244,6 +244,7 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     'primal-seed': { color:'#c1fc6f', secondary:'#ffe78c', duration:1180, shape:'release-hand' },
     'chaos-seed': { color:'#cc8bfa', secondary:'#fff09d', duration:1180, shape:'release-hand' },
     'acquisitiveness': { color:'#3cdee6', secondary:'#ffff9a', duration:1180, shape:'release-deck' },
+    'mixed-return': { color:'#ffffff', secondary:'#eeffff', duration:1380, shape:'mixed-return' },
     'revival-pair': { color:'#56ffac', secondary:'#fff1ab', duration:1260, shape:'rise-pair' },
     'revival-wave': { color:'#64efd9', secondary:'#faffae', duration:1480, shape:'rise-wave' },
     'field-release': { color:'#9c75ff', secondary:'#fff1c1', duration:1040, shape:'arrival-solo' },

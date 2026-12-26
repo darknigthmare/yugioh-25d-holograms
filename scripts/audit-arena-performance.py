@@ -56,6 +56,17 @@ def check(page, url, width, output):
     assert [sample['pixelRatio'] for sample in result['samples']] == ([1.5, 1] if width == 390 else [1])
     assert sum('Adaptatif' in sample['label'] for sample in result['samples']) == 1
     assert 'Adaptatif' in result['samples'][-1]['label']
+    def check_transitions(samples):
+        for i, sample in enumerate(samples):
+            change = sample['transition']
+            if i == 0:
+                assert change is None
+            else:
+                assert change['from'] == samples[i-1]['pixelRatio'] and change['to'] == sample['pixelRatio']
+                assert change['resizeMs'] >= 0 and change['frameMs'] > 0
+        if len(samples) > 1:
+            assert 'changement de résolution' in panel.inner_text()
+    check_transitions(result['samples'])
     for sample in result['samples']:
         assert 0 < sample['drawCalls'] < (24 if width == 1440 else 41)
         assert sample['triangles'] > 0
@@ -85,6 +96,7 @@ def check(page, url, width, output):
     with page.expect_download() as download:
         ready.click()
     occupied = json.loads(download.value.path().read_text())
+    check_transitions(occupied['samples'])
     assert occupied['version'] == 3 and occupied['scene'] == result['scene'] + '-pulses'
     assert occupied['occupiedZones'] == 12 and occupied['reactingZones'] == 6
     assert occupied['reducedMotion'] == result['reducedMotion']

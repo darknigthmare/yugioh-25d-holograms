@@ -11,7 +11,12 @@ export function createCombatVisualEffect(options = {}) {
   // resources. The scene already suppresses reduced motion; direct callers do
   // so too, rather than creating a hidden transient render loop.
   if (options.hidden === true || options.faceDown === true || options.private === true || options.reducedMotion === true
-    || options.card?.isSetFaceDown === true || (options.destructionSlots
+    || options.card?.isSetFaceDown === true
+    || (options.profile === 'mixed-return' && (!Array.isArray(options.banishedSource)
+      || options.banishedSource.length !== 3 || !options.banishedSource.every(Number.isFinite)
+      || !Number.isInteger(options.graveyardCount) || options.graveyardCount < 1
+      || !(options.graveyardCount < options.destructionSlots?.length)))
+    || (options.destructionSlots
       && (!Array.isArray(options.destructionSlots) || !options.destructionSlots.length || options.destructionSlots.length > 24
         || options.destructionSlots.some(p => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))))) {
     const group = new THREE.Group();
@@ -62,7 +67,9 @@ export function createCombatVisualEffect(options = {}) {
   }
   const zero = new THREE.Vector3();
   if (slots) {
-    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated });
+    const banishedOffset = profile.shape === 'mixed-return' ? new THREE.Vector3(...options.banishedSource).sub(source) : null;
+    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated,
+      banishedOffset, graveyardCount:options.graveyardCount });
   } else if (charging) {
     // A finite pulse gathers at the source. No projectile or remote burst
     // can reach the target, however long the response window remains open.

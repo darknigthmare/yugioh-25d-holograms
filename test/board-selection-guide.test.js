@@ -31,3 +31,17 @@ test('phone pan is restored on the field alone and never changes CSS3D camera of
   centerBoardTarget(host, element);
   assert.deepEqual([host.scrollLeft, host.scrollTop], [71, 282]);
 });
+
+test('opening a stack clears the phone dock even when the entire field fits the viewport', () => {
+  const dock = {getBoundingClientRect: () => ({...box(8,351,304,209),height:209})};
+  const doc = {defaultView:{innerHeight:568},getElementById:id=>id==='board-decision-prompt'?dock:null};
+  let top = 158;
+  const host = {ownerDocument:doc, classList:{contains:()=>true},scrollTop:0,scrollLeft:0,
+    getBoundingClientRect:()=>box(0,top,320,300),scrollIntoView:()=>{top=0;}};
+  const target = {isConnected:true, getBoundingClientRect:()=>box(120,top+90,80,120)};
+  centerBoardTarget(host,target);
+  assert.equal(top,158);
+  centerBoardTarget(host,target,true);
+  assert.equal(top,0);
+  assert.equal(host.scrollTop,32);
+});

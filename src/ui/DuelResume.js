@@ -66,7 +66,8 @@ export function resumeCheckpointLabel({record,selection}) {
     const label = 'Chaîne ' + chain;
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
-    const action = {solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé'};
+    const action = {solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
+      payment:'Paiement du coût · étape ' + record.transition.payments, paid:'Coût payé · activation enregistrée'};
     return label + ' · Maillon ' + link + ' · ' + action[stage];
   }
   if (record.priority) return 'Priorité au Maillon ' + record.priority;

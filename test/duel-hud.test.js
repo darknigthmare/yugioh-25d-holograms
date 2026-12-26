@@ -504,3 +504,35 @@ test('a public revival wave names the correct graveyard and ignores repeat recei
   hud.handle(event);
   assert.deepEqual(hud.recap.timeline.rows.map(r=>r.title),['3 Invocations Spéciales depuis le Cimetière']);
 });
+
+test('mixed returns pair each public pile with its own destinations in one timeline entry',()=>{
+  const {hud}=fixture();
+  const event={type:'native-field-return',group:1,sourceZone:'graveyard',sourceSide:'player',graveyardCount:1,
+    hidden:false,faceDown:false,resolved:true,summoned:true,
+    slots:[2,0,3].map(zoneIndex=>({owner:'player',zoneType:'main',zoneIndex})),get card(){return trap();}};
+  hud.handle(Object.create(event,{graveyardCount:{value:0}}));
+  hud.handle(event);
+  hud.handle(event);
+  const rows=hud.recap.timeline.entries('zone');
+  assert.equal(rows.length,1);
+  assert.deepEqual(rows[0].lines,['Vous · Cimetière → Vous · Monstre 3',
+    'Vous · Cartes bannies → Vous · Monstre 1, Vous · Monstre 4']);
+});
+
+test('Xyz zone history reports only valid swap links and a concealed replacement by its zone', () => {
+  const from = {owner:'player',zoneType:'main',zoneIndex:0};
+  const secondFrom = {owner:'opponent',zoneType:'main',zoneIndex:3};
+  for (const links of [[4],[5,3],[2,2],[0],[3,'2'],[256],null]) {
+    const {hud,zone} = fixture();
+    hud.handle({type:'xyz-transfer-interrupted',from,secondFrom,linkNumber:1,hidden:false,faceDown:false,
+      nativeTransfer:true,resolved:true,exchangeLinks:links,faceDownOccupant:'yes',secondFaceDownOccupant:true,
+      get card(){return trap();},get targetCard(){return trap();}});
+    const [entry]=hud.recap.timeline.entries('zone');
+    assert.equal(entry.lines[0].includes('Zones échangées'),[4,5].includes(links?.[0]));
+    assert.deepEqual(entry.lines.slice(1),['Zone réoccupée face cachée · Adversaire · Monstre 4']);
+    assert.equal(zone.children.length,0);
+  }
+  const {hud}=fixture();
+  hud.handle({type:'xyz-transfer',from,to:secondFrom,nativeTransfer:true,hidden:false,faceDown:false,exchangeLinks:[2]});
+  assert.match(hud.recap.timeline.entries('zone')[0].lines[0],/Zones échangées au Maillon 2/);
+});

@@ -7,7 +7,7 @@ import { validateCustomDeck } from '../../ui/DeckBuilderRules.js';
 import { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
 import { MAX_DUEL_RESPONSES, deckCodes, encodeReplay, orderedReplayMain, replayChecksum,
   replayRevision, verifyReplay } from './NativeDuelReplay.js';
-import { chainTransition, sameChainTransition, decisionCheckpoint, matchesDecision, validDecisionCheckpoint } from './NativeDecisionCheckpoint.js';
+import { createChainCheckpointTracker, sameChainTransition, decisionCheckpoint, matchesDecision, validDecisionCheckpoint } from './NativeDecisionCheckpoint.js';
 import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
@@ -145,7 +145,7 @@ export class NativeDuelGame {
     this._statusFlags = new Map();
     this._resolvingLink = null;
     this._chainStatus = 'idle';
-    this._chainSerial = 0;
+    this._chainCheckpoint = createChainCheckpointTracker();
     this._intent = null;
     this._summonProcedure = null;
     this._prompt = null;
@@ -929,10 +929,8 @@ export class NativeDuelGame {
       const transitions = new Map();
       if (this._record) {
         for (const [offset,message] of batch.messages.entries()) {
-          const point = chainTransition(message, M, this._chainSerial, offset);
-          if (!point) continue;
-          this._chainSerial = point.chain;
-          transitions.set(offset,point);
+          const point = this._chainCheckpoint(message, M, offset);
+          if (point) transitions.set(offset,point);
         }
       }
       let firstLive = 0;
@@ -1036,6 +1034,8 @@ export class NativeDuelGame {
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
         transferOrigin: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
           ? this._visualContext?.resolvingLink?.transferOrigin : undefined,
+        transferExchanges: side === 'player' && batch.prompt.type === M.SELECT_CARD
+          ? this._visualContext?.resolvingLink?.transferExchanges?.size : undefined,
         transferControls: side === 'player' && batch.prompt.type === M.SELECT_CARD
           ? this._visualContext?.resolvingLink?.transferControls?.size : undefined,
         transferHosts: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated

@@ -138,3 +138,29 @@ test('GPU timers never stall on pending work and invalidate disjoint samples', (
   assert.equal(gl.active,null);
   assert.equal(gl.created,gl.disposed.size);
 });
+
+test('identical public updates skip duplicate draws without losing movement, concealment or a new occupant', async () => {
+  const { RealDuelScene3D } = await import('../src/ui/RealDuelScene3D.js');
+  const { Scene } = await import('three');
+  const view = new RealDuelScene3D();
+  view.scene = new Scene();
+  view.root = {dataset:{}};
+  let draws = 0;
+  view.render = ()=>{draws++;};
+  const zone = {owner:'player',zoneType:'main',faceUp:true,zoneIndex:0,card:{id:'89631139'},key:'slot'};
+  const other = {...zone,zoneIndex:1,key:'fixed'};
+  const update = patch=>view.updateFieldHolograms([{...zone,...patch},other]);
+  for(const patch of [{},{worldPosition:[1,1,1]},{position:'defense'},{owner:'opponent'},
+    {zoneIndex:2},{card:{id:'46986414'}},{faceUp:false}]) {
+    const before = draws;
+    update(patch);
+    update(patch);
+    assert.equal(draws,before+1);
+  }
+  assert.equal(view._fieldHolograms.size,1);
+  assert.equal(view._pulseBatches.length,0);
+  view.updateFieldHolograms([]);
+  view.updateFieldHolograms([]);
+  assert.equal(draws,8);
+  assert.equal(view.root.dataset.fieldEffectAnchors,'[]');
+});

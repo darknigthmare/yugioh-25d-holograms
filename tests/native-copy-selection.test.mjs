@@ -830,3 +830,110 @@ for (const departures of [1,2]) for (let fill=0;fill<=departures;fill++) {
     });
   }
 }
+
+// Arktos exchanges positions on the same field. Possessed Partnerships
+// can fill a vacated zone in either face-up Attack or face-down Defense.
+async function exchangeAndCover(t,{first,source,slots,mode,copy=0,fromHand=false,faceDown=true}) {
+  const dragon = 33113958, shark = 59479050, arktos = 50687050;
+  const partnership = 65046521, hiita = 759393, evacuate = 94192409, book = 14087893;
+  const steps = {
+    swap:[arktos], moon:[book,arktos], covered:[partnership,evacuate],
+    before:[partnership,evacuate,arktos], after:[arktos,partnership,evacuate],
+    different:[partnership,evacuate], double:[partnership,evacuate,evacuate]
+  }[mode];
+  const success = mode==='swap' || mode==='moon';
+  const swap = steps.includes(arktos);
+  const oldSlot = slots[source], vacated = mode==='before' ? slots[1-source] : oldSlot;
+  const arrival = mode==='different' ? [0,1,2,3].find(z=>!slots.includes(z)) : vacated;
+  const destination = mode==='after' ? slots[1-source] : arrival;
+  let armed = false, i = 0, target = 0;
+  const receipts = [], swaps = [], routes = [], exchangeChoices = [];
+  const {game} = await duel(t,{
+    first, setup(add) {
+      add(dragon,L.EXTRA);
+      add(shark,L.EXTRA);
+      add(arktos,L.MZONE,4,P.FACEUP_ATTACK);
+      if (!success) add(hiita,fromHand ? L.HAND : L.GRAVE,0,fromHand ? P.FACEDOWN_DEFENSE : P.FACEUP_ATTACK);
+      for (let j=0;j<4;j++) add(j===3 ? 40374923 : 45894482,L.MZONE,j,P.FACEUP_ATTACK);
+      steps.forEach((card,j)=>{if(card!==arktos)add(card,L.SZONE,4-j);});
+    },
+    decide(prompt, request) {
+      if (prompt.type===M.SELECT_OPTION) return request.choices.at(-1).value;
+      if (prompt.type===M.SELECT_PLACE) {
+        const index=[...slots,arrival][i++];
+        return [request.candidates.find(c=>c.boardRef.zoneType==='monster'&&c.boardRef.zoneIndex===index).uid];
+      }
+      if (!armed) return;
+      if (prompt.type===M.SELECT_CHAIN && steps.length) {
+        const code = steps.shift(), index = prompt.selects.findIndex(c=>c.code===code);
+        assert.ok(index>=0);
+        return index;
+      }
+      if (prompt.type===M.SELECT_POSITION) return faceDown ? P.FACEDOWN_DEFENSE : P.FACEUP_ATTACK;
+      if (prompt.type===M.SELECT_YESNO || prompt.type===M.SELECT_EFFECTYN) return false;
+      const hint = Number(game.runtime.selectionHint?.id);
+      if (prompt.type===M.SELECT_UNSELECT_CARD && hint===arktos*2**20+5) {
+        exchangeChoices.push(request.title);
+        return prompt.select_cards.findIndex(c=>slots.includes(c.sequence));
+      }
+      if (prompt.type!==M.SELECT_CARD) return;
+      if (request.candidates.length===1 && !request.xyzRoute && !request.xyzRoutes) return [request.candidates[0].uid];
+      const index = [505,551].includes(hint) ? slots[(source+target++)%2] : slots[1-source];
+      const pick = request.candidates.find(c=>c.materialNumber ? c.materialNumber===copy+1 : c.boardRef.zoneIndex===index);
+      if (request.xyzRoute || request.xyzRoutes) routes.push({path:request.xyzRoute ?? request.selectionSummary([pick.uid]),text:request.description});
+      return [pick.uid];
+    }
+  });
+  const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+  for (const code of [dragon,shark]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c=>+c.id===code).uid));
+  game.callbacks.onAnimation = e=>{
+    if (e.type.startsWith('xyz-transfer')) receipts.push(e);
+    if (e.type==='swap') swaps.push(e);
+  };
+  armed=true;
+  assert.ok(await game.activateMonsterEffect({owner:'player',zoneType:'main',zoneIndex:slots[0]}));
+  assert.deepEqual(steps,[]);
+  assert.equal(swaps.length,Number(swap));
+  assert.equal(receipts.length,1);
+  const receipt = receipts[0];
+  if (success) {
+    assert.equal(receipt.type,'xyz-transfer');
+    expected[1-source].push(expected[source].splice(copy,1)[0]);
+    assert.deepEqual(slots.map(z=>ids(game.playerMonsters[z].xyzMaterials)),expected.reverse());
+    assert.equal(receipt.from.zoneIndex,slots[1-source]);
+    assert.equal(receipt.to.zoneIndex,oldSlot);
+    if (mode==='moon') assert.equal(game.playerMonsters[slots[1-source]].nativePosition,P.FACEDOWN_DEFENSE);
+    const path = 'M'+(slots[1-source]+1)+' → M'+(oldSlot+1);
+    assert.deepEqual(routes.map(r=>r.path),[path+'.',path]);
+  } else {
+    assert.equal(receipt.type,'xyz-transfer-interrupted');
+    assert.equal(game.playerExtraDeck.length,mode==='double'?2:1);
+    assert.equal(receipt.from.zoneIndex,mode==='double'?slots[1-source]:vacated);
+    assert.deepEqual(routes,[]);
+    const summoned = game.playerMonsters[destination];
+    assert.equal(+summoned.id,hiita);
+    assert.equal(summoned.nativePosition,faceDown?P.FACEDOWN_DEFENSE:P.FACEUP_ATTACK);
+    assert.ok(expected[source].every(uid=>ids(game.playerGraveyard).includes(uid)));
+    if (mode==='double') assert.ok(expected[1-source].every(uid=>ids(game.playerGraveyard).includes(uid)));
+    else assert.deepEqual(ids(game.playerMonsters[slots[swap?source:1-source]].xyzMaterials),expected[1-source]);
+    if (mode==='after' && faceDown) assert.doesNotMatch(JSON.stringify(swaps),/759393|Hiita/i);
+  }
+  assert.doesNotMatch(JSON.stringify(receipt),/759393|Hiita|overlay|card|uid|code/i);
+  return {receipt,routes,exchangeChoices};
+}
+
+for (const mode of ['swap','moon','covered','before','after','different','double']) {
+  for (const first of ['player','opponent']) {
+    test(`Xyz swap and concealed arrivals, ${mode}, ${first} starts`, async t=>{
+      const source = Number(first==='player');
+      const {receipt,routes,exchangeChoices} = await exchangeAndCover(t,{first,mode,source,slots:[0,1],copy:source,fromHand:!!source});
+      assert.equal(!!receipt.faceDownOccupant,['covered','before'].includes(mode));
+      assert.equal(!!receipt.secondFaceDownOccupant,mode==='double');
+      assert.equal(!!receipt.reoccupied,mode==='after');
+      const number = {swap:2,moon:3,before:4,after:2}[mode];
+      assert.deepEqual(receipt.exchangeLinks,number?[number]:undefined);
+      assert.deepEqual(exchangeChoices,Array(number?2:0).fill('ÉCHANGER LES ZONES'));
+      assert.ok(routes.every(r=>r.text.startsWith('Zones échangées.')));
+    });
+  }
+}

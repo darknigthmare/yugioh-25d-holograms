@@ -167,11 +167,18 @@ const piercing = new Set([5614808,93709215,96897184,1546123,1546124,18036057,517
   55410871,12307878,83104731,12015000,12652643,7576264,11125718,91691605,91949988,95701283,97792247]);
 const doubles = new Set([11765832,16178681,16178682,16178683,16178684]);
 const reflects = card => active(card) && card.nativeCode === 94004268;
-const battleSafe = card => active(card) && [31305911,31305912,23205979,34408491,2129638,21435914].includes(card.nativeCode);
+// Unconditional battle-destruction protection while the effect is live.
+// Recheck at each replay. A protected defender can still take piercing
+// damage or be removed by an effect before damage calculation.
+const battleProtection = new Set([31305911,31305912,23205979,34408491,2129638,21435914,
+  15610297,22093873,23093604,27143874,27416701,34620088,36931229,
+  49776811,62892347,78371393,79491903,81782101,90829280]);
+const battleSafe = card => active(card) && battleProtection.has(card.nativeCode);
 
 // Read live sources again after each Chain. Sanctuary protects either
 // duelist's Fairy, while Spirit Barrier only protects its controller.
 function avoidsBattleDamage(card, board) {
+  if (active(card) && [78371393,90829280].includes(card.nativeCode)) return true; // Yubel
   return board?.rows?.some(row => active(row) && (
     (row.nativeCode === 53239672 && row.controllerId === card.controllerId)
     || (row.nativeCode === 56433456 && card.currentRace === 'Fairy')));

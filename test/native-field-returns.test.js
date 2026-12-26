@@ -256,3 +256,105 @@ test('public GY receipts require the same confirmation, distinct zones and match
     assert.equal(resolveDuelSoundCue(event),null);
   }
 });
+
+// One successful summon can pull from two different public piles. The third
+// card in some of these sessions comes from the hand, outside that signal.
+const mixedReturns = [
+  ...[57815601,19326613].flatMap(code=>[0,1,2,3].flatMap(occupied=>
+    [false,true].map(reverse=>[code,2,1,occupied,reverse]))),
+  ...[2,3,4].flatMap(n=>Array.from({length:n-1},(_,i)=>
+    Array.from({length:6-n},(_,occupied)=>[27781371,n,i+1,occupied])).flat()),
+  [19326613,2,1,0,false,true],[19326613,2,1,2,true,true]
+];
+
+async function playMixed([code,n,graveyardCount,occupied,reverse=false,hand=false]) {
+  const s = await makeSession(inputs,core,'mixed summon '+code);
+  try {
+    const ids = code===57815601 ? [40907115,49885567] : code===19326613
+      ? [86937530,52022648] : [59323650,95718355,96540807,22938501];
+    if (reverse) ids.reverse();
+    const side = code===27781371 ? 1 : 0;
+    for (let i=0;i<occupied;i++) s.add(91152256,side,4,i);
+    for (let i=0;i<n;i++) s.add(ids[i],side,i<graveyardCount?16:32,0,1);
+    if (hand) s.add(65953423,side,2);
+    if (code===19326613) s.add(code,side,2);
+    else s.add(code,side,8,2,side ? 1 : 8);
+    s.baseDecks().start();
+    if (side) endTurn(s,{chainCodes:[code]});
+    else perform(s,'activate',code,{respond(prompt,C) {
+      if (prompt.type===C.OcgMessageType.SELECT_UNSELECT_CARD) {
+        return {type:C.OcgResponseType.SELECT_UNSELECT_CARD,index:prompt.select_cards.length ? 0 : null};
+      }
+    }});
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const [index,fixture] of mixedReturns.entries()) {
+  test('simultaneous public origins '+index+' · '+fixture[0],async t=>{
+    const [code,n,grave,,,hand] = fixture;
+    const messages = await playMixed(fixture);
+    const moves = messages.filter(m=>m.type===50 && m.to.location===4);
+    assert.equal(moves.length,n+Number(!!hand));
+    assert.equal(messages.filter(m=>m.type===63).length,1);
+    for (const viewer of [0,1]) {
+      const owner = (code===27781371 ? 1 : 0) === viewer ? 'player':'opponent';
+      const events = eventsFor(messages,viewer);
+      const groups = events.filter(e=>e.type==='native-field-return');
+      const summons = events.filter(e=>e.type==='summon');
+      assert.equal(groups.length,1);
+      const [group] = groups;
+      assert.equal(group.graveyardCount,grave);
+      assert.equal(group.sourceSide,owner);
+      const slots = [16,32].flatMap(loc=>moves.filter(m=>m.from.location===loc)
+        .map(m=>({owner,zoneIndex:m.to.sequence,zoneType:'main'})));
+      assert.equal(slots.length,n);
+      assert.deepEqual(group.slots,slots);
+      assert.equal(summons.filter(e=>e.nativeReturnGrouped).length,n);
+      assert.ok(summons.filter(e=>e.nativeReturnGrouped).every(e=>!publicSummonSound(e) && !createPublicCombatVisual(e,{})));
+      assert.equal(summons.filter(e=>!e.nativeReturnGrouped).length,Number(!!hand));
+      const visual = createPublicCombatVisual(group,{});
+      assert.deepEqual(visual.source,{owner,zoneType:'graveyard'});
+      assert.deepEqual(visual.banishedSource,{owner,zoneType:'banished'});
+      assert.equal(visual.profile,'mixed-return');
+      assert.equal(resolveDuelSoundCue(group).id,'mass-mixed-return');
+      const {view,scene}=viewFixture(t);
+      view.gameState.getMonsterEntries = side=>side===owner ? slots.map(slot=>({...slot,card:{}})) : [];
+      assert.ok(view.playAnimation(group));
+      assert.equal(view.playAnimation({...group}),false);
+      const [fx] = scene._combatEffects;
+      assert.equal(scene._combatEffects.length,1);
+      const streams = fx.group.getObjectByName('return-streams');
+      assert.equal(streams.count,16*n);
+      fx.update(0);
+      const pos = i => streams.instanceMatrix.array[(16*i)*16+14] + fx.group.position.z;
+      const sign = owner==='player' ? 1 : -1;
+      for(let i=0;i<n;i++) assert.ok(Math.abs(pos(i)-sign*(i<grave?3.4:1.24))<1e-5);
+      fx.update(.44);
+      assert.ok(streams.instanceMatrix.array.every(Number.isFinite));
+      assert.equal(fx.group.getObjectByName('return-halos').count,2*n);
+      scene.clearCombatEffects();
+      assert.equal(fx.group.children.length,0);
+    }
+  });
+}
+
+test('mixed returns reject invalid pile boundaries and ignore solitary or concealed origins',()=>{
+  const move = (location,sequence,position=1) => {
+    const to={controller:0,position:1,sequence,location:4};
+    return [{type:50,card:46986414,reason:2048,from:{controller:0,location,sequence,position},to},
+      {...to,type:62,code:46986414}];
+  };
+  const end={type:63};
+  const groups = messages=>eventsFor(messages).filter(e=>e.type==='native-field-return');
+  const [event]=groups([...move(16,0),...move(32,1),end]);
+  for(const patch of [{graveyardCount:0},{graveyardCount:2},{graveyardCount:1.2},{graveyardCount:null},
+      {summoned:false},{negated:true},{sourceZone:'banished'},{slots:[event.slots[0],event.slots[0]]}]) {
+    const bad={...event,...patch,get card(){assert.fail('card read');}};
+    assert.equal(createPublicCombatVisual(bad,{}),null);
+    assert.equal(resolveDuelSoundCue(bad),null);
+  }
+  for(const middle of [[end,...move(32,1)],move(32,1,8),move(2,1),move(32,0),[...move(32,1),{type:11}]]) {
+    assert.ok(groups([...move(16,0),...middle,end]).every(e=>!e.graveyardCount));
+  }
+});

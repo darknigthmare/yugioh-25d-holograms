@@ -127,3 +127,6 @@
 #al-review-nav button {min-height:44px;padding-inline:10px}
 #al-review-prev {min-width:44px}
 #al-review-position {font-variant-numeric:tabular-nums;color:#c1e6f4}
+#al-inventory-count {color:#b4f7d8}
+#al-delta {white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;padding:9px 12px;
+  margin-bottom:9px;background:#103035;color:#b5ffe5;border-inline-start:3px solid #60e7b5}
