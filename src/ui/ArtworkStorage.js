@@ -126,6 +126,64 @@ async function update(id, entry) {
     }
   });
 }
+export function canRepairArtwork(row, finding) {
+  return !!row && !!finding && finding.id === row.id && ['absent','invalid'].includes(finding.status)
+    && sourceOf(row) === 'personal' && !!cardIdentity(row.id);
+}
+
+// Keep both stores locked while rechecking the current Blob. An independent
+// readonly inspection followed by put() could overwrite a repair in another tab.
+// A small pending count request keeps the transaction active during decoding.
+async function replaceDamaged(id, expected, status, entry, signal, decode) {
+  const db = await connect();
+  return new Promise((resolve,reject) => {
+    const tx = db.transaction(['index','images'],'readwrite');
+    const index = tx.objectStore('index'), images = tx.objectStore('images');
+    let outcome = 'changed';
+    tx.oncomplete = () => resolve(outcome);
+    tx.onabort = () => reject(tx.error);
+    const metadata = index.get(id);
+    const image = images.get(id);
+    image.onsuccess = () => {
+      if (!metadata.result || ['id','size','width','height','kind'].some(key=>metadata.result[key] !== expected[key])) return;
+      const file = image.result;
+      if ((status === 'absent') !== (file === undefined)) return;
+      const deadline = Date.now()+5000;
+      let checking = !!file, readable = false;
+      if (checking) inspectArtwork(file,expected.kind,decode)
+        .then(value => { readable = !!value; checking = false; }, error => {
+          // A temporary resource or storage failure is not proof of corruption.
+          readable = error?.name !== 'InvalidStateError';
+          checking = false;
+        });
+      const commit = () => {
+        if (signal?.aborted) { outcome = 'cancelled'; return; }
+        if (Date.now() > deadline) return;
+        if (checking) { index.count(id).onsuccess = commit; return; }
+        if (readable) return;
+        index.put({id,...entry.info});
+        images.put(entry.data,id);
+        outcome = 'repaired';
+      };
+      commit();
+    };
+  });
+}
+
+export async function repairArtwork(row, finding, file, {
+  kind='auto', signal, decode, replace=replaceDamaged
+} = {}) {
+  if (!canRepairArtwork(row,finding)) return 'protected';
+  const stored = artworkInfo(row.id);
+  if (resolveArtworkFile(file?.name) !== row.id) return 'mismatch';
+  if (signal?.aborted) return 'cancelled';
+  const entry = await inspectArtwork(file,kind,decode).catch(()=>null);
+  if (signal?.aborted) return 'cancelled';
+  if (!entry) return 'invalid';
+  if (stored !== artworkInfo(row.id)) return 'changed';
+  return replace(row.id,stored,finding.status,entry,signal,decode);
+}
+
 export async function removeArtwork(id) {
   if (artworkOrigin(id) !== 'personal') return;
   await update(id,null);

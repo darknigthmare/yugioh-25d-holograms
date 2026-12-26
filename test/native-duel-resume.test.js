@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { translateNativePrompt } from '../src/core/native/NativeDuelDecisions.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
 import { decodeReplay, encodeReplay } from '../src/core/native/NativeDuelReplay.js';
-import { encodeDuelSave, readDuelSave, resolveDuelSave } from '../src/ui/DuelResume.js';
+import { encodeDuelSave, readDuelSave, resolveDuelSave, replayHistory, restoredSelection, partialSelection } from '../src/ui/DuelResume.js';
 import { duelThreeSave } from '../scripts/match-duel3-fixture.mjs';
 import { MatchController } from '../src/ui/MatchController.js';
 import { TCGMatchClock } from '../src/ui/TCGMatchClock.js';
+import { createCampaignDuelTracker } from '../src/content/CampaignDuelTracker.js';
+import { SOLO_MISSIONS, buildMissionDecks, createCampaignProgress, recordMissionResult } from '../src/content/SoloCampaign.js';
 
 const resources = await loadNativeCardResources({ fetch: async path =>
   new Response(readFileSync(new URL('../public' + path, import.meta.url))) });
@@ -132,4 +135,111 @@ test('an unfinished place selection is offered again without repeating a summon 
   assert.ok(await handling);
   assert.deepEqual(next.snapshot(), source.snapshot());
   assert.deepEqual(next.saves.at(-1), source.saves.at(-1));
+});
+
+test('all campaign missions resume with the original objective counters, public journal and one result id', async t => {
+  let progress = createCampaignProgress();
+  for (const mission of SOLO_MISSIONS) {
+    const { player, opponent } = buildMissionDecks(mission.id);
+    const args = [player.mainDeck, opponent.mainDeck, player.extraDeck, opponent.extraDeck];
+    const startingPlayer = mission.firstPlayerId;
+    const resultId = 'result-' + mission.id;
+    const tracker = createCampaignDuelTracker(resultId);
+    const settings = { nativeResources: resources, rulesMode: 'strict', aiDelay: 0, aiDifficulty: mission.aiDifficulty,
+      seed: [1n, 1234n, 345n, 987n], initialShuffleRandomUint32: () => 0 };
+    const journal = [], rebuilt = [];
+    let record;
+    const game = new NativeDuelGame({
+      onCheckpoint(snapshot) { record = structuredClone(snapshot); },
+      onStateChange(state) { tracker.observeState(state); },
+      onAnimation(event) { tracker.recordAnimation(event); },
+      onLog(message, type) { journal.push([message, type]); },
+      onDecision(request) { return request.choices?.[0]?.value; }
+    }, settings);
+    let next;
+    try {
+      assert.ok(await game.startDuel(...args, { startingPlayer }), game.nativeError);
+      if (game.getAvailableActions().canShuffleHand) assert.ok(await game.shuffleHand());
+      const uid = game.getAvailableActions('player').normalSummonCardUids[0];
+      if (uid) assert.ok(await game.summonMonster(uid, 1), game.nativeError);
+      assert.ok(record.steps.length > 0);
+      const campaign = { id: mission.id, resultId };
+      const raw = encodeDuelSave({ record, turn: game.turnCount, mode: 'strict', deck: 'kaiba',
+        difficulty: mission.aiDifficulty, match: null, clock: null, savedAt: Date.now(), startedAt: Date.now(), campaign });
+      assert.doesNotMatch(raw, /normalSummons|achievement|journal|Le duel commence/);
+      const save = readDuelSave(raw);
+      assert.throws(() => readDuelSave(encodeDuelSave({ ...save, mode: 'native' })));
+      assert.throws(() => readDuelSave(encodeDuelSave({ ...save, campaign: { ...campaign, resultId: '//' } })));
+      assert.throws(() => readDuelSave(encodeDuelSave({ ...save, campaign: { ...campaign, id: 'unknown' } })));
+      if (mission.unlocksAfter) assert.throws(() => resolveDuelSave(save, options, createCampaignProgress()));
+      assert.equal(resolveDuelSave(save, options, progress).mission, mission);
+      const resumed = createCampaignDuelTracker(save.campaign.resultId);
+      const history = replayHistory(resumed, 180);
+      next = new NativeDuelGame({
+        onReplayBatch: history.observe,
+        onDuelStarted() { history.publish((...entry) => rebuilt.push(entry), { handle() {} }, next.playerController); },
+        onDecision: game.callbacks.onDecision,
+        onAnimation() { assert.fail('animation repeated'); }
+      }, settings);
+      assert.ok(await next.startDuel(...args, { startingPlayer, replay: save.record }), next.nativeError);
+      assert.deepEqual(next.runtime.queryField(), game.runtime.queryField());
+      assert.deepEqual(rebuilt, journal);
+      const facts = resumed.snapshot(next);
+      assert.deepEqual(facts, tracker.snapshot(game));
+      if (uid) assert.equal(facts.normalSummons, 1);
+      const result = recordMissionResult(progress, mission.id, 'player', facts);
+      assert.ok(result.accepted);
+      progress = result.progress;
+      assert.throws(() => resolveDuelSave(save, options, progress));
+      assert.ok(recordMissionResult(progress, mission.id, 'player', facts).duplicate);
+      t.diagnostic(mission.id + ' ' + record.steps.length + ' responses, ' + rebuilt.length + ' logs, ' + Buffer.byteLength(raw) + ' bytes');
+    } finally { game.dispose(); next?.dispose(); }
+  }
+});
+
+for (const [type, nativeKind] of [[15, 'SELECT_CARD'], [23, 'SELECT_SUM'], [20, 'SELECT_TRIBUTE']]) {
+  test(nativeKind + ' partial picks are prompt-bound, private and never auto-submit', () => {
+    const record = { trace: 123 };
+    const selects = [70781052, 89631139, 83011277].map((code, sequence) => ({
+      code, sequence, controller: 0, location: type === 20 ? 4 : 2, position: 1, release_param: 1, amount: [6, 8, 4][sequence]
+    }));
+    const { request } = translateNativePrompt({ type, player: 0, min: 2, max: 2, selects, select_max: false, amount: 10 });
+    assert.equal(request.nativeKind, nativeKind);
+    const saved = partialSelection(record, request, ['2']);
+    assert.deepEqual(saved, { kind: nativeKind, trace: 123, values: ['2'] });
+    const restored = restoredSelection(record, request, saved);
+    assert.deepEqual(restored, ['2']);
+    assert.equal(request.validateSelection(restored), false);
+    assert.equal(request.validateSelection([...restored, '0']), true);
+    if (type === 23) assert.equal(partialSelection(record, request, ['1']), null);
+    assert.deepEqual(restoredSelection({ trace: 124 }, request, saved), []);
+    assert.deepEqual(restoredSelection(record, { ...request, side: 'opponent' }, saved), []);
+    assert.deepEqual(restoredSelection(record, { ...request, nativeKind: 'SELECT_CHAIN' }, saved), []);
+    for (const values of [[], ['2','2'], ['0','2','1'], ['00'], ['private'], ['3'], [0], null]) {
+      assert.equal(partialSelection(record, request, values), null);
+      assert.deepEqual(restoredSelection(record, request, { ...saved, values }), []);
+    }
+  });
+}
+
+test('replay journal is bounded, ignores private inspections and rehydrates only the latest chain and locks', () => {
+  const events = [], board = [], published = [];
+  const history = replayHistory({ observeState() {}, recordAnimation(e) { events.push(e.type); } }, 2);
+  history.observe({}, [{
+    events: [{ type: 'inspect' }, { type: 'target', private: true }, { type: 'field-disabled', fieldMask: 1 },
+      { type: 'chain-pop', linkNumber: 1 }, { type: 'chain-end' }],
+    logs: [{ message: 'A' }, { message: 'B' }]
+  }, {
+    events: [{ type: 'field-disabled', fieldMask: 2 }, { type: 'chain-pop', linkNumber: 1 }, { type: 'chain-negated' }],
+    logs: [{ message: 'C' }]
+  }]);
+  assert.ok(!events.includes('inspect') && !events.includes('target'));
+  assert.deepEqual(published, []);
+  const publish = () => history.publish(message => published.push(message), {
+    handle(event, controller) { assert.equal(controller, 1); board.push(event); }
+  }, 1);
+  publish();
+  publish();
+  assert.deepEqual(published, ['B','C']);
+  assert.deepEqual(board, [{ type: 'field-disabled', fieldMask: 2 }, { type: 'chain-pop', linkNumber: 1 }, { type: 'chain-negated' }]);
 });

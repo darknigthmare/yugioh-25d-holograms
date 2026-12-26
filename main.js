@@ -8,7 +8,7 @@ import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/V
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
-import { encodeDuelSave, readDuelSave, resolveDuelSave } from './src/ui/DuelResume.js';
+import { encodeDuelSave, readDuelSave, resolveDuelSave, partialSelection, restoredSelection, replayHistory } from './src/ui/DuelResume.js';
 import './src/ui/DuelResume.css';
 import { renderSideTools } from './src/ui/MatchSideDeck.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
@@ -135,6 +135,7 @@ let activeDuelInProgress = false;
 let lastDuelResult = null;
 let activeCampaignMissionId = null;
 let campaignTracker = null;
+let campaignResultId = null;
 let campaignPreviousPreferences = null;
 const recordedFinishedGames = new WeakSet();
 const lpAnimationFrames = new Map();
@@ -749,6 +750,7 @@ document.getElementById('btn-result-campaign').addEventListener('click', () => {
 function leaveCampaign() {
   activeCampaignMissionId = null;
   campaignTracker = null;
+  campaignResultId = null;
   if (campaignPreviousPreferences) {
     selectedGameMode = campaignPreviousPreferences.mode;
     selectedAiDifficulty = campaignPreviousPreferences.difficulty;
@@ -1202,6 +1204,7 @@ const boardDecision = new DuelBoardDecisionController({
   promptStamp: () => ({ duel: duelLaunchGeneration, serial: game?._promptSerial }),
   cardImage: getCardImageUrl,
   onFinish: value => finishDecision(value),
+  onSelectionChange: selected => savePendingSelection(selected),
   onFallback: (request, selection) => requestUiDecision(request, {
     forceModal: true, reuseResolver: true, selection, fromBoard: true
   }),
@@ -1211,6 +1214,7 @@ const boardDecision = new DuelBoardDecisionController({
 function finishDecision(value) {
   const resolver = pendingDecisionResolver;
   pendingDecisionResolver = null;
+  if (game?.pendingSelectionRequest) game.pendingSelectionRequest = null;
   duelHUD.decision?.(null);
   boardDecision.clear();
   closeDialog(decisionModal);
@@ -1549,6 +1553,7 @@ function requestUiDecision(request, options = {}) {
           button.classList.toggle('selected', selected.has(uid));
           button.setAttribute('aria-pressed', selected.has(uid) ? 'true' : 'false');
           updateMultipleSelection();
+          if (game?._record && pendingDecisionResolver === pending) savePendingSelection([...selected]);
         });
         decisionOptions.appendChild(button);
       });
@@ -1662,7 +1667,7 @@ if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
       realEnvironmentSelect.value = realBaseEnvironmentId;
     }
     const backup = document.getElementById('duel-backup');
-    backup.hidden = !activeDuelInProgress || activeCampaignMissionId || game?.engine !== 'ocgcore-wasm';
+    backup.hidden = !activeDuelInProgress || game?.engine !== 'ocgcore-wasm';
     suspendButton.disabled = !game?._record || game?.isResolvingAction || Boolean(pendingDecisionResolver || game?.nativeError);
     if (!backup.hidden) {
       if (!suspendButton.disabled) persistActiveDuel(game._record);
@@ -2848,7 +2853,8 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     singleStartingPlayer = campaignMission.firstPlayerId;
     matchController = null;
     pendingMatchLaunch = null;
-    campaignTracker = createCampaignDuelTracker(crypto.randomUUID());
+    campaignResultId = resume?.campaign?.resultId ?? crypto.randomUUID();
+    campaignTracker = createCampaignDuelTracker(campaignResultId);
   } else if (selectedDuelSeries === 'match') {
     if (!matchLaunch) {
       const opening = await resolveOpeningFirstPlayer('Duel 1');
@@ -2940,7 +2946,10 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       return;
     }
   }
+  let history = resume ? replayHistory(campaignTracker, MAX_LOG_ENTRIES) : null;
+  let pendingSelection = resume?.selection;
   game = new GameClass({
+    onReplayBatch: (state, messages) => history?.observe(state, messages),
     onDuelStarted: () => {
       if (!currentLaunch()) return;
       // The core may resolve a win or play the entire AI turn before
@@ -2948,9 +2957,13 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       activeDuelInProgress = true;
       duelStartedAt = resume?.startedAt ?? Date.now();
       if (!resume) clearDuelSave();
+      if (history) {
+        history.publish(addLogEntry, boardEvents, game.playerController);
+        history = null;
+      }
       onDuelStarted?.();
     },
-    onCheckpoint: !campaignMission && selectedGameMode !== 'sandbox'
+    onCheckpoint: selectedGameMode !== 'sandbox'
       ? record => { if (currentLaunch()) persistActiveDuel(record); } : null,
     onStateChange: state => { if (currentLaunch()) updateUI(state); },
     onLog: (msg, type) => {
@@ -2968,7 +2981,16 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       handleGameAnimations(event);
     },
     onGameOver: (...result) => { if (currentLaunch()) handleGameOver(...result); },
-    onDecision: request => currentLaunch() ? requestUiDecision(boardEvents.withContext(request)) : null,
+    onDecision: request => {
+      if (!currentLaunch()) return null;
+      const selection = pendingSelection ? restoredSelection(game._record, request, pendingSelection) : [];
+      pendingSelection = null;
+      if (game._record && request.multiple && request.nativeKind) {
+        game.pendingSelectionRequest = request;
+        if (selection.length) persistActiveDuel(game._record, partialSelection(game._record, request, selection));
+      }
+      return requestUiDecision(boardEvents.withContext(request), { selection });
+    },
     onChainOpportunity: requestUiChainOpportunity
   }, {
     isSessionCurrent: currentLaunch,
@@ -4347,7 +4369,8 @@ function showSavedDuel() {
   const detail = document.getElementById('duel-resume-detail');
   try {
     const state = readDuelSave(text);
-    const mode = state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
+    const mode = state.campaign ? 'Défi · ' + getMission(state.campaign.id).title
+      : state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
       + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
     resumeButton.hidden = false;
@@ -4364,8 +4387,15 @@ function clearDuelSave() {
   resumePanel.hidden = true;
 }
 
-function persistActiveDuel(record) {
-  if (!activeDuelInProgress || activeCampaignMissionId || !game || game._duelEnded || game.nativeError) return false;
+function savePendingSelection(values) {
+  if (!pendingDecisionResolver || !game?._record || !game.pendingSelectionRequest || !game._prompt
+    || game._prompt !== game.runtime?.pendingPrompt || game._prompt.player !== game.playerController) return;
+  if (matchClock?.expired) { finishMatchAtTime(); return; }
+  persistActiveDuel(game._record, partialSelection(game._record, game.pendingSelectionRequest, values));
+}
+
+function persistActiveDuel(record, selection = null) {
+  if (!activeDuelInProgress || !game || game._duelEnded || game.nativeError) return false;
   const box = document.getElementById('duel-backup');
   let saved = false;
   try {
@@ -4373,6 +4403,8 @@ function persistActiveDuel(record) {
       const now = Date.now();
       const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
         difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
+        ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId } } : {}),
+        ...(selection ? { selection } : {}),
         clock: matchClock?.serialize() ?? null, savedAt: now, startedAt: duelStartedAt || now });
       if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
         saved = true;
@@ -4433,8 +4465,12 @@ resumeButton.addEventListener('click', async () => {
       showSavedDuel();
       return;
     }
-    const { controller, launch, decks } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode));
+    const { controller, launch, decks, mission } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode), campaignController.progress);
     leaveCampaign();
+    if (mission) {
+      campaignPreviousPreferences = { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
+      activeCampaignMissionId = mission.id;
+    }
     selectedGameMode = saved.mode;
     selectedDuelSeries = launch ? 'match' : 'single';
     selectedAiDifficulty = saved.difficulty;
@@ -4458,6 +4494,7 @@ resumeButton.addEventListener('click', async () => {
       stopMatchClock();
       game?.dispose?.();
       game = matchController = pendingMatchLaunch = null;
+      if (activeCampaignMissionId) { leaveCampaign(); updateModeControls(); }
       activeDuelInProgress = false;
       stopHologramHum();
       resumeError.textContent = 'Impossible de reproduire le Duel. Vérifiez le chargement ou la version du jeu et réessayez. Sauvegarde conservée.';

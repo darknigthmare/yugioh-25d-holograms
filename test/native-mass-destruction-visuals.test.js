@@ -217,3 +217,97 @@ test('projection bounds, private getters, DOM positions, hidden tabs and reduced
   assert.equal(effect.group.position.x + m.elements[12], -6);
   assert.equal(effect.group.position.z + m.elements[14], -4);
 });
+
+const groupMoves = [
+  [42703248,'trunade','hand',['0s4','1s1','1f0']],
+  [64697431,'hey-trunade','hand',['0s4','1s1']],
+  [5650082,'storming-mirror','hand',['1m0','1m1']],
+  [81665333,'retreat','hand',['0m0','0m3']],
+  [20522190,'dark-mirror','banished',['1m2','1m3','1m4']],
+  [18895832,'system-down','banished',['1m3','1m4']],
+  [63193536,'over-capacity','banished',['0m0','0m2']],
+  [15155568,'sword-flash','banished',['1m0','1m1','1m2','1m3','1m4','1e5']]
+];
+async function movementDuel(code) {
+  const s = await makeSession(inputs, core, 'group movement '+code);
+  try {
+    s.add(74677422,1,4,0).add(89631139,1,4,1).add(46986414,1,4,2,8)
+      .add(70095154,1,4,3,4).add(70095154,1,4,4,4).add(77637979,1,4,5)
+      .add(14087893,1,8,1,8).add(80921533,1,8,5).add(14087893,0,8,4,8);
+    if ([5650082,20522190].includes(code)) {
+      s.add(code,0,8,2,8).baseDecks().start();
+      endTurn(s); enterBattle(s);
+      battleAttack(s,89631139,null,{chainCodes:[code]});
+    } else if (code === 63193536) {
+      s.add(code,1,8,2,8).add(83764718,0,2).add(39552864,0,16).add(39552864,0,4,2).baseDecks().start();
+      perform(s,'activate',83764718,{chainCodes:[code]});
+    } else if ([81665333,15155568].includes(code)) {
+      s.add(code===15155568 ? 98502113 : 91152256,0,4,0).add(89631139,0,4,3)
+        .add(code,0,8,2,8).baseDecks().start();
+      perform(s,'activate',code);
+    } else {
+      s.add(code,0,2).baseDecks().start();
+      perform(s,'activate',code);
+    }
+    assert.deepEqual(s.duel.errors,[]);
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const [code,id,destination,names] of groupMoves) {
+  test('WASM '+id+' groups the actual departures only, from either viewpoint', async t=>{
+    const messages = await movementDuel(code);
+    for(const player of [0,1]) {
+      const events = eventsFor(messages,player);
+      const results = events.filter(event=>event.type==='native-mass-move');
+      assert.equal(results.length,1);
+      const [result] = results;
+      assert.equal(result.destination,destination);
+      assert.deepEqual(result.slots,slotsFor(names,player));
+      assert.equal(result.card.id,String(code));
+      assert.equal(resolveDuelSoundCue(result).id,'mass-'+id);
+      const moves = events.filter(e=>e.nativeMassMove);
+      assert.equal(moves.length,names.length);
+      assert.ok(moves.every(e=>e.to.zoneType===destination && !resolveDuelSoundCue(e)));
+      if(code===5650082) assert.ok(events.some(e=>e.type==='move' && e.to?.zoneType==='extra-deck' && !e.nativeMassMove));
+      const {view,scene} = viewFixture(t);
+      assert.ok(view.playAnimation(result));
+      assert.equal(view.playAnimation({...result}),false);
+      const effect = scene._combatEffects[0];
+      assert.equal(effect.profile.id,id);
+      const batch = effect.group.getObjectByName(destination==='hand'?'return-echoes':'banish-portals');
+      assert.equal(batch.count,names.length*(destination==='hand'?3:2));
+      effect.update(.25);
+      const before = batch.instanceMatrix.array.slice();
+      effect.update(.64);
+      assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+      assert.notDeepEqual(batch.instanceMatrix.array,before);
+      let releases=0;
+      batch.addEventListener('dispose',()=>releases++);
+      scene._onFrame(1500);
+      assert.equal(releases,1);
+      assert.equal(scene._combatEffects.length,0);
+    }
+  });
+}
+
+test('negated, unrelated, concealed and redirected movements cannot create a group signal',()=>{
+  const link={type:70,code:42703248,controller:0,location:8,sequence:1,position:1,chain_size:1};
+  const move={type:50,card:14087893,reason:64,from:{controller:1,location:8,sequence:2,position:8},
+    to:{controller:1,location:2,sequence:2,position:10}};
+  const solving={type:72,chain_size:1}, solved={type:73,chain_size:1};
+  const results = (...messages)=>eventsFor(messages).filter(e=>e.type==='native-mass-move');
+  for(const messages of [[link,move,solving,solved],[link,solving,move,{type:76,chain_size:1},solved],
+    [link,solving,move,{...solved,chain_size:2}],[link,solving,{...move,reason:128},solved],
+    [link,solving,{...move,to:{...move.to,location:64}},solved],
+    [{...link,code:20522190},solving,{...move,to:{...move.to,location:32}},solved],
+    [{...link,code:18895832},solving,{...move,from:{...move.from,location:16},to:{...move.to,location:32,position:1}},solved]
+  ]) assert.deepEqual(results(...messages),[]);
+  const [event] = results(link,solving,move,move,solved);
+  assert.deepEqual(event.slots,[{owner:'opponent',zoneType:'spell',zoneIndex:2}]);
+  for(const change of [{hidden:true},{negated:true},{destination:'banished'},{card:{id:'12580477'}},
+    {slots:[{owner:'player',zoneType:'hand',zoneIndex:1}]},{slots:[{...event.slots[0],hidden:true}]}]){
+    assert.equal(createPublicCombatVisual({...event,...change},{}),null);
+    assert.equal(resolveDuelSoundCue({...event,...change}),null);
+  }
+});

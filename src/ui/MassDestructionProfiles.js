@@ -7,3 +7,12 @@ export const MASS_PROFILES = Object.freeze({
   14532163: 'lightning-storm', 14532164: 'lightning-storm', 19613556: 'heavy-storm',
   44095762: 'mirror-force', 53582587: 'torrential-tribute'
 });
+
+// These Spells and Traps have a known public group destination. The native
+// translator must still confirm each departure, including any redirections.
+export const MOVE_PROFILES = Object.freeze({
+  42703248:'trunade', 64697431:'hey-trunade', 5650082:'storming-mirror', 81665333:'retreat',
+  20522190:'dark-mirror', 18895832:'system-down', 63193536:'over-capacity', 15155568:'sword-flash'
+});
+export const moveDestination = id => !Object.hasOwn(MOVE_PROFILES,id) ? null
+  : [42703248,64697431,5650082,81665333].includes(Number(id)) ? 'hand' : 'banished';

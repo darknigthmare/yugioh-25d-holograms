@@ -95,7 +95,7 @@ export function publicPileArrival(event) {
     if (event.publicDiscard !== true || !['player', 'opponent'].includes(event.target)) return null;
     return Object.freeze({ kind: 'discard', anchor: Object.freeze({ owner: event.target, zoneType: 'graveyard' }) });
   }
-  if (event.type !== 'move' || event.hidden !== false || event.faceDown !== false || concealed(event.to)) return null;
+  if (event.type !== 'move' || event.nativeMassMove || event.hidden !== false || event.faceDown !== false || concealed(event.to)) return null;
   const { owner, zoneType } = event.to ?? {};
   if (!['player', 'opponent'].includes(owner) || typeof zoneType !== 'string' || !Object.hasOwn(arrivals, zoneType)) return null;
   const kind = zoneType === 'graveyard' && event.nativeDiscard === true ? 'discard' : arrivals[zoneType];

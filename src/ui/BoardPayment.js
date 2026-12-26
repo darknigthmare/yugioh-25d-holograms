@@ -31,9 +31,47 @@ export function boardPaymentExample(request, picks) {
   if (total === undefined) return null;
   const values = [];
   for (let node = totals.get(total); node; node = node.prev) values.unshift(node.value);
-  const required = values.slice(0, must.length);
-  const amounts = values.slice(must.length);
+  return paymentLine(values, must.length, total, weights.some(row => row.length > 1));
+}
+
+function paymentLine(values, fixed, total, multiple) {
+  const required = values.slice(0, fixed);
+  const amounts = values.slice(fixed);
   const expression = (required.length ? '(' + required.join(' + ') + ') + ' : '') + amounts.join(' + ');
   return { amounts, expression: expression + ' = ' + total,
-    multiple: weights.some(row => row.length > 1), required: required.length };
+    multiple, required: required.length };
+}
+
+// Enumerate alternative assignments only for small, public combinations.
+// Exceeding the display budget retains the original bounded single example.
+export function boardPaymentExamples(request, picks) {
+  const first = boardPaymentExample(request, picks);
+  if (!first) return [];
+  const examples = [first];
+  if (!first.multiple) return examples;
+  const must = request.includedCandidates ?? [];
+  const weights = [...must.map(card => card.nativeWeights), ...picks.map(card => card.weights)];
+  if (weights.reduce((n, row) => n * row.length, 1) > 256) return examples;
+  const seen = new Set([first.expression]);
+  const path = [];
+  function visit(index, sum) {
+    if (index < weights.length) {
+      for (const value of weights[index]) {
+        if (request.paymentExact && (sum + value > request.paymentTarget
+          || (!value && index === weights.length - 1))) continue;
+        path.push(value);
+        visit(index + 1, sum + value);
+        path.pop();
+      }
+      return;
+    }
+    if (sum < request.paymentTarget) return;
+    const example = paymentLine(path, must.length, sum, true);
+    if (!seen.has(example.expression)) {
+      seen.add(example.expression);
+      examples.push(example);
+    }
+  }
+  visit(0, 0);
+  return examples;
 }

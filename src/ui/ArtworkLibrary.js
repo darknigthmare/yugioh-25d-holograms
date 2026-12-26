@@ -2,7 +2,7 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
-import { verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
+import { canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
 import { artworkInfo } from './LocalArtwork.js';
@@ -77,6 +77,8 @@ const layout = `
             <small id="al-code"></small><h3 id="al-name"></h3><p id="al-en" lang="en"></p>
             <span id="al-origin"></span>
             <p id="al-finding" hidden></p>
+            <button type="button" id="al-repair" hidden aria-describedby="al-finding">Réparer cet import</button>
+            <input hidden id="al-replacement" type="file" accept=".jpeg,.jpg,.webp,.png">
             <p id="al-stats"></p>
             <div id="al-prints" hidden>
               <label for="al-edition" id="al-editions-label"></label>
@@ -277,6 +279,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }
     $('remove').hidden = sourceOf(row) !== 'personal';
     const finding = findings?.get(id);
+    $('repair').hidden = !canRepairArtwork(row,finding);
+    $('repair').textContent = 'Réparer l’image ' + id;
     $('finding').hidden = !finding;
     $('finding').textContent = artworkFinding(finding);
     $('finding').classList.toggle('over',artworkNeedsReview(finding));
@@ -367,13 +371,13 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
 
   function lock(value) {
     busy = value;
-    for (const id of ['select','directory','kind','remove','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
+    for (const id of ['select','directory','kind','remove','repair','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
     $('cancel').hidden = !value || !controller;
   }
-  async function change(action) {
+  async function change(action, keepReport=false) {
     if (busy || !storageReady) return;
     lock(true);
-    clearFindings();
+    if (!keepReport) clearFindings();
     try { await action(); }
     catch (e) {
       message(e?.name === 'QuotaExceededError' ? 'Espace insuffisant. Les images déjà enregistrées sont conservées.' : 'Le navigateur n’a pas pu enregistrer les images.');
@@ -459,6 +463,37 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         showCopies(row);
       }
     }
+  };
+  $('repair').onclick = () => {
+    const row = selected;
+    const finding = findings?.get(row?.id);
+    if (busy || !canRepairArtwork(row,finding)) return;
+    const picker = $('replacement');
+    picker.value = '';
+    picker.onchange = () => {
+      picker.onchange = null;
+      const file = picker.files[0];
+      picker.value = '';
+      if (!file || busy || !current() || selected !== row || findings?.get(row.id) !== finding) return;
+      controller = new AbortController();
+      change(async () => {
+        const status = await repairArtwork(row,finding,file,{kind:$('kind').value,signal:controller.signal});
+        if (status === 'repaired' || status === 'changed') {
+          clearFindings();
+          $('filter').value = 'personal';
+          $('search').value = String(row.id);
+        }
+        message({
+          repaired:'Image '+row.id+' réparée. Relancez la vérification pour actualiser le rapport.',
+          changed:'Cet import a changé. Aucun remplacement effectué. Relancez la vérification.',
+          protected:'Cet import ne peut pas être remplacé.',
+          mismatch:'Vérifiez le nom du fichier. Pour cette carte, utilisez '+row.id+'.png, '+row.id+'.jpg ou '+row.id+'.webp.',
+          invalid:'Image invalide. Choisissez un JPG, PNG ou WebP conforme aux limites d’import.',
+          cancelled:'Réparation annulée. Fichier conservé.'
+        }[status]);
+      },true);
+    };
+    picker.click();
   };
   $('remove').onclick = () => {
     const row = selected;

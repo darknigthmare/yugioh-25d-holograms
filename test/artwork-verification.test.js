@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyArtwork, artworkNeedsReview, artworkFinding, artworkReviewCsv } from '../src/ui/ArtworkStorage.js';
+import { repairArtwork, canRepairArtwork, verifyArtwork, artworkNeedsReview, artworkFinding, artworkReviewCsv } from '../src/ui/ArtworkStorage.js';
 import { registerArtwork, artworkInfo } from '../src/ui/LocalArtwork.js';
 
 const jpeg = byte => new Blob([new Uint8Array([255,216,255,byte])]);
@@ -49,4 +49,45 @@ test('Cancelling local inspection discards partial results and stops reading fil
   assert.equal(await verifyArtwork(rows,opts),null);
   assert.deepEqual(read,[483]);
   assert.ok(rows.every(r=>artworkInfo(r.id)));
+});
+
+test('targeted repairs require a personal failed inspection and a valid file for the exact ID',async t=>{
+  setup(t);
+  const row = rows[0], invalid = {id:483,status:'invalid'};
+  let attempts = 0;
+  const opts = {decode,replace:async (id, info, status, entry)=>{
+    assert.equal(id,483);
+    assert.equal(info,artworkInfo(483));
+    assert.ok(['invalid','absent'].includes(status));
+    assert.equal(entry.data.type,'image/jpeg');
+    assert.equal(entry.info.kind,'art');
+    attempts++;
+    return 'repaired';
+  }};
+  const upload = name=>new File([jpeg(3)],name);
+  for (const status of ['ok','changed','uncompared']) {
+    assert.equal(await repairArtwork(row,{id:483,status},upload('483.jpg'),opts),'protected');
+  }
+  for (const other of [null,rows[1],{...row,front:'a.jpg'},{id:645087}]) {
+    assert.equal(canRepairArtwork(other,invalid),false);
+  }
+  for (const name of ['2511.jpg','CID-4041.jpg','../483.jpg','483.gif']) {
+    assert.equal(await repairArtwork(row,invalid,upload(name),opts),'mismatch');
+  }
+  assert.equal(await repairArtwork(row,invalid,new File(['bad'],'483.jpg'),opts),'invalid');
+  assert.equal(attempts,0);
+  assert.equal(await repairArtwork(row,invalid,upload('00000483.jpg'),opts),'repaired');
+  assert.equal(await repairArtwork(row,{...invalid,status:'absent'},upload('DUAD-FR059.jpg'),opts),'repaired');
+  assert.equal(attempts,2);
+});
+
+test('cancellation and changed metadata during decode prevent a repair attempt',async t=>{
+  setup(t);
+  const controller = new AbortController();
+  const file = new File([jpeg(3)],'483.jpg');
+  const repair = options=>repairArtwork(rows[0],{id:483,status:'invalid'},file,{
+    replace(){assert.fail('stale write');}, ...options
+  });
+  assert.equal(await repair({signal:controller.signal,decode(){controller.abort();return decode();}}),'cancelled');
+  assert.equal(await repair({decode(){registerArtwork([]);return decode();}}),'changed');
 });

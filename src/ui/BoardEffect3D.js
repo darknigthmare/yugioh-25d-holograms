@@ -38,7 +38,7 @@ const point = value => Array.isArray(value) && value.length === 3 && value.every
 // A finite accent at a confirmed public address. The footprint follows the
 // board plane. The glyph is camera-facing, above the CSS3D card and its label.
 // Both share the scene's combat clock, pause handling and cancellation path.
-export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion } = {}) {
+export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion, batches } = {}) {
   if (reducedMotion || typeof kind !== 'string' || !Object.hasOwn(profiles, kind)
     || !point(anchor) || (source !== undefined && !point(source))) return null;
   const transfer = ['relocate', 'control', 'swap'].includes(kind);
@@ -515,6 +515,13 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     }
   }
 
+  const releases = [];
+  if (batches) group.traverse(object => {
+    if (!object.isMesh) return;
+    const name = kind.startsWith('token-') && object.name === kind ? 'token-particles' : object.name;
+    const release = batches.bind(object,name);
+    if (release) releases.push(release);
+  });
   let disposed = false;
   function update(progress, camera) {
     if (disposed || !Number.isFinite(progress) || progress >= 1) return false;
@@ -533,6 +540,7 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     if (disposed) return false;
     disposed = true;
     group.removeFromParent();
+    releases.forEach(release => release());
     instances.forEach(obj => obj.dispose());
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => material.dispose());

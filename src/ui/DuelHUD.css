@@ -533,3 +533,7 @@
   background:#060c20;
   border-radius:6px;
 }
+
+.duel-fx[data-fx=hand] { color:#67fadd; }
+.duel-fx[data-fx=banished] { color:#d5a5ff; }
+.duel-fx[data-fx=banished]::before { border-style:double; }

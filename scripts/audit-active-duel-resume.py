@@ -17,6 +17,112 @@ ui = audit.ui
 KEY = 'ygo_active_duel_v1'
 
 
+def campaign(page, click, snapshot, case):
+    click('#btn-open-campaign')
+    click('[data-mission-launch="first-formation"]')
+    page.wait_for_selector('#player-hand .card-entity')
+    ui.await_player_main(page)
+    rows = {str(row[0]): row for row in json.loads((audit.ROOT / 'public/native/card-data.json').read_text())['rows']}
+    code = ui.hand_id(page, rows, lambda row: row[4] & 1 and 0 < (int(row[7]) & 255) <= 4)
+    ui.place_hand_card(page, code, 'monster', True)
+    ui.await_player_main(page)
+    status = page.locator('#campaign-duel-status')
+    expected = status.text_content()
+    assert '1/2' in expected
+    journal = page.locator('#log-content .log-entry')
+    messages = journal.all_text_contents()
+    before = snapshot()
+    click('#btn-settings')
+    click('#btn-suspend-duel')
+    page.locator('#btn-resume-duel').wait_for(state='visible')
+    assert 'Première formation' in page.locator('#duel-resume-detail').inner_text()
+    assert journal.count() == 0
+    saved = page.evaluate('key=>localStorage.getItem(key)', KEY)
+    assert 'normalSummons' not in saved and 'Le duel commence !' not in saved
+    click('#btn-resume-duel')
+    page.locator('#start-modal').wait_for(state='hidden')
+    ui.await_player_main(page)
+    assert snapshot()['trace'] == before['trace']
+    assert status.text_content() == expected
+    assert journal.all_text_contents() == messages + ['Duel repris sur cet appareil.']
+    click('#btn-reset')
+    page.locator('#gameover-modal').wait_for(state='visible')
+    assert snapshot() is None
+    progress = 'JSON.parse(localStorage.getItem("ygo_solo_campaign_v1"))'
+    data = page.evaluate(progress)
+    assert data['missions']['first-formation']['attempts'] == len(data['processedResultIds']) == 1
+    page.evaluate('([key,save]) => localStorage.setItem(key,save)', [KEY, saved])
+    page.reload(wait_until='domcontentloaded')
+    click('#btn-resume-duel')
+    ui.wait_until(page, '''() => document.querySelector('#duel-resume-error').textContent.includes('conservée')''')
+    assert page.evaluate(progress) == data
+    assert page.evaluate('JSON.parse(localStorage.getItem("ygo_duel_statistics")).duels') == 1
+    case.update(journal=len(messages), objectiveRestored=True, duplicateRejected=True, bytes=before['bytes'])
+
+
+def partial(page, click, snapshot, case):
+    spec = importlib.util.spec_from_file_location('events', Path(__file__).with_name('audit-board-duel-events.py'))
+    events = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(events)
+    page.evaluate('deck=>localStorage.setItem("ygo_custom_deck",JSON.stringify(deck))', events.fixture('cost'))
+    page.reload(wait_until='domcontentloaded')
+    touch = case['width'] < 600
+    board = events.board
+    def held(code):
+        return f'#player-hand .card-entity[data-id="{code}"]'
+    def draft():
+        return page.evaluate("""k=>{const s=localStorage.getItem(k);
+          return JSON.parse(s.slice(s.indexOf(':')+1)).selection || null}""", KEY)
+    page.locator('input[name="game-mode"][value="strict"]').check()
+    click('[data-deck-id="custom"]')
+    ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
+    click('#btn-start-duel')
+    click('#decision-options button:has-text("JE COMMENCE")')
+    page.locator('#start-modal').wait_for(state='hidden')
+    page.wait_for_selector('#player-hand .card-entity')
+    board.settle(page, [], touch)
+    click(held(events.TOKUSANO))
+    board.click(page, '.player-s-zone.active-zone', touch)
+    click('#btn-action-faceup')
+    page.locator('#action-modal').wait_for(state='hidden')
+    board.wait_dock(page)
+    if board.dock_title(page) == 'CHOISIR LA ZONE':
+        board.click(page, '.player-s-zone.board-decision-target', touch)
+        click('.board-decision-confirm')
+        board.wait_dock(page)
+    click(held(events.SKULL))
+    assert page.locator('.board-decision-confirm').is_disabled()
+    saved = draft()
+    before = snapshot()
+    assert saved and set(saved) == {'kind','trace','values'} and saved['trace'] == before['trace']
+    assert len(saved['values']) == 1 and int(saved['values'][0]) < 5
+    page.reload(wait_until='domcontentloaded')
+    click('#btn-resume-duel')
+    page.locator('#start-modal').wait_for(state='hidden')
+    board.wait_dock(page)
+    assert page.locator(held(events.SKULL)).get_attribute('aria-pressed') == 'true'
+    assert page.locator('.board-decision-confirm').is_disabled()
+    assert saved == draft()
+    assert snapshot()['responses'] == before['responses']
+    click('.board-decision-fallback')
+    selected = page.locator('#decision-options .decision-card-option[aria-pressed=true]')
+    assert selected.count() == 1
+    label = selected.text_content()
+    selected.click()
+    assert draft() is None
+    page.locator('#decision-options .decision-card-option').filter(has_text=label).click()
+    assert draft() == saved
+    click('.decision-return-board')
+    click(held(events.TOMATO))
+    assert len(draft()['values']) == 2
+    click('.board-decision-confirm')
+    board.settle(page, [], touch)
+    assert draft() is None
+    assert page.locator('#player-gy-count').inner_text() == '3'
+    assert page.locator('#player-deck-count').inner_text() == '33'
+    case.update(kind=saved['kind'], retained=True, modalEdits=True, paidOnce=True, bytes=before['bytes'])
+
+
 def verify(page, url, output, case):
     mode = case['mode']
     timed = mode == 'match'
@@ -50,6 +156,12 @@ def verify(page, url, output, case):
           return { turn:state.turn, responses:state.record.steps.length, trace:state.record.trace,
             bytes: new TextEncoder().encode(raw).length, deadline:state.clock?.deadlineEpochMs };
         }""", KEY)
+
+    if mode in ('campaign', 'partial'):
+        (campaign if mode == 'campaign' else partial)(page, click, snapshot, case)
+        assert not case['errors'] and not page.evaluate('window.__auditCspViolations || []')
+        case['passed'] = True
+        return
 
     if timed:
         page.locator('input[name="duel-series"][value="match"]').check()
@@ -162,7 +274,7 @@ def main():
         try:
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(executable_path=args.chromium, headless=True)
-                for mode, width, height in [('native',1366,900), ('strict',390,844), ('match',1366,900)]:
+                for mode, width, height in [('campaign',1366,900), ('partial',390,844), ('native',1366,900), ('strict',390,844), ('match',1366,900)]:
                     case = {'mode': mode, 'width': width, 'errors': []}
                     report['cases'].append(case)
                     page = browser.new_page(viewport={'width': width, 'height': height},

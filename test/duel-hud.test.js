@@ -317,3 +317,21 @@ test('one public destruction record per link, no private slot reads or duplicate
   assert.equal(zone.children[0].dataset.fx,'destruction');
   assert.equal(hud.zoneHistory.children.length,2);
 });
+
+test('group departures name public slots once without disclosing a hand or identity',()=>{
+  for (const [id,destination,title] of [['42703248','hand','2 retours en main'],['20522190','banished','2 bannissements']]) {
+    const {hud,zone} = fixture();
+    const event = {type:'native-mass-move',destination,resolved:true,sourceSide:'player',sourceZoneIndex:0,
+      linkNumber:2,card:{id,get name(){return trap();}},slots:[0,1].map(zoneIndex=>({
+        owner:'opponent',zoneIndex,zoneType:'main',get card(){return trap();}
+      }))};
+    hud.handle({...event,negated:true});
+    hud.handle(event);
+    hud.handle({...event});
+    assert.equal(hud.zoneHistory.children.length,1);
+    assert.equal(zone.children[0].dataset.fx,destination);
+    const [row]=hud.recap.timeline.rows;
+    assert.deepEqual(row.lines,['Adversaire · Monstre 1','Adversaire · Monstre 2']);
+    assert.equal(row.title,title+' · Maillon 2');
+  }
+});

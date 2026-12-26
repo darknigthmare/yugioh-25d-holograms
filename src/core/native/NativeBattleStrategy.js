@@ -29,8 +29,20 @@ function immunity(card, board, attacking = false) {
     && row.nativeCode === 48680970 && row.controllerId === card.controllerId);
   const mound = card.currentLevel >= 10 && rows.some(row => active(row) && row.nativeCode === 269012);
   const tenyi = card.isEffectMonster === false && rows.some(row => active(row) && row.nativeCode === 39730727);
+  // Check each current face-up source on the same side. A protection
+  // disappears as soon as its source leaves, flips or changes sides.
+  const protectedByMonster = board?.monsters?.some(source => {
+    if (source.controllerId !== card.controllerId || !active(source)) return false;
+    switch (source.nativeCode) {
+      case 60181553: return card.currentLevel > 0 && card.currentLevel <= 4; // Mira
+      case 19000848: return [0,4].includes(card.nativeRef?.sequence); // Buio
+      case 59969392: return card.currentRace === 'Zombie'; // Archfiend Zombie-Skull
+      case 12163590: return card.currentRace === 'Dragon' && card.extra_type === 'fusion'; // Cehrmba
+      default: return false;
+    }
+  });
   const all = soul || effectImmune.has(code) && (attacking || !attackOnly.has(code));
-  return { all, monster: all || tenyi, destroy: mound || destructionImmune.has(code) };
+  return { all, monster: all || tenyi, destroy: mound || protectedByMonster || destructionImmune.has(code) };
 }
 
 // Estimate the benefit of one payment, without assuming the core will
@@ -81,9 +93,23 @@ export function optionalXyzBattleEffect(ref, player, {attack, battle}, single = 
   const context = declaration ? attack?.duel : battle;
   if (!context || (single && code !== SHARK)) return null;
   const { own, other, attacking, opposingLP, board } = context;
-  if (own?.nativeCode !== code || own.nativeRef?.sequence !== ref.sequence) return null;
+
   const description = single ? 221n : (BigInt(code) << 20n) + (code === LIGHTNING ? 1n : 0n);
   if (ref.description !== description) return null;
+  if (code === SHARK && (own?.nativeCode !== code || own.nativeRef?.sequence !== ref.sequence)) {
+    // Spider Shark can support a different battler. Only pay when that
+    // battle actually changes outcome or the added damage ends the duel.
+    const host = board?.monsters?.find(card => card.controllerId === own?.controllerId
+      && card.nativeCode === code && card.nativeRef?.sequence === ref.sequence);
+    if (!active(host) || !host.xyzMaterials?.length || attack.protectedByWaboku || !other
+      || other.isSetFaceDown || other.position === 'defense' || immunity(other,board,!attacking).monster) return false;
+    const defense = own.position === 'defense';
+    const margin = (defense ? own.currentDef : own.currentAtk) - other.currentAtk;
+    const after = margin + Math.min(1000,other.currentAtk);
+    return defense ? margin < 0 && after >= 0
+      : after > 0 && (margin <= 0 || (margin < opposingLP && after >= opposingLP));
+  }
+  if (own?.nativeCode !== code || own.nativeRef?.sequence !== ref.sequence) return null;
   return !attack?.protectedByWaboku && usefulPayment(own, other, attacking, opposingLP, board);
 }
 
@@ -125,12 +151,50 @@ function effectAttack(attacker, defender, board) {
   }
 }
 
+// Compare two consecutive attacks on public monsters, prioritizing
+// a finish, then the number of blockers removed, then material savings.
+// The second attack is only an estimate. Replan on each fresh prompt.
+function attackPlan(attacker, target, followers, targets, lp, board) {
+  function outcome(card, defender) {
+    if (!defender || defender.isSetFaceDown) return null;
+    if (effectAttack(card, defender, board)) return { damage:0, cost:0 };
+    const defense = defender.position === 'defense';
+    const margin = card.currentAtk - (defense ? defender.currentDef : defender.currentAtk);
+    if (margin > 0) return { damage:defense ? 0 : margin, cost:0 };
+    if (!usefulPayment(card, defender, true, lp, board)) return null;
+    const gain = card.nativeCode === SHARK ? Math.min(1000,defender.currentAtk)
+      : card.nativeCode === LIGHTNING ? 5000 - card.currentAtk
+      : card.nativeCode === PRIME ? (board?.ranks ?? card.rank) * 200 : defender.currentAtk;
+    const half = card.nativeCode === PRIME && (card.xyzMaterials.length === 1
+      || !card.xyzMaterials.some(m => m.nativeCode === GALAXY_EYES));
+    return { damage:defense ? 0 : Math.floor((margin + gain) / (half ? 2 : 1)),
+      cost:card.nativeCode === LIGHTNING ? 2 : 1 };
+  }
+  const first = outcome(attacker,target);
+  if (!first) return null;
+  let best = first.damage >= lp ? 300 - first.cost : 100 - first.cost;
+  for (const follower of followers) {
+    for (const next of targets.length === 1 ? [null] : targets) {
+      if (next === target) continue;
+      const second = next ? outcome(follower,next) : { damage:follower.currentAtk, cost:0 };
+      if (!second) continue;
+      const finish = first.damage + second.damage >= lp;
+      best = Math.max(best,(finish ? 300 : next ? 200 : 100) - first.cost - second.cost);
+    }
+  }
+  return best;
+}
+
 export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, protectedByWaboku = false, board = null) {
   const forced = !prompt.to_m2 && !prompt.to_ep;
   const protectedBattle = protectedByWaboku && difficulty !== 'easy';
+  const offered = prompt.attacks.map(ref => resolve(ref));
+  const plan = difficulty !== 'easy' && !protectedBattle && offered.length > 1 && defenders.length
+    && defenders.every(card => card && !card.isSetFaceDown)
+    && offered.some(card => card?.xyzMaterials?.length && [MIST,SHARK,PRIME,LIGHTNING,SPLASH].includes(card.nativeCode));
   let best = null;
   for (const [index, ref] of prompt.attacks.entries()) {
-    const card = resolve(ref);
+    const card = offered[index];
     if (!card) continue;
     const attack = card.currentAtk;
     const direct = ref.can_direct === true;
@@ -145,18 +209,25 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
       : !protectedBattle && !removes && direct && attack >= lp ? Infinity
       : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i], board)) ? Number.MAX_SAFE_INTEGER
       : promising ? -attack : -Infinity;
-    if (!best || priority > best.priority) best = { index, priority };
+    const followers = plan ? offered.filter(other => other && other !== card) : [];
+    const score = plan ? Math.max(...defenders.map(target =>
+      attackPlan(card,target,followers,defenders,lp,board) ?? 0)) : 0;
+    if (!best || score > best.score || (score === best.score && priority > best.priority)) best = { index, priority, score };
   }
   return best?.index ?? (forced && prompt.attacks.length ? 0 : null);
 }
 
 export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, protectedByWaboku = false, board = null) {
   const attack = attacker.currentAtk;
+  const targets = prompt.selects.map(ref => [1,4].includes(ref.position) ? resolve(ref) : null);
+  const plan = !protectedByWaboku && board?.followers?.length && targets.length > 1 && targets.every(Boolean)
+    && [attacker,...board.followers].some(card => card?.xyzMaterials?.length
+      && [MIST,SHARK,PRIME,LIGHTNING,SPLASH].includes(card.nativeCode));
   let best;
   for (const [index, ref] of prompt.selects.entries()) {
     // Only compare actual targets offered by the core. A hidden card is
     // scored uniformly without reading its passcode or consulting a mirror.
-    const target = ref.position === 1 || ref.position === 4 ? resolve(ref) : null;
+    const target = targets[index];
     const { margin, damage, hidden } = matchup(attack, target, difficulty);
     // Clear a public monster ahead of an unknown one. On hard, eliminate
     // the strongest manageable threat unless battle damage can end the duel.
@@ -167,7 +238,8 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
       : protectedByWaboku ? Math.min(0, margin)
       : margin <= 0 ? margin : damage >= lp ? Infinity
       : hidden ? 1 : 2 + (difficulty === 'hard' ? target.currentAtk : damage);
-    if (!best || priority > best.priority) best = { index, priority };
+    const score = plan ? attackPlan(attacker,target,board.followers,targets,lp,board) ?? 0 : 0;
+    if (!best || score > best.score || (score === best.score && priority > best.priority)) best = { index, priority, score };
   }
   return best?.index;
 }

@@ -400,3 +400,43 @@ test('Token cues keep only the confirmed former monster slot and reject hidden o
       {card:Object.assign(Object.create(card),override)})),null);
   }
 });
+
+test('six concurrent effects reuse six layers with independent opacity, camera, retirement and cleanup',()=>{
+  const {scene,tick,pending} = fixture();
+  const cues = ['fusion','synchro','link','cost','ritual','departure'];
+  for(const [i,use] of cues.entries()) {
+    assert.ok(scene.playBoardEffect({kind:'token-'+use,anchor:[i,.62,1]}));
+    tick(37);
+  }
+  const batches = scene._boardBatches.batches;
+  assert.equal(batches.size,6);
+  const prism = batches.get('token-prism').batch;
+  const particles = batches.get('token-particles').batch;
+  assert.equal(prism.count,6);
+  assert.equal(particles.count,25);
+  assert.equal(batches.get('slot-radiance').batch.count,24);
+  const colour=prism.geometry.attributes.color;
+  assert.ok(colour.getW(0)>colour.getW(5));
+  assert.notEqual(colour.getX(0),colour.getX(1));
+  assert.ok(prism.instanceMatrix.array.every(Number.isFinite));
+  scene.camera.rotation.y=.56;
+  const before=prism.instanceMatrix.array.slice();
+  tick(17);
+  assert.notDeepEqual(prism.instanceMatrix.array,before);
+  let disposed=0;
+  for(const {batch} of batches.values()) for(const object of [batch,batch.geometry,batch.material])
+    object.addEventListener('dispose',()=>disposed++);
+  assert.ok(scene.playBoardEffect({kind:'token-departure',anchor:[5,.62,1]}));
+  tick(112);
+  assert.equal(particles.count,25);
+  assert.equal(disposed,0);
+  tick(610);
+  assert.ok(prism.count>0 && prism.count<6);
+  tick(800);
+  assert.equal(disposed,18);
+  assert.equal(batches.size,0);
+  assert.equal(scene.scene.children.length,0);
+  assert.equal(pending.size,0);
+  scene.deactivate();
+  assert.equal(disposed,18);
+});

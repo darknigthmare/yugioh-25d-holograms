@@ -76,8 +76,72 @@ def check(page, url, width, output):
     click('#al-check')
     page.wait_for_selector('#al-report:enabled')
     assert page.inner_text('#al-results').endswith('sur 3'), page.inner_text('#al-info')
+    # Keep the original CSV and removal checks. Only the absent and
+    # unreadable entries may now be repaired, each with its own file.
+    def choose(code):
+        page.fill('#al-search',str(code))
+        page.wait_for_selector(f'#al-grid button[data-card="{code}"][aria-pressed=true]')
+
+    def replace(name, data, expected):
+        with page.expect_file_chooser() as picker:
+            click('#al-repair')
+        picker.value.set_files(dict(name=name, mimeType='image/png', buffer=data))
+        page.wait_for_function("msg => document.querySelector('#al-info').textContent.includes(msg)", arg=expected)
+        page.wait_for_selector('#al-check:enabled')
+
+    choose(35699)
+    assert not page.is_visible('#al-repair')
+    choose(27551)
+    good = base64.b64decode(blank[3])
+    replace('32864.png',good,'nom du fichier')
+    replace('27551.png',b'bad','Image invalide')
+    replace('27551.png',good,'27551 réparée')
+    assert not page.is_visible('#al-repair') and not page.is_visible('#al-report')
+    click('#al-check')
+    page.wait_for_selector('#al-report:enabled')
+    assert page.inner_text('#al-results').endswith('sur 2')
+    choose(32864)
+    replace('00032864.png',base64.b64decode(blank[4]),'32864 réparée')
+    click('#al-check')
+    page.wait_for_selector('#al-report:enabled')
+    assert page.inner_text('#al-results').endswith('sur 1')
+    page.select_option('#al-filter','personal')
+    for code in (27551,32864,10000):
+        choose(code)
+        assert page.inner_text('#al-finding') == 'Fichier lisible'
+        assert not page.is_visible('#al-repair')
+    # A second tab fixes a damaged file after inspection. Force a stale
+    # selector, then verify the racing tab's valid blob wins unchanged.
+    def write_other_tab(broken):
+        page.evaluate("""async broken => {
+          const c = document.createElement('canvas')
+          c.width = c.height = 359
+          const blob = broken ? new Blob(['bad']) : await new Promise(resolve=>c.toBlob(resolve))
+          await new Promise((resolve,reject) => {
+            const req = indexedDB.open('duel-local-artwork')
+            req.onsuccess = () => {
+                const db = req.result
+                const tx = db.transaction('images','readwrite')
+                tx.objectStore('images').put(blob,27551)
+                tx.oncomplete = () => {db.close(); resolve()}
+                tx.onabort = () => reject(tx.error)
+            }
+          })
+        }""", broken)
+    write_other_tab(True)
+    click('#al-check')
+    page.wait_for_selector('#al-report:enabled')
+    choose(27551)
+    write_other_tab(False)
+    replace('27551.png',good,'import a changé')
+    click('#al-check')
+    page.wait_for_selector('#al-report:enabled')
+    choose(27551)
+    assert 'dimensions modifiées' in page.inner_text('#al-finding')
+    assert not page.is_visible('#al-repair')
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
-    return dict(width=width, files=len(ids), flagged=5, afterRemoval=3, csv=result, errors=errors)
+    return dict(width=width, files=len(ids), flagged=5, afterRemoval=3, csv=result,
+                repaired=2, afterRepair=1, staleWriteRejected=True, errors=errors)
 
 
 if __name__ == '__main__':

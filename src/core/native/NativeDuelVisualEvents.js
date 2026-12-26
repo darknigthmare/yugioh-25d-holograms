@@ -4,7 +4,7 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
-import { MASS_PROFILES } from '../../ui/MassDestructionProfiles.js';
+import { MASS_PROFILES, moveDestination } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
@@ -361,13 +361,27 @@ function observeMassDestruction(link, from, reason) {
     || !MASS_DESTRUCTION_SOURCES.has(link.loc.code)
     || (reason !== (DESTROY_REASON | EFFECT_REASON)
       && reason !== (DESTROY_REASON | EFFECT_REASON | REDIRECT_REASON))) return false;
+  rememberSlot(link.destroyedSlots ??= new Map(),from);
+  return true;
+}
+
+function observeMassMove(link, from, to, msg) {
+  if (!link?.card || link.negated || link.source.zoneType !== 'spell' || !fieldZone(from)
+    || msg.reason !== EFFECT_REASON || !to || to.zoneType !== moveDestination(link.loc.code)) return false;
+  // A Set card can disappear from a public slot without exposing its identity.
+  // Never infer that a Token, an Extra Deck card or a face-down banish arrived.
+  if (to.zoneType === 'banished' && !publicLocation(msg.to)) return false;
+  rememberSlot(link.movedSlots ??= new Map(),from);
+  return true;
+}
+
+function rememberSlot(slots,from) {
   const slot = from.zoneType === 'pendulum' ? Object.freeze({ owner: from.owner, zoneType: 'spell',
     zoneIndex: from.zoneIndex === 0 ? 0 : 4 }) : from;
   // Only public coordinates survive. Even a Set card can leave a visible
   // empty slot, without carrying its identity into the resolved animation.
   const key = [slot.zoneType === 'extra' ? 'shared' : slot.owner, slot.zoneType, slot.zoneIndex].join(':');
-  (link.destroyedSlots ??= new Map()).set(key, slot);
-  return true;
+  slots.set(key,slot);
 }
 
 const HAND_NAMES = [null, 'Ciseaux', 'Pierre', 'Feuille'];
@@ -584,7 +598,8 @@ export function translateNativeVisualEvents(message, context = {}) {
         && Number.isInteger(host.overlayIndex) && host.overlayIndex >= 0 && host.overlayIndex <= 0xffff
         && Number.isInteger(host.zoneIndex) && host.zoneIndex >= 0 && host.zoneIndex < (host.hostZoneType === 'main' ? 5 : 2)
         && (host === to ? from && from.zoneType !== 'overlay' : to?.zoneType === 'graveyard');
-      add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
+      const groupedMove = observeMassMove(context.resolvingLink,from,to,msg);
+      add({ type: 'move', ...(groupedMove ? {nativeMassMove:true} : {}), ...(to ? refFields(to) : refFields(from)), from, to,
         card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN),
         ...(material ? { nativeMaterial: Object.freeze({ change:host === to ? 'attach' : 'detach',
           owner:host.owner, zoneType:host.hostZoneType, zoneIndex:host.zoneIndex }) } : {}),
@@ -755,6 +770,15 @@ export function translateNativeVisualEvents(message, context = {}) {
             sourceSide: link.source.owner, sourceZoneIndex: link.source.zoneIndex, slots });
           log(`${safeName(link.card).trim() || 'Effet'} détruit ${slots.length} carte${slots.length > 1 ? 's' : ''}.`, link.source.owner);
           link.destroyedSlots.clear();
+        }
+        if (link?.movedSlots?.size && link === context.resolvingLink && !link.negated) {
+          const slots = Object.freeze([...link.movedSlots.values()]);
+          const destination = moveDestination(link.loc.code);
+          add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
+            sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
+          const action = destination === 'hand' ? 'renvoie en main' : 'bannit';
+          log(`${safeName(link.card).trim() || 'Effet'} ${action} ${slots.length} carte${slots.length>1?'s':''} du Terrain.`,link.source.owner);
+          link.movedSlots.clear();
         }
         if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {
           add({ type: 'native-spell-result', resolved: true, card: link.card, linkNumber: msg.chain_size,

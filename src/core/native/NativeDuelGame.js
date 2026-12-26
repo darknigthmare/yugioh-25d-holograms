@@ -903,7 +903,8 @@ export class NativeDuelGame {
       if (this._replay) {
         // Rebuild private views and battle context silently. Never emit a
         // second animation, speech, decision, victory or statistics update.
-        for (const message of batch.messages) translateNativeVisualEvents(message, this._visualContext);
+        const translated = batch.messages.map(message => translateNativeVisualEvents(message, this._visualContext));
+        this.callbacks.onReplayBatch?.(this, translated);
         if (batch.status === S.END || this._duelEnded) throw new Error('Duel terminé pendant la reprise.');
         if (!batch.prompt) continue;
         const index = this._record.steps.length;
@@ -1118,9 +1119,10 @@ export class NativeDuelGame {
   _aiBattleBoard() {
     const rows = [...this.playerSpells, ...this.opponentSpells, this.playerFieldSpell, this.opponentFieldSpell]
       .filter(card => card && !card.isSetFaceDown);
-    const ranks = SIDES.flatMap(side => this.getMonsterEntries(side, { faceUpOnly: true }))
-      .reduce((sum, {card}) => sum + card.rank, 0);
-    return { rows, ranks };
+    const monsters = SIDES.flatMap(side => this.getMonsterEntries(side, { faceUpOnly: true }))
+      .map(entry => entry.card);
+    const ranks = monsters.reduce((sum, card) => sum + card.rank, 0);
+    return { rows, ranks, monsters };
   }
 
   // Project only public battle stats for attack responses. The core can
@@ -1192,8 +1194,11 @@ export class NativeDuelGame {
     if (hint?.player !== prompt.player || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
       || !prompt.selects.every(ref => ref.controller === this.playerController
         && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
+    const board = this._aiBattleBoard();
+    board.followers = board.monsters.filter(card => card.controllerId === 'opponent'
+      && card.uid !== attacker.uid && card.position === 'attack' && !card.hasAttacked);
     const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP,
-      this.runtime.turnEffects?.waboku(this.playerController), this._aiBattleBoard());
+      this.runtime.turnEffects?.waboku(this.playerController), board);
     return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
   }
 

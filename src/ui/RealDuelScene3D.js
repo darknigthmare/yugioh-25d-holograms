@@ -4,6 +4,7 @@ import {
   resolveRealDuelCameraPose
 } from './RealDuelCameraPresets.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
+import { BoardEffectBatches } from './BoardEffectBatches.js';
 import { createBoardEffect3D } from './BoardEffect3D.js';
 import { createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
 import { createDuelistGestureController } from './DuelistAvatarGestures.js';
@@ -1363,7 +1364,8 @@ export class RealDuelScene3D {
       retire = this._combatEffects.findIndex(other => other.boardKind);
       if (retire < 0) return false;
     }
-    const effect = createBoardEffect3D({ kind, anchor, source, amount });
+    this._boardBatches ??= new BoardEffectBatches(this.scene);
+    const effect = createBoardEffect3D({ kind, anchor, source, amount, batches:this._boardBatches });
     if (!effect) return false;
     if (retire >= 0) this._retireCombatEffect(this._combatEffects.splice(retire, 1)[0]);
     this._resumeCombatEffectClock();
@@ -1690,6 +1692,7 @@ export class RealDuelScene3D {
     if (!this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
       return false;
     }
+    this._boardBatches?.update();
     this.renderer.render(this.scene, this.camera);
     return true;
   }
@@ -1703,6 +1706,7 @@ export class RealDuelScene3D {
     this._duelistGestureEvents = new WeakSet();
     this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
     this._releaseArenaShadows();
+    this._boardBatches = null;
     disposeObject3D(this.scene);
     this.scene?.clear?.();
     this.renderer?.renderLists?.dispose?.();

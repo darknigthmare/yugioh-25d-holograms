@@ -1011,8 +1011,8 @@ export class RealDuelView {
     } else if (['activate', 'activate-monster-effect'].includes(event.type) && event.nativeChain === true
       && Number.isInteger(event.linkNumber) && event.linkNumber >= 1 && event.linkNumber <= 256) {
       publicId = `native-public-chain:${this._animationChainSequence}:${event.linkNumber}`;
-    } else if (event.type === 'native-mass-destruction' && Number.isInteger(event.linkNumber)) {
-      publicId = `native-public-destruction:${this._animationChainSequence}:${event.linkNumber}`;
+    } else if (['native-mass-destruction','native-mass-move'].includes(event.type) && Number.isInteger(event.linkNumber)) {
+      publicId = `native-public-group:${this._animationChainSequence}:${event.linkNumber}`;
     }
     if (publicId && this._animationPublicIds.has(publicId)) return false;
     const remember = () => {

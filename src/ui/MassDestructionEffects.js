@@ -61,7 +61,41 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
-  if (shape === 'burst-stream' || shape === 'dark-magic') {
+  if (shape === 'return-wind' || shape === 'return-mirror') {
+    // Lift a blank outline from each vacated slot. The arc fades before
+    // reaching either hand, so it cannot single out a card in a private fan.
+    const wind = shape === 'return-wind';
+    layer('return-echoes',new THREE.RingGeometry(.48,.53,wind ? 32 : 4),material,3,(t,a,k) => {
+      const u = clamp((t-k*.071)/.8);
+      pose.position.y += .14 + u*u*3.1;
+      pose.rotation.set(Math.PI/2-.65*u,0,a+u*(wind ? TAU : .72));
+      pose.scale.set(1.42*pulse(u),2*pulse(u),1);
+    });
+    layer('return-streams',new THREE.TorusGeometry(.61,.034,5,24,Math.PI*1.14),brightMaterial,3,(t,a,k) => {
+      const u = clamp((t-k*.06)/.83);
+      pose.position.y += .15+u*2.35;
+      pose.rotation.set(Math.PI/2+.24,0,a+u*(wind ? -TAU : 1.72));
+      pose.scale.setScalar(pulse(u)*(1.96-u));
+    });
+  } else if (shape === 'banish-rift' || shape === 'banish-grid') {
+    const grid = shape === 'banish-grid';
+    layer('banish-portals',new THREE.TorusGeometry(.65,.067,6,grid ? 4 : 32),material,2,(t,a,k) => {
+      const u = clamp(t*1.16-k*.12);
+      pose.position.y += .14+1.24*(1-u);
+      pose.rotation.set(Math.PI/2,0,(grid ? Math.PI/4 : a)+u*1.6);
+      pose.scale.setScalar(1.7*pulse(u));
+    });
+    layer('banish-fragments',new THREE.OctahedronGeometry(.11),brightMaterial,8,(t,a,k) => {
+      const u = clamp(t*1.36-k*.036);
+      const radius = 1.31*(1-u*u);
+      const theta = a+(grid ? 0 : TAU*u);
+      pose.position.x += radius*Math.cos(theta);
+      pose.position.z += radius*Math.sin(theta);
+      pose.position.y += .14+1.97*(1-u);
+      pose.rotation.set(.63,theta,.39);
+      pose.scale.set(.8*pulse(u),2.34*pulse(u),.8*pulse(u));
+    });
+  } else if (shape === 'burst-stream' || shape === 'dark-magic') {
     const arcane = shape === 'dark-magic';
     const paths = slots.map(slot => slot.clone().setY(.28));
     const axes = paths.map(path => new THREE.Quaternion().setFromUnitVectors(up,path.clone().normalize()));

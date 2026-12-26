@@ -1,4 +1,4 @@
-import { publicDestruction } from './PublicDuelVisuals.js';
+import { publicGroupResult } from './PublicDuelVisuals.js';
 import { nativeBoardTargetSelector } from './NativeDuelBoardInteractionModel.js';
 import { publicBoardEffect, boardEffectKey } from './PublicBoardEffect.js';
 import { DuelRecap, battleStepLabel } from './DuelRecap.js';
@@ -7,6 +7,7 @@ const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
+const groupSymbols = { hand:'↶',banished:'◈',destruction:'✷' };
 const effects = {
   'token-tribute':'↑', 'token-cost':'−', 'token-release':'⇡', 'token-departure':'✧',
   'token-link':'↗', 'token-synchro':'◎', 'token-fusion':'∞', 'token-ritual':'△',
@@ -294,20 +295,24 @@ export class DuelHUD {
       if (result.rollId) this.rollId = result.rollId;
       this.present(result, event.target);
     }
-    if (event.type === 'native-mass-destruction') {
-      const result = publicDestruction(event);
-      const key = 'destruction:'+event.linkNumber;
+    if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
+      const result = publicGroupResult(event);
+      const key = 'group:'+event.linkNumber;
       if (!result || this.keys.has(key)) return;
       this.keys.add(key);
       const { slots } = result;
-      const title = (slots.length === 1 ? '1 destruction' : slots.length+' destructions')+' · Maillon '+event.linkNumber;
+      const kind = result.destination || 'destruction';
+      const many = slots.length > 1;
+      const label = kind === 'hand' ? (many ? 'retours en main' : 'retour en main')
+        : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
+      const title = slots.length+' '+label+' · Maillon '+event.linkNumber;
       const positions = slots.map(zoneCaption);
       this.recap.record('zone',title,positions,'zone',slots.map(slot => slot.owner));
-      this.writeCaption('destruction',title,positions.join(' / '));
+      this.writeCaption(kind,title,positions.join(' / '));
       if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
       for (const slot of slots) {
         const zone = effectZone(this.doc,slot);
-        if (zone) this.markZone(zone,{kind:'destruction'});
+        if (zone) this.markZone(zone,{kind});
       }
       return;
     }
@@ -384,7 +389,7 @@ export class DuelHUD {
     layer.setAttribute('aria-hidden', 'true');
     const symbol = this.doc.createElement('b');
     const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
-    symbol.textContent = (arrow ? '➜' : fx.kind === 'destruction' ? '✷' : effects[fx.kind]) + (fx.amount || '');
+    symbol.textContent = (arrow ? '➜' : groupSymbols[fx.kind] || effects[fx.kind]) + (fx.amount || '');
     if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
     if (fx.linkNumber && (fx.kind === 'resolve' || fx.kind.startsWith('negate-'))) {
       symbol.dataset.link = 'M' + fx.linkNumber;

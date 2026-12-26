@@ -35,6 +35,11 @@ PAYMENT_OPENING = [TOKUSANO, SKULL, BEAST, DRAGON, BEAST]
 # Time Wizard (2) and three interchangeable copies of Mystic Tomato (4).
 WIZARD = '71625222'
 TRIPLE_OPENING = [TOKUSANO, BEAST, WIZARD, BEAST, BEAST]
+# Two Pot of Greed draws in Duel libre leave six monsters to choose from.
+# Kuriboh (1), Time Wizard (2), Slime Toad (2), Mammoth Graveyard (3).
+POT, KURIBOH, TOAD, MAMMOTH = '55144522', '40640057', '68638985', '40374923'
+LONG_OPENING = [TOKUSANO, POT, POT, WIZARD, WIZARD]
+LONG_DRAWS = [TOAD, KURIBOH, MAMMOTH, WIZARD]
 SHELL = '33365932'
 EFFECT_OPENING = [GENTRUDE, TYPHOON, ANCHAMOUFRITE, *xyz.OPENING[3:]]
 GY_OPENING = [*xyz.OPENING[:2], FOOLISH, *xyz.OPENING[3:]]
@@ -51,6 +56,12 @@ def fixture(scenario):
         opening = TRIPLE_OPENING if scenario == 'triple' else PAYMENT_OPENING
         for index, code in zip([11, 14, 18, 4, 25], opening):
             deck['main'][index] = code
+    elif scenario in ('four', 'five'):
+        for index, code in zip([11, 14, 18, 4, 25, 24, 26, 39, 10], LONG_OPENING + LONG_DRAWS):
+            deck['main'][index] = code
+        if scenario == 'four':
+            deck['main'][26] = BEAST
+        assert max(Counter(deck['main']).values()) <= 3
     elif scenario == 'extra-effect':
         for index, code in zip([11, 14, 18], EFFECT_OPENING):
             deck['main'][index] = code
@@ -94,11 +105,12 @@ def run(page, url, out, view, scenario):
         assert page.locator(f'{selector}.board-decision-selected').count() == 1
         click('.board-decision-confirm')
 
-    page.locator('input[name="game-mode"][value="strict"]').check()
+    mode = 'native' if scenario in ('four', 'five') else 'strict'
+    page.locator(f'input[name="game-mode"][value="{mode}"]').check()
     click('[data-deck-id="custom"]')
     ui.wait_until(page, '()=>!document.querySelector("#btn-start-duel").disabled', timeout=60)
     assert page.locator('#deck-validity-badge').inner_text() == 'Deck valide'
-    assert page.locator('input[name="game-mode"][value="strict"]').is_checked()
+    assert page.locator(f'input[name="game-mode"][value="{mode}"]').is_checked()
     click('#btn-start-duel')
     click('#decision-options button:has-text("JE COMMENCE")')
     page.locator('#start-modal').wait_for(state='hidden')
@@ -165,6 +177,68 @@ def run(page, url, out, view, scenario):
             id:e.dataset.id, uid:e.dataset.uid, enabled:e.getAttribute('aria-disabled')==='false'
         }))""")
 
+    if scenario in ('four', 'five'):
+        assert hand() == Counter(LONG_OPENING)
+        for _ in range(2):
+            board.place(page, POT, 'spell', touch, view['trace'])
+        drawn = [TOAD, KURIBOH if scenario == 'five' else BEAST, MAMMOTH, WIZARD]
+        assert hand() == Counter([TOKUSANO, WIZARD, WIZARD, *drawn]), hand()
+        click(f'#player-hand .card-entity[data-id="{TOKUSANO}"]')
+        click('.player-s-zone.active-zone')
+        click('#btn-action-faceup')
+        board.wait_dock(page, 'CHOISIR LES MATÉRIELS')
+        target = '#player-hand .board-decision-target'
+        copies = page.locator(target + f'[data-id="{WIZARD}"]')
+        ids = copies.evaluate_all('els=>els.map(e=>e.dataset.uid)')
+        assert len(set(ids)) == 3
+        def choose(item):
+            item.scroll_into_view_if_needed()
+            item.tap() if touch else item.click()
+        def monster(code):
+            return page.locator(target + f'[data-id="{code}"]')
+        def ranks():
+            return copies.evaluate_all('els=>els.map(e=>e.dataset.decisionOrder||null)')
+        cards = [monster(MAMMOTH), copies.first, monster(TOAD), copies.nth(1)]
+        if scenario == 'five':
+            cards.insert(0,monster(KURIBOH))
+        else:
+            cards[0] = monster(BEAST)
+        confirm = page.locator('.board-decision-confirm')
+        for item in cards:
+            assert confirm.is_disabled()
+            choose(item)
+        assert confirm.is_enabled()
+        rank = 3 if scenario == 'five' else 2
+        expected = '1 + 3 + 2 + 2 + 2 = 10' if scenario == 'five' else '4 + 2 + 2 + 2 = 10'
+        assert expected in page.inner_text('.board-decision-status')
+        assert ranks() == [str(rank), str(len(cards)), None]
+        swaps = page.locator('.board-pick-swap')
+        assert swaps.count() == len(cards)
+        layout = page.locator('.board-picks').evaluate('''s=>({
+            width:s.clientWidth,total:s.scrollWidth, height:s.clientHeight, rows:s.scrollHeight,
+            controls:[...s.querySelectorAll('button')].map(e=>[e.offsetWidth,e.offsetHeight])
+        })''')
+        view.update(layout=layout, selected=len(cards), equation=expected)
+        capture(scenario+'-payment')
+        if touch:
+            assert layout['width'] >= layout['total'] - 1 and layout['height'] >= layout['rows'] - 1, layout
+            assert len(layout['controls']) == len(cards) * 2 and all(min(size) >= 44 for size in layout['controls'])
+        choose(swaps.nth(rank-1))
+        assert confirm.is_disabled() and copies.last.get_attribute('data-payment-ready') == 'true'
+        choose(copies.last)
+        assert ranks() == [None, str(len(cards)), str(rank)]
+        click('.board-selection-undo')
+        assert ranks() == [str(rank), str(len(cards)), None]
+        choose(swaps.nth(rank-1))
+        choose(copies.last)
+        assert confirm.is_enabled() and count('gy') == 2
+        choose(confirm)
+        settle()
+        assert count('gy') == 3 + len(cards) and count('deck') == 29 and sum(hand().values()) == 8 - len(cards)
+        remaining = page.locator(f'#player-hand .card-entity[data-id="{WIZARD}"]').get_attribute('data-uid')
+        assert remaining == ids[0]
+        view.update(initialCopies=ids, retained=remaining)
+        return
     if scenario == 'triple':
         assert hand() == Counter(TRIPLE_OPENING)
         click(f'#player-hand .card-entity[data-id="{TOKUSANO}"]')
@@ -528,6 +602,10 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--four', dest='scenario', action='store_const', const='four',
+                       help='Pay with four materials in Duel libre')
+    modes.add_argument('--five', dest='scenario', action='store_const', const='five',
+                       help='Pay with five materials in Duel libre')
     modes.add_argument('--triple', dest='scenario', action='store_const', const='triple',
                        help='Pay with three cards and replace the middle choice by an identical copy')
     modes.add_argument('--payment', dest='scenario', action='store_const', const='payment',

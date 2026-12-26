@@ -10,18 +10,20 @@ const galaxy = 93717133, utopia = 84013237, waboku = 12607053, drain = 82732705;
 const mirror = 44095762, wiretap = 34507039, jammer = 19252988, bribe = 77538567, tools = 3819470;
 const tenyi = 39730727, mound = 269012, soul = 48680970, catastor = 26593852, drill = 71218746;
 const falcon = 86221741, chaos = 55410871, beelze = 34408491, ehren = 44178886;
-const xyzMaterials = new Map([
+export const xyzMaterials = new Map([
   [mist, [15401633,15401633,15401633]], [shark, [85639257,85639257]],
   [prime, [blue,galaxy]], [lightning, [celtic,celtic]], [splash, [70781052,70781052,70781052]]
 ]);
 
-async function duel({resources,coreModule:C}, core, trial, run) {
+export async function duel({resources,coreModule:C}, core, trial, run, choose = null) {
   const { OcgMessageType:M } = C;
   const messages = [];
   const all = type => messages.filter(m => m.type === type);
   const game = new NativeDuelGame({
     onDecision(request) {
       const p = game.pendingNativeDecision;
+      const decision = choose?.(p,request,messages,game);
+      if (decision !== undefined) return decision;
       if (p.type === M.SELECT_CHAIN) {
         const last = game.runtime.queryField().chain.at(-1);
         if (trial.depth && last?.triggering_controller === game.controllerForSide('opponent')) return 0;

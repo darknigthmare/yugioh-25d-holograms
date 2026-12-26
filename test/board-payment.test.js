@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardPaymentExample } from '../src/ui/BoardPayment.js';
+import { boardPaymentExample, boardPaymentExamples } from '../src/ui/BoardPayment.js';
 
 function example(goal, rows, exact = true, must = []) {
   return boardPaymentExample({ paymentTarget: goal, paymentExact: exact,
@@ -36,4 +36,30 @@ test('examples agree with all attainable totals for five two-valued materials, i
       assert.ok(actual.amounts.every((n, i) => weights[i].includes(n)));
     }
   }
+});
+
+test('alternate examples preserve mandatory weights and remove duplicates across four picks', () => {
+  const request = { paymentTarget: 7, paymentExact: true, includedCandidates: [{ nativeWeights: [1, 2] }] };
+  const picks = [[1, 2], [1, 2], [1, 2], [1, 1]].map(weights => ({ weights }));
+  const all = boardPaymentExamples(request, picks);
+  assert.deepEqual(all[0], boardPaymentExample(request, picks));
+  assert.equal(all.length, 6);
+  assert.equal(new Set(all.map(ex => ex.expression)).size, 6);
+  for (const ex of all) {
+    assert.match(ex.expression, /^\([12]\) \+ [12] \+ [12] \+ [12] \+ 1 = 7$/);
+    assert.equal(ex.amounts.length, 4);
+  }
+  assert.deepEqual(boardPaymentExamples({ ...request, paymentTarget: 33 }, picks), []);
+});
+
+test('overpayment examples keep the minimum first and bound enumeration independently of native legality', () => {
+  const request = { paymentTarget: 10, paymentExact: false };
+  const picks = [[1, 2], [2, 4], [3, 5], [1, 2]].map(weights => ({ weights }));
+  const all = boardPaymentExamples(request, picks);
+  assert.equal(all[0].amounts.reduce((sum, n) => sum + n, 0), 10);
+  assert.ok(all.every(ex => ex.amounts.reduce((sum, n) => sum + n, 0) >= 10));
+  const long = Array.from({ length: 9 }, () => ({ weights: [1, 2] }));
+  assert.deepEqual(boardPaymentExamples(request, long), [boardPaymentExample(request, long)]);
+  assert.deepEqual(boardPaymentExamples({ paymentTarget: 4, paymentExact: true },
+    [{ weights: [1, 3] }, { weights: [1, 3] }, { weights: [0, 2] }]).map(row => row.amounts), [[1, 1, 2]]);
 });

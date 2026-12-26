@@ -1,4 +1,5 @@
 import { decodeReplay, encodeReplay, MAX_DUEL_RESPONSES, replayChecksum } from '../core/native/NativeDuelReplay.js';
+import { getMission, getMissionStatus } from '../content/SoloCampaign.js';
 import { MatchController } from './MatchController.js';
 import { TCGMatchClock } from './TCGMatchClock.js';
 
@@ -32,11 +33,25 @@ export function readDuelSave(text) {
     || !decks(record.main, 40, 60) || !decks(record.extra, 0, 15) || !decks(record.shuffled, 40, 60)
     || (state.match !== null && (typeof state.match !== 'string' || state.mode !== 'strict'))
     || (state.clock !== null && !state.match)) invalid();
+  if (state.campaign != null) {
+    const mission = getMission(state.campaign.id);
+    if (!mission || state.mode !== 'strict' || state.match !== null
+      || state.difficulty !== mission.aiDifficulty || record.startingPlayer !== mission.firstPlayerId
+      || typeof state.campaign.resultId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(state.campaign.resultId)) invalid();
+  }
   return state;
 }
 
-export function resolveDuelSave(state, engineOptions) {
+export function resolveDuelSave(state, engineOptions, progress) {
   const { record } = state;
+  if (state.campaign) {
+    const { id, resultId } = state.campaign;
+    if (!Array.isArray(progress?.processedResultIds) || !getMissionStatus(progress, id)?.unlocked
+      || progress.processedResultIds.includes(resultId)) invalid();
+    // initGameInstance rebuilds the exact decks from the mission definition.
+    // The core verifies every identifier, order, shuffle and choice on replay.
+    return { controller: null, launch: null, mission: getMission(id) };
+  }
   if (state.match !== null) {
     const controller = MatchController.deserialize(state.match, { engineOptions });
     const launch = controller.getDuelLaunchConfig();
@@ -52,4 +67,61 @@ export function resolveDuelSave(state, engineOptions) {
     decks[side] = { mainDeck: record.main[i].map(resolve), extraDeck: record.extra[i].map(resolve) };
   }
   return { controller: null, launch: null, decks };
+}
+
+// A selection is not a response. Keep only the indices offered by one
+// verified prompt, never pictures, labels, wire references or hand slots.
+const partialKinds = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE']);
+export function partialSelection(record, request, values) {
+  if (!record || !partialKinds.has(request?.nativeKind) || !request.multiple || request.side !== 'player'
+    || !Array.isArray(values) || !values.length || values.length > 255
+    || !Array.isArray(request.candidates) || values.length > (request.maximum ?? request.candidates.length)) return null;
+  const accepted = [];
+  for (const value of values) {
+    if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,2})$/.test(value) || accepted.includes(value)
+      || !request.candidates.some(card => card.uid === value)
+      || (request.canAddToSelection && !request.canAddToSelection(accepted, value))) return null;
+    accepted.push(value);
+  }
+  return { trace: record.trace, kind: request.nativeKind, values: accepted };
+}
+
+export function restoredSelection(record, request, saved) {
+  if (!saved || saved.kind !== request.nativeKind || saved.trace !== record?.trace) return [];
+  return partialSelection(record, request, saved.values)?.values ?? [];
+}
+
+// Buffer only public messages. Publish after the engine has verified the
+// complete transcript. Rebuild mission objectives using the same tracker
+// as live play, without persisting user-editable counts or achievement flags.
+export function replayHistory(tracker, limit) {
+  const logs = [{ message: 'Le duel commence !', type: 'duel-start' }];
+  const chain = [];
+  let locks = null;
+  return {
+    observe(state, messages) {
+      tracker?.observeState(state);
+      for (const { events, logs: entries } of messages) {
+        for (const event of events) {
+          if (event.private || event.type === 'inspect') continue;
+          tracker?.recordAnimation(event);
+          if (event.type === 'field-disabled') locks = event;
+          if (event.type === 'chain-pop' && event.linkNumber === 1) chain.length = 0;
+          if (['chain-pop', 'chain-end', 'chain-negated', 'chain-resolve', 'target'].includes(event.type)
+            || (chain.length && ['swap', 'move'].includes(event.type) && chain.at(-1).type !== 'chain-end')) {
+            chain.push(event);
+          }
+        }
+        logs.push(...entries);
+        if (logs.length > limit) logs.splice(0, logs.length - limit);
+      }
+    },
+    publish(addLog, board, controller) {
+      for (const { message, type } of logs) addLog(message, type);
+      if (locks) board.handle(locks, controller);
+      for (const event of chain) board.handle(event, controller);
+      logs.length = chain.length = 0;
+      locks = null;
+    }
+  };
 }

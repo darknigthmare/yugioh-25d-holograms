@@ -1,4 +1,4 @@
-import { publicDestruction } from './PublicDuelVisuals.js';
+import { publicGroupResult } from './PublicDuelVisuals.js';
 import { publicBoardEffect, publicBoardTransfer, publicDeckSignal, publicMonsterSignal, publicPileArrival } from './PublicBoardEffect.js';
 
 // Pure projection of public announcements. No card, private hand position,
@@ -121,8 +121,8 @@ export function resolveDuelSoundCue(event) {
     if (!signal) return null;
     return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
   }
-  if (event.type === 'native-mass-destruction') {
-    const result = publicDestruction(event);
+  if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
+    const result = publicGroupResult(event);
     if (!result) return null;
     // One impact for the entire resolving link, centred on the affected side.
     const balance = result.slots.reduce((sum,slot)=>sum+(slot.owner === 'player' ? 1 : -1),0);
@@ -142,6 +142,14 @@ export function resolveDuelSoundCue(event) {
 // Original, sample-free motifs. Each voice is [onset ms, Hz, duration ms,
 // optional final Hz, optional waveform]. The audio clock handles all timing.
 const phrases = {
+  'mass-trunade': [[0,193,375,817,'triangle'],[83,299,342,983],[213,1550,151,519]],
+  'mass-hey-trunade': [[0,277,187,1152],[96,345,213,1471,'triangle'],[290,1244,155,694]],
+  'mass-storming-mirror': [[0,1640,190,224],[87,156,460,1340],[165,376,450,1578,'triangle']],
+  'mass-retreat': [[0,830,125,625],[115,637,107,512],[213,443,276,987,'triangle']],
+  'mass-dark-mirror': [[0,940,470,62],[67,548,379,71,'triangle'],[309,151,321,42]],
+  'mass-system-down': [[0,1388,82,312],[95,976,84,219],[189,544,371,66,'triangle']],
+  'mass-over-capacity': [[0,127,171,863,'triangle'],[91,1291,120,143],[184,744,216,72]],
+  'mass-sword-flash': [[0,390,110,2115],[61,1603,308,140,'triangle'],[218,538,234,86]],
   link: [[0, 392, 91, 494, 'triangle'], [40, 784, 162], [45, 1175, 99]],
   resolve: [[0, 720, 72, 1150, 'triangle'], [39, 1140, 156, 520], [84, 438, 152, 422]],
   'activation-negated': [[0, 932, 101, 233, 'triangle'], [53, 207, 141, 98], [18, 1230, 48, 147, 'square'], [90, 139, 149, 69, 'triangle']],

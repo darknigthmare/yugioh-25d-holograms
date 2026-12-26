@@ -1,5 +1,5 @@
 const SIDES = ['player', 'opponent'];
-import { MASS_PROFILES } from './MassDestructionProfiles.js';
+import { MASS_PROFILES, MOVE_PROFILES, moveDestination } from './MassDestructionProfiles.js';
 const BOARD_SLOT_COUNTS = Object.freeze({ main: 5, spell: 5, extra: 2, field: 1 });
 const SUMMON_VISUAL_PROFILES = Object.freeze({
   fusion: 'fusion-summon', synchro: 'synchro-summon', xyz: 'xyz-summon',
@@ -80,7 +80,7 @@ function publicSummonDetail(event) {
   }
 }
 
-function publicDestructionSlots(slots) {
+function publicGroupSlots(slots) {
   // Two rows of five per side, two Field Zones and two shared Extra Zones.
   if (!Array.isArray(slots) || !slots.length || slots.length > 24) return null;
   const refs = [];
@@ -100,15 +100,21 @@ function publicDestructionSlots(slots) {
 
 // The HUD and audio mixer use the same validated slot list as the 3D view.
 // A source can be public even when one or more destroyed cards were Set.
-export function publicDestruction(event) {
-  if (event?.type !== 'native-mass-destruction' || concealed(event) || event.resolved !== true
+export function publicGroupResult(event) {
+  const move = event?.type === 'native-mass-move';
+  if ((!move && event?.type !== 'native-mass-destruction') || concealed(event) || event.resolved !== true
     || event.negated === true || !SIDES.includes(event.sourceSide)
     || !Number.isInteger(event.sourceZoneIndex) || event.sourceZoneIndex < 0 || event.sourceZoneIndex >= 5
     || !Number.isInteger(event.linkNumber) || event.linkNumber < 1 || event.linkNumber > 255) return null;
-  const slots = publicDestructionSlots(event.slots);
+  const slots = publicGroupSlots(event.slots);
   if (!slots || concealed(event.card)) return null;
   const id = event.card.id;
   if (!['string','number'].includes(typeof id) || !/^\d{1,9}$/.test(id)) return null;
+  if (move) {
+    const destination = moveDestination(Number(id));
+    if (!destination || destination !== event.destination) return null;
+    return { profile:MOVE_PROFILES[Number(id)],slots,destination };
+  }
   const profile = MASS_PROFILES[Number(id)];
   return profile ? { profile,slots } : null;
 }
@@ -239,8 +245,8 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     ({ kind, profile, poseKind: targetPoseKind } = fieldVisual);
     ruleChange = publicFieldRuleChange(event, fieldVisual.changeKind);
     if (fieldVisual.changeKind && !ruleChange) return null;
-  } else if (type === 'native-mass-destruction') {
-    const result = publicDestruction(event);
+  } else if (type === 'native-mass-destruction' || type === 'native-mass-move') {
+    const result = publicGroupResult(event);
     if (!result) return null;
     card = publicCard(event.card);
     profile = result.profile;
@@ -279,6 +285,9 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     // the subsequent successful field-source-change, after resolution.
     if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
       || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
+    if (type === 'activate' && event.nativeChain === true && MOVE_PROFILES[Number(card?.id)]) {
+      profile = [42703248,64697431,18895832].includes(Number(card.id)) ? 'spell-rune' : 'trap-rune';
+    }
     if (type === 'activate' && event.nativeChain === true && MASS_PROFILES[Number(card?.id)]) {
       profile = [44095762, 53582587, 38411870, 1224927].includes(Number(card.id)) ? 'trap-rune' : 'spell-rune';
     }

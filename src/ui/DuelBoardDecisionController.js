@@ -1,4 +1,4 @@
-import { boardPaymentExample } from './BoardPayment.js';
+import { boardPaymentExamples } from './BoardPayment.js';
 import { centerBoardTarget, showBoardSelection } from './BoardSelectionGuide.js';
 import { renderChainRows } from './BoardDuelEvents.js';
 import { createPlacementMap, navigateBoardCards } from './BoardPlacement.js';
@@ -79,11 +79,12 @@ function validKnownChoices(request, selected) {
  * Returning false from show leaves the ordinary decision UI in charge.
  */
 export class DuelBoardDecisionController {
-  constructor({ documentRef = globalThis.document, hostElement, onFinish, onFallback, announce, cardImage, promptStamp } = {}) {
+  constructor({ documentRef = globalThis.document, hostElement, onFinish, onFallback, onSelectionChange, announce, cardImage, promptStamp } = {}) {
     this.documentRef = documentRef;
     this.host = hostElement ?? documentRef?.getElementById?.('board-decision-prompt');
     this.onFinish = onFinish;
     this.onFallback = onFallback;
+    this.onSelectionChange = onSelectionChange;
     this.announce = announce;
     this.cardImage = cardImage;
     this.promptStamp = promptStamp;
@@ -96,6 +97,20 @@ export class DuelBoardDecisionController {
   }
 
   get active() { return this._request !== null; }
+
+  // A replay can restore a local draft only for one-shot multiple prompts.
+  // Never save identities, an uncommitted swap or a step owned by the core.
+  selectedValues() {
+    return this._request?.multiple && selectionKinds.has(this._request.nativeKind)
+      ? [...this._selected] : null;
+  }
+
+  _selectionChanged() {
+    this._exampleIndex = 0;
+    this._updateSelection();
+    const values = this.selectedValues();
+    if (values) this.onSelectionChange?.(values);
+  }
 
   show(request, selected = []) {
     const placement = this._lastPlacement;
@@ -236,6 +251,8 @@ export class DuelBoardDecisionController {
     this._groupValue = undefined;
     this._planSnapshot = this._statusElement = this._actions = this._confirm = this._undo = null;
     this._selectionStrip = null;
+    this._exampleIndex = 0;
+    this._nextExample = null;
     this._placementMap = null;
     this._stepSelection = false;
     this._pileButtons = [];
@@ -481,6 +498,13 @@ export class DuelBoardDecisionController {
       this._selectionStrip.setAttribute('role', 'group');
       this._selectionStrip.setAttribute('aria-label', 'Sélection en cours. Touchez un choix pour le retirer.');
     }
+    if (this._selectionStrip && this._request.paymentTarget) {
+      this._nextExample = this._button('', 'board-payment-next', () => {
+        this._exampleIndex++;
+        this._updateSelection();
+      }, this.host);
+      this._nextExample.hidden = true;
+    }
     this._actions = this._append('div', 'board-decision-actions', '');
     for (const target of this._targets) this._decorateTarget(target);
     if (plan.anchor) this._decorate(plan.anchor, this._request.card?.label || this._request.card?.name || 'Carte concernée');
@@ -559,7 +583,7 @@ export class DuelBoardDecisionController {
           if (this._swaps.length) {
             const { before, after } = this._swaps.pop();
             this._selected = new Set([...this._selected].map(id => id === after ? before : id));
-            this._updateSelection();
+            this._selectionChanged();
             return;
           }
           const last = [...this._selected].at(-1);
@@ -949,7 +973,7 @@ export class DuelBoardDecisionController {
       this._swaps = [];
       this._selected.add(value);
     } else { this._status(`Limite de sélection atteinte (${bounds(this._request).maximum}).`); return; }
-    this._updateSelection();
+    this._selectionChanged();
   }
 
   _updateSelection() {
@@ -1054,7 +1078,18 @@ export class DuelBoardDecisionController {
       const choices = new Map(this._targets.flatMap(target => target.choices ?? [target])
         .map(item => [String(item.value), item]));
       const picks = values.map(value => choices.get(value));
-      if (weighted && valid && !editing && picks.length >= 2) example = boardPaymentExample(this._request, picks);
+      const examples = weighted && valid && !editing && picks.length >= 2 ? boardPaymentExamples(this._request, picks) : [];
+      if (examples.length) {
+        this._exampleIndex %= examples.length;
+        example = examples[this._exampleIndex];
+      }
+      if (this._nextExample) {
+        this._nextExample.hidden = examples.length < 2;
+        if (!this._nextExample.hidden) {
+          this._nextExample.textContent = `Autre calcul · ${this._exampleIndex + 1}/${examples.length} ›`;
+          this._nextExample.setAttribute('aria-label', `Voir une autre répartition des valeurs. Exemple ${this._exampleIndex + 1} sur ${examples.length}.`);
+        }
+      }
       this._showPicks(picks, example);
     }
     if (editing) {
@@ -1135,6 +1170,7 @@ export class DuelBoardDecisionController {
     const compact = !discard && selectionKinds.has(this._request.nativeKind)
       && picks.length >= 3 && picks.every(target => !target.pile);
     strip.classList.toggle('board-picks-compact', compact);
+    strip.classList.toggle('board-picks-grid', compact && picks.length >= 4 && picks.length <= 6);
     strip.hidden = !picks.length;
     strip.replaceChildren();
     for (const [index, target] of picks.entries()) {

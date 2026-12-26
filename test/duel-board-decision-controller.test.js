@@ -1745,3 +1745,88 @@ test('a later removal, a new prompt or list fallback cannot undo an edit from an
   button('decision-confirm').click();
   assert.deepEqual(f.results, [selected]);
 });
+
+test('selection snapshots track only actual removals, additions, replacements and undo on eligible requests', () => {
+  for (const type of [15, 20, 23]) {
+    const f = fixture();
+    const [a, b, c, d, copy] = [0, 1, 2, 3, 4].map(n => f.zone(n));
+    const snapshots = [];
+    f.controller.onSelectionChange = selected => {
+      snapshots.push([...selected]);
+      selected.length = 0; // A caller cannot change the active or next selection.
+    };
+    assert.equal(f.controller.selectedValues(), null);
+    const decision = translateNativePrompt({ type, player: 0, min: 4, max: 4, amount: 4, select_max: 0,
+      selects: [0, 1, 2, 3, 4].map(sequence => ({ controller: 0, location: 4, sequence, amount: 1, release_param: 1, code: 0 })) });
+    assert.ok(f.controller.show(decision.request, ['2', '0']));
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0']);
+    f.controller.selectedValues().pop();
+    f.controller.refresh();
+    assert.deepEqual(snapshots, []);
+    b.click(); d.click();
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0', '1', '3']);
+    const swap = () => f.host.querySelector('.board-pick-swap').click();
+    swap();
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0', '1', '3']);
+    f.controller.refresh();
+    swap();
+    assert.equal(snapshots.length, 2);
+    swap(); copy.click();
+    f.host.querySelector('.board-selection-undo').click();
+    a.click(); b.click(); c.click(); d.click();
+    assert.deepEqual(snapshots, [
+      ['2', '0', '1'], ['2', '0', '1', '3'], ['4', '0', '1', '3'], ['2', '0', '1', '3'],
+      ['2', '1', '3'], ['2', '3'], ['3'], []
+    ]);
+    f.controller.clear();
+    assert.equal(f.controller.selectedValues(), null);
+    assert.ok(f.controller.show(nativeChain()));
+    assert.equal(f.controller.selectedValues(), null);
+    assert.equal(snapshots.length, 8);
+    assert.deepEqual(f.results, []);
+  }
+});
+
+test('five variable materials cycle through complete examples without changing ranks, notifying persistence or answering', () => {
+  const f = fixture();
+  const picks = [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const d = translateNativePrompt({ type: 23, player: 0, min: 5, max: 5, amount: 7, select_max: 0,
+    selects: picks.map((_, sequence) => ({ controller: 0, location: 4, sequence, amount: (2 << 16) | 1, code: 0 })) });
+  const snapshots = [];
+  f.controller.onSelectionChange = values => snapshots.push(values);
+  assert.ok(f.controller.show(d.request));
+  const next = f.host.querySelector('.board-payment-next');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const ranks = ['3','2','1','4','0'];
+  for (const index of ranks) {
+    assert.equal(next.hidden, true);
+    picks[index].click();
+  }
+  assert.ok(f.host.querySelector('.board-picks-grid'));
+  const examples = new Set();
+  for (let n = 0; n < 10; n++) {
+    assert.equal(next.hidden, false);
+    assert.equal(confirm.disabled, false);
+    assert.deepEqual(f.controller.selectedValues(), ranks);
+    const amounts = f.host.querySelectorAll('.board-pick').map(el => el.getAttribute('data-payment-example'));
+    assert.equal(amounts.reduce((sum, amount) => sum + Number(amount), 0), 7);
+    examples.add(amounts.join());
+    assert.match(next.textContent, new RegExp((n + 1) + '/10'));
+    next.click();
+    f.controller.refresh();
+  }
+  assert.equal(examples.size, 10);
+  assert.equal(snapshots.length, 5);
+  assert.deepEqual(f.results, []);
+  assert.match(next.textContent, /1\/10/);
+  next.click();
+  picks[0].click();
+  assert.ok(next.hidden);
+  assert.ok(confirm.disabled);
+  picks[0].click();
+  assert.match(next.textContent, /1\/10/);
+  confirm.click();
+  next.click();
+  assert.deepEqual(f.results, [ranks]);
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [3, 2, 1, 4, 0] });
+});

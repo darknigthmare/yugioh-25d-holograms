@@ -86,16 +86,17 @@ export function setupArenaBenchmark(panel, save) {
     start.textContent = 'Arrêter le test';
     status.textContent = 'Préparation du plateau 3D…';
     try {
-      const [{RealDuelScene3D}, {createBoardEffect3D}] = await Promise.all([
-        import('./RealDuelScene3D.js'), import('./BoardEffect3D.js')
+      const [{RealDuelScene3D}, {createBoardEffect3D}, {BoardEffectBatches}] = await Promise.all([
+        import('./RealDuelScene3D.js'), import('./BoardEffect3D.js'), import('./BoardEffectBatches.js')
       ]);
       if (cancel !== abort) return;
       scene = new RealDuelScene3D({ hostElement:host, pixelRatioLimit:ratios[0] });
       scene.mount();
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
+      const batches = new BoardEffectBatches(scene.scene);
       for (const [i, use] of ['fusion','synchro','link'].entries()) {
-        const fx = createBoardEffect3D({kind:'token-'+use,anchor:[(i-1)*3,.62,1.4]});
+        const fx = createBoardEffect3D({batches,kind:'token-'+use,anchor:[(i-1)*3,.62,1.4]});
         scene.scene.add(fx.group);
         effects.push(fx);
       }
@@ -124,6 +125,7 @@ export function setupArenaBenchmark(panel, save) {
             const elapsed = now - (first ?? now);
             progress.value = (samples.length + Math.min(elapsed / 2400, 1)) / ratios.length;
             for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
+            batches.update();
             if (!scene.render()) return lose();
             if (elapsed < 2400 || intervals.length < 5) {
               frame = requestAnimationFrame(draw);

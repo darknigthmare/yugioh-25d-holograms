@@ -219,6 +219,14 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     else id = /trap/i.test(card.type || card.card_type || '') ? 'trap-rune' : 'spell-rune';
   }
   const profiles = {
+    'trunade': { color:'#47dfff', secondary:'#edfaff', duration:1060, shape:'return-wind' },
+    'hey-trunade': { color:'#64ffc7', secondary:'#ffffbc', duration:920, shape:'return-wind' },
+    'storming-mirror': { color:'#a997ff', secondary:'#c4ffff', duration:1160, shape:'return-mirror' },
+    'retreat': { color:'#febe47', secondary:'#ffffe0', duration:1020, shape:'return-mirror' },
+    'dark-mirror': { color:'#9751fa', secondary:'#fcafff', duration:1140, shape:'banish-rift' },
+    'system-down': { color:'#15cbea', secondary:'#ffe95a', duration:900, shape:'banish-grid' },
+    'over-capacity': { color:'#ff456c', secondary:'#fff3ae', duration:940, shape:'banish-grid' },
+    'sword-flash': { color:'#4b81ff', secondary:'#f0faff', duration:1020, shape:'banish-rift' },
     'dragon-burst': { color: '#9ceaff', secondary: '#ffffff', duration: 920, shape: 'beam' },
     'dragon-flame': { color: '#ff6633', secondary: '#ffe68d', duration: 900, shape: 'flame' },
     'dark-magic': { color: '#ae55ff', secondary: '#f287e7', duration: 950, shape: 'orb' },
