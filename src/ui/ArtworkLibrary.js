@@ -1,4 +1,5 @@
 import './ArtworkLibrary.css';
+import { frenchReviewDate, reviewedFrenchTitle } from './FrenchTitleReview.js';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
@@ -73,6 +74,7 @@ const layout = `
         <option value="missingFr">Sans titre ni alias français</option>
         <option value="missingFrTcg">Sans titre français · TCG</option>
         <option value="missingFrOutside">Sans titre français · Hors TCG</option>
+        <option value="missingFrCid">Sans titre français · CID à revérifier</option>
         <option value="missingFrNoCid">Sans titre français · CID à confirmer</option>
         <option value="noNumber">Numéro non attribué ou non confirmé</option><option value="history">Séries japonaises sans numéro</option><option value="noCode">Sans code d’édition</option></select>
     </div>
@@ -115,7 +117,13 @@ const layout = `
           <div id="al-reference"></div>
           <div id="al-alias"></div>
           <a id="al-announcement" hidden target="_blank" rel="noopener noreferrer"></a>
+          <p id="al-reviewed" hidden></p>
           <a id="al-review" hidden target="_blank" rel="noopener noreferrer"></a>
+          <nav id="al-review-nav" aria-label="Fiches à revérifier" hidden>
+            <button type="button" id="al-review-prev" aria-label="Fiche précédente">←</button>
+            <span id="al-review-position" aria-live="polite" aria-atomic="true"></span>
+            <button type="button" id="al-review-next">Fiche suivante →</button>
+          </nav>
           <div id="al-japanese" lang="ja"></div>
           <div id="al-other" lang="en"></div>
           <div id="al-history"></div>
@@ -244,13 +252,27 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }
     const {masterDuel, unnumbered} = row.identity;
     $('alias').textContent = masterDuel && masterDuel !== fr ? 'Nom français dans Master Duel · ' + masterDuel : '';
+    const reviewed = $('reviewed');
+    reviewed.hidden = !reviewedFrenchTitle(row);
+    reviewed.textContent = reviewed.hidden ? '' : 'Contrôle du ' + releaseLabel(frenchReviewDate) + ' · '
+      + (cid ? 'Aucun titre publié sur la fiche française de Konami.' : 'CID non confirmé. Aucune fiche française à consulter directement.')
+      + ' Aucun titre trouvé dans les deux index complémentaires.';
+    const reviewNav = $('review-nav');
+    reviewNav.hidden = $('scope').value !== 'missingFrCid';
+    if (!reviewNav.hidden) {
+      const index = matches.indexOf(row);
+      $('review-position').textContent = 'Fiche ' + (index+1) + ' / ' + matches.length;
+      $('review-prev').disabled = index<=0;
+      $('review-next').disabled = index+1>=matches.length;
+    }
     const review = $('review');
     review.hidden = !missingFrench(row);
     review.removeAttribute('href');
     review.textContent = '';
     if (!review.hidden) {
       review.href = frenchReference(card);
-      review.textContent = 'Titre français non confirmé · ' + (cid ? 'Vérifier la fiche française' : 'Rechercher par nom chez Konami') + ' ↗';
+      review.textContent = (reviewed.hidden ? 'Titre français non confirmé · ' : '')
+        + (cid ? 'Vérifier la fiche française' : 'Rechercher par nom chez Konami') + ' ↗';
     }
     $('history').replaceChildren(...unnumbered.map(({name,date,url,pid}) => {
       const link = document.createElement('a');
@@ -366,7 +388,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       message(updated ? 'Image choisie pour les Duels sur cet appareil.' : 'L’import a changé. Vérifiez la fiche.');
     },true);
   };
-  function render() {
+  function render(offset = 0) {
     const start = page * PAGE;
     const visible = matches.slice(start,start+PAGE);
     $('results').textContent = (visible.length ? fmt(start+1) + '–' + fmt(start+visible.length) + ' sur ' : '') + fmt(matches.length);
@@ -389,7 +411,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       };
       return tile;
     }));
-    select(visible[0]);
+    select(visible[offset]);
   }
   function filter() {
     const q = normalizeSearch($('search').value);
@@ -413,6 +435,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope.startsWith('missingFr') && !missingFrench(row)
         || scope === 'missingFrTcg' && row.limit == null
         || scope === 'missingFrOutside' && row.limit != null
+        || scope === 'missingFrCid' && (!row.identity.cid || !reviewedFrenchTitle(row))
         || scope === 'missingFrNoCid' && row.identity.cid
         || scope === 'noNumber' && row.identity.passcode
         || scope === 'history' && !row.identity.unnumbered.length
@@ -515,6 +538,22 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   $('close').onclick = dismiss;
   $('prev').onclick = () => { page--; render(); };
   $('next').onclick = () => { page++; render(); };
+  function stepReview(delta) {
+    const index = matches.indexOf(selected)+delta;
+    if ($('scope').value !== 'missingFrCid' || !matches[index]) return;
+    if (page === Math.floor(index/PAGE)) select(matches[index]);
+    else {
+      page = Math.floor(index/PAGE);
+      render(index%PAGE);
+    }
+    // Keep the new reference and its controls in view when the number
+    // of editions or the last grid page changes the height on mobile.
+    $('review').focus({preventScroll:true});
+    $('review-nav').scrollIntoView({block:'nearest'});
+    $('reviewed').scrollIntoView({block:'nearest'});
+  }
+  $('review-prev').onclick = () => stepReview(-1);
+  $('review-next').onclick = () => stepReview(1);
   for (const id of ['family','scope','filter']) $(id).onchange = filter;
   $('search').oninput = filter;
   $('add').onclick = async () => {

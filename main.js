@@ -8,7 +8,7 @@ import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/V
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
-import { encodeDuelSave, readDuelSave, resolveDuelSave, partialSelection, restoredSelection, replayHistory } from './src/ui/DuelResume.js';
+import { resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, partialSelection, restoredSelection, replayHistory } from './src/ui/DuelResume.js';
 import './src/ui/DuelResume.css';
 import { renderSideTools } from './src/ui/MatchSideDeck.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
@@ -2989,7 +2989,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       pendingSelection = null;
       if (game._record && request.multiple && request.nativeKind) {
         game.pendingSelectionRequest = request;
-        if (selection.length) persistActiveDuel(game._record, partialSelection(game._record, request, selection));
+        if (selection.length) persistActiveDuel(game.pendingSelectionRecord ?? game._record, partialSelection(game._record, request, selection));
       }
       return requestUiDecision(boardEvents.withContext(request), { selection });
     },
@@ -4373,9 +4373,9 @@ function showSavedDuel() {
     const state = readDuelSave(text);
     const mode = state.campaign ? 'Défi · ' + getMission(state.campaign.id).title
       : state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
+    const checkpoint = resumeCheckpointLabel(state);
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
-      + (state.record.priority ? ' · Priorité au Maillon '+state.record.priority
-        : state.record.confirmed ? ' · Choix confirmé' : state.selection ? ' · Sélection à terminer' : '')
+      + (checkpoint ? ' · ' + checkpoint : '')
       + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
     resumeButton.hidden = false;
   } catch {
@@ -4395,11 +4395,11 @@ function savePendingSelection(values) {
   if (!pendingDecisionResolver || !game?._record || !game.pendingSelectionRequest || !game._prompt
     || game._prompt !== game.runtime?.pendingPrompt || game._prompt.player !== game.playerController) return;
   if (matchClock?.expired) { finishMatchAtTime(); return; }
-  persistActiveDuel(game._record, partialSelection(game._record, game.pendingSelectionRequest, values));
+  persistActiveDuel(game.pendingSelectionRecord ?? game._record, partialSelection(game._record, game.pendingSelectionRequest, values));
 }
 
 // Updating a journal filter must never commit a new engine answer or replace a
-// partial selection. Even during an AI turn, edit only the last human checkpoint.
+// partial selection. Even during an AI turn, edit only the last saved checkpoint.
 duelHUD.recap.onFilterChange = filters => {
   if (!activeDuelInProgress || !lastDuelSave || readStoredValue(STORAGE_KEYS.activeDuel) !== lastDuelSave) return;
   try {

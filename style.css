@@ -6486,12 +6486,43 @@ body.modal-open .board-selection-guide { display:none; }
   color: #8afaff;
 }
 .board-xyz-material:not(:has(img:not([hidden]))) { padding-top: 21px; }
+.board-xyz-material:not(:has(img:not([hidden]))) span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.18;
+}
+.board-picks .board-xyz-pick span:first-child { display: block; overflow: visible; }
+@media (max-width: 1050px) {
+  .board-pile-cards.board-xyz-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-height: 138px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: none;
+  }
+  .board-decision-actions .board-xyz-options .board-pile-option {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    gap: 4px;
+    padding: 4px;
+  }
+  .board-xyz-options .board-pile-option img { width: 28px; height: 41px; }
+  .board-xyz-options .board-pile-option[aria-pressed="true"]::after { display: none; }
+  .board-picks .board-xyz-pick { flex: 1 0 100%; max-width: 100%; }
+}
 .board-xyz-material[aria-pressed="true"] { border-color: #ffda72; color: #ffda72; background: #302614; }
 .board-xyz-material[aria-pressed="true"]::after {
   content: attr(data-pick);
   position: absolute;
   right: 0;
-  bottom: 20px;
+  top: 0;
   background: #ffda72;
   color: #101623;
   padding: 2px 4px;

@@ -667,7 +667,8 @@ export class DuelBoardDecisionController {
 
   _renderPile(group) {
     const strip = this.documentRef.createElement('div');
-    strip.className = 'board-pile-cards';
+    const xyz = this._request.nativeKind === 'SELECT_CARD' && group.choices.every(c => c.materialNumber && c.name);
+    strip.className = 'board-pile-cards' + (xyz ? ' board-xyz-options' : '');
     strip.setAttribute('role', 'group');
     strip.setAttribute('aria-label', group.label);
     const filter = group.choices.length > 6 && this.documentRef.createElement('input');
@@ -679,7 +680,7 @@ export class DuelBoardDecisionController {
     if (group.choices.length > 2) {
       const hint = this.documentRef.createElement('span');
       hint.className = 'board-pile-swipe';
-      hint.textContent = 'Glissez pour voir la suite ↔';
+      hint.textContent = xyz ? 'Autres Matériels ↓' : 'Glissez pour voir la suite ↔';
       this._actions.appendChild(hint);
     }
     if (filter) {
@@ -725,7 +726,9 @@ export class DuelBoardDecisionController {
         }
       }
       const caption = this.documentRef.createElement('span');
-      caption.textContent = label;
+      // The stack heading already gives the side and zone. Keep the full
+      // native label on the button and use the public slot on small screens.
+      caption.textContent = xyz ? choice.materialNumber + '. ' + choice.name : label;
       button.appendChild(caption);
       this._pileButtons.push({ button, label, value });
     }
@@ -1209,6 +1212,7 @@ export class DuelBoardDecisionController {
         const active = this._pileButtons.find(item => item.value === target.value && !item.button.hidden);
         (active?.button ?? target.element).focus();
       }, row);
+      if (target.materialNumber && !editable) button.classList.add('board-xyz-pick');
       button.disabled = this._replacing !== null;
       button.setAttribute('aria-label', this._stepSelection ? target.label : `Retirer le choix ${index + 1} · ${target.label}`);
       button.title = button.getAttribute('aria-label');

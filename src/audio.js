@@ -178,7 +178,10 @@ export function playDuelCue(event) {
     const cue = resolveDuelSoundCue(event);
     if (!cue) return null;
     const priority = ['win', 'loss', 'tie', 'activation-negated', 'effect-negated', 'attack-negated'].includes(cue.id);
-    const ctx = effectContext(cue.id + ':' + cue.pitch, priority);
+    // A simultaneous return can start from both banished piles. Keep
+    // both stereo cues while coalescing repeats from the same origin.
+    const origin = event.type === 'native-field-return' ? ':' + event.sourceSide : '';
+    const ctx = effectContext(cue.id + ':' + cue.pitch + origin, priority);
     if (!ctx) return null;
     // Separate short motifs emitted in the same synchronous native batch.
     const delay = Math.min(recentCues.size - 1, 5) * .027;

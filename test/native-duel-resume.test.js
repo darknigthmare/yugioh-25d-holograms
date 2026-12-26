@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
-import { translateNativePrompt, resolveNativeDuelPrompt } from '../src/core/native/NativeDuelDecisions.js';
+import { NATIVE_DECISION_PROMPT_KINDS, translateNativePrompt, resolveNativeDuelPrompt } from '../src/core/native/NativeDuelDecisions.js';
+import { decisionCheckpoint, validDecisionCheckpoint, matchesDecision } from '../src/core/native/NativeDecisionCheckpoint.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
 import { decodeReplay, encodeReplay } from '../src/core/native/NativeDuelReplay.js';
-import { encodeDuelSave, readDuelSave, resolveDuelSave, replayHistory, restoredSelection, partialSelection } from '../src/ui/DuelResume.js';
+import { resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, replayHistory, restoredSelection, partialSelection } from '../src/ui/DuelResume.js';
 import { duelThreeSave } from '../scripts/match-duel3-fixture.mjs';
 import { MatchController } from '../src/ui/MatchController.js';
 import { TCGMatchClock } from '../src/ui/TCGMatchClock.js';
@@ -123,6 +124,9 @@ test('an unfinished place selection is offered again without repeating a summon 
   assert.equal(original.nativeKind, 'SELECT_PLACE');
   const record = readDuelSave(source.save()).record;
   assert.equal(record.steps.length, 1);
+  assert.equal(record.pending,18);
+  assert.equal(resumeCheckpointLabel({record}), 'Choix en attente · zone');
+  assert.deepEqual(record, source.game.pendingSelectionRecord);
   let asked = 0;
   next.game.callbacks.onDecision = request => {
     asked++;
@@ -320,12 +324,63 @@ test('a confirmed zone survives an interruption before advance, without replayin
   assert.deepEqual(next.saves.at(-1),source.saves.at(-1));
   assert.throws(()=>readDuelSave(encodeDuelSave({...saved,record:confirmed,selection:{values:['1']}})));
   assert.throws(()=>readDuelSave(encodeDuelSave({...saved,record:{...confirmed,priority:1}})));
-  for(const patch of [{confirmed:15},{trace:confirmed.trace+1},{confirmed:null},{priority:1,confirmed:undefined}]) {
+  const {decision, ...legacy}=confirmed;
+  assert.equal(resumeCheckpointLabel({record:legacy}),'Choix confirmé');
+  const older=scenario('native');
+  t.after(()=>older.game.dispose());
+  older.game.callbacks.onDecision=()=>assert.fail('legacy answer repeated');
+  assert.ok(await older.game.startDuel(...older.args,{replay:legacy}),older.game.nativeError);
+  assert.deepEqual(older.snapshot(),source.snapshot());
+  for(const patch of [{confirmed:15},{trace:confirmed.trace+1},{confirmed:null},{priority:1,confirmed:undefined},
+    {decision:{...decision,link:2}}, {decision:{...decision,side:'opponent',link:1}}]) {
     const bad=scenario('native');
     try{
       assert.equal(await bad.game.startDuel(...bad.args,{replay:{...confirmed,...patch}}),false);
       assert.equal(bad.saves.length,0);
       assert.equal(bad.events.length,0);
     } finally { bad.game.dispose(); }
+  }
+});
+
+test('all supported decision kinds have distinct pending and confirmed boundaries', () => {
+  const links=[{},{},{}];
+  const chain={links,chainStatus:'building'};
+  const kinds=[12,13,14,15,16,18,19,20,21,22,23,24,25,26,132,140,141,142,143];
+  assert.equal(kinds.length,NATIVE_DECISION_PROMPT_KINDS.length);
+  for(const type of kinds) for (const confirmed of [false,true]) {
+    const prompt={type,player:1,selects:[{}]};
+    const checkpoint=decisionCheckpoint(prompt,1,chain,null,null,confirmed);
+    assert.equal(checkpoint[confirmed?'confirmed':'pending'],type);
+    const record={...checkpoint,steps:[[11,{}]],trace:11};
+    assert.ok(validDecisionCheckpoint(record));
+    assert.ok(matchesDecision(record,checkpoint));
+    assert.ok(!matchesDecision(record,decisionCheckpoint(prompt,1,chain,2,null,confirmed)));
+    assert.ok(!matchesDecision(record,decisionCheckpoint(prompt,1,chain,null,null,!confirmed)));
+    assert.match(resumeCheckpointLabel({record}),/^Maillon 3 · Choix (confirmé|en attente) · .+/);
+  }
+  for(const type of [10,11,16,99,undefined]) {
+    assert.equal(decisionCheckpoint({type,player:1,selects:[]},1,chain,null,null,true),null);
+  }
+});
+
+test('confirmation metadata is bounded, contextual and contains no opponent hint or choice', () => {
+  const chain={links:[{},{}],chainStatus:'building'};
+  const p={type:15,player:1};
+  const known={player:1,id:501n};
+  const checkpoint=decisionCheckpoint(p,1,chain,null,known,true);
+  assert.equal(resumeCheckpointLabel({record:checkpoint}),'Maillon 2 · Choix confirmé · défausse');
+  const other=decisionCheckpoint(p,0,chain,1,known,true);
+  assert.deepEqual(other.decision,{link:1,action:'choice',resolving:true,side:'opponent'});
+  assert.equal(resumeCheckpointLabel({record:other}),'Maillon 1 en résolution · Choix confirmé · adversaire');
+  assert.equal(decisionCheckpoint(p,0,chain,null,known,false),null);
+  assert.equal(decisionCheckpoint(p,0,{links:[],chainStatus:'idle'},null,known,true),null);
+  assert.equal(decisionCheckpoint(p,1,chain,null,{player:0,id:501n},true).decision.action,'choice');
+  const record={...other,steps:[[8,{}]],trace:8};
+  assert.ok(validDecisionCheckpoint(record));
+  for (const patch of [{link:0},{link:256},{action:'target'},{code:89631139},{side:'unknown'},{resolving:1}]) {
+    assert.equal(validDecisionCheckpoint({...record,decision:{...other.decision,...patch}}),false);
+  }
+  for (const patch of [{decision:null},{steps:[]},{pending:15},{confirmed:11},{trace:5},{priority:1}]) {
+    assert.equal(validDecisionCheckpoint({...record,...patch}),false);
   }
 });

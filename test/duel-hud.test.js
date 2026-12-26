@@ -430,3 +430,52 @@ test('returns from banishment preserve only public counts and distinguish Extra 
   ]);
   assert.ok(rows.every(row=>row.lines[0].includes('Cartes bannies × ')));
 });
+
+test('both Xyz hosts can leave after repeated exchanges without exposing card identities', () => {
+  const {hud,zone} = fixture();
+  const from = {owner:'player',zoneType:'main',zoneIndex:0};
+  const secondFrom = {...from,owner:'opponent'};
+  const notice = {type:'xyz-transfer-interrupted',from,secondFrom,linkNumber:1,hidden:false,faceDown:false,
+    nativeTransfer:true,resolved:true,controlLinks:[5,4]};
+  for (const patch of [{hidden:true},{private:true},{faceDown:true},{zoneType:'hand'},{zoneIndex:7}]) {
+    hud.handle({...notice,secondFrom:{...secondFrom,...patch},get card(){return trap();}});
+  }
+  assert.equal(hud.zoneHistory.children.length,0);
+  hud.handle(notice);
+  hud.handle(notice);
+  for (const side of ['player','opponent']) {
+    const entries = hud.recap.timeline.entries('zone',{side});
+    assert.equal(entries.length,1);
+    assert.deepEqual(entries[0].lines,['Les deux cibles ont quitté leur Zone Monstre · Vous · Monstre 1 et Adversaire · Monstre 1 · Contrôle modifié aux Maillons 5 puis 4']);
+  }
+  assert.equal(zone.children.length,0);
+  assert.equal(hud.zoneHistory.children.length,1);
+});
+
+test('Xyz history accepts distinct descending link numbers and ignores private or invalid values', () => {
+  const from = {owner:'player',zoneType:'main',zoneIndex:0};
+  const to = {...from,zoneIndex:2};
+  for (const controlLinks of [[4,3,2],[5,4],[4,2],[1,2],[5,5],[2,1],['4','3'],[4,trap],[256,2]]) {
+    const {hud} = fixture();
+    hud.handle({type:'xyz-transfer',from,to,nativeTransfer:true,hidden:false,faceDown:false,controlLinks,
+      get card(){return trap();}});
+    const [entry] = hud.recap.timeline.entries('zone',{side:'player'});
+    assert.equal(entry.lines[0].includes('Contrôle modifié aux Maillons '),[4,5].includes(controlLinks[0])
+      && Number.isInteger(controlLinks[1]) && controlLinks[1] < controlLinks[0]);
+  }
+});
+
+test('simultaneous field returns distinguish the two origin piles and temporary banishment', () => {
+  const {hud} = fixture();
+  for (const [group,sourceSide,count] of [[1,'player',5],[2,'opponent',5],[3,'player',1]]) {
+    const event = { type:'native-field-return', group, sourceSide, hidden:false, faceDown:false, resolved:true, summoned:group !== 3,
+      slots:Array.from({length:count}, (_,zoneIndex) => ({owner:sourceSide,zoneIndex,zoneType:'main'})),
+      get card() { return trap(); } };
+    hud.handle(event);
+    hud.handle(event);
+  }
+  const rows = hud.recap.timeline.rows;
+  assert.equal(rows.length,3);
+  assert.equal(rows.filter(row => row.title === '5 Invocations Spéciales depuis le bannissement').length,2);
+  assert.ok(rows.some(row => row.title === 'Retour sur le Terrain sans Invocation'));
+});

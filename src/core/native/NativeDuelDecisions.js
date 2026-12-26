@@ -1,4 +1,4 @@
-import { damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { calculationResponse, damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
 import { nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
@@ -44,6 +44,7 @@ const RACE_LABELS = ['Guerrier', 'Magicien', 'Elfe', 'Démon', 'Zombie', 'Machin
   'Bête Divine', 'Dieu Créateur', 'Wyrm', 'Cyberse', 'Illusion', 'Cyborg',
   'Chevalier Magique', 'Grand Dragon', 'Oméga Psychique', 'Guerrier Céleste', 'Galaxie'];
 
+export { kindOf as nativeDecisionKind };
 function kindOf(prompt, constants) {
   const messages = constants?.OcgMessageType ?? MESSAGE;
   return NATIVE_DECISION_PROMPT_KINDS.find(kind => messages[kind] === prompt?.type) ?? null;
@@ -578,7 +579,7 @@ function describeTransferDestination(request, origin, hint) {
 
 // Only two public Xyz targets announced for this resolving link can
 // establish a route. Generic attachment and detachment prompts stay generic.
-function describeTransfer(request, hosts, hint) {
+function describeTransfer(request, hosts, hint, controls) {
   const material = [578,578n].includes(hint);
   if (!material && ![532,532n].includes(hint)) return;
   if (request.minimum !== 1 || request.maximum !== 1 || request.side !== 'player'
@@ -589,16 +590,17 @@ function describeTransfer(request, hosts, hint) {
     host.owner === ref?.side && host.zoneIndex === ref.zoneIndex && !!ref.material === material
       && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
   if (!sources.length || sources.includes(undefined)) return;
+  const update = integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. ' : '';
   if (!material) {
     previewTransfer(request,sources.map(from => ({from,to:from === a ? b : a})));
     request.title = 'PILE DE DÉPART';
-    request.description = 'Choisissez le monstre qui cède un Matériel Xyz à l’autre cible.';
+    request.description = update + 'Choisissez le monstre qui cède un Matériel Xyz à l’autre cible.';
     return;
   }
   if (!sources.every(source => source === sources[0])) return;
   request.xyzRoute = routeLabel(sources[0],sources[0] === a ? b : a);
   request.title = 'TRANSFERT XYZ · ' + request.xyzRoute;
-  request.description = 'Choisissez le Matériel à transférer puis confirmez.';
+  request.description = update + 'Choisissez le Matériel à transférer puis confirmez.';
   request.confirmLabel = 'TRANSFÉRER';
 }
 
@@ -691,7 +693,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       };
       request.candidates = refs.map(weightedCandidate);
       if (kind === 'SELECT_CARD' && options.transferOrigin) describeTransferDestination(request, options.transferOrigin, options.selectionHint);
-      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint);
+      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint, options.transferControls);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
         const included = must.length === 1 ? 'Une carte obligatoire est déjà incluse.'
@@ -1037,6 +1039,10 @@ function optionalChainIndex(prompt, options) {
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
   const ownTiming = integer(prompt.hint_timing, 0, 0xffffffff) ? prompt.hint_timing : 0;
   const triggers = nativeTriggerOrder(prompt);
+  if (!triggers && options.battle) {
+    const response = calculationResponse(prompt,options);
+    if (response!==null) return response;
+  }
   const index = prompt.selects.findIndex(ref => {
     if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return false;
     // SelectEffectYesNo handles one optional trigger. When several occur
@@ -1100,6 +1106,23 @@ function randomHand() {
   return 1 + byte % 3;
 }
 
+// For a single release, compare only our own exposed monsters actually
+// offered as payment. Cost selection precedes CHAINING, so do not infer
+// the paying card from the previous Chain Link.
+function releaseIndex(cards,player,options) {
+  if (![500,500n].includes(options.selectionHint) || !cards.length || cards.some(ref =>
+    ref.controller!==player || ref.location!==4 || ![1,4].includes(ref.position)
+    || ref.overlay_sequence!=null)) return null;
+  let best = null;
+  for (const [index,ref] of cards.entries()) {
+    const live = options.resolveCard?.(ref);
+    const atk = live?.currentAtk ?? options.cardReader?.(ref.code)?.attack;
+    if (!Number.isFinite(atk)) return null;
+    if (!best || atk<best.atk) best = {index,atk};
+  }
+  return best.index;
+}
+
 /** Legal fallback using only offered choices and the public chain. */
 export function chooseNativeAIResponse(prompt, options = {}) {
   const translated = translateNativePrompt(prompt, { ...options, side: 'opponent', resolveCard: undefined });
@@ -1120,7 +1143,8 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
-      response = { type, indicies: discard ?? sanctuaryReplacementTarget(prompt, options)
+      const release = prompt.min===1 && prompt.max===1 ? releaseIndex(prompt.selects,prompt.player,options) : null;
+      response = { type, indicies: release!==null ? [release] : discard ?? sanctuaryReplacementTarget(prompt, options)
         ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
         ?? recoveryTarget(prompt, options)
         ?? primeDetachTarget(prompt, options)
@@ -1133,8 +1157,13 @@ export function chooseNativeAIResponse(prompt, options = {}) {
       response = indicies ? { type, indicies } : kind === 'SELECT_TRIBUTE' && prompt.can_cancel ? { type, indicies: null } : null;
       break;
     }
-    case 'SELECT_UNSELECT_CARD': response = { type, index: prompt.can_finish ? null : prompt.select_cards.length ? 0
-      : prompt.can_cancel ? null : prompt.unselect_cards.length ? 0 : null }; break;
+    case 'SELECT_UNSELECT_CARD': {
+      const release = !prompt.can_finish && prompt.max===1
+        ? releaseIndex(prompt.select_cards,prompt.player,options) : null;
+      response = { type, index: prompt.can_finish ? null : prompt.select_cards.length ? release ?? 0
+        : prompt.can_cancel ? null : prompt.unselect_cards.length ? 0 : null };
+      break;
+    }
     case 'SELECT_POSITION': response = { type, position: [...POSITION_LABELS.keys()].find(value => (prompt.positions & value) !== 0) }; break;
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': response = { type, places: nativeSelectablePlaces(prompt).slice(0, prompt.count) }; break;
     case 'SELECT_COUNTER': {

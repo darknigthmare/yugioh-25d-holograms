@@ -1,3 +1,5 @@
+import { validDecisionCheckpoint } from '../core/native/NativeDecisionCheckpoint.js';
+import { nativeDecisionKind } from '../core/native/NativeDuelDecisions.js';
 import { decodeReplay, encodeReplay, MAX_DUEL_RESPONSES, replayChecksum } from '../core/native/NativeDuelReplay.js';
 import { getMission, getMissionStatus } from '../content/SoloCampaign.js';
 import { MatchController } from './MatchController.js';
@@ -32,8 +34,7 @@ export function readDuelSave(text) {
     || !Array.isArray(record.steps) || record.steps.length > MAX_DUEL_RESPONSES
     || (record.priority !== undefined && (!Number.isInteger(record.priority) || record.priority < 1
       || record.priority > 255 || record.confirmed !== undefined || state.selection != null))
-    || (record.confirmed !== undefined && (!Number.isInteger(record.confirmed) || !record.steps.length
-      || state.selection != null))
+    || !validDecisionCheckpoint(record) || (record.confirmed !== undefined && state.selection != null)
     || !decks(record.main, 40, 60) || !decks(record.extra, 0, 15) || !decks(record.shuffled, 40, 60)
     || (state.match !== null && (typeof state.match !== 'string' || state.mode !== 'strict'))
     || (state.clock !== null && !state.match)) invalid();
@@ -44,6 +45,31 @@ export function readDuelSave(text) {
       || typeof state.campaign.resultId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(state.campaign.resultId)) invalid();
   }
   return state;
+}
+
+const decisionLabels = {
+  discard:'défausse', tribute:'Sacrifice', detach:'détachement', target:'cible',
+  SELECT_EFFECTYN:'activation de l’effet', SELECT_YESNO:'réponse', SELECT_OPTION:'option',
+  SELECT_CARD:'sélection de cartes', SELECT_UNSELECT_CARD:'sélection de cartes',
+  SELECT_CHAIN:'réponse à la Chaîne', SELECT_PLACE:'zone', SELECT_DISFIELD:'zone',
+  SELECT_POSITION:'position', SELECT_COUNTER:'compteurs', SELECT_SUM:'sélection de cartes',
+  SORT_CARD:'ordre des cartes', SORT_CHAIN:'ordre des effets',
+  ROCK_PAPER_SCISSORS:'pierre, feuille, ciseaux', ANNOUNCE_RACE:'Type', ANNOUNCE_ATTRIB:'Attribut',
+  ANNOUNCE_CARD:'annonce de carte', ANNOUNCE_NUMBER:'nombre'
+};
+
+// Only public Chain progress and generic choices. Never echo a stored hint,
+// value, position, card name or opponent action in the start screen.
+export function resumeCheckpointLabel({record,selection}) {
+  if (record.priority) return 'Priorité au Maillon ' + record.priority;
+  const {confirmed,pending,decision} = record;
+  if (!decision) return confirmed ? 'Choix confirmé' : selection ? 'Sélection à terminer' : '';
+  const status = confirmed ? 'Choix confirmé' : selection ? 'Sélection à terminer' : 'Choix en attente';
+  const kind = nativeDecisionKind({type:confirmed ?? pending});
+  const label = decision.side === 'opponent' ? 'adversaire'
+    : decisionLabels[decision.action] || decisionLabels[kind];
+  const link = decision.link ? 'Maillon ' + decision.link + (decision.resolving ? ' en résolution' : '') : '';
+  return [link,status,label].filter(Boolean).join(' · ');
 }
 
 export function resolveDuelSave(state, engineOptions, progress) {

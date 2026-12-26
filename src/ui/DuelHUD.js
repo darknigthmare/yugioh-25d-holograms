@@ -7,7 +7,7 @@ const sides = ['player', 'opponent'];
 const phases = { draw: 'Pioche', standby: 'Attente', main1: 'Main 1', battle: 'Combat', main2: 'Main 2', end: 'Fin' };
 const hands = ['', 'Ciseaux', 'Pierre', 'Feuille'];
 const changes = { damage: 'Dégâts', cost: 'Coût', recover: 'Soin', update: 'Ajustement' };
-const groupSymbols = { hand:'↶',deck:'↻','extra-deck':'⤴',banished:'◈',destruction:'✷' };
+const groupSymbols = { monster:'↑',hand:'↶',deck:'↻','extra-deck':'⤴',banished:'◈',destruction:'✷' };
 const effects = {
   'token-tribute':'↑', 'token-cost':'−', 'token-release':'⇡', 'token-departure':'✧',
   'token-link':'↗', 'token-synchro':'◎', 'token-fusion':'∞', 'token-ritual':'△',
@@ -46,6 +46,19 @@ function effectCaption(fx) {
     : captions[fx.kind];
   const source = fx.source ? zoneCaption(fx.source)+(fx.kind === 'swap' ? ' et ' : ' vers ') : '';
   return [title+(fx.linkNumber ? ' · Maillon '+fx.linkNumber : ''), source+zoneCaption(fx.anchor)];
+}
+function xyzHost(loc) {
+  return sides.includes(loc?.owner) && !loc.private && !loc.hidden && !loc.faceDown && !loc.isHidden && !loc.isSetFaceDown
+    && ['main','extra'].includes(loc.zoneType) && Number.isInteger(loc.zoneIndex)
+    && loc.zoneIndex >= 0 && loc.zoneIndex < (loc.zoneType === 'main' ? 5 : 2);
+}
+
+function controlHistory(links) {
+  if (!Array.isArray(links) || links.length < 2 || links.length > 255) return '';
+  for (let i=0;i<links.length;i++) {
+    if (!Number.isInteger(links[i]) || links[i]<2 || links[i]>255 || (i>0 && links[i]>=links[i-1])) return '';
+  }
+  return ' · Contrôle modifié aux Maillons ' + links.join(' puis ');
 }
 function effectZone(doc, { owner:side, zoneType, zoneIndex }) {
   const selector = nativeBoardTargetSelector({ side, zoneIndex,
@@ -330,17 +343,17 @@ export class DuelHUD {
     if (event.type === 'xyz-transfer-interrupted') {
       const {linkNumber:n,from} = event;
       if (event.nativeTransfer !== true || event.resolved !== true || event.hidden !== false || event.faceDown !== false
-        || event.isHidden || event.isSetFaceDown || !Number.isInteger(n) || n < 1 || n > 255 || !sides.includes(from?.owner)
-        || from.private || from.hidden || from.faceDown || from.isHidden || from.isSetFaceDown
-        || !['main','extra'].includes(from.zoneType) || !Number.isInteger(from.zoneIndex)
-        || from.zoneIndex < 0 || from.zoneIndex >= (from.zoneType === 'main' ? 5 : 2)) return;
+        || event.isHidden || event.isSetFaceDown || !Number.isInteger(n) || n < 1 || n > 255 || !xyzHost(from)) return;
+      const second = event.secondFrom;
+      if (second && !xyzHost(second)) return;
       const key = 'xyz-interrupted:'+n;
       if (this.keys.has(key)) return;
       this.keys.add(key);
       const title = 'Transfert Xyz sans effet · Maillon '+n;
-      const position = 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from);
+      const position = (second ? 'Les deux cibles ont quitté leur Zone Monstre · '+zoneCaption(from)+' et '+zoneCaption(second)
+        : 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from)) + controlHistory(event.controlLinks);
       this.writeCaption(event.type,title,position);
-      this.recap.record('zone',title,[position],'zone',[from.owner]);
+      this.recap.record('zone',title,[position],'zone',[from.owner,second?.owner]);
       return;
     }
     const result = publicDuelResult(event);
@@ -348,9 +361,10 @@ export class DuelHUD {
       if (result.rollId) this.rollId = result.rollId;
       this.present(result, event.target);
     }
-    if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
+    if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move' || event.type === 'native-field-return') {
       const result = publicGroupResult(event);
-      const key = 'group:'+event.linkNumber+':'+(result?.destination ?? 'destruction');
+      const returned = event.type === 'native-field-return';
+      const key = returned ? 'return:'+event.group : 'group:'+event.linkNumber+':'+(result?.destination ?? 'destruction');
       if (!result || this.keys.has(key)) return;
       this.keys.add(key);
       const { slots } = result;
@@ -362,8 +376,11 @@ export class DuelHUD {
         : kind === 'extra-deck' ? (many ? 'retours à l’Extra Deck' : 'retour à l’Extra Deck')
         : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
-      const title = count+' '+label+' · Maillon '+event.linkNumber;
+      const title = returned ? (event.summoned
+        ? count+(many ? ' Invocations Spéciales' : ' Invocation Spéciale')+' depuis le bannissement'
+        : 'Retour sur le Terrain sans Invocation') : count+' '+label+' · Maillon '+event.linkNumber;
       const positions = slots.map(slot => zoneCaption(slot) + (slot.count ? ' × ' + slot.count : ''));
+      if (returned) positions.unshift(zoneCaption({owner:event.sourceSide,zoneType:'banished'})+' →');
       this.recap.record('zone',title,positions,'zone',slots.map(slot => slot.owner));
       this.writeCaption(kind,title,positions.join(' / '));
       if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -397,7 +414,8 @@ export class DuelHUD {
   }
 
   describeEffect(fx,event) {
-    const [title, position] = effectCaption(fx);
+    const [title, address] = effectCaption(fx);
+    const position = fx.kind === 'xyz-transfer' ? address + controlHistory(event.controlLinks) : address;
     if (!this.writeCaption(fx.kind,title,position)) return;
     // The Token journal already holds this receipt with the public name.
     if (!fx.kind.startsWith('token-')) this.recap.recordZone(title,position,fx,event);

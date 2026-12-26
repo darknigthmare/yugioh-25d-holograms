@@ -290,6 +290,40 @@ function disposeObject3D(root) {
   materials.forEach(material => disposeMaterial(material, textures));
 }
 
+// Only the platform, rails and consoles cast shadows. Projecting their
+// corners onto y = -.64 fits x [-7.99,8.93], z [-16.98,13.74]. Preserve
+// the original triangles (and shadow interpolation) but skip expensive
+// shadow comparisons outside their projected footprint, with a PCF margin.
+function clipArenaGround(ground) {
+  const size = new THREE.Vector2(), point = new THREE.Vector3(), old = new THREE.Vector4();
+  let clipped = false;
+  ground.onBeforeRender = (renderer, scene, camera) => {
+    if (renderer.getRenderTarget() || renderer.getScissorTest()) return;
+    renderer.getSize(size);
+    let left = size.x, bottom = size.y, right = 0, top = 0;
+    for (const x of [-8.5, 9.5]) for (const z of [-17.5, 14.25]) {
+      point.set(x, ground.position.y, z).project(camera);
+      if (point.z > 1 || point.z < -1) return;
+      const sx = (point.x + 1) * size.x * .5, sy = (point.y + 1) * size.y * .5;
+      left = Math.min(left, Math.max(0, Math.floor(sx)-2));
+      right = Math.max(right, Math.min(size.x, Math.ceil(sx)+2));
+      bottom = Math.min(bottom, Math.max(0, Math.floor(sy)-2));
+      top = Math.max(top, Math.min(size.y, Math.ceil(sy)+2));
+    }
+    if ((right-left)*(top-bottom) >= .95 * size.x * size.y || right <= left || top <= bottom) return;
+    renderer.getScissor(old);
+    renderer.setScissor(left,bottom,right-left,top-bottom);
+    renderer.setScissorTest(true);
+    clipped = true;
+  };
+  ground.onAfterRender = renderer => {
+    if (!clipped) return;
+    renderer.setScissorTest(false);
+    renderer.setScissor(old);
+    clipped = false;
+  };
+}
+
 // Card faces, upright illustrations and statistics belong to the shared
 // DOM. WebGL only needs a public zone anchor for the finite combat pulses.
 // Its simple ring is identical for every card of a given battle position.
@@ -865,7 +899,8 @@ export class RealDuelScene3D {
     });
     const ground = new THREE.Mesh(groundGeometry, this._groundMaterial);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.64;
+    ground.position.y = -.64;
+    clipArenaGround(ground);
     ground.receiveShadow = true;
     this.scene.add(ground);
 
@@ -1547,7 +1582,11 @@ export class RealDuelScene3D {
     const poseKind = ['attack', 'summon', 'recoil', 'casting'].includes(event.poseKind)
       ? event.poseKind : defaultPoseKind;
     const poseRef = event.poseTarget === 'target' ? targetRef : sourceRef;
-    this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
+    if (Array.isArray(event.returnSlots) && event.returnSlots.length === destructionSlots?.length) {
+      // Ten simultaneous arrivals use one effect per origin pile. Share its
+      // clock so the normal six-effect budget never drops a destination.
+      for (const slot of event.returnSlots) this._startMonsterPose(slot, poseKind, effect.startedAt, effect.duration, effect);
+    } else this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
     if (event.kind === 'attack' && !charging) {
       this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * 0.55, 360, effect);
     }

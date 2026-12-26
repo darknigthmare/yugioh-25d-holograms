@@ -61,6 +61,34 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
+  if (shape?.startsWith('arrival-')) {
+    const wave = shape === 'arrival-wave', reentry = shape === 'arrival-reentry';
+    // Travel from the public banished pile along one arc per final zone.
+    // The amber rewind has no summon column or opening flare.
+    layer('return-trails',new THREE.OctahedronGeometry(.085),material,wave ? 13 : 9,(t,a,k,i) => {
+      const p = clamp((t * 1.65 - k * .023));
+      const height = Math.sin(Math.PI * p) * (reentry ? .8 : wave ? 3.2 : 2.4);
+      pose.position.multiplyScalar(p);
+      pose.position.y += .14 + height;
+      pose.position.x += .13 * Math.sin(a + p * TAU) * Math.sin(Math.PI * p);
+      pose.rotation.set(a,p * TAU,a + t * 5);
+      pose.scale.setScalar(Math.sin(Math.PI * p) * (1.45 - k * .055));
+    });
+    layer('return-portals',new THREE.TorusGeometry(.78,.042,5,32,TAU*.68),brightMaterial,2,(t,a,k) => {
+      const land = clamp((t - .41) / .59);
+      pose.position.y += .11 + k * .09 + pulse(land) * (reentry ? .15 : .52);
+      pose.rotation.set(Math.PI/2,0,a + (reentry ? -1 : 1) * land * TAU);
+      pose.scale.setScalar(pulse(land) * (1 + k * .19));
+    });
+    if (!reentry) layer('return-columns',new THREE.CylinderGeometry(.2,.72,2.4,12,1,true),dimMaterial,1,(t,a) => {
+      const land = clamp((t - .48) / .52);
+      pose.position.y += 1.2 * pulse(land);
+      pose.scale.set(1,pulse(land),1);
+      pose.rotation.y = a + t * 5;
+    });
+    return;
+  }
+
   if (shape === 'return-grave' || shape?.startsWith('release-')) {
     // Animate the public banished pile. The number of facets is constant,
     // unrelated to the size, order or identity of its cards.

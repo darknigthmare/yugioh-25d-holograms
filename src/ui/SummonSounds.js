@@ -38,7 +38,7 @@ export function synthesizeSummon(ctx, output, type) {
 
 // Do not consult card text, hidden identifiers or a later occupant.
 export function publicSummonSound(event) {
-  if (event?.type !== 'summon' || event.nativeSummonConfirmed !== true || event.negated
+  if (event?.type !== 'summon' || event.nativeReturnGrouped === true || event.nativeSummonConfirmed !== true || event.negated
       || event.private || event.hidden || event.faceDown || !event.card || event.card.isSetFaceDown) return null;
   const type = event.summonType;
   if (type === 'special' && event.nativeRevivalConfirmed === true

@@ -679,3 +679,87 @@ for (const mode of ['dragon','interrupt','eater','control']) for (const first of
       transferAcrossField(t,{first,source,mode,copy:source,zone:0,extra:first==='opponent'}));
   }
 }
+
+// Resolve Xyz Reversal twice or three times above LeVirtue Dragon. Evacuation
+// targets are picked before the exchanges and may move to the opposite side.
+async function multipleSwitches(t,{first,source,copy,zone,extra,turns,departures}) {
+  const dragon = 33113958, shark = 59479050, spy = 7672244, reversal = 66604523, evacuate = 94192409;
+  const traps = [...Array(departures).fill(evacuate), ...Array(turns).fill(reversal)];
+  let summon = 0, target = 0, armed = false;
+  const receipts = [], notices = [], steps = [...traps];
+  const {game} = await duel(t, {
+    first,
+    setup(add) {
+      add(dragon,L.EXTRA);
+      add(shark,L.EXTRA);
+      add(spy);
+      traps.forEach((card,i) => add(card,L.SZONE,[4,3,2,0][i]));
+      for (let i=0;i<4;i++) add(i===3 ? 40374923 : 45894482,L.MZONE,i,P.FACEUP_ATTACK);
+    },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_CHAIN && armed && steps.length) {
+        const card = steps.shift();
+        const index = prompt.selects.findIndex(c => c.code === card);
+        assert.ok(index >= 0);
+        return index;
+      }
+      if (prompt.type === M.SELECT_PLACE) {
+        if (request.candidates[0].boardRef.zoneType === 'spell') return [request.candidates[0].uid];
+        const step = summon++;
+        const zoneIndex = step === 2 ? zone : step < 2 ? step : 0;
+        const zoneType = step === 0 && extra ? 'extra-monster' : 'monster';
+        return [request.candidates.find(c => c.boardRef.zoneType === zoneType && c.boardRef.zoneIndex === zoneIndex).uid];
+      }
+      if (prompt.type === M.SELECT_OPTION) return request.choices.at(-1).value;
+      if (prompt.type !== M.SELECT_CARD) return;
+      const hint = Number(game.runtime.selectionHint.id);
+      if (request.candidates.length === 1) return [request.candidates[0].uid];
+      if (hint === 520) return [request.candidates.find(c => c.boardRef.zoneIndex === 1).uid];
+      const side = (hint === 505 ? (source + target++) % 2 : source) ? 'opponent' : 'player';
+      const pick = request.candidates.find(c => c.materialNumber ? c.materialNumber === copy+1 : c.boardRef.side === side);
+      if (hint !== 505) notices.push({text:request.description,route:request.xyzRoute ?? request.selectionSummary([pick.uid])});
+      return [pick.uid];
+    }
+  });
+  const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+  for (const code of [dragon,shark]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+  assert.ok(await game.playSpellTrap(game.playerHand.find(c=>+c.id===spy).uid,1));
+  assert.deepEqual(ids(game.opponentMonsters[zone].xyzMaterials),expected[1]);
+  game.callbacks.onAnimation = e => { if (e.type.startsWith('xyz-transfer')) receipts.push(e); };
+  armed = true;
+  assert.ok(await game.activateMonsterEffect({owner:'player',zoneType:extra?'extra':'main',zoneIndex:0}));
+  assert.deepEqual(steps,[]);
+  if (turns%2) expected.reverse();
+  const actual = [game.playerMonsters[0],game.opponentMonsters[0]];
+  if (departures) {
+    assert.equal(game.playerExtraDeck.length,departures);
+    assert.deepEqual(notices,[]);
+    for (let side=0;side<2;side++) {
+      if (departures === 2 || side === (source+turns)%2) {
+        assert.ok(!actual[side]);
+        assert.ok(expected[side].every(uid => ids(game.playerGraveyard).includes(uid)));
+      } else assert.deepEqual(ids(actual[side].xyzMaterials),expected[side]);
+    }
+  } else {
+    expected[1-source].push(expected[source].splice(copy,1)[0]);
+    assert.deepEqual(actual.map(card => ids(card.xyzMaterials)),expected);
+    const path = source ? 'Adv. M1 → M1' : 'M1 → Adv. M1';
+    assert.deepEqual(notices.map(n => n.route),[path+'.',path]);
+  }
+  assert.equal(receipts.length,1);
+  assert.equal(receipts[0].type,departures ? 'xyz-transfer-interrupted' : 'xyz-transfer');
+  return {receipt:receipts[0],notices};
+}
+
+for (const turns of [2,3]) for (const departures of [0,1,2]) {
+  if (turns + departures > 4) continue;
+  for (const first of ['player','opponent']) {
+    test(`Xyz control changes on ${turns} links, ${departures} departures, ${first} starts`, async t => {
+      const source = Number(first === 'player');
+      const {receipt,notices} = await multipleSwitches(t,{first,source,copy:source,zone:4,extra:!!source,turns,departures});
+      assert.deepEqual(receipt.controlLinks,Array.from({length:turns},(_,i) => 1+turns+departures-i));
+      assert.ok(notices.every(n => n.text.startsWith('Contrôle modifié sur '+turns+' Maillons.')));
+      assert.equal(!!receipt.secondFrom,departures===2);
+    });
+  }
+}

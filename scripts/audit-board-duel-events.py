@@ -67,6 +67,14 @@ def run(page, url, out, view, scenario):
     def click(selector):
         board.click(page, selector, touch)
 
+    def confirm(selector, number, kind):
+        if view.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page, number)
+        click(selector)
+        if view.get('resumeRequested'):
+            resume_confirmation(page, click, view, kind)
+
     def settle():
         board.settle(page, view['trace'], touch)
 
@@ -410,14 +418,14 @@ def run(page, url, out, view, scenario):
             page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
             assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
         capture('remaining')
-        click('.board-trigger-decline')
+        confirm('.board-trigger-decline',16,'SELECT_CHAIN')
         board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA ZONE':
             click('.player-m-zone.board-decision-target')
             click('.board-decision-confirm')
             board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA POSITION':
-            click('.board-decision-option:has-text("DÉFENSE FACE RECTO")')
+            confirm('.board-decision-option:has-text("DÉFENSE FACE RECTO")',19,'SELECT_POSITION')
         settle()
         assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == 1
         assert not page.locator('[data-board-response]').count()
@@ -433,7 +441,7 @@ def run(page, url, out, view, scenario):
 
         def target():
             click('.player-m-zone.board-decision-target')
-            click('.board-decision-confirm')
+            confirm('.board-decision-confirm',15,'SELECT_CARD')
 
         target()
         dock()
@@ -445,7 +453,7 @@ def run(page, url, out, view, scenario):
         assert not page.locator('.board-trigger-decline').count()
         assert page.locator('.chain-guide [data-link="1"] .chain-guide-beam').count() == 1
         capture('chain1')
-        click(held(RUSH) + '.board-decision-target')
+        confirm(held(RUSH) + '.board-decision-target',16,'SELECT_CHAIN')
         dock()
         if board.dock_title(page) == 'CHOISIR LA ZONE':
             click('.player-s-zone.board-decision-target')
@@ -494,12 +502,7 @@ def run(page, url, out, view, scenario):
             view['guideViews'].append(mode)
             if mode != 'compact':
                 capture('chain-' + mode)
-        if view.get('resumeRequested'):
-            from board_resume_check import capture_confirmation, resume_confirmation
-            capture_confirmation(page,16)
-        click('.board-priority-pass:has-text("PASSER LA PRIORITÉ")')
-        if view.get('resumeRequested'):
-            resume_confirmation(page,click,view,'SELECT_CHAIN')
+        confirm('.board-priority-pass:has-text("PASSER LA PRIORITÉ")',16,'SELECT_CHAIN')
         settle()
         click('#duel-chain-history summary')
         capture('history')

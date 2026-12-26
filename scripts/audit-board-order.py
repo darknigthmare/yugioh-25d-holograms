@@ -287,7 +287,13 @@ def run(page, url, out, view, baseline, keep):
         assert page.locator(target).count() == 1
         assert str(int(page.locator(target).get_attribute('data-id'))) == cost
         click(target)
+        if view.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page,15)
         click(CONFIRM)
+        if view.get('resumeRequested'):
+            resume_confirmation(page,click,view,'SELECT_CARD')
+            assert view['confirmed'][-1]['action'] == 'discard'
         board.settle(page, view['trace'], touch)
         after = hand()
         drawn = [code for code in after if code not in before]

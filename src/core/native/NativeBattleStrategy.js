@@ -220,12 +220,58 @@ function usefulHit(target, match) {
   return match.margin > 0 && (match.damage > 0 || (match.damage === 0 && !battleSafe(target)));
 }
 
-// Search at most four declarations. Reassess public stats and offers
+// In a public battle with one attack each and no changing sources,
+// equivalent orders have identical continuations. Cache by the two
+// remaining zone masks, within this one native question only.
+function fixedPlan(attackers, targets, lp, board) {
+  if (attackers.length < 3 || targets.length < 3 || attackers.length > 7 || targets.length > 7
+    || attackers.some(card => !card || extraAttack(card,board) || card.xyzMaterials?.length
+      || card.hasAttacked || card.attacksDeclaredThisTurn || card.nativeCode === 12307878)
+    || targets.some(card => battleSafe(card) || [60181553,19000848,59969392,12163590].includes(card.nativeCode))) return null;
+  const hits = attackers.map(card => targets.map(target => {
+    if (effectAttack(card,target,board)) return 0;
+    const match = matchup(card,target,'normal',board);
+    return usefulHit(target,match) ? match.damage : -1;
+  }));
+  const direct = attackers.map(card => battleDamage(card,null,card.currentAtk,board));
+  const all = (1 << attackers.length)-1, live = (1 << targets.length)-1;
+  const memo = new Map();
+  // Score by finish, number of removals, then damage. Equal masks can
+  // have different accumulated damage, which changes lethal choices.
+  function score(available,remaining,depth,damage) {
+    const finish = damage >= lp;
+    const cleared = Math.min(targets.length,depth);
+    let best = (finish ? 11-depth : cleared)*100 + Math.min(.99,damage/100000);
+    if (finish || depth===5 || !available) return best;
+    const key = ((damage*128+remaining)*128+available);
+    if (memo.has(key)) return memo.get(key);
+    for (let a=available; a; a &= a-1) {
+      const row = 31-Math.clz32(a & -a);
+      const next = available ^ (1 << row);
+      if (!remaining) best = Math.max(best,score(next,0,depth+1,damage+direct[row]));
+      for (let d=remaining; d; d &= d-1) {
+        const col = 31-Math.clz32(d & -d);
+        const hit = hits[row][col];
+        if (hit>=0) best = Math.max(best,score(next,remaining ^ (1 << col),depth+1,damage+hit));
+      }
+    }
+    memo.set(key,best);
+    return best;
+  }
+  return (row,col) => hits[row][col]<0 ? 0
+    : score(all ^ (1 << row),live ^ (1 << col),1,hits[row][col]);
+}
+
+// Search at most five declarations. Reassess public stats and offers
 // after every resolution. A monster-only second attack cannot go direct.
 function attackPlan(attacker, target, followers, targets, lp, board) {
-  // Bound the last ply on crowded boards. Do not cut a line midway
-  // through comparing one attacker with another on the same board.
-  const limit = (followers.length + 1) * targets.length > 20 ? 3 : 4;
+  // For dynamic boards cap work per first choice deterministically.
+  // Time-based cutoffs would make replay and restore non-reproducible.
+  const crowded = (followers.length + 1) * targets.length > 16;
+  let budget = crowded ? 128 : 1600;
+  const order = crowded ? (a,b) => Number(extraAttack(b,board))-Number(extraAttack(a,board))
+    || a.currentAtk-b.currentAtk : null;
+  if (order) followers = [...followers].sort(order);
   function outcome(card, defender, board) {
     if (!defender || defender.isSetFaceDown) return null;
     if (effectAttack(card, defender, board)) return { damage:0, cost:0 };
@@ -245,6 +291,7 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
   }
   let best = 0;
   function search(card, defender, waiting, remaining, state, depth, damage, cost) {
+    if (--budget < 0) return;
     const hit = defender ? outcome(card,defender,state)
       : { damage:battleDamage(card,null,card.currentAtk,state), cost:0 };
     if (!hit || hit.damage < 0 || (!hit.damage && battleSafe(defender) && !effectAttack(card,defender,state))) return;
@@ -255,15 +302,15 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
     const cleared = targets.length - left.length;
     const finish = damage >= lp;
     // Prefer a finish, then removals, material savings, and damage.
-    const rank = finish ? 9 - depth : cleared;
-    // If four removals tie, keep a fresh ally available for a direct
+    const rank = finish ? 11 - depth : cleared;
+    // If five removals tie, keep a fresh ally available for a direct
     // declaration. An attack-all monster that has already attacked cannot
     // perform that job. This is a tie-break only, never forecast damage.
-    const reserve = depth === 4 && !left.length && !finish
+    const reserve = depth === 5 && !left.length && !finish
       ? Math.max(0,...waiting.map(c => c.hasAttacked || c.attacksDeclaredThisTurn ? 0 : c.currentAtk)) : 0;
     const tieBreak = Math.min(0.99,reserve/100000);
     best = Math.max(best, rank * 100 - cost + Math.min(0.99, (damage + tieBreak) / 100000));
-    if (finish || depth === limit) return;
+    if (finish || depth === 5 || !budget) return;
     if (destroyed && state?.monsters) state = { ...state,
       monsters:state.monsters.filter(other => other !== defender),
       ranks:state.ranks - (defender.rank || 0) };
@@ -286,14 +333,24 @@ function attackPlan(attacker, target, followers, targets, lp, board) {
     if (destroyed) next = next.map(c => active(c) && c.nativeCode === 12307878
       ? { ...c, currentAtk:c.currentAtk-200 } : c);
     const immediate = repeated && chainAttack.has(card.nativeCode);
+    // Try repeat attacks before consuming allies when the board is
+    // crowded. Preserve remaining prompts for the strongest direct hit.
+    if (!immediate && crowded && next.length>1) {
+      if (!left.length) next = [...next].sort((a,b) => b.currentAtk-a.currentAtk);
+      else if (repeated) next.sort(order);
+    }
     for (const following of immediate ? [repeated] : next) {
+      if (budget<=0) break;
       const rest = next.filter(c => c !== following);
       if (!left.length) {
         const alreadyUsed = following.hasAttacked || following.attacksDeclaredThisTurn;
         if (!alreadyUsed || (!sweeper(following,state) && !monsterOnly.has(following.nativeCode)))
           search(following,null,rest,left,state,depth+1,damage,cost);
       } else {
-        for (const victim of left) search(following,victim,rest,left,state,depth+1,damage,cost);
+        for (const victim of left) {
+          if (budget<=0) break;
+          search(following,victim,rest,left,state,depth+1,damage,cost);
+        }
       }
     }
   }
@@ -319,6 +376,7 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
   const offered = prompt.attacks.map(ref => resolve(ref));
   const plan = difficulty !== 'easy' && !protectedBattle && offered.length > 1 && defenders.length
     && defenders.every(card => card && !card.isSetFaceDown);
+  const fixed = plan && fixedPlan(offered,defenders,lp,board);
   let best = null;
   for (const [index, ref] of prompt.attacks.entries()) {
     const card = offered[index];
@@ -337,9 +395,9 @@ export function chooseBattleCommand(prompt, resolve, defenders, difficulty, lp, 
       : !protectedBattle && !removes && direct && battleDamage(card,null,attack,board) >= lp ? Infinity
       : !protectedBattle && visible.some((v,i) => v.damage >= lp && !effectAttack(card, defenders[i], board)) ? Number.MAX_SAFE_INTEGER
       : promising ? -attack : -Infinity;
-    const followers = plan ? offered.filter(other => other && other !== card) : [];
-    const score = priority === Infinity ? Infinity : plan ? Math.max(...defenders.map(target =>
-      attackPlan(card,target,followers,defenders,lp,board) ?? 0)) : 0;
+    const followers = plan && !fixed ? offered.filter(other => other && other !== card) : [];
+    const score = priority === Infinity ? Infinity : plan ? Math.max(...defenders.map((target,col) =>
+      fixed ? fixed(index,col) : attackPlan(card,target,followers,defenders,lp,board) ?? 0)) : 0;
     if (!best || score > best.score || (score === best.score && priority > best.priority)) best = { index, priority, score };
   }
   return best?.index ?? (forced && prompt.attacks.length ? 0 : null);
@@ -349,6 +407,7 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
   const targets = prompt.selects.map(ref => [1,4].includes(ref.position) ? resolve(ref) : null);
   const plan = !protectedByWaboku && (board?.followers?.length || extraAttack(attacker,board))
     && targets.length > 1 && targets.every(card => card && !card.isSetFaceDown);
+  const fixed = plan && fixedPlan([attacker,...(board?.followers ?? [])],targets,lp,board);
   let best;
   for (const [index, ref] of prompt.selects.entries()) {
     // Only compare actual targets offered by the core. A hidden card is
@@ -365,7 +424,7 @@ export function chooseBattleTarget(prompt, attacker, resolve, difficulty, lp, pr
       : protectedByWaboku ? Math.min(0, margin)
       : margin <= 0 ? margin : damage >= lp ? Infinity
       : hidden ? 1 : 2 + (difficulty === 'hard' ? target.currentAtk : damage);
-    const score = plan ? attackPlan(attacker,target,board?.followers ?? [],targets,lp,board) ?? 0 : 0;
+    const score = fixed ? fixed(0,index) : plan ? attackPlan(attacker,target,board?.followers ?? [],targets,lp,board) ?? 0 : 0;
     if (!best || score > best.score || (score === best.score && priority > best.priority)) best = { index, priority, score };
   }
   return best?.index;
@@ -405,6 +464,65 @@ export function useNativeBattleBoost(code, description, battle) {
   if (margin <= 0 && after > 0) return true;
   if (defending && margin < 0 && after === 0) return true;
   return !defending && !vsDefense && margin < opposingLP && after >= opposingLP;
+}
+
+const guardians = new Set([25955164,62340868,98434877]);
+const LILY = 79575620, HALF_COUNTER = 6799227, ROAR = 66518841;
+const LINDBLOOM = 52339733, CIPHER = 79853073;
+
+// Evaluate only the current calculation window. A queued mandatory
+// Lindbloom sets ATK to DEF at resolution, overwriting an earlier ATK
+// adjustment. A pending Cipher Soldier gains both ATK and DEF.
+export function calculationResponse(prompt, {battle,chain,lifePoints,cardReader}) {
+  if (!battle || !Array.isArray(chain) || !(lifePoints>0)) return null;
+  const {own,other,attacking,board} = battle;
+  if (!own || !other || own.isSetFaceDown || other.isSetFaceDown) return null;
+  const defending = !attacking && own.position==='defense';
+  const vsDefense = attacking && other.position==='defense';
+  const same = (card,ref) => card.nativeRef?.controller===ref.controller
+    && card.nativeRef?.sequence===ref.sequence;
+  let before = defending ? own.currentDef : own.currentAtk;
+  let threat = vsDefense ? other.currentDef : other.currentAtk;
+  for (const link of chain) {
+    if (link.location!==4 || ![1,4].includes(link.position) || link.overlay_sequence!=null
+      || link.triggering_controller!==link.controller || link.triggering_sequence!==link.sequence) return null;
+    if (link.code===LINDBLOOM) return null;
+    if (link.code!==CIPHER) return null;
+    if (same(own,link)) before+=2000;
+    else if (same(other,link)) threat+=2000;
+    else return null;
+  }
+  const blocked = board?.rows?.some(row=>active(row)&&row.nativeCode===ROYAL_DECREE)
+    || immunity(own,board,attacking).all || (active(own) && trapImmune.has(own.nativeCode));
+  let best = null;
+  for (const [index,ref] of prompt.selects.entries()) {
+    if (ref.controller!==prompt.player || ref.client_mode!==0 || ref.overlay_sequence!=null) continue;
+    const code = scriptCode(ref.code,cardReader);
+    let cost = 0, after = before, opposing = threat;
+    if (setSpellTrap(ref) && ref.description===0n && !blocked && !defending) {
+      if (code===HALF_COUNTER && !attacking) after+=Math.floor(other.baseAtk/2);
+      else if (code===ROAR && !vsDefense && other.currentAtk>own.currentAtk) {
+        cost=other.currentAtk-own.currentAtk;
+        after+=cost+300;
+      } else continue;
+    } else if (ref.location===4 && [1,4].includes(ref.position) && same(own,ref)
+      && active(own) && own.nativeCode===code && ref.description===(BigInt(code)<<20n)) {
+      if (guardians.has(code) && !attacking && !immunity(other,board,true).monster) {
+        if (chain.length) continue;
+        opposing=0;
+      } else if (code===LILY && !defending) {
+        cost=2000;
+        after+=3000;
+      } else continue;
+    } else continue;
+    if (cost>=lifePoints || !(after>opposing)) continue;
+    const wins = before<threat || (!defending && before===threat);
+    const lethal = !vsDefense && before-threat<battle.opposingLP && after-opposing>=battle.opposingLP;
+    if (!wins && !lethal) continue;
+    if (!best || cost<best.cost || (cost===best.cost && after-opposing>best.margin))
+      best={index,cost,margin:after-opposing};
+  }
+  return best?.index ?? null;
 }
 
 // Bye Bye Damage protects the attacked monster for this calculation only.

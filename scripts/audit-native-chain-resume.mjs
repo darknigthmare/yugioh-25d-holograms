@@ -56,7 +56,10 @@ async function exchange({ resources, coreModule }, core, opening, difficulty, re
         capture(record,game.chain.links.length);
       } else if (record?.priority) capture(record,record.priority);
       else if (record?.confirmed === M.SELECT_CHAIN && game.chain.links.length && game.chain.chainStatus==='building') {
-        confirmations.push({link:game.chain.links.length,save:encodeDuelSave({record,mode:'native',
+        const side=game.pendingNativeDecision.player === game.playerController ? 'player' : 'opponent';
+        assert.equal(record.decision.side,side);
+        assert.equal(record.decision.link,game.chain.links.length);
+        confirmations.push({link:game.chain.links.length,side,save:encodeDuelSave({record,mode:'native',
           turn:game.turnCount,deck:'custom',difficulty,startedAt:1,savedAt:2,match:null,clock:null})});
       }
     },
@@ -104,14 +107,14 @@ export async function auditChainResume({before=false} = {}) {
   for (const opening of [mirror,waboku]) for (const difficulty of ['normal','hard']) {
     const source = await exchange(inputs,core,opening,difficulty,undefined,before);
     assert.deepEqual(source.checkpoints.map(item=>item.link),before ? [1,3,5,7] : [1,2,3,4,5,6,7,8,9]);
-    assert.deepEqual(source.confirmations.map(item=>item.link),before ? [] : [1,3,5,7]);
+    assert.deepEqual(source.confirmations.map(item=>item.link),before ? [] : [1,2,3,4,5,6,7,8]);
     for (const [index,{link,save}] of source.checkpoints.entries()) {
       const record = readDuelSave(save).record;
       const next = await exchange(inputs,core,opening,difficulty,record,before);
       assert.deepEqual(next.checkpoints,source.checkpoints.slice(index));
       assert.deepEqual(next.final,source.final);
-      // Human answers have another boundary immediately after submission.
-      // Replay from there too, without presenting the confirmed choice again.
+      // A real choice on either side gets a second boundary immediately
+      // after submission. Empty offers still retain their priority checkpoint.
       const confirmation=source.confirmations.find(item=>item.link===link);
       if (confirmation) {
         const accepted=readDuelSave(confirmation.save).record;
@@ -121,7 +124,8 @@ export async function auditChainResume({before=false} = {}) {
         assert.deepEqual(resumed.confirmations,source.confirmations.filter(item=>item.link>link));
         assert.deepEqual(resumed.final,source.final);
       }
-      rows.push({opening,difficulty,atLink:link,steps:record.steps.length,confirmed:!!confirmation,
+      rows.push({opening,difficulty,atLink:link,steps:record.steps.length,
+        confirmed:confirmation?.side==='player',opponentConfirmed:confirmation?.side==='opponent',
         bytes:Buffer.byteLength(save),links:next.final.chain.length,negated:[8,6,4,2],
         samePendingState:true,sameFinalState:true,sameJournal:true});
     }

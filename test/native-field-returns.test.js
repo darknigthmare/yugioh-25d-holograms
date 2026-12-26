@@ -1,0 +1,143 @@
+import { resolveDuelSoundCue } from '../src/ui/DuelSoundCues.js';
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PerspectiveCamera, Scene } from 'three';
+import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
+import { endTurn, makeSession, perform } from '../scripts/native-field-audit-harness.mjs';
+import { createNativeVisualContext, translateNativeVisualEvents } from '../src/core/native/NativeDuelVisualEvents.js';
+import { createPublicCombatVisual } from '../src/ui/PublicDuelVisuals.js';
+import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
+import { RealDuelView } from '../src/ui/RealDuelView.js';
+
+import { publicSummonSound } from '../src/ui/SummonSounds.js';
+
+const inputs = await loadNativeAuditInputs();
+const core = await inputs.coreModule.default({ ...inputs.initializer, sync: true });
+function eventsFor(messages, playerController = 0) {
+  const ctx = createNativeVisualContext({ playerController, getCardMetadata: id => inputs.resources.metadata.get(id) });
+  return messages.flatMap(m => translateNativeVisualEvents(m, ctx).events);
+}
+
+function viewFixture(t) {
+  const documentRef = { hidden: false };
+  const windowRef = { performance: { now: () => 0 }, matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+  const view = new RealDuelView({ documentRef, windowRef, enable3D: false });
+  const scene = new RealDuelScene3D({ documentRef, windowRef });
+  scene.scene = new Scene();
+  scene.camera = new PerspectiveCamera();
+  scene.renderer = { render() {} };
+  scene.active = true;
+  view.scene3D = scene;
+  view.gameState = {};
+  view.active = true;
+  t.after(() => view.dispose());
+  return { view, scene };
+}
+
+// Number of public monsters on either side. Use the actual native selection
+// and placement prompts (including the Fusion cost for Dimension Explosion).
+const returns = [
+  ...[1,2,3,4,5].flatMap(n=>[[23557835,n,0],[23557835,n,6-n],[27174286,n,0]]),
+  [23557835,5,5],[23557835,0,4],[23557835,3,2,2],[23557835,5,3,3],
+  [1896112,1,1],[31550470,2,0],[9622164,2,0],[36261276,0,0],[22959079,0,0]
+];
+async function playReturn([code,n,other,occupied=0]) {
+  const s = await makeSession(inputs,core,'field return '+code);
+  try {
+    const ids = [89631139,46986414,91152256,74677422,70781052];
+    for (let i=0;i<n;i++) s.add(ids[i],0,32,0,1);
+    for (let i=0;i<other;i++) s.add(ids[i],1,32,0,1);
+    for (let i=0;i<occupied;i++) s.add(91152256,0,4,i);
+    if (code===1896112) s.add(23995346,0,4,0);
+    if (code===9622164) s.add(91152256,0,2);
+    if (!n && !other) s.add(46986414,0,4,2);
+    if ([27174286,31550470,36261276].includes(code)) s.add(code,0,8,2,8);
+    else s.add(code,0,2);
+    s.baseDecks().start();
+    perform(s,'activate',code);
+    if (!n && !other) { endTurn(s); endTurn(s); }
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const [index,fixture] of returns.entries()) {
+  test('public field return '+index+' · '+fixture[0]+' in the native engine',async t=>{
+    const [code,n,other,occupied=0] = fixture;
+    const messages = await playReturn(fixture);
+    const moves = messages.filter(m=>m.type===50 && m.from.location===32 && m.to.location===4);
+    const summoned = Boolean(n || other);
+    const count = [31550470,9622164].includes(code) || !summoned ? 1 : Math.min(n,5-occupied)+other;
+    assert.equal(moves.length,count);
+    for (const viewer of [0,1]) {
+      const events = eventsFor(messages, viewer);
+      const groups = events.filter(e=>e.type==='native-field-return');
+      const summons = events.filter(e=>e.type==='summon' && e.nativeReturnGrouped);
+      assert.equal(summons.length,summoned ? count : 0);
+      assert.ok(summons.every(e=>e.summonType==='special' && !publicSummonSound(e) && !createPublicCombatVisual(e,{})));
+      const {view,scene} = viewFixture(t);
+      const side = i=>i===viewer?'player':'opponent';
+      const destinations = moves.map(m=>({faceUp:true,zoneType:'main',owner:side(m.to.controller),zoneIndex:m.to.sequence,card:{}}));
+      view.gameState.getMonsterEntries = owner => destinations.filter(place => place.owner === owner);
+      assert.equal(groups.length,new Set(moves.map(m=>m.from.controller)).size);
+      for (const e of groups) {
+        const slots = moves.filter(m=>side(m.from.controller)===e.sourceSide)
+          .map(m=>({owner:side(m.to.controller),zoneType:'main',zoneIndex:m.to.sequence}));
+        assert.deepEqual(e.slots,slots);
+        assert.equal(e.summoned,summoned);
+        assert.equal(e.card,undefined);
+        const profile = !summoned ? 'field-reentry' : slots.length===1 ? 'field-release' : 'field-wave';
+        const visual = createPublicCombatVisual(e,{});
+        assert.deepEqual(visual.source,{owner:e.sourceSide,zoneType:'banished'});
+        assert.deepEqual(visual.destructionSlots,slots);
+        assert.equal(visual.profile,profile);
+        assert.equal(resolveDuelSoundCue(e).id,'mass-'+profile);
+        assert.equal(view.playAnimation(e),true);
+        assert.equal(view.playAnimation({...e}),false);
+        const effect = scene._combatEffects.at(-1);
+        assert.equal(effect.profile.id,profile);
+        const trails = effect.group.getObjectByName('return-trails');
+        const portals = effect.group.getObjectByName('return-portals');
+        assert.equal(portals.count,slots.length*2);
+        assert.equal(!!effect.group.getObjectByName('return-columns'),summoned);
+        effect.update(.2);
+        const before = trails.instanceMatrix.array.slice();
+        effect.update(.65);
+        assert.notDeepEqual(before,trails.instanceMatrix.array);
+        assert.ok(trails.instanceMatrix.array.every(Number.isFinite));
+      }
+      assert.equal(scene._combatEffects.length,groups.length);
+      assert.equal(scene._monsterPoses.size,count);
+      scene.clearCombatEffects();
+      assert.equal(scene._monsterPoses.size,0);
+    }
+  });
+}
+
+test('return receipts reject hidden origins, costs, incomplete or stale summons, negation and forged addresses',()=>{
+  const from = {controller:0,location:32,position:1,sequence:4};
+  const to = {controller:1,location:4,position:1,sequence:1};
+  const move = {type:50,card:46986414,reason:2048,from,to};
+  const start = {...to,type:62,code:46986414};
+  const finish = {type:63};
+  const receipts = packets=>eventsFor(packets).filter(e=>e.type==='native-field-return');
+  for (const messages of [[move],[move,start],[move,finish],[move,{...start,code:89631139},finish],
+    [move,start,{...move,from:to,to:from},finish],[move,start,{type:11},finish],
+    [move,{...start,position:8},finish],[move,start,{...move,card:89631139},finish],
+    ...[0,128,64|128,2048|128,2048|0x4000000].map(reason=>[{...move,reason},start,finish]),
+    ...[2048,64].map(reason=>[{...move,reason,from:{...from,position:8}},start,finish])]) {
+    assert.equal(receipts(messages).length,0);
+  }
+  const [event] = receipts([move,start,finish,finish]);
+  assert.equal(event.sourceSide,'player');
+  assert.equal(event.slots[0].owner,'opponent');
+  const [slot] = event.slots;
+  const fail = ()=>{ throw Error('private data read'); };
+  for (const patch of [{group:0},{hidden:true,get slots(){return fail();}},{sourceSide:'unknown'},
+    {summoned:1},{resolved:false},{negated:true},{slots:[slot,slot]},{slots:[{...slot,zoneType:'hand'}]},
+    {slots:[{...slot,zoneIndex:5}]},{slots:[{...slot,faceDown:true,get zoneIndex(){return fail();}}]}]) {
+    const invalid=Object.defineProperty(Object.defineProperties({...event},Object.getOwnPropertyDescriptors(patch)),'card',{get:fail});
+    assert.equal(createPublicCombatVisual(invalid,{}),null);
+    assert.equal(resolveDuelSoundCue(invalid),null);
+  }
+});

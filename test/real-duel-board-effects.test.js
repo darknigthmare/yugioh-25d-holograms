@@ -538,3 +538,34 @@ test('Xyz target departures follow the announced pair, including control changes
     }
   }
 });
+
+test('two Xyz hosts lost in one Chain cannot be replaced by new occupants of their old zones', () => {
+  const x = loc(0,4,0), y = loc(1,4,0);
+  const context = createNativeVisualContext({getCardMetadata:id => ({id})});
+  const send = msg => translateNativeVisualEvents(msg,context);
+  send({...x,type:70,code:33113958,chain_size:1});
+  send({type:83,cards:[x,y]});
+  for (const n of [2,3,4,5]) send({...spell,type:70,code:n>=4 ? 66604523 : 94192409,chain_size:n});
+  for (const n of [5,4]) {
+    send({type:72,chain_size:n});
+    send({type:55,card1:{...x,code:n===5 ? 33113958 : 59479050},card2:{...y,code:n===5 ? 59479050 : 33113958}});
+    send({type:73,chain_size:n});
+  }
+  for (const [n,from] of [[3,x],[2,y]]) {
+    send({type:72,chain_size:n});
+    send({type:50,from,to:loc(0,64,0,8),get card(){return trap();},reason:64});
+    // A replacement in the same slot leaves again. It was never targeted.
+    send({type:50,from:loc(0,2,0),to:from,card:45894482});
+    send({type:50,from,to:loc(0,2,0,8),get card(){return trap();},reason:64});
+    send({type:73,chain_size:n});
+  }
+  send({type:72,chain_size:1});
+  const {events,logs} = send({type:73,chain_size:1});
+  const [notice] = events.filter(e=>e.type === 'xyz-transfer-interrupted');
+  assert.deepEqual(notice,{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
+    hidden:false,faceDown:false,controlLinks:[5,4],from:{owner:'player',zoneType:'main',zoneIndex:0},
+    secondFrom:{owner:'opponent',zoneType:'main',zoneIndex:0}});
+  assert.equal(Object.isFrozen(notice.controlLinks),true);
+  assert.match(logs[0].message,/Les deux cibles ont quitté leur Zone Monstre/);
+  assert.equal(publicBoardEffect(notice),null);
+});

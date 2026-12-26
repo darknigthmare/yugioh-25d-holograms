@@ -121,3 +121,8 @@
 #al-finding, #al-edition-note { color:#9ce7cb; margin:6px 0; overflow-wrap:anywhere; }
 #al-finding.over, #al-edition-note.over { color:#ffd58b; border-left:2px solid currentColor; padding-left:8px; }
 #al-cancel { margin:0 0 8px; }
+#al-reviewed {margin:9px 0 7px;border-left:2px solid #7acbdc;padding-left:9px;line-height:1.55}
+#al-review-nav {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+#al-review-nav button {min-height:44px;padding-inline:10px}
+#al-review-prev {min-width:44px}
+#al-review-position {font-variant-numeric:tabular-nums;color:#c1e6f4}

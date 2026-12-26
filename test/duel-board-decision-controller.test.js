@@ -1914,6 +1914,9 @@ test('a masked Xyz choice reveals only its offered ordinal and inert trays canno
   f.zone.click();
   const [choice] = f.cards();
   assert.equal(choice.dataset.number, '5');
+  const fallback = f.host.querySelector('.board-xyz-options').children[0];
+  assert.equal(fallback.children[0].textContent,'5. Carte face verso');
+  assert.equal(fallback.getAttribute('aria-label'),choice.getAttribute('aria-label'));
   assert.match(choice.getAttribute('aria-label'), /Carte face verso.*Matériel Xyz adverse.*Carte 5/);
   assert.equal(choice.querySelector('img'), null);
   f.host.setAttribute('inert', '');

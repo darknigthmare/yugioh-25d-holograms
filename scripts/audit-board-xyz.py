@@ -32,6 +32,7 @@ OPENING = [JINN, VORSE, DOUBLE, CYCLONE, '48976825']
 
 GILA = '45894482'
 MAMMOTH = '40374923'
+SHADOW = '63125616'
 DRAGON = '33113958'
 SHARK = '59479050'
 SPY = '7672244'
@@ -41,8 +42,8 @@ WOK = '80161395'
 def opening(transfer):
     if not transfer:
         return OPENING
-    last = {'cross': SPY, 'interrupt': WOK}.get(transfer, '48976825')
-    return [GILA, GILA, GILA, MAMMOTH, last]
+    last = {'cross': SPY, 'long': SPY, 'interrupt': WOK}.get(transfer, '48976825')
+    return [GILA, GILA, GILA, SHADOW if transfer == 'long' else MAMMOTH, last]
 
 
 def fixture(transfer=False):
@@ -110,6 +111,8 @@ def run(page, url, out, view):
 
     assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(opening(view.get('transfer')))
     if view.get('transfer'):
+        material_id = opening(view['transfer'])[3]
+        material_name = 'The Shadow Who Controls the Dark' if material_id == SHADOW else 'Mammoth Graveyard'
         # Three Special Summons and one Normal Summon let the native engine
         # offer both Rank 3 Xyz Monsters on the first turn.
         for i in range(3):
@@ -121,7 +124,7 @@ def run(page, url, out, view):
             board.wait_dock(page, 'CHOISIR LA POSITION')
             click('.board-decision-option[data-stance="1"]')
             settle()
-        click(f'#player-hand .card-entity[data-id="{MAMMOTH}"]')
+        click(f'#player-hand .card-entity[data-id="{material_id}"]')
         click('.player-m-zone[data-index="3"].active-zone')
         click('#btn-action-faceup')
         if board.dock_title(page) == 'CHOISIR LA ZONE':
@@ -155,9 +158,9 @@ def run(page, url, out, view):
             view.setdefault('inspector', []).append(lists)
             return lists
 
-        assert 'Mammoth Graveyard' in stacks([2, 2])[1][1]
+        assert material_name in stacks([2, 2])[1][1]
         capture('two-stacks')
-        cross = view['transfer'] == 'cross'
+        cross = view['transfer'] in ('cross','long')
         interrupt = view['transfer'] == 'interrupt'
         if cross:
             click(f'#player-hand .card-entity[data-id="{SPY}"]')
@@ -169,7 +172,7 @@ def run(page, url, out, view):
             hosts[1] = '.opponent-m-zone[data-index="0"]'
             zone(hosts[1])
             settle()
-            assert 'Mammoth Graveyard' in stacks([2, 2])[1][1]
+            assert material_name in stacks([2, 2])[1][1]
             capture('control')
         click('#btn-native-actions')
         board.wait_dock(page, 'EFFETS ET INVOCATIONS')
@@ -257,13 +260,27 @@ def run(page, url, out, view):
         else:
             page.keyboard.press('ArrowRight')
             page.keyboard.press('Enter')
-        assert page.locator('.board-xyz-material[aria-pressed="true"][aria-label*="Mammoth Graveyard"]').count() == 1
+        assert page.locator(f'.board-xyz-material[aria-pressed="true"][aria-label*="{material_name}"]').count() == 1
         view['route'] = route
         view['buttons'] = page.locator('.board-xyz-stack button').evaluate_all('''items=>items.map(e=>{
             const r=e.getBoundingClientRect();
             return {w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
         })''')
         assert len(view['buttons']) == 3 and all(b['w']>=44 and b['h']>=44 and b['hit'] for b in view['buttons']), view
+        if view['transfer'] == 'long':
+            view['labels'] = page.locator('.board-pile-option > span:last-child, .board-xyz-material > span, .board-pick span:first-child').evaluate_all('''items=>items.map(e=>({
+                text:e.textContent, w:e.clientWidth, h:e.clientHeight, sw:e.scrollWidth, sh:e.scrollHeight,
+                fits: e.clientWidth > 0 && e.clientHeight > 0 && e.scrollWidth <= e.clientWidth+1 && e.scrollHeight <= e.clientHeight+1
+            }))''')
+            assert len(view['labels']) == 5 and all(item['fits'] for item in view['labels']), view['labels']
+            assert sum(material_name in item['text'] for item in view['labels']) == 3
+            assert page.locator('.board-pile-cards').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+            # The selection chip must not cover the chosen name on the board.
+            assert page.locator('.board-xyz-material[aria-pressed="true"]').evaluate('''button=>{
+                const chip=getComputedStyle(button,'::after');
+                return parseFloat(chip.top)+parseFloat(chip.height)+parseFloat(chip.paddingTop)+parseFloat(chip.paddingBottom)
+                    <= button.querySelector('span').getBoundingClientRect().top-button.getBoundingClientRect().top
+            }''')
         capture('transfer')
         if touch:
             click('.board-xyz-confirm')
@@ -273,7 +290,7 @@ def run(page, url, out, view):
             page.keyboard.press('Enter')
         settle()
         assert not confirm.count() and count('gy') == int(cross) and count('extra') == 0
-        assert 'Mammoth Graveyard' in stacks([3, 1])[0][2]
+        assert material_name in stacks([3, 1])[0][2]
         capture('after')
         return
     if not view['positionOnly']:
@@ -460,7 +477,7 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt'], const='same', help='Transfer one chosen material between two field stacks')
+    scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt','long'], const='same', help='Transfer one chosen material between two field stacks')
     parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
     scenario.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
     args = parser.parse_args()

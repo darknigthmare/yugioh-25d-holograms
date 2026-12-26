@@ -32,13 +32,15 @@ def capture_confirmation(page, kind):
       const before=JSON.parse(original.slice(original.indexOf(':')+1));
       window.capturedAnswer=null;
       Storage.prototype.setItem=function(name,value) {
+        // Once the answer is durable, simulate an interrupted page. Do
+        // not let the next automatic priority race the Playwright reload.
+        if (window.capturedAnswer && this===localStorage && name===key) return;
         const result=write.apply(this,arguments);
         if(this===localStorage && name===key) {
           const state=JSON.parse(value.slice(value.indexOf(':')+1));
           if(state.record.confirmed===kind && state.record.steps.length===before.record.steps.length+1) {
             if(state.selection || state.record.trace!==before.record.trace) throw Error('stale confirmation');
             window.capturedAnswer=value;
-            Storage.prototype.setItem=write;
           }
         }
         return result;
@@ -50,14 +52,22 @@ def resume_confirmation(page, click, view, kind):
     # Simulate closing at that first write by discarding any later checkpoints.
     # No response, command, metadata or checksum is manufactured by the test.
     page.wait_for_function('()=>!!window.capturedAnswer',timeout=12000)
-    count=page.evaluate("""()=>{
+    count,decision=page.evaluate("""()=>{
       const text=window.capturedAnswer;
-      localStorage.setItem('ygo_active_duel_v1',text);
-      return JSON.parse(text.slice(text.indexOf(':')+1)).record.steps.length;
+      if (text!==localStorage.getItem('ygo_active_duel_v1')) throw Error('confirmation overwritten');
+      const record=JSON.parse(text.slice(text.indexOf(':')+1)).record;
+      return [record.steps.length,record.decision];
     }""")
     page.reload(wait_until='domcontentloaded')
     page.locator('#btn-resume-duel').wait_for(state='visible')
-    assert 'Choix confirmé' in page.inner_text('#duel-resume-detail')
+    detail = page.inner_text('#duel-resume-detail')
+    assert 'Choix confirmé' in detail
+    assert set(decision) == {'link','action','side','resolving'} and decision['side'] == 'player'
+    if decision['link']:
+        assert 'Maillon ' + str(decision['link']) in detail
+    assert ('en résolution' in detail) == decision['resolving']
+    if decision['action'] == 'discard':
+        assert 'défausse' in detail
     click('#btn-resume-duel')
     page.locator('#start-modal').wait_for(state='hidden')
-    view.setdefault('confirmed',[]).append(dict(kind=kind, answers=count))
+    view.setdefault('confirmed',[]).append(dict(kind=kind, answers=count, **decision))

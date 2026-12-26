@@ -121,7 +121,7 @@ export function resolveDuelSoundCue(event) {
     if (!signal) return null;
     return { id:signal.kind, pitch:1, pan:panFor({to:signal.anchor}) };
   }
-  if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
+  if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move' || event.type === 'native-field-return') {
     const result = publicGroupResult(event);
     if (!result) return null;
     // One impact per confirmed destination, centred on the affected side.
@@ -171,6 +171,9 @@ const phrases = {
   'mass-primal-seed': [[0,125,405,786],[54,404,217,1101],[193,545,261,1560,'triangle']],
   'mass-chaos-seed': [[0,292,290,932,'triangle'],[85,1103,164,361],[168,487,317,1783]],
   'mass-acquisitiveness': [[0,952,241,192],[83,341,175,914,'triangle'],[165,873,310,201]],
+  'mass-field-release': [[0,290,285,1630,'triangle'],[95,1414,223,440],[183,976,205,1725]],
+  'mass-field-wave': [[0,195,404,1280],[39,244,385,1762,'triangle'],[153,1382,216,510],[286,777,283,1814]],
+  'mass-field-reentry': [[0,1661,248,316],[62,511,265,1311,'triangle'],[181,1012,163,804]],
   'mass-release-extra': [[0,1952,210,405],[77,508,258,1313],[191,1373,200,112,'triangle']],
   'mass-pot-avarice': [[0,199,266,802],[122,492,312,158,'triangle'],[323,156,132,54]],
   'mass-jar-avarice': [[0,338,328,1083],[141,766,210,203],[261,217,217,56,'triangle']],

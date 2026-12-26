@@ -261,12 +261,17 @@ const MAGIC_DRAIN = 59344077, GIFT = 5915629;
 const IRON_THUNDER = 12682213, VANITY = 24838456, MAGIC_JAMMER = 77414722;
 const halfLP = new Set([41420027,IRON_THUNDER,VANITY]);
 const JUDGMENT = 41420027, JAMMER = 19252988, BRIBE = 77538567, WIRETAP = 34507039;
+// These Counter Traps release exactly one monster. Lua applies the
+// race, archetype and activation restrictions to each offer.
+const releases = new Set([91078716,59718521,47360060,56984514,2572890]);
 const sharedCounters = [
+  [91078716,0], [59718521,0], [2572890,0], // Pollinosis, Mind Over Matter, Majespecter Tempest
   [JUDGMENT, 0], [84749824, 2000], [40605147, 1500], // Judgment, Warning, Strike
   [92512625, 3000], [82382815, 0] // Scolding, Champion's Vigilance
 ];
 const activationCosts = new Map([
   ...sharedCounters,
+  [47360060,0], [56984514,0], // Hieratic Seal of Reflection, Golden Land Forever!
   [3819470, 1000], [WIRETAP, 0], [JAMMER, 0], [BRIBE, 0],
   [IRON_THUNDER, 0], [VANITY, 0], [MAGIC_JAMMER, 0], [49010598, 0], [MAGIC_DRAIN, 0] // Jammer, Divine Wrath and Magic Drain
 ]);
@@ -358,7 +363,7 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
     const cost = monster ? 0 : halfLP.has(code) ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
     // A one-shot monster effect or Vigilance can protect the board later.
-    if (minor && (monster || cost > 0 || [BRIBE,MAGIC_JAMMER,82382815,MAGIC_DRAIN].includes(code))) return;
+    if (minor && (monster || releases.has(code) || cost > 0 || [BRIBE,MAGIC_JAMMER,82382815,MAGIC_DRAIN].includes(code))) return;
     // Re-evaluate the remaining public offers each time priority returns.
     // Use a battle-only answer first, keeping a general counter for the
     // next exchange. Dark Bribe gives a draw even on a successful negate.
@@ -369,7 +374,11 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
       : code === BRIBE || code === IRON_THUNDER ? 1 : 0;
     // Magic Drain allows a Spell discard. Only the opponent's public
     // hand size is known. Recheck after each draw or activation cost.
-    const risk = Number(code === MAGIC_DRAIN && opposingZones?.hand_size > 0);
+    // Keep a fielded monster while a cheaper certain answer exists.
+    // Once LP are low, a tribute beats giving up half of the remainder.
+    // An uncertain Drain is last regardless of its nominal zero cost.
+    const risk = code === MAGIC_DRAIN && opposingZones?.hand_size > 0 ? 2
+      : releases.has(code) ? 1 : Number(cost>0 && lifePoints-cost<1500);
     if (!best || risk < best.risk || (risk === best.risk &&
       (cost < best.cost || (cost === best.cost && rank < best.rank)))) best = { index, cost, rank, risk };
   });

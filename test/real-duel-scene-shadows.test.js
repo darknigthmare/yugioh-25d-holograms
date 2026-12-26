@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4, Vector3, WebGLRenderTarget } from 'three';
+import { Matrix4, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 import { FIELD_ENVIRONMENT_REGISTRY } from '../src/ui/FieldEnvironmentRegistry.js';
 
@@ -37,7 +37,10 @@ test('the 10 static shadow casters fit the actual shadow projection on phones an
         count++;
         if (mesh.isInstancedMesh) mesh.getMatrixAt(j,matrix);
         for (let i = 0; i < points.count; i++) {
-          v.fromBufferAttribute(points, i).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).project(shadow.camera);
+          v.fromBufferAttribute(points, i).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld);
+          const floor = v.clone().addScaledVector(light.position, (-.64 - v.y) / light.position.y);
+          assert.ok(floor.x >= -8.2 && floor.x <= 9.2 && floor.z >= -17.2 && floor.z <= 13.95, mesh.name);
+          v.project(shadow.camera);
           assert.ok(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < 1, mesh.name);
         }
       }
@@ -107,4 +110,34 @@ test('eleven fixed boxes share two draws and release the shared buffer and insta
   view.dispose();
   view.dispose();
   assert.deepEqual(releases,[1,1,1]);
+});
+
+test('the arena clips its shadow receiver only during its own full viewport pass', () => {
+  const view = setup();
+  view.resize(1440,800);
+  view.setCameraPreset('player',{immediate:true});
+  view.camera.updateMatrixWorld(true);
+  const ground = view.scene.children.find(mesh => mesh.material === view._groundMaterial);
+  const previous = new Vector4(6,7,320,240);
+  let region = previous.clone(), enabled = false, target = null;
+  const renderer = {
+    getScissorTest: () => enabled,
+    getRenderTarget: () => target,
+    getSize: size => size.set(1440,800),
+    getScissor: rect => rect.copy(region),
+    setScissor: (x,y,w,h) => x.isVector4 ? region.copy(x) : region.set(x,y,w,h),
+    setScissorTest(value) { enabled = value; }
+  };
+  ground.onBeforeRender(renderer,view.scene,view.camera);
+  assert.ok(enabled && region.z * region.w < 1440 * 800);
+  ground.onAfterRender(renderer);
+  assert.ok(!enabled && previous.equals(region));
+  for (const [test, renderTarget] of [[true,null],[false,{}]]) {
+    enabled = test;
+    target = renderTarget;
+    ground.onBeforeRender(renderer,view.scene,view.camera);
+    ground.onAfterRender(renderer);
+    assert.ok(enabled === test && previous.equals(region));
+  }
+  view.dispose();
 });

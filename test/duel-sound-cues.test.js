@@ -28,6 +28,11 @@ function examples() {
   });
   return [
     ...tokens,
+    ...native({...move(4,64),from:{...main,location:32}}),
+    ...[1,2].flatMap(n => native(...Array.from({length:n},(_,sequence)=>[
+      {...move(4,2048),from:{...main,location:32},to:{...main,sequence}},
+      {...main,sequence,type:62,code:123}
+    ]).flat(),{type:63})),
     ...[48976825,6343408,1154611,24707869,68663748,23701465,76766706,64014615,64014615].flatMap((code,i) =>
       native({...chain,code},{type:72,chain_size:1},{...move(i<5?16:i<7?2:i===7?1:64,i<5?0x20040:64),
         from:{...main,location:32}},{type:73,chain_size:1})),
@@ -67,7 +72,7 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 103);
+  assert.equal(DUEL_SOUND_IDS.length, 106);
 });
 
 test('stance changes sound once on a public turn, Xyz changes pan to the host without reading private fields', () => {
@@ -456,4 +461,19 @@ test('effect fracture and battle impact differ, use the same mixer and coalesce 
   audio.setAudioMix({sfx:0});
   audio.playExplosion();
   assert.equal(ctx.oscillators.length, 2);
+});
+
+test('a double return plays one wave per banished pile on the same audio tick', async t => {
+  const { audio, contexts } = await audioMock(t);
+  for (const [sourceSide, group] of [['player',1], ['opponent',2]]) {
+    const event = { type:'native-field-return', group, sourceSide, hidden:false, faceDown:false,
+      resolved:true, summoned:true, slots:Array.from({ length:5 }, (_,zoneIndex) => ({
+        owner:sourceSide, zoneType:'main', zoneIndex
+      })) };
+    assert.equal(audio.playDuelCue(event), 'mass-field-wave');
+    assert.equal(audio.playDuelCue({ ...event }), null);
+    assert.equal(audio.playDuelCue({ ...event, hidden:true }), null);
+    assert.equal(contexts[0].oscillators.length, 4 * group);
+  }
+  assert.ok(contexts[0].oscillators[4].startAt > contexts[0].oscillators[0].startAt);
 });
