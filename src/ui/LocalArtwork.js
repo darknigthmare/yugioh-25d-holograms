@@ -10,20 +10,31 @@ export function artworkOrigin(id) {
   return personal.has(code) ? 'personal' : Object.hasOwn(bundled, code) ? 'bundled' : null;
 }
 export function hasArtwork(id) { return artworkOrigin(id) !== null; }
-export function isPersonalScan(id) { return personal.get(number(id))?.kind === 'scan'; }
-export function artworkInfo(id) { return personal.get(number(id)); }
+export function personalArtworks(id) { return personal.get(number(id)) ?? []; }
+export function artworkInfo(id, key) {
+  const versions = personalArtworks(id);
+  return key == null ? versions[0] : versions.find(record => record.id === key);
+}
+export function isPersonalScan(id, key) { return artworkInfo(id,key)?.kind === 'scan'; }
 export function registerArtwork(records, reader) {
   personal.clear();
   readImage = reader;
-  for (const record of records) personal.set(record.id, record);
+  for (const record of records) {
+    const id = record.cardId ?? record.id;
+    const versions = personal.get(id) ?? [];
+    if (record.preferred) versions.unshift(record);
+    else versions.push(record);
+    personal.set(id, versions);
+  }
+  return personal.size;
 }
 
 async function display(host, id, record) {
-  if (!host.isConnected || personal.get(id) !== record) return;
+  if (!host.isConnected || artworkInfo(id,record.id) !== record) return;
   let url;
   try {
-    const blob = await readImage(id);
-    if (!host.isConnected || personal.get(id) !== record) return;
+    const blob = await readImage(record.id);
+    if (!host.isConnected || artworkInfo(id,record.id) !== record) return;
     if (!(blob instanceof Blob) || !['image/png','image/jpeg','image/webp'].includes(blob.type)) throw new Error();
     url = URL.createObjectURL(blob);
     const img = host.ownerDocument.createElement('img');
@@ -31,7 +42,7 @@ async function display(host, id, record) {
     img.draggable = false;
     img.src = url;
     await img.decode();
-    if (host.isConnected && personal.get(id) === record) host.replaceChildren(img);
+    if (host.isConnected && artworkInfo(id,record.id) === record) host.replaceChildren(img);
   } catch {
     // On an unavailable record keep the underlying proxy legible.
     host.dispatchEvent(new Event('artwork-unavailable', { bubbles: true }));
@@ -39,7 +50,7 @@ async function display(host, id, record) {
   } finally { if (url) URL.revokeObjectURL(url); }
 }
 
-export function mountArtwork(node, id, {crop = true} = {}) {
+export function mountArtwork(node, id, {crop = true, key} = {}) {
   const code = number(id);
   if (!hasArtwork(code)) return false;
   const doc = node.ownerDocument || globalThis.document;
@@ -48,7 +59,8 @@ export function mountArtwork(node, id, {crop = true} = {}) {
   host.className = 'local-artwork';
   host.setAttribute('aria-hidden','true');
   node.appendChild(host);
-  const record = personal.get(code);
+  const record = artworkInfo(code,key);
+  if (!record && personal.has(code)) { host.remove(); return false; }
   if (record) {
     host.dataset.source = 'personal';
     if (crop && record.kind === 'scan') host.dataset.crop = 'true';

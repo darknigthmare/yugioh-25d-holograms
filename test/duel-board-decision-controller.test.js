@@ -1937,3 +1937,27 @@ test('a host mixed with its own Xyz materials stays in the complete picker', () 
   assert.deepEqual(f.results, []);
   f.controller.clear();
 });
+
+test('Xyz route is available only for one source in an announced pair, and never reads the material identity', () => {
+  const a = {owner:'opponent',zoneType:'main',zoneIndex:2};
+  const b = {owner:'player',zoneType:'extra',zoneIndex:1};
+  const concealed = {controller:1,location:4,sequence:2,overlay_sequence:3,position:8,
+    get code(){ assert.fail('hidden card read'); }};
+  const f = materialFixture([concealed],1,{transferHosts:[b,a],selectionHint:578n});
+  f.zone.click();
+  assert.equal(f.decision.request.xyzRoute,'Adv. M3 → Extra 2');
+  assert.match(f.direct().textContent,/Transférer\nAdv. M3 → Extra 2/);
+  assert.match(f.direct().getAttribute('aria-label'), /Adv. M3 vers Extra 2/);
+  assert.equal(f.direct().disabled,true);
+  f.cards()[0].click();
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), {type:5,indicies:[0]});
+  for (const [transferHosts,selectionHint,selects] of [
+    [[a,b],532,[concealed]], [[a,a],578,[concealed]], [[a,b],578,[materialAt(1)]],
+    [[a,b],578,[concealed, { ...materialAt(1), sequence:6 }]], [[a],578,[concealed]], [[a,b],501,[concealed]]
+  ]) {
+    const { request } = translateNativePrompt({type:15,player:0,min:1,max:1,can_cancel:false,selects},
+      {transferHosts,selectionHint});
+    assert.equal(request.xyzRoute,undefined);
+  }
+});

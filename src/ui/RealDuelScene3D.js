@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { adaptiveBuffer } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
@@ -364,6 +365,8 @@ export class RealDuelScene3D {
     this.hostElement = options.hostElement || null;
     this.rendererFactory = options.rendererFactory
       || (rendererOptions => new THREE.WebGLRenderer(rendererOptions));
+    this.adaptiveResolution = options.adaptiveResolution === true;
+    this._busyBuffer = false;
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
     this.root = null;
     this.canvas = null;
@@ -1356,7 +1359,7 @@ export class RealDuelScene3D {
     const slot = anchor.join(':');
     const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
       : ['counter-add', 'counter-remove'].includes(kind) ? 'counter'
-      : ['control', 'relocate', 'swap'].includes(kind) ? 'movement'
+      : ['control', 'relocate', 'swap', 'xyz-transfer'].includes(kind) ? 'movement'
       : ['stance-attack', 'stance-defense'].includes(kind) ? 'stance'
       : ['xyz-attach', 'xyz-detach'].includes(kind) ? 'material'
       : ['shuffle', 'reveal'].includes(kind) ? 'deck'
@@ -1601,7 +1604,7 @@ export class RealDuelScene3D {
     );
     this.camera.aspect = nextWidth / nextHeight;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(nextWidth, nextHeight, false);
+    if (!this._resizeAdaptiveBuffer(true)) this.renderer.setSize(nextWidth, nextHeight, false);
     if (render) this.render();
     this._notifyCameraUpdate();
     return true;
@@ -1690,10 +1693,22 @@ export class RealDuelScene3D {
     }
   }
 
+  _resizeAdaptiveBuffer(resized = false) {
+    if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) return false;
+    const dpr = Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit);
+    const { busy, ratio } = adaptiveBuffer(this._width, this._height, dpr, this._combatEffects.length, this._busyBuffer);
+    this._busyBuffer = busy;
+    if (resized || this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(this._width, this._height, ratio);
+    }
+    return true;
+  }
+
   render() {
     if (!this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
       return false;
     }
+    this._resizeAdaptiveBuffer();
     this._boardBatches?.update();
     this.renderer.render(this.scene, this.camera);
     return true;

@@ -66,7 +66,7 @@ const avatars = new Set(DUELIST_AVATARS.map(avatar => avatar.id).filter(Boolean)
 const fields = getFieldSpellCoverageSummary();
 const vfx = DUEL_BOARD_EFFECTS.filter(kind => {
   const fx = createBoardEffect3D({ kind, anchor: [0, 0, 0],
-    source: ['equip', 'cancel-target', 'swap', 'control', 'relocate'].includes(kind) ? [1, 0, 1] : undefined,
+    source: ['equip', 'cancel-target', 'swap', 'control', 'relocate', 'xyz-transfer'].includes(kind) ? [1, 0, 1] : undefined,
     amount: kind.startsWith('counter-') ? 1 : undefined });
   if (!fx) return false;
   try { fx.update(.5); return fx.group.children.length > 0; }

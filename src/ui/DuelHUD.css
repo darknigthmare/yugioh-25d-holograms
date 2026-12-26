@@ -263,6 +263,7 @@
 .duel-fx[data-fx=banish] { color: #d1a2ff; }
 .duel-fx[data-fx=banish]::before { border-width: 6px; border-style: double; }
 .duel-fx[data-fx=banish]::after { animation: duel-vortex .84s ease-in both; }
+.duel-fx[data-fx=xyz-transfer] { color: #ffda67; }
 .duel-fx[data-fx=control] { color: #ffd371; }
 .duel-fx[data-fx=swap] { color: #df90ff; }
 .duel-fx[data-fx=relocate] { color: #85dbff; }
@@ -302,7 +303,7 @@
   animation: duel-open-eye .87s ease-out both;
 }
 .duel-fx[data-fx=reveal] b { position: relative; color: #fff8b1; background: transparent; }
-.duel-fx:is([data-fx=relocate],[data-fx=swap],[data-fx=control]) b { position: relative; }
+.duel-fx:is([data-fx=xyz-transfer],[data-fx=relocate],[data-fx=swap],[data-fx=control]) b { position: relative; }
 .duel-fx[data-departure] { animation: duel-depart .74s ease-out forwards; }
 .duel-fx[data-departure]::after { animation-direction: reverse; }
 @keyframes duel-depart {
@@ -534,6 +535,8 @@
   border-radius:6px;
 }
 
+.duel-fx[data-fx=extra-deck] { color:#c8aeff; }
+.duel-fx[data-fx=extra-deck]::before { border-style:double; border-radius:12%; }
 .duel-fx[data-fx=hand] { color:#67fadd; }
 .duel-fx[data-fx=deck] { color:#7fffea; }
 .duel-fx[data-fx=deck]::before { border-style:dashed; }

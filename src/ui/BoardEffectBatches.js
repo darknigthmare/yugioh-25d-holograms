@@ -8,6 +8,8 @@ const layers = {
   'slot-pulse':1, 'slot-trace':1, 'slot-radiance':4,
   'token-prism':1, 'token-orbit':1, 'token-particles':8,
   'xyz-core':1, 'xyz-halo':1, 'xyz-orbit':1, 'xyz-bead':1, 'xyz-minus':2, 'xyz-trail':8,
+  'grave-wisps':10, 'grave-columns':2, 'grave-star':1, 'grave-threshold':1, 'grave-arch':1, 'grave-shadow':1,
+  'rift-shards':6, whirlpool:3, infall:12, void:1, vortex:1, 'vortex-lip':1, spiral:1,
   'glyph-shadow':1, minus:2, 'seal-rays':8,
   'activation-cross':2, 'broken-circuit':2, 'focus-brackets':4, 'focus-ticks':4, 'focus-centre':1,
   'card-shadow':1, 'card-rim':1, 'card-gem':1, 'pile-chevron':4, 'pile-streaks':8

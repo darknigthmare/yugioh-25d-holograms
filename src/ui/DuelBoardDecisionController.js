@@ -581,6 +581,7 @@ export class DuelBoardDecisionController {
       this._editor = createSequenceEditor({
         parent: this._actions, request: this._request, selection: this._sequenceSelection,
         onChange: state => this._showSequence(state),
+        onEdit: this.onSelectionChange,
         onAnswer: (_, value) => this._finish(value)
       });
     } else if (this._request.multiple) {
@@ -1072,7 +1073,7 @@ export class DuelBoardDecisionController {
     const pile = this._groupValue === undefined ? null : this._targets.find(t => t.value === this._groupValue);
     if (pile && this._request.nativeKind === 'SELECT_CARD' && pile.choices.every(c => c.materialNumber)) {
       this._materialStack ??= showMaterialStack({
-        host: this.host, pile, buttons: this._pileButtons, confirm: this._confirm
+        host: this.host, pile, buttons: this._pileButtons, confirm: this._confirm, route: this._request.xyzRoute
       });
       this._materialStack?.update(pile.element, ranks);
     }

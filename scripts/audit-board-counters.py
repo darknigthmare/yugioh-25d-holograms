@@ -142,6 +142,11 @@ def run(page, url, out, case, baseline, decline):
         check_allocation([0, 0, 0])
         click(f'{ROW} .board-counter-plus')
         check_allocation([1, 0, 0])
+        if case.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,case,'SELECT_COUNTER',[1,0,0])
+            check_allocation([1,0,0])
+            capture('resumed')
         # The optional list must retain the tentative distribution in both
         # directions without resolving it. Use it to add a second counter.
         click('.board-decision-fallback')
@@ -152,7 +157,11 @@ def run(page, url, out, case, baseline, decline):
         assert modal.locator(CONFIRM).is_disabled()
         click(f'#decision-modal {ROW} .board-counter-plus')
         assert modal.locator(CONFIRM).is_enabled()
-        click('.decision-return-board')
+        if case.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,case,'SELECT_COUNTER',[2,0,0])
+        else:
+            click('.decision-return-board')
         modal.wait_for(state='hidden')
         check_allocation([2, 0, 0])
         click(f'{ROW} .board-counter-minus')
@@ -268,6 +277,7 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--resume', action='store_true', help='Reload a pending counter allocation')
     parser.add_argument('--baseline', action='store_true', help='Check the previous sequential interface instead')
     parser.add_argument('--decline', action='store_true', help='Decline protection and verify counter transfer')
     parser.add_argument('--chromium', default=shutil.which('chromium') or shutil.which('chromium-browser'))
@@ -287,6 +297,7 @@ def main():
                 for width in args.width or [1366, 390]:
                     height = 844 if width < 600 else 900
                     case = {'width': width, 'height': height, 'errors': [], 'trace': [], 'stages': []}
+                    if args.resume: case['resumeRequested'] = True
                     report['cases'].append(case)
                     context = browser.new_context(viewport={'width': width, 'height': height},
                                                   is_mobile=width < 600, has_touch=width < 600, reduced_motion='reduce')

@@ -14,7 +14,7 @@ const effects = {
   resolve: '✓', target: '⌖', 'cancel-target': '⊘', 'counter-add': '+', 'counter-remove': '−',
   banish: '◇', equip: '∞', 'negate-activation': '×', 'negate-effect': '∅',
   graveyard: '✦', discard: '↓', 'extra-return': '↑',
-  relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●',
+  'xyz-transfer': '➜', relocate: '➜', swap: '⇄', control: '♛', shuffle: '↻', reveal: '●',
   'stance-attack': '▲', 'stance-defense': '⬟', 'xyz-attach': '+', 'xyz-detach': '−'
 };
 export const DUEL_BOARD_EFFECTS = Object.freeze(Object.keys(effects));
@@ -26,7 +26,7 @@ const captions = {
   resolve:'Résolution', target:'Cible désignée', 'cancel-target':'Fin du ciblage', equip:'Équipement',
   'negate-activation':'Activation annulée', 'negate-effect':'Effet annulé',
   graveyard:'Envoi au Cimetière', discard:'Défausse', 'extra-return':'Retour face visible',
-  banish:'Bannissement', control:'Changement de contrôle', swap:'Échange', relocate:'Déplacement',
+  banish:'Bannissement', control:'Changement de contrôle', swap:'Échange', 'xyz-transfer':'Transfert de Matériel Xyz', relocate:'Déplacement',
   shuffle:'Mélange', reveal:'Révélation publique', 'stance-attack':'Position d’Attaque',
   'stance-defense':'Position de Défense', 'xyz-attach':'Matériel Xyz attaché', 'xyz-detach':'Matériel Xyz détaché'
 };
@@ -334,7 +334,7 @@ export class DuelHUD {
     }
     if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
       const result = publicGroupResult(event);
-      const key = 'group:'+event.linkNumber;
+      const key = 'group:'+event.linkNumber+':'+(result?.destination ?? 'destruction');
       if (!result || this.keys.has(key)) return;
       this.keys.add(key);
       const { slots } = result;
@@ -342,6 +342,7 @@ export class DuelHUD {
       const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
       const many = count > 1;
       const label = kind === 'hand' ? (many ? 'retours en main' : 'retour en main')
+        : kind === 'extra-deck' ? (many ? 'retours à l’Extra Deck' : 'retour à l’Extra Deck')
         : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
       const title = count+' '+label+' · Maillon '+event.linkNumber;
@@ -364,7 +365,7 @@ export class DuelHUD {
     if (rendered3D || this.doc.hidden || this.win.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const zone = effectZone(this.doc, fx.anchor);
     if (!zone) return;
-    if (['relocate', 'swap', 'control'].includes(fx.kind)) {
+    if (['relocate', 'swap', 'control', 'xyz-transfer'].includes(fx.kind)) {
       const source = effectZone(this.doc, fx.source);
       if (!source) return;
       if (source !== zone) {
@@ -431,7 +432,7 @@ export class DuelHUD {
     if (leaving) layer.dataset.departure = 'true';
     layer.setAttribute('aria-hidden', 'true');
     const symbol = this.doc.createElement('b');
-    const arrow = fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
+    const arrow = fx.kind === 'xyz-transfer' || fx.kind === 'relocate' || (fx.kind === 'control' && leaving);
     symbol.textContent = (arrow ? '➜' : groupSymbols[fx.kind] || effects[fx.kind]) + (fx.amount || '');
     if (angle && (arrow || fx.kind === 'swap')) symbol.style.transform = 'rotate(' + angle + 'rad)';
     if (fx.linkNumber && (fx.kind === 'resolve' || fx.kind.startsWith('negate-'))) {

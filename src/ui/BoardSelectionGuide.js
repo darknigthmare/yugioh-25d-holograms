@@ -130,7 +130,7 @@ export function showBoardSelection({ host, targets, placement, selected, confirm
 
 // Mirror only the choices in the open pile. The projected host itself cannot
 // identify a material, and its displayed order need not match a wire index.
-export function showMaterialStack({ host, pile, buttons, confirm }) {
+export function showMaterialStack({ host, pile, buttons, confirm, route }) {
   const doc = host.ownerDocument;
   const win = doc.defaultView;
   const field = doc.getElementById('parallax-container');
@@ -175,7 +175,8 @@ export function showMaterialStack({ host, pile, buttons, confirm }) {
     return { button, source, value: choice.value };
   });
   const action = mirror(tray, confirm, 'board-xyz-confirm');
-  action.textContent = 'Confirmer';
+  action.textContent = route ? 'Transférer\n' + route : 'Confirmer';
+  if (route) action.classList.add('board-xyz-route');
   tray.addEventListener('keydown', event => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     const items = [...cards.map(item => item.button), action].filter(b => !b.disabled);
@@ -219,7 +220,9 @@ export function showMaterialStack({ host, pile, buttons, confirm }) {
         button.dataset.pick = rank ? '✓ ' + rank : '';
       }
       action.disabled = confirm.disabled;
-      action.setAttribute('aria-label', 'Confirmer la sélection · ' + ranks.size);
+      action.setAttribute('aria-label', route
+        ? 'Transférer de ' + route.replace(' → ', ' vers ') + ' · ' + ranks.size
+        : 'Confirmer la sélection · ' + ranks.size);
     }
   };
 }

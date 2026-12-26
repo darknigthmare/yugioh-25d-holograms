@@ -2,10 +2,10 @@ import './ArtworkLibrary.css';
 import { getTcgAdvancedRestriction } from '../core/tcg/TcgAdvancedFormat.js';
 import { TCG_ADVANCED_BANLIST_METADATA as previousList } from '../core/tcg/TcgSeptember2026.js';
 import { artworkVariants } from './ArtworkVariants.js';
-import { artworkEdition, canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
+import { preferArtwork, artworkEdition, canRepairArtwork, repairArtwork, verifyArtwork, artworkFinding, artworkNeedsReview, artworkReviewCsv } from './ArtworkStorage.js';
 import { artworkCatalogue, sourceOf, normalizeSearch, missingCsv, missingFrench, frenchReviewCsv, frenchReference, officialSearch, importArtwork, removeArtwork, refreshArtwork } from './ArtworkStorage.js';
 import { identityResults, nativeArtworkId, cardReference, isNumberedQuery, isFrenchEdition, releaseDate, releaseLabel } from './CardIdentity.js';
-import { artworkInfo } from './LocalArtwork.js';
+import { personalArtworks } from './LocalArtwork.js';
 import { createCardPrint } from './CardPrint.js';
 
 const quantity = (n,one,many) => fmt(n) + ' ' + (n === 1 ? one : many);
@@ -32,7 +32,7 @@ const layout = `
     </div>
     <details class="al-load">
       <summary>Importer des images sur cet appareil</summary>
-      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez le fichier par numéro, identifiant du jeu, édition ou CID. Cette carte accepte les noms 00000483.jpg, 483.jpg, DUAD-FR059.jpg et CID-21470.jpg. Les références qui désignent plusieurs entrées sont ignorées. Un code d’édition unique est conservé et contrôlé à la réparation. Vérifiez le dessin sur la carte. Les images déjà disponibles sont conservées.</p>
+      <p>Choisissez vos scans ou illustrations en JPG, PNG ou WebP. Nommez le fichier par numéro, identifiant du jeu, édition ou CID. Cette carte accepte les noms 00000483.jpg, 483.jpg, DUAD-FR059.jpg et CID-21470.jpg. Les références qui désignent plusieurs entrées sont ignorées. Un code d’édition unique est conservé et contrôlé à la réparation. Vérifiez le dessin sur la carte. Plusieurs éditions de la même carte peuvent coexister. Chaque ajout exige un autre code d’édition. Les images déjà disponibles sont conservées.</p>
       <p>De 128 à 6 000 pixels par côté, 16 Mpx et 12 Mio maximum par image. Le stockage dépend de l’espace du navigateur. Les fichiers restent dans ce profil et peuvent être effacés avec les données du site.</p>
       <div class="al-import">
         <select id="al-kind" aria-label="Format de l’import"><option value="auto">Détection automatique</option><option value="scan">Cartes entières</option><option value="art">Illustrations seules</option></select>
@@ -88,6 +88,7 @@ const layout = `
             <div id="al-variants" hidden>
               <label for="al-version">Illustration affichée</label>
               <select id="al-version"></select>
+              <button type="button" id="al-prefer" hidden>Utiliser en Duel</button>
             </div>
             <p id="al-rule"></p>
             <p id="al-owned"></p><button id="al-add">Ajouter au Deck</button>
@@ -111,7 +112,7 @@ const layout = `
     </div>
   </div>`;
 
-function preview(node, row, full = false) {
+function preview(node, row, full = false, key) {
   node.replaceChildren();
   if (row.front) {
     const img = document.createElement('img');
@@ -119,7 +120,7 @@ function preview(node, row, full = false) {
     img.alt = '';
     node.append(img);
   } else {
-    node.append(createCardPrint({...row.card, name:row.title},null));
+    node.append(createCardPrint({...row.card, name:row.title},null,document,key));
   }
 }
 
@@ -163,6 +164,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
   let findings = null;
+  let currentPrint;
+  const needsReview = item => artworkNeedsReview(findings?.get(item.id));
   const issues = $('filter').querySelector('[value="issues"]');
   function clearFindings() {
     findings = null;
@@ -188,11 +191,15 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     $('empty').hidden = Boolean(row);
     if (!row) { $('preview').replaceChildren(); return; }
     const { card, limit, id } = row;
+    const imports = personalArtworks(id);
     const versions = artworkVariants[id] ?? [];
-    $('variants').hidden = !versions.length;
+    $('variants').hidden = !versions.length && imports.length < 2;
     $('version').replaceChildren(new Option('Carte complète',''), ...versions.map((v,i) =>
       new Option('Variante ' + (i+1) + ' / ' + versions.length, v.id)));
-    showVersion();
+    if (imports.length) {
+      $('version').replaceChildren(...imports.map((item,i) =>
+        new Option((artworkEdition(id,item.id) || 'Sans édition')+(i ? '' : ' · Duel'), String(item.id))));
+    }
     const {fr,en,passcode,cid,editions,locale} = row.identity;
     $('code').textContent = families[card.card_type] + '  /  ' + (passcode || 'ID ' + id);
     $('name').textContent = row.title;
@@ -258,9 +265,12 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     }));
     const ref = normalizeSearch($('search').value).replaceAll(' ','');
     const exact = editions.find(v => normalizeSearch(v).replaceAll(' ','') === ref);
-    const edition = artworkEdition(id);
+    const issue = $('filter').value === 'issues' && imports.find(needsReview);
+    const chosen = imports.find(item=>item.edition===exact && exact) || issue || imports[0];
+    const edition = artworkEdition(id,chosen?.id);
     if (exact || edition) $('edition').value = exact || edition;
-    showEdition();
+    if (chosen) $('version').value = String(chosen.id);
+    showVersion();
     $('link').textContent = (cid ? 'Fiche Konami · ' + locale.toUpperCase() : 'Rechercher chez Konami') + ' ↗';
     $('rule').textContent = limit === null ? 'Hors catalogue TCG' : limit === 0 ? 'Interdite en TCG' :
       'TCG · ' + limit + ' exemplaire' + (limit > 1 ? 's' : '') + ' maximum';
@@ -280,20 +290,26 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       community.href = record.url;
       community.textContent = 'Fiche communautaire · ' + record.provider + ' ↗';
     }
-    $('remove').hidden = sourceOf(row) !== 'personal';
-    const finding = findings?.get(id);
-    $('repair').hidden = !canRepairArtwork(row,finding);
+  }
+  function showVersion() {
+    const { id } = selected;
+    const imports = personalArtworks(id);
+    currentPrint = imports.find(item => String(item.id) === $('version').value);
+    const finding = findings?.get(currentPrint?.id);
+    const print = artworkEdition(id,currentPrint?.id);
+    $('remove').hidden = !currentPrint;
+    $('remove').textContent = print ? 'Retirer '+print : 'Retirer mon image';
+    $('prefer').hidden = !currentPrint || currentPrint === imports[0] || artworkNeedsReview(finding);
+    $('repair').hidden = !canRepairArtwork(selected,finding);
     $('repair').textContent = 'Réparer l’image ' + id;
     $('finding').hidden = !finding;
     $('finding').textContent = artworkFinding(finding);
     $('finding').classList.toggle('over',artworkNeedsReview(finding));
-  }
-  function showVersion() {
-    const { id } = selected;
+    showEdition();
     const version = artworkVariants[id]?.find(v => v.id === $('version').value);
     if (!version) {
-      preview($('preview'),selected,true);
-      const info = artworkInfo(id);
+      preview($('preview'),selected,true,currentPrint?.id);
+      const info = currentPrint;
       $('origin').textContent = labels[sourceOf(selected)] + (info ? ' · ' + (info.kind === 'scan' ? 'Scan' : 'Image') + ' ' + info.width + ' × ' + info.height : '');
       return;
     }
@@ -305,7 +321,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   }
   function showEdition() {
     const note = $('edition-note');
-    const code = artworkEdition(selected.id);
+    const code = artworkEdition(selected.id,currentPrint?.id);
     note.hidden = sourceOf(selected) !== 'personal' && !$('version').value;
     if (note.hidden) return;
     note.textContent = code === false ? 'Édition de l’import incohérente.'
@@ -314,8 +330,25 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       : 'L’image affichée a été importée pour une autre édition (' + code + ').';
     note.classList.toggle('over',code === false || !!code && code !== $('edition').value);
   }
-  $('edition').onchange = showEdition;
-  $('version').onchange = () => { showVersion(); showEdition(); };
+  $('edition').onchange = () => {
+    const match = personalArtworks(selected.id).find(item => item.edition === $('edition').value);
+    if (match) $('version').value = String(match.id);
+    showVersion();
+  };
+  $('version').onchange = () => {
+    const match = personalArtworks(selected.id).find(item => String(item.id) === $('version').value);
+    if (match?.edition) $('edition').value = match.edition;
+    showVersion();
+  };
+  $('prefer').onclick = () => {
+    const row = selected, item = currentPrint;
+    if (busy || !item) return;
+    change(async () => {
+      const updated = await preferArtwork(row.id,item.id);
+      if (updated) $('search').value = String(row.id);
+      message(updated ? 'Image choisie pour les Duels sur cet appareil.' : 'L’import a changé. Vérifiez la fiche.');
+    },true);
+  };
   function render() {
     const start = page * PAGE;
     const visible = matches.slice(start,start+PAGE);
@@ -368,8 +401,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
         || scope === 'history' && !row.identity.unnumbered.length
         || scope === 'noCode' && row.identity.editions.length) return false;
       if (q && !ranked.has(row.id) && (isNumberedQuery(q) || /^\d+$/.test(q) || !row.key.includes(q))) return false;
-      if (source === 'issues') return artworkNeedsReview(findings?.get(row.id));
-      if (source === 'variants') return Object.hasOwn(artworkVariants,row.id);
+      if (source === 'issues') return personalArtworks(row.id).some(needsReview);
+      if (source === 'variants') return Object.hasOwn(artworkVariants,row.id) || personalArtworks(row.id).length > 1;
       return source === 'all' || (source === 'local' ? sourceOf(row) !== 'missing' : sourceOf(row) === source);
     });
     if (q) matches.sort((a,b) => (ranked.get(a.id) ?? items.size) - (ranked.get(b.id) ?? items.size));
@@ -386,7 +419,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
 
   function lock(value) {
     busy = value;
-    for (const id of ['select','directory','kind','remove','repair','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
+    for (const id of ['select','directory','kind','remove','prefer','repair','export','check','report']) $(id).disabled = value || (!storageReady && id !== 'export');
     $('cancel').hidden = !value || !controller;
   }
   async function change(action, keepReport=false) {
@@ -410,7 +443,8 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     controller = new AbortController();
     change(async () => {
       const rows = cards.filter(row=>sourceOf(row)==='personal');
-      const progress = n => message('Vérification locale · '+fmt(n)+' / '+fmt(rows.length));
+      const files = rows.reduce((count,row)=>count+personalArtworks(row.id).length,0);
+      const progress = n => message('Vérification locale · '+fmt(n)+' / '+fmt(files));
       progress(0);
       try {
         findings = await verifyArtwork(rows,{signal:controller.signal,progress});
@@ -481,7 +515,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   };
   $('repair').onclick = () => {
     const row = selected;
-    const finding = findings?.get(row?.id);
+    const finding = findings?.get(currentPrint?.id);
     if (busy || !canRepairArtwork(row,finding)) return;
     const picker = $('replacement');
     picker.value = '';
@@ -489,7 +523,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
       picker.onchange = null;
       const file = picker.files[0];
       picker.value = '';
-      if (!file || busy || !current() || selected !== row || findings?.get(row.id) !== finding) return;
+      if (!file || busy || !current() || selected !== row || findings?.get(currentPrint?.id) !== finding) return;
       controller = new AbortController();
       change(async () => {
         const status = await repairArtwork(row,finding,file,{kind:$('kind').value,signal:controller.signal});
@@ -502,7 +536,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
           repaired:'Image '+row.id+' réparée. Relancez la vérification pour actualiser le rapport.',
           changed:'Cet import a changé. Aucun remplacement effectué. Relancez la vérification.',
           protected:'Cet import ne peut pas être remplacé.',
-          edition:'Édition différente. Utilisez '+artworkEdition(row.id)+'.jpg, .png ou .webp.',
+          edition:'Édition différente. Utilisez '+(artworkEdition(row.id,finding.key) || row.id)+'.jpg, .png ou .webp.',
           mismatch:'Vérifiez le nom du fichier. Pour cette carte, utilisez '+row.id+'.png, '+row.id+'.jpg ou '+row.id+'.webp.',
           invalid:'Image invalide. Choisissez un JPG, PNG ou WebP conforme aux limites d’import.',
           cancelled:'Réparation annulée. Fichier conservé.'
@@ -513,9 +547,10 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   };
   $('remove').onclick = () => {
     const row = selected;
-    if (row && confirm('Retirer l’image personnelle de « ' + row.card.name + ' » de ce navigateur ?')) {
+    const item = currentPrint;
+    if (row && item && confirm('Retirer l’image '+(artworkEdition(row.id,item.id) || 'personnelle')+' de « ' + row.card.name + ' » de ce navigateur ?')) {
       change(async () => {
-        await removeArtwork(row.id);
+        await removeArtwork(row.id,item.id);
         message('Image retirée. La carte et le Deck restent disponibles.');
       });
     }

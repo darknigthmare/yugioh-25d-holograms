@@ -1,5 +1,5 @@
 const SIDES = ['player', 'opponent'];
-import { MASS_PROFILES, MOVE_PROFILES, moveDestination, acceptsMoveOrigin } from './MassDestructionProfiles.js';
+import { MASS_PROFILES, MOVE_PROFILES, moveProfile, acceptsMoveOrigin } from './MassDestructionProfiles.js';
 const BOARD_SLOT_COUNTS = Object.freeze({ main: 5, spell: 5, extra: 2, field: 1 });
 const SUMMON_VISUAL_PROFILES = Object.freeze({
   fusion: 'fusion-summon', synchro: 'synchro-summon', xyz: 'xyz-summon',
@@ -120,9 +120,9 @@ export function publicGroupResult(event) {
   const slots = publicGroupSlots(event.slots,move ? Number(id) : null);
   if (!slots) return null;
   if (move) {
-    const destination = moveDestination(Number(id));
-    if (!destination || destination !== event.destination) return null;
-    return { profile:MOVE_PROFILES[Number(id)],slots,destination };
+    const { destination } = event;
+    const profile = moveProfile(Number(id),destination);
+    return profile ? { profile,slots,destination } : null;
   }
   const profile = MASS_PROFILES[Number(id)];
   return profile ? { profile,slots } : null;
@@ -295,7 +295,7 @@ export function createPublicCombatVisual(event, game, positionResolver = () => u
     if (type === 'activate' && event.nativeChain === true && (source.zoneType === 'field'
       || [5318639, 14087893].includes(Number(card?.id)))) profile = 'spell-rune';
     if (type === 'activate' && event.nativeChain === true && MOVE_PROFILES[Number(card?.id)]) {
-      profile = [42703248,64697431,18895832].includes(Number(card.id)) ? 'spell-rune' : 'trap-rune';
+      profile = [42703248,64697431,18895832,5758500,67169062,51790181,90928333,96947648,81191584,99995595,32441317,95286165].includes(Number(card.id)) ? 'spell-rune' : 'trap-rune';
     }
     if (type === 'activate' && event.nativeChain === true && MASS_PROFILES[Number(card?.id)]) {
       profile = [44095762, 53582587, 38411870, 1224927].includes(Number(card.id)) ? 'trap-rune' : 'spell-rune';

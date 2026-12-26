@@ -1327,6 +1327,7 @@ function requestUiDecision(request, options = {}) {
         parent: decisionOptions, request, selection,
         listOptions: orderBoardOptions(request.candidates),
         onChange: ({ status }) => { summary.textContent = status; },
+        onEdit: values => { if (pendingDecisionResolver === pending) savePendingSelection(values); },
         onAnswer: answer
       });
       currentSelection = editor.values;
@@ -2983,6 +2984,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     onGameOver: (...result) => { if (currentLaunch()) handleGameOver(...result); },
     onDecision: request => {
       if (!currentLaunch()) return null;
+      request = boardSequenceRequest(request);
       const selection = pendingSelection ? restoredSelection(game._record, request, pendingSelection) : [];
       pendingSelection = null;
       if (game._record && request.multiple && request.nativeKind) {

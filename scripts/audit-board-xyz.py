@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Xyz Summon and detaching chosen materials in a native TCG Advanced duel.
+"""Exercise Xyz Summon, detaching and transferring chosen materials in a native TCG Advanced duel.
 
 Use a local production bundle, no application hooks or injected duel commands.
 Only the deterministic shuffle and a legal custom Deck are fixtures.
@@ -30,17 +30,24 @@ CYCLONE = '69176131'
 OPENING = [JINN, VORSE, DOUBLE, CYCLONE, '48976825']
 
 
-def fixture():
+GILA = '45894482'
+MAMMOTH = '40374923'
+DRAGON = '33113958'
+SHARK = '59479050'
+TRANSFER = [GILA, GILA, GILA, MAMMOTH, '48976825']
+
+
+def fixture(transfer=False):
     deck = piles.fixture(False)
-    for index, code in zip([11, 14, 18, 4, 25], OPENING):
+    for index, code in zip([11, 14, 18, 4, 25], TRANSFER if transfer else OPENING):
         deck['main'][index] = code
-    deck['extra'] = [COWBOY]
+    deck['extra'] = [DRAGON, SHARK] if transfer else [COWBOY]
     assert len(deck['main']) == 40 and max(Counter(deck['main']).values()) <= 3
     return deck
 
 
 def run(page, url, out, view):
-    deck = fixture()
+    deck = fixture(view.get('transfer'))
     touch = view['touch']
     view.update(stages=[], pageErrors=[], nativeFailures=[], trace=[])
     page.on('pageerror', lambda error: view['pageErrors'].append(str(error)[:500]))
@@ -93,7 +100,96 @@ def run(page, url, out, view):
     page.wait_for_selector('#player-hand .card-entity')
     settle()
 
-    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(OPENING)
+    assert Counter(page.locator('#player-hand .card-entity').evaluate_all('els=>els.map(e=>e.dataset.id)')) == Counter(TRANSFER if view.get('transfer') else OPENING)
+    if view.get('transfer'):
+        # Three Special Summons and one Normal Summon let the native engine
+        # offer both Rank 3 Xyz Monsters on the first turn.
+        for i in range(3):
+            click('#btn-native-actions')
+            board.wait_dock(page, 'EFFETS ET INVOCATIONS')
+            click(f'#player-hand .board-decision-target[data-id="{GILA}"]')
+            click('.board-decision-option:has-text("Invoquer spécialement")')
+            zone(f'.player-m-zone[data-index="{i}"]')
+            board.wait_dock(page, 'CHOISIR LA POSITION')
+            click('.board-decision-option[data-stance="1"]')
+            settle()
+        click(f'#player-hand .card-entity[data-id="{MAMMOTH}"]')
+        click('.player-m-zone[data-index="3"].active-zone')
+        click('#btn-action-faceup')
+        if board.dock_title(page) == 'CHOISIR LA ZONE':
+            zone('.player-m-zone[data-index="3"]')
+        settle()
+        hosts = ['.extra-m-zone[data-index="0"]' if touch else '.player-m-zone[data-index="0"]',
+                 '.player-m-zone[data-index="1"]']
+        for i, label in enumerate(['LeVirtue Dragon', 'Rebarian Shark']):
+            click('#btn-native-actions')
+            board.wait_dock(page, 'EFFETS ET INVOCATIONS')
+            click('#player-extra-zone.board-decision-target')
+            if page.locator('.board-pile-option').count():
+                click(f'.board-pile-option[aria-label*="{label}"]')
+            board.wait_dock(page, 'CHOISIR LES MATÉRIELS')
+            for n in (2*i, 2*i+1):
+                click(f'.player-m-zone[data-index="{n}"].board-decision-target')
+            zone(hosts[i])
+            board.wait_dock(page, 'CHOISIR LA POSITION')
+            click('.board-decision-option[data-stance="1"]')
+            settle()
+
+        def stacks(counts):
+            lists = []
+            for selector, total in zip(hosts, counts):
+                page.locator(selector).focus()
+                assert page.locator(f'{selector} .public-xyz-badge').text_content().strip() == f'Xyz {total}'
+                names = page.locator('#inspector-display .public-material-list li').all_text_contents()
+                assert len(names) == total, names
+                lists.append(names)
+            view.setdefault('materials', []).append(counts)
+            view.setdefault('inspector', []).append(lists)
+            return lists
+
+        assert 'Mammoth Graveyard' in stacks([2, 2])[1][1]
+        capture('two-stacks')
+        click('#btn-native-actions')
+        board.wait_dock(page, 'EFFETS ET INVOCATIONS')
+        click(hosts[0] + '.board-decision-target')
+        click('.board-decision-option:has-text("Transférer")')
+        click(hosts[0] + '.board-decision-target')
+        click(hosts[1] + '.board-decision-target')
+        board.wait_dock(page, 'PILE DE DÉPART')
+        capture('pair')
+        click(hosts[1] + '.board-decision-target')
+        click('.board-decision-confirm')
+        click(hosts[1] + '.board-decision-target')
+        route = 'M2 → ' + ('Extra 1' if touch else 'M1')
+        board.wait_dock(page, 'TRANSFERT XYZ · ' + route)
+        confirm = page.locator('.board-xyz-confirm')
+        assert confirm.is_disabled()
+        assert route in confirm.text_content()
+        click('.board-xyz-material[data-number="1"]')
+        if touch:
+            click('.board-xyz-material[data-number="2"]')
+        else:
+            page.keyboard.press('ArrowRight')
+            page.keyboard.press('Enter')
+        assert page.locator('.board-xyz-material[aria-pressed="true"][aria-label*="Mammoth Graveyard"]').count() == 1
+        view['route'] = route
+        view['buttons'] = page.locator('.board-xyz-stack button').evaluate_all('''items=>items.map(e=>{
+            const r=e.getBoundingClientRect();
+            return {w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}
+        })''')
+        assert len(view['buttons']) == 3 and all(b['w']>=44 and b['h']>=44 and b['hit'] for b in view['buttons']), view
+        capture('transfer')
+        if touch:
+            click('.board-xyz-confirm')
+        else:
+            page.keyboard.press('End')
+            assert confirm.evaluate('e=>document.activeElement===e')
+            page.keyboard.press('Enter')
+        settle()
+        assert not confirm.count() and count('gy') == 0 and count('extra') == 0
+        assert 'Mammoth Graveyard' in stacks([3, 1])[0][2]
+        capture('after')
+        return
     if not view['positionOnly']:
         check_pile('opponent-graveyard', 'CIMETIÈRE ADVERSE', [])
         check_pile('opponent-banished', 'CARTES BANNIES ADVERSES', [])
@@ -277,21 +373,24 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
-    parser.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument('--transfer', action='store_true', help='Transfer one chosen material between two field stacks')
+    parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
+    scenario.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
     args = parser.parse_args()
     args.output = args.output or ROOT.parent / 'board-xyz-audit'
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()
     handler = functools.partial(ui.AuditServer, directory=str(args.dist))
-    report = {'ok': False, 'scenario': 'xyz', 'assets': piles.fingerprints(args.dist), 'viewports': []}
+    report = {'ok': False, 'scenario': 'xyz-transfer' if args.transfer else 'xyz', 'assets': piles.fingerprints(args.dist), 'viewports': []}
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
-                                    args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+                                    args=['--no-sandbox','--disable-webgl'] if args.no_webgl else ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         try:
             for width in args.width or [1440, 390]:
                 height, touch = (844, True) if width < 500 else (1000, False)
-                view = {'width': width, 'height': height, 'touch': touch, 'positionOnly': args.position_only}
+                view = {'width': width, 'height': height, 'touch': touch, 'positionOnly': args.position_only, 'transfer': args.transfer, 'webglDisabled': args.no_webgl}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')
@@ -299,12 +398,13 @@ def main():
                 try:
                     run(page, f'http://127.0.0.1:{server.server_port}', args.output, view)
                     assert not page.locator('.board-decision-target, .board-pile-option').count()
-                    assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture()
+                    assert page.evaluate('JSON.parse(localStorage.getItem("ygo_custom_deck"))') == fixture(args.transfer)
                     view['cspViolations'] = page.evaluate('window.__auditCspViolations||[]')
                     assert not any(view[key] for key in ('pageErrors', 'nativeFailures', 'cspViolations'))
                 except Exception as error:
                     page.screenshot(path=str(args.output / f'failure-{width}.png'), animations='disabled')
-                    view['failureState'] = board.facts(page)
+                    if page.locator('#board-decision-prompt').count():
+                        view['failureState'] = board.facts(page)
                     view['failure'] = str(error)[:1000]
                     raise
                 finally:

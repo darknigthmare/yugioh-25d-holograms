@@ -404,6 +404,11 @@ def run(page, url, out, view, scenario):
         click('.board-pile-option[aria-label*="Tsuchinoko"]')
         page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
         assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
+        if view.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,view,'SELECT_CHAIN')
+            page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
+            assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
         capture('remaining')
         click('.board-trigger-decline')
         board.wait_dock(page)
@@ -467,6 +472,11 @@ def run(page, url, out, view, scenario):
               })
             }''', timeout=6500)
         guides()
+        if view.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,view,'SELECT_CHAIN')
+            assert page.locator('.duel-chain-current .duel-link-index').all_text_contents() == ['2','1']
+            assert page.locator('.player-m-zone[data-chain-target="2·1"]').count() == 1
         capture('chain2')
         view['projectedLinks'] = 2
         view['guideViews'] = []
@@ -538,12 +548,12 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
-    parser.add_argument('--resume', action='store_true', help='Reload zones or hud while a journal filter is active')
+    parser.add_argument('--resume', action='store_true', help='Reload with a journal filter or a pending Chain response')
     parser.add_argument('scenario', choices=OPENING)
     args = parser.parse_args()
     scenario = args.scenario
-    if args.resume and scenario not in ('hud','zones'):
-        parser.error('--resume requires hud or zones')
+    if args.resume and scenario not in ('hud','zones','chain','simultaneous'):
+        parser.error('--resume requires hud, zones, simultaneous or chain')
     args.output = args.output or ROOT.parent / f'board-{scenario}-audit'
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()

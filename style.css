@@ -5122,7 +5122,7 @@ body:has(.board-hand-choice) #player-hand .board-decision-selected::after {
   body.board-decision-active .mobile-board-help { visibility: hidden; }
   .board-discard-open .board-decision-description { display: none; }
   body:has(.board-hand-choice) #player-hand .card-entity { scroll-margin-block-start: 38dvh; }
-  .board-picking .board-decision-confirm { flex: 1; }
+  .board-picking .board-decision-confirm { flex: 1 1 96px; min-width: min(100%, 112px); }
   .board-picking .board-decision-actions .board-selection-undo:enabled {
     min-width: 44px;
     font-size: 0;
@@ -6475,4 +6475,5 @@ body.modal-open .board-selection-guide { display:none; }
   border-radius: 5px;
 }
 .board-xyz-stack .board-xyz-confirm { flex: none; padding: 6px; color: #102332; background: #66ece6; }
+.board-xyz-stack .board-xyz-route { white-space: pre-line; max-width: 102px; line-height: 1.6; background: #ffda72; }
 .board-xyz-stack button:disabled { opacity: .53; cursor: default; }

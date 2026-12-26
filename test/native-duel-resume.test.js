@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { translateNativePrompt } from '../src/core/native/NativeDuelDecisions.js';
+import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
+import { translateNativePrompt, resolveNativeDuelPrompt } from '../src/core/native/NativeDuelDecisions.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
@@ -264,5 +265,35 @@ for (const [type, nativeKind] of [[18,'SELECT_PLACE'],[24,'SELECT_DISFIELD']]) {
         assert.deepEqual(restoredSelection(record,request,{...draft,values}),[]);
       }
     }
+  });
+}
+
+for (const [type,kind] of [[21,'SORT_CHAIN'],[25,'SORT_CARD'],[22,'SELECT_COUNTER']]) {
+  test(kind + ' revalidates draft only, then confirms a single native reply in the original domain',async()=>{
+    const record = {trace:120};
+    const cards = [0,1,2].map(sequence=>({code:89631139,location:4,sequence,controller:0,position:1,count:2}));
+    const prompt = {type, player:0, cards, counter_type:1,count:3};
+    const draft = type === 22 ? [1,0,1] : [2,0];
+    const complete = type === 22 ? [1,1,1] : [2,0,1];
+    let calls=0;
+    const response = await resolveNativeDuelPrompt({prompt,side:'player',onDecision(raw) {
+      calls++;
+      const request=boardSequenceRequest(raw);
+      const saved = partialSelection(record,request,draft);
+      assert.deepEqual(saved,{trace:120,kind,values:draft});
+      assert.deepEqual(restoredSelection(record,request,saved),draft);
+      assert.deepEqual(restoredSelection(record,request,{...saved,trace:121}),[]);
+      assert.deepEqual(restoredSelection(record,{...request,side:'opponent'},saved),[]);
+      assert.deepEqual(restoredSelection(record,request,{...saved,kind:'SELECT_CHAIN'}),[]);
+      const bad = type===22 ? [[0,0,0],[1,1],[1,1,2],[0,0,3],[-1,0,1],['1',0,1]]
+        : [[2,2],[3,0],[-1,0],['0',1],[0.2,0],[0,1,2,3]];
+      for(const values of bad) assert.deepEqual(restoredSelection(record,request,{...saved,values}),[]);
+      const ready=partialSelection(record,request,complete);
+      assert.notEqual(ready.values,complete);
+      assert.deepEqual(restoredSelection(record,request,ready),complete);
+      return complete;
+    }});
+    assert.equal(calls,1);
+    assert.deepEqual(response,type===22 ? {type:13,counters:complete} : {type:15,order:[1,2,0]});
   });
 }

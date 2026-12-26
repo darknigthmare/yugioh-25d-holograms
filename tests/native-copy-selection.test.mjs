@@ -491,3 +491,90 @@ test('a hand effect does not choose a different Spell’s placement during resol
   assert.equal(game.playerSpells[4]?.id, whirlwind);
   assert.equal(game.playerBanished[0]?.id, bora);
 });
+
+async function transferMaterial(t, { first, dragonZone, source, copy }) {
+  const hosts = [33113958,59479050]; // LeVirtue Dragon and Number 71: Rebarian Shark
+  const refs = [dragonZone,{zoneType:'main',zoneIndex:4}];
+  const transfers = [], routes = [];
+  let summon = 0;
+  const { game } = await duel(t, {
+    first, setup(add) {
+      for (const code of hosts) add(code,L.EXTRA);
+      for (let i=0;i<4;i++) add(i===3 ? 40374923 : 45894482,L.MZONE,i,P.FACEUP_ATTACK);
+    },
+    decide(prompt, request) {
+      if (prompt.type === M.SELECT_PLACE) {
+        const {zoneType,zoneIndex} = refs[summon++];
+        const zone = zoneType === 'main' ? 'monster' : 'extra-monster';
+        return [request.candidates.find(c => c.boardRef.zoneType === zone && c.boardRef.zoneIndex === zoneIndex).uid];
+      }
+      if (prompt.type === M.SELECT_OPTION) return request.choices.at(-1).value;
+      if (prompt.type !== M.SELECT_CARD) return;
+      if (!request.candidates[0].materialNumber) {
+        assert.equal(request.title,'PILE DE DÉPART');
+        return [request.candidates.find(c => c.boardRef.zoneIndex === refs[source].zoneIndex).uid];
+      }
+      routes.push(request.xyzRoute);
+      return [request.candidates.find(c => c.materialNumber === copy+1).uid];
+    }
+  });
+  const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+  const stacks = () => refs.map(ref => ids(game.getMonsterEntry('player',ref).card.xyzMaterials));
+  for (const code of hosts) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+  assert.deepEqual(stacks(),expected);
+  game.callbacks.onAnimation = e => { if (e.type === 'xyz-transfer') transfers.push(e); };
+  assert.ok(await game.activateMonsterEffect(refs[0]));
+  const sourceCard = expected[source].splice(copy,1)[0];
+  expected[1-source].push(sourceCard);
+  assert.deepEqual(stacks(),expected);
+  assert.equal(game.playerGraveyard.length,0);
+  const zone = index => (refs[index].zoneType === 'main' ? 'M' : 'Extra ') + (refs[index].zoneIndex + 1);
+  assert.deepEqual(routes,[zone(source)+' → '+zone(1-source)]);
+  assert.deepEqual(transfers,[{type:'xyz-transfer',nativeTransfer:true,from:{owner:'player',...refs[source]},
+    to:{owner:'player',...refs[1-source]},hidden:false,faceDown:false}]);
+}
+
+for (const first of ['player','opponent']) for (const source of [0,1]) for (const copy of [0,1]) {
+  test(`LeVirtue Dragon transfers only material ${copy+1} from stack ${source+1} (${first} starts)`, t =>
+    transferMaterial(t,{first,source,copy,dragonZone:first === 'player'
+      ? {zoneType:'main',zoneIndex:0} : {zoneType:'extra',zoneIndex:1}}));
+}
+
+for (const accept of [true,false]) {
+  test(`Performage Cup Tricker detached for Volcasaurus has an optional, independent transfer (accept=${accept})`, async t => {
+    const cup = 6812770, volcasaurus = 29669359, shark = 59479050;
+    const transfers = [], routes = [];
+    let summon = 0, offered = 0;
+    const { game } = await duel(t, {
+      setup(add) {
+        add(volcasaurus,L.EXTRA);
+        add(shark,L.EXTRA);
+        [70095154,cup,45894482,45894482].forEach((code,i) => add(code,L.MZONE,i,P.FACEUP_ATTACK));
+        add(celtic,L.MZONE,0,P.FACEUP_ATTACK,'opponent');
+      },
+      decide(prompt, request) {
+        if (prompt.type === M.SELECT_PLACE) {
+          const index = summon++;
+          return [request.candidates.find(c => c.boardRef.zoneType === 'monster' && c.boardRef.zoneIndex === index).uid];
+        }
+        if (prompt.type === M.SELECT_EFFECTYN) {
+          offered++;
+          return accept;
+        }
+        if (prompt.type !== M.SELECT_CARD) return;
+        if (request.xyzRoute) routes.push(request.xyzRoute);
+        return [request.candidates.find(c => c.artId === String(cup))?.uid ?? request.candidates.at(-1).uid];
+      }
+    });
+    const [dragon,tricker,first,second] = ids(game.playerMonsters.slice(0,4));
+    for (const code of [volcasaurus,shark]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+    game.callbacks.onAnimation = e => { if (e.type === 'xyz-transfer') transfers.push(e); };
+    assert.ok(await game.activateMonsterEffect(0));
+    assert.equal(offered,1);
+    assert.deepEqual(ids(game.playerGraveyard),[tricker]);
+    assert.deepEqual(routes,accept ? ['M2 → M1'] : []);
+    assert.equal(transfers.length,accept ? 1 : 0);
+    assert.deepEqual(ids(game.playerMonsters[0].xyzMaterials),accept ? [dragon,second] : [dragon]);
+    assert.deepEqual(ids(game.playerMonsters[1].xyzMaterials),accept ? [first] : [first,second]);
+  });
+}

@@ -539,6 +539,34 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
   }
 }
 
+// Only two public Xyz targets announced for this resolving link can
+// establish a route. Generic attachment and detachment prompts stay generic.
+function describeTransfer(request, hosts, hint) {
+  const material = [578,578n].includes(hint);
+  if (!material && ![532,532n].includes(hint)) return;
+  if (request.minimum !== 1 || request.maximum !== 1 || request.side !== 'player'
+    || hosts?.length !== 2 || !hosts.every(host => ['player','opponent'].includes(host?.owner)
+      && ['main','extra'].includes(host.zoneType) && integer(host.zoneIndex,0,host.zoneType === 'main' ? 4 : 1))) return;
+  const [a,b] = hosts;
+  if (a.zoneType === b.zoneType && a.zoneIndex === b.zoneIndex && (a.owner === b.owner || a.zoneType === 'extra')) return;
+  const sources = request.candidates.map(({ boardRef:ref }) => hosts.find(host =>
+    host.owner === ref?.side && host.zoneIndex === ref.zoneIndex && !!ref.material === material
+      && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
+  if (!sources.length || sources.includes(undefined)) return;
+  if (!material) {
+    request.title = 'PILE DE DÉPART';
+    request.description = 'Choisissez le monstre qui cède un Matériel Xyz à l’autre cible.';
+    return;
+  }
+  if (!sources.every(source => source === sources[0])) return;
+  const label = host => (host.owner === 'opponent' ? 'Adv. ' : '')
+    + (host.zoneType === 'main' ? 'M' : 'Extra ') + (host.zoneIndex + 1);
+  request.xyzRoute = label(sources[0]) + ' → ' + label(sources[0] === a ? b : a);
+  request.title = 'TRANSFERT XYZ · ' + request.xyzRoute;
+  request.description = 'Choisissez le Matériel à transférer puis confirmez.';
+  request.confirmLabel = 'TRANSFÉRER';
+}
+
 /** One-shot descriptors are compatible with requestUiDecision's choices/multi UI. */
 export function translateNativePrompt(prompt, inputOptions = {}) {
   const kind = kindOf(prompt, inputOptions.constants);
@@ -627,6 +655,7 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         return candidate;
       };
       request.candidates = refs.map(weightedCandidate);
+      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
         const included = must.length === 1 ? 'Une carte obligatoire est déjà incluse.'
@@ -1153,6 +1182,7 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
         options.removalProtection = nativeRemovalProtection(runtime, 1 - prompt.player, options.opposingZones, options.cardReader);
       }
       options.lifePoints = field?.players?.[prompt.player]?.lp;
+      options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
       options.graveTargets = runtime.graveTargets;
       options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;
     }

@@ -423,6 +423,7 @@ function decisionUiFixture({ spatial = false } = {}) {
   const opened = [], closed = [];
   const context = vm.createContext({ duelPhaseActions, game, boardDecision: board, pendingDecisionResolver: null,
     duelHUD: { decision() {} },
+    drafts: [], savePendingSelection(values) { context.drafts.push([...values]); },
     isBoardAnnouncement, createBoardAnnouncement, getCardImageUrl: () => null,
     isBoardDecisionSelectionValid, orderBoardOptions, boardSequenceRequest, createSequenceEditor,
     decisionModal: element(), decisionTitle: element(), decisionDescription: element(),
@@ -580,6 +581,7 @@ test('the order picker round-trips numeric ranks through the board and ignores d
   board.show = (_, values) => { saved = values; return true; };
   control('decision-return-board').click();
   assert.deepEqual([...saved], [1, 0]);
+  assert.deepEqual(context.drafts, [[1,0]]);
   migrate(saved);
   stale.click();
   assert.ok(context.pendingDecisionResolver);
@@ -606,6 +608,7 @@ test('a counter payment with no visible source is editable and validated in the 
   assert.equal(confirm.disabled, false);
   confirm.click();
   assert.deepEqual([...(await choice)], [1, 1]);
+  assert.deepEqual(context.drafts, [[1,0],[1,1]]);
 });
 
 test('interrupting a mandatory sort is distinct from choosing to keep the original order', async () => {

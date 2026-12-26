@@ -73,9 +73,27 @@ export function resolveDuelSave(state, engineOptions, progress) {
 // verified prompt, never pictures, labels, wire references or hand slots.
 const partialKinds = new Set(['SELECT_CARD', 'SELECT_SUM', 'SELECT_TRIBUTE', 'SELECT_PLACE', 'SELECT_DISFIELD']);
 export function partialSelection(record, request, values) {
-  if (!record || !partialKinds.has(request?.nativeKind) || !request.multiple || request.side !== 'player'
+  if (!record || !request?.multiple || request.side !== 'player'
     || !Array.isArray(values) || !values.length || values.length > 255
     || !Array.isArray(request.candidates) || values.length > (request.maximum ?? request.candidates.length)) return null;
+  const kind = request.nativeKind;
+  if (request.boardSequence === 'order' && ['SORT_CARD','SORT_CHAIN'].includes(kind)) {
+    if (request.sort?.index !== 0 || request.sort.total !== request.candidates.length || request.sort.total > 128
+      || new Set(values).size !== values.length) return null;
+    for (const n of values) if (!Number.isInteger(n) || n < 0 || n >= request.sort.total
+      || !request.candidates.some(item => item.value === n)) return null;
+    return { trace:record.trace, kind, values:[...values] };
+  }
+  if (request.boardSequence === 'counters' && kind === 'SELECT_COUNTER') {
+    if (request.counter?.index !== 0 || values.length !== request.candidates.length) return null;
+    let total = 0;
+    for (const [i,n] of values.entries()) {
+      if (!Number.isInteger(n) || n < 0 || n > request.candidates[i].count) return null;
+      total += n;
+    }
+    return total > 0 && total <= request.counter.total ? { trace:record.trace, kind, values:[...values] } : null;
+  }
+  if (!partialKinds.has(kind)) return null;
   const accepted = [];
   for (const value of values) {
     if (typeof value !== 'string' || !/^(?:0|[1-9]\d{0,2})$/.test(value) || accepted.includes(value)

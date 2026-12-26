@@ -1,4 +1,4 @@
-import { resolutionLimit } from './ArenaBenchmark.js';
+import { resolutionLimit, resolutionMode } from './ArenaBenchmark.js';
 import { paintPersonalField, personalField } from './PersonalField.js';
 import {
   isSafeFieldEnvironmentBackdropUrl,
@@ -344,6 +344,7 @@ export class RealDuelView {
       windowRef: this.windowRef,
       hostElement: this.layerElement,
       pixelRatioLimit: resolutionLimit(this.windowRef),
+      adaptiveResolution: resolutionMode(this.windowRef) === 'adaptive',
       duelistAvatars: this.duelistAvatars
     });
     scene3D.setDuelistAvatars?.(this.duelistAvatars);
@@ -1012,7 +1013,7 @@ export class RealDuelView {
       && Number.isInteger(event.linkNumber) && event.linkNumber >= 1 && event.linkNumber <= 256) {
       publicId = `native-public-chain:${this._animationChainSequence}:${event.linkNumber}`;
     } else if (['native-mass-destruction','native-mass-move'].includes(event.type) && Number.isInteger(event.linkNumber)) {
-      publicId = `native-public-group:${this._animationChainSequence}:${event.linkNumber}`;
+      publicId = `native-public-group:${this._animationChainSequence}:${event.linkNumber}:${event.destination ?? 'destruction'}`;
     }
     if (publicId && this._animationPublicIds.has(publicId)) return false;
     const remember = () => {

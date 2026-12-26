@@ -13,6 +13,7 @@ const profiles = Object.freeze({
   graveyard: ['#679bff', '#bcf8ff', 1060],
   discard: ['#ffad52', '#fff6ac', 830],
   'extra-return': ['#47f5be', '#f5ffcb', 940],
+  'xyz-transfer': ['#ffda67', '#e3b4ff', 1060],
   relocate: ['#51ccff', '#bdefff', 860],
   control: ['#ffad49', '#fff3b4', 1060],
   swap: ['#dd6eff', '#ffdefc', 990],
@@ -41,7 +42,7 @@ const point = value => Array.isArray(value) && value.length === 3 && value.every
 export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion, batches } = {}) {
   if (reducedMotion || typeof kind !== 'string' || !Object.hasOwn(profiles, kind)
     || !point(anchor) || (source !== undefined && !point(source))) return null;
-  const transfer = ['relocate', 'control', 'swap'].includes(kind);
+  const transfer = ['relocate', 'control', 'swap', 'xyz-transfer'].includes(kind);
   const connection = transfer || kind === 'equip' || kind === 'cancel-target';
   if (connection && !source || (source && !connection && kind !== 'target')) return null;
   if (transfer && kind !== 'control' && source.every((x,i) => x === anchor[i])) return null;

@@ -1,5 +1,5 @@
 import { keepNativeHandTrap, reserveNativeResponse } from './NativeDisruptionStrategy.js';
-import { chooseBattleCommand, chooseBattleTarget, continueNativeAttack, nativeAttackDefenses } from './NativeBattleStrategy.js';
+import { preserveMultipleAttacks, chooseBattleCommand, chooseBattleTarget, continueNativeAttack, nativeAttackDefenses } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
 import { MatchEngine } from '../MatchEngine.js';
@@ -958,6 +958,8 @@ export class NativeDuelGame {
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
         prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        transferHosts: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
+          ? this._visualContext?.resolvingLink?.transferHosts : undefined,
         fieldProtection: side === 'opponent' && batch.prompt.type === M.SELECT_EFFECTYN
           ? fieldProtectionState(this.opponentFieldSpell, this._statusFlag('DESTROY_CONFIRMED'),
             this._fieldTargets.targets(this._resolvingLink))
@@ -1238,7 +1240,9 @@ export class NativeDuelGame {
         }
         const opposingBackRow = Boolean(this.playerFieldSpell || this.playerSpells.some(Boolean));
         const activation = prompt.activates.findIndex(ref =>
-          !reserveNativeResponse(ref, opposingBackRow, this.runtime.options?.cardReader));
+          !reserveNativeResponse(ref, opposingBackRow, this.runtime.options?.cardReader)
+          && !(prompt.to_bp && this.aiDifficulty !== 'easy' && ref.location === 4
+            && preserveMultipleAttacks(ref,this._resolveCard(ref),this.getMonsterEntries('player').map(e => e.card))));
         if (activation >= 0) return pick(R.SELECT_IDLECMD, I.SELECT_ACTIVATE, activation);
         const set = best(prompt.monster_sets, true);
         if (set != null) return pick(R.SELECT_IDLECMD, I.SELECT_MONSTER_SET, set);

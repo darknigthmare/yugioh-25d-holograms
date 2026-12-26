@@ -2,7 +2,7 @@
 // Reconstruct only the visible address. Never forward a card, hand index,
 // overlay index, pile ordinal, native query, or mutable game reference.
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
-const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard', 'token-use', 'token-departure']);
+const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard', 'token-use', 'token-departure', 'xyz-transfer']);
 const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
 const deckPile = zone => zone === 'deck' || zone === 'extra-deck';
 const fieldZone = zone => typeof zone === 'string' && Object.hasOwn(fields, zone);
@@ -119,6 +119,15 @@ function tokenDeparture(event) {
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
+  if (type === 'xyz-transfer') {
+    if (event.nativeTransfer !== true || event.hidden !== false || event.faceDown !== false
+      || event.nativeDestroyed) return null;
+    const source = address(event.from), anchor = address(event.to);
+    if (![source, anchor].every(host => ['main','extra'].includes(host?.zoneType))) return null;
+    if (source.zoneType === anchor.zoneType && source.zoneIndex === anchor.zoneIndex
+      && (source.owner === anchor.owner || anchor.zoneType === 'extra')) return null;
+    return Object.freeze({ kind:type, source, anchor });
+  }
   if (type === 'token-use' || type === 'token-departure') return tokenDeparture(event);
   if (type === 'toggle-position' || (type === 'move' && event.nativeMaterial)) {
     const signal = publicMonsterSignal(event);

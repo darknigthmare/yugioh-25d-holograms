@@ -4,7 +4,7 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
-import { MASS_PROFILES, moveDestination, acceptsMoveOrigin } from '../../ui/MassDestructionProfiles.js';
+import { MASS_PROFILES, moveProfile, acceptsMoveOrigin } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
@@ -206,6 +206,15 @@ function forgetMovedLocation(loc, context) {
   forgetPublicSlot(loc, context);
 }
 
+// A public transfer identifies its two hosts only. Initial Xyz materials
+// move to the Extra Deck, while a detached material leaves the overlay.
+function publicTransferHost(ref, loc) {
+  if (ref?.zoneType !== 'overlay' || loc.location !== LOCATION.MZONE || !faceUp(loc.position)
+    || !['main','extra'].includes(ref.hostZoneType) || !Number.isInteger(ref.overlayIndex)
+    || ref.overlayIndex < 0 || ref.overlayIndex > 0xffff) return null;
+  return Object.freeze({ owner:ref.owner, zoneType:ref.hostZoneType, zoneIndex:ref.zoneIndex });
+}
+
 function recordMaterialEvidence(query, context) {
   const reason = query?.reason;
   if (!Number.isInteger(reason) || !(reason & MATERIAL_REASON)) return;
@@ -369,11 +378,14 @@ function observeMassMove(link, from, to, msg) {
   const grave = from?.zoneType === 'graveyard';
   if (!link?.card || link.negated || link.source.zoneType !== 'spell'
     || !(grave ? publicLocation(msg.from) : fieldZone(from)) || !acceptsMoveOrigin(link.loc.code,from.zoneType)
-    || msg.reason !== EFFECT_REASON || !to || to.zoneType !== moveDestination(link.loc.code)) return false;
+    || msg.reason !== EFFECT_REASON || !moveProfile(link.loc.code,to?.zoneType)) return false;
   // A Set card can disappear from a public slot without exposing its identity.
-  // Never infer that a Token, an Extra Deck card or a face-down banish arrived.
+  // Do not infer the destination from the effect text or reveal a private index.
   if (to.zoneType === 'banished' && !publicLocation(msg.to)) return false;
-  const slots = link.movedSlots ??= new Map();
+  if (to.zoneType === 'extra-deck' && ![1,8].includes(msg.to.position)) return false;
+  const groups = link.movedSlots ??= new Map();
+  if (!groups.has(to.zoneType)) groups.set(to.zoneType,new Map());
+  const slots = groups.get(to.zoneType);
   if (grave) {
     // Only the number of departures and the public pile survive resolution.
     const key = from.owner + ':graveyard';
@@ -613,6 +625,15 @@ export function translateNativeVisualEvents(message, context = {}) {
           owner:host.owner, zoneType:host.hostZoneType, zoneIndex:host.zoneIndex }) } : {}),
         ...(nativeDiscard ? { nativeDiscard: true } : {}),
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
+      const link = context.resolvingLink;
+      if (link?.card && !link.negated && msg.reason === (MATERIAL_REASON | MATERIAL_SUMMON_REASONS.xyz)) {
+        const source = publicTransferHost(from, msg.from);
+        const destination = publicTransferHost(to, msg.to);
+        if (source && destination && (source.zoneType !== destination.zoneType
+          || source.zoneIndex !== destination.zoneIndex || (source.zoneType === 'main' && source.owner !== destination.owner))) {
+          add({ type:'xyz-transfer', nativeTransfer:true, from:source, to:destination, hidden:false, faceDown:false });
+        }
+      }
       // The MOVE itself stays opaque. This receipt identifies only the
       // formerly public Token and its use, not the result of a later Summon.
       if (tokenDeparture && !nativeDestroyed) {
@@ -780,16 +801,18 @@ export function translateNativeVisualEvents(message, context = {}) {
           link.destroyedSlots.clear();
         }
         if (link?.movedSlots?.size && link === context.resolvingLink && !link.negated) {
-          const slots = Object.freeze([...link.movedSlots.values()]);
-          const destination = moveDestination(link.loc.code);
-          add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
-            sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
-          const action = destination === 'hand' ? 'renvoie en main' : destination === 'deck' ? 'renvoie au Deck' : 'bannit';
-          const graves = slots.filter(slot => slot.zoneType === 'graveyard');
-          const origin = [slots.length > graves.length && 'du Terrain',
-            graves.length && (graves.length > 1 ? 'des Cimetières' : 'du Cimetière')].filter(Boolean).join(' et ');
-          const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
-          log(`${safeName(link.card).trim() || 'Effet'} ${action} ${count} carte${count>1?'s':''} ${origin}.`,link.source.owner);
+          for (const [destination, group] of link.movedSlots) {
+            const slots = Object.freeze([...group.values()]);
+            add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
+              sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
+            const action = destination === 'hand' ? 'renvoie en main' : destination === 'deck' ? 'renvoie au Deck'
+              : destination === 'extra-deck' ? 'renvoie à l’Extra Deck' : 'bannit';
+            const graves = slots.filter(slot => slot.zoneType === 'graveyard');
+            const origin = [slots.length > graves.length && 'du Terrain',
+              graves.length && (graves.length > 1 ? 'des Cimetières' : 'du Cimetière')].filter(Boolean).join(' et ');
+            const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
+            log(`${safeName(link.card).trim() || 'Effet'} ${action} ${count} carte${count>1?'s':''} ${origin}.`,link.source.owner);
+          }
           link.movedSlots.clear();
         }
         if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {
@@ -895,7 +918,13 @@ export function translateNativeVisualEvents(message, context = {}) {
         ...(card ? { card, nativeStats: readNativePublicCardStats(msg, context) } : {}) });
       break;
     }
-    case MESSAGE.BECOME_TARGET:
+    case MESSAGE.BECOME_TARGET: {
+      const current = context.chains.get(context.confirmSourceLink);
+      if (!context.resolvingLink && current?.card && [33113958,6812770].includes(current.loc.code)
+        && msg.cards?.length === 2 && msg.cards.every(loc => publicLocation(loc) && loc.location === LOCATION.MZONE)) {
+        const hosts = msg.cards.map(ref);
+        if (hosts.every(host => ['main','extra'].includes(host?.zoneType))) current.transferHosts = hosts;
+      }
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
         const link = context.chains.get(context.confirmSourceLink);
@@ -905,6 +934,7 @@ export function translateNativeVisualEvents(message, context = {}) {
           ...(link && !context.resolvingLink ? { linkNumber: context.confirmSourceLink } : {}) });
       }
       break;
+    }
     case MESSAGE.EQUIP:
     case MESSAGE.CARD_TARGET:
     case MESSAGE.CANCEL_TARGET: {

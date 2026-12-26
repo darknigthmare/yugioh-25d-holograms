@@ -124,7 +124,7 @@ export function resolveDuelSoundCue(event) {
   if (event.type === 'native-mass-destruction' || event.type === 'native-mass-move') {
     const result = publicGroupResult(event);
     if (!result) return null;
-    // One impact for the entire resolving link, centred on the affected side.
+    // One impact per confirmed destination, centred on the affected side.
     let balance = 0, count = 0;
     for (const slot of result.slots) {
       count += slot.count ?? 1;
@@ -132,7 +132,7 @@ export function resolveDuelSoundCue(event) {
     }
     return { id:'mass-'+result.profile, pitch:1, pan:.33*balance/count };
   }
-  if (event.type === 'token-use' || event.type === 'token-departure') {
+  if (event.type === 'xyz-transfer' || event.type === 'token-use' || event.type === 'token-departure') {
     const signal = publicBoardEffect(event);
     return signal && { id:signal.kind, pitch:1, pan:panFor({ to:signal.anchor }) };
   }
@@ -151,6 +151,18 @@ const phrases = {
   'mass-fiend-comedian': [[0,1460,137,156],[79,179,187,980,'triangle'],[184,1280,316,74]],
   'mass-drowning-mirror': [[0,498,482,64],[122,205,182,1182],[274,875,346,107,'triangle']],
   'mass-escape-device': [[0,153,131,1174,'triangle'],[86,1250,188,198],[218,199,155,48]],
+  'mass-mass-production': [[0,195,118,64,'triangle'],[73,385,146,101],[151,313,240,1728]],
+  'mass-salvage': [[0,138,248,790],[82,271,173,1644],[239,531,163,1977]],
+  'mass-recurring-nightmare': [[0,98,433,295,'triangle'],[96,818,224,174],[251,203,231,639]],
+  'mass-recycling-batteries': [[0,637,73,1777],[75,111,113,407,'triangle'],[172,728,205,2065]],
+  'mass-forces-darkness': [[0,78,374,182,'triangle'],[25,623,246,66],[210,322,227,861]],
+  'mass-backup-soldier': [[0,240,137,123],[64,406,161,188,'triangle'],[136,441,223,1574]],
+  'mass-beckoning-light': [[0,358,406,1287],[74,588,396,1983],[149,1246,311,2399]],
+  'mass-aquamirror-cycle': [[0,492,113,145],[70,215,304,1371],[162,419,253,1881]],
+  'mass-de-synchro': [[0,1882,329,301],[65,2206,281,583],[154,211,172,49,'triangle']],
+  'mass-de-fusion': [[0,1045,384,145],[33,262,331,1518],[244,124,187,52,'triangle']],
+  'mass-compulsory-evacuation': [[0,137,193,1110,'triangle'],[58,317,251,1817],[203,1105,97,362]],
+  'mass-extra-recall': [[0,380,278,1688],[84,739,246,173],[248,173,163,43,'triangle']],
   'mass-pot-avarice': [[0,199,266,802],[122,492,312,158,'triangle'],[323,156,132,54]],
   'mass-jar-avarice': [[0,338,328,1083],[141,766,210,203],[261,217,217,56,'triangle']],
   'mass-transmigration': [[0,1440,284,250],[115,297,321,1615],[276,442,233,165,'triangle']],
@@ -188,6 +200,7 @@ const phrases = {
   discard: [[0, 1397, 81, 294, 'triangle'], [26, 988, 88, 247, 'triangle'],
     [179, 330, 96, 82, 'triangle'], [201, 196, 206, 98]],
   'extra-return': [[0, 247, 120, 494], [74, 370, 156, 740, 'triangle'], [159, 740, 245, 988], [199, 1109, 265]],
+  'xyz-transfer': [[0,1220,170,380,'triangle'],[114,367,243,1250],[269,1440,161,1100]],
   relocate: [[0, 196, 139, 392, 'triangle'], [96, 294, 143, 659], [242, 784, 146, 659]],
   control: [[0, 294, 256, 587, 'triangle'], [72, 330, 210, 659], [219, 587, 216, 880], [308, 1175, 225]],
   swap: [[0, 294, 264, 880, 'triangle'], [6, 880, 267, 294], [231, 440, 187], [264, 659, 228]],

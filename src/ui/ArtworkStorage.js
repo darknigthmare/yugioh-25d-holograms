@@ -2,7 +2,7 @@ import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
 import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
 import { cardIdentity, cardReference, exactPrintIds, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 export { officialSearch };
-import { artworkInfo, artworkOrigin, registerArtwork } from './LocalArtwork.js';
+import { artworkInfo, artworkOrigin, personalArtworks, registerArtwork } from './LocalArtwork.js';
 
 const DB = 'duel-local-artwork';
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -64,8 +64,8 @@ export function resolveArtworkFile(name) {
   return artworkFileReference(name)?.id ?? null;
 }
 
-export function artworkEdition(id) {
-  const code = artworkInfo(id)?.edition;
+export function artworkEdition(id, key) {
+  const code = artworkInfo(id,key)?.edition;
   if (code == null) return null;
   if (typeof code !== 'string' || code.length > 25) return false;
   const ref = artworkFileReference(code+'.jpg');
@@ -118,36 +118,65 @@ async function request(store, action) {
     op.onerror = () => reject(op.error);
   });
 }
+// V31 used the numeric game ID for the first file. Extra prints use a
+// separate key in the same stores, leaving all legacy images in place.
+const printKey = (id,edition) => id+':'+edition;
+const printRange = id => IDBKeyRange.bound(id+':',id+':\uffff');
 export async function refreshArtwork() {
   const rows = await request('index', store => store.getAll());
-  const valid = rows.filter(r => Number.isSafeInteger(r.id) && r.id > 0 && r.id <= 999999999
-    && validSize(r.width,r.height) && ['scan','art'].includes(r.kind)
-    && !getLocalCardImagePath(r.id,'small') && !getNativeCardReferenceArt(r.id)
-    && artworkOrigin(r.id) !== 'bundled');
-  registerArtwork(valid, id => request('images', store => store.get(id)));
-  return valid.length;
+  const valid = rows.filter(r => {
+    const id = r.cardId ?? r.id;
+    return Number.isSafeInteger(id) && id > 0 && id <= 999999999
+      && (r.id === id || (typeof r.edition === 'string' && r.id === printKey(id,r.edition)))
+      && validSize(r.width,r.height) && ['scan','art'].includes(r.kind)
+      && !getLocalCardImagePath(id,'small') && !getNativeCardReferenceArt(id)
+      && artworkOrigin(id) !== 'bundled';
+  });
+  return registerArtwork(valid, key => request('images', store => store.get(key)));
 }
 
-// A committed entry always has its image. A racing tab may already have it.
-async function update(id, entry) {
+// Read and write under the same lock. Another tab may have selected,
+// repaired or removed a different print since this view opened.
+async function update(id, {entry, remove, prefer}) {
   const db = await connect();
   return new Promise((resolve,reject) => {
     const tx = db.transaction(['index','images'],'readwrite');
     const index = tx.objectStore('index'), images = tx.objectStore('images');
-    tx.oncomplete = () => resolve(true);
+    let changed = false;
+    tx.oncomplete = () => resolve(changed);
     tx.onabort = () => tx.error?.name === 'ConstraintError' ? resolve(false) : reject(tx.error);
-    if (entry) {
-      index.add({id,...entry.info});
-      images.add(entry.data,id);
-    } else {
-      index.delete(id);
-      images.delete(id);
-    }
+    const primary = index.get(id);
+    const more = index.getAll(printRange(id));
+    more.onsuccess = () => {
+      const versions = [primary.result,...more.result].filter(Boolean);
+      if (entry) {
+        const {edition} = entry.info;
+        if (versions.length && (!edition || versions.some(v=>v.edition === edition))) return;
+        const key = versions.length ? printKey(id,edition) : id;
+        index.add({id:key,cardId:id,...entry.info});
+        images.add(entry.data,key);
+      } else {
+        const item = remove ?? prefer;
+        const current = versions.find(v=>v.id===item.id);
+        if (!current || current.edition !== item.edition) return;
+        if (remove) {
+          index.delete(current.id);
+          images.delete(current.id);
+        } else {
+          for (const v of versions) index.put({...v,preferred:v.id === current.id});
+        }
+      }
+      changed = true;
+    };
   });
+}
+export async function preferArtwork(id, key) {
+  const prefer = artworkInfo(id,key);
+  return !!prefer && update(id,{prefer});
 }
 export function canRepairArtwork(row, finding) {
   return !!row && !!finding && finding.id === row.id && ['absent','invalid'].includes(finding.status)
-    && sourceOf(row) === 'personal' && !!cardIdentity(row.id);
+    && sourceOf(row) === 'personal' && !!artworkInfo(row.id,finding.key) && !!cardIdentity(row.id);
 }
 
 // Keep both stores locked while rechecking the current Blob. An independent
@@ -161,10 +190,15 @@ async function replaceDamaged(id, expected, status, entry, signal, decode) {
     let outcome = 'changed';
     tx.oncomplete = () => resolve(outcome);
     tx.onabort = () => reject(tx.error);
-    const metadata = index.get(id);
-    const image = images.get(id);
+    const key = expected.id;
+    const metadata = index.get(key);
+    // A legacy file without a print code can acquire one during repair.
+    // A concurrent import may already have reserved that exact printing.
+    const conflict = entry.info.edition && entry.info.edition !== expected.edition
+      ? index.get(printKey(id,entry.info.edition)) : null;
+    const image = images.get(key);
     image.onsuccess = () => {
-      if (!metadata.result || ['id','size','width','height','kind','edition'].some(key=>metadata.result[key] !== expected[key])) return;
+      if (conflict?.result || !metadata.result || ['id','size','width','height','kind','edition'].some(key=>metadata.result[key] !== expected[key])) return;
       const file = image.result;
       if ((status === 'absent') !== (file === undefined)) return;
       const deadline = Date.now()+5000;
@@ -178,10 +212,10 @@ async function replaceDamaged(id, expected, status, entry, signal, decode) {
       const commit = () => {
         if (signal?.aborted) { outcome = 'cancelled'; return; }
         if (Date.now() > deadline) return;
-        if (checking) { index.count(id).onsuccess = commit; return; }
+        if (checking) { index.count(key).onsuccess = commit; return; }
         if (readable) return;
-        index.put({id,...entry.info});
-        images.put(entry.data,id);
+        index.put({...metadata.result,...entry.info});
+        images.put(entry.data,key);
         outcome = 'repaired';
       };
       commit();
@@ -193,43 +227,45 @@ export async function repairArtwork(row, finding, file, {
   kind='auto', signal, decode, replace=replaceDamaged
 } = {}) {
   if (!canRepairArtwork(row,finding)) return 'protected';
-  const stored = artworkInfo(row.id);
+  const stored = artworkInfo(row.id,finding.key);
   const ref = artworkFileReference(file?.name);
   if (ref?.id !== row.id) return 'mismatch';
-  const edition = artworkEdition(row.id);
-  if (edition && edition !== ref.edition) return 'edition';
+  const edition = artworkEdition(row.id,finding.key);
+  if ((edition && edition !== ref.edition) || (ref.edition && personalArtworks(row.id)
+    .some(item=>item !== stored && item.edition === ref.edition))) return 'edition';
   if (signal?.aborted) return 'cancelled';
   const entry = await inspectArtwork(file,kind,decode).catch(()=>null);
   if (signal?.aborted) return 'cancelled';
   if (!entry) return 'invalid';
-  if (stored !== artworkInfo(row.id)) return 'changed';
+  if (stored !== artworkInfo(row.id,finding.key)) return 'changed';
   if (ref.edition) entry.info.edition = ref.edition;
   return replace(row.id,stored,finding.status,entry,signal,decode);
 }
 
-export async function removeArtwork(id) {
-  if (artworkOrigin(id) !== 'personal') return;
-  await update(id,null);
+export async function removeArtwork(id, key) {
+  const remove = artworkInfo(id,key);
+  if (!remove) return;
+  await update(id,{remove});
   await refreshArtwork();
 }
 
 export async function importArtwork(files, catalogue, {kind='auto', signal, progress=()=>{}} = {}) {
   const report = { processed:0, added:0, existing:0, unknown:0, invalid:0, stopped:false };
-  const saved = new Set();
   for (const file of files) {
     if (signal?.aborted) { report.stopped=true; break; }
     const ref = artworkFileReference(file.name);
     const id = ref?.id;
     const row = catalogue.get(id);
     if (!row) report.unknown++;
-    else if (sourceOf(row) !== 'missing' || saved.has(id)) report.existing++;
+    else if (row.front || artworkOrigin(id) === 'bundled' || personalArtworks(id).some(
+      item=>!ref.edition || item.edition === ref.edition)) report.existing++;
     else {
       const entry = await inspectArtwork(file,kind).catch(() => null);
       if (signal?.aborted) { report.stopped=true; break; }
       if (!entry) report.invalid++;
       else {
         if (ref.edition) entry.info.edition = ref.edition;
-        if (await update(id,entry)) { saved.add(id); report.added++; }
+        if (await update(id,{entry})) report.added++;
         else report.existing++;
       }
     }
@@ -286,19 +322,18 @@ export async function verifyArtwork(rows, {signal, progress=()=>{},
     return new Uint8Array(bytes).join('.');
   }} = {}) {
   const groups = new Map(), findings = new Map();
-  for (const row of rows) {
+  for (const row of rows) for (const stored of personalArtworks(row.id)) {
     if (signal?.aborted) return null;
     const {id} = row;
-    const stored = artworkInfo(id);
     if (!stored || sourceOf(row) !== 'personal') continue;
-    const file = await load(id);
+    const file = await load(stored.id);
     if (signal?.aborted) return null;
     const inspected = await inspectArtwork(file,stored.kind,decode).catch(()=>null);
     const info = inspected?.info;
     const status = !file ? 'absent' : !info ? 'invalid'
       : ['width','height','size'].some(k=>info[k]!==stored[k]) ? 'changed' : 'ok';
-    const result = { id, status, info, edition:artworkEdition(id), duplicates:null };
-    findings.set(id,result);
+    const result = { id, key:stored.id, status, info, edition:artworkEdition(id,stored.id), duplicates:null };
+    findings.set(stored.id,result);
     if (inspected) {
       const key = await digest(inspected.data);
       if (key === null) {
@@ -307,8 +342,8 @@ export async function verifyArtwork(rows, {signal, progress=()=>{},
         const first = groups.get(key);
         if (!first) groups.set(key,result);
         else {
-          first.duplicates ??= [first.id];
-          first.duplicates.push(id);
+          first.duplicates ??= [first.edition || first.id];
+          first.duplicates.push(result.edition || id);
           result.duplicates = first.duplicates;
         }
       }
@@ -326,13 +361,14 @@ export function artworkFinding(result) {
     ok:'Fichier lisible',uncompared:'Fichier lisible · comparaison indisponible'}[result.status] + (result.edition === false ? ' · Édition incohérente' : '');
   const ids = result.duplicates;
   if (!ids) return label;
-  const other = ids[0] === result.id ? ids[1] : ids[0];
+  const other = ids[0] === (result.edition || result.id) ? ids[1] : ids[0];
   return label+' · même fichier que '+other+(ids.length > 2 ? ' et '+(ids.length-2)+' autre(s)' : '');
 }
 
 export function artworkReviewCsv(findings, catalogue) {
   const rows = [['Identifiant','Nom','Numéro imprimé','CID','Vérification','Largeur','Hauteur','Octets','Fiche Konami','Édition déclarée']];
-  for (const [id,result] of findings) {
+  for (const result of findings.values()) {
+    const {id} = result;
     const row = catalogue.get(id);
     rows.push([id,row.title,row.identity?.passcode || '',row.identity?.cid || '',artworkFinding(result),
       result.info?.width || '',result.info?.height || '',result.info?.size || '',officialSearch(row.card),result.edition || '']);

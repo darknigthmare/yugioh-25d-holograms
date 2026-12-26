@@ -55,11 +55,17 @@ def check(page, url, width, output):
     assert result['version'] == 2 and mixed.is_enabled()
     assert result['reducedMotion'] == (width == 320)
     assert [sample['pixelRatio'] for sample in result['samples']] == ([1.5, 1] if width == 390 else [1])
+    assert sum('Adaptatif' in sample['label'] for sample in result['samples']) == 1
+    assert 'Adaptatif' in result['samples'][-1]['label']
     for sample in result['samples']:
         assert 0 < sample['drawCalls'] < (24 if width == 1440 else 41)
         assert sample['triangles'] > 0
         assert sample['frames'] >= 5 and sample['elapsedMs'] >= 2399
         assert sample['fps'] > 0 and sample['p95Ms'] > 0 and 0 <= sample['slowPercent'] <= 100
+    panel.locator('select').select_option('adaptive')
+    page.reload(wait_until='domcontentloaded')
+    click('#arena-performance summary')
+    assert panel.locator('select').input_value() == 'adaptive'
     panel.locator('select').select_option('eco')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
@@ -69,7 +75,7 @@ def check(page, url, width, output):
     page.get_by_text('WebGL indisponible', exact=False).first.wait_for()
     assert canvas.count() == 0 and not ready.is_visible() and not errors, errors
     return dict(width=width, renderer='Chromium SwiftShader', physicalDevice=False,
-                cancel=True, close=True, noWebgl=True, saved=True, **result)
+                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, **result)
 
 
 if __name__ == '__main__':

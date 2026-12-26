@@ -61,7 +61,47 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     pose.scale.setScalar(shape === 'gravity-wells' ? pulse(t) : Math.sqrt(hit) * 1.4);
   });
 
-  if (shape === 'return-deck' || shape === 'return-whirlpool') {
+  if (shape === 'extra-stack') {
+    // Abstract layers converge into a single stack. They carry no card data.
+    const sheet = (t,a,k) => {
+      const u = clamp((t-.05*k)/.82), spread = pulse(u)*(1-u);
+      pose.position.x += Math.cos(a)*1.66*spread;
+      pose.position.z += Math.sin(a)*1.66*spread;
+      pose.position.y += .16 + u*(1.54+k*.14);
+      pose.rotation.y = Math.PI*u + (k-1.5)*.84*spread;
+      pose.rotation.x = spread*.88 + Math.PI/2;
+      pose.scale.setScalar(Math.min(clamp(u*7),clamp((1-t)*6)));
+    };
+    // Two-sided additive boxes turn white as they overlap. Keep the centre
+    // translucent and light only the narrow, rectangular outline.
+    dimMaterial.blending = THREE.NormalBlending;
+    dimMaterial.color.multiplyScalar(.32);
+    layer('extra-sheets',new THREE.PlaneGeometry(.94,1.34),dimMaterial,4,sheet);
+    const outline = new THREE.RingGeometry(.87,1,4,1,Math.PI/4).scale(.665,.948,1);
+    layer('extra-rims',outline,material,4,sheet);
+    layer('extra-prisms',new THREE.RingGeometry(.87,.914,6),brightMaterial,2,(t,a,k) => {
+      pose.rotation.set(Math.PI/2,0,a+(k?1:-1)*t*Math.PI);
+      pose.position.y += .1 + t*(1.4+k*.34);
+      pose.scale.setScalar(pulse(t)**.5*1.35);
+    });
+  } else if (shape === 'recover-ripple' || shape === 'recover-gear') {
+    const gear = shape === 'recover-gear';
+    layer('recover-rings',new THREE.RingGeometry(.86,.95,gear?8:40),material,3,(t,a,k) => {
+      const u = clamp((t-.09*k)/.82);
+      pose.position.y += .1 + u*u*.96;
+      pose.rotation.set(Math.PI/2,0,a+u*Math.PI);
+      pose.scale.setScalar((1.68-u)*pulse(u)**.5);
+    });
+    layer('recover-rise',new THREE.OctahedronGeometry(.088),brightMaterial,12,(t,a,k) => {
+      const u = clamp((t-.06*(k%4))/.82), angle = a+u*(gear?1.57:3.88);
+      const radius = (1-u)*.93+.24;
+      pose.position.x += Math.cos(angle)*radius;
+      pose.position.z += Math.sin(angle)*radius;
+      pose.position.y += .15+u*u*2.39;
+      pose.rotation.y = angle;
+      pose.scale.set(1,gear?2.16:3.54,1).multiplyScalar(pulse(u));
+    });
+  } else if (shape === 'return-deck' || shape === 'return-whirlpool') {
     // Abstract stack, independent of the order or number of cards in the Deck.
     const water = shape === 'return-whirlpool';
     layer('return-fan',new THREE.BoxGeometry(1.05,.045,1.48),material,3,(t,a,k) => {

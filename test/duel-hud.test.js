@@ -120,6 +120,7 @@ test('compact board and arena consume all mapped effects without double renderin
     { type:'discard', target:'player', publicDiscard:true },
     { type:'move', hidden:false, faceDown:false, card:{}, from:source, to:loc },
     { type:'move', hidden:false, faceDown:false, card:{}, from:loc, to:{ ...loc, owner:'opponent' } },
+    { type:'xyz-transfer', nativeTransfer:true, hidden:false, faceDown:false, from:{ ...loc, zoneIndex:2 }, to:loc },
     { type:'swap', hidden:false, from:source, to:loc, card:{}, targetCard:{} },
     { type:'shuffle', target:'player', zoneType:'deck' },
     { type:'reveal', target:'opponent', zoneType:'extra-deck', publicReveal:true, card:{} },
@@ -251,7 +252,7 @@ test('progress counters have unique keys, explicit totals, and matching 3D and a
   const effects = snapshot.metrics.find(row => row[0] === 'vfx');
   const count = DUEL_BOARD_EFFECTS.filter(kind => {
     const fx = createBoardEffect3D({ kind, anchor:[1,0,1], amount:1,
-      source:['cancel-target','equip','control','relocate','swap'].includes(kind) ? [0,0,0] : undefined });
+      source:['cancel-target','equip','control','relocate','swap','xyz-transfer'].includes(kind) ? [0,0,0] : undefined });
     fx?.dispose();
     return !!fx;
   }).length;
@@ -377,4 +378,18 @@ test('graveyard returns to Deck count cards while rendering one marker per publi
   const [row]=hud.recap.timeline.rows;
   assert.deepEqual(row.lines,['Vous · Cimetière × 5']);
   assert.equal(row.title,'5 retours au Deck · Maillon 2');
+});
+
+test('one resolving link can send cards from the same pile to two Decks',()=>{
+  const {hud} = fixture();
+  for (const [destination,count] of [['deck',2],['extra-deck',3]]) {
+    const event = {type:'native-mass-move',destination,resolved:true,sourceSide:'player',sourceZoneIndex:1,
+      linkNumber:2,card:{id:'67169062',get name(){return trap();}},
+      slots:[{owner:'player',zoneType:'graveyard',count,get code(){return trap();}}]};
+    hud.handle(event);
+    hud.handle({...event});
+  }
+  assert.equal(hud.zoneHistory.children.length,2);
+  assert.deepEqual(hud.recap.timeline.rows.map(row=>row.title).sort(),
+    ['2 retours au Deck · Maillon 2','3 retours à l’Extra Deck · Maillon 2']);
 });

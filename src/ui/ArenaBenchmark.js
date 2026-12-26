@@ -1,9 +1,24 @@
 // The same caps apply to the scene used in a real match. The option only
 // affects WebGL. DOM cards, text, controls and playmat projection keep their size.
 export const resolutionKey = 'ygo_real_resolution';
+export function resolutionMode(win) {
+  try {
+    const mode = win?.localStorage.getItem(resolutionKey);
+    return mode === 'eco' || mode === 'adaptive' ? mode : 'standard';
+  } catch { return 'standard'; }
+}
+
 export function resolutionLimit(win) {
-  try { return win?.localStorage.getItem(resolutionKey) === 'eco' ? 1 : 1.5; }
-  catch { return 1.5; }
+  return resolutionMode(win) === 'eco' ? 1 : 1.5;
+}
+
+// Bound the 3D drawing buffer on large displays. The CSS viewport and camera
+// stay put. Keep the lighter buffer until the whole burst has finished.
+export function adaptiveBuffer(width, height, dpr, count, wasBusy) {
+  const busy = count >= 4 || (wasBusy && count > 0);
+  const budget = busy ? 1280 * 900 : 1920 * 1080;
+  const ratio = Math.min(dpr, busy ? 1 : 1.5, Math.sqrt(budget / Math.max(1, width * height)));
+  return { busy, ratio };
 }
 
 const round = value => Math.round(value * 10) / 10;
@@ -27,7 +42,7 @@ export function setupArenaBenchmark(panel, save) {
   const mixed = panel.querySelector('#arena-mixed');
   const download = panel.querySelector('#arena-download');
   const results = panel.querySelector('ul');
-  select.value = resolutionLimit(window) === 1 ? 'eco' : 'standard';
+  select.value = resolutionMode(window);
   select.addEventListener('change', () => {
     status.textContent = save(resolutionKey,select.value)
       ? 'Réglage enregistré pour la prochaine Vue Réelle.'
@@ -48,7 +63,9 @@ export function setupArenaBenchmark(panel, save) {
     if (cancel) return cancel();
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dpr = window.devicePixelRatio || 1;
-    const ratios = [...new Set([Math.min(dpr,1.5), Math.min(dpr,1)])];
+    const ratios = new Map([[Math.min(dpr,1.5),['Standard']]]);
+    const includeMode = (ratio,label) => ratios.set(ratio,[...(ratios.get(ratio) || []),label]);
+    includeMode(Math.min(dpr,1),'Éco');
     const stress = mixed.checked;
     const kinds = stress
       ? ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect']
@@ -95,7 +112,7 @@ export function setupArenaBenchmark(panel, save) {
         import('./RealDuelScene3D.js'), import('./BoardEffect3D.js'), import('./BoardEffectBatches.js')
       ]);
       if (cancel !== abort) return;
-      scene = new RealDuelScene3D({ hostElement:host, pixelRatioLimit:ratios[0] });
+      scene = new RealDuelScene3D({ hostElement:host, pixelRatioLimit:Math.min(dpr,1.5) });
       scene.mount();
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
@@ -105,10 +122,13 @@ export function setupArenaBenchmark(panel, save) {
         scene.scene.add(fx.group);
         effects.push(fx);
       }
+      const { ratio } = adaptiveBuffer(scene.canvas.clientWidth, scene.canvas.clientHeight, dpr, kinds.length, false);
+      includeMode(ratio,'Adaptatif');
+      const passes = [...ratios];
       const pass = () => {
-        const ratio = ratios[samples.length];
+        const [ratio, labels] = passes[samples.length];
         scene.renderer.setPixelRatio(ratio);
-        const label = samples.length ? 'Éco' : ratios.length === 1 ? 'Standard et Éco' : 'Standard';
+        const label = labels.join(' / ');
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
         let drawCalls = 0, triangles = 0;
@@ -129,7 +149,7 @@ export function setupArenaBenchmark(panel, save) {
               previous = now;
             }
             const elapsed = now - (first ?? now);
-            progress.value = (samples.length + Math.min(elapsed / 2400, 1)) / ratios.length;
+            progress.value = (samples.length + Math.min(elapsed / 2400, 1)) / passes.length;
             for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
             batches.update();
             if (!scene.render()) return lose();
@@ -140,7 +160,7 @@ export function setupArenaBenchmark(panel, save) {
               return;
             }
             samples.push({ label, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
-            if (samples.length < ratios.length) return pass();
+            if (samples.length < passes.length) return pass();
             report = { version:2, scene:stress ? 'arena-six-mixed' : 'arena-three-effects', reducedMotion:reduced, samples };
             for (const sample of samples) {
               const row = document.createElement('li');
@@ -150,7 +170,7 @@ export function setupArenaBenchmark(panel, save) {
               results.append(row);
             }
             download.hidden = false;
-            stop((ratios.length === 1 ? 'Résolution identique dans les deux modes. ' : 'Deux réglages testés. ') +
+            stop((passes.length === 1 ? 'Même résolution pour les trois modes dans cette scène. ' : 'Trois modes comparés. ') +
               (samples.some(s => s.frames < 20) ? 'Peu d’images mesurées, résultat indicatif. ' : '') +
               (reduced ? 'Mouvements réduits.' : 'Animations actives.'));
           } catch { lose(); }

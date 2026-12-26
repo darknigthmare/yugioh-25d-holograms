@@ -20,7 +20,18 @@ const moves = {
   47475363:['drowning-mirror','deck'], 48216773:['escape-device','deck'],
   67169062:['pot-avarice','deck','graveyard'], 98954106:['jar-avarice','deck','graveyard'],
   46652477:['transmigration','deck','graveyard'], 51790181:['benevolence','deck','graveyard'],
-  21840375:['hidden-spellbook','deck','graveyard']
+  21840375:['hidden-spellbook','deck','graveyard'],
+  90928333:['mass-production','hand','graveyard'],
+  96947648:['salvage','hand','graveyard'],
+  81191584:['recurring-nightmare','hand','graveyard'],
+  99995595:['recycling-batteries','hand','graveyard'],
+  29826127:['forces-darkness','hand','graveyard'],
+  36280194:['backup-soldier','hand','graveyard'],
+  16255442:['beckoning-light','hand','graveyard'],
+  78910579:['aquamirror-cycle','hand','graveyard'],
+  32441317:['de-synchro','extra-deck'],
+  95286165:['de-fusion','extra-deck'],
+  94192409:['compulsory-evacuation','hand']
 };
 export const MOVE_PROFILES = Object.freeze(Object.fromEntries(
   Object.entries(moves).map(([id,[profile]]) => [id,profile])));
@@ -29,4 +40,12 @@ export function acceptsMoveOrigin(id,zoneType) {
   if (!Object.hasOwn(moves,id)) return false;
   const source = moves[id][2] ?? 'field';
   return source === 'both' || source === (zoneType === 'graveyard' ? 'graveyard' : 'field');
+}
+
+// A Fusion, Synchro, Xyz or Link Monster can return to the Extra Deck
+// instead of the hand or Main Deck. Only the confirmed destination counts.
+const extraReturns = new Set([5650082,81665333,47475363,48216773,67169062,98954106,46652477,51790181,94192409]);
+export function moveProfile(id,destination) {
+  if (destination === 'extra-deck' && extraReturns.has(id)) return 'extra-recall';
+  return destination && destination === moveDestination(id) ? MOVE_PROFILES[id] : null;
 }

@@ -89,6 +89,7 @@ const QUESTIONS = new Map([
 ]);
 
 const OPTIONS = new Map([
+  [33113958 * 2 ** 20 + 3, 'Transférer un Matériel entre deux Monstres Xyz'],
   [1, 'PROCÉDURE NORMALE'], [10, 'RETIRER LES COMPTEURS'], [11, 'PAYER LES LP'],
   [12, 'DÉTACHER LES MATÉRIELS XYZ'], [60, 'FACE'], [61, 'PILE'],
   [70, 'MONSTRE'], [71, 'MAGIE'], [72, 'PIÈGE'], [80, 'BATTLE PHASE'], [81, 'END PHASE'],

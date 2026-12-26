@@ -23,7 +23,7 @@ export function boardSequenceRequest(request) {
 
 // An editor only owns tentative amounts or click order. It never spends a
 // counter, moves a card, or maps destinations back to native response ranks.
-export function createSequenceEditor({ parent, request, selection = [], listOptions, onChange, onAnswer }) {
+export function createSequenceEditor({ parent, request, selection = [], listOptions, onChange, onEdit, onAnswer }) {
   const doc = parent.ownerDocument;
   const node = (tag, className, label, host = parent) => {
     const element = doc.createElement(tag);
@@ -87,6 +87,8 @@ export function createSequenceEditor({ parent, request, selection = [], listOpti
       : paying ? `Retrait · ${count} sur ${total}` : `Ordre · ${count} sur ${total}`;
     onChange({ status, values: values(), amountFor });
   };
+  // Redrawing a prompt must not overwrite an existing checkpoint.
+  const edited = () => { refresh(); onEdit?.(values()); };
   const setAmount = (index, value) => {
     const { input } = rows[index];
     const valid = Number.isInteger(value) && value >= 0 && value <= room(index);
@@ -95,7 +97,8 @@ export function createSequenceEditor({ parent, request, selection = [], listOpti
       input.value = String(value);
     }
     input.setAttribute('aria-invalid', String(!valid));
-    refresh();
+    if (valid) edited();
+    else refresh();
   };
   const pick = raw => {
     if (!byId.has(String(raw)) || (!paying && total > 128)) return;
@@ -107,7 +110,7 @@ export function createSequenceEditor({ parent, request, selection = [], listOpti
     const index = ordered.indexOf(value);
     if (index < 0) ordered.push(value);
     else ordered.splice(index, 1);
-    refresh();
+    edited();
   };
   if (paying) {
     const grid = node('div', 'board-counter-grid');
@@ -151,7 +154,7 @@ export function createSequenceEditor({ parent, request, selection = [], listOpti
     }
     summary = node('ol', 'board-order-preview');
     summary.setAttribute('aria-label', 'Ordre choisi');
-    undo = button('board-order-undo', 'RETIRER LE DERNIER', () => { ordered.pop(); refresh(); });
+    undo = button('board-order-undo', 'RETIRER LE DERNIER', () => { ordered.pop(); edited(); });
     if (sort.canKeepOrder) keep = button('board-order-keep', 'GARDER L’ORDRE INITIAL', el => onAnswer(el, null));
   }
   confirm = button('board-decision-confirm', 'CONFIRMER', el => onAnswer(el, values()));

@@ -257,6 +257,7 @@ function backRowTargets(prompt, source, count) {
 // These Counter Traps have separate activation and summon effects.
 // Lua checks the action, available resources and restrictions (for instance,
 // Scolding must be the player's only Set card in the Spell & Trap Zone).
+const MAGIC_DRAIN = 59344077, GIFT = 5915629;
 const JUDGMENT = 41420027, JAMMER = 19252988, BRIBE = 77538567, WIRETAP = 34507039;
 const sharedCounters = [
   [JUDGMENT, 0], [84749824, 2000], [40605147, 1500], // Judgment, Warning, Strike
@@ -294,7 +295,7 @@ const fixedDamage = new Map([[76103675,200], [46130346,500], [19523799,800], [46
 
 // Only rank offers from the live prompt. A negation of the summon itself
 // cannot be chained as an additional response to the first Counter Trap.
-export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain }, summon = false) {
+export function counterActivationIndex(prompt, { cardReader, lifePoints, attack, chain, opposingZones, ownDeckSize }, summon = false) {
   if (summon && (prompt.hint_timing !== 0 || prompt.hint_timing_other !== 0)) return null;
   const costs = summon ? summonCosts : activationCosts;
   // A single replacement draw rarely merits a discard, half our LP,
@@ -305,6 +306,9 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
     && top.controller === 1 - prompt.player && top.location === SPELL_TRAP && faceUp(top.position)
     && top.triggering_location === SPELL_TRAP && top.description === 0n && top.overlay_sequence == null;
   const source = visible ? scriptCode(top.code,cardReader) : null;
+  // A draw offered to us can unlock a discard payment on the next
+  // Chain. Never accept it blindly with fewer than two cards in Deck.
+  if (source === GIFT && ownDeckSize >= 2) return null;
   const damage = fixedDamage.get(source);
   const minor = [83968380,70368879].includes(source)
     || (damage && lifePoints > 2 * damage);
@@ -322,12 +326,16 @@ export function counterActivationIndex(prompt, { cardReader, lifePoints, attack,
     const cost = monster ? 0 : code === JUDGMENT ? Math.floor(lifePoints / 2) : costs.get(code);
     if (cost !== 0 && !(lifePoints > cost)) return;
     // A one-shot monster effect or Vigilance can protect the board later.
-    if (minor && (monster || cost > 0 || [BRIBE,77414722,82382815].includes(code))) return;
+    if (minor && (monster || cost > 0 || [BRIBE,77414722,82382815,MAGIC_DRAIN].includes(code))) return;
     // Re-evaluate the remaining public offers each time priority returns.
     // Use a battle-only answer first, keeping a general counter for the
     // next exchange. Dark Bribe gives a draw even on a successful negate.
     const rank = code === JAMMER ? -2 : code === WIRETAP || code === 82382815 ? -1 : code === BRIBE ? 1 : 0;
-    if (!best || cost < best.cost || (cost === best.cost && rank < best.rank)) best = { index, cost, rank };
+    // Magic Drain allows a Spell discard. Only the opponent's public
+    // hand size is known. Recheck after each draw or activation cost.
+    const risk = Number(code === MAGIC_DRAIN && opposingZones?.hand_size > 0);
+    if (!best || risk < best.risk || (risk === best.risk &&
+      (cost < best.cost || (cost === best.cost && rank < best.rank)))) best = { index, cost, rank, risk };
   });
   return best?.index ?? null;
 }

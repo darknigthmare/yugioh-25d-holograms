@@ -202,6 +202,12 @@ def run(page, url, out, view, baseline, keep):
                 choose(code)
             check_ranks(expected[:rank])
             if rank == 2:
+                if view.get('resumeRequested'):
+                    from board_resume_check import reload_prompt
+                    reload_prompt(page,click,view,'SORT_CARD',ORDER[:rank])
+                    board.wait_dock(page,TITLE)
+                    open_pile(TOP)
+                    check_ranks(expected[:rank])
                 capture('partial')
                 # Closing the pile is a navigation action, never a payment or
                 # a request to keep the original order.
@@ -224,7 +230,12 @@ def run(page, url, out, view, baseline, keep):
                 assert page.locator('#decision-options .board-decision-confirm').is_disabled()
                 assert not page.locator('#btn-decision-cancel').is_visible()
                 click('#decision-options .board-order-undo')
-                click('.decision-return-board')
+                if view.get('resumeRequested'):
+                    from board_resume_check import reload_prompt
+                    reload_prompt(page,click,view,'SORT_CARD',ORDER[:rank-1])
+                    board.wait_dock(page,TITLE)
+                else:
+                    click('.decision-return-board')
                 page.locator('#decision-modal').wait_for(state='hidden')
                 open_pile(TOP)
                 check_ranks(expected[:rank - 1])
@@ -266,7 +277,7 @@ def run(page, url, out, view, baseline, keep):
         before.remove(TRADE)
         before.remove(cost)
         activate(TRADE, 'spell')
-        board.wait_dock(page, 'CHOISIR LES CARTES')
+        board.wait_dock(page, 'CHOISIR LES CARTES' if baseline else 'CARTES À DÉFAUSSER')
         target = '#player-hand .board-decision-target'
         assert page.locator(target).count() == 1
         assert str(int(page.locator(target).get_attribute('data-id'))) == cost
@@ -289,6 +300,7 @@ def main():
     parser.add_argument('--width', type=int, action='append')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--baseline', action='store_true', help='Check the former sequential interface')
+    mode.add_argument('--resume', action='store_true', help='Reload with a partial card order')
     mode.add_argument('--keep', action='store_true', help='Keep the original order instead of rearranging it')
     args = parser.parse_args()
     scenario = 'sequential' if args.baseline else 'keep' if args.keep else 'reorder'
@@ -305,6 +317,7 @@ def main():
             for width in args.width or [1440, 390]:
                 height, touch = (844, True) if width < 500 else (1000, False)
                 view = {'width': width, 'height': height, 'touch': touch}
+                if args.resume: view['resumeRequested'] = True
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

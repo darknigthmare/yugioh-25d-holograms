@@ -281,7 +281,7 @@ test('all board cue types use finite bounded geometry and release every GPU reso
     { kind:'counter-add', amount:65535 }, { kind:'counter-remove', amount:1 },
     { kind:'graveyard' }, { kind:'discard' }, { kind:'extra-return' },
     { kind:'stance-attack' }, { kind:'stance-defense' }, { kind:'xyz-attach' }, { kind:'xyz-detach' },
-    { kind:'shuffle' }, { kind:'reveal' }, { kind:'control',source }, { kind:'swap',source }, { kind:'relocate',source }
+    { kind:'shuffle' }, { kind:'reveal' }, { kind:'control',source }, { kind:'swap',source }, { kind:'relocate',source }, { kind:'xyz-transfer',source }
   ];
   for (const cue of cues) {
     const effect = createBoardEffect3D({ ...cue, anchor });
@@ -458,6 +458,50 @@ test('mixed Xyz, counter and negation markers batch only compatible layers, incl
   tick(170);
   assert.equal(batches.get('minus').batch.count,12);
   assert.ok(!batches.has('counter-crystals') && !batches.has('glyph-bezel'));
+  scene.clearCombatEffects();
+  assert.equal(batches.size,0);
+  scene.dispose();
+});
+
+test('Xyz transfer follows a public overlay MOVE during resolution, without any card or material index', () => {
+  const from = { ...monster, overlay_sequence:1 }, to = { ...loc(0,4,0), overlay_sequence:2 };
+  const host = { owner:'player', zoneType:'main', zoneIndex:0 };
+  const move = { type:50, from, to, card:45894482, reason:0x200008 };
+  const context = createNativeVisualContext({getCardMetadata:id => ({id})});
+  const signal = m => translateNativeVisualEvents(m,context).events.find(e => e.type === 'xyz-transfer');
+  signal({ type:70, ...loc(0,4,0), code:33113958, chain_size:1 });
+  assert.equal(signal(move), undefined);
+  signal({ type:72, chain_size:1 });
+  const result = signal(move);
+  assert.deepEqual(result, { type:'xyz-transfer', from:slot, to:host, hidden:false, faceDown:false, nativeTransfer:true });
+  const projection = publicBoardEffect({ ...result, get card(){return trap();} });
+  assert.deepEqual(projection,{kind:'xyz-transfer',source:slot,anchor:host});
+  assert.ok([projection,projection.anchor,projection.source].every(Object.isFrozen));
+  for (const patch of [{ from:host },{ from:origin },{ hidden:true },{ private:true },{ nativeTransfer:false },
+    { faceDown:true },{ to:{ ...slot,owner:'player' } },{ to:{ ...host,zoneIndex:5 } },
+    { to:{ owner:'player',zoneType:'hand',get zoneIndex(){return trap();} } }]) {
+    assert.equal(publicBoardEffect({ ...result,...patch }),null);
+  }
+  for (const patch of [{ from:to },{ reason:0 },{ from:monster },{ from:{ ...from, position:8 } },
+    { to:{ ...to,position:0 } },{ to:{ ...to,location:64 } },{ to:{ ...to,overlay_sequence:-1 } },
+    { to:{ ...to,sequence:5 } }]) assert.equal(signal({ ...move,...patch }),undefined);
+  signal({ type:76, chain_size:1 });
+  assert.equal(signal(move),undefined);
+});
+
+test('graveyard and banishment effects share compatible geometry across both public piles',()=>{
+  const {scene,tick} = fixture();
+  for(const [i,kind] of ['graveyard','banish','shuffle','reveal','graveyard','banish'].entries()) {
+    assert.ok(scene.playBoardEffect({kind,anchor:[i,.62,1]}));
+  }
+  tick(180);
+  const batches = scene._boardBatches.batches;
+  for (const [layer,count] of Object.entries({'grave-star':2,'grave-columns':4,'grave-wisps':20,
+    'rift-shards':12,whirlpool:6,infall:24})) {
+    const {batch} = batches.get(layer);
+    assert.equal(batch.count,count);
+    assert.ok(batch.instanceMatrix.array.every(Number.isFinite));
+  }
   scene.clearCombatEffects();
   assert.equal(batches.size,0);
   scene.dispose();

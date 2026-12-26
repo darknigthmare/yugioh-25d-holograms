@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { STARTER_CARDS, EXTRA_DECK_CARDS } from '../src/cards.js';
 import { DuelGame } from '../src/game.js';
+import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { NATIVE_CARDS } from '../src/core/native/NativeCardRegistry.js';
@@ -165,7 +166,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     previousPendulumAvailable: false,
     actionModal: null, extraModal: null, publicZoneModal: null, settingsModal: null,
     updateUI: noop, handleGameAnimations: noop, handleGameOver: noop,
-    requestUiDecision: noop, requestUiChainOpportunity: () => null,
+    boardSequenceRequest, requestUiDecision: noop, requestUiChainOpportunity: () => null,
     sanitizePublicLogMessage: message => message, addLogEntry: noop, handleLogSpeech: noop,
     positionMobileBoardForPlayer: noop, startBGM: noop, stopBGM: noop, stopHologramHum: noop, setBGMStyle: noop,
     window: { speechSynthesis: { cancel: noop } }

@@ -260,19 +260,27 @@ for (const [code,id,destination,names] of groupMoves) {
     for(const player of [0,1]) {
       const events = eventsFor(messages,player);
       const results = events.filter(event=>event.type==='native-mass-move');
-      assert.equal(results.length,1);
-      const [result] = results;
+      assert.equal(results.length,code===5650082?2:1);
+      const result = results.find(e=>e.destination===destination);
       assert.equal(result.destination,destination);
       assert.deepEqual(result.slots,slotsFor(names,player));
       assert.equal(result.card.id,String(code));
       assert.equal(resolveDuelSoundCue(result).id,'mass-'+id);
-      const moves = events.filter(e=>e.nativeMassMove);
+      const moves = events.filter(e=>e.nativeMassMove && e.to.zoneType===destination);
       assert.equal(moves.length,names.length);
       assert.ok(moves.every(e=>e.to.zoneType===destination && !resolveDuelSoundCue(e)));
-      if(code===5650082) assert.ok(events.some(e=>e.type==='move' && e.to?.zoneType==='extra-deck' && !e.nativeMassMove));
       const {view,scene} = viewFixture(t);
       assert.ok(view.playAnimation(result));
       assert.equal(view.playAnimation({...result}),false);
+      if(code===5650082) {
+        const extra = results.find(e=>e.destination==='extra-deck');
+        assert.deepEqual(extra.slots,slotsFor(['1e5'],player));
+        assert.equal(resolveDuelSoundCue(extra).id,'mass-extra-recall');
+        assert.ok(events.some(e=>e.nativeMassMove && e.to.zoneType==='extra-deck' && !resolveDuelSoundCue(e)));
+        assert.ok(view.playAnimation(extra));
+        assert.equal(view.playAnimation({...extra}),false);
+        assert.equal(scene._combatEffects[1].profile.id,'extra-recall');
+      }
       const effect = scene._combatEffects[0];
       assert.equal(effect.profile.id,id);
       const batch = effect.group.getObjectByName(destination==='hand'?'return-echoes':'banish-portals');
@@ -359,22 +367,30 @@ for(const [code,id,destination,names,counts] of pileMoves) {
     for (const player of [0,1]) {
       const events = eventsFor(messages,player);
       const results = events.filter(e=>e.type==='native-mass-move');
-      assert.equal(results.length,1);
-      const [result] = results;
+      assert.equal(results.length,code===47475363?2:1);
+      const result = results.find(e=>e.destination===destination);
       const expected = slotsFor(names,player);
       for(const [side,count] of counts.entries()) {
         if(count) expected.push({owner:side===player?'player':'opponent',zoneType:'graveyard',count});
       }
       assert.equal(result.destination,destination);
       assert.deepEqual(result.slots,expected);
-      const moves = events.filter(e=>e.nativeMassMove);
+      const moves = events.filter(e=>e.nativeMassMove && e.to.zoneType===destination);
       assert.equal(moves.length,names.length+counts[0]+counts[1]);
       assert.ok(moves.every(e=>e.to.zoneType===destination && !resolveDuelSoundCue(e)));
-      if(code===47475363) assert.ok(events.some(e=>e.type==='move' && e.to?.zoneType==='extra-deck' && !e.nativeMassMove));
       assert.equal(resolveDuelSoundCue(result).id,'mass-'+id);
       const {view,scene} = viewFixture(t);
       assert.ok(view.playAnimation(result));
       assert.equal(view.playAnimation({...result}),false);
+      if(code===47475363) {
+        const extra = results.find(e=>e.destination==='extra-deck');
+        assert.deepEqual(extra.slots,slotsFor(['1e5'],player));
+        assert.equal(resolveDuelSoundCue(extra).id,'mass-extra-recall');
+        assert.ok(events.some(e=>e.nativeMassMove && e.to.zoneType==='extra-deck' && !resolveDuelSoundCue(e)));
+        assert.ok(view.playAnimation(extra));
+        assert.equal(view.playAnimation({...extra}),false);
+        assert.equal(scene._combatEffects[1].profile.id,'extra-recall');
+      }
       const effect = scene._combatEffects[0];
       assert.equal(effect.profile.id,id);
       const batch = effect.group.getObjectByName(destination==='deck'?'return-fan':code===18895832?'banish-portals':'soul-trails');
@@ -407,3 +423,78 @@ test('the other coin result, costs, wrong origins and private arrivals do not em
     assert.equal(createPublicCombatVisual(altered,{}),null);
   }
 });
+
+const recalls = [
+  [90928333,'mass-production',[46986414,89631139]],
+  [96947648,'salvage',[487395,706925]],
+  [81191584,'recurring-nightmare',[293542,2316186]],
+  [99995595,'recycling-batteries',[63142001,47346845]],
+  [29826127,'forces-darkness',[60228941,60228941],true],
+  [36280194,'backup-soldier',[32864,549481,732302,756652,1184620],true],
+  [16255442,'beckoning-light',[89631139,89631139],true],
+  [78910579,'aquamirror-cycle',[487395,706925],true,487395],
+  [32441317,'de-synchro',[],false,286392],
+  [95286165,'de-fusion',[],false,23995346],
+  [94192409,'extra-recall',[],true,23995346],
+  [94192409,'compulsory-evacuation',[],true,89631139],
+  [67169062,'extra-recall',[23995346,77637979,286392,43227,324483]],
+  [67169062,'pot-avarice',[23995346,77637979,286392,46986414,89631139]]
+];
+
+async function recallDuel([code,,ids,trap,field]) {
+  const s = await makeSession(inputs,core,'recall '+code);
+  try {
+    for (const id of ids) s.add(id,0,16);
+    if (field) s.add(field,0,4,1);
+    if (trap) s.add(code,0,8,2,8);
+    else s.add(code,0,2);
+    if (code===16255442) s.add(46986414,0,2).add(46986414,0,2);
+    if (code===67169062) for (let i=0;i<4;i++) s.add(46986414,0,1);
+    s.baseDecks().start();
+    perform(s,'activate',code,{codes:field?[...ids,field]:ids});
+    return s.messages;
+  } finally { s.duel.close(); }
+}
+
+for (const fixture of recalls) {
+  const [code,id,ids] = fixture;
+  test('WASM '+code+' '+id+' projects only confirmed public origins on both screens', async t=>{
+    const messages = await recallDuel(fixture);
+    const mixed = id==='pot-avarice';
+    const extra = ['extra-recall','de-fusion','de-synchro'].includes(id);
+    for (const player of [0,1]) {
+      const events = eventsFor(messages,player);
+      const groups = events.filter(e=>e.type==='native-mass-move');
+      assert.equal(groups.length,mixed?2:1);
+      const { view,scene } = viewFixture(t);
+      const owner = player===0?'player':'opponent';
+      for (const group of groups) {
+        const toExtra = group.destination==='extra-deck';
+        const second = mixed && toExtra;
+        assert.equal(group.destination,extra||second?'extra-deck':mixed?'deck':'hand');
+        const count = mixed ? (second?3:2) : code===36280194 ? 3 : ids.length;
+        assert.deepEqual(group.slots,count ? [{owner,zoneType:'graveyard',count}]
+          : [{owner,zoneType:'main',zoneIndex:1}]);
+        const profile = second?'extra-recall':id;
+        assert.equal(resolveDuelSoundCue(group).id,'mass-'+profile);
+        assert.equal(resolveDuelSoundCue({...group,destination:'banished'}),null);
+        assert.equal(resolveDuelSoundCue({...group,slots:[{owner,zoneType:'hand',zoneIndex:1}]}),null);
+        assert.ok(view.playAnimation(group));
+        assert.equal(view.playAnimation({...group}),false);
+        const effect = scene._combatEffects.at(-1);
+        assert.equal(effect.profile.id,profile);
+        const layer = effect.group.getObjectByName(toExtra?'extra-sheets':mixed?'return-fan':count?'recover-rise':'return-streams');
+        effect.update(.25);
+        const before = layer.instanceMatrix.array.slice();
+        effect.update(.72);
+        assert.ok(layer.instanceMatrix.array.every(Number.isFinite));
+        assert.notDeepEqual(before,layer.instanceMatrix.array);
+      }
+      const moved = events.filter(e=>e.nativeMassMove);
+      assert.equal(moved.length,code===36280194 ? 3 : ids.length || 1);
+      assert.ok(moved.every(e=>!resolveDuelSoundCue(e)));
+      scene._onFrame(1500);
+      assert.equal(scene._combatEffects.length,0);
+    }
+  });
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { repairArtwork, canRepairArtwork, verifyArtwork, artworkNeedsReview, artworkFinding, artworkReviewCsv } from '../src/ui/ArtworkStorage.js';
-import { registerArtwork, artworkInfo } from '../src/ui/LocalArtwork.js';
+import { registerArtwork, artworkInfo, personalArtworks } from '../src/ui/LocalArtwork.js';
 
 const jpeg = byte => new Blob([new Uint8Array([255,216,255,byte])]);
 const rows = [483,2511,10000,27551,32864,35699].map(id=>({id,card:{id,name:'test'},title:'=test'}));
@@ -117,4 +117,32 @@ test('mismatched and malformed edition codes are flagged and never exported',asy
   const csv=artworkReviewCsv(results,new Map(rows.map(row=>[row.id,row])));
   assert.match(csv,/DUAD-FR059/);
   assert.doesNotMatch(csv,/DUAD-EN059|LDD-F047|HYPERLINK|secret/);
+});
+
+test('legacy and additional prints share one card and verify their own files independently', async t=>{
+  const id = 27551;
+  const row = rows.find(row=>row.id === id);
+  const primary = {id,edition:'LODT-FR063',kind:'art',width:220,height:210,size:4};
+  const secondary = {...primary,id:id+':LODT-EN063',cardId:id,edition:'LODT-EN063'};
+  const preferred = {...primary,id:id+':YS11-FR039',cardId:id,edition:'YS11-FR039',preferred:true};
+  assert.equal(registerArtwork([primary,secondary,preferred]),1);
+  t.after(()=>registerArtwork([]));
+  assert.deepEqual(personalArtworks(id),[preferred,primary,secondary]);
+  assert.equal(artworkInfo(id),preferred);
+  assert.equal(artworkInfo(id,id),primary);
+  assert.equal(artworkInfo(id,secondary.id),secondary);
+  assert.equal(artworkInfo(id,'483:DUAD-FR059'),undefined);
+  const results=await verifyArtwork([row],{decode,load:key=>key===secondary.id ? null : jpeg(1)});
+  assert.equal(results.size,3);
+  assert.match(artworkFinding(results.get(preferred.id)),/même fichier que LODT-FR063/);
+  assert.match(artworkFinding(results.get(id)),/même fichier que YS11-FR039/);
+  const missing = results.get(secondary.id);
+  assert.equal(missing.status,'absent');
+  assert.equal(canRepairArtwork(row,missing),true);
+  assert.equal(canRepairArtwork(row,{...missing,key:id+':DUAD-FR059'}),false);
+  assert.equal(await repairArtwork(row,missing,new File([jpeg(3)],'YS11-FR039.jpg'),{decode}),'edition');
+  const csv=artworkReviewCsv(results,new Map([[id,row]]));
+  assert.equal(csv.trim().split('\r\n').length,4);
+  assert.doesNotMatch(csv,/27551:/);
+  assert.match(csv,/LODT-EN063/);
 });
