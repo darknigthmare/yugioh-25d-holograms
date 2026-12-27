@@ -93,12 +93,16 @@ export function createModelScreenLod(root, center, radius) {
     const spans = patches.get(full);
     if (spans) batches.push({ mesh, full, spans });
   });
+  const viewPoint = center.clone();
   let reduced = false;
   return {
     update(camera, height) {
       if (!batches.length || !(height > 0)) return;
-      const distance = camera.isPerspectiveCamera ? camera.position.distanceTo(center) : 1;
-      const diameter = radius * camera.projectionMatrix.elements[5] * height / distance;
+      // A portrait crop can shift the camera sideways without changing scale.
+      // Measure depth along its optical axis, including any parent transforms.
+      const depth = camera.isPerspectiveCamera
+        ? Math.max(camera.near, -camera.worldToLocal(viewPoint.copy(center)).z) : 1;
+      const diameter = radius * camera.projectionMatrix.elements[5] * height / depth;
       const next = diameter < (reduced ? 320 : 272);
       if (next === reduced) return;
       reduced = next;

@@ -236,7 +236,30 @@ function markTransferOccupant(context, slot, state, changeOnly = false) {
   }
 }
 
-function trackTransferHost(context, from, to, swap = null) {
+// Only a face-up banishment with explicit REASON_TEMPORARY is evidence.
+// Invalidate the link if its pile is renumbered. Detached materials use
+// overlay addresses and never remove the host from its pile.
+function takeTemporaryHosts(context, loc) {
+  if (loc?.location !== LOCATION.REMOVED || loc.overlay_sequence != null) return;
+  let hosts;
+  for (const link of context.chains.values()) {
+    if (!link.temporaryHosts) continue;
+    for (const slot of link.temporaryHosts) {
+      if (slot.controller !== loc.controller) continue;
+      if (slot.sequence === loc.sequence && publicLocation(loc)) (hosts ??= []).push(link);
+      if (slot.sequence >= loc.sequence) link.temporaryHosts.delete(slot);
+    }
+  }
+  return hosts;
+}
+
+function recordTransferReturn(context, links) {
+  const current = context.resolvingLink;
+  if (!links || !current || current.negated) return;
+  for (const link of links) (link.returnLinks ??= new Set()).add(current.loc.chain_size);
+}
+
+function trackTransferHost(context, from, to, swap = null, move = null) {
   const localSwap = swap && from?.zoneType === 'main' && to?.zoneType === 'main'
     && from.owner === to.owner && !sameHost(from,to);
   // A swap moves both existing monsters atomically. Read only their old
@@ -262,6 +285,12 @@ function trackTransferHost(context, from, to, swap = null) {
         }
         return next;
       }
+      const current = context.resolvingLink;
+      if (current && !current.negated && current !== link && to?.zoneType === 'banished'
+        && move?.reason === (TEMPORARY_REASON | EFFECT_REASON) && publicLocation(move.from) && publicLocation(move.to)) {
+        (link.temporaryLinks ??= new Set()).add(current.loc.chain_size);
+        (link.temporaryHosts ??= new Set()).add({controller:move.to.controller,sequence:move.to.sequence});
+      }
       if (!link.transferLost) link.transferLost = host;
       else link.secondLost = host;
       // This zone may be reused, even by a copy of the same card.
@@ -272,7 +301,9 @@ function trackTransferHost(context, from, to, swap = null) {
 
 function transferControlHistory(link) {
   return {
-    ...(link.transferControls?.size >= (link.transferExchanges?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
+    ...(link.temporaryLinks?.size ? {temporaryLinks:Object.freeze([...link.temporaryLinks])} : {}),
+    ...(link.returnLinks?.size ? {returnLinks:Object.freeze([...link.returnLinks])} : {}),
+    ...(link.transferControls?.size >= (link.transferExchanges?.size || link.temporaryLinks?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
     ...(link.transferExchanges?.size ? { exchangeLinks:Object.freeze([...link.transferExchanges]) } : {})
   };
 }
@@ -605,7 +636,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       context.pendingSummons.set(locKey(msg), { loc, destination, card, summonType,
         ...(nativeRevival ? { revivalFrom: origin.from } : {}),
         ...(msg.type === MESSAGE.SPSUMMONING && card && origin?.banishedOwner && origin.code === Number(msg.code)
-          ? { banishedOwner:origin.banishedOwner } : {}) });
+          ? { banishedOwner:origin.banishedOwner, temporaryHosts:origin.temporaryHosts } : {}) });
       break;
     }
     case MESSAGE.SUMMONED:
@@ -639,6 +670,7 @@ export function translateNativeVisualEvents(message, context = {}) {
           runtimeInstanceId: `native-public-summon-${++context.publicSummonSequence}`,
           turnSummoned: context.nativeTurnCount, summonType }) : null;
         if (!context.resolvingLink?.negated) {
+          recordTransferReturn(context,summon.temporaryHosts);
           markTransferOccupant(context, summon.destination, occupant(summon.loc.position), kind === 'flip');
         }
         // One SPSUMMONED can finish several Pendulum Summons simultaneously.
@@ -684,7 +716,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       const from = ref(msg.from);
       const to = ref(msg.to);
       if (!from && !to) break;
-      trackTransferHost(context, from, to);
+      const temporaryHosts = takeTemporaryHosts(context,msg.from);
+      takeTemporaryHosts(context,msg.to);
+      trackTransferHost(context, from, to, null, msg);
       const previous = context.publicCards.get(locKey(msg.from));
       const card = to && publicLocation(msg.to) ? publicCard(msg.card, msg.to, context) : null;
       // Overlay destinations have position=0 and therefore carry no new
@@ -721,9 +755,11 @@ export function translateNativeVisualEvents(message, context = {}) {
       const fieldReturn = card && from?.zoneType === 'banished' && publicLocation(msg.from)
         && ['main','extra'].includes(to?.zoneType) && !context.resolvingLink?.negated;
       if (fieldReturn && msg.reason === SPECIAL_SUMMON_REASON) {
-        context.pendingSummonOrigins.set(locKey(msg.to), { code:Number(msg.card), banishedOwner:from.owner });
+        context.pendingSummonOrigins.set(locKey(msg.to), { code:Number(msg.card), banishedOwner:from.owner, temporaryHosts });
       } else if (fieldReturn && msg.reason === EFFECT_REASON) {
         // Returning after a temporary banishment does not start a summon.
+        markTransferOccupant(context,to,occupant(msg.to.position));
+        recordTransferReturn(context,temporaryHosts);
         announceReturn(from.owner,[to],false);
         log('Retour du bannissement en Zone Monstre ' + (to.zoneIndex+1) + '.',to.owner);
       }
@@ -937,7 +973,8 @@ export function translateNativeVisualEvents(message, context = {}) {
                 : ' Les deux zones sont réoccupées, dont une face cachée.'
             : occupied.length === 2 ? ' Les deux zones sont réoccupées.'
               : ' Une zone est réoccupée.';
-          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. ' + reason + reuse,link.source.owner);
+          const returned = link.returnLinks?.size ? ' Le retour du bannissement ne rétablit pas la cible.' : '';
+          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. ' + reason + reuse + returned,link.source.owner);
         }
         if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
           const slots = Object.freeze([...link.destroyedSlots.values()]);
@@ -1132,6 +1169,7 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.REMOVE_CARDS:
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
+        takeTemporaryHosts(context,loc);
         trackTransferHost(context, destination, null);
         forgetMovedLocation(loc, context); context.pendingSummons.delete(locKey(loc));
         if (destination) add({ type: 'move', from: destination, to: null, card: null, hidden: true });

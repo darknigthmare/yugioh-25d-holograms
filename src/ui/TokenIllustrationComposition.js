@@ -38,32 +38,6 @@ function disposeMonster(model) {
   model.clear();
 }
 
-/** The Atlas owns this instance. Duel instances keep their projection base. */
-export function removeAtlasTokenIllustrationPedestal(model) {
-  model.traverse(mesh => {
-    const original = mesh.geometry;
-    const joints = original?.getAttribute('hologramJoint');
-    if (!joints) return;
-    const keep = [];
-    for (let i = 0; i < joints.count; i += 3) if (joints.getX(i) !== HOLOGRAM_JOINTS.BASE) keep.push(i, i + 1, i + 2);
-    if (keep.length === joints.count) return;
-    const geometry = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(original.attributes)) {
-      const values = new attribute.array.constructor(keep.length * attribute.itemSize);
-      keep.forEach((from, to) => {
-        for (let component = 0; component < attribute.itemSize; component++) values[to * attribute.itemSize + component] = attribute.array[from * attribute.itemSize + component];
-      });
-      geometry.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize, attribute.normalized));
-    }
-    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-    mesh.geometry = geometry;
-    original.dispose();
-  });
-  model.userData.partNames = model.userData.partNames.filter(name => !name.startsWith('projection-'));
-  model.userData.triangleCount = model.children.reduce((count, mesh) => count + (mesh.geometry?.attributes.position.count || 0) / 3, 0);
-  return model;
-}
-
 /** Bake the illustrated staff/arm pose once; no frame-time vertex uploads. */
 function poseIllustratedMonster(model, magician) {
   const pivot = new THREE.Vector3(.43, 2.41, 0);
@@ -87,23 +61,9 @@ function poseIllustratedMonster(model, magician) {
   }
   model.traverse(mesh => {
     if (!mesh.geometry) return;
-    const original = mesh.geometry;
-    const joints = original.getAttribute('hologramJoint');
-    // The duel pedestal is not present on these prints. Remove its triangles,
-    // rather than retaining a glowing platform behind the portrait crop.
-    const keep = [];
-    for (let i = 0; i < joints.count; i += 3) if (joints.getX(i) !== HOLOGRAM_JOINTS.BASE) keep.push(i, i + 1, i + 2);
-    const geometry = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(original.attributes)) {
-      const array = new attribute.array.constructor(keep.length * attribute.itemSize);
-      keep.forEach((source, destination) => {
-        for (let component = 0; component < attribute.itemSize; component++) array[destination * attribute.itemSize + component] = attribute.array[source * attribute.itemSize + component];
-      });
-      geometry.setAttribute(name, new THREE.BufferAttribute(array, attribute.itemSize, attribute.normalized));
-    }
+    const { geometry } = mesh;
+    const { position: positions, normal: normals, hologramJoint: posedJoints } = geometry.attributes;
     if (magician) {
-      const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
-      const posedJoints = geometry.getAttribute('hologramJoint');
       const colors = geometry.getAttribute('color');
       for (let i = 0; i < positions.count; i++) {
         if (posedJoints.getX(i) !== HOLOGRAM_JOINTS.STAFF) continue;
@@ -116,8 +76,6 @@ function poseIllustratedMonster(model, magician) {
         normals.setXYZ(i, point.x, point.y, point.z);
       }
     } else {
-      const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
-      const posedJoints = geometry.getAttribute('hologramJoint');
       for (let i = 0; i < positions.count; i++) {
         if (![HOLOGRAM_JOINTS.BODY, HOLOGRAM_JOINTS.JAW].includes(posedJoints.getX(i))) continue;
         const blend = THREE.MathUtils.smoothstep(positions.getY(i), 2.35, 2.9);
@@ -129,11 +87,7 @@ function poseIllustratedMonster(model, magician) {
       }
     }
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-    mesh.geometry = geometry;
-    original.dispose();
   });
-  model.userData.partNames = model.userData.partNames.filter(name => !name.startsWith('projection-'));
-  model.userData.triangleCount = model.children.reduce((count, mesh) => count + (mesh.geometry?.attributes.position.count || 0) / 3, 0);
   model.userData.illustrationPose = magician ? 'diagonal-staff-behind-duelist' : 'three-quarter-descending-dragon';
   const head = magician ? new THREE.Vector3(0, 2.91, .07) : bendDragonHead(new THREE.Vector3(0, 3.16, .38));
   const mouth = magician ? null : bendDragonHead(new THREE.Vector3(0, 2.975, model.userData.profile.id === 'blue-eyes' ? 1.05 : 1.16));
@@ -177,7 +131,9 @@ export function createTokenIllustrationComposition(profile, { createDuelistIllus
     subjects.push(Object.freeze({ name: definition.subjects[0], role: 'duelist', group: actor.group }));
     if (definition.monster) {
       const layout = definition.monster;
-      monster = createHologramMonsterModel({ id: layout.code, name: layout.name });
+      // Skip the pedestal before merging. Rebuilding the posed buffers later
+      // would discard the topology of regular patches used for small previews.
+      monster = createHologramMonsterModel({ id: layout.code, name: layout.name }, { projection: false });
       poseIllustratedMonster(monster, layout.code === '46986414');
       locate(monster, monster.userData.illustrationLandmarks.head, layout.head, layout.scale, layout.rotation);
       monster.userData.illustrationSubject = layout.name;

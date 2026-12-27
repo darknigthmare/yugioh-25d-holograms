@@ -59,9 +59,9 @@ test('public panel rejects private, unconfirmed and unrelated payloads before re
 });
 
 const report = await auditNativeConfirmationContinuation();
-test('all eight bounded public policies have native cases for both controllers and keep private inspection', () => {
-  assert.deepEqual(report.summary, { scenarios: 22, passed: 22, publicSourceCards: 8,
-    viewersPerScenario: 2, privateCases: 4, publicDecktopCases: 2, publicSourceCases: 16 });
+test('all nine bounded public policies have native cases for both controllers and keep private inspection', () => {
+  assert.deepEqual(report.summary, { scenarios: 24, passed: 24, publicSourceCards: 9,
+    viewersPerScenario: 2, privateCases: 4, publicDecktopCases: 2, publicSourceCases: 18 });
   assert.ok(report.contract.onlyActiveNativeLinkAuthorizesConfirmation);
 });
 for (const entry of report.cases) test(`authentic confirmation continuation: ${entry.id}`, () => {

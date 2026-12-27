@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expandModelPart, mergeModelParts } from './ModelScreenLod.js';
 import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
 
 // These are public printed compositions, not player choices or progression
@@ -137,7 +137,7 @@ export function createDuelistIllustrationActor(avatarId, { presentationId, editi
     transform.updateMatrix();
     original.applyMatrix4(transform.matrix);
     let geometry = original;
-    if (original.index) { geometry = original.toNonIndexed(); original.dispose(); }
+    if (original.index) { geometry = expandModelPart(original); original.dispose(); }
     if (!geometry.attributes.normal) geometry.computeVertexNormals();
     if (!geometry.attributes.uv) geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2));
     const color = new THREE.Color(tint);
@@ -325,7 +325,7 @@ export function createDuelistIllustrationActor(avatarId, { presentationId, editi
   } else cardBack('lower-display-card', [shoulderJacket ? -.16 : -.08, shoulderJacket ? 3.09 : 3.28, 1.04], shoulderJacket ? .12 : -.38, 1.1);
 
   for (const [material, pieces] of batches) {
-    const geometry = mergeGeometries(pieces, false);
+    const geometry = mergeModelParts(pieces);
     pieces.forEach(piece => piece.dispose());
     if (!geometry) throw new Error('Cannot merge illustration actor');
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();

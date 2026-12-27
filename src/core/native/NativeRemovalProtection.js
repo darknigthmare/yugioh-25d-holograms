@@ -75,19 +75,47 @@ function onlyProtectedMonsters(runtime, controller, zones, rows, Q) {
   return true;
 }
 
-export function nativeRemovalProtection(runtime, controller, zones, cardReader) {
+function publicEffectReader(runtime, controller, zones, equip = false) {
   const Q = runtime?.constants?.OcgQueryFlags;
   if (!Q?.STATUS || !Q.CODE || !Q.POSITION || !Q.ALIAS || typeof runtime.queryCard !== 'function'
     || !Array.isArray(zones?.monsters) || !Array.isArray(zones.spells)) return null;
   const flags = Q.CODE | Q.POSITION | Q.STATUS | Q.ALIAS;
   // Never query an entire opposing zone. Set cards count as occupied,
   // but cannot be identified, even to decide archetype membership.
-  function read(slot, sequence, location) {
+  return function read(slot, sequence, location) {
     if (!faceUp(slot)) return null;
     const card = runtime.queryCard({ controller, location, sequence,
-      flags: location === 8 ? flags | (Q.EQUIP_CARD ?? 0) : flags });
+      flags: equip && location === 8 ? flags | (Q.EQUIP_CARD ?? 0) : flags });
     return card?.isPublic && faceUp(card) ? card : null;
-  }
+  };
+}
+
+// A negated Plasma still satisfies D - Force by current name.
+// D - Force itself must be live. Read monsters only if needed.
+function activeForce(rows, monsters) {
+  const plasma = card => card?.alias === PLASMA;
+  return rows.some(card => card?.code === D_FORCE && enabled(card))
+    && (rows.some(plasma) || monsters().some(plasma));
+}
+
+export function nativeDrawCount(runtime, controller, zones, regular) {
+  const read = publicEffectReader(runtime, controller, zones);
+  if (!read) return regular;
+  const rows = zones.spells.map((slot, index) => read(slot, index, 8));
+  if (activeForce(rows, () => zones.monsters.map((slot, index) => read(slot, index, 4)))) return 0;
+  const active = rows.filter(enabled);
+  // Mystical Cards of Light needs another face-up copy. Only the
+  // source of the draw effect has to be enabled (c48356796.drawcon).
+  if (active.some(card => card.code === 17052477) // Guarded Treasure
+    || (active.some(card => card.code === 48356796)
+      && rows.filter(card => card?.alias === 48356796).length >= 2)) return 2;
+  return regular;
+}
+
+export function nativeRemovalProtection(runtime, controller, zones, cardReader) {
+  const read = publicEffectReader(runtime, controller, zones, true);
+  if (!read) return null;
+  const Q = runtime.constants.OcgQueryFlags;
   const monsters = zones.monsters.map((slot, index) => read(slot, index, 4));
   const active = zones.monsters.map((slot, index) => {
     const card = monsters[index];
@@ -99,10 +127,7 @@ export function nativeRemovalProtection(runtime, controller, zones, cardReader) 
   if (active.includes(KNIGHT)) return { grave, spells: true };
 
   const sets = active.map(code => protectedSets.get(code)).filter(Boolean);
-  // D - Force requires a face-up Plasma by current name. A negated
-  // Plasma still satisfies that condition. D - Force itself must be live.
-  const plasma = card => card?.alias === PLASMA;
-  if (rows.some(card => card?.code === D_FORCE && enabled(card)) && [...monsters, ...rows].some(plasma)) {
+  if (activeForce(rows, () => monsters)) {
     return { grave, spells: true };
   }
   if (runtime.removalProtection?.protectsEvilEye(controller)) sets.push(0x129);

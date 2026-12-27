@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  BoxGeometry, CatmullRomCurve3, Mesh, OrthographicCamera, PerspectiveCamera, SphereGeometry,
+  BoxGeometry, CatmullRomCurve3, Group, Mesh, OrthographicCamera, PerspectiveCamera, SphereGeometry,
   TorusGeometry, TubeGeometry, Vector3
 } from 'three';
 import { createModelScreenLod, expandModelPart, mergeModelParts } from '../src/ui/ModelScreenLod.js';
@@ -80,6 +80,33 @@ test('projected size, zoom and hysteresis select one cached index and restore th
   assert.equal(retired, 1);
   action.dispose();
   disposeTokenAtlasModel(model);
+});
+
+test('a laterally cropped camera uses optical depth, including its parent transform', () => {
+  const mesh = batch([new SphereGeometry(1, 20, 12)]);
+  const full = mesh.geometry;
+  const center = new Vector3();
+  const lod = createModelScreenLod(mesh, center, 1);
+  const rig = new Group();
+  const camera = new PerspectiveCamera(60, 2, .1, 100);
+  rig.add(camera);
+  rig.position.z = 8;
+  camera.position.x = 2;
+  lod.update(camera, 640);
+  const small = mesh.geometry;
+  assert.notEqual(small, full);
+  rig.position.z = 3.4;
+  lod.update(camera, 640);
+  assert.equal(mesh.geometry, full);
+  camera.position.x = 2.8;
+  lod.update(camera, 536);
+  assert.equal(mesh.geometry, full, 'horizontal framing does not downsample a close-up');
+  center.z = -3;
+  lod.update(camera, 536);
+  assert.equal(mesh.geometry, small);
+  lod.dispose();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
 });
 
 test('skinned avatar gestures keep the same skeleton, weights and materials at small sizes', () => {

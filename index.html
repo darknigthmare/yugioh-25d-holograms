@@ -31,6 +31,10 @@
         </nav>
       </section>
 
+      <div class="campaign-entry story-entry">
+        <div><strong>CAMPAGNE 3D</strong><p>Les feux du détroit · Explorez trois îles et retrouvez les équipages disparus.</p></div>
+        <button type="button" class="btn" id="btn-story">ENTRER DANS L’ARCHIPEL</button>
+      </div>
       <div class="campaign-entry sealed-entry">
         <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
         <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
@@ -65,12 +69,12 @@
         <p>Le test affiche l’arène sans lancer de Duel. Laissez cette fenêtre visible quelques secondes. Les résultats restent sur votre appareil.</p>
         <div class="arena-quality">
           <label>Résolution de la prochaine Vue Réelle
-            <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon les effets</option><option value="eco">Éco · jusqu’à 1×</option></select>
+            <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon la fluidité</option><option value="eco">Éco · jusqu’à 1×</option></select>
           </label>
-          <p>Le mode Adaptatif allège la 3D à partir de quatre effets ou zones en réaction. Les cartes et le texte gardent leur netteté.</p>
+          <p>Le mode Adaptatif réduit la résolution 3D si les images ralentissent ou si quatre effets ou réactions se superposent. La qualité remonte par paliers dès que l’animation redevient fluide. Les cartes et le texte gardent leur netteté.</p>
           <label><input id="arena-atmosphere" type="checkbox" checked> Brume et rayons lumineux sur le plateau 3D</label>
           <label><input id="arena-surface" type="checkbox" checked> Relief, reflets et halos des attaques</label>
-          <p>Les rayons dépendent du Terrain. Le mode Éco réduit leur précision et coupe les halos. Le test compare les résolutions avec les effets du mode choisi.</p>
+          <p>Les rayons dépendent du Terrain. Le mode Éco réduit leur précision et coupe les halos. Le test compare les résolutions initiales. Choisissez Adaptatif pour mesurer aussi les changements de qualité en cours de jeu.</p>
         </div>
         <fieldset class="arena-bursts">
           <legend>Scène de test</legend>
@@ -313,6 +317,8 @@
     </div>
   </div>
 
+  <div id="story-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Les feux du détroit" tabindex="-1"></div>
+
   <div id="campaign-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="campaign-title" data-dismissible="true">
     <div class="modal-content modal-large campaign-content" tabindex="-1">
       <h2 id="campaign-title" class="modal-title" tabindex="-1">PARCOURS SOLO</h2>
@@ -343,6 +349,7 @@
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
+        <button type="button" id="btn-result-story" class="btn hidden">RETOUR À L’ARCHIPEL</button>
         <button type="button" id="btn-result-campaign" class="btn hidden">VOIR LE PARCOURS SOLO</button>
       </div>
     </div>

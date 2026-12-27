@@ -501,8 +501,11 @@ test('the core restores a real LP payment once and rejects a different payment n
   assert.deepEqual(resumed.snapshot(),source.snapshot());
   assert.equal(resumed.events.includes('lp-loss'),false);
   assert.deepEqual(resumed.saves,source.saves.slice(source.saves.indexOf(paid)+1));
-  for (const patch of [{payments:2},{stage:'paid'},{link:2}]) {
+  assert.equal(paid.transition.cost,'lp');
+  assert.equal(validDecisionCheckpoint({transition:{...paid.transition,stage:'paid'}}),false);
+  for (const patch of [{payments:2},{cost:'banish'},{stage:'paid'},{link:2}]) {
     const changed={...paid,transition:{...paid.transition,...patch}};
+    if (patch.stage==='paid') delete changed.transition.cost;
     assert.ok(validDecisionCheckpoint(changed));
     const rejected=await prepare(changed);
     let published=false;

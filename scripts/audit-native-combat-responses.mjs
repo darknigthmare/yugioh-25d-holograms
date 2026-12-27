@@ -20,7 +20,8 @@ export async function duel({resources,coreModule:C}, core, trial, run, choose = 
   const messages = [];
   const all = type => messages.filter(m => m.type === type);
   const aiTeam = trial.drawPerTurn == null ? team : {...team,drawCountPerTurn:trial.drawPerTurn};
-  const teams = [{...(trial.defending ? aiTeam : team),startingLP:trial.lp ?? 8000},trial.defending ? team : aiTeam];
+  const human = trial.playerDrawPerTurn == null ? team : {...team,drawCountPerTurn:trial.playerDrawPerTurn};
+  const teams = [{...(trial.defending ? aiTeam : human),startingLP:trial.lp ?? 8000},trial.defending ? human : aiTeam];
   const game = new NativeDuelGame({
     onDecision(request) {
       const p = game.pendingNativeDecision;

@@ -929,7 +929,7 @@ export class NativeDuelGame {
       const transitions = new Map();
       if (this._record) {
         for (const [offset,message] of batch.messages.entries()) {
-          const point = this._chainCheckpoint(message, M, offset);
+          const point = this._chainCheckpoint(message, M, offset, this.playerController);
           if (point) transitions.set(offset,point);
         }
       }

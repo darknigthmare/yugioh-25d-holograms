@@ -25,13 +25,43 @@ export function resolutionLimit(win) {
 
 // Bound the 3D drawing buffer on large displays. The CSS viewport and camera
 // stay put. Keep the lighter buffer until the whole burst has finished.
-export function adaptiveBuffer(width, height, dpr, count, wasBusy) {
+export function adaptiveBuffer(width, height, dpr, count, wasBusy, pressure = 0) {
   const busy = count >= 4 || (wasBusy && count > 0);
   // A 1440×800 desktop already met the old busy limit, so animation
   // bursts paid the entire shading cost even with Adaptive selected.
-  const budget = busy ? 960 * 720 : 1920 * 1080;
-  const ratio = Math.min(dpr, busy ? 1 : 1.5, Math.sqrt(budget / Math.max(1, width * height)));
-  return { busy, ratio };
+  const pixels = Math.max(1, width * height);
+  const normal = Math.min(dpr, 1.5, Math.sqrt(1920 * 1080 / pixels));
+  const low = Math.min(pressure ? normal * .8 : normal, 1, Math.sqrt(960 * 720 / pixels));
+  const level = Math.max(busy ? 2 : 0, pressure);
+  const ratio = [normal, (normal + low) / 2, low, low * .8][level];
+  return { busy, ratio, level };
+}
+
+// RAF spacing includes scheduling and GPU back-pressure. Synchronous render
+// time catches stalls on the calling thread. Neither is a GPU timer query.
+export class AdaptiveQuality {
+  constructor() { this.reset(); }
+
+  reset() {
+    this.level = 0;
+    this.previous = null;
+    this.slow = 0;
+    this.fast = 0;
+  }
+
+  sample(now, renderMs) {
+    const elapsed = now - this.previous;
+    const valid = this.previous !== null && elapsed > 0 && elapsed < 1000 && Number.isFinite(renderMs) && renderMs >= 0;
+    this.previous = now;
+    // Ignore isolated stalls and skip one sample after each resize.
+    this.slow = valid && (elapsed > 36 || renderMs > 24) ? this.slow + 1 : 0;
+    this.fast = valid && elapsed < 23 && renderMs < 15 ? this.fast + elapsed : 0;
+    if ((this.slow >= 3 && this.level < 3) || (this.fast >= 450 && this.level > 0)) {
+      this.level += this.slow >= 3 ? 1 : -1;
+      this.slow = this.fast = 0;
+      this.previous = null;
+    }
+  }
 }
 
 const round = value => Math.round(value * 10) / 10;
@@ -239,15 +269,20 @@ export function setupArenaBenchmark(panel, save) {
         scene.scene.add(fx.group);
         effects.push(fx);
       }
-      const { ratio } = adaptiveBuffer(scene.canvas.clientWidth, scene.canvas.clientHeight, dpr, Math.max(kinds.length,markers?.reactingZones ?? 0), false);
-      includeMode(ratio,'Adaptatif');
+      const load = Math.max(kinds.length,markers?.reactingZones ?? 0);
+      const { ratio } = adaptiveBuffer(scene.canvas.clientWidth, scene.canvas.clientHeight, dpr, load, false);
+      const adaptiveTest = select.value === 'adaptive';
+      if (!adaptiveTest) includeMode(ratio,'Adaptatif initial');
       const passes = [...ratios];
+      if (adaptiveTest) passes.push([ratio,['Adaptatif']]);
       const pass = () => {
         const [ratio, labels] = passes[samples.length];
         const previousRatio = scene.renderer.getPixelRatio();
         const transition = previousRatio === ratio ? null : { from:previousRatio, to:ratio };
         const label = labels.join(' / ');
-        scene.eco = select.value === 'eco' || (select.value === 'adaptive' && (stress || occupied));
+        scene.adaptiveResolution = adaptiveTest && samples.length === passes.length - 1;
+        const steps = [];
+        let maxCpuRenderMs = 0;
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
         timer = gpuTimer(scene.renderer.getContext());
@@ -266,7 +301,7 @@ export function setupArenaBenchmark(panel, save) {
               const begin = performance.now();
               scene.renderer.setPixelRatio(ratio);
               transition.resizeMs = round(performance.now()-begin);
-              if (!scene.render()) return lose();
+              if (!scene.render(load)) return lose();
               frame = requestAnimationFrame(draw);
               return;
             }
@@ -290,8 +325,16 @@ export function setupArenaBenchmark(panel, save) {
             if (occupied) updateArenaPulses(scene,elapsed,reduced);
             batches.update();
             if (first !== undefined) timer?.begin();
-            if (!scene.render()) return lose();
+            const dynamic = scene.adaptiveResolution && first !== undefined;
+            if (!(dynamic ? scene.renderAnimation(now,load) : scene.render(load))) return lose();
             timer?.end();
+            if (dynamic) {
+              maxCpuRenderMs = Math.max(maxCpuRenderMs,scene.frameRenderMs);
+              if (steps.at(-1)?.level !== scene._bufferLevel) steps.push({
+                elapsedMs:round(elapsed), level:scene._bufferLevel, ratio:scene.renderer.getPixelRatio(),
+                width:scene.canvas.width, height:scene.canvas.height
+              });
+            }
             drawCalls = Math.max(drawCalls,scene.renderer.info.render.calls);
             triangles = Math.max(triangles,scene.renderer.info.render.triangles);
             if (elapsed < 2400 || intervals.length < 5) {
@@ -301,13 +344,15 @@ export function setupArenaBenchmark(panel, save) {
             const gpu = timer?.summary() ?? null;
             timer = null;
             const worstMs = round(Math.max(...intervals));
-            samples.push({ label, gpu, transition, worstMs, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
+            samples.push({ label, gpu, transition, worstMs, pixelRatio:scene.renderer.getPixelRatio(), drawCalls,
+              triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals),
+              ...(steps.length ? {steps, maxCpuRenderMs:round(maxCpuRenderMs)} : {}) });
             if (samples.length < passes.length) return pass();
             const name = elemental ? 'arena-elemental' : stress ? 'arena-six-mixed' : 'arena-three-effects';
             report = { version:4, scene:occupied ? name+'-pulses' : name,
               ...markers, reducedMotion:reduced, atmosphere:atmosphere.checked, surface:surface.checked,
               quality:select.value, shaftSamples:atmosphere.checked ? scene.shaftSamples : 0,
-              ...(elemental ? { speed:reduced ? 0 : rate, bloomEnabled:surface.checked && !scene.eco } : {}), samples };
+              ...(elemental ? { speed:reduced ? 0 : rate, bloomEnabled:scene.bloomEnabled } : {}), samples };
             for (const sample of samples) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
@@ -315,6 +360,8 @@ export function setupArenaBenchmark(panel, save) {
                 n(sample.drawCalls) + ' appels de dessin · ' + n(sample.fps) + ' i/s · P95 ' + n(sample.p95Ms) + ' ms · maximum ' +
                 n(sample.worstMs) + ' ms · ' + n(sample.slowPercent) + ' % au-delà de 33 ms' +
                 (sample.gpu ? ' · P95 GPU ' + n(sample.gpu.p95Ms) + ' ms sur ' + n(sample.gpu.frames) + ' images' : ' · mesure GPU indisponible') +
+                (sample.steps ? ' · changements de palier ' + (sample.steps.length-1) + ' · temps CPU maximal ' +
+                  n(sample.maxCpuRenderMs) + ' ms' : '') +
                 (sample.transition ? ' · changement de résolution en ' + n(sample.transition.resizeMs) +
                   ' ms, image suivante après ' + n(sample.transition.frameMs) + ' ms' : '');
               results.append(row);

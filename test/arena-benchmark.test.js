@@ -164,3 +164,62 @@ test('identical public updates skip duplicate draws without losing movement, con
   assert.equal(draws,8);
   assert.equal(view.root.dataset.fieldEffectAnchors,'[]');
 });
+
+test('adaptive quality rejects isolated stalls, drops on sustained RAF or render cost and recovers one step at a time', async () => {
+  const { AdaptiveQuality } = await import('../src/ui/ArenaBenchmark.js');
+  const controller = new AdaptiveQuality();
+  let time = 0;
+  const samples = (count, interval, cpu = 7) => {
+    for (let i=0; i<count; i++) controller.sample(time += interval, cpu);
+    return controller.level;
+  };
+  samples(1,16);
+  samples(2,42);
+  samples(1,1200);
+  assert.equal(samples(2,42),0);
+  assert.equal(samples(1,42),1);
+  assert.equal(samples(4,32,28),2);
+  assert.equal(samples(4,64),3);
+  assert.equal(samples(40,30),3);
+  for (const before of [3,2,1]) {
+    assert.equal(samples(22,20),before);
+    assert.equal(samples(2,20),before-1);
+  }
+  assert.equal(samples(50,16),0);
+  samples(4,40);
+  controller.reset();
+  assert.equal(controller.level,0);
+  assert.equal(samples(3,60),0);
+});
+
+test('one animated effect adapts without touching camera, CSS or static quality', async () => {
+  const { RealDuelScene3D } = await import('../src/ui/RealDuelScene3D.js');
+  const view = new RealDuelScene3D({adaptiveResolution:true, windowRef:{devicePixelRatio:2}});
+  let ratio = 1.5;
+  const changes = [];
+  view._width=390;
+  view._height=800;
+  view._createScene();
+  const projection = view.camera.projectionMatrix.clone();
+  view.renderer = { getPixelRatio:()=>ratio,
+    setDrawingBufferSize(w,h,r){ changes.push([w,h,r]);ratio=r; }, render(){} };
+  try {
+    for (let i=0; i<14; ++i) view.renderAnimation(i*45,1);
+    assert.deepEqual(changes,[[390,800,1.25],[390,800,1],[390,800,.8]]);
+    assert.equal(view.shaftSamples,2);
+    assert.equal(view.bloomEnabled,false);
+    for (let i=0; i<96; ++i) view.renderAnimation(630+i*16,1);
+    assert.deepEqual(changes.slice(3),[[390,800,1],[390,800,1.25],[390,800,1.5]]);
+    assert.equal(view.bloomEnabled,true);
+    assert.equal(view.shaftSamples,3);
+    for (let i=0; i<14; ++i) view.renderAnimation(2400+i*45,1);
+    assert.equal(ratio,.8);
+    view.render();
+    assert.equal(ratio,1.5);
+    assert.equal(view.running,false);
+    assert.deepEqual(view.camera.projectionMatrix,projection);
+    view.adaptiveResolution=false;
+    for (let i=0; i<14; ++i) view.renderAnimation(3200+i*45,1);
+    assert.equal(ratio,1.5);
+  } finally { view.dispose(); }
+});

@@ -5,7 +5,7 @@ import { createCombatVisualEffect } from './CombatVisualEffects.js';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { getTokenPresentationProfile } from './TokenMonsterProfiles.js';
 import { normalizeAvatarPreviewAngle, getAvatarPreviewDragRotation, getAvatarPreviewKeyAction } from './DuelistAvatarPreviewLifecycle.js';
-import { createTokenIllustrationComposition, getTokenIllustrationCompositionDefinition, removeAtlasTokenIllustrationPedestal } from './TokenIllustrationComposition.js';
+import { createTokenIllustrationComposition, getTokenIllustrationCompositionDefinition } from './TokenIllustrationComposition.js';
 import { getTokenIllustrationFrame, ILLUSTRATED_TOKEN_GROUPS } from './HologramTokenIllustratedGroups.js';
 
 let avatarResources = null;
@@ -122,10 +122,15 @@ export class TokenModelAtlasPreview {
         this.contextLost = true;
         host.dispatchEvent(new this.window.CustomEvent('token-atlas-preview-unavailable', { bubbles: true }));
       };
+      this.onContextRestored = () => {
+        this.contextLost = false;
+        this.render();
+      };
       for (const [target, event, handler] of [[host, 'pointerdown', this.onDown], [host, 'pointermove', this.onMove],
         [host, 'pointerup', this.onUp], [host, 'pointercancel', this.onUp], [host, 'lostpointercapture', this.onUp],
         [host, 'keydown', this.onKey], [this.document, 'visibilitychange', this.onVisibility],
-        [this.renderer.domElement, 'webglcontextlost', this.onContextLost]]) {
+        [this.renderer.domElement, 'webglcontextlost', this.onContextLost],
+        [this.renderer.domElement, 'webglcontextrestored', this.onContextRestored]]) {
         target.addEventListener(event, handler);
         this.listeners.push([target, event, handler]);
       }
@@ -171,16 +176,16 @@ export class TokenModelAtlasPreview {
     this._disposeCurrentModel();
     this.profile = profile;
     this.presentationId = profile.presentationId;
+    const crop = getTokenIllustrationFrame(profile.cardId || profile.code);
     if (avatarId) {
       this.compositionModel = createTokenIllustrationComposition(profile, { ...avatarResources, reducedMotion: true });
       this.model = this.compositionModel.group;
     } else this.model = createHologramMonsterModel({
       id: profile.cardId, code: profile.code, name: profile.name, type: 'Token Monster', isToken: true,
       race: profile.race, attribute: profile.attribute, level: profile.level, atk: profile.atk, def: profile.def
-    }, { defense: this.defense, tokenPresentationId: profile.presentationId });
-    this.illustrationFrame = this.compositionModel?.framing || getTokenIllustrationFrame(profile.cardId || profile.code);
-    if (this.illustrationFrame && !this.compositionModel) {
-      removeAtlasTokenIllustrationPedestal(this.model);
+    }, { defense: !crop && this.defense, projection: !crop });
+    this.illustrationFrame = this.compositionModel?.framing || crop;
+    if (crop) {
       const frame = this.illustrationFrame;
       const clippingPlanes = [
         new THREE.Plane(new THREE.Vector3(1, 0, 0), -frame.left),
@@ -224,7 +229,11 @@ export class TokenModelAtlasPreview {
     this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
     this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
       size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
-    this.lod = createModelScreenLod(this.model, this.target, this.radius);
+    // In a printed crop, legs, wings and halos can fall far outside the
+    // clipping planes. Use the projected print size for both zoom and resize.
+    const frame = this.illustrationFrame;
+    const radius = frame ? Math.max(frame.right - frame.left, frame.top - frame.bottom) / 2 : this.radius;
+    this.lod = createModelScreenLod(this.model, this.target, radius);
     this.floor.position.y = bounds.min.y - .025;
     this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
     this.floor.visible = !this.illustrationFrame;

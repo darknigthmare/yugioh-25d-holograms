@@ -1021,3 +1021,78 @@ for (const first of ['player','opponent']) for (const swapFirst of [true,false])
     assert.deepEqual(receipts[0].controlLinks,swapFirst?[2]:[3]);
   });
 }
+
+// Xyz Reversal moves a target of LeVirtue Dragon before Ichiroku's Ledger
+// Book banishes it temporarily. Galaxy Journey can now summon either that
+// exact card or another one. Neither restores Link 1's original relation.
+for (const turns of [1,2]) for (const first of ['player','opponent']) for (const returned of [true,false]) {
+  for (const destination of (turns===1 ? [0,3] : [3])) {
+    test(`Xyz temporary banishment, ${turns} control change(s), same card ${returned}, M${destination+1}, ${first} starts`, async t=>{
+      const dragon = 33113958, dante = 83531441, spy = 7672244, reversal = 66604523, journey = 79509511, ledger = 4825390;
+      const zones = [0,1,4,...Array(turns).fill(0),destination];
+      let armed = false;
+      const receipts = [], steps = [journey,ledger,...Array(turns).fill(reversal)];
+      const {game,messages} = await duel(t, {
+        first,
+        setup(add) {
+          add(dragon,L.EXTRA); add(dante,L.EXTRA);
+          add(spy);add(89631139,L.REMOVED,0,P.FACEUP_ATTACK);
+          steps.forEach((card,i) => add(card,L.SZONE,[4,3,2,0][i]));
+          for (let i=0;i<4;i++) add(i===3 ? 40374923 : 45894482,L.MZONE,i,P.FACEUP_ATTACK);
+        },
+        decide(prompt, request) {
+          if (prompt.type === M.SELECT_CHAIN && armed && steps.length) {
+            const card = steps.shift();
+            const index = prompt.selects.findIndex(c => c.code === card);
+            assert.ok(index >= 0);
+            return index;
+          }
+          if (prompt.type === M.SELECT_PLACE) {
+            if (request.candidates[0].boardRef.zoneType === 'spell') return [request.candidates[0].uid];
+            const zoneIndex = zones.shift();
+            return [request.candidates.find(c => c.boardRef.zoneType === 'monster' && c.boardRef.zoneIndex === zoneIndex).uid];
+          }
+          if (prompt.type === M.SELECT_OPTION) return request.choices.at(-1).value;
+          if (prompt.type === M.SELECT_YESNO || prompt.type === M.SELECT_EFFECTYN) return false;
+          if (prompt.type !== M.SELECT_CARD) return;
+          assert.ok(!request.xyzRoute && !request.xyzRoutes);
+          const choose=prompt.selects[0].location===L.REMOVED && !returned ? 89631139 : dante;
+          return [(request.candidates[prompt.selects.findIndex(c=>c.code===choose)] ?? request.candidates[0]).uid];
+        }
+      });
+      const expected = [ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+      for (const code of [dragon,dante]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c => +c.id === code).uid));
+      assert.ok(await game.playSpellTrap(game.playerHand.find(c=>+c.id===spy).uid,1));
+      assert.deepEqual(ids(game.opponentMonsters[4].xyzMaterials),expected[1]);
+      const host=game.opponentMonsters[4].uid;
+      const start=messages.length;
+      game.callbacks.onAnimation = e => { if (e.type.startsWith('xyz-transfer') || e.type==='native-field-return') receipts.push(e); };
+      armed = true;
+      assert.ok(await game.activateMonsterEffect({owner:'player',zoneType:'main',zoneIndex:0}));
+      assert.deepEqual(steps,[]);
+      assert.deepEqual(zones,[]);
+      const chain=messages.slice(start);
+      assert.deepEqual(chain.filter(m=>m.type===M.CHAIN_SOLVED).map(m=>m.chain_size),
+        turns===1?[4,3,2,1]:[5,4,3,2,1]);
+      assert.deepEqual(chain.filter(m=>m.type===M.MOVE && m.to.location===L.REMOVED).map(m=>m.reason),[68]);
+      assert.equal(receipts.length,2);
+      const [arrival,receipt]=receipts;
+      assert.equal(arrival.type,'native-field-return');
+      assert.equal(arrival.summoned,true);
+      assert.equal(arrival.slots[0].zoneIndex,destination);
+      assert.equal(receipt.type,'xyz-transfer-interrupted');
+      assert.deepEqual(receipt.controlLinks,turns===1?[4]:[5,4]);
+      assert.deepEqual(receipt.temporaryLinks,[3]);
+      assert.deepEqual(receipt.returnLinks,returned?[2]:undefined);
+      assert.equal(!!receipt.reoccupied,destination===0);
+      assert.doesNotMatch(JSON.stringify(receipt),/83531441|89631139|overlay|card|uid|code/i);
+      const revived=game.playerMonsters[destination];
+      assert.equal(revived.uid===host,returned);
+      assert.equal(revived.nativeCode,returned?dante:89631139);
+      assert.deepEqual(revived.xyzMaterials,[]);
+      assert.ok(expected[1].every(uid=>ids(game.playerGraveyard).includes(uid)));
+      const survivor=(turns===1 ? game.opponentMonsters : game.playerMonsters)[0];
+      assert.deepEqual(ids(survivor.xyzMaterials),expected[0]);
+    });
+  }
+}

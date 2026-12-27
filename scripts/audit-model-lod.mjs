@@ -11,6 +11,7 @@ import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfile
 import { tokenFace } from '../src/ui/TokenPortraits.js';
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
 import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
+import { DUELIST_GESTURE_DURATIONS } from '../src/ui/DuelistAvatarGestures.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { createHologramPoseAnimation } from '../src/ui/HologramPoseAnimation.js';
 import { disposeTokenAtlasModel } from '../src/ui/TokenModelAtlasPreview.js';
@@ -33,7 +34,7 @@ const tokens = Object.keys(TOKEN_MONSTER_MODEL_PROFILES)
 
 const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 100);
 const center = new Vector3();
-function measure(root, totals) {
+function measure(root, totals, avatar) {
   const originals = new Map();
   root.traverse(mesh => { if (mesh.isMesh) originals.set(mesh, mesh.geometry); });
   const lod = createModelScreenLod(root, center, 1);
@@ -55,7 +56,55 @@ function measure(root, totals) {
   lod.update(camera, 512);
   for (const [mesh, full] of originals) assert.equal(mesh.geometry, full);
   totals.restored++;
+  if (avatar) checkGestures(avatar, lod, totals);
   lod.dispose();
+}
+
+// Retain one rendered vertex per bone in the reduced mesh, including both
+// wrists and the disk. Compare world positions without advancing the clock.
+function checkGestures(avatar, lod, totals) {
+  const anchors = new Map();
+  lod.update(camera, 160);
+  avatar.group.traverse(mesh => {
+    if (!mesh.isSkinnedMesh) return;
+    const { index, attributes: { skinIndex } } = mesh.geometry;
+    for (let i = 0; i < (index || skinIndex).count; i++) {
+      const vertex = index ? index.getX(i) : i;
+      const bone = skinIndex.getX(vertex);
+      if (!anchors.has(bone)) anchors.set(bone, { mesh, vertex });
+    }
+  });
+  assert.equal(anchors.size, 8, avatar.avatarId);
+  const position = ({ mesh, vertex }) => mesh.getVertexPosition(vertex, new Vector3()).applyMatrix4(mesh.matrixWorld);
+  const points = () => [...anchors.values()].map(position);
+  let clock = 0;
+  avatar.update(clock);
+  for (const [kind, duration] of Object.entries(DUELIST_GESTURE_DURATIONS)) {
+    assert.ok(avatar.playGesture(kind));
+    for (const phase of [.14, .38, .79]) {
+      avatar.update(clock + phase * duration);
+      avatar.group.updateMatrixWorld(true);
+      const state = avatar.getGestureState();
+      assert.equal(state.kind, kind);
+      assert.ok(Math.abs(state.progress - phase) < 1e-6);
+      const small = points();
+      lod.update(camera, 512);
+      const full = points();
+      lod.update(camera, 160);
+      const restored = points();
+      assert.deepEqual(avatar.getGestureState(), state);
+      for (let i = 0; i < anchors.size; i++) {
+        assert.equal(small[i].distanceTo(full[i]), 0);
+        assert.equal(small[i].distanceTo(restored[i]), 0);
+        totals.anchorSamples++;
+      }
+      totals.gestureFrames++;
+    }
+    clock += duration + .01;
+    avatar.update(clock);
+    assert.equal(avatar.getGestureState(), null);
+    totals.gestures++;
+  }
 }
 
 function checkLight(model, totals, defense) {
@@ -110,12 +159,10 @@ function inspect(profiles) {
 
 const entries = sample ? DUELIST_AVATARS.slice(0, 1) : DUELIST_AVATARS;
 assert.ok(cards.size && tokens.length && entries.length);
-const avatars = totals(entries.length);
+const avatars = { ...totals(entries.length), gestures: 0, gestureFrames: 0, anchorSamples: 0 };
 for (const { id } of entries) {
   const avatar = createDuelistAvatarModel(id);
-  assert.ok(avatar.playGesture('victory'));
-  avatar.update(.3);
-  measure(avatar.group, avatars);
+  measure(avatar.group, avatars, avatar);
   avatar.dispose();
 }
 console.log(JSON.stringify({ monsters: inspect([...cards.values()]), tokens: inspect(tokens), avatars }, null, 2));

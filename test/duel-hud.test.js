@@ -548,3 +548,18 @@ test('two swaps separated by one control change stay in resolution order on succ
     assert.match(entry.lines[0],/Maillon 4 zones échangées · Maillon 3 contrôle modifié · Maillon 2 zones échangées$/);
   }
 });
+
+test('A returned Xyz target keeps the control and banishment history without being retargeted',()=>{
+  const from={owner:'player',zoneType:'main',zoneIndex:0};
+  for (const returnLinks of [[2],[4],[1],['2'],[2,2],null]) {
+    const {hud}=fixture();
+    hud.handle({type:'xyz-transfer-interrupted',from,nativeTransfer:true,hidden:false,faceDown:false,
+      resolved:true,linkNumber:1,controlLinks:[4],temporaryLinks:[3],returnLinks,reoccupied:true,
+      get card(){return trap();}});
+    const [entry]=hud.recap.timeline.entries('zone');
+    assert.match(entry.lines[0],/Maillon 4 contrôle modifié · Maillon 3 bannissement temporaire/);
+    assert.equal(entry.lines[0].includes('Maillon 2 retour sans rétablir la cible'),
+      returnLinks?.length===1 && returnLinks[0]===2);
+    assert.match(entry.lines[1],/La cible initiale a quitté le Terrain/);
+  }
+});

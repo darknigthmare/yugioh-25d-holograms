@@ -129,6 +129,20 @@ def check(page, url, width, output):
     click('#arena-performance summary')
     assert panel.locator('select').first.input_value() == 'adaptive'
     assert not atmosphere.is_checked() and surface.is_checked() == (width != 320)
+    start.click()
+    ready.wait_for()
+    with page.expect_download() as download:
+        ready.click()
+    adaptive = json.loads(download.value.path().read_text())
+    dynamic = adaptive['samples'][-1]
+    assert adaptive['quality'] == 'adaptive' and dynamic['label'] == 'Adaptatif'
+    assert dynamic['maxCpuRenderMs'] >= 0 and dynamic['frames'] >= 5
+    assert dynamic['steps'][0]['elapsedMs'] == 0 and dynamic['steps'][0]['level'] == 0
+    assert dynamic['steps'][-1]['ratio'] == dynamic['pixelRatio']
+    assert all(0 <= step['level'] <= 3 and 0 < step['ratio'] <= 1.5 for step in dynamic['steps'])
+    assert all(a['elapsedMs'] < b['elapsedMs'] and abs(a['level']-b['level']) == 1
+               for a, b in zip(dynamic['steps'], dynamic['steps'][1:]))
+    assert 'changements de palier' in panel.inner_text()
     surface.check()
     atmosphere.check()
     panel.locator('select').first.select_option('eco')
@@ -166,7 +180,7 @@ def check(page, url, width, output):
     page.get_by_text('WebGL indisponible', exact=False).first.wait_for()
     assert canvas.count() == 0 and not ready.is_visible() and not errors, errors
     return dict(width=width, renderer='Chromium SwiftShader', physicalDevice=False,
-                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, pulses=occupied, elemental=elemental, **result)
+                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, adaptive=adaptive, saved=True, pulses=occupied, elemental=elemental, **result)
 
 
 if __name__ == '__main__':

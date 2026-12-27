@@ -66,8 +66,9 @@ def resume_confirmation(page, click, view, kind):
     if decision['link']:
         assert 'Maillon ' + str(decision['link']) in detail
     assert ('en résolution' in detail) == decision['resolving']
-    if decision['action'] == 'discard':
-        assert 'défausse' in detail
+    actions = {'discard':'défausse','show':'carte à montrer','banish':'bannissement'}
+    if decision['action'] in actions:
+        assert actions[decision['action']] in detail
     click('#btn-resume-duel')
     page.locator('#start-modal').wait_for(state='hidden')
     view.setdefault('confirmed',[]).append(dict(kind=kind, answers=count, **decision))
@@ -108,6 +109,9 @@ def resume_transition(page, click, view, following=None):
     if point['stage'] in ('payment','paid'):
         fields.add('payments')
         assert point['payments']>0
+        if 'cost' in point:
+            assert point['stage']=='payment' and point['cost'] in ('banish','discard','lp')
+            fields.add('cost')
     assert set(point)==fields
     page.reload(wait_until='domcontentloaded')
     page.locator('#btn-resume-duel').wait_for(state='visible')
@@ -117,7 +121,9 @@ def resume_transition(page, click, view, following=None):
         assert 'Maillon '+str(point['link']) in label
     assert {'start':'Début de Chaîne','end':'Chaîne terminée','solving':'en résolution',
             'resolved':'résolu','payment':'Paiement du coût · étape '+str(point.get('payments')),
-            'paid':'Coût payé'}[point['stage']] in label
+            'paid':'Coût payé','shown':'Carte montrée'}[point['stage']] in label
+    if 'cost' in point:
+        assert {'banish':'bannissement','lp':'paiement de LP','discard':'défausse'}[point['cost']] in label
     if following:
         capture_transition(page,*following)
     click('#btn-resume-duel')

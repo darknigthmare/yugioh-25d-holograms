@@ -390,6 +390,31 @@ test('entering and re-entering Real view clears mobile pan before WebGL and CSS3
   view.dispose();
 });
 
+test('WebGL interruptions are announced without taking over the board, camera or current Duel', async () => {
+  const { field, board, documentRef, existingZone, existingCard } = createDomFixture();
+  const canvas = documentRef.createElement('canvas');
+  const scene = { canvas, getCamera: () => ({ isPerspectiveCamera: true }), activate: () => true };
+  const view = new RealDuelView({ documentRef, fieldElement: field, boardElement: board, enable3D: true,
+    sceneFactory: () => scene, domAdapterFactory: () => ({}) });
+  const state = { playerLP: 8000, playerHand: [], opponentHand: [] };
+  await view.activate(state);
+  canvas.dispatch('webglcontextlost');
+  const notice = field.querySelector('.real-duel-context-notice');
+  assert.equal(notice.getAttribute('role'), 'status');
+  assert.match(notice.textContent, /Le Duel continue/);
+  view.setCameraPreset('overview');
+  assert.match(notice.textContent, /Le Duel continue/);
+  canvas.dispatch('webglcontextrestored');
+  assert.equal(notice.className, 'sr-only');
+  assert.match(notice.textContent, /rétabli/);
+  assert.equal(view.getGameState(), state);
+  assert.equal(existingCard.parentNode, existingZone);
+  assert.equal(view.getCameraPreset(), 'overview');
+  view.dispose();
+  assert.equal(notice.parentNode, null);
+  for (const listeners of canvas.listeners.values()) assert.equal(listeners.size, 0);
+});
+
 test('Real view reprojects both scenic fade layers on camera motion and uses the renderer viewport after resize', async () => {
   const fixture = createDomFixture();
   const hand = fixture.documentRef.createElement('div');

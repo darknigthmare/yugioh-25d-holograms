@@ -5,6 +5,7 @@ import { NATIVE_EXODIA_PUBLIC_SOURCE } from './NativeExodiaRevealPolicy.js';
 // These exact executed sources contain only public ConfirmCards calls. This
 // deliberately bounded list is separate from private looks at either Deck.
 export const NATIVE_PUBLIC_REVEAL_SOURCES = Object.freeze([
+  [42444868, 'Rebirth of Parshath', '9a07354812757fd50f0ea8d00ece4d3002212d74d0e44191f8b9767db8e6e5ee', 2],
   [2106266, 'Galloping Gaia', 'e30d5ce8e0e825f14c4152d69bc740d4aa7109c56ae83947bfc0fa3540e1d6a2', 2],
   [43940008, 'Duel Tower', '43d4454ff05c1e05ec47eb69023e45750b4e0e9bf186c4b718e72432ba0f1460', 1, '32bfc7a639718a0f1631dd6eec0ee9018334e7273aeabb09065d5e0eb213a11e'],
   [32807846, 'Reinforcement of the Army', 'dd3e2046df766ec30dcae539b5d7af6511c66930db94577c70f6cdf1e963481c', 2],

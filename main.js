@@ -18,6 +18,7 @@ import {
   isPublicBoardCard, findPublicBoardCard, syncPublicCardBadges
 } from './src/ui/PublicCardAttachments.js';
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
+import './src/ui/BeaconStory.css';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { getMission, buildMissionDecks } from './src/content/SoloCampaign.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
@@ -741,6 +742,38 @@ const campaignController = new SoloCampaignController({
     startHologramHum();
     await initGameInstance();
   }
+});
+const storyModal = document.getElementById('story-modal');
+const storyButton = document.getElementById('btn-story');
+let storySession;
+async function enterStory(result = null) {
+  storyModal.textContent = 'Chargement de l’archipel…';
+  openDialog(storyModal,storyModal);
+  const revision = dialogNavigationRevision;
+  const leave = () => {
+    storySession?.dispose();
+    storySession = null;
+    closeDialog(storyModal,{restoreFocus:false});
+  };
+  try {
+    const { startStory } = await import('./src/ui/BeaconStory.js');
+    if (revision !== dialogNavigationRevision || activeDialog !== storyModal) return;
+    storySession = startStory(storyModal, campaignController.progress, result, {
+      back() { leave(); openDialog(startModal,storyButton); },
+      classic() { leave(); campaignController.open(); },
+      launch(id) { leave(); void campaignController.launch(id); }
+    });
+  } catch {
+    leave();
+    campaignController.message = 'Impossible de charger l’archipel. Les défis restent accessibles ici.';
+    campaignController.open();
+  }
+}
+storyButton.addEventListener('click', () => enterStory());
+document.getElementById('btn-result-story').addEventListener('click', () => {
+  const result = { id:activeCampaignMissionId, winner:lastDuelResult?.winner };
+  returnToConfiguration();
+  void enterStory(result);
 });
 document.getElementById('btn-open-campaign').addEventListener('click', () => campaignController.open());
 document.getElementById('btn-result-campaign').addEventListener('click', () => {
@@ -5416,6 +5449,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     restartBtn.textContent = 'RECOMMENCER';
   }
 
+  document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId);
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId);
   if (activeCampaignMissionId && campaignTracker && game) {
     campaignTracker.observeState(game);

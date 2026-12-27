@@ -205,6 +205,44 @@ export function playActivation(kind, pan = 0) {
   } catch { /* An unavailable audio device must not interrupt play. */ }
 }
 
+// Short non-musical impacts on the shared effects bus. No extra context
+// or looping sound remains active when exploration hands over to a duel.
+export function playHarbourSound(kind) {
+  if (!['step', 'bridge', 'bell'].includes(kind)) return;
+  try {
+    const ctx = effectContext('harbour:' + kind);
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const out = bus(ctx, 'sfx');
+    if (kind === 'bell') {
+      for (const [frequency, decay] of [[349, 1.65], [715, 1.13], [1149, .63], [1982, .28]]) {
+        const oscillator = ctx.createOscillator(), envelope = ctx.createGain();
+        oscillator.frequency.setValueAtTime(frequency, t);
+        envelope.gain.setValueAtTime(.055, t);
+        envelope.gain.exponentialRampToValueAtTime(.0001, t + decay);
+        oscillator.connect(envelope);
+        envelope.connect(out);
+        oscillator.start(t);
+        oscillator.stop(t + decay);
+      }
+    } else {
+      const noise = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), env = ctx.createGain();
+      const bridge = kind === 'bridge';
+      noise.buffer = getNoiseBuffer(ctx);
+      tone.type = 'lowpass';
+      tone.frequency.setValueAtTime(bridge ? 440 : 1050, t);
+      tone.Q.setValueAtTime(bridge ? 5 : 1, t);
+      env.gain.setValueAtTime(.14, t);
+      env.gain.exponentialRampToValueAtTime(.0001, t + .12);
+      noise.connect(tone);
+      tone.connect(env);
+      env.connect(out);
+      noise.start(t);
+      noise.stop(t + .12);
+    }
+  } catch { /* Optional, like the duel effects. */ }
+}
+
 export function playClick(pan = 0) {
   playEffect(clickSound, pan);
 }

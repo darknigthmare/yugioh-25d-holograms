@@ -48,7 +48,7 @@ export function readDuelSave(text) {
 }
 
 const decisionLabels = {
-  discard:'défausse', tribute:'Sacrifice', detach:'détachement', target:'cible',
+  banish:'bannissement', show:'carte à montrer', discard:'défausse', tribute:'Sacrifice', detach:'détachement', target:'cible',
   SELECT_EFFECTYN:'activation de l’effet', SELECT_YESNO:'réponse', SELECT_OPTION:'option',
   SELECT_CARD:'sélection de cartes', SELECT_UNSELECT_CARD:'sélection de cartes',
   SELECT_CHAIN:'réponse à la Chaîne', SELECT_PLACE:'zone', SELECT_DISFIELD:'zone',
@@ -66,9 +66,11 @@ export function resumeCheckpointLabel({record,selection}) {
     const label = 'Chaîne ' + chain;
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
-    const action = {solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
+    const detail = {banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
+    const action = {shown:'Carte montrée',solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
       counter:'Compteurs retirés', counterEnd:'Activation enregistrée après retrait de compteurs',
-      payment:'Paiement du coût · étape ' + record.transition.payments, paid:'Coût payé · activation enregistrée'};
+      payment:'Paiement du coût · étape ' + record.transition.payments + (detail ? ' · ' + detail : ''),
+      paid:'Coût payé · activation enregistrée'};
     return label + ' · Maillon ' + link + ' · ' + action[stage];
   }
   if (record.priority) return 'Priorité au Maillon ' + record.priority;

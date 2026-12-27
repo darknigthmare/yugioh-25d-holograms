@@ -1,6 +1,6 @@
 import { calculationResponse, damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
-import { nativeRemovalProtection } from './NativeRemovalProtection.js';
+import { nativeDrawCount, nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, minorDraw, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateName, nativeCandidateSource,
@@ -1064,17 +1064,31 @@ const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709
 // rescue an already empty Deck, so never discount a future draw for them.
 const replaceDraw = new Map([
   [91819979,0n], [56856951,0n], // Magical Blast, Meteor Flare
-  [36623431,0n], [50418970,2n]  // Iron Core of Koa'ki Meiru, Spirit Burner
+  [36623431,0n], [50418970,2n], // Iron Core of Koa'ki Meiru, Spirit Burner
+  [45950291,0n] // Rank-Up-Magic Astral Force
 ]);
+// These effects consume the draw only at resolution. If negated, the
+// native Draw Phase continues normally. Never reserve a second recovery.
+const replaceOnField = new Map([
+  [88851326,1n], [27979109,0n] // Legacy of the Duelist, Gearbreed
+]);
+function offersDraw(ref,player,cardReader) {
+  if (ref.controller!==player || ![4,8,16].includes(ref.location)
+    || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return false;
+  const code=scriptCode(ref.code,cardReader);
+  if (ref.location===8) return replaceOnField.has(code);
+  return battleDraws.get(code)?.[0]===ref.location || (ref.location===16 && replaceDraw.has(code));
+}
 function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain},single=false) {
-  if (pendingDraw==null || ref.controller!==player || ref.location!==16
+  if (pendingDraw==null || ref.controller!==player || ![8,16].includes(ref.location)
     || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return null;
   const code=scriptCode(ref.code,cardReader);
-  const index=replaceDraw.get(code);
+  const field=ref.location===8;
+  const index=(field ? replaceOnField : replaceDraw).get(code);
   if (index===undefined || ref.description!==(single ? 221n : (BigInt(code)<<20n)+index)) return null;
   // More than one retrieval can resolve if the player would draw two.
   // Do not assume what a different replacement already on Chain permits.
-  return ownDeckSize>0 && ownDeckSize<=pendingDraw && (chain?.length ?? 0)<pendingDraw
+  return ownDeckSize>0 && ownDeckSize<=pendingDraw && (chain?.length ?? 0)<(field?1:pendingDraw)
     && (!chain || chain.every(link=>{
       if (link.triggering_controller!==player || link.controller!==player || link.location!==16
         || ![1,4,5].includes(link.position) || link.overlay_sequence!=null) return false;
@@ -1315,9 +1329,8 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 519, 519n, 575, 575n].includes(options.selectionHint);
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
-    const drawCode = single && prompt.controller===prompt.player && [4,16].includes(prompt.location)
-      && [1,4,5].includes(prompt.position) && scriptCode(prompt.code,options.cardReader);
-    const singleDraw = battleDraws.has(drawCode) || replaceDraw.has(drawCode);
+    const singleDraw = single && offersDraw(prompt,prompt.player,options.cardReader);
+    const groupDraw = group && prompt.selects.some(ref=>offersDraw(ref,prompt.player,options.cardReader));
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
     const sanctuary = kind === 'SELECT_CARD' && options.sanctuaryPlayer === prompt.player
       && [521, 521n].includes(options.selectionHint);
@@ -1334,7 +1347,8 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
       const team = prompt.player ? runtime.options?.team2 : runtime.options?.team1;
-      const regular = team?.drawCountPerTurn ?? 1;
+      const base = team?.drawCountPerTurn ?? 1;
+      const regular = singleDraw || groupDraw ? nativeDrawCount(runtime,prompt.player,options.ownZones,base) : base;
       options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
       options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
       // Inspect a single card only in the choosing AI's own hand and

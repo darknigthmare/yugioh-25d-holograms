@@ -299,6 +299,43 @@ function previewFixture() {
   return { preview, host, calls };
 }
 
+test('archived renderer — all six crops use the print size and keep their original clipping and framing', async () => {
+  const { preview, host } = previewFixture();
+  const count = geometry => (geometry.index || geometry.attributes.position).count;
+  try {
+    for (const id of ['commemorative:YGLD-ENTKN', 'commemorative:LDK2-ENT01', 'commemorative:LDK2-ENT02',
+      'commemorative:LDK2-ENT03', 'duel:43664495', 'duel:58371672']) {
+      await prepareTokenAtlasPresentation(id);
+      host.clientWidth = 480;
+      host.clientHeight = preview.renderer.domElement.height = 512;
+      preview.setAvatar(id);
+      const full = new Map();
+      preview.model.traverse(mesh => { if (mesh.isMesh) full.set(mesh, mesh.geometry); });
+      host.clientWidth = 224;
+      preview.render();
+      const frame = preview.camera.projectionMatrix.clone();
+      const reduced = new Map();
+      for (const [mesh, source] of full) {
+        assert.equal(mesh.material.clippingPlanes.length, 4);
+        if (mesh.geometry === source) continue;
+        assert.ok(count(mesh.geometry) < count(source));
+        assert.equal(mesh.geometry.attributes.position, source.attributes.position);
+        assert.equal(mesh.geometry.attributes.normal, source.attributes.normal);
+        reduced.set(mesh, mesh.geometry);
+      }
+      // Only the already faceted jewels and their tiny glints have no eligible grids.
+      assert.equal(reduced.size > 0, id !== 'duel:58371672', id);
+      preview.setTokenZoom(1.38);
+      for (const [mesh, geometry] of reduced) assert.equal(mesh.geometry, geometry);
+      preview.setTokenZoom(1.6);
+      for (const [mesh, geometry] of full) assert.equal(mesh.geometry, geometry);
+      preview.setTokenZoom(1);
+      assert.ok(preview.camera.projectionMatrix.equals(frame));
+      for (const [mesh, geometry] of reduced) assert.equal(mesh.geometry, geometry);
+    }
+  } finally { preview.dispose(); }
+});
+
 test('archived renderer — all 97 portrait fits respect the original camera margin at both narrow and wide aspects', () => {
   const { preview, host } = previewFixture();
   const point = new THREE.Vector3();

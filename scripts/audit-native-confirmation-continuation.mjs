@@ -110,6 +110,16 @@ export async function auditNativeConfirmationContinuation() {
     }
     return { publicExcavationCardsUnchanged: true, deckOrdinalOmitted: true };
   });
+  for (const caster of [0, 1]) await run(`public-parshath-cost-${caster}`, [], (s, get) => {
+    const L = s.C.OcgLocation;
+    s.add(42444868, caster, L.SZONE, 0, s.C.OcgPosition.FACEDOWN_DEFENSE)
+      .add(77414722, caster, L.HAND).add(53129443, caster, L.HAND).add(89631139, caster, L.MZONE).baseDecks().start();
+    if (caster) endTurn(s);
+    perform(s, 'activate', 53129443, { chainCodes:[42444868], codes:[77414722] });
+    requireChain(s, 42444868);
+    assert.ok(s.location(caster,L.GRAVE).some(c=>c.code===77414722));
+    return publicConfirmations(s,get,1);
+  });
   for (const caster of [0, 1]) await run(`public-gaia-cost-and-search-${caster}`, [2106266], (s, get) => {
     const L = s.C.OcgLocation;
     s.add(2106266, caster, L.HAND).add(name('Curse of Dragon'), caster, L.HAND).add(name('Gaia The Fierce Knight'), caster, L.DECK).baseDecks().start();
@@ -155,9 +165,9 @@ export async function auditNativeConfirmationContinuation() {
     actualOriginalSha256: sha256(inputs.resources.scripts.get(pin.filename)), actualEffectiveSha256: sha256(createNativeScriptReader(inputs.resources.scripts)(pin.filename)) }));
   for (const pin of pins) { assert.equal(pin.actualOriginalSha256, pin.originalSha256); assert.equal(pin.actualEffectiveSha256, pin.effectiveSha256); }
   return { date: '2026-10-08', executedAtUtc: new Date().toISOString(), nativeApi: core.getVersion(),
-    summary: { scenarios: cases.length, passed: cases.length, publicSourceCards: pins.length, viewersPerScenario: 2, privateCases: 4, publicDecktopCases: 2, publicSourceCases: 16 },
+    summary: { scenarios: cases.length, passed: cases.length, publicSourceCards: pins.length, viewersPerScenario: 2, privateCases: 4, publicDecktopCases: 2, publicSourceCases: cases.length - 6 },
     contract: { exactExecutedSourcePinsRequired: true, onlyActiveNativeLinkAuthorizesConfirmation: true, costAndResolutionSupported: true, privateInspectionsPreserved: true, noPostStartInjection: true, noDebugApi: true, noDuelRuleResultsChanged: true },
-    scope: 'Eight bounded source policies, all exercised natively for both controllers; no claim that every catalogue revelation is classified.',
+    scope: 'Bounded source policies exercised natively for both controllers. Other revelations may remain unclassified.',
     provenance: { baseline: '5971495fb9425b96416b5e07bfeb6d28ec9bd43c', beforeSha256: sha256(source), importAdaptedSha256: sha256(adapted), dependencies, sourcePins: pins }, cases };
 }
 

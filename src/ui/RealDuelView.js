@@ -474,6 +474,30 @@ export class RealDuelView {
     controls.appendChild(status);
 
     this.fieldElement.appendChild(controls);
+    // The projected cards remain interactive even if only WebGL is lost.
+    // Keep focus on the pending choice and announce the interruption once.
+    const canvas = this.scene3D?.canvas;
+    if (canvas?.addEventListener) {
+      const notice = this.documentRef.createElement('span');
+      notice.className = 'sr-only';
+      notice.setAttribute('role', 'status');
+      this.fieldElement.appendChild(notice);
+      const lost = () => {
+        notice.className = 'real-duel-context-notice';
+        notice.textContent = 'Décor 3D interrompu. Le Duel continue.';
+      };
+      const restored = () => {
+        notice.className = 'sr-only';
+        notice.textContent = 'Décor 3D rétabli.';
+      };
+      canvas.addEventListener('webglcontextlost', lost);
+      canvas.addEventListener('webglcontextrestored', restored);
+      this._cameraControlCleanups.push(() => {
+        canvas.removeEventListener('webglcontextlost', lost);
+        canvas.removeEventListener('webglcontextrestored', restored);
+        notice.remove();
+      });
+    }
     this.cameraControlsElement = controls;
     this.cameraStatusElement = status;
     if (!this._cameraShortcutAttached && this.documentRef?.addEventListener) {

@@ -12,6 +12,8 @@ function action(kind, hint) {
   switch (Number(hint)) {
     case 500: case 531: return 'tribute';
     case 501: return 'discard';
+    case 503: return 'banish';
+    case 526: return 'show';
     case 519: return 'detach';
     case 549: case 551: return 'target';
     default: return 'choice';
@@ -49,14 +51,16 @@ export function validDecisionCheckpoint(record) {
   }
   if (decision.side !== 'player') return false;
   return ['SELECT_CARD','SELECT_UNSELECT_CARD'].includes(kind)
-    ? ['choice','tribute','discard','target','detach'].includes(decision.action)
+    ? ['choice','tribute','discard','target','detach','banish','show'].includes(decision.action)
     : decision.action === action(kind);
 }
 
 export function matchesDecision(record, expected) {
   if (!expected || expected.confirmed !== record.confirmed || expected.pending !== record.pending) return false;
   if (!record.decision) return expected.decision.side === 'player'; // validated legacy save
-  return Object.entries(expected.decision).every(([key,value]) => record.decision[key] === value);
+  // V38 described a banishment or a card to show as a generic choice.
+  return Object.entries(expected.decision).every(([key,value]) => record.decision[key] === value
+    || (key==='action' && record.decision.action==='choice' && ['banish','show'].includes(value)));
 }
 
 // An authoritative batch may contain several automatic resolutions with no
@@ -76,14 +80,14 @@ export function chainTransition(message, types, chain, offset) {
 }
 
 const paymentStage = stage => stage === 'payment' || stage === 'paid';
-const COST_REASON = 0x80;
+const COST_REASON = 0x80, DISCARD_REASON = 0x4000;
 
 // Only the core knows whether a move is a cost. Keep the active link across
 // prompts (discard, tribute, targets) but close it at CHAINED, before any
 // resolution moves. Never derive costs from the card or a selection hint.
 export function createChainCheckpointTracker() {
-  let chain=0, activating=0, payments=0, removedCounters=false;
-  return (message,types,offset) => {
+  let chain=0, activating=0, payments=0, removedCounters=false, own=false;
+  return (message,types,offset,player) => {
     const {type,chain_size:link}=message;
     const point=chainTransition(message,types,chain,offset);
     if (point) chain=point.chain;
@@ -91,6 +95,7 @@ export function createChainCheckpointTracker() {
       activating=Number.isInteger(link) && link>0 && link<=255 ? link : 0;
       payments=0;
       removedCounters=false;
+      own=[0,1].includes(player) && message.triggering_controller===player;
     } else if (type === types.CHAINED) {
       const completed=link===activating && chain>0;
       activating=0;
@@ -106,9 +111,23 @@ export function createChainCheckpointTracker() {
         removedCounters=true;
         return {chain,link:activating,stage:'counter',offset};
       }
+      // A player can show a hand card before paying anything. Track the
+      // checkpoint separately from payment numbers and private inspections.
+      if (own && type===types.CONFIRM_CARDS && message.player===1-player && message.cards?.length
+        && message.cards.every(c=>c.controller===player && c.location===2)) {
+        return {chain,link:activating,stage:'shown',offset};
+      }
       const cost = type === types.PAY_LPCOST && Number.isInteger(message.amount) && message.amount>0;
       const move = type === types.MOVE && Number.isInteger(message.reason) && (message.reason & COST_REASON);
-      if (cost || move) return {chain,link:activating,stage:'payment',offset,payments:++payments};
+      if (cost || move) {
+        const point={chain,link:activating,stage:'payment',offset,payments:++payments};
+        if (own && cost && message.player===player) point.cost='lp';
+        if (own && move && message.from?.controller===player) {
+          if (message.from.location===2 && (message.reason & DISCARD_REASON)) point.cost='discard';
+          else if (message.to?.location===32 && message.to.overlay_sequence==null) point.cost='banish';
+        }
+        return point;
+      }
     }
     return point;
   };
@@ -117,15 +136,19 @@ export function createChainCheckpointTracker() {
 function validChainTransition(point) {
   if (!point || !Number.isSafeInteger(point.chain) || point.chain<1
     || !Number.isSafeInteger(point.offset) || point.offset<0 || !Number.isInteger(point.link)) return false;
-  if (paymentStage(point.stage)) return Object.keys(point).length===5 && point.link>=1 && point.link<=255
-    && Number.isSafeInteger(point.payments) && point.payments>=1;
+  if (paymentStage(point.stage)) {
+    const detailed=point.stage==='payment' && ['banish','discard','lp'].includes(point.cost);
+    return Object.keys(point).length===(detailed?6:5) && point.link>=1 && point.link<=255
+      && Number.isSafeInteger(point.payments) && point.payments>=1;
+  }
   if (Object.keys(point).length!==4) return false;
   if (point.stage==='end') return point.link===0;
   if (point.stage==='start') return point.link===1;
-  return ['solving','resolved','negated','disabled','counter','counterEnd'].includes(point.stage) && point.link>=1 && point.link<=255;
+  return ['solving','resolved','negated','disabled','counter','counterEnd','shown'].includes(point.stage) && point.link>=1 && point.link<=255;
 }
 
 export function sameChainTransition(a,b) {
   return !!a && !!b && a.chain===b.chain && a.link===b.link && a.stage===b.stage
-    && a.offset===b.offset && a.payments===b.payments;
+    // A V38 payment omits the label. The trace and ordinal must still match.
+    && a.offset===b.offset && a.payments===b.payments && (a.cost===undefined || a.cost===b.cost);
 }

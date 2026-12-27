@@ -87,16 +87,27 @@ test('the bloom pass restores render targets, camera layers and stats even if a 
   const bloom=createArenaBloom();
   const original={};
   let target=original,draws=0;
+  const material={depthWrite:false};
   const renderer={
     getDrawingBufferSize:s=>s.set(1920,1080),
     getRenderTarget:()=>target,
     setRenderTarget:v=>{target=v;},
     autoClear:false,info:{autoReset:true},
-    render(){ if(++draws===2) throw Error('interrupted'); }
+    render(mesh){
+      if (++draws===1) {
+        assert.equal(mesh.material.colorWrite,false);
+        assert.equal(mesh.geometry.attributes.position.count,10*36);
+        assert.equal(target.depthTexture.isDepthTexture,true);
+      } else {
+        assert.equal(material.depthWrite,true);
+        throw Error('interrupted');
+      }
+    }
   };
   try {
     view.camera.layers.enable(2);
-    assert.throws(()=>bloom.render(renderer,view.scene,view.camera),/interrupted/);
+    assert.throws(()=>bloom.render(renderer,view.scene,view.camera,[material]),/interrupted/);
+    assert.equal(material.depthWrite,false);
     assert.equal(renderer.autoClear,false);
     assert.equal(renderer.info.autoReset,true);
     assert.equal(target,original);

@@ -158,3 +158,22 @@ test('delayed summon chime ignores a device that closed while it was pending', a
   audio.playClick();
   assert.equal(contexts.length, 2, 'next user gesture can create a replacement context');
 });
+
+test('harbour effects honour mute, tab visibility and the effects level', async t => {
+  const { audio, contexts, document } = await audioHarness(t);
+  audio.toggleMute();
+  audio.playHarbourSound('bell');
+  audio.toggleMute();
+  document.hidden = true;
+  audio.playHarbourSound('bridge');
+  document.hidden = false;
+  audio.setAudioMix({sfx:0});
+  audio.playHarbourSound('step');
+  assert.equal(contexts.length,0);
+  audio.setAudioMix({sfx:1});
+  for (const cue of ['bell','bridge','step']) audio.playHarbourSound(cue);
+  assert.equal(contexts.length,1);
+  const started = contexts[0].nodes.filter(node=>node.started);
+  assert.equal(started.length,6);
+  assert.ok(started.every(node=>node.stopped));
+});

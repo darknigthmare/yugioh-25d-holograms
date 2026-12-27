@@ -118,6 +118,64 @@ MEASURE = r"""async () => {
     arena._onFrame(now+8000);
     check(!arena.running && !arena._combatEffects.length && !diff(original,frame()),'retired '+[arena.running,arena._combatEffects.length,canvas.width,canvas.height]);
     check(renderer.autoClear && renderer.info.autoReset && !renderer.getRenderTarget() && camera.layers.mask===1,'state');
+
+    // Isolate only the additive pass on both sides of the actual consoles.
+    // The clipping test compares each brightened pixel to the unobstructed
+    // scene, so a disabled effect cannot pass by returning a black texture.
+    const THREE=await import('three');
+    const group=new THREE.Group();
+    group.name='combat-probe';
+    const projectile=new THREE.Mesh(new THREE.SphereGeometry(.28,24,16),new THREE.MeshBasicMaterial({
+        transparent:true,blending:THREE.AdditiveBlending,opacity:.8,depthWrite:false,toneMapped:false
+    }));
+    projectile.name='projectile';
+    scene.add(group);
+    group.add(projectile);
+    let leaks=0;
+    function glow(mask) {
+        arena.surface=false;
+        const baseline=frame();
+        arena.surface=true;
+        const bright=frame();
+        check(!projectile.material.depthWrite,'emitter depthWrite leaked');
+        leaks=0;
+        if (mask) for(let i=0;i<bright.length;i+=4) {
+            if (mask[i]===255 && (bright[i]!==baseline[i]||bright[i+1]!==baseline[i+1]||bright[i+2]!==baseline[i+2])) leaks++;
+        }
+        check(leaks===0,leaks+' pixels lit inside opaque console');
+        return diff(baseline,bright);
+    }
+    report.occlusion=[];
+    for (const [consoleName,view,center,extent] of [
+        ['player-console','console',[0,1.45,11.2],[0,1.9,9.3]],
+        ['opponent-console','player',[0,3.916,-12.05],[0,4.95,-12.05]],
+    ]) {
+        arena.setCameraPreset(view,{immediate:true});
+        const point=new THREE.Vector3(...center);
+        const dir=point.clone().sub(camera.position).normalize();
+        projectile.position.copy(point).addScaledVector(dir,2);
+        const hidden=glow();
+        projectile.position.copy(point).addScaledVector(dir,-2);
+        const front=glow();
+        const rest=scene.children.filter(g=>g.visible && g.name!==consoleName);
+        for (const g of rest) g.visible=false;
+        scene.overrideMaterial=new THREE.MeshBasicMaterial({fog:false,toneMapped:false});
+        const mask=frame();
+        scene.overrideMaterial.dispose();
+        scene.overrideMaterial=null;
+        for (const g of rest) g.visible=true;
+        check(mask.some((v,i)=>i%4===0 && v===255),'missing silhouette');
+        const edge=new THREE.Vector3(...extent);
+        projectile.position.copy(edge).addScaledVector(edge.clone().sub(camera.position).normalize(),2.5);
+        projectile.scale.setScalar(2.2);
+        const cutoff=glow(mask);
+        projectile.scale.setScalar(1);
+        check(hidden===0 && front>0 && cutoff>0,consoleName+': '+[hidden,front,cutoff]);
+        report.occlusion.push({consoleName,view,hidden,front,cutoff,leaks});
+    }
+    group.removeFromParent();
+    projectile.material.dispose();
+    projectile.geometry.dispose();
     arena.dispose();
     return report;
 }"""
@@ -147,7 +205,7 @@ if __name__ == '__main__':
             finally:
                 assert not errors, errors
             results.append(result)
-            print('OK',width,result['changes'],result['changedAfterRestore'],flush=True)
+            print('OK',width,result['occlusion'],flush=True)
             page.close()
         browser.close()
     (options.output/'report.json').write_text(json.dumps(results,indent=2)+'\n')

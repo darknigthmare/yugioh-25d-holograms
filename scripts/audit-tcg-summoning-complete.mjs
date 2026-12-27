@@ -474,7 +474,7 @@ export async function runTCGSummoningCase(inputs, core, id, controller) {
   try {
     const outcome = await entry.run(s);
     const proof = s.proof();
-    // The production public-reveal policy also inspects eight source scripts
+    // The production public-reveal policy also inspects trusted source scripts
     // through this reader. Its existing guarded Duel Tower fix is read during
     // setup, although no fixture contains or executes that Field Spell.
     assert.ok(proof.loadedScripts.every(source => source.originalUnchanged || source.filename === 'c43940008.lua'

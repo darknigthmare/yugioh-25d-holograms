@@ -56,6 +56,54 @@ def fixture(transfer=False):
     return deck
 
 
+def restore_on_target(page, target):
+    """Interrupt WebGL, without submitting the player's pending Book of Moon target."""
+    before = board.facts(page)
+    assert page.locator(target + '.board-decision-selected').count() == 1
+    assert page.locator('.board-decision-confirm').is_enabled()
+    assert page.locator('#btn-end-turn').is_disabled()
+    result = page.locator('canvas.real-duel-scene-3d-canvas').evaluate("""async (canvas, target) => {
+        const gl = canvas.getContext('webgl2');
+        const ext = gl.getExtension('WEBGL_lose_context');
+        const checkpoint = localStorage.getItem('ygo_active_duel_v1');
+        const selected = document.querySelector(target);
+        const confirm = document.querySelector('.board-decision-confirm');
+        const focus = document.activeElement;
+        function unchanged() {
+            return checkpoint && checkpoint === localStorage.getItem('ygo_active_duel_v1')
+                && selected === document.querySelector(target) && selected.matches('.board-decision-selected')
+                && !confirm.disabled && confirm.isConnected && focus === document.activeElement;
+        }
+        const event = name => new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => reject(Error(name)), 15000);
+            canvas.addEventListener(name, () => { clearTimeout(timeout); resolve(); }, { once:true });
+        });
+        const lost = event('webglcontextlost');
+        ext.loseContext();
+        await lost;
+        if (!gl.isContextLost() || !unchanged()) throw Error('Target missing during WebGL loss');
+        const notice = document.querySelector('.real-duel-context-notice[role="status"]');
+        if (!notice?.checkVisibility() || getComputedStyle(notice).pointerEvents !== 'none'
+            || notice.getBoundingClientRect().right > innerWidth) throw Error('Missing or blocking loss notice');
+        gl.getError();
+        await new Promise(resolve => setTimeout(resolve, 150));
+        const restored = event('webglcontextrestored');
+        ext.restoreContext();
+        await restored;
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+        const pixels = new Uint8Array(w * h * 4);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        let visible = 0;
+        for (let i=3; i<pixels.length; i+=4) if (pixels[i]) visible++;
+        if (gl.isContextLost() || gl.getError() || !visible || !unchanged())
+            throw Error('WebGL frame or pending choice not restored');
+        if (!notice.classList.contains('sr-only')) throw Error('Stale loss notice');
+        return {width:w, height:h, visible, checkpointPreserved:true, focusPreserved:true, noticeCleared:true};
+    }""", target)
+    assert board.facts(page) == before
+    return result
+
+
 def run(page, url, out, view):
     deck = fixture(view.get('transfer'))
     touch = view['touch']
@@ -188,9 +236,19 @@ def run(page, url, out, view):
             click(f'#player-hand .board-decision-target[data-id="{BOOK}"]')
             zone('.player-s-zone[data-index="0"]')
             board.wait_dock(page, 'CHOISIR LES CARTES')
+            if view.get('loseContext'):
+                for mode in ('arena', 'real'):
+                    click('#btn-toggle-view')
+                    page.locator(f'#btn-toggle-view[data-view-mode="{mode}"]:not([aria-busy="true"])').wait_for()
             click(hosts[1] + '.board-decision-target')
+            if view.get('loseContext'):
+                view['restoredTarget'] = restore_on_target(page, hosts[1])
+                capture('restored-target')
             click('.board-decision-confirm')
             board.wait_dock(page, 'PILE DE DÉPART')
+            if view.get('loseContext'):
+                click('#btn-toggle-view')
+                page.locator('#btn-toggle-view[data-view-mode="compact"]').wait_for()
             assert page.locator(hosts[1]+' .placed-facedown').count() == 1
             assert not page.locator(hosts[1]+' .public-xyz-badge').count()
             view['concealed'] = True
@@ -539,7 +597,10 @@ def main():
     scenario.add_argument('--transfer', nargs='?', choices=['same','cross','interrupt','long','book'], const='same', help='Transfer one chosen material between two field stacks')
     parser.add_argument('--no-webgl', action='store_true', help='Exercise the compact board without hardware graphics')
     scenario.add_argument('--position-only', action='store_true', help='Stop after the position and material checks')
+    parser.add_argument('--lose-context', action='store_true', help='Lose WebGL with a pending target during --transfer book')
     args = parser.parse_args()
+    if args.lose_context and (args.transfer != 'book' or args.no_webgl):
+        parser.error('--lose-context requires --transfer book and WebGL')
     args.output = args.output or ROOT.parent / 'board-xyz-audit'
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()
@@ -554,7 +615,7 @@ def main():
                 height, touch = (844, True) if width < 500 else (1000, False)
                 if args.short and touch:
                     height = 568 if width <= 320 else 667
-                view = {'width': width, 'height': height, 'resumeMaterial':args.resume_material, 'touch': touch, 'positionOnly': args.position_only, 'transfer': args.transfer, 'webglDisabled': args.no_webgl}
+                view = {'width': width, 'height': height, 'resumeMaterial':args.resume_material, 'touch': touch, 'positionOnly': args.position_only, 'transfer': args.transfer, 'webglDisabled': args.no_webgl, 'loseContext': args.lose_context}
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

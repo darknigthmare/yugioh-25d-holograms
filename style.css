@@ -4421,8 +4421,24 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   scrollbar-width: thin;
 }
 
-.real-duel-camera-controls[hidden] {
+.real-duel-camera-controls[hidden],
+.real-duel-camera-controls[hidden] + .real-duel-context-notice {
   display: none;
+}
+
+.real-duel-context-notice {
+  position: absolute;
+  z-index: 14;
+  top: 72px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 6px 10px;
+  border: 1px solid #e8ba6a;
+  border-radius: 6px;
+  background: #17120a;
+  color: #ffe3af;
+  font-size: .8rem;
+  pointer-events: none;
 }
 
 .real-duel-camera-title {

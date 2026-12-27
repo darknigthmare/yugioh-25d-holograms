@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lightArenaSurfaces } from './ArenaAtmosphere.js';
 import { createArenaBloom, markEmitters } from './ArenaBloom.js';
 import { detailPlatform } from './ArenaSurface.js';
-import { adaptiveBuffer, atmosphereEnabled, surfaceEnabled, resolutionMode } from './ArenaBenchmark.js';
+import { adaptiveBuffer, AdaptiveQuality, atmosphereEnabled, surfaceEnabled, resolutionMode } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
@@ -407,6 +407,9 @@ export class RealDuelScene3D {
     this.surface = options.surface ?? surfaceEnabled(this.windowRef);
     this.adaptiveResolution = options.adaptiveResolution === true;
     this._busyBuffer = false;
+    this._quality = new AdaptiveQuality();
+    this._bufferLevel = 0;
+    this._emitterMaterials = new Set();
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
     this.root = null;
     this.canvas = null;
@@ -716,6 +719,7 @@ export class RealDuelScene3D {
   }
 
   _stopFrameLoop() {
+    this._quality.reset();
     this.running = false;
     if (this._frameHandle !== null) {
       const cancel = this.windowRef?.cancelAnimationFrame
@@ -1880,7 +1884,10 @@ export class RealDuelScene3D {
     const combatChanged = this._updateCombatEffects(now);
     const poseChanged = this._updateMonsterPoses(now);
     const avatarChanged = this._updateDuelistAvatars(now);
-    if (cameraChanged || combatChanged || poseChanged || avatarChanged || this._animatedVisualsActive) this.render();
+    if (cameraChanged || combatChanged || poseChanged || avatarChanged || this._animatedVisualsActive) {
+      if (this._requiresAnimationFrame()) this.renderAnimation(now);
+      else this.render(); // Finish in full detail, without keeping a recovery loop alive.
+    }
     if (cameraChanged) this._notifyCameraUpdate();
     if (this._requiresAnimationFrame()) {
       this._scheduleFrame();
@@ -1889,17 +1896,28 @@ export class RealDuelScene3D {
     }
   }
 
-  get shaftSamples() {
-    return this.eco || this._busyBuffer ? 2 : this._width <= 600 ? 3 : 5;
+  get bloomEnabled() {
+    return this.surface && !this.eco && this._bufferLevel < 2;
   }
 
-  _resizeAdaptiveBuffer(resized = false) {
-    if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) return false;
+  get shaftSamples() {
+    if (this.eco || this._busyBuffer || this._bufferLevel >= 2) return 2;
+    return this._width <= 600 || this._bufferLevel === 1 ? 3 : 5;
+  }
+
+  _resizeAdaptiveBuffer(resized = false, animationLoad) {
+    if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) {
+      this._bufferLevel = 0;
+      this._busyBuffer = false;
+      return false;
+    }
     const dpr = Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit);
     // A grouped revival occupies only one effect, but can animate five
     // zones. Do not double-count the zones belonging to separate effects.
-    const load = Math.max(this._combatEffects.length, this._monsterPoses.size);
-    const { busy, ratio } = adaptiveBuffer(this._width, this._height, dpr, load, this._busyBuffer);
+    const load = animationLoad ?? Math.max(this._combatEffects.length, this._monsterPoses.size);
+    if (resized || animationLoad === undefined && !this._requiresAnimationFrame()) this._quality.reset();
+    const { busy, ratio, level } = adaptiveBuffer(this._width, this._height, dpr, load, this._busyBuffer, this._quality.level);
+    this._bufferLevel = level;
     this._busyBuffer = busy;
     if (resized || this.renderer.getPixelRatio() !== ratio) {
       this.renderer.setDrawingBufferSize(this._width, this._height, ratio);
@@ -1907,18 +1925,30 @@ export class RealDuelScene3D {
     return true;
   }
 
-  render() {
+  renderAnimation(now, load = Math.max(this._combatEffects.length, this._monsterPoses.size)) {
+    if (!this.adaptiveResolution) return this.render();
+    const begin = this._now();
+    if (!this.render(load)) return false;
+    const renderMs = this._now() - begin;
+    this._quality.sample(now, renderMs);
+    this.frameRenderMs = renderMs;
+    return true;
+  }
+
+  render(animationLoad) {
     if (this._graphicsLost || !this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
       return false;
     }
-    this._resizeAdaptiveBuffer();
+    this._resizeAdaptiveBuffer(false, animationLoad);
     this._updateAtmosphere?.(null, null, this.shaftSamples);
     this._boardBatches?.update();
     this._updateZoneMotions();
     this.renderer.render(this.scene, this.camera);
-    if (this.surface && !this.eco && !this._busyBuffer && this.renderer.isWebGLRenderer && markEmitters(this.scene)) {
+    this._emitterMaterials.clear();
+    if (this.bloomEnabled && this.renderer.isWebGLRenderer
+        && markEmitters(this.scene, this._emitterMaterials)) {
       this._bloom ??= createArenaBloom();
-      this._bloom.render(this.renderer, this.scene, this.camera);
+      this._bloom.render(this.renderer, this.scene, this.camera, this._emitterMaterials);
     }
     return true;
   }
@@ -1934,6 +1964,7 @@ export class RealDuelScene3D {
     this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
     this._releaseArenaShadows();
     this._bloom?.dispose();
+    this._emitterMaterials.clear();
     this._bloom = null;
     this._relief = null;
     this._updateAtmosphere = null;
