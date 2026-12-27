@@ -10,6 +10,59 @@ import { buildPopularGodMonsterAnatomy } from './HologramPopularGodModels.js';
 import { buildPopularStapleAnatomy } from './HologramPopularStapleModels.js';
 import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
 
+// Body is a merged batch. Only opt in where it represents soft tissue or
+// foliage, never on a whole family that also contains armour or machines.
+const SOFT_BODIES = new Set([
+  'bell-jelly', 'sail-fish', 'reef-serpent', 'slime-toad', 'frilled-lizard',
+  'tufted-lynx', 'lantern-bloom', 'baby-dragon', 'pond', 'tentacles', 'fish', 'surf', 'coils',
+  'mammal', 'kittens', 'hounds', 'flower', 'garden', 'grove8-corolla', 'grove8-harvest'
+]);
+const SOFT_TOKENS = new Set(['hippo', 'slime', 'flower', 'ivy', 'maize', 'seed', 'worm']);
+
+const DIRECT_DIFFUSE = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+const SOFT_DIFFUSE = /* glsl */`
+  // Single-pass subsurface approximation. Bright albedo channels scatter
+  // farther. The wrapped cosine integrates to pi, like the Lambert lobe.
+  vec3 scatterAlbedo = saturate( material.diffuseColor );
+  vec3 spread = 0.08 + 0.36 * scatterAlbedo;
+  float cosine = dot( geometryNormal, directLight.direction );
+  vec3 wrapped = max( vec3( cosine ) + spread, vec3( 0.0 ) ) / ( ( 1.0 + spread ) * ( 1.0 + spread ) );
+  vec3 diffusion = mix( vec3( dotNL ), wrapped, 0.42 );
+  // Approximate a shorter light path at the silhouette without a thickness map.
+  float edge = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+  diffusion = mix( diffusion, vec3( max( -cosine, 0.0 ) ), 0.23 * edge * edge * scatterAlbedo );
+  reflectedLight.directDiffuse += directLight.color * diffusion * BRDF_Lambert( material.diffuseColor );
+`;
+
+function bindSubsurface(material, skin) {
+  const lighting = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!lighting?.includes(DIRECT_DIFFUSE)) return;
+  const pose = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    pose(shader, renderer);
+    const physical = '#include <lights_physical_pars_fragment>';
+    if (!shader.fragmentShader?.includes(physical)) return;
+    let response = SOFT_DIFFUSE;
+    if (skin) {
+      // Skin and clothes share a batch. Only the exact authored swatch is skin.
+      const metal = '#include <metalnessmap_fragment>';
+      if (!shader.fragmentShader.includes(metal) || !material.vertexColors) return;
+      shader.uniforms.uSkinAlbedo = { value: new THREE.Color(skin) };
+      shader.fragmentShader = shader.fragmentShader
+        .replace(physical, 'uniform vec3 uSkinAlbedo;\nbool isSkin;\n' + physical)
+        .replace(metal, `${metal}
+          isSkin = all( lessThan( abs( vColor.rgb - uSkinAlbedo ), vec3( 0.0001 ) ) );
+          if ( isSkin ) { metalnessFactor = 0.02; roughnessFactor = 0.62; }
+        `);
+      response = `if ( isSkin ) { ${SOFT_DIFFUSE} } else { ${DIRECT_DIFFUSE} }`;
+    }
+    // Keep Three's shadow attenuation, GGX reflection and all indirect light.
+    shader.fragmentShader = shader.fragmentShader.replace(physical, lighting.replace(DIRECT_DIFFUSE, response));
+  };
+  material.customProgramCacheKey = () => key + (skin ? '-subsurface-skin-v1' : '-subsurface-v1');
+}
+
 /** Texture-free articulated silhouettes, merged by material to bound draw calls. */
 export function createHologramMonsterModel(card = {}, { defense = false, projection = true } = {}) {
   const profile = resolveHologramMonsterProfile(card);
@@ -57,7 +110,8 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     joint.fill(anatomicalJoint);
     geometry.setAttribute('hologramJoint', new THREE.BufferAttribute(joint, 1));
     if (!geometry.attributes.color) {
-      const vertexColor = new THREE.Color(tint || palette[material]);
+      // Three converts the authored sRGB albedo to linear RGB exactly once.
+      const vertexColor = new THREE.Color(tint ?? palette[material]);
       const colors = new Float32Array(geometry.attributes.position.count * 3);
       for (let i = 0; i < colors.length; i += 3) {
         colors[i] = vertexColor.r; colors[i + 1] = vertexColor.g; colors[i + 2] = vertexColor.b;
@@ -507,5 +561,10 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
   root.userData.triangleCount = root.children.reduce((count, mesh) => count + mesh.geometry.attributes.position.count / 3, 0);
   root.userData.fidelity = 'procedural-interpretation';
   installHologramPoseRig(root, profile);
+  const soft = SOFT_BODIES.has(profile.wildlifeGroup || profile.anatomy || profile.id)
+    || SOFT_TOKENS.has(profile.tokenAnatomy);
+  if (!profile.digital && batches.get('body').length && (profile.skin || (soft && materials.body.metalness < .15))) {
+    bindSubsurface(materials.body, profile.skin);
+  }
   return root;
 }

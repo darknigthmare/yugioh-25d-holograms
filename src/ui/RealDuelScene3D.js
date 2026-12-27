@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { adaptiveBuffer } from './ArenaBenchmark.js';
+import { lightArenaSurfaces } from './ArenaAtmosphere.js';
+import { adaptiveBuffer, atmosphereEnabled } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
@@ -399,6 +400,7 @@ export class RealDuelScene3D {
     this.hostElement = options.hostElement || null;
     this.rendererFactory = options.rendererFactory
       || (rendererOptions => new THREE.WebGLRenderer(rendererOptions));
+    this.atmosphere = options.atmosphere ?? atmosphereEnabled(this.windowRef);
     this.adaptiveResolution = options.adaptiveResolution === true;
     this._busyBuffer = false;
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
@@ -467,6 +469,17 @@ export class RealDuelScene3D {
       else if (this.active) this.start();
     };
     this._boundResize = () => this.resize();
+    this._boundShadowLoss = () => {
+      // Detach Three's GPU buffer listeners while they still belong to
+      // this context. Keep the CPU data, materials and animation rigs.
+      this._releaseArenaShadows();
+      const buffers = new Set();
+      this.scene?.traverse(object => {
+        if (object.isInstancedMesh) object.dispose();
+        if (object.geometry) buffers.add(object.geometry);
+      });
+      buffers.forEach(geometry => geometry.dispose());
+    };
     this._boundShadowRestore = () => {
       // WebGLRenderer replaces its internal shadow manager on restoration.
       if (this.disposed || !this._directionalLight) return;
@@ -833,6 +846,7 @@ export class RealDuelScene3D {
     renderer.setPixelRatio?.(
       Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit)
     );
+    this.canvas.addEventListener?.('webglcontextlost', this._boundShadowLoss);
     this.canvas.addEventListener?.('webglcontextrestored', this._boundShadowRestore);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -967,6 +981,7 @@ export class RealDuelScene3D {
       withPlaymat: true
     }));
     this.scene.add(this._createOpponentConsole());
+    if (this.atmosphere) this._updateAtmosphere = lightArenaSurfaces(this.scene, this._directionalLight);
     this.setDuelistAvatars(this._duelistAvatarIds);
   }
 
@@ -1172,6 +1187,7 @@ export class RealDuelScene3D {
       color(this.environment.fog?.color, palette.background),
       Math.min(0.065, Math.max(0.002, Number(this.environment.fog?.density) * 0.09 || 0.012))
     );
+    this._updateAtmosphere?.(this.environment.id, this.scene.fog);
     // Balance the bounce and contact shadow on the WebGL surfaces only.
     // The CSS artwork remains untouched behind a transparent receiver.
     const raw = Number(this.environment.lighting?.intensity);
@@ -1887,8 +1903,10 @@ export class RealDuelScene3D {
     this._duelistAvatars.clear();
     this._duelistGestures.clear();
     this._duelistGestureEvents = new WeakSet();
+    this.canvas?.removeEventListener?.('webglcontextlost', this._boundShadowLoss);
     this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
     this._releaseArenaShadows();
+    this._updateAtmosphere = null;
     this._boardBatches = null;
     disposeObject3D(this.scene);
     this.scene?.clear?.();

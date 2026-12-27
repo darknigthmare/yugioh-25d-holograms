@@ -32,6 +32,10 @@ def check(page, url, width, output):
     click('#arena-performance summary')
     canvas.wait_for(state='detached')
     click('#arena-performance summary')
+    atmosphere = panel.locator('#arena-atmosphere')
+    assert atmosphere.is_checked()
+    if width == 320:
+        atmosphere.uncheck()
     mixed = panel.locator('#arena-mixed')
     if width != 1440:
         mixed.check()
@@ -39,7 +43,7 @@ def check(page, url, width, output):
     assert not pulses.is_checked()
     start.click()
     canvas.wait_for()
-    assert mixed.is_disabled() and pulses.is_disabled()
+    assert mixed.is_disabled() and pulses.is_disabled() and atmosphere.is_disabled()
     page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
     page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
     assert ready.is_visible(), panel.locator('[role=status]').inner_text()
@@ -49,7 +53,8 @@ def check(page, url, width, output):
     with page.expect_download() as download:
         ready.click()
     result = json.loads(download.value.path().read_text())
-    assert result.keys() == {'version', 'scene', 'samples', 'reducedMotion'}
+    assert result.keys() == {'version', 'scene', 'samples', 'reducedMotion', 'atmosphere'}
+    assert result['atmosphere'] == (width != 320) and atmosphere.is_enabled()
     assert result['scene'] == ('arena-three-effects' if width == 1440 else 'arena-six-mixed')
     assert result['version'] == 2 and mixed.is_enabled()
     assert result['reducedMotion'] == (width == 320)
@@ -97,6 +102,7 @@ def check(page, url, width, output):
         ready.click()
     occupied = json.loads(download.value.path().read_text())
     check_transitions(occupied['samples'])
+    assert occupied['atmosphere'] == result['atmosphere']
     assert occupied['version'] == 3 and occupied['scene'] == result['scene'] + '-pulses'
     assert occupied['occupiedZones'] == 12 and occupied['reactingZones'] == 6
     assert occupied['reducedMotion'] == result['reducedMotion']
@@ -109,14 +115,18 @@ def check(page, url, width, output):
         assert full['worstMs'] >= full['p95Ms']
         assert full['gpu'] is None or full['gpu']['frames'] >= 3 and full['gpu']['p95Ms'] >= 0
         assert full['fps'] > 0 and full['p95Ms'] > 0 and 0 <= full['slowPercent'] <= 100
+    atmosphere.uncheck()
     panel.locator('select').select_option('adaptive')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
     assert panel.locator('select').input_value() == 'adaptive'
+    assert not atmosphere.is_checked()
+    atmosphere.check()
     panel.locator('select').select_option('eco')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
     assert panel.locator('select').input_value() == 'eco'
+    assert atmosphere.is_checked()
     page.evaluate("HTMLCanvasElement.prototype.getContext = function(){return null}")
     start.click()
     page.get_by_text('WebGL indisponible', exact=False).first.wait_for()

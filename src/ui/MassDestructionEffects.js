@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addWaterSpray } from './WaterSpray.js';
 
 const TAU = Math.PI * 2;
 const pulse = t => Math.sin(t * Math.PI);
@@ -457,13 +458,6 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += pose.scale.y / 2;
       pose.rotation.y = t * TAU;
     });
-    layer('water-spray', new THREE.IcosahedronGeometry(.105), brightMaterial, 11, (t, a, k) => {
-      const height = (2 + k * .09) * 4;
-      pose.position.x += Math.cos(a) * t;
-      pose.position.z += Math.sin(a) * t;
-      pose.position.y += t * (1 - t) * height;
-      pose.rotation.set(Math.atan2(1, height * (1 - 2 * t)), Math.PI / 2 - a, 0, 'YXZ');
-      pose.scale.set(.68, 1 + Math.abs(1 - 2 * t) * 2.4, .68);
-    });
+    addWaterSpray({ group, animated, material: brightMaterial, origins: slots, delays, count: 11, height: 3 });
   }
 }

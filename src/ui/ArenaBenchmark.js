@@ -1,6 +1,12 @@
 // The same caps apply to the scene used in a real match. The option only
 // affects WebGL. DOM cards, text, controls and playmat projection keep their size.
 export const resolutionKey = 'ygo_real_resolution';
+const atmosphereKey = 'ygo_real_atmosphere';
+export function atmosphereEnabled(win) {
+  try { return win?.localStorage.getItem(atmosphereKey) !== 'off'; }
+  catch { return true; }
+}
+
 export function resolutionMode(win) {
   try {
     const mode = win?.localStorage.getItem(resolutionKey);
@@ -113,6 +119,13 @@ export function setupArenaBenchmark(panel, save) {
   const start = panel.querySelector('#arena-start');
   const progress = panel.querySelector('progress');
   const select = panel.querySelector('select');
+  const atmosphere = panel.querySelector('#arena-atmosphere');
+  atmosphere.checked = atmosphereEnabled(window);
+  atmosphere.addEventListener('change', () => {
+    status.textContent = save(atmosphereKey, atmosphere.checked ? 'on' : 'off')
+      ? 'Éclairage enregistré pour les prochaines vues du plateau.'
+      : 'Éclairage pour ce test uniquement. Stockage indisponible.';
+  });
   const mixed = panel.querySelector('#arena-mixed');
   const pulses = panel.querySelector('#arena-pulses');
   const download = panel.querySelector('#arena-download');
@@ -162,7 +175,7 @@ export function setupArenaBenchmark(panel, save) {
       progress.hidden = host.hidden = true;
       status.textContent = message;
       start.textContent = 'Tester la fluidité';
-      pulses.disabled = mixed.disabled = select.disabled = false;
+      atmosphere.disabled = pulses.disabled = mixed.disabled = select.disabled = false;
     };
     const abort = () => stop('Test interrompu. Relancez-le en gardant cette fenêtre visible et à la même taille.');
     const lose = () => stop('WebGL indisponible ou interrompu. Le plateau classique reste accessible.');
@@ -178,7 +191,7 @@ export function setupArenaBenchmark(panel, save) {
     timeout = setTimeout(expire, 45000);
     host.hidden = progress.hidden = false;
     host.scrollIntoView({block:'center', behavior:'instant'});
-    download.hidden = pulses.disabled = mixed.disabled = select.disabled = true;
+    download.hidden = atmosphere.disabled = pulses.disabled = mixed.disabled = select.disabled = true;
     report = null;
     results.replaceChildren();
     progress.value = 0;
@@ -189,7 +202,7 @@ export function setupArenaBenchmark(panel, save) {
         import('./RealDuelScene3D.js'), import('./BoardEffect3D.js'), import('./BoardEffectBatches.js')
       ]);
       if (cancel !== abort) return;
-      scene = new RealDuelScene3D({ hostElement:host, pixelRatioLimit:Math.min(dpr,1.5) });
+      scene = new RealDuelScene3D({ hostElement:host, atmosphere:atmosphere.checked, pixelRatioLimit:Math.min(dpr,1.5) });
       scene.mount();
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
@@ -262,7 +275,7 @@ export function setupArenaBenchmark(panel, save) {
             if (samples.length < passes.length) return pass();
             const name = stress ? 'arena-six-mixed' : 'arena-three-effects';
             report = { version:occupied ? 3 : 2, scene:occupied ? name+'-pulses' : name,
-              ...markers, reducedMotion:reduced, samples };
+              ...markers, reducedMotion:reduced, atmosphere:atmosphere.checked, samples };
             for (const sample of samples) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
