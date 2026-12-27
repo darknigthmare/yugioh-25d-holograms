@@ -53,13 +53,24 @@ function xyzHost(loc) {
     && loc.zoneIndex >= 0 && loc.zoneIndex < (loc.zoneType === 'main' ? 5 : 2);
 }
 
-function controlHistory(links, exchange = false) {
-  if (!Array.isArray(links) || links.length < (exchange ? 1 : 2) || links.length > 255) return '';
-  for (let i=0;i<links.length;i++) {
-    if (!Number.isInteger(links[i]) || links[i]<2 || links[i]>255 || (i>0 && links[i]>=links[i-1])) return '';
+function validHistory(links, minimum) {
+  return Array.isArray(links) && links.length >= minimum && links.length <= 255
+    && Array.from(links).every((n,i) => Number.isInteger(n) && n >= 2 && n <= 255 && (!i || n < links[i-1]));
+}
+
+function transferHistory({controlLinks,exchangeLinks}) {
+  const swaps = validHistory(exchangeLinks, 1);
+  const controls = validHistory(controlLinks, swaps ? 1 : 2);
+  if (controls && swaps) {
+    // Interleaving matters. Grouping by effect would tell the wrong story.
+    const steps = [...new Set([...controlLinks,...exchangeLinks])].sort((a,b) => b-a);
+    return steps.map(n => ' · Maillon ' + n + ' ' + [
+      exchangeLinks.includes(n) && 'zones échangées',
+      controlLinks.includes(n) && 'contrôle modifié'
+    ].filter(Boolean).join(' et ')).join('');
   }
-  if (exchange) return ' · Zones échangées ' + (links.length === 1 ? 'au Maillon ' : 'aux Maillons ') + links.join(' puis ');
-  return ' · Contrôle modifié aux Maillons ' + links.join(' puis ');
+  if (swaps) return ' · Zones échangées ' + (exchangeLinks.length === 1 ? 'au Maillon ' : 'aux Maillons ') + exchangeLinks.join(' puis ');
+  return controls ? ' · Contrôle modifié aux Maillons ' + controlLinks.join(' puis ') : '';
 }
 function effectZone(doc, { owner:side, zoneType, zoneIndex }) {
   const selector = nativeBoardTargetSelector({ side, zoneIndex,
@@ -352,7 +363,7 @@ export class DuelHUD {
       this.keys.add(key);
       const title = 'Transfert Xyz sans effet · Maillon '+n;
       const position = (second ? 'Les deux cibles ont quitté leur Zone Monstre · '+zoneCaption(from)+' et '+zoneCaption(second)
-        : 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from)) + controlHistory(event.controlLinks) + controlHistory(event.exchangeLinks,true);
+        : 'Une cible a quitté sa Zone Monstre · '+zoneCaption(from)) + transferHistory(event);
       const occupied = [event.reoccupied === true && from, event.secondReoccupied === true && second].filter(Boolean);
       const note = occupied.length === 2 ? 'Zones réoccupées · Les nouveaux monstres ne sont pas ciblés'
         : occupied.length ? 'Zone réoccupée · '+zoneCaption(occupied[0])+' · Le nouveau monstre n’est pas ciblé' : '';
@@ -430,7 +441,7 @@ export class DuelHUD {
 
   describeEffect(fx,event) {
     const [title, address] = effectCaption(fx);
-    const position = fx.kind === 'xyz-transfer' ? address + controlHistory(event.controlLinks) + controlHistory(event.exchangeLinks,true) : address;
+    const position = fx.kind === 'xyz-transfer' ? address + transferHistory(event) : address;
     if (!this.writeCaption(fx.kind,title,position)) return;
     // The Token journal already holds this receipt with the public name.
     if (!fx.kind.startsWith('token-')) this.recap.recordZone(title,position,fx,event);

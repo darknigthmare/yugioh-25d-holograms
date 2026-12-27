@@ -1821,7 +1821,22 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   flex-shrink: 0;
 }
 #arena-performance { overflow-wrap:anywhere; }
-#arena-performance label { display:block; }
+#arena-performance .arena-quality, #arena-performance .arena-bursts {
+  margin: 12px 0;
+  padding: 10px 14px;
+  min-width: 0;
+  border: 1px solid #274659;
+  border-radius: 12px;
+  background: #101629;
+}
+#arena-performance .arena-bursts legend { padding: 0 6px; color: #8eedeb; font-weight: 700; }
+#arena-performance label { display: block; padding: 5px 0; cursor: pointer; }
+#arena-performance label:has(input:disabled) { color: #9ba9c1; cursor: default; }
+#arena-performance input[type=checkbox] { width: 17px; height: 17px; margin: 0 6px 3px 0; vertical-align: middle; accent-color: #55ebdc; }
+#arena-performance .arena-quality p { margin: 0 0 6px; color: #bdcadd; font-size: .9em; }
+#arena-performance .arena-bursts:has(#arena-speed:disabled) :is(label[for=arena-speed],#arena-speed) { display:none; }
+#arena-performance .arena-bursts #arena-speed { margin-top: 0; }
+#arena-performance ul:empty { display: none; }
 #arena-performance select, #arena-performance progress { width:100%; margin:.5rem 0; }
 #arena-performance progress { accent-color:#55ebdc; }
 #arena-performance .btn { max-width:100%; white-space:normal; }

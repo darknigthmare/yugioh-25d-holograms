@@ -13,6 +13,8 @@ def check(page, url, width, output):
     errors = []
     page.set_default_timeout(65000)
     page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text)
+            if 'WebGL: INVALID_' in m.text or 'Shader Error' in m.text else None)
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
     if width != 320:
         page.emulate_media(reduced_motion='no-preference')
@@ -32,6 +34,10 @@ def check(page, url, width, output):
     click('#arena-performance summary')
     canvas.wait_for(state='detached')
     click('#arena-performance summary')
+    surface = panel.locator('#arena-surface')
+    assert surface.is_checked()
+    if width == 320:
+        surface.uncheck()
     atmosphere = panel.locator('#arena-atmosphere')
     assert atmosphere.is_checked()
     if width == 320:
@@ -43,7 +49,7 @@ def check(page, url, width, output):
     assert not pulses.is_checked()
     start.click()
     canvas.wait_for()
-    assert mixed.is_disabled() and pulses.is_disabled() and atmosphere.is_disabled()
+    assert mixed.is_disabled() and pulses.is_disabled() and atmosphere.is_disabled() and surface.is_disabled()
     page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
     page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
     assert ready.is_visible(), panel.locator('[role=status]').inner_text()
@@ -53,10 +59,12 @@ def check(page, url, width, output):
     with page.expect_download() as download:
         ready.click()
     result = json.loads(download.value.path().read_text())
-    assert result.keys() == {'version', 'scene', 'samples', 'reducedMotion', 'atmosphere'}
+    assert result.keys() == {'version', 'scene', 'samples', 'reducedMotion', 'atmosphere', 'surface', 'quality', 'shaftSamples'}
+    assert result['quality'] == 'standard' and result['surface'] == (width != 320)
+    assert result['shaftSamples'] == {320:0,390:3,1440:5}[width]
     assert result['atmosphere'] == (width != 320) and atmosphere.is_enabled()
     assert result['scene'] == ('arena-three-effects' if width == 1440 else 'arena-six-mixed')
-    assert result['version'] == 2 and mixed.is_enabled()
+    assert result['version'] == 4 and mixed.is_enabled()
     assert result['reducedMotion'] == (width == 320)
     assert [sample['pixelRatio'] for sample in result['samples']] == ([1.5, 1] if width == 390 else [1])
     assert sum('Adaptatif' in sample['label'] for sample in result['samples']) == 1
@@ -103,7 +111,7 @@ def check(page, url, width, output):
     occupied = json.loads(download.value.path().read_text())
     check_transitions(occupied['samples'])
     assert occupied['atmosphere'] == result['atmosphere']
-    assert occupied['version'] == 3 and occupied['scene'] == result['scene'] + '-pulses'
+    assert occupied['version'] == 4 and occupied['scene'] == result['scene'] + '-pulses'
     assert occupied['occupiedZones'] == 12 and occupied['reactingZones'] == 6
     assert occupied['reducedMotion'] == result['reducedMotion']
     assert len(occupied['samples']) == len(result['samples'])
@@ -116,23 +124,49 @@ def check(page, url, width, output):
         assert full['gpu'] is None or full['gpu']['frames'] >= 3 and full['gpu']['p95Ms'] >= 0
         assert full['fps'] > 0 and full['p95Ms'] > 0 and 0 <= full['slowPercent'] <= 100
     atmosphere.uncheck()
-    panel.locator('select').select_option('adaptive')
+    panel.locator('select').first.select_option('adaptive')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
-    assert panel.locator('select').input_value() == 'adaptive'
-    assert not atmosphere.is_checked()
+    assert panel.locator('select').first.input_value() == 'adaptive'
+    assert not atmosphere.is_checked() and surface.is_checked() == (width != 320)
+    surface.check()
     atmosphere.check()
-    panel.locator('select').select_option('eco')
+    panel.locator('select').first.select_option('eco')
     page.reload(wait_until='domcontentloaded')
     click('#arena-performance summary')
-    assert panel.locator('select').input_value() == 'eco'
+    assert panel.locator('select').first.input_value() == 'eco'
     assert atmosphere.is_checked()
+    assert surface.is_checked()
+    attacks = panel.locator('#arena-attacks')
+    speed = panel.locator('#arena-speed')
+    assert speed.is_disabled()
+    if width == 390:
+        panel.locator('select').first.select_option('standard')
+    attacks.check()
+    assert mixed.is_disabled() and speed.is_enabled()
+    speed.select_option('2' if width == 1440 else '0.5')
+    start.click()
+    canvas.wait_for()
+    assert speed.is_disabled() and attacks.is_disabled()
+    page.wait_for_function("() => document.querySelector('#arena-performance progress').value > .07")
+    page.wait_for_function("() => document.querySelector('#arena-performance progress').hidden")
+    with page.expect_download() as download:
+        ready.click()
+    elemental = json.loads(download.value.path().read_text())
+    assert elemental['scene'] == 'arena-elemental'
+    assert elemental['bloomEnabled'] == (width == 390)
+    assert elemental['shaftSamples'] == (3 if width == 390 else 2)
+    assert elemental['speed'] == {320:0,390:.5,1440:2}[width]
+    assert all(s['drawCalls'] > 0 and s['frames'] >= 5 for s in elemental['samples'])
+    panel.screenshot(path=output / f'arena-impacts-{width}.png')
+    attacks.uncheck()
+    assert mixed.is_enabled() and speed.is_disabled()
     page.evaluate("HTMLCanvasElement.prototype.getContext = function(){return null}")
     start.click()
     page.get_by_text('WebGL indisponible', exact=False).first.wait_for()
     assert canvas.count() == 0 and not ready.is_visible() and not errors, errors
     return dict(width=width, renderer='Chromium SwiftShader', physicalDevice=False,
-                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, pulses=occupied, **result)
+                cancel=True, close=True, noWebgl=True, adaptiveSaved=True, saved=True, pulses=occupied, elemental=elemental, **result)
 
 
 if __name__ == '__main__':

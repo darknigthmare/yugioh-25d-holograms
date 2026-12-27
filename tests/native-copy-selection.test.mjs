@@ -937,3 +937,87 @@ for (const mode of ['swap','moon','covered','before','after','different','double
     });
   }
 }
+
+// Both original targets must survive two local position swaps and a
+// cross-field exchange before the player chooses a material at Link 1.
+for (const first of ['player','opponent']) for (const swapFirst of [true,false]) {
+  test(`Xyz double swap and control in one Chain, control ${swapFirst?'last':'middle'}, ${first} starts`, async t => {
+    const dragon=33113958, shark=59479050, spy=7672244, lucina=13597785, arktos=50687050, reversal=66604523;
+    const steps=swapFirst ? [reversal,arktos,lucina] : [arktos,reversal,lucina];
+    const zones=[0,2,2], receipts=[], routes=[], descriptions=[];
+    let active=false;
+    const {game}=await duel(t,{
+      first,
+      setup(add) {
+        add(dragon,L.EXTRA);
+        add(shark,L.EXTRA);
+        add(spy);
+        add(lucina,L.MZONE,0,P.FACEUP_ATTACK,'opponent');
+        add(arktos,L.MZONE,4,P.FACEUP_ATTACK);
+        add(reversal,L.SZONE,4);
+        for (let i=0;i<4;i++) add(i===3 ? 40374923 : 45894482,L.MZONE,i,P.FACEUP_ATTACK);
+      },
+      decide(prompt,request) {
+        if (prompt.type===M.SELECT_CHAIN && active && steps.length) {
+          const code=steps.shift();
+          const index=prompt.selects.findIndex(c=>c.code===code);
+          assert.ok(index>=0,'chain '+code);
+          return index;
+        }
+        if (prompt.type===M.SELECT_PLACE) {
+          const choices=request.candidates;
+          if (choices[0].boardRef.zoneType==='spell') return [choices[0].uid];
+          const index=zones.shift() ?? 1;
+          const slot=choices.find(c=>c.boardRef.zoneType==='monster' && c.boardRef.zoneIndex===index);
+          return [slot.uid];
+        }
+        if (prompt.type===M.SELECT_OPTION) return request.choices.at(-1).value;
+        if (prompt.type===M.SELECT_YESNO || prompt.type===M.SELECT_EFFECTYN) return false;
+        if (!active && prompt.type===M.SELECT_CARD) return [(request.candidates.find(c=>c.boardRef.zoneIndex===0) ?? request.candidates[0]).uid];
+        const hint=active ? Number(game.runtime.selectionHint?.id) : 0;
+        if (prompt.type===M.SELECT_UNSELECT_CARD && hint===arktos*2**20+5)
+          return prompt.select_cards.findIndex(c=>c.sequence!==4 && c.controller===game.controllerForSide('opponent'));
+        if (prompt.type!==M.SELECT_CARD) return;
+        const choice=request.candidates.find(c=>
+          c.materialNumber ? c.materialNumber===(first==='player'?1:2) : c.boardRef.side==='player') ?? request.candidates[0];
+        if (request.xyzRoute || request.xyzRoutes) {
+          descriptions.push(request.description);
+          routes.push(request.xyzRoute ?? request.selectionSummary([choice.uid]));
+        }
+        return [choice.uid];
+      }
+    });
+    const expected=[ids(game.playerMonsters.slice(0,2)),ids(game.playerMonsters.slice(2,4))];
+    for (const code of [shark,dragon]) assert.ok(await game.summonExtraDeck(game.playerExtraDeck.find(c=>+c.id===code).uid));
+    assert.ok(await game.playSpellTrap(game.playerHand.find(c=>+c.id===spy).uid,1));
+    // Script the opponent's optional Quick Effect through the same validated
+    // response path as an AI response. No modification of the engine state.
+    game._aiAttackTarget=prompt=>{
+      if (active && prompt.type===M.SELECT_CHAIN && steps[0]===lucina) {
+        const index=prompt.selects.findIndex(c=>c.code===lucina);
+        if (index!==-1) {
+          steps.shift();
+          return {type:C.OcgResponseType.SELECT_CHAIN,index};
+        }
+      }
+      return null;
+    };
+    game.callbacks.onAnimation=e=>{ if (e.type.startsWith('xyz-transfer')) receipts.push(e); };
+    active=true;
+    assert.ok(await game.activateMonsterEffect({owner:'player',zoneType:'main',zoneIndex:2}));
+    assert.deepEqual(steps,[]);
+    assert.equal(receipts.length,1);
+    const index=swapFirst?1:2;
+    const path='M2 → Adv. M'+(index+1);
+    assert.deepEqual(routes,[path+'.',path]);
+    for (const text of descriptions) assert.match(text,/^Contrôle modifié\. Zones échangées sur 2 Maillons\./);
+    expected[1].push(expected[0].splice(first==='player'?0:1,1)[0]);
+    assert.deepEqual(ids(game.playerMonsters[1].xyzMaterials),expected[0]);
+    assert.deepEqual(ids(game.opponentMonsters[index].xyzMaterials),expected[1]);
+    assert.equal(receipts[0].type,'xyz-transfer');
+    assert.deepEqual(receipts[0].from,{owner:'player',zoneType:'main',zoneIndex:1});
+    assert.deepEqual(receipts[0].to,{owner:'opponent',zoneType:'main',zoneIndex:index});
+    assert.deepEqual(receipts[0].exchangeLinks,swapFirst?[4,3]:[4,2]);
+    assert.deepEqual(receipts[0].controlLinks,swapFirst?[2]:[3]);
+  });
+}

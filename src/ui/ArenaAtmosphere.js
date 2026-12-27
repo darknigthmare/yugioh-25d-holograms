@@ -23,27 +23,28 @@ const scatter = /* glsl */`
 #endif
 `;
 
-// One instanced draw. Project the radial normal onto the view ray for a
-// soft chord profile that follows the camera. Test the light-space depth
-// against the existing static map, including after a resize/context reset.
+// Integrate along the view ray inside a finite unit cylinder. Distances
+// are in world units even for differently scaled instances. Reuse the
+// existing shadow map and sample fewer points in Eco or under burst load.
 function lightShafts(sun) {
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: {
-      sunlight: { value:sun.color }, intensity: { value:0 },
+      sunlight: { value:sun.color }, intensity: { value:0 }, samples: { value:5 },
       lightSpace: { value:sun.shadow.matrix }, depthMap: { value:null }
     },
     vertexShader: /* glsl */`
       uniform mat4 lightSpace;
-      varying vec3 shadowPoint;
-      varying float chord;
-      varying float progress;
+      varying vec3 entry, delta, shadowPoint, shadowRay;
+      varying float range;
       void main() {
-        vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
-        vec3 radial = normalize(mat3(modelMatrix * instanceMatrix) * normal);
-        chord = dot(radial, normalize(cameraPosition - world.xyz));
-        progress = uv.y;
+        mat4 pose = modelMatrix * instanceMatrix;
+        vec4 world = pose * vec4(position, 1.0);
+        entry = position;
+        delta = entry - (inverse(pose) * vec4(cameraPosition,1.)).xyz;
         shadowPoint = (lightSpace * world).xyz;
+        shadowRay = mat3(lightSpace) * (world.xyz-cameraPosition);
+        range = length(world.xyz-cameraPosition);
         gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,
@@ -51,23 +52,38 @@ function lightShafts(sun) {
       #include <packing>
       uniform vec3 sunlight;
       uniform float intensity;
+      uniform int samples;
       uniform sampler2D depthMap;
-      varying vec3 shadowPoint;
-      varying float chord;
-      varying float progress;
+      varying vec3 entry, delta, shadowPoint, shadowRay;
+      varying float range;
       void main() {
-        float depth = unpackRGBAToDepth(texture2D(depthMap, shadowPoint.xy));
-        float lit = smoothstep(-0.002, 0.002, depth - shadowPoint.z);
-        float falloff = smoothstep(0.0, 0.24, progress) * (1.0 - smoothstep(0.58, 1.0, progress));
-        float thickness = smoothstep(0.0, 0.94, chord);
-        gl_FragColor = vec4(sunlight * 1.7, intensity * lit * falloff * thickness * thickness);
+        vec3 d = delta / range;
+        float a = dot(d.xz,d.xz);
+        float b = dot(entry.xz,d.xz);
+        float c = dot(entry.xz,entry.xz)-1.;
+        float side = a < .000001 ? 100. : (sqrt(max(0.,b*b-a*c))-b)/a;
+        float cap = abs(d.y)<.000001 ? 100. : (.5*sign(d.y)-entry.y)/d.y;
+        float stride = max(0.,min(side,cap))/float(samples);
+        float density = 0.;
+        for (int i=0; i<5; ++i) {
+          if (i>=samples) break;
+          float t = (float(i)+.5)*stride;
+          vec3 point = entry + t*d;
+          vec3 uvz = shadowPoint + (t/range)*shadowRay;
+          float depth = unpackRGBAToDepth(texture2D(depthMap,uvz.xy));
+          float lit = smoothstep(-.002,.002,depth-uvz.z);
+          float fade = smoothstep(-.5,-.28,point.y)*(1.-smoothstep(.10,.5,point.y));
+          density += lit * fade * (1.-smoothstep(.02,1.,dot(point.xz,point.xz)));
+        }
+        float opacity = 1.-exp(-.67*stride*density);
+        gl_FragColor = vec4(sunlight * 1.7, intensity * opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `
   });
   const ends = [[-5.3,-4.8,1.14,12], [-3.6,-4.3,.39,11], [5.6,-6.5,1.54,14]];
-  const beams = new InstancedMesh(new CylinderGeometry(1,1,1,24,1,true), material, ends.length);
+  const beams = new InstancedMesh(new CylinderGeometry(1,1,1,24,1,false), material, ends.length);
   beams.name = 'arena-light-shafts';
   beams.renderOrder = -1;
   const axis = sun.position.clone().sub(sun.target.position).normalize();
@@ -101,7 +117,9 @@ export function lightArenaSurfaces(scene, sun) {
   });
   const beams = lightShafts(sun);
   scene.add(beams);
-  return (family, fog) => {
+  return (family, fog, samples) => {
+    beams.material.uniforms.samples.value = samples;
+    if (!fog) return;
     haze.value = fog.color;
     beams.visible = shafts.has(family);
     beams.material.uniforms.intensity.value = Math.min(.25, .085 + fog.density * 9);

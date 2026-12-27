@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { addElementalParticles } from './ElementalParticles.js';
 import { addWaterSpray } from './WaterSpray.js';
 
 const TAU = Math.PI * 2;
@@ -28,11 +29,16 @@ function feather() {
 /** One set of buffers per resolved link, regardless of the number of slots.
  * Everything is relative to the source. The owning combat effect disposes
  * all buffers and materials on completion, cancellation or scene teardown. */
-export function populateMassDestruction(shape, slots, { group, material, brightMaterial, dimMaterial, animated, banishedOffset, graveyardCount }) {
+export function populateMassDestruction(shape, slots, { group, material, brightMaterial, dimMaterial, animated, banishedOffset, graveyardCount, element }) {
   const pose = new THREE.Object3D();
   const up = new THREE.Vector3(0, 1, 0);
   const turns = slots.map((_, i) => i * 2.399963);
   const delays = slots.map((_, i) => .12 * i / Math.max(1, slots.length - 1));
+  if (element) {
+    // Match the falling shards and bolts to the first ground contact of each staggered slot.
+    const start = shape === 'final-destiny' ? .54 : shape === 'forked-bolts' || shape === 'storm-bolts' ? .32 : .28;
+    addElementalParticles({ group, animated, material: brightMaterial, origins: slots, delays, start, element });
+  }
   function layer(name, geometry, palette, count, animate) {
     const batch = new THREE.InstancedMesh(geometry, palette, slots.length * count);
     batch.name = name;

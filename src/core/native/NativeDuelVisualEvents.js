@@ -272,7 +272,7 @@ function trackTransferHost(context, from, to, swap = null) {
 
 function transferControlHistory(link) {
   return {
-    ...(link.transferControls?.size >= 2 ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
+    ...(link.transferControls?.size >= (link.transferExchanges?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
     ...(link.transferExchanges?.size ? { exchangeLinks:Object.freeze([...link.transferExchanges]) } : {})
   };
 }

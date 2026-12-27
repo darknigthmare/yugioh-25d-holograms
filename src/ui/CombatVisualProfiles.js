@@ -74,7 +74,9 @@ export function resolveHologramMonsterProfile(card = {}) {
   const baseToken = getTokenMonsterModelProfile(card.id);
   const token = baseToken && applyReviewedTokenVisualReference(baseToken);
   if (token) {
-    const mechanical = ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron', 'clock'].includes(token.tokenAnatomy);
+    // The needle variant shares a builder with seeds, but has metal shafts.
+    const mechanical = token.tokenVisual?.variant === 'needle'
+      || ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron', 'clock'].includes(token.tokenAnatomy);
     const glossy = ['slime', 'ice'].includes(token.tokenAnatomy);
     const attack = ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron'].includes(token.tokenAnatomy)
       ? 'cyber-beam' : token.tokenAnatomy === 'warrior' ? 'blade'

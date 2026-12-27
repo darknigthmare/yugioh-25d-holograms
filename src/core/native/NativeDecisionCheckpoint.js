@@ -82,7 +82,7 @@ const COST_REASON = 0x80;
 // prompts (discard, tribute, targets) but close it at CHAINED, before any
 // resolution moves. Never derive costs from the card or a selection hint.
 export function createChainCheckpointTracker() {
-  let chain=0, activating=0, payments=0;
+  let chain=0, activating=0, payments=0, removedCounters=false;
   return (message,types,offset) => {
     const {type,chain_size:link}=message;
     const point=chainTransition(message,types,chain,offset);
@@ -90,13 +90,22 @@ export function createChainCheckpointTracker() {
     if (type === types.CHAINING) {
       activating=Number.isInteger(link) && link>0 && link<=255 ? link : 0;
       payments=0;
+      removedCounters=false;
     } else if (type === types.CHAINED) {
-      const completed=payments && link===activating && chain>0;
+      const completed=link===activating && chain>0;
       activating=0;
-      if (completed) return {chain,link,stage:'paid',offset,payments};
+      if (completed && payments) return {chain,link,stage:'paid',offset,payments};
+      if (completed && removedCounters) return {chain,link,stage:'counterEnd',offset};
     } else if (type === types.CHAIN_SOLVING || type === types.CHAIN_END || type === types.NEW_TURN) {
       activating=0;
     } else if (chain && activating) {
+      // REMOVE_COUNTER carries no reason. Mark each actual removal without
+      // inferring a cost, persisting its amount or renumbering older saves
+      // when a tribute or LP payment follows in the very same activation.
+      if (type === types.REMOVE_COUNTER && Number.isInteger(message.count) && message.count>0) {
+        removedCounters=true;
+        return {chain,link:activating,stage:'counter',offset};
+      }
       const cost = type === types.PAY_LPCOST && Number.isInteger(message.amount) && message.amount>0;
       const move = type === types.MOVE && Number.isInteger(message.reason) && (message.reason & COST_REASON);
       if (cost || move) return {chain,link:activating,stage:'payment',offset,payments:++payments};
@@ -113,7 +122,7 @@ function validChainTransition(point) {
   if (Object.keys(point).length!==4) return false;
   if (point.stage==='end') return point.link===0;
   if (point.stage==='start') return point.link===1;
-  return ['solving','resolved','negated','disabled'].includes(point.stage) && point.link>=1 && point.link<=255;
+  return ['solving','resolved','negated','disabled','counter','counterEnd'].includes(point.stage) && point.link>=1 && point.link<=255;
 }
 
 export function sameChainTransition(a,b) {

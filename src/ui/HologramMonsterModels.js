@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expandModelPart, mergeModelParts } from './ModelScreenLod.js';
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { HOLOGRAM_JOINTS, installHologramPoseRig, resolveHologramPartJoint } from './HologramPoseAnimation.js';
 import { buildReferenceMonsterAnatomy } from './HologramReferenceAnatomy.js';
@@ -14,10 +14,23 @@ import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
 // foliage, never on a whole family that also contains armour or machines.
 const SOFT_BODIES = new Set([
   'bell-jelly', 'sail-fish', 'reef-serpent', 'slime-toad', 'frilled-lizard',
-  'tufted-lynx', 'lantern-bloom', 'baby-dragon', 'pond', 'tentacles', 'fish', 'surf', 'coils',
+  'tufted-lynx', 'lantern-bloom', 'blue-armored-rodent', 'pond', 'tentacles', 'fish', 'surf', 'coils',
   'mammal', 'kittens', 'hounds', 'flower', 'garden', 'grove8-corolla', 'grove8-harvest'
 ]);
-const SOFT_TOKENS = new Set(['hippo', 'slime', 'flower', 'ivy', 'maize', 'seed', 'worm']);
+const SOFT_TOKENS = new Set(['slime', 'flower', 'ivy', 'maize', 'seed', 'worm']);
+
+// Several linear albedos can belong to the same surface. Mark whole primitives
+// before batching so gradients stay smooth and no triangle straddles the mask.
+const SOFT_PARTS = new Map([
+  ['baby-dragon', name => !/claw|horn|spur/.test(name)],
+  ['battle-ox', name => name.startsWith('ox-') && !/visor|gold-trim|hoof/.test(name)],
+  ['mystical-elf', name => /^(prayer-|elf-(bare|blue|brow|collarbone|long-blue|lower-lip|nasal|neck|raised|serene|small-blue))/.test(name)],
+  ['la-jinn', name => name.includes('genie') && !name.includes('mist-tail')],
+  ['hippo', (name, profile) => !/balloon|eye-white/.test(name)
+    && (!name.includes('round-body') || profile.tokenVisual.variant.endsWith('-dancer'))],
+  ['fluff-angry', name => !name.includes('eye-white')],
+  ['fluff-smile', name => !name.includes('eye-white')]
+]);
 
 const DIRECT_DIFFUSE = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
 const SOFT_DIFFUSE = /* glsl */`
@@ -34,7 +47,7 @@ const SOFT_DIFFUSE = /* glsl */`
   reflectedLight.directDiffuse += directLight.color * diffusion * BRDF_Lambert( material.diffuseColor );
 `;
 
-function bindSubsurface(material, skin) {
+function bindSubsurface(material, skin, masked) {
   const lighting = THREE.ShaderChunk.lights_physical_pars_fragment;
   if (!lighting?.includes(DIRECT_DIFFUSE)) return;
   const pose = material.onBeforeCompile;
@@ -44,7 +57,13 @@ function bindSubsurface(material, skin) {
     const physical = '#include <lights_physical_pars_fragment>';
     if (!shader.fragmentShader?.includes(physical)) return;
     let response = SOFT_DIFFUSE;
-    if (skin) {
+    if (masked) {
+      if (!shader.vertexShader.includes('#include <begin_vertex>')) return;
+      shader.vertexShader = 'attribute float hologramSoft;\nvarying float vHologramSoft;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHologramSoft = hologramSoft;');
+      shader.fragmentShader = 'varying float vHologramSoft;\n' + shader.fragmentShader;
+      response = `if ( vHologramSoft > 0.5 ) { ${SOFT_DIFFUSE} } else { ${DIRECT_DIFFUSE} }`;
+    } else if (skin) {
       // Skin and clothes share a batch. Only the exact authored swatch is skin.
       const metal = '#include <metalnessmap_fragment>';
       if (!shader.fragmentShader.includes(metal) || !material.vertexColors) return;
@@ -60,7 +79,7 @@ function bindSubsurface(material, skin) {
     // Keep Three's shadow attenuation, GGX reflection and all indirect light.
     shader.fragmentShader = shader.fragmentShader.replace(physical, lighting.replace(DIRECT_DIFFUSE, response));
   };
-  material.customProgramCacheKey = () => key + (skin ? '-subsurface-skin-v1' : '-subsurface-v1');
+  material.customProgramCacheKey = () => key + (masked ? '-subsurface-parts-v1' : skin ? '-subsurface-skin-v1' : '-subsurface-v1');
 }
 
 /** Texture-free articulated silhouettes, merged by material to bound draw calls. */
@@ -87,6 +106,8 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
   };
   const palette = { body: profile.body, accent: profile.accent, dark: profile.hair || '#263447', eye: profile.eye, glow: profile.accent };
   const batches = new Map(Object.keys(materials).map(key => [key, []]));
+  const softPart = !profile.digital && (SOFT_PARTS.get(profile.id) || SOFT_PARTS.get(profile.tokenAnatomy)
+    || SOFT_PARTS.get(profile.tokenVisual?.variant));
   function registerGeometry(name, geometry, material, tint) {
     if (!projection && name.startsWith('projection-')) {
       geometry.dispose();
@@ -109,6 +130,11 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
             ? HOLOGRAM_JOINTS.STAFF : resolveHologramPartJoint(name);
     joint.fill(anatomicalJoint);
     geometry.setAttribute('hologramJoint', new THREE.BufferAttribute(joint, 1));
+    if (material === 'body' && softPart) {
+      const mask = new Uint8Array(joint.length);
+      if (softPart(name, profile)) mask.fill(1);
+      geometry.setAttribute('hologramSoft', new THREE.BufferAttribute(mask, 1));
+    }
     if (!geometry.attributes.color) {
       // Three converts the authored sRGB albedo to linear RGB exactly once.
       const vertexColor = new THREE.Color(tint ?? palette[material]);
@@ -546,8 +572,8 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
       continue;
     }
     // ShapeGeometry is indexed; IcosahedronGeometry is not. Normalize before merge.
-    const normalized = geometries.map(geometry => geometry.index ? geometry.toNonIndexed() : geometry);
-    const geometry = mergeGeometries(normalized, false);
+    const normalized = geometries.map(geometry => geometry.index ? expandModelPart(geometry) : geometry);
+    const geometry = mergeModelParts(normalized);
     geometries.forEach(original => original.dispose());
     normalized.forEach((expanded,i) => { if (expanded !== geometries[i]) expanded.dispose(); });
     const mesh = new THREE.Mesh(geometry, materials[key]);
@@ -563,8 +589,8 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
   installHologramPoseRig(root, profile);
   const soft = SOFT_BODIES.has(profile.wildlifeGroup || profile.anatomy || profile.id)
     || SOFT_TOKENS.has(profile.tokenAnatomy);
-  if (!profile.digital && batches.get('body').length && (profile.skin || (soft && materials.body.metalness < .15))) {
-    bindSubsurface(materials.body, profile.skin);
+  if (!profile.digital && batches.get('body').length && (profile.skin || softPart || (soft && materials.body.metalness < .15))) {
+    bindSubsurface(materials.body, profile.skin, softPart);
   }
   return root;
 }

@@ -3,21 +3,35 @@
 // have resolved successfully. Neither is inferred from a paid cost.
 const ULCANIX = 44455560, WABOKU = 12607053, PHANTOM = 30312361;
 const SHIFTER = 91800273, LANCEA = 34267821;
+const TIME_SEAL = 35316708, OFFERINGS = 19230407, RECKLESS = 37576645;
+const MORGANITE = 19403423, SWALLOW = 10505300;
 const faceUp = ref => [1, 4, 5].includes(ref?.position);
 const effect = code => BigInt(code) << 20n;
 const fieldKey = ref => ref?.location === 4 && [0, 1].includes(ref.controller)
   && Number.isInteger(ref.sequence) && ref.sequence >= 0 && ref.sequence <= 6
   && ref.overlay_sequence == null ? ref.controller * 7 + ref.sequence : null;
 
-export function createNativeTurnEffects() {
+export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
   const links = new Map(), copies = new Map();
+  const skips = [0, 0];
+  let opening = true;
+  let doubleDraw = 0, permanentDraw = 0, turnPlayer = null, beforeDraw = false, drawingTwo = false;
   let resolving, used = 0, protectedPlayers = 0, redirectTurns = 0, noBanish = false;
-  function reset() {
+  function clearTurn() {
     links.clear();
     copies.clear();
     resolving = null;
     used = protectedPlayers = redirectTurns = 0;
     noBanish = false;
+    beforeDraw = false;
+    drawingTwo = false;
+  }
+  function reset() {
+    clearTurn();
+    skips.fill(0);
+    doubleDraw = permanentDraw = 0;
+    opening = true;
+    turnPlayer = null;
   }
   function forget(ref) {
     const key = fieldKey(ref);
@@ -53,6 +67,15 @@ export function createNativeTurnEffects() {
     reset,
     shifter() { return redirectTurns > 0; },
     lancea() { return noBanish; },
+    pendingDraw(player, regular) {
+      if (!beforeDraw || player !== turnPlayer) return null;
+      if (opening && !firstTurnDraw) return 0;
+      return drawingTwo ? 2 : regular;
+    },
+    nextDraw(player, regular) {
+      if (skips[player]) return 0;
+      return (doubleDraw | permanentDraw) & (1 << player) ? 2 : regular;
+    },
     usedUlcanix(player) { return !!(used & (1 << player)); },
     waboku(player) { return !!(protectedPlayers & (1 << player)); },
     // Dragon Knight itself is named Dark Magician on the field. A name
@@ -78,6 +101,17 @@ export function createNativeTurnEffects() {
             && message.description === effect(LANCEA) + 1n) links.set(link, { lancea: true });
           if (message.code === WABOKU && message.triggering_location === 8 && message.description === 0n) {
             links.set(link, { player, waboku: true });
+          }
+          if (message.triggering_location === 8 && message.description === 0n
+            && [TIME_SEAL, OFFERINGS, RECKLESS].includes(message.code)) {
+            links.set(link, { skip: message.code === TIME_SEAL ? 1 - player : player,
+              count: message.code === RECKLESS ? 2 : 1 });
+          }
+          if (message.code === MORGANITE && message.triggering_location === 8 && message.description === effect(MORGANITE)) {
+            links.set(link, { player, permanentDraw:true });
+          }
+          if (message.code === SWALLOW && message.triggering_location === 4 && message.description === 0n) {
+            links.set(link, { player, doubleDraw:true });
           }
           if (message.code === PHANTOM && message.triggering_location === 4 && message.description === effect(PHANTOM)
             && fieldKey(message) != null && message.controller === player) {
@@ -108,6 +142,11 @@ export function createNativeTurnEffects() {
           if (item?.waboku) protectedPlayers |= 1 << item.player;
           if (item?.shifter) redirectTurns = 2;
           if (item?.lancea) noBanish = true;
+          // Simultaneous skips cover the same turns. A link removed by a
+          // negation or a disable must never change the future draw budget.
+          if (item?.skip != null) skips[item.skip] = Math.max(skips[item.skip], item.count);
+          if (item?.permanentDraw) permanentDraw |= 1 << item.player;
+          if (item?.doubleDraw) doubleDraw |= 1 << item.player;
           if (item?.copy) copies.set(item.source, item.copy);
           links.delete(link);
           resolving = null;
@@ -124,10 +163,22 @@ export function createNativeTurnEffects() {
           break;
         case M.NEW_TURN: {
           const remaining = Math.max(0, redirectTurns - 1);
-          reset();
+          clearTurn();
           redirectTurns = remaining;
+          opening = turnPlayer === null;
+          turnPlayer = message.player;
+          // When the phase is skipped there is no NEW_PHASE DRAW message.
+          drawingTwo = Boolean((doubleDraw | permanentDraw) & (1 << turnPlayer));
+          if (skips[turnPlayer]) skips[turnPlayer]--;
+          doubleDraw &= ~(1 << turnPlayer);
           break;
         }
+        case M.NEW_PHASE:
+          beforeDraw = message.phase === 1;
+          break;
+        case M.DRAW:
+          if (message.player === turnPlayer) beforeDraw = false;
+          break;
         case M.WIN:
           reset();
           break;

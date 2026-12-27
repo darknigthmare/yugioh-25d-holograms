@@ -56,21 +56,30 @@
         <p id="simulator-card-coverage">Projet fan non officiel. Les chiffres portent sur le catalogue embarqué.</p>
         <div id="duel-coverage"></div>
         <p>Le jeu affiche les images disponibles et les données de chaque carte. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
-        <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. Pas de multijoueur en ligne ni de reprise d’un duel interrompu. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
+        <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. La reprise du Duel est disponible sur cet appareil, hors bac à sable. Le multijoueur en ligne est indisponible. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
       <details class="coverage-disclosure" id="arena-performance">
         <summary>Fluidité 3D · Tester cet appareil</summary>
         <p>Le test affiche l’arène sans lancer de Duel. Laissez cette fenêtre visible quelques secondes. Les résultats restent sur votre appareil.</p>
-        <label>Résolution de la prochaine Vue Réelle
-          <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon les effets</option><option value="eco">Éco · jusqu’à 1×</option></select>
-        </label>
-        <p>En mode adaptatif, la 3D réduit sa résolution dès que quatre effets ou quatre zones réagissent ensemble. La résolution initiale revient après l’animation. Le texte et les cartes restent nets.</p>
-        <label><input id="arena-atmosphere" type="checkbox" checked> Brume et rayons lumineux sur le plateau 3D</label>
-        <p>La brume prend la couleur du Terrain. Les rayons apparaissent selon son éclairage. Décochez cette option pour comparer le rendu dans le test et lors du prochain passage en Vue Réelle.</p>
-        <label><input id="arena-mixed" type="checkbox"> Six effets simultanés (Xyz, compteurs et annulations) au lieu de trois effets de Jetons</label>
-        <label><input id="arena-pulses" type="checkbox"> Occuper les 12 zones avec des repères lumineux, dont 6 en réaction simultanée</label>
+        <div class="arena-quality">
+          <label>Résolution de la prochaine Vue Réelle
+            <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon les effets</option><option value="eco">Éco · jusqu’à 1×</option></select>
+          </label>
+          <p>Le mode Adaptatif allège la 3D à partir de quatre effets ou zones en réaction. Les cartes et le texte gardent leur netteté.</p>
+          <label><input id="arena-atmosphere" type="checkbox" checked> Brume et rayons lumineux sur le plateau 3D</label>
+          <label><input id="arena-surface" type="checkbox" checked> Relief, reflets et halos des attaques</label>
+          <p>Les rayons dépendent du Terrain. Le mode Éco réduit leur précision et coupe les halos. Le test compare les résolutions avec les effets du mode choisi.</p>
+        </div>
+        <fieldset class="arena-bursts">
+          <legend>Scène de test</legend>
+          <label><input id="arena-mixed" type="checkbox"> Six effets de chaîne au lieu de trois effets de Jetons</label>
+          <label><input id="arena-attacks" type="checkbox"> Superposer trois attaques de feu, glace et foudre</label>
+          <label for="arena-speed">Vitesse des attaques</label>
+          <select id="arena-speed" class="search-input" disabled><option value="0.5">Ralenti ×0,5</option><option value="1" selected>Normale ×1</option><option value="2">Rapide ×2</option></select>
+          <label><input id="arena-pulses" type="checkbox"> Occuper les 12 zones, dont 6 en réaction</label>
+        </fieldset>
         <div id="arena-sample" hidden></div>
         <progress value="0" max="1" aria-label="Progression du test" hidden></progress>
         <button type="button" class="btn" id="arena-start">Tester la fluidité</button>

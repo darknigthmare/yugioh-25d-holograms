@@ -72,3 +72,48 @@ test('machines, metal, stone, Link and unknown token materials keep the standard
     });
   }
 });
+
+test('mixed organic batches separate skin from hardware, cloth, mist, balloons, eyes and claws', () => {
+  // Probe real authored swatches across each batch, including multiple skin tones.
+  const cases = [
+    [15025844, [0x64b5df, 0x46a6dd], [0x477d49, 0xe4e9dc, 0x548453]],
+    [5053103, [0x76503a, 0x93694f], [0xddb646, 0x2c6541, 0xebce55]],
+    [88819587, [0xe06b25], [0x343b50, 0x373f54]],
+    [97590747, [0x08834e], []],
+    [11050416, [0xd288b1], [0x8d2f65, 0x22cc85, 0xf5f0df], true],
+    [15341822, [0xf1dd86, 0x788352], [0xf5f0df], true]
+  ];
+  for (const [id, soft, hard, isToken] of cases) {
+    checkModel({ id, isToken }, (model, body) => {
+      const { color, hologramSoft: mask } = body.geometry.attributes;
+      assert.ok(mask.array instanceof Uint8Array);
+      assert.equal(mask.count, color.count);
+      const sample = new Color();
+      const matched = new Set();
+      for (let i = 0; i < color.count; i++) {
+        const value = mask.getX(i);
+        assert.equal(value, mask.getX(i - i % 3));
+        const hex = sample.fromBufferAttribute(color, i).getHex();
+        if (!soft.includes(hex) && !hard.includes(hex)) continue;
+        matched.add(hex);
+        assert.equal(value, Number(soft.includes(hex)), id + ' ' + hex.toString(16));
+      }
+      assert.equal(matched.size, soft.length + hard.length);
+      assert.ok(mask.array.includes(0) && mask.array.includes(1));
+      const shader = compile(body.material);
+      assert.match(shader.vertexShader, /vHologramSoft = hologramSoft/);
+      assert.match(shader.fragmentShader, /if \( vHologramSoft > 0.5 \)/);
+      assert.equal(shader.uniforms.uHologramPose, model.userData.poseRig.pose);
+      assert.doesNotMatch(compile(body.customDepthMaterial).vertexShader, /hologramSoft/);
+      assert.ok(model.children.length <= 5);
+    });
+  }
+});
+
+test('metal needles share a seed builder but keep a standard specular response', () => {
+  checkModel({ id: 74440056, isToken: true }, (model, body) => {
+    assert.ok(body.material.metalness > .5);
+    assert.equal(compile(body.material).fragmentShader, ShaderLib.standard.fragmentShader);
+    assert.equal(body.geometry.attributes.hologramSoft, undefined);
+  });
+});

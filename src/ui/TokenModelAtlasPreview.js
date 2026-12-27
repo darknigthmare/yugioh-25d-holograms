@@ -1,3 +1,4 @@
+import { createModelScreenLod } from './ModelScreenLod.js';
 import * as THREE from 'three';
 import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
@@ -150,6 +151,7 @@ export class TokenModelAtlasPreview {
 
   _disposeCurrentModel() {
     this.stopAnimation();
+    this.lod?.dispose();
     if (this.compositionModel) this.compositionModel.dispose();
     else disposeTokenAtlasModel(this.model);
     this.compositionModel = null;
@@ -222,6 +224,7 @@ export class TokenModelAtlasPreview {
     this.target = new THREE.Vector3(0, (bounds.min.y + bounds.max.y) / 2, 0);
     this.radius = Math.max(.7, Math.hypot(Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x)),
       size.y / 2, Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z))));
+    this.lod = createModelScreenLod(this.model, this.target, this.radius);
     this.floor.position.y = bounds.min.y - .025;
     this.floor.scale.setScalar(Math.max(.38, Math.min(1, size.x / 2.8)));
     this.floor.visible = !this.illustrationFrame;
@@ -422,6 +425,7 @@ export class TokenModelAtlasPreview {
     this.model.updateMatrixWorld(true);
     this.host.dataset.tokenAtlasAngle = String(Math.round(this.angle * 180 / Math.PI));
     if (this.profile) this.host.dataset.tokenElevation = String(this.elevation || 0);
+    this.lod?.update(this.camera, this.renderer.domElement.height);
     this.renderer.render(this.scene, this.camera);
   }
 

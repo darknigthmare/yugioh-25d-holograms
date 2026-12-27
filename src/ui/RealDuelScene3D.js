@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { lightArenaSurfaces } from './ArenaAtmosphere.js';
-import { adaptiveBuffer, atmosphereEnabled } from './ArenaBenchmark.js';
+import { createArenaBloom, markEmitters } from './ArenaBloom.js';
+import { detailPlatform } from './ArenaSurface.js';
+import { adaptiveBuffer, atmosphereEnabled, surfaceEnabled, resolutionMode } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
@@ -401,6 +403,8 @@ export class RealDuelScene3D {
     this.rendererFactory = options.rendererFactory
       || (rendererOptions => new THREE.WebGLRenderer(rendererOptions));
     this.atmosphere = options.atmosphere ?? atmosphereEnabled(this.windowRef);
+    this.eco = options.eco ?? (resolutionMode(this.windowRef) === 'eco');
+    this.surface = options.surface ?? surfaceEnabled(this.windowRef);
     this.adaptiveResolution = options.adaptiveResolution === true;
     this._busyBuffer = false;
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
@@ -469,10 +473,16 @@ export class RealDuelScene3D {
       else if (this.active) this.start();
     };
     this._boundResize = () => this.resize();
+    this._graphicsLost = false;
     this._boundShadowLoss = () => {
+      this._graphicsLost = true;
+      this.pause();
       // Detach Three's GPU buffer listeners while they still belong to
       // this context. Keep the CPU data, materials and animation rigs.
       this._releaseArenaShadows();
+      this._platformMaterial?.normalMap?.dispose();
+      this._bloom?.dispose();
+      this._bloom = null;
       const buffers = new Set();
       this.scene?.traverse(object => {
         if (object.isInstancedMesh) object.dispose();
@@ -483,8 +493,9 @@ export class RealDuelScene3D {
     this._boundShadowRestore = () => {
       // WebGLRenderer replaces its internal shadow manager on restoration.
       if (this.disposed || !this._directionalLight) return;
+      this._graphicsLost = false;
       this._configureArenaShadows(this._width, true);
-      if (this.active && !this.documentRef?.hidden) this.render();
+      if (this.active && !this.documentRef?.hidden) this.start();
     };
   }
 
@@ -830,6 +841,7 @@ export class RealDuelScene3D {
     if (!renderer?.domElement) {
       throw new Error('The WebGL renderer did not provide a canvas.');
     }
+    this._graphicsLost = false;
     this.renderer = renderer;
     this.canvas = renderer.domElement;
     this.canvas.className = 'real-duel-scene-3d-canvas';
@@ -982,6 +994,10 @@ export class RealDuelScene3D {
     }));
     this.scene.add(this._createOpponentConsole());
     if (this.atmosphere) this._updateAtmosphere = lightArenaSurfaces(this.scene, this._directionalLight);
+    if (this.surface) {
+      this._relief = detailPlatform(this._platformMaterial, railMaterial);
+      this._relief(this.environment.arenaMaterial);
+    }
     this.setDuelistAvatars(this._duelistAvatarIds);
   }
 
@@ -1187,7 +1203,7 @@ export class RealDuelScene3D {
       color(this.environment.fog?.color, palette.background),
       Math.min(0.065, Math.max(0.002, Number(this.environment.fog?.density) * 0.09 || 0.012))
     );
-    this._updateAtmosphere?.(this.environment.id, this.scene.fog);
+    this._updateAtmosphere?.(this.environment.id, this.scene.fog, this.shaftSamples);
     // Balance the bounce and contact shadow on the WebGL surfaces only.
     // The CSS artwork remains untouched behind a transparent receiver.
     const raw = Number(this.environment.lighting?.intensity);
@@ -1245,6 +1261,7 @@ export class RealDuelScene3D {
       this._platformMaterial.roughness = profile.platformRoughness;
       this._platformMaterial.userData.environmentId = environmentId;
       this._platformMaterial.userData.arenaMaterial = arenaMaterial;
+      this._relief?.(arenaMaterial);
       this._platformMaterial.needsUpdate = true;
     }
 
@@ -1544,7 +1561,7 @@ export class RealDuelScene3D {
     this._resumeCombatEffectClock();
     effect.boardSlot = slot;
     effect.boardFamily = family;
-    effect.startedAt = this._now();
+    effect.startedAt = this._effectsPausedAt ?? this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     this.start();
@@ -1604,7 +1621,7 @@ export class RealDuelScene3D {
       effect.pendulumGroup = event.summonDetail.group;
       effect.pendulumOwner = owner;
     }
-    effect.startedAt = sibling ? sibling.startedAt : this._now();
+    effect.startedAt = sibling ? sibling.startedAt : this._effectsPausedAt ?? this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     const sourceRef = event.sourceRef || event.source;
@@ -1739,7 +1756,7 @@ export class RealDuelScene3D {
   }
 
   _resumeCombatEffectClock() {
-    if (this._effectsPausedAt === null) return;
+    if (this._graphicsLost || this._effectsPausedAt === null) return;
     const pausedDuration = Math.max(0, this._now() - this._effectsPausedAt);
     this._combatEffects.forEach(effect => { effect.startedAt += pausedDuration; });
     this._monsterPoses.forEach(pose => { pose.startedAt += pausedDuration; });
@@ -1789,6 +1806,7 @@ export class RealDuelScene3D {
   }
 
   start() {
+    if (this._graphicsLost) return false;
     if (
       this.disposed
       || !this.active
@@ -1871,6 +1889,10 @@ export class RealDuelScene3D {
     }
   }
 
+  get shaftSamples() {
+    return this.eco || this._busyBuffer ? 2 : this._width <= 600 ? 3 : 5;
+  }
+
   _resizeAdaptiveBuffer(resized = false) {
     if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) return false;
     const dpr = Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit);
@@ -1886,13 +1908,18 @@ export class RealDuelScene3D {
   }
 
   render() {
-    if (!this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
+    if (this._graphicsLost || !this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
       return false;
     }
     this._resizeAdaptiveBuffer();
+    this._updateAtmosphere?.(null, null, this.shaftSamples);
     this._boardBatches?.update();
     this._updateZoneMotions();
     this.renderer.render(this.scene, this.camera);
+    if (this.surface && !this.eco && !this._busyBuffer && this.renderer.isWebGLRenderer && markEmitters(this.scene)) {
+      this._bloom ??= createArenaBloom();
+      this._bloom.render(this.renderer, this.scene, this.camera);
+    }
     return true;
   }
 
@@ -1906,6 +1933,9 @@ export class RealDuelScene3D {
     this.canvas?.removeEventListener?.('webglcontextlost', this._boundShadowLoss);
     this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
     this._releaseArenaShadows();
+    this._bloom?.dispose();
+    this._bloom = null;
+    this._relief = null;
     this._updateAtmosphere = null;
     this._boardBatches = null;
     disposeObject3D(this.scene);

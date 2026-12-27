@@ -7,7 +7,7 @@ const PERSISTENT_TYPES = 0x20000 | 0x40000 | 0x80000; // Continuous, Equip and F
 const HAND_TRAPS = new Set([CROW, 14558127, 73642296, 67750322, 40640057, 97268402,
   37742478, 26914168, 85215458, 18964575, 19665973]); // Honest, Dark Honest, Kalut, Scarecrow, Fader
 const removals = new Set([MST, COSMIC, TWISTERS]);
-const revivalSpells = new Set([83764718, 97077563, 59919307]); // Reborn, Call, Back to the Front
+const revivalSpells = new Set([83764718, 97077563, 59919307, 68334074]); // Reborn, Call, Back to the Front, Miracle Restoring
 const selfRevival = new Map([[37445295, 1], [99745551, 1], [14785765, 0]]); // Falco, Tsuchinoko, Zephyros
 // The six El Shaddoll Fusion GY effects that target one Shaddoll Spell/Trap.
 // Apkallone searches at resolution and does not declare this target.

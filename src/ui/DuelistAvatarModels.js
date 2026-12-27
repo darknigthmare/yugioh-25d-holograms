@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expandModelPart, mergeModelParts } from './ModelScreenLod.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from '../content/DuelistAvatarCatalog.js';
 import { createDuelistGestureController } from './DuelistAvatarGestures.js';
 
@@ -123,7 +123,7 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
     transform.updateMatrix();
     geometry.applyMatrix4(transform.matrix);
     if (geometry.index) {
-      const expanded = geometry.toNonIndexed();
+      const expanded = expandModelPart(geometry);
       geometry.dispose();
       geometry = expanded;
     }
@@ -973,7 +973,7 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
   let triangles = 0;
   for (const [key, pieces] of batches) {
     const [stage, material] = key.split(':');
-    const geometry = mergeGeometries(pieces, false);
+    const geometry = mergeModelParts(pieces);
     pieces.forEach(piece => piece.dispose());
     if (!geometry) throw new Error(`Cannot merge duelist geometry: ${key}`);
     geometry.computeBoundingBox();

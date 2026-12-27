@@ -116,7 +116,9 @@ export class NativeDuelRuntime {
     this.sanctuaryPlayer = null;
     this.graveTargets = [];
     this.removalProtection = createRemovalProtectionTracker();
-    this.turnEffects = createNativeTurnEffects();
+    this.turnEffects = createNativeTurnEffects({
+      firstTurnDraw: Boolean((options.flags ?? 0n) & (constants.OcgDuelMode?.FIRST_TURN_DRAW ?? 0n))
+    });
     this.summonAttempt = null;
     this.errors = [];
   }

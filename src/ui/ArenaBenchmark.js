@@ -1,6 +1,11 @@
 // The same caps apply to the scene used in a real match. The option only
 // affects WebGL. DOM cards, text, controls and playmat projection keep their size.
 export const resolutionKey = 'ygo_real_resolution';
+const surfaceKey = 'ygo_real_surface';
+export function surfaceEnabled(win) {
+  try { return win?.localStorage.getItem(surfaceKey) !== 'off'; }
+  catch { return true; }
+}
 const atmosphereKey = 'ygo_real_atmosphere';
 export function atmosphereEnabled(win) {
   try { return win?.localStorage.getItem(atmosphereKey) !== 'off'; }
@@ -126,7 +131,22 @@ export function setupArenaBenchmark(panel, save) {
       ? 'Éclairage enregistré pour les prochaines vues du plateau.'
       : 'Éclairage pour ce test uniquement. Stockage indisponible.';
   });
+  const surface = panel.querySelector('#arena-surface');
+  surface.checked = surfaceEnabled(window);
+  surface.addEventListener('change', () => {
+    status.textContent = save(surfaceKey, surface.checked ? 'on' : 'off')
+      ? 'Détails enregistrés pour les prochaines vues du plateau.'
+      : 'Détails pour ce test uniquement. Stockage indisponible.';
+  });
   const mixed = panel.querySelector('#arena-mixed');
+  const attacks = panel.querySelector('#arena-attacks');
+  const speed = panel.querySelector('#arena-speed');
+  const toggleAttacks = () => {
+    mixed.disabled = attacks.checked;
+    speed.disabled = !attacks.checked;
+  };
+  attacks.addEventListener('change',toggleAttacks);
+  toggleAttacks();
   const pulses = panel.querySelector('#arena-pulses');
   const download = panel.querySelector('#arena-download');
   const results = panel.querySelector('ul');
@@ -154,9 +174,11 @@ export function setupArenaBenchmark(panel, save) {
     const ratios = new Map([[Math.min(dpr,1.5),['Standard']]]);
     const includeMode = (ratio,label) => ratios.set(ratio,[...(ratios.get(ratio) || []),label]);
     includeMode(Math.min(dpr,1),'Éco');
-    const stress = mixed.checked;
+    const elemental = attacks.checked;
+    const rate = elemental ? Number(speed.value) : 1;
+    const stress = mixed.checked && !elemental;
     const occupied = pulses.checked;
-    const kinds = stress
+    const kinds = elemental ? ['15808381','52687916','52265835'] : stress
       ? ['xyz-attach','xyz-detach','counter-add','counter-remove','negate-activation','negate-effect']
       : ['token-fusion','token-synchro','token-link'];
     const samples = [];
@@ -175,7 +197,8 @@ export function setupArenaBenchmark(panel, save) {
       progress.hidden = host.hidden = true;
       status.textContent = message;
       start.textContent = 'Tester la fluidité';
-      atmosphere.disabled = pulses.disabled = mixed.disabled = select.disabled = false;
+      attacks.disabled = surface.disabled = atmosphere.disabled = pulses.disabled = select.disabled = false;
+      toggleAttacks();
     };
     const abort = () => stop('Test interrompu. Relancez-le en gardant cette fenêtre visible et à la même taille.');
     const lose = () => stop('WebGL indisponible ou interrompu. Le plateau classique reste accessible.');
@@ -191,25 +214,28 @@ export function setupArenaBenchmark(panel, save) {
     timeout = setTimeout(expire, 45000);
     host.hidden = progress.hidden = false;
     host.scrollIntoView({block:'center', behavior:'instant'});
-    download.hidden = atmosphere.disabled = pulses.disabled = mixed.disabled = select.disabled = true;
+    download.hidden = speed.disabled = attacks.disabled = surface.disabled = atmosphere.disabled = pulses.disabled = mixed.disabled = select.disabled = true;
     report = null;
     results.replaceChildren();
     progress.value = 0;
     start.textContent = 'Arrêter le test';
     status.textContent = 'Préparation du plateau 3D…';
     try {
-      const [{RealDuelScene3D}, {createBoardEffect3D}, {BoardEffectBatches}] = await Promise.all([
-        import('./RealDuelScene3D.js'), import('./BoardEffect3D.js'), import('./BoardEffectBatches.js')
+      const [{RealDuelScene3D}, {createBoardEffect3D}, {BoardEffectBatches}, {createCombatVisualEffect}] = await Promise.all([
+        import('./RealDuelScene3D.js'), import('./BoardEffect3D.js'), import('./BoardEffectBatches.js'), import('./CombatVisualEffects.js')
       ]);
       if (cancel !== abort) return;
-      scene = new RealDuelScene3D({ hostElement:host, atmosphere:atmosphere.checked, pixelRatioLimit:Math.min(dpr,1.5) });
+      scene = new RealDuelScene3D({ hostElement:host, surface:surface.checked, eco:select.value==='eco', atmosphere:atmosphere.checked, pixelRatioLimit:Math.min(dpr,1.5) });
       scene.mount();
       if (!scene.webglAvailable || !scene.canvas) return lose();
       scene.canvas.addEventListener('webglcontextlost', lose);
       const markers = occupied ? setupArenaPulses(scene) : null;
       const batches = new BoardEffectBatches(scene.scene);
       for (const [i,kind] of kinds.entries()) {
-        const fx = createBoardEffect3D({batches,kind,amount:4,anchor:[(i%3-1)*3,.62,i<3?1.4:-1.4]});
+        const fx = elemental ? createCombatVisualEffect({
+          kind:'attack', attackStage:'impact', card:{id:kind},
+          source:[(i-1)*4,1.9,4], target:[(i-1)*.84,1.8,-1.7]
+        }) : createBoardEffect3D({batches,kind,amount:4,anchor:[(i%3-1)*3,.62,i<3?1.4:-1.4]});
         scene.scene.add(fx.group);
         effects.push(fx);
       }
@@ -221,6 +247,7 @@ export function setupArenaBenchmark(panel, save) {
         const previousRatio = scene.renderer.getPixelRatio();
         const transition = previousRatio === ratio ? null : { from:previousRatio, to:ratio };
         const label = labels.join(' / ');
+        scene.eco = select.value === 'eco' || (select.value === 'adaptive' && (stress || occupied));
         status.textContent = label + ' · mesure en cours…';
         const intervals = [];
         timer = gpuTimer(scene.renderer.getContext());
@@ -256,7 +283,10 @@ export function setupArenaBenchmark(panel, save) {
             }
             const elapsed = now - (first ?? now);
             progress.value = (samples.length + Math.min(elapsed / 2400, 1)) / passes.length;
-            for (const fx of effects) fx.update(reduced ? .46 : (elapsed % fx.duration)/fx.duration,scene.camera);
+            for (const fx of effects) {
+              const duration = elemental ? 1150 : fx.duration;
+              fx.update(reduced ? (elemental ? .7 : .46) : (elapsed*rate % duration)/duration,scene.camera);
+            }
             if (occupied) updateArenaPulses(scene,elapsed,reduced);
             batches.update();
             if (first !== undefined) timer?.begin();
@@ -273,9 +303,11 @@ export function setupArenaBenchmark(panel, save) {
             const worstMs = round(Math.max(...intervals));
             samples.push({ label, gpu, transition, worstMs, pixelRatio:ratio, drawCalls, triangles, width:scene.canvas.width, height:scene.canvas.height, ...frameSummary(intervals) });
             if (samples.length < passes.length) return pass();
-            const name = stress ? 'arena-six-mixed' : 'arena-three-effects';
-            report = { version:occupied ? 3 : 2, scene:occupied ? name+'-pulses' : name,
-              ...markers, reducedMotion:reduced, atmosphere:atmosphere.checked, samples };
+            const name = elemental ? 'arena-elemental' : stress ? 'arena-six-mixed' : 'arena-three-effects';
+            report = { version:4, scene:occupied ? name+'-pulses' : name,
+              ...markers, reducedMotion:reduced, atmosphere:atmosphere.checked, surface:surface.checked,
+              quality:select.value, shaftSamples:atmosphere.checked ? scene.shaftSamples : 0,
+              ...(elemental ? { speed:reduced ? 0 : rate, bloomEnabled:surface.checked && !scene.eco } : {}), samples };
             for (const sample of samples) {
               const row = document.createElement('li');
               const n = value => value.toLocaleString('fr-FR');
@@ -289,6 +321,7 @@ export function setupArenaBenchmark(panel, save) {
             }
             download.hidden = false;
             stop((passes.length === 1 ? 'Même résolution pour les trois modes dans cette scène. ' : 'Trois modes comparés. ') +
+              (elemental ? 'Feu, glace et foudre' + (reduced ? '. ' : ' ×' + rate.toLocaleString('fr-FR') + '. ') : '') +
               (occupied ? markers.occupiedZones + ' zones occupées, ' + markers.reactingZones + ' en réaction. ' : '') +
               (samples.some(s => s.frames < 20) ? 'Peu d’images mesurées, résultat indicatif. ' : '') +
               (reduced ? 'Mouvements réduits.' : 'Animations actives.'));

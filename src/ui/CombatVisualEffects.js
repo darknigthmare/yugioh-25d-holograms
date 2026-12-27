@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { impactElement, isStormShape, addElementalParticles } from './ElementalParticles.js';
 import { addWaterSpray } from './WaterSpray.js';
 import { populateFieldActivation } from './FieldActivationEffects.js';
 import { populateMassDestruction } from './MassDestructionEffects.js';
@@ -67,11 +68,13 @@ export function createCombatVisualEffect(options = {}) {
     return value;
   }
   const zero = new THREE.Vector3();
-  const impactTime = .56;
+  const element = impactElement(options, profile);
+  const impactTime = profile.shape === 'red-eyes-plume' ? .65 : profile.shape === 'skull-forks' ? .35 : .56;
   const waterStrike = profile.id === 'water' && !slots;
+  const breakOnImpact = waterStrike || Boolean(element);
   if (slots) {
     const banishedOffset = profile.shape === 'mixed-return' ? new THREE.Vector3(...options.banishedSource).sub(source) : null;
-    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated,
+    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated, element,
       banishedOffset, graveyardCount:options.graveyardCount });
   } else if (charging) {
     // A finite pulse gathers at the source. No projectile or remote burst
@@ -223,48 +226,61 @@ export function createCombatVisualEffect(options = {}) {
     const trail = new THREE.Matrix4();
     const point = new THREE.Vector3();
     animated.push(progress => {
-      const flight = progress / (waterStrike ? impactTime : .68);
+      const flight = progress / (breakOnImpact ? impactTime : .68);
       const reach = Math.min(1, flight);
       orb.position.copy(travel).multiplyScalar(reach);
       corona.position.copy(orb.position);
       corona.rotation.set(progress * 3, progress * 5, 0);
       corona.scale.setScalar(1 + Math.sin(progress * 17) * 0.15);
       orb.visible = corona.visible = progress < 0.83;
-      if (waterStrike) {
-        // Let the tail catch up as the core breaks into spray on contact.
+      if (breakOnImpact) {
+        // Let the tail catch up as the core breaks up on contact.
         const remaining = 1 - THREE.MathUtils.smoothstep(progress, impactTime, impactTime + .13);
         orb.scale.setScalar(remaining);
         corona.scale.multiplyScalar(remaining);
         orb.visible = corona.visible = remaining > 0;
       }
-      trails.visible = waterStrike ? flight < 1.3 : progress < .78;
+      trails.visible = breakOnImpact ? flight < 1.3 : progress < .78;
       if (!trails.visible) return;
       for (let index = 0; index < trails.count; index++) {
-        const phase = (waterStrike ? flight : reach) - (index + 1) * .06;
+        const phase = (breakOnImpact ? flight : reach) - (index + 1) * .06;
         point.copy(travel).multiplyScalar(THREE.MathUtils.clamp(phase, 0, 1));
         const scale = (1 - index * .14) * (1 - THREE.MathUtils.smoothstep(phase, .94, 1));
         trails.setMatrixAt(index, trail.makeScale(scale, scale, scale).setPosition(point));
       }
       trails.instanceMatrix.needsUpdate = true;
     });
-  } else if (profile.shape === 'lightning') {
-    const lightningMaterial = new THREE.LineBasicMaterial({ color: profile.secondary, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, toneMapped: false });
-    for (let branch = 0; branch < 3; branch += 1) {
-      const points = [];
-      for (let i = 0; i <= 12; i += 1) {
-        const progress = i / 12;
-        const envelope = Math.sin(progress * Math.PI);
-        points.push(travel.clone().multiplyScalar(progress).add(new THREE.Vector3(
-          Math.sin(i * 2.37 + branch) * 0.45 * envelope,
-          Math.cos(i * 3.91 + branch) * 0.55 * envelope,
-          Math.sin(i * 1.73 + branch) * 0.32 * envelope
+  } else if (!slots && (profile.shape === 'lightning' || (element === 'lightning'
+    && (profile.shape === 'impact' || isStormShape(profile.shape))))) {
+    // Interleave three branches by distance, so one draw range advances all
+    // of them up to the impact ring. A single fade replaces the old strobe.
+    const lightningMaterial = new THREE.LineBasicMaterial({ color: profile.secondary, transparent: true,
+      depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const points = [], indices = [];
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      const envelope = Math.sin(t * Math.PI);
+      for (let branch = 0; branch < 3; branch++) {
+        const index = points.length;
+        points.push(travel.clone().multiplyScalar(t).add(new THREE.Vector3(
+          Math.sin(i * 2.37 + branch) * .45 * envelope,
+          Math.cos(i * 3.91 + branch) * .55 * envelope,
+          Math.sin(i * 1.73 + branch) * .32 * envelope
         )));
+        if (i) indices.push(index - 3, index);
       }
-      const bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lightningMaterial);
-      bolt.name = `lightning-branch-${branch}`;
-      group.add(bolt);
-      animated.push(progress => { bolt.visible = progress < 0.67 && Math.floor(progress * 18 + branch) % 3 !== 0; });
     }
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    geometry.setIndex(indices);
+    const bolt = new THREE.LineSegments(geometry, lightningMaterial);
+    bolt.name = 'lightning-branches';
+    group.add(bolt);
+    animated.push(progress => {
+      const reach = THREE.MathUtils.smoothstep(progress, 0, impactTime);
+      geometry.setDrawRange(0, 6 * Math.floor(12 * reach));
+      bolt.visible = geometry.drawRange.count > 0 && progress < .84;
+      lightningMaterial.opacity = brightMaterial.opacity * (1 - THREE.MathUtils.smoothstep(progress, .64, .84));
+    });
   } else if (profile.shape === 'slash') {
     for (let i = 0; i < 3; i += 1) {
       const slash = circle(`blade-slash-${i}`, 0.82 + i * 0.11, travel, false, i % 2 ? brightMaterial : material, Math.PI * 1.08);
@@ -619,7 +635,7 @@ export function createCombatVisualEffect(options = {}) {
       halo.scale.setScalar(1.15 - progress * 0.75);
       halo.rotation.y = progress * 2;
     });
-  } else if (profile.shape === 'impact') {
+  } else if (profile.shape === 'impact' && !element) {
     for (let i = 0; i < 8; i += 1) {
       const ray = mesh(`impact-ray-${i}`, new THREE.ConeGeometry(0.045, 0.55, 5), brightMaterial);
       const angle = i * Math.PI / 4;
@@ -673,31 +689,40 @@ export function createCombatVisualEffect(options = {}) {
     });
   }
 
-  const sparkCount = slots ? slots.length * 14 : profile.shape === 'shatter' ? 44 : 24;
-  const sparkPositions = new Float32Array(sparkCount * 3);
-  const sparkGeometry = new THREE.BufferGeometry();
-  sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
-  const sparkMaterial = new THREE.PointsMaterial({ color: profile.secondary, size: profile.shape === 'shatter' ? 0.12 : 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
-  sparks.name = 'energy-sparks';
-  sparks.frustumCulled = false;
-  group.add(sparks);
-  animated.push(progress => {
-    const start = waterStrike ? impactTime : .48;
-    const burst = charging ? 1 - progress : Math.max(0, (progress - start) / (1 - start));
-    sparks.visible = burst > 0;
-    for (let i = 0; i < sparkCount; i += 1) {
-      const sparkOrigin = slots ? slots[Math.floor(i / 14)] : charging ? zero : travel;
-      const angle = i * 2.399963;
-      const elevation = slots ? (i % 14 + .5) / 14 : 1 - (i + 0.5) / sparkCount * 2;
-      const radius = Math.sqrt(1 - elevation * elevation) * burst * (0.8 + i % 5 * 0.12);
-      sparkPositions[i * 3] = sparkOrigin.x + Math.cos(angle) * radius;
-      sparkPositions[i * 3 + 1] = sparkOrigin.y + elevation * burst * 1.4 - burst * burst * 0.5;
-      sparkPositions[i * 3 + 2] = sparkOrigin.z + Math.sin(angle) * radius;
+  if (element) {
+    if (!slots) {
+      const field = profile.shape.startsWith('field-');
+      const origin = field ? new THREE.Vector3(0, element === 'fire' ? .48 : .25, 0) : travel;
+      addElementalParticles({ group, animated, material: brightMaterial, element,
+        origins: [origin], travel: field ? null : travel, start: field ? .12 : impactTime });
     }
-    sparkGeometry.attributes.position.needsUpdate = true;
-    sparkMaterial.opacity = 0.85 * (charging ? Math.sin(progress * Math.PI) : 1 - burst);
-  });
+  } else {
+    const sparkCount = slots ? slots.length * 14 : profile.shape === 'shatter' ? 44 : 24;
+    const sparkPositions = new Float32Array(sparkCount * 3);
+    const sparkGeometry = new THREE.BufferGeometry();
+    sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+    const sparkMaterial = new THREE.PointsMaterial({ color: profile.secondary, size: profile.shape === 'shatter' ? 0.12 : 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
+    sparks.name = 'energy-sparks';
+    sparks.frustumCulled = false;
+    group.add(sparks);
+    animated.push(progress => {
+      const start = waterStrike ? impactTime : .48;
+      const burst = charging ? 1 - progress : Math.max(0, (progress - start) / (1 - start));
+      sparks.visible = burst > 0;
+      for (let i = 0; i < sparkCount; i += 1) {
+        const sparkOrigin = slots ? slots[Math.floor(i / 14)] : charging ? zero : travel;
+        const angle = i * 2.399963;
+        const elevation = slots ? (i % 14 + .5) / 14 : 1 - (i + 0.5) / sparkCount * 2;
+        const radius = Math.sqrt(1 - elevation * elevation) * burst * (0.8 + i % 5 * 0.12);
+        sparkPositions[i * 3] = sparkOrigin.x + Math.cos(angle) * radius;
+        sparkPositions[i * 3 + 1] = sparkOrigin.y + elevation * burst * 1.4 - burst * burst * 0.5;
+        sparkPositions[i * 3 + 2] = sparkOrigin.z + Math.sin(angle) * radius;
+      }
+      sparkGeometry.attributes.position.needsUpdate = true;
+      sparkMaterial.opacity = 0.85 * (charging ? Math.sin(progress * Math.PI) : 1 - burst);
+    });
+  }
   let disposed = false;
   function update(progress) {
     if (disposed) return false;
@@ -713,7 +738,7 @@ export function createCombatVisualEffect(options = {}) {
     if (disposed) return false;
     disposed = true;
     const geometries = new Set();
-    const usedMaterials = new Set([material, brightMaterial, dimMaterial, sparkMaterial]);
+    const usedMaterials = new Set([material, brightMaterial, dimMaterial]);
     group.traverse(object => {
       if (object.geometry) geometries.add(object.geometry);
       if (object.material) usedMaterials.add(object.material);

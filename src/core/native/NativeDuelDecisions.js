@@ -590,8 +590,10 @@ function describeTransfer(request, hosts, hint, controls, exchanges) {
     host.owner === ref?.side && host.zoneIndex === ref.zoneIndex && !!ref.material === material
       && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
   if (!sources.length || sources.includes(undefined)) return;
-  const update = (integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. ' : '')
-    + (integer(exchanges,1,255) ? 'Zones échangées. ' : '');
+  const swaps = integer(exchanges,2,255) ? 'Zones échangées sur ' + exchanges + ' Maillons. '
+    : exchanges === 1 ? 'Zones échangées. ' : '';
+  const update = (integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. '
+    : swaps && controls === 1 ? 'Contrôle modifié. ' : '') + swaps;
   if (!material) {
     previewTransfer(request,sources.map(from => ({from,to:from === a ? b : a})));
     request.title = 'PILE DE DÉPART';
@@ -1056,6 +1058,32 @@ const battleDraws = new Map([
   [43413875,[4,2n]] // Flower Cardian Zebra Grass with Moon
 ]);
 const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709,...battleDraws.keys()]);
+
+// These public GY effects retrieve their own card instead of the normal
+// draw. Wait for the core's actual offer. In particular, they cannot
+// rescue an already empty Deck, so never discount a future draw for them.
+const replaceDraw = new Map([
+  [91819979,0n], [56856951,0n], // Magical Blast, Meteor Flare
+  [36623431,0n], [50418970,2n]  // Iron Core of Koa'ki Meiru, Spirit Burner
+]);
+function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain},single=false) {
+  if (pendingDraw==null || ref.controller!==player || ref.location!==16
+    || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return null;
+  const code=scriptCode(ref.code,cardReader);
+  const index=replaceDraw.get(code);
+  if (index===undefined || ref.description!==(single ? 221n : (BigInt(code)<<20n)+index)) return null;
+  // More than one retrieval can resolve if the player would draw two.
+  // Do not assume what a different replacement already on Chain permits.
+  return ownDeckSize>0 && ownDeckSize<=pendingDraw && (chain?.length ?? 0)<pendingDraw
+    && (!chain || chain.every(link=>{
+      if (link.triggering_controller!==player || link.controller!==player || link.location!==16
+        || ![1,4,5].includes(link.position) || link.overlay_sequence!=null) return false;
+      const source=scriptCode(link.code,cardReader);
+      const effect=replaceDraw.get(source);
+      return effect!==undefined && link.description===(BigInt(source)<<20n)+effect;
+    }));
+}
+
 export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDraw=0},single=false) {
   if (ref.controller!==player || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)
     || ![4,16].includes(ref.location)) return null;
@@ -1089,7 +1117,7 @@ function optionalChainIndex(prompt, options) {
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
     if (!chain.length && optionalXyzBattleEffect(ref, prompt.player, options)) return true;
-    if (triggers) return battleDrawChoice(ref,prompt.player,options) ?? (graveTrigger(ref, code)
+    if (triggers) return drawReplacement(ref,prompt.player,options) ?? battleDrawChoice(ref,prompt.player,options) ?? (graveTrigger(ref, code)
       || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
         && [2, 4].includes(ref.location))); // Ponix, summon from hand or search on summon
     // A second Crow may cover a distinct earlier link, even when our
@@ -1184,6 +1212,7 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   switch (kind) {
     case 'SELECT_EFFECTYN':
       response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection)
+        ?? drawReplacement(prompt,prompt.player,options,true)
         ?? battleDrawChoice(prompt,prompt.player,options,true)
         ?? useRemovalTrigger(prompt, prompt.player, options, true)
         ?? optionalXyzBattleEffect(prompt, prompt.player, options, true)
@@ -1286,8 +1315,9 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 519, 519n, 575, 575n].includes(options.selectionHint);
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
-    const singleDraw = single && prompt.controller===prompt.player && [4,16].includes(prompt.location)
-      && [1,4,5].includes(prompt.position) && battleDraws.has(scriptCode(prompt.code,options.cardReader));
+    const drawCode = single && prompt.controller===prompt.player && [4,16].includes(prompt.location)
+      && [1,4,5].includes(prompt.position) && scriptCode(prompt.code,options.cardReader);
+    const singleDraw = battleDraws.has(drawCode) || replaceDraw.has(drawCode);
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
     const sanctuary = kind === 'SELECT_CARD' && options.sanctuaryPlayer === prompt.player
       && [521, 521n].includes(options.selectionHint);
@@ -1304,7 +1334,9 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       options.lifePoints = field?.players?.[prompt.player]?.lp;
       options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
       const team = prompt.player ? runtime.options?.team2 : runtime.options?.team1;
-      options.nextDraw = team?.drawCountPerTurn ?? 1;
+      const regular = team?.drawCountPerTurn ?? 1;
+      options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
+      options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
       // Inspect a single card only in the choosing AI's own hand and
       // only with a real choice involving Magic Jammer. Do not copy
       // identities into the prompt, the history or external policies.

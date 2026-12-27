@@ -536,3 +536,15 @@ test('Xyz zone history reports only valid swap links and a concealed replacement
   hud.handle({type:'xyz-transfer',from,to:secondFrom,nativeTransfer:true,hidden:false,faceDown:false,exchangeLinks:[2]});
   assert.match(hud.recap.timeline.entries('zone')[0].lines[0],/Zones échangées au Maillon 2/);
 });
+
+test('two swaps separated by one control change stay in resolution order on success and interruption',()=>{
+  const from={owner:'player',zoneType:'main',zoneIndex:1};
+  const to={owner:'opponent',zoneType:'main',zoneIndex:2};
+  for (const type of ['xyz-transfer','xyz-transfer-interrupted']) {
+    const {hud}=fixture();
+    hud.handle({type,from,to,nativeTransfer:true,hidden:false,faceDown:false,resolved:true,linkNumber:1,
+      exchangeLinks:[4,2],controlLinks:[3],get card(){ return trap(); }});
+    const [entry]=hud.recap.timeline.entries('zone');
+    assert.match(entry.lines[0],/Maillon 4 zones échangées · Maillon 3 contrôle modifié · Maillon 2 zones échangées$/);
+  }
+});

@@ -67,6 +67,7 @@ export function resumeCheckpointLabel({record,selection}) {
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
     const action = {solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
+      counter:'Compteurs retirés', counterEnd:'Activation enregistrée après retrait de compteurs',
       payment:'Paiement du coût · étape ' + record.transition.payments, paid:'Coût payé · activation enregistrée'};
     return label + ' · Maillon ' + link + ' · ' + action[stage];
   }
