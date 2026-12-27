@@ -1033,7 +1033,7 @@ export class NativeDuelGame {
       if (command) this._aiAttacker = null;
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
-        prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        prompt: batch.prompt, runtime, side, metadata: this.resources.metadata, aiDifficulty: this.aiDifficulty,
         transferOrigin: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
           ? this._visualContext?.resolvingLink?.transferOrigin : undefined,
         transferExchanges: side === 'player' && batch.prompt.type === M.SELECT_CARD

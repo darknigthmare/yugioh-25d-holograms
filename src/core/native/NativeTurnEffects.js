@@ -74,9 +74,13 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
       if (drawBlocked || (opening && !firstTurnDraw)) return 0;
       return drawingTwo ? 2 : regular;
     },
-    nextDraw(player, regular) {
-      if (skips[player] || (blockedDraws & (1 << player))) return 0;
-      return (doubleDraw | permanentDraw) & (1 << player) ? 2 : regular;
+    nextDraw(player, regular, offset=0) {
+      // Forecast without consuming any state. Only the player's own turns
+      // advance a skip. Penalty Game! and Slower Swallow expire even if
+      // that turn's Draw Phase is skipped by Time Seal.
+      const owner = 1 << player;
+      if (skips[player] > offset || (!offset && (blockedDraws & owner))) return 0;
+      return (permanentDraw | (offset ? 0 : doubleDraw)) & owner ? 2 : regular;
     },
     usedUlcanix(player) { return !!(used & (1 << player)); },
     waboku(player) { return !!(protectedPlayers & (1 << player)); },

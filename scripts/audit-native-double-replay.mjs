@@ -81,16 +81,17 @@ async function draw(inputs,core,trial) {
       assert.equal(await game.executeAttack(0,slot),true);
     } else assert.equal(await game.changePhase('end'),true);
     const beforeDraw=game.opponentDeck.length;
-    const next=await game.changePhase('end');
+    const horizon=trial.difficulty==='hard'?2:1;
+    for (let turn=0;turn<horizon;turn++) assert.ok(await game.changePhase('end'));
     const chosen=links().includes(defending?target:source);
     const forcedDraws=links().filter(code=>code===supply).length;
     const ai=game.controllerForSide('opponent');
     const draws=all(M.DRAW).filter(m=>m.player===ai).reduce((n,m)=>n+m.drawn.length,0);
     const deckOut=all(M.WIN).some(m=>m.reason===2 && m.player!==ai);
-    const passed=Boolean(next) && !all(M.WIN).length && chosen===accept && forcedDraws===forced
+    const passed=!all(M.WIN).length && chosen===accept && forcedDraws===forced
       && beforeDraw===deckSize-forced-Number(accept)-(defending?0:drawPerTurn)
-      && draws===deckSize-beforeDraw+drawPerTurn && all(M.DAMAGE_STEP_END).length>=1
-      && game.opponentDeck.length===beforeDraw-drawPerTurn;
+      && draws===deckSize-beforeDraw+horizon*drawPerTurn && all(M.DAMAGE_STEP_END).length>=1
+      && game.opponentDeck.length===beforeDraw-horizon*drawPerTurn;
     return {trial,links:links(),chosen,beforeDraw,draws,deckOut,passed};
   });
 }
@@ -133,14 +134,17 @@ export async function auditNativeDoubleReplay() {
   }
   for(const difficulty of ['normal','hard']) for(const reverse of [false,true]) {
     const turn={difficulty,reverse};
+    // Keep both sides of the safety boundary for each difficulty,
+    // including the AI's initial draw when it attacks on its own turn.
+    const reserve=difficulty==='hard'?2:1;
     for(const target of walls) for(const negated of [false,true])
       await add(replay,{...turn,target,negated,family:'doubleReplay'});
     for(const target of [phoenix,mathematician,virgil]) for(const forced of [0,1,2]) for(const accept of [false,true])
       await add(draw,{...turn,target,forced,accept,source:forced?nova:blue,defending:true,
-        family:'defending',drawPerTurn:1,deckSize:1+forced+Number(accept)});
+        family:'defending',drawPerTurn:1,deckSize:reserve+forced+Number(accept)});
     for(const source of [wind,moon]) for(const accept of [false,true])
       await add(draw,{...turn,source,forced:0,accept,target:blizzed,defending:false,
-        family:'attacking',drawPerTurn:1,deckSize:2+Number(accept)});
+        family:'attacking',drawPerTurn:1,deckSize:1+reserve+Number(accept)});
   }
   for(const ai of [0,1]) for(const reverse of [false,true]) for(const alternate of [false,true])
     for(const [first,counter] of [[army,bribe],[foolish,bribe],[foolish,jammer],[army,jammer],[trap,wiretap],[trap,bribe]])

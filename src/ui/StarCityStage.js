@@ -1,4 +1,9 @@
+import { sceneBytes } from './StarCityProfile.js';
 import * as T from 'three';
+import { approach } from './StarCityWalk.js';
+import { createCeremony } from './StarCityCeremony.js';
+import { pavingMaterial } from './StarCityMetal.js';
+import { createCityRoutes } from './StarCityRoutes.js';
 import { traveller, createTravellerParts } from './BeaconTraveller.js';
 import { AdaptiveQuality, adaptiveBuffer, resolutionMode } from './ArenaBenchmark.js';
 import { venues, unlocked, distance, accessible } from '../content/StarCircuit.js';
@@ -19,11 +24,12 @@ function starGeometry() {
 }
 
 // One mesh per material and shape for buildings, windows, paving and rails.
-function architecture(scene,geometry,lit,matte) {
+function architecture(scene,geometry,lit,matte,paving) {
   const groups=new Map(), dummy=new T.Object3D();
   function add(shape,x,y,z,w,h,d,color,angle=0,light=false,tilt=0) {
-    const key=shape+(light?'*':'');
-    if(!groups.has(key)) groups.set(key,{shape,light,list:[]});
+    const zone=Math.round(x/120);
+    const key=shape+(light?'*':'')+zone;
+    if(!groups.has(key)) groups.set(key,{shape,light,zone,list:[]});
     dummy.position.set(x,y,z);
     dummy.rotation.set(tilt,angle,0,'YXZ');
     dummy.scale.set(w,h,d);
@@ -31,19 +37,23 @@ function architecture(scene,geometry,lit,matte) {
     groups.get(key).list.push([dummy.matrix.clone(),new T.Color(color)]);
   }
   function finish() {
-    for(const {shape,light,list} of groups.values()){
-      const mesh=new T.InstancedMesh(geometry[shape],light?lit:matte,list.length);
+    const batches=[];
+    for(const {shape,light,zone,list} of groups.values()){
+      const mesh=new T.InstancedMesh(geometry[shape],light?lit:shape==='tile'?paving:matte,list.length);
       list.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
       mesh.receiveShadow=!light;
       mesh.castShadow=!light && shape!=='tile';
       scene.add(mesh);
+      batches.push({mesh,zone});
     }
     groups.clear();
+    // At 110 metres the fog already masks 97% of the light.
+    return (eye)=>{for(const {mesh,zone} of batches)mesh.visible=zone===0||Math.abs(eye.x-120*zone)<110;};
   }
   return {add,finish};
 }
 
-function skyline(scene,add,reduced) {
+function skyline(scene,add) {
   const sky=new T.Mesh(new T.SphereGeometry(195,40,25),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,vertexShader:`
     varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -62,6 +72,7 @@ function skyline(scene,add,reduced) {
   for(let i=0;i<88;i++){
     const a=i/88*tau, r=41+rand()*25, w=3+rand()*7, h=4+rand()**2*37;
     const c=Math.cos(a),s=Math.sin(a), x=s*r,z=c*r;
+    if(z>-23&&z< -4)continue;
     const accent=[0xffbf89,0x9acfff,0xc389ec][i%3];
     add('box',x,h/2-3,z,w,h+6,5,[0x192645,0x263953,0x343451][i%3],a);
     add('box',x,h,z,w+.14,.12,5.14,accent,a,true);
@@ -97,10 +108,7 @@ function skyline(scene,add,reduced) {
     window.position.y=.1;
     train.add(car,window);
   }
-  return (time,camera)=>{
-    sky.position.copy(camera.position);
-    train.position.set(reduced?-29:(time*6.4+30)%115-64,8.48,-16);
-  };
+  return {sky,train};
 }
 
 function cityBlocks(add){
@@ -140,8 +148,8 @@ function cityBlocks(add){
       tube(x,3.91,z,.38,.47,.38,amber,0,true);
       tube(x,4.2,z,.49,.15,.49,0x78532d);
       for(const h of [.3,3.52])tube(x,h,z,.33,.15,.33,0xb69052);
-      const h=4+Math.abs(j)*.42;
       const bx=25*s+c*j*1.9,bz=25*c-s*j*1.9;
+      const h=Math.abs(bz+16)<6?5.8:4+Math.abs(j)*.42;
       box(bx,h/2,bz,8.9,h,11,0x263960,a);
       for(let b=1;b<h;b+=1.35){
         box(bx-5.51*s,b,bz-5.51*c,8.65,.42,.05,b<2?amber:0x6292be,a,true);
@@ -217,42 +225,6 @@ function halls(add) {
   }
 }
 
-function gloveModel(g,stars){
-  const group=new T.Group();
-  const mat=(color,metalness=.1)=>new T.MeshStandardMaterial({color,metalness,roughness:.36});
-  const base=mat(0x63293d), dark=mat(0x221f34),empty=mat(0x534659), brass=mat(0xe4a452,.48);
-  const gleam=new T.MeshBasicMaterial({color:0xffe6a1,toneMapped:false});
-  function add(shape,m,x,y,z,w,h,d){
-    const part=new T.Mesh(g[shape],m);
-    part.position.set(x,y,z);part.scale.set(w,h,d);group.add(part);
-    return part;
-  }
-  add('orb',base,0,.37,0,.63,.79,.27);
-  add('box',dark,0,-.54,0,1.22,1.05,.46);
-  for(const sign of [-1,1]){
-    add('box',brass,0,-.54+sign*.53,0,1.31,.12,.58);
-    add('box',brass,sign*.59,-.54,.22,.07,.99,.14);
-    for(const dy of [-.29,0,.29])add('orb',gleam,sign*.59,-.54+dy,.31,.033,.033,.022);
-  }
-  for(let i=0;i<4;i++){
-    const x=(i-1.5)*.291,h=[.61,.71,.67,.5][i];
-    add('orb',base,x,.94,0,.151,h,.19);
-    add('box',brass,x,1.117,.05,.255,.096,.314);
-    add('orb',dark,x,1.33,.034,.137,h*.47,.152);
-  }
-  add('orb',base,-.625,.4,0,.22,.47,.19).rotation.z=.62;
-  add('box',brass,0,.415,.239,.79,.73,.11).rotation.z=.785;
-  add('box',mat(0x132745),0,.415,.3,.68,.64,.12).rotation.z=.785;
-  add('star',gleam,0,.43,.383,.339,.339,.38);
-  for(let i=0;i<10;i++){
-    const x=(i%5-2)*.214,y=i>=5?-.728:-.352;
-    add('orb',brass,x,y,.245,.111,.123,.064);
-    add('orb',dark,x,y,.275,.102,.107,.049);
-    add('star',i<stars?gleam:empty,x,y,.338,.095,.095,.22);
-  }
-  return group;
-}
-
 export function createCityStage(canvas,state,reduced){
   const mode=resolutionMode(window),eco=mode==='eco',quality=mode==='adaptive'?new AdaptiveQuality():null;
   const renderer=new T.WebGLRenderer({canvas,antialias:!eco,powerPreference:'high-performance'});
@@ -266,29 +238,36 @@ export function createCityStage(canvas,state,reduced){
     star:starGeometry(),orb:new T.SphereGeometry(1,12,8)};
   const lit=new T.MeshBasicMaterial({toneMapped:false});
   const matte=new T.MeshStandardMaterial({roughness:.48,metalness:.18});
-  const {add,finish}=architecture(scene,g,lit,matte);
-  const scenery=skyline(scene,add,reduced);
+  const paving=pavingMaterial(eco);
+  const city=new T.Group();
+  scene.add(city);
+  const {add,finish}=architecture(city,g,lit,matte,paving);
+  const {sky,train}=skyline(scene,add);
   cityBlocks(add); halls(add);
-  finish();
+  const routes=createCityRoutes({scene:city,add,state,reduced,train});
+  const cull=finish();
   scene.add(new T.HemisphereLight(0xffebeb,0x7d8fcc,1.82));
   const key=new T.DirectionalLight(0xffceac,2.4);
   key.position.set(13,28,12);
   key.castShadow=!eco;
   Object.assign(key.shadow.camera,{left:-31,right:31,top:31,bottom:-31,near:.5,far:90});
+  key.shadow.camera.updateProjectionMatrix();
   key.shadow.mapSize.set(1024,1024); key.shadow.normalBias=.018;
-  scene.add(key);
+  scene.add(key,key.target);
   const rim=new T.DirectionalLight(0x72dcff,2.1);
   rim.position.set(-7,6,-9);scene.add(rim);
+  const fill=new T.PointLight(ice,15,7);
+  if(!eco)scene.add(fill);
   const parts=createTravellerParts();
   const hero=traveller(true,0x33518c,parts,0);
   scene.add(hero.root);
-  const glove=gloveModel(g,state.stars);
-  const wearable=glove.clone();
+  const ceremony=createCeremony(g,state,scene);
+  const {wearable}=ceremony;
   wearable.scale.setScalar(.141);
   wearable.rotation.set(0,-Math.PI/2,0);
   wearable.position.set(-.095,-.038,0);
   hero.leftWrist.add(wearable);
-  scene.add(glove);
+
   const people=venues.map((v,i)=>{
     const actor=traveller(false,accents[i],parts,i%4);
     actor.root.position.set(v.x,.066,v.z);
@@ -297,10 +276,10 @@ export function createCityStage(canvas,state,reduced){
     const marker=new T.Mesh(g.star,new T.MeshBasicMaterial({color,toneMapped:false}));
     marker.scale.setScalar(.243); marker.position.set(v.x,2.84,v.z);
     scene.add(actor.root,marker);
-    return {actor,v,marker};
+    return {actor,v,marker,walk:{weight:0,phase:0},welcome:0};
   });
   const eye=new T.Vector3(),aim=new T.Vector3(),prior=new T.Vector3();
-  const walk={phase:0,weight:0},idle={phase:0,weight:0};
+  const walk={phase:0,weight:0};
   let t=0,last=null,lastMode='',resizePending=false;
   function size(){
     const w=canvas.clientWidth||1,h=canvas.clientHeight||1,dpr=window.devicePixelRatio||1;
@@ -318,7 +297,7 @@ export function createCityStage(canvas,state,reduced){
     if(resizePending){size();resizePending=false;}
     if(!reduced)t+=dt;
     const p=state.spot, actor=hero.root, walking=last&&distance(p,last)>.0001;
-    const target=walking?Math.atan2(p.x-last.x,p.z-last.z):focus?Math.atan2(focus.x-p.x,focus.z-p.z):Math.PI+yaw;
+    const target=walking?Math.atan2(p.x-last.x,p.z-last.z):focus?.x!=null?Math.atan2(focus.x-p.x,focus.z-p.z):Math.PI+yaw;
     actor.rotation.y+=Math.atan2(Math.sin(target-actor.rotation.y),Math.cos(target-actor.rotation.y))*
       (reduced||!last?1:1-Math.exp(-dt*17));
     if(walking&&!reduced)walk.phase+=distance(p,last)*3.1;
@@ -326,25 +305,29 @@ export function createCityStage(canvas,state,reduced){
     actor.position.set(p.x,.075,p.z);
     last=p;
     hero.update(t,walk,false);
-    const film=view==='film',inspect=view==='glove',talk=view==='talk',mobile=camera.aspect<.85;
-    glove.visible=inspect;
+    const film=view==='film',talk=view==='talk',mobile=camera.aspect<.85;
+    const inspect=ceremony.update(view,focus,t,elapsed,reduced,eye,aim,camera.aspect);
     actor.visible=!inspect&&!talk;
-    for(const {actor:npc,v,marker} of people){
+    let nearest=Infinity;
+    for(const npc of people){
+      const {actor:other,v,marker}=npc;
       const selected=v===focus;
-      npc.root.visible=(!talk||selected)&&!inspect;
-      npc.root.rotation.y=selected&&talk?Math.atan2(p.x-v.x,p.z-v.z):
-        distance(v,p)<6?Math.atan2(p.x-v.x,p.z-v.z):v.x>20?-Math.PI/2:v.x< -20?Math.PI/2:0;
-      npc.update(t+v.index,idle,selected&&talk&&!reduced);
-      marker.visible=!talk&&!inspect&&!film;
-      marker.position.y=2.84+.11*Math.sin(t*2+v.index);
-      marker.rotation.y=.57*Math.sin(t*2);
+      const dist=distance(v,p);
+      other.root.visible=(!talk||selected)&&!inspect&&dist<60;
+      marker.visible=other.root.visible&&!talk&&!film&&view!=='rail';
+      if(!other.root.visible)continue;
+      approach(npc,p,t,dt,selected,selected&&talk,reduced);
+      if(dist<nearest){
+        nearest=dist;
+        fill.color.setHex(accents[v.index]);
+        fill.position.set(marker.position.x,2.96,marker.position.z+.64);
+      }
     }
     const turn=reduced?.52:Math.min(1,elapsed/5.6);
     if(inspect){
-      glove.position.set(0,40,0);
-      glove.rotation.set(-.16,Math.sin(t*.9)*.32,-.13);
-      eye.set(0,40.5,mobile?Math.max(4.7,1.66/camera.aspect):4.6);
-      aim.set(0,40.01,0);
+      fill.position.set(1.37,65.8,1.9);
+      fill.color.setHex(amber);
+      fill.intensity=8;
     }else if(film){
       if(focus){
         const a=focus.index===3?Math.PI/2:focus.index===4?-Math.PI/2:0;
@@ -368,16 +351,29 @@ export function createCityStage(canvas,state,reduced){
       let range=zoom*(mobile?7.2:5.85);
       for(let d=.8;d<range;d+=.19) {
         const x=p.x+d*sx,z=p.z+d*sz;
-        if(!accessible({x,z})){range=Math.max(.56,d-.25);break;}
+        if(!accessible({x,z},state.champion)){range=Math.max(.56,d-.25);break;}
       }
       eye.set(p.x+sx*range,1.6+range*.37,p.z+sz*range);
       aim.set(p.x-sx*1.94,1.26,p.z-sz*1.94);
       actor.visible=range>1.3;
     }
-    const lerp=lastMode===view&&!reduced?1-Math.exp(-dt*17):1;
+    if(!inspect){
+      if(nearest===Infinity) {
+        fill.position.set(p.x+1.4,2.8,p.z+.4);
+        fill.color.setHex(ice);
+        fill.intensity=6;
+      }else fill.intensity=(14+1.3*Math.sin(t))*(1-T.MathUtils.smoothstep(nearest,5,8));
+    }
+    routes.draw({camera,eye,aim,hero,t,elapsed,view,focus});
+    city.visible=train.visible=!inspect;
+    cull(eye);
+    key.target.position.set(p.x,0,p.z);
+    key.position.set(p.x+13,28,p.z+12);
+    const shot=inspect?'award':view;
+    const lerp=lastMode===shot&&!reduced?1-Math.exp(-dt*17):1;
     camera.position.lerp(eye,lerp);prior.lerp(aim,lerp);camera.lookAt(prior);
-    lastMode=view;
-    scenery(t,camera);
+    lastMode=shot;
+    sky.position.copy(camera.position);
     const now=performance.now();
     renderer.render(scene,camera);
     if(quality){
@@ -390,14 +386,22 @@ export function createCityStage(canvas,state,reduced){
   function pick(x,y) {
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera(new T.Vector2((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height),camera);
+    const site=routes.pick(pickRay.ray);
+    if(site)return site;
     const hit=pickRay.ray.intersectPlane(ground,new T.Vector3());
-    for(const {v} of people){
-      const d=new T.Vector3(v.x,1.23,v.z).project(camera);
+    for(const {v,actor} of people){
+      if(distance(v,state.spot)>60) continue;
+      const d=actor.root.position.clone().setY(1.23).project(camera);
       if(d.z>=-1&&d.z<=1 && Math.hypot((d.x+1)*rect.width/2+rect.left-x,(1-d.y)*rect.height/2+rect.top-y)<40) return v;
     }
-    return hit&&accessible(hit)?{x:hit.x,z:hit.z}:null;
+    return hit&&accessible(hit,state.champion)?{x:hit.x,z:hit.z}:null;
   }
-  return {draw,pick,dispose(){
+  function metrics(){
+    const {render,memory}=renderer.info;
+    return {width:canvas.width,height:canvas.height,calls:render.calls,triangles:render.triangles,
+      geometries:memory.geometries,textures:memory.textures,mode};
+  }
+  return {draw,pick,context:()=>renderer.getContext(),geometryBytes:()=>sceneBytes(scene),metrics,dispose(){
     resize.disconnect();
     const resources=new Set();
     scene.traverse(o=>{
@@ -405,6 +409,7 @@ export function createCityStage(canvas,state,reduced){
       if(o.geometry)resources.add(o.geometry);
       if(o.material)resources.add(o.material);
     });
+    for(const tex of [paving.map,paving.normalMap,paving.roughnessMap])tex?.dispose();
     resources.forEach(o=>o.dispose());
     renderer.dispose();
     renderer.forceContextLoss();

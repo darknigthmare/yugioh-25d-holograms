@@ -1081,7 +1081,7 @@ function offersDraw(ref,player,cardReader) {
   return battleDraws.get(code)?.[0]===ref.location || (ref.location===16 && replaceDraw.has(code))
     || (ref.location===4 && code===SKULL_FLAME);
 }
-function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain,liveDraw},single=false) {
+function drawReplacement(ref,player,{pendingDraw,drawReserve=0,ownDeckSize,cardReader,chain,liveDraw},single=false) {
   if (pendingDraw==null || ref.controller!==player || ![4,8,16].includes(ref.location)
     || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return null;
   const code=scriptCode(ref.code,cardReader);
@@ -1092,7 +1092,7 @@ function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain,li
   if (field && liveDraw && !liveDraw(ref)) return false;
   // More than one retrieval can resolve if the player would draw two.
   // Do not assume what a different replacement already on Chain permits.
-  return ownDeckSize>0 && ownDeckSize<=pendingDraw && (chain?.length ?? 0)<(field?1:pendingDraw)
+  return pendingDraw>0 && ownDeckSize>0 && ownDeckSize<=pendingDraw+drawReserve && (chain?.length ?? 0)<(field?1:pendingDraw)
     && (!chain || chain.every(link=>{
       if (link.triggering_controller!==player || link.controller!==player || link.location!==16
         || ![1,4,5].includes(link.position) || link.overlay_sequence!=null) return false;
@@ -1105,7 +1105,7 @@ function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain,li
     }));
 }
 
-export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDraw=0},single=false) {
+export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDraw=0,drawReserve=0},single=false) {
   if (ref.controller!==player || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)
     || ![4,16].includes(ref.location)) return null;
   const code=scriptCode(ref.code,cardReader);
@@ -1117,7 +1117,7 @@ export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDr
     && pendingDraws.has(scriptCode(link.code,cardReader))).length;
   // Reserve the next regular draw as well. A legal optional draw can
   // otherwise leave no way to survive the next Draw Phase.
-  return ownDeckSize > reserved + nextDraw;
+  return ownDeckSize > reserved + nextDraw + drawReserve;
 }
 
 function optionalChainIndex(prompt, options) {
@@ -1372,6 +1372,13 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
       options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
       if (singleDraw || groupDraw) {
+        // Hard mode reserves two turns. In the Draw Phase the first is
+        // already pending, so only add the upcoming turn. Never increase
+        // the number of replacements allowed in the current Draw Phase.
+        if (options.aiDifficulty==='hard') {
+          options.drawReserve = options.pendingDraw!=null ? options.nextDraw
+            : runtime.turnEffects?.nextDraw?.(prompt.player,regular,1) ?? regular;
+        }
         options.liveDraw = ref => liveDrawSource(runtime,prompt.player,options.ownZones,ref);
       }
       // Inspect a single card only in the choosing AI's own hand and

@@ -1,3 +1,4 @@
+import { districtOf, districtWalkable, districtPath, validDiscoveries } from './StarTransit.js';
 import { replayChecksum } from '../core/native/NativeDuelReplay.js';
 import { getMission, buildMissionDecks } from './SoloCampaign.js';
 
@@ -9,6 +10,14 @@ export const loadouts = [
   ['ritual-balance','Rituel','Soldat du Lustre Noir et son Rituel'],
   ['three-dragons','Fusion','Les trois Dragons Blancs et Polymérisation']
 ];
+export const techniques = {
+  'tribute-investment': {stat:'tributeSummons', action:'Sacrifice', finish:'Couronne d’ambre'},
+  'ritual-balance': {stat:'ritualSummons', action:'Rituelle', finish:'Sceau de jade'},
+  'three-dragons': {stat:'fusionSummons', action:'Fusion', finish:'Trinité de saphir'}
+};
+export function hasFinish(state,deck) {
+  return deck==='classic' || state.history.some(row=>row.signature && cityEntry(row.id)?.deck===deck);
+}
 export const venues = [
   ['first-formation',0,4,'Parvis des écrans','Le dernier train quitte la gare à minuit. Il ne s’arrête qu’une fois, sous la coupole des finales.','Une ligne apparaît sous ton pouce. Elle suit les rails du monorail.'],
   ['hold-the-line',-12,11,'Marché de nuit','J’ai vu passer le train vide. Son conducteur cherche encore les six balises de la ville.','Un second tracé enjambe les étals et plonge dans une galerie.'],
@@ -42,23 +51,28 @@ export function playableDecks(id) {
 export const gate = v => ({x:v.x, z:v.z+2.25});
 export const start = {x:0,z:10};
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function accessible({x,z}) {
+export function accessible({x,z},champion=false) {
   if(!Number.isFinite(x)||!Number.isFinite(z)) return false;
+  const d=districtOf({x});
+  if(d.index) return districtWalkable({x,z},d,champion);
   return (Math.abs(x)<=17.6 && Math.abs(z)<=17.6)
     || (Math.abs(x)<=28.5 && (Math.abs(z)<=3.4 || (Math.abs(x)>=19 && Math.abs(z)<=6.4)))
     || (z>=-28.5 && z<=0 && (Math.abs(x)<=3.4 || (z<=-19 && Math.abs(x)<=6.4)));
 }
-export function streetMove(p,dx,dz) {
-  const x = accessible({x:p.x+dx,z:p.z}) ? p.x+dx : p.x;
-  return {x,z:accessible({x,z:p.z+dz}) ? p.z+dz : p.z};
+export function streetMove(p,dx,dz,champion=false) {
+  const x = accessible({x:p.x+dx,z:p.z},champion) ? p.x+dx : p.x;
+  return {x,z:accessible({x,z:p.z+dz},champion) ? p.z+dz : p.z};
 }
 function doors(p) {
   if(Math.abs(p.x)>17) return [{x:p.x,z:0},{x:16*Math.sign(p.x),z:0}];
   if(p.z < -17) return [{x:0,z:p.z},{x:0,z:-16}];
   return [];
 }
-export function cityRoute(p,q) {
-  if(!accessible(p)||!accessible(q)) return [];
+export function cityRoute(p,q,champion=false) {
+  if(!accessible(p,champion)||!accessible(q,champion)) return [];
+  const d=districtOf(p);
+  if(d!==districtOf(q)) return [];
+  if(d.index) return districtPath(p,q,d);
   const path=[...doors(p),...doors(q).reverse(),q];
   // Skip detours if both points are already in the same room.
   if((Math.sign(p.x)===Math.sign(q.x)&&Math.min(Math.abs(p.x),Math.abs(q.x))>=19)
@@ -67,7 +81,7 @@ export function cityRoute(p,q) {
 }
 export function freshCircuit(){
   return {stars:2, fragments:[], semi:false, champion:false, restarts:0, history:[],
-    intro:false, spot:{...start}, deck:loadouts[0][0]};
+    discoveries:[], finish:'classic', lastGain:0, intro:false, spot:{...start}, deck:loadouts[0][0]};
 }
 export function unlocked(state,v) {
   return v.index<6 || (v.index===6 ? state.stars===10 && state.fragments.length===6 : state.semi);
@@ -119,18 +133,29 @@ function append(state,row,seen){
   if(!entry || !validStake(entry,stake,state) || stake>state.stars || !unlocked(state,entry.venue)
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
     || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || seen.has(resultId)) return null;
+  if (row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
+  const before=state.stars;
+  const award=row.signature && !hasFinish(state,entry.deck);
   seen.add(resultId);
-  state.history.push({id,stake,resultId,winner});
-  return apply(state,entry,stake,winner);
+  const item={id,stake,resultId,winner};
+  if(row.signature) item.signature=row.signature;
+  state.history.push(item);
+  const summary=apply(state,entry,stake,winner);
+  state.lastGain=winner==='player' ? Math.max(0,state.stars-before) : 0;
+  if(!award) return summary;
+  state.finish=entry.deck;
+  return summary+' Finition obtenue et équipée · '+techniques[entry.deck].finish+'.';
 }
-export function settle(state,ticket,winner) {
+export function settle(state,ticket,winner,facts) {
   const entry=cityEntry(ticket.id);
   if(!canPlay(state,entry,ticket)) return null;
-  return append(state,{...ticket,winner},new Set());
+  const count=facts?.[techniques[entry.deck].stat];
+  const signature=winner==='player' && facts?.resultId===ticket.resultId && Number.isSafeInteger(count) && count>0 ? count : undefined;
+  return append(state,{...ticket,winner,signature},new Set());
 }
 export function encodeCircuit(state) {
-  const {history,spot,deck,intro}=state;
-  return JSON.stringify({format:'star-circuit',version:1,history,spot,deck,intro});
+  const {history,spot,deck,intro,discoveries,finish}=state;
+  return JSON.stringify({format:'star-circuit',version:1,history,spot,deck,intro,discoveries,finish});
 }
 export function readCircuit(text) {
   if(text===null) return freshCircuit();
@@ -138,10 +163,13 @@ export function readCircuit(text) {
     if(typeof text!=='string'||text.length>2_000_000) return null;
     const data=JSON.parse(text);
     if(data?.format!=='star-circuit'||data.version!==1||!Array.isArray(data.history)
-      || !data.spot || !accessible(data.spot) || typeof data.intro!=='boolean'
+      || !data.spot || typeof data.intro!=='boolean'
       || !loadouts.some(([id])=>id===data.deck)) return null;
+    const {discoveries=[],finish='classic'}=data;
+    if(!validDiscoveries(discoveries))return null;
     const state=freshCircuit(), seen=new Set();
     for(const row of data.history) if(!append(state,row,seen)) return null;
-    return {...state,intro:data.intro,deck:data.deck,spot:{x:data.spot.x,z:data.spot.z}};
+    if(!accessible(data.spot,state.champion)||!hasFinish(state,finish)) return null;
+    return {...state,discoveries,finish,intro:data.intro,deck:data.deck,spot:{x:data.spot.x,z:data.spot.z}};
   } catch { return null; }
 }

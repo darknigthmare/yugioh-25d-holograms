@@ -34,3 +34,9 @@
   font: 650 .82rem/1.35 var(--font-ui);
   pointer-events: none;
 }
+
+#duel-transfer { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; text-align:left; margin-bottom:14px; color:#bad1e2; font:500 .84rem/1.45 var(--font-ui); }
+#duel-transfer span { flex:1 1 235px; }
+#duel-transfer button { margin:0; min-height:44px; }
+#duel-transfer-status { flex-basis:100%; margin:0; color:#ffd193; }
+#duel-transfer-status:empty, #btn-export-duel[hidden], #duel-transfer-file[hidden] { display:none; }

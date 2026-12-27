@@ -268,8 +268,15 @@ function trackTransferHost(context, from, to, swap = null, move = null) {
   if (swap) markTransferOccupant(context, to, localSwap ? occupant(swap.card1.position) : null);
   if (!['main','extra'].includes(from?.zoneType)) return;
   for (const link of context.chains.values()) {
-    if (!link.transferHosts || link.negated || link.transferred) continue;
     const destination = ['main','extra'].includes(to?.zoneType);
+    // The activation belongs to the original player. Its animation follows
+    // the actual monster across successive swaps and control changes. Once
+    // it leaves the field, never highlight a new occupant of its old slot.
+    if (link.anchor) {
+      if (sameHost(link.anchor,from)) link.anchor = destination ? to : null;
+      else if (swap && destination && sameHost(link.anchor,to)) link.anchor = from;
+    }
+    if (!link.transferHosts || link.negated || link.transferred) continue;
     link.transferHosts = link.transferHosts.map(host => {
       if (!host) return null;
       const swapped = swap && destination && sameHost(host,to);
@@ -931,6 +938,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       const card = publicCard(msg.code, msg, context, { reveal: true });
       remember(msg, card, context, msg.code);
       const link = { source, card, loc: { ...msg }, negated: false };
+      if (['main','extra'].includes(source.zoneType)) link.anchor = source;
       context.chains.set(msg.chain_size, link);
       // Costs can reveal a card after CHAINING and before CHAINED. Resolving
       // links are tracked separately from every other member of this Chain.
@@ -958,7 +966,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (link && negated) link.negated = true;
       if ((negated || msg.type === MESSAGE.CHAIN_SOLVED)
         && context.confirmSourceLink === msg.chain_size) context.confirmSourceLink = null;
-      add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.source) : {}),
+      add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.anchor === undefined ? link.source : link.anchor) : {}),
         ...(link?.card ? { card: link.card } : {}), linkNumber: msg.chain_size,
         stage: msg.type === MESSAGE.CHAIN_SOLVING ? 'solving' : msg.type === MESSAGE.CHAIN_SOLVED ? 'resolved' : 'negated',
         ...(negated ? { negation: msg.type === MESSAGE.CHAIN_NEGATED ? 'activation' : 'effect' } : {}),

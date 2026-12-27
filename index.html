@@ -27,9 +27,17 @@
         <p id="duel-resume-error" role="status"></p>
         <nav aria-label="Sauvegarde du Duel">
           <button type="button" class="btn btn-magenta" id="btn-resume-duel">REPRENDRE LE DUEL</button>
+          <button type="button" class="btn" id="btn-export-duel">EXPORTER LE DUEL</button>
           <button type="button" class="btn" id="btn-delete-duel">EFFACER LA SAUVEGARDE</button>
         </nav>
       </section>
+
+      <div id="duel-transfer">
+        <button type="button" id="btn-import-duel" class="btn">IMPORTER UN DUEL</button>
+        <input type="file" id="duel-transfer-file" hidden accept=".json,application/json">
+        <span>Pour changer d’appareil. Gardez le fichier privé, il contient les deux Decks et les décisions du Duel.</span>
+        <p id="duel-transfer-status" role="status"></p>
+      </div>
 
       <div class="campaign-entry city-entry">
         <div><strong>LA CITÉ DES DIX ÉTOILES</strong><p id="city-summary">Tournoi 3D · Remplissez le gant et rassemblez les six fragments du plan.</p></div>

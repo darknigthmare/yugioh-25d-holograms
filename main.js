@@ -22,7 +22,7 @@ import './src/ui/BeaconStory.css';
 import './src/ui/StarCity.css';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, CIRCUIT_KEY,
-  readCircuit, encodeCircuit, circuitRevision, canPlay, settle, rounds } from './src/content/StarCircuit.js';
+  readCircuit, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish } from './src/content/StarCircuit.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
 import { chooseAIChainResponse, chooseAIResponseTarget } from './src/content/AIResponsePolicy.js';
 import { isHandPlacementDestinationLegal } from './src/ui/HandPlacement.js';
@@ -3245,7 +3245,12 @@ function updateUI(gameState) {
   if (campaignMission?.venue) {
     campaignStatus.textContent = rounds[campaignMission.venue.index]+' · '+campaignMission.title+' · '+circuit.stars+'/10 ★'
       +(cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
-    campaignStatus.title = 'Tournoi · '+circuit.fragments.length+'/6 fragments';
+    const {action,stat,finish}=techniques[campaignMission.deck];
+    const done=campaignTracker?.snapshot(gameState)?.[stat]>0;
+    const earned=hasFinish(circuit,campaignMission.deck);
+    if(!earned)campaignStatus.textContent+=' · '+action+(done?' ✓':' 0/1');
+    campaignStatus.title = 'Tournoi · '+circuit.fragments.length+'/6 fragments · '+finish+
+      (earned?' déjà obtenu':' · Gagnez après une Invocation '+action+'.');
   } else if (campaignMission) {
     const facts = campaignTracker?.snapshot(gameState) || {};
     const technical = campaignMission.objectives[0];
@@ -4504,8 +4509,10 @@ function showSavedDuel() {
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
       + (checkpoint ? ' · ' + checkpoint : '')
       + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
+    document.getElementById('btn-export-duel').hidden = false;
     resumeButton.hidden = false;
   } catch {
+    document.getElementById('btn-export-duel').hidden = true;
     detail.textContent = 'Cette sauvegarde est illisible ou incompatible.';
     resumeButton.hidden = true;
   }
@@ -4568,6 +4575,54 @@ function persistActiveDuel(record, selection = null) {
 function allowNewDuel() {
   return !resumingDuel && (resumePanel.hidden || window.confirm('Remplacer la sauvegarde du Duel interrompu ?'));
 }
+
+const transferFile=document.getElementById('duel-transfer-file');
+const transferStatus=document.getElementById('duel-transfer-status');
+const transferReady=()=>activeDialog===startModal && !activeDuelInProgress && !resumingDuel;
+document.getElementById('btn-export-duel').addEventListener('click',async ()=>{
+  if(!transferReady())return;
+  try {
+    const [{encodeTransfer},{TRAVEL_KEY}]=await Promise.all([
+      import('./src/ui/DuelTransfer.js'), import('./src/content/BeaconStory.js')
+    ]);
+    if(!transferReady())return;
+    const raw=readStoredValue(STORAGE_KEYS.activeDuel);
+    const text=encodeTransfer(raw,{circuit,progress:campaignController.progress,travel:readStoredJson(TRAVEL_KEY,null)});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    a.download='duel-suspendu.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    transferStatus.textContent='Sur l’autre appareil, choisissez « Importer un Duel » puis sélectionnez ce fichier.';
+  } catch {transferStatus.textContent='Export impossible. Vérifiez le Duel et son carnet de campagne.';}
+});
+document.getElementById('btn-import-duel').addEventListener('click',()=>{
+  if(transferReady())transferFile.click();
+});
+transferFile.addEventListener('change',async ()=>{
+  const file=transferFile.files[0];
+  transferFile.value='';
+  if(!file||!transferReady())return;
+  const panel=startModal.querySelector('.modal-content');
+  resumingDuel=true;
+  panel.inert=true;
+  transferStatus.textContent='Vérification des Decks et des décisions dans le moteur du Duel…';
+  try {
+    const {transferLimit,importTransfer,transferSnapshot}=await import('./src/ui/DuelTransfer.js');
+    if(file.size>transferLimit){transferStatus.textContent='Fichier trop volumineux. Maximum 4 Mio.';return;}
+    const before=transferSnapshot(localStorage,STORAGE_KEYS);
+    const ok=await importTransfer(await file.text(),{storage:localStorage,keys:STORAGE_KEYS,before,
+      resources:await ensureNativeCatalogue(),builderOptions:nativeBuilderOptions,
+      current:()=>activeDialog===startModal&&!activeDuelInProgress,confirm:message=>window.confirm(message)});
+    if(ok){window.location.reload();return;}
+    transferStatus.textContent='Import annulé. Sauvegardes conservées.';
+  } catch {
+    transferStatus.textContent='Import impossible. Vérifiez le fichier, la version du moteur, le Match en cours et l’espace disponible.';
+  } finally {
+    panel.inert=false;
+    resumingDuel=false;
+  }
+});
 
 deleteDuelButton.addEventListener('click', () => {
   if (resumingDuel || !window.confirm('Effacer définitivement cette sauvegarde et le score éventuel du Match ?')) return;
@@ -5551,7 +5606,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
   document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   if (cityTicket) {
-    cityTicket.summary = settle(circuit,{id:activeCampaignMissionId,resultId:campaignResultId,...cityTicket},result.winner || 'draw')
+    cityTicket.summary = settle(circuit,{id:activeCampaignMissionId,resultId:campaignResultId,...cityTicket},result.winner || 'draw',campaignTracker?.snapshot(game))
       || 'Résultat déjà enregistré ou incompatible.';
     saveCircuit();
     gameoverText.textContent += ' '+cityTicket.summary+' '+cityWarning;

@@ -71,7 +71,7 @@ export function resumeCheckpointLabel({record,selection}) {
     const label = 'Chaîne ' + chain;
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
-    const detail = {detach:'détachement',banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
+    const detail = {detach:'détachement',send:'envoi au Cimetière',banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
     const action = {shown:'Carte montrée',solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
       counter:'Compteurs retirés', counterEnd:'Activation enregistrée après retrait de compteurs',
       payment:'Paiement du coût · étape ' + record.transition.payments + (detail ? ' · ' + detail : ''),

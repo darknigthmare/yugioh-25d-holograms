@@ -134,9 +134,9 @@ export function traveller(player, tint, parts, rank=0) {
   const elbow=[1.49,.18,.61,1.74][rank]??.69;
   // Idle turns and wrist checks take place between conversations. All
   // motion is evaluated on the caller's clock, including reduced motion.
-  return {root,leftWrist:limbs[0].wrist,update(t,walk,gesture) {
+  return {root,leftWrist:limbs[0].wrist,update(t,walk,gesture,greeting=0) {
     const breath=Math.sin(t*2.6);
-    const glance=player||gesture ? 0 : T.MathUtils.smoothstep(Math.sin(t*.85+rank),.48,.91);
+    const glance=player||gesture||greeting||walk.weight>.1 ? 0 : T.MathUtils.smoothstep(Math.sin(t*.85+rank),.48,.91);
     const beat=gesture ? .5+.5*Math.sin(t*3.4) : 0;
     const blink=T.MathUtils.smoothstep(Math.cos(1.71*t+rank*.9+1),.986,.999);
     eyes.forEach((eye,i)=>{
@@ -154,6 +154,8 @@ export function traveller(player, tint, parts, rank=0) {
     head.rotation.x=(gesture ? .08*Math.sin(t*5):.36*glance)+.033*breath;
     head.rotation.y=(player ? .04 : .12)*Math.sin(t*1.6)+.41*glance;
     head.rotation.z=gesture?tilt*.38:0;
+    body.rotation.x=rank===3?.24*greeting:0;
+    head.rotation.x+=greeting*(rank===3?.18:-.12);
     for(const {leg,shin,ankle,arm,forearm,wrist,s} of limbs) {
       const swing=stride*s;
       leg.rotation.x=.53*swing-.08*walk.weight;
@@ -172,6 +174,13 @@ export function traveller(player, tint, parts, rank=0) {
         forearm.rotation.z=rank===3?-.86:.31*Math.sin(t*4);
       }
       wrist.rotation.z=s*(.1+.36*reading)+(talking ? .38*Math.sin(t*4) : 0);
+      if(greeting&&s===1) {
+        arm.rotation.z+=greeting*(rank===1?.93:.31);
+        arm.rotation.x-=greeting*(rank===2?1.18:.79);
+        forearm.rotation.x-=elbow*greeting;
+        forearm.rotation.z+=greeting*(rank===3?-.79:.31*Math.sin(t*6));
+        wrist.rotation.z+=.43*greeting*Math.sin(t*8);
+      }
     }
   }};
 }
