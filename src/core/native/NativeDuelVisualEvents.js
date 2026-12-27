@@ -291,6 +291,12 @@ function trackTransferHost(context, from, to, swap = null, move = null) {
         (link.temporaryLinks ??= new Set()).add(current.loc.chain_size);
         (link.temporaryHosts ??= new Set()).add({controller:move.to.controller,sequence:move.to.sequence});
       }
+      // An evacuation can return a public target to its owner's hidden
+      // Extra Deck. Keep the resolving link only, never the pile index.
+      if (current && !current.negated && current !== link && to?.zoneType === 'extra-deck'
+        && move?.to?.location === LOCATION.EXTRA && move.to.overlay_sequence == null && publicLocation(move.from)) {
+        (link.extraDeckLinks ??= new Set()).add(current.loc.chain_size);
+      }
       if (!link.transferLost) link.transferLost = host;
       else link.secondLost = host;
       // This zone may be reused, even by a copy of the same card.
@@ -302,8 +308,9 @@ function trackTransferHost(context, from, to, swap = null, move = null) {
 function transferControlHistory(link) {
   return {
     ...(link.temporaryLinks?.size ? {temporaryLinks:Object.freeze([...link.temporaryLinks])} : {}),
+    ...(link.extraDeckLinks?.size ? {extraDeckLinks:Object.freeze([...link.extraDeckLinks])} : {}),
     ...(link.returnLinks?.size ? {returnLinks:Object.freeze([...link.returnLinks])} : {}),
-    ...(link.transferControls?.size >= (link.transferExchanges?.size || link.temporaryLinks?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
+    ...(link.transferControls?.size >= (link.transferExchanges?.size || link.temporaryLinks?.size || link.extraDeckLinks?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
     ...(link.transferExchanges?.size ? { exchangeLinks:Object.freeze([...link.transferExchanges]) } : {})
   };
 }
@@ -973,8 +980,10 @@ export function translateNativeVisualEvents(message, context = {}) {
                 : ' Les deux zones sont réoccupées, dont une face cachée.'
             : occupied.length === 2 ? ' Les deux zones sont réoccupées.'
               : ' Une zone est réoccupée.';
+          const extra = link.extraDeckLinks?.size ? ' Retour à l’Extra Deck ' +
+            (link.extraDeckLinks.size===1 ? 'au Maillon ' : 'aux Maillons ') + [...link.extraDeckLinks].join(' et ') + '.' : '';
           const returned = link.returnLinks?.size ? ' Le retour du bannissement ne rétablit pas la cible.' : '';
-          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. ' + reason + reuse + returned,link.source.owner);
+          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. ' + reason + extra + reuse + returned,link.source.owner);
         }
         if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
           const slots = Object.freeze([...link.destroyedSlots.values()]);

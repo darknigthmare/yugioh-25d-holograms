@@ -1,6 +1,6 @@
 import { calculationResponse, damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
 import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
-import { nativeDrawCount, nativeRemovalProtection } from './NativeRemovalProtection.js';
+import { liveDrawSource, nativeDrawCount, nativeRemovalProtection } from './NativeRemovalProtection.js';
 import { scriptCode, minorDraw, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateName, nativeCandidateSource,
@@ -1059,13 +1059,14 @@ const battleDraws = new Map([
 ]);
 const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709,...battleDraws.keys()]);
 
-// These public GY effects retrieve their own card instead of the normal
+// These public GY effects recover their own card instead of the normal
 // draw. Wait for the core's actual offer. In particular, they cannot
 // rescue an already empty Deck, so never discount a future draw for them.
+const TIGER=66499018, ASTRAL=45950291, SKULL_FLAME=99899504;
 const replaceDraw = new Map([
   [91819979,0n], [56856951,0n], // Magical Blast, Meteor Flare
   [36623431,0n], [50418970,2n], // Iron Core of Koa'ki Meiru, Spirit Burner
-  [45950291,0n] // Rank-Up-Magic Astral Force
+  [ASTRAL,0n], [TIGER,0n] // Astral Force, Flame Tiger (summons itself)
 ]);
 // These effects consume the draw only at resolution. If negated, the
 // native Draw Phase continues normally. Never reserve a second recovery.
@@ -1077,15 +1078,18 @@ function offersDraw(ref,player,cardReader) {
     || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return false;
   const code=scriptCode(ref.code,cardReader);
   if (ref.location===8) return replaceOnField.has(code);
-  return battleDraws.get(code)?.[0]===ref.location || (ref.location===16 && replaceDraw.has(code));
+  return battleDraws.get(code)?.[0]===ref.location || (ref.location===16 && replaceDraw.has(code))
+    || (ref.location===4 && code===SKULL_FLAME);
 }
-function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain},single=false) {
-  if (pendingDraw==null || ref.controller!==player || ![8,16].includes(ref.location)
+function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain,liveDraw},single=false) {
+  if (pendingDraw==null || ref.controller!==player || ![4,8,16].includes(ref.location)
     || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return null;
   const code=scriptCode(ref.code,cardReader);
-  const field=ref.location===8;
-  const index=(field ? replaceOnField : replaceDraw).get(code);
+  const field=ref.location!==16;
+  const index=ref.location===4 ? (code===SKULL_FLAME ? 1n : undefined)
+    : (field ? replaceOnField : replaceDraw).get(code);
   if (index===undefined || ref.description!==(single ? 221n : (BigInt(code)<<20n)+index)) return null;
+  if (field && liveDraw && !liveDraw(ref)) return false;
   // More than one retrieval can resolve if the player would draw two.
   // Do not assume what a different replacement already on Chain permits.
   return ownDeckSize>0 && ownDeckSize<=pendingDraw && (chain?.length ?? 0)<(field?1:pendingDraw)
@@ -1093,6 +1097,9 @@ function drawReplacement(ref,player,{pendingDraw,ownDeckSize,cardReader,chain},s
       if (link.triggering_controller!==player || link.controller!==player || link.location!==16
         || ![1,4,5].includes(link.position) || link.overlay_sequence!=null) return false;
       const source=scriptCode(link.code,cardReader);
+      // Astral Force forbids Special Summons except by its own effect.
+      // Both orders leave Flame Tiger unable to return.
+      if ((source===ASTRAL && code===TIGER) || (source===TIGER && code===ASTRAL)) return false;
       const effect=replaceDraw.get(source);
       return effect!==undefined && link.description===(BigInt(source)<<20n)+effect;
     }));
@@ -1120,6 +1127,19 @@ function optionalChainIndex(prompt, options) {
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
   const ownTiming = integer(prompt.hint_timing, 0, 0xffffffff) ? prompt.hint_timing : 0;
   const triggers = nativeTriggerOrder(prompt);
+  if (triggers && options.pendingDraw>0) {
+    // Graveyard replacements consume the draw even when subsequently
+    // negated. Secure them before a Continuous Spell that pays on resolution.
+    // Prefer a free body, then a recovery with no Special Summon lock.
+    let best=null,rank=0;
+    for (const [i,ref] of prompt.selects.entries()) {
+      if (ref.location!==16 || ref.client_mode!==0 || !drawReplacement(ref,prompt.player,options)) continue;
+      const code=scriptCode(ref.code,cardReader);
+      const value=code===TIGER ? 3 : code===ASTRAL ? 1 : 2;
+      if (value>rank) { best=i; rank=value; }
+    }
+    if (best!==null) return best;
+  }
   if (!triggers && options.battle) {
     const response = calculationResponse(prompt,options);
     if (response!==null) return response;
@@ -1351,6 +1371,9 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       const regular = singleDraw || groupDraw ? nativeDrawCount(runtime,prompt.player,options.ownZones,base) : base;
       options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
       options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
+      if (singleDraw || groupDraw) {
+        options.liveDraw = ref => liveDrawSource(runtime,prompt.player,options.ownZones,ref);
+      }
       // Inspect a single card only in the choosing AI's own hand and
       // only with a real choice involving Magic Jammer. Do not copy
       // identities into the prompt, the history or external policies.

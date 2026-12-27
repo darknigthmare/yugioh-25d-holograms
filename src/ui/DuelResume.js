@@ -1,6 +1,7 @@
 import { validDecisionCheckpoint } from '../core/native/NativeDecisionCheckpoint.js';
 import { nativeDecisionKind } from '../core/native/NativeDuelDecisions.js';
 import { decodeReplay, encodeReplay, MAX_DUEL_RESPONSES, replayChecksum } from '../core/native/NativeDuelReplay.js';
+import { playableMission, canPlay, validStake } from '../content/StarCircuit.js';
 import { getMission, getMissionStatus } from '../content/SoloCampaign.js';
 import { MatchController } from './MatchController.js';
 import { TCGMatchClock } from './TCGMatchClock.js';
@@ -39,7 +40,11 @@ export function readDuelSave(text) {
     || (state.match !== null && (typeof state.match !== 'string' || state.mode !== 'strict'))
     || (state.clock !== null && !state.match)) invalid();
   if (state.campaign != null) {
-    const mission = getMission(state.campaign.id);
+    const mission = playableMission(state.campaign.id);
+    const {stake,round,revision}=state.campaign;
+    if (mission?.venue ? !validStake(mission,stake) || !Number.isSafeInteger(round) || round<0
+      || !Number.isInteger(revision) || revision<0 || revision>0xffffffff
+      : stake!==undefined || round!==undefined || revision!==undefined) invalid();
     if (!mission || state.mode !== 'strict' || state.match !== null
       || state.difficulty !== mission.aiDifficulty || record.startingPlayer !== mission.firstPlayerId
       || typeof state.campaign.resultId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(state.campaign.resultId)) invalid();
@@ -66,7 +71,7 @@ export function resumeCheckpointLabel({record,selection}) {
     const label = 'Chaîne ' + chain;
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
-    const detail = {banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
+    const detail = {detach:'détachement',banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
     const action = {shown:'Carte montrée',solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
       counter:'Compteurs retirés', counterEnd:'Activation enregistrée après retrait de compteurs',
       payment:'Paiement du coût · étape ' + record.transition.payments + (detail ? ' · ' + detail : ''),
@@ -84,10 +89,15 @@ export function resumeCheckpointLabel({record,selection}) {
   return [link,status,label].filter(Boolean).join(' · ');
 }
 
-export function resolveDuelSave(state, engineOptions, progress) {
+export function resolveDuelSave(state, engineOptions, progress, circuit) {
   const { record } = state;
   if (state.campaign) {
     const { id, resultId } = state.campaign;
+    const mission = playableMission(id);
+    if (mission?.venue) {
+      if (!canPlay(circuit,mission,state.campaign)) invalid();
+      return { controller:null, launch:null, mission };
+    }
     if (!Array.isArray(progress?.processedResultIds) || !getMissionStatus(progress, id)?.unlocked
       || progress.processedResultIds.includes(resultId)) invalid();
     // initGameInstance rebuilds the exact decks from the mission definition.

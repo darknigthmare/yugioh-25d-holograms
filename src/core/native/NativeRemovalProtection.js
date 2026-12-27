@@ -98,6 +98,16 @@ function activeForce(rows, monsters) {
     && (rows.some(plasma) || monsters().some(plasma));
 }
 
+// Imperial Order may leave a legal activation which cannot replace the draw.
+// Resolve only a face-up offer at the player's own public address.
+export function liveDrawSource(runtime, controller, zones, ref) {
+  const read = publicEffectReader(runtime, controller, zones);
+  if (!read) return true;
+  const slot = (ref.location === 8 ? zones.spells : zones.monsters)[ref.sequence];
+  const card = read(slot, ref.sequence, ref.location);
+  return card?.code === ref.code && enabled(card);
+}
+
 export function nativeDrawCount(runtime, controller, zones, regular) {
   const read = publicEffectReader(runtime, controller, zones);
   if (!read) return regular;

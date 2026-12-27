@@ -531,7 +531,8 @@ test('Xyz target departures follow the announced pair, including control changes
     if (!['swap','move'].includes(mode)) assert.equal(notices.length,0);
     else {
       assert.deepEqual(notices,[{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
-        from:departed,hidden:false,faceDown:false}]);
+        from:departed,hidden:false,faceDown:false,extraDeckLinks:[2],controlLinks:[2]}]);
+      assert.match(result.logs[0].message,/Retour à l’Extra Deck au Maillon 2/);
       assert.equal(publicBoardEffect(notices[0]),null);
       assert.match(result.logs[0].message,/Une cible a quitté sa Zone Monstre/);
       assert.equal(send({type:73,chain_size:1}).events.some(e=>e.type === 'xyz-transfer-interrupted'),false);
@@ -563,9 +564,11 @@ test('two Xyz hosts lost in one Chain cannot be replaced by new occupants of the
   const {events,logs} = send({type:73,chain_size:1});
   const [notice] = events.filter(e=>e.type === 'xyz-transfer-interrupted');
   assert.deepEqual(notice,{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
-    hidden:false,faceDown:false,controlLinks:[5,4],from:{owner:'player',zoneType:'main',zoneIndex:0},
+    hidden:false,faceDown:false,controlLinks:[5,4],extraDeckLinks:[3,2],from:{owner:'player',zoneType:'main',zoneIndex:0},
     secondFrom:{owner:'opponent',zoneType:'main',zoneIndex:0}});
   assert.equal(Object.isFrozen(notice.controlLinks),true);
+  assert.equal(Object.isFrozen(notice.extraDeckLinks),true);
+  assert.match(logs[0].message,/Retour à l’Extra Deck aux Maillons 3 et 2/);
   assert.match(logs[0].message,/Les deux cibles ont quitté leur Zone Monstre/);
   assert.equal(publicBoardEffect(notice),null);
 });

@@ -2,7 +2,14 @@ import * as T from 'three';
 import { islands, bridges, radius, archives, posts } from '../content/BeaconStory.js';
 
 const tau = Math.PI*2;
-const sun = new T.Vector3(-.32,.145,-1).normalize();
+// Tied to the twelve victories, so loading a save restores the same sky.
+// The moon replaces the sun above the water during the final watch.
+export function lightAt(wins) {
+  const hour = T.MathUtils.clamp(wins/12,0,1);
+  const night = T.MathUtils.smoothstep(hour,.25,.84);
+  const sun = new T.Vector3(-.32+.81*hour,.145-.156*Math.sin(hour*Math.PI)+.24*night,-1).normalize();
+  return {night,sun};
+}
 const tone = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -10,7 +17,7 @@ const tone = `
 
 // Both surfaces use the same world direction. The highlight stays on the
 // horizon when the player turns or a travelling shot crosses a causeway.
-function horizon(scene, time) {
+function horizon(scene, time, {sun,night}, eco) {
   const noise = /* glsl */`
     float hash(vec2 p) {
       vec3 p3=fract(p.xyx*.1031); p3+=dot(p3,p3.yzx+33.33);
@@ -25,23 +32,29 @@ function horizon(scene, time) {
       return n(p)*.52+n(p*2.15)*.27+n(p*4.5)*.14+n(p*9.5)*.07;
     }
   `;
-  function surface(geometry, fragment, depthWrite=true) {
+  const illumination={time,sun:{value:sun},night:{value:night},dawn:{value:0}};
+  function surface(geometry, fragment, depthWrite=true, displace='') {
     const mesh = new T.Mesh(geometry,new T.ShaderMaterial({
-      uniforms:{ time, sun:{value:sun} }, side:T.DoubleSide, depthWrite,
+      uniforms:illumination, side:T.DoubleSide, depthWrite,
       vertexShader:`
+        uniform float time;
         varying vec3 world;
         void main(){
           world=(modelMatrix*vec4(position,1.)).xyz;
+          ${displace}
           gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
         }`,
       fragmentShader:`
         uniform float time;
         uniform vec3 sun;
+        uniform float night, dawn;
         varying vec3 world;
         ${noise}
         void main(){
           vec3 ray=normalize(world-cameraPosition);
           float glow=max(0.,dot(ray,sun));
+          vec3 horizon=mix(mix(vec3(1.75,.65,.29),vec3(1.55,1.3,1.18),dawn),vec3(.055,.105,.27),night);
+          vec3 light=mix(mix(vec3(2.,.65,.21),vec3(1.84,1.47,.96),dawn),vec3(.22,.47,.86),night);
           ${fragment}
           ${tone}
         }`
@@ -51,27 +64,43 @@ function horizon(scene, time) {
   }
   const sky = surface(new T.SphereGeometry(290,48,20), /* glsl */`
     float h=max(.0,ray.y);
-    vec3 sky=mix(vec3(1.75,.65,.29),vec3(.34,.21,.46),smoothstep(.0,.32,h));
-    sky=mix(sky,vec3(.02,.068,.23),smoothstep(.2,.72,h));
+    vec3 sky=mix(horizon,mix(vec3(.34,.21,.46),vec3(.016,.022,.092),night),smoothstep(.0,.32,h));
+    sky=mix(sky,mix(vec3(.02,.068,.23),vec3(.002,.003,.026),night),smoothstep(.2,.72,h));
+    sky=mix(sky,mix(horizon,vec3(.06,.32,.78),smoothstep(.0,.56,h)),dawn);
+    vec2 cell=ray.xz/max(.01,.65+h)*182.;
+    float star=smoothstep(.991,1.,hash(floor(cell)));
+    sky+=night*star*(1.-smoothstep(.06,.32,length(fract(cell)-.5)))*smoothstep(.07,.24,h)*2.;
     vec2 p=ray.xz/max(h+.06,.03)*vec2(1.45,3.8);
     float v=billow(p+vec2(time*.013,0.)+billow(p*.5));
     float cloud=smoothstep(.43,.64,v)*smoothstep(.04,.19,h);
-    sky=mix(sky,mix(vec3(1.4,.51,.28),vec3(.27,.16,.37),smoothstep(.48,.68,v)),cloud*.78);
-    sky+=vec3(2.,.65,.21)*pow(glow,12.)+vec3(2.,.88,.27)*pow(glow,120.);
-    sky+=vec3(9.,6.,2.)*smoothstep(.9982,.99842,glow);
+    vec3 rim=mix(vec3(1.4,.51,.28),vec3(.129,.169,.31),night);
+    vec3 core=mix(vec3(.27,.16,.37),vec3(.017,.018,.062),night);
+    sky=mix(sky,mix(mix(rim,core,smoothstep(.48,.68,v)),vec3(1.5,1.38,1.3),dawn),cloud*.78);
+    sky+=light*(pow(glow,12.)+1.6*pow(glow,120.))*(1.-.6*night);
+    sky+=mix(vec3(9.,6.,2.),vec3(1.3,1.9,3.),night)*smoothstep(.9982,.99842,glow);
     gl_FragColor=vec4(sky,1.);
   `,false);
   sky.renderOrder=-10;
-  surface(new T.PlaneGeometry(420,420).rotateX(-Math.PI/2), /* glsl */`
+  const segments=eco?96:188;
+  surface(new T.PlaneGeometry(420,420,segments,segments).rotateX(-Math.PI/2), /* glsl */`
     vec2 p=world.xz;
     float d=min(length(p),min(length(p-vec2(-30,-33)),length(p-vec2(30,-33))))-15.;
     float wave=billow(p*vec2(.66,3.2)+time*vec2(.12,.82))-.5;
-    float shimmer=pow(max(0.,dot(normalize(ray.xz), normalize(sun.xz))),22.);
+    // Derivative of the vertex displacement, independent of the tessellation.
+    float crossWave=cos(p.y*.91+p.x*.4+time*1.6);
+    vec3 normal=vec3(-.0871*cos(p.x*.67+time*.9)-.0332*crossWave,1.,-.07553*crossWave);
+    vec3 bump=normalize(normal+vec3(.12*wave,0.,.39*wave));
+    float specular=pow(max(0.,dot(reflect(ray,bump),sun)),112.);
+    float fresnel=.025+.975*pow(1.-clamp(-dot(ray,bump),0.,1.),5.);
     vec3 sea=mix(vec3(.008,.07,.155),vec3(.018,.58,.48),1.-smoothstep(0.,8.,abs(d+wave*3.)));
     sea+=vec3(.24,.48,.56)*smoothstep(.07,.22,wave);
-    sea+=vec3(2.5,.9,.22)*shimmer*smoothstep(-.18,.18,wave+ray.y*.14);
+    sea*=1.-night*.68;
+    sea=mix(sea,horizon,fresnel*.7);
+    sea+=light*specular*2.7;
     float foam=1.-smoothstep(.05,.4,abs(d+wave*2.-.72-.28*sin(time*1.6)));
-    gl_FragColor=vec4(mix(sea+foam*.6,vec3(1.6,.59,.28),exp(-abs(ray.y)*8.)),1.);
+    gl_FragColor=vec4(mix(sea+foam*.45,horizon,exp(-abs(ray.y)*8.)),1.);
+  `,true,`
+    world.y+=.13*sin(world.x*.67+time*.9)+.083*sin(world.z*.91+world.x*.4+time*1.6);
   `).position.y=-2.3;
   return sky;
 }
@@ -123,8 +152,10 @@ function paving() {
   return tex;
 }
 
-export function buildLandscape(scene, time, wins, found, obstacles) {
-  const sky = horizon(scene,time);
+export function buildLandscape(scene, time, wins, found, obstacles, eco=false) {
+  const phase=lightAt(wins);
+  const {night,sun}=phase;
+  const sky = horizon(scene,time,phase,eco);
   let seed = 293;
   const random = ()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
   const batches = new Map(), transform = new T.Object3D();
@@ -134,6 +165,19 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
   const dark=0x202c46, light=0xc6b89e, gold=0xcf8840, lamp=0xffd285;
   const metal = new T.MeshStandardMaterial({roughness:.65,metalness:.18,flatShading:true});
   const lit = new T.MeshBasicMaterial({toneMapped:false});
+  const leaves = new T.MeshStandardMaterial({roughness:.89, flatShading:true});
+  // Wind rocks each crown around the attachment to its branch.
+  // Time is frozen for reduced motion.
+  leaves.onBeforeCompile=shader=>{
+    shader.uniforms.windTime=time;
+    shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 anchor=instanceMatrix[3].xyz;
+      float breeze=sin(windTime*1.72+anchor.x*.54+anchor.z*.32);
+      transformed.x+=.107*breeze*(1.+position.y);
+      transformed.y+=.038*cos(windTime*2.7+anchor.z);
+    `);
+  };
   function put(shape,color,x,y,z,w,h,d,az=0,tilt=0,roll=0,material=metal) {
     transform.position.set(x,y,z);
     transform.scale.set(w,h,d);
@@ -152,7 +196,7 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
     put(cone,0x245777,x,7.3*s,z,1.2*s,2.7*s,1.2*s);
     put(shard,gold,x,8.85*s,z,.17*s,.8*s,.17*s);
   }
-  function tree(x,z,s,palette) {
+  function tree(x,z,s,palette,region) {
     obstacles.push({x,z,r:2.55*s});
     put(pillar,0x39263a,x,s,z,.22*s,2.8*s,.26*s,0,0,-.17);
     for(let i=0;i<4;i++) {
@@ -160,8 +204,17 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
       put(pillar,0x482337,x+Math.sin(t)*r*.58,y*.72,z+Math.cos(t)*r*.58,.1*s,1.65*s,.11*s,t,.86);
       for(let j=0;j<5;j++) {
         const c=palette[j%3];
-        put(stone,c,x+Math.sin(t)*r+(random()-.5)*s*1.6,y+random()*s*.5,z+Math.cos(t)*r+(random()-.5)*s*1.6,
-          (.55+random()*.65)*s,s*(.42+.4*random()),s*.95,random(),random()*.25);
+        const px=x+Math.sin(t)*r+(random()-.5)*s*1.6;
+        const py=y+random()*s*.5,pz=z+Math.cos(t)*r+(random()-.5)*s*1.6;
+        const w=(.55+random()*.65)*s,h=s*(.42+.4*random());
+        const crown=region===1 ? cone : stone;
+        put(crown,c,px,py,pz,w,h*(region===1?2.45:1),s*.95,random(),random()*.25,0,leaves);
+        if(eco) continue;
+        for(let l=0;l<4;l++) {
+          const a=j*7+l*1.57;
+          put(shard,palette[(j+l)%3],px+Math.sin(a)*w*.82,py+.15*s,pz+Math.cos(a)*s*.81,
+            .24*s,.41*s,.13*s,a,region===2?2.44:.94,.35,leaves);
+        }
       }
     }
   }
@@ -178,11 +231,15 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
     }
   }
   const deck = new T.CircleGeometry(radius+.4,112).rotateX(-Math.PI/2);
-  const floor = new T.MeshStandardMaterial({map:paving(),roughness:.7,metalness:.18});
+  // The gold inlay and stone joints share the same height and metalness mask.
+  const pavingMap=paving();
+  const floor = new T.MeshStandardMaterial({map:pavingMap,roughness:.68,metalness:.11,
+    bumpMap:eco?null:pavingMap,bumpScale:.036,metalnessMap:eco?null:pavingMap});
   const bright = color => new T.MeshBasicMaterial({color,toneMapped:false});
   const rings = [];
   for (const [index,{x,z,color}] of islands.entries()) {
-    const terrace=new T.Mesh(deck,floor);
+    const terrace=new T.Mesh(deck,floor.clone());
+    terrace.material.color.setHex([0xfff3e7,0xa6ecea,0xd3c2ff][index]);
     terrace.receiveShadow=true;
     terrace.position.set(x,0,z); scene.add(terrace);
     put(pillar,dark,x,-2.18,z,19.2,4.26,19.2);
@@ -198,8 +255,41 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
         put(box,gold,px,1.23,pz,.67,.075,.67,a);
         put(shard,lamp,px,1.59,pz,.22,.37,.22,a,0,0,lit);
       }
-      if (i%7===0 && i!==0 && i!==77) tree(px,pz,1+random()*.52,palette);
+      if (i%7===0 && i!==0 && i!==77) tree(px,pz,1+random()*.52,palette,index);
       for(let j=0;j<6;j++) put(stone,palette[j%3],px+random()-.5,.2+random()*.26,pz+random()-.5,.34,.32,.4,a);
+      if(!eco) for(let j=0;j<7;j++) {
+        const stem=a+j*.91;
+        put(shard,palette[(j+i)%3],px+.43*Math.sin(stem),.62,pz+.43*Math.cos(stem),
+          .085,.32+.1*Math.sin(i+j),.067,stem,.39,.2,leaves);
+      }
+    }
+    // Each island has a different skyline behind the arch. These buildings
+    // sit beyond the quay, outside the paths used by the navigation grid.
+    for(const dir of [-1,1]) {
+      const px=x+dir*(index===0 ? 16.2 : 9.2),pz=z-(index===0 ? 7.3 : 18.7);
+      put(pillar,dark,px,-1.7,pz,3.8,3.7,3.8);
+      if(index===0) {
+        for(let j=0;j<3;j++) {
+          const sx=px+(j-1)*1.8;
+          put(pillar,light,sx,1.55,pz,1,3.2,1.2);
+          put(pillar,lamp,sx,2.4,pz,1.12,.54,1.28,0,0,0,lit);
+          put(cone,0x94352b,sx,3.9,pz,1.64,1.82,1.62);
+        }
+      } else if(index===1) {
+        for(let j=0;j<7;j++) {
+          const a=tau*j/7;
+          put(pillar,light,px+2*Math.sin(a),2.65,pz+2*Math.cos(a),.19,5.3,.19);
+        }
+        put(pillar,gold,px,5.3,pz,3,.34,3);
+        put(stone,0x1d7d6e,px,5.65,pz,2.84,1.95,2.84);
+        put(shard,0x80ffc9,px,8.35,pz,.43,1.18,.43,0,0,0,lit);
+      } else {
+        put(box,dark,px,4.2,pz,4.2,8.4,4.2);
+        for(let j=-1;j<=1;j++) put(box,lamp,px+j,6,pz+2.11,.22,2.6,.05,0,0,0,lit);
+        put(box,light,px,8.55,pz,5,.67,5);
+        for(let j=0;j<4;j++) put(box,light,px+(j-1.5)*1.32,9,pz+2.05,.72,.92,.78);
+        put(cone,0x492572,px,11.3,pz,2.6,5.5,2.6);
+      }
     }
     // A monumental arch frames each light, open underneath for pedestrians.
     for(const dir of [-1,1]) {
@@ -233,6 +323,12 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
       put(box,gold,bx,3.14,z+.92,.54,.54,.048,0,0,Math.PI*.25);
       put(box,dark,bx,3.14,z+.96,.34,.34,.05,0,0,Math.PI*.25);
     }
+  }
+  if(wins===11) {
+    // The deployable net catches the stern once the tow line is lost.
+    for(const z of [-27.8,-21.6]) put(pillar,gold,-10,-1,z,.16,4.6,.16);
+    for(let i=0;i<=10;i++) put(box,lamp,-10,-.62,-27.8+i*.62,.046,3.44,.046);
+    for(let i=0;i<7;i++) put(box,lamp,-10,-2.28+i*.54,-24.7,.046,.046,6.2);
   }
   for(const bridge of bridges) {
     const {x,z,angle,length}=bridge, span=length-29;
@@ -269,7 +365,7 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
     const batch = new T.InstancedMesh(geometry,material,list.length);
     list.forEach(([matrix,color],i)=>{ batch.setMatrixAt(i,matrix); batch.setColorAt(i,color); });
     batch.castShadow=material===metal && geometry!==stone;
-    batch.receiveShadow=material===metal;
+    batch.receiveShadow=material===metal || material===leaves;
     scene.add(batch);
   }
   const points=new T.BufferGeometry();
@@ -277,10 +373,19 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
   points.setAttribute('position',new T.BufferAttribute(coords,3));
   const pollen = new T.Points(points,new T.PointsMaterial({color:0xffe6a3,size:.042,transparent:true,opacity:.8,depthWrite:false}));
   scene.add(pollen);
-  scene.fog=new T.FogExp2(0xd38c80,.015);
-  scene.add(new T.HemisphereLight(0xfff0ff,0xa7bef8,1.55));
-  const key=new T.DirectionalLight(0xffd6a0,3.3);
-  key.position.set(-32,47,-50);
+  const shade=(day,blue)=>new T.Color(day).lerp(new T.Color(blue),night);
+  scene.fog=new T.FogExp2(shade(0xd38c80,0x354473),.015);
+  const ambient=new T.HemisphereLight(shade(0xfff0ff,0xabbaff),shade(0xa7bef8,0x8e88ce),1.55-.42*night);
+  scene.add(ambient);
+  const key=new T.DirectionalLight(shade(0xffd6a0,0x8acaef),3.3-1.22*night);
+  const lighting=sky.material.uniforms;
+  const dusk=sun.clone(),rise=new T.Vector3(-.25,.25,-1).normalize();
+  const mist=scene.fog.color.clone(),sunset=key.color.clone(),upper=ambient.color.clone();
+  const morning=new T.Color(0xfff0d7),haze=new T.Color(0xb6cfe3);
+  key.position.set(sun.x*52,47-night*15,sun.z*52);
+  // One moving fill instead of twelve point lights with identical falloff.
+  const lantern = new T.PointLight(0xffb35a,night*33,12,2);
+  if(night) scene.add(lantern);
   key.castShadow=true;
   key.shadow.mapSize.set(1536,1536);
   Object.assign(key.shadow.camera,{left:-58,right:58,top:58,bottom:-58,far:180});
@@ -311,11 +416,21 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
       }
       sail.computeVertexNormals();
       part(sail,canvas,0,3.78,side*1.41,1,1,1).rotation.y=-.43;
+      part(box,brass,0,5.64,side*1.41,1.98,.075,.09).rotation.y=-.43;
+      part(box,brass,0,1.89,side*1.41,3.23,.075,.09).rotation.y=-.43;
+      part(box,hull,0,1.24,side*2.96,1.53,.47,.74);
+      part(box,glow,0,1.54,side*2.96,.97,.18,.61);
       for(let j=-2;j<3;j++) part(box,glow,side*1.38,.73,j,.11,.14,.28);
     }
     ship.rotation.y=1.23;
     ships.push(ship); scene.add(ship);
   }
+  // The tow line joins the two hulls until the rope snaps in chapter III.
+  const towing=wins>=6&&wins<11;
+  const rope=new T.Mesh(new T.CylinderGeometry(.053,.053,1,7),bright(0xffcc75));
+  const stern=new T.Vector3(), bow=new T.Vector3(), axis=new T.Vector3(0,1,0);
+  rope.visible=towing;
+  scene.add(rope);
   const signals=new T.Group();
   scene.add(signals);
   const channel=bright(0x75fff9);
@@ -330,21 +445,46 @@ export function buildLandscape(scene, time, wins, found, obstacles) {
     buoy.scale.set(.24,1.38,.24);
     signals.add(buoy);
   }
-  return function animate(camera, t, ending) {
-    signals.visible=ending==='tide';
-    goldBeam.visible=ending==='dawn';
+  return function animate(camera, t, ending, dawn=0, aerial=false) {
+    scene.fog.density=aerial ? (camera.aspect<.82 ? .0022 : .005) : .015;
+    if(lighting.dawn.value!==dawn) {
+      lighting.dawn.value=dawn;
+      lighting.night.value=night*(1-dawn);
+      sun.lerpVectors(dusk,rise,dawn).normalize();
+      scene.fog.color.lerpColors(mist,haze,dawn);
+      ambient.color.lerpColors(upper,haze,dawn);
+      ambient.intensity=1.55-.42*lighting.night.value;
+      key.color.lerpColors(sunset,morning,dawn);
+      key.intensity=3.3-1.22*lighting.night.value;
+      key.position.set(sun.x*52,47-lighting.night.value*15,sun.z*52);
+      lantern.intensity=lighting.night.value*33;
+    }
+    signals.visible=ending==='tide' && dawn<1;
+    goldBeam.visible=ending==='dawn' && dawn<1;
+    goldBeam.material.opacity=.72*(1-dawn);
     rings[2].visible=ending!=='tide';
     rings[2].scale.setScalar(ending==='dawn'?1.2:1);
     for(const [j,ship] of ships.entries()) {
-      ship.position.set(4-j*9+Math.sin(.09*t)*1.8,-2.37+.11*Math.cos(1.6*t+j),-22-j*2);
-      ship.rotation.z=.038*Math.sin(1.8*t+j);
-      ship.rotation.x=.021*Math.cos(t);
+      const x=4-j*9+Math.sin(.09*t)*1.1,z=-22-j*2;
+      const swell=x*.67+t*.9,cross=z*.91+x*.4+t*1.6;
+      ship.position.set(x,-2.37+.13*Math.sin(swell)+.083*Math.sin(cross),z);
+      ship.rotation.z=-.036*Math.cos(cross);
+      ship.rotation.x=-.028*Math.cos(swell);
+    }
+    if(towing) {
+      ships[0].localToWorld(stern.set(0,1.43,-3));
+      ships[1].localToWorld(bow.set(0,1.43,3));
+      rope.position.lerpVectors(stern,bow,.5);
+      rope.scale.y=stern.distanceTo(bow);
+      rope.quaternion.setFromUnitVectors(axis,bow.sub(stern).normalize());
     }
     crystals.forEach((c,i)=>{
       c.rotation.y=t*1.5;
       c.material.color.setHex(found.includes(archives[i].id)?0x9ca6c0:0x85ffff);
     });
     sky.position.copy(camera.position);
+    lantern.position.copy(camera.position);
+    lantern.position.y+=1;
     pollen.position.set(Math.sin(t*.13)*2,Math.cos(t*.3)*.65,-13);
     rings.forEach((g,i)=>{g.rotation.y=t*.43+i; g.rotation.z=Math.sin(t*.6)*.23;});
   };

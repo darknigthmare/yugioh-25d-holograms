@@ -31,6 +31,10 @@
         </nav>
       </section>
 
+      <div class="campaign-entry city-entry">
+        <div><strong>LA CITÉ DES DIX ÉTOILES</strong><p id="city-summary">Tournoi 3D · Remplissez le gant et rassemblez les six fragments du plan.</p></div>
+        <button type="button" class="btn" id="btn-city">ENTRER EN VILLE</button>
+      </div>
       <div class="campaign-entry story-entry">
         <div><strong>CAMPAGNE 3D</strong><p>Les feux du détroit · Explorez trois îles et retrouvez les équipages disparus.</p></div>
         <button type="button" class="btn" id="btn-story">ENTRER DANS L’ARCHIPEL</button>
@@ -317,6 +321,7 @@
     </div>
   </div>
 
+  <div id="city-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="La cité des dix étoiles" tabindex="-1"></div>
   <div id="story-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Les feux du détroit" tabindex="-1"></div>
 
   <div id="campaign-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="campaign-title" data-dismissible="true">
@@ -349,6 +354,7 @@
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
+        <button type="button" id="btn-result-city" class="btn hidden">RETOUR EN VILLE</button>
         <button type="button" id="btn-result-story" class="btn hidden">RETOUR À L’ARCHIPEL</button>
         <button type="button" id="btn-result-campaign" class="btn hidden">VOIR LE PARCOURS SOLO</button>
       </div>

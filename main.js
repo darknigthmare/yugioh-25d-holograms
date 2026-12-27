@@ -19,8 +19,10 @@ import {
 } from './src/ui/PublicCardAttachments.js';
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
 import './src/ui/BeaconStory.css';
+import './src/ui/StarCity.css';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
-import { getMission, buildMissionDecks } from './src/content/SoloCampaign.js';
+import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, CIRCUIT_KEY,
+  readCircuit, encodeCircuit, circuitRevision, canPlay, settle, rounds } from './src/content/StarCircuit.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
 import { chooseAIChainResponse, chooseAIResponseTarget } from './src/content/AIResponsePolicy.js';
 import { isHandPlacementDestinationLegal } from './src/ui/HandPlacement.js';
@@ -138,6 +140,7 @@ let activeCampaignMissionId = null;
 let campaignTracker = null;
 let campaignResultId = null;
 let campaignPreviousPreferences = null;
+let cityTicket = null;
 const recordedFinishedGames = new WeakSet();
 const lpAnimationFrames = new Map();
 const uiAnimationTimeouts = new Set();
@@ -728,13 +731,14 @@ const campaignController = new SoloCampaignController({
     closeDialog(document.getElementById('campaign-modal'), { restoreFocus: false });
     openDialog(startModal, document.getElementById('btn-open-campaign'));
   },
-  onLaunch: async mission => {
+  onLaunch: async (mission, ticket = null) => {
     if (!allowNewDuel()) { openDialog(startModal, resumeButton); return; }
     campaignPreviousPreferences ||= { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
     selectedGameMode = 'strict';
     selectedAiDifficulty = mission.aiDifficulty;
     selectedDuelSeries = 'single';
     activeCampaignMissionId = mission.id;
+    cityTicket = ticket;
     stopMatchClock();
     clearPersistedMatch();
     matchController = null;
@@ -742,6 +746,88 @@ const campaignController = new SoloCampaignController({
     startHologramHum();
     await initGameInstance();
   }
+});
+const cityModal = document.getElementById('city-modal');
+const cityButton = document.getElementById('btn-city');
+const cityReturn = document.getElementById('btn-result-city');
+let cityRaw = readStoredValue(CIRCUIT_KEY);
+let circuit = readCircuit(cityRaw);
+let cityWarning = '';
+function citySummary() {
+  document.getElementById('city-summary').textContent = !circuit ? 'Sauvegarde incompatible. Importez une copie valide.'
+    : circuit.history.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
+      + ' · '+circuit.stars+'/10 étoiles · '+circuit.fragments.length+'/6 fragments'
+    : 'Tournoi 3D · Remplissez le gant et rassemblez les six fragments du plan.';
+}
+citySummary();
+function saveCircuit() {
+  if (!circuit) return;
+  const data = encodeCircuit(circuit);
+  if (readStoredValue(CIRCUIT_KEY)!==cityRaw) {
+    cityWarning='Autre sauvegarde détectée. Exportez votre partie avant de recharger.';
+  } else if (writeStoredValue(CIRCUIT_KEY,data)) {
+    cityRaw=data;
+    cityWarning='';
+  } else cityWarning='En mémoire uniquement. Exportez votre tournoi.';
+  citySummary();
+}
+async function enterCity(result=null) {
+  cityModal.textContent='Ouverture du tournoi…';
+  openDialog(cityModal,cityModal);
+  const revision=dialogNavigationRevision;
+  let session;
+  const leave=()=>{
+    session?.dispose();
+    closeDialog(cityModal,{restoreFocus:false});
+  };
+  const back=()=>{ leave(); openDialog(startModal,cityButton); };
+  try {
+    const {startCity}=await import('./src/ui/StarCity.js');
+    if(revision!==dialogNavigationRevision||activeDialog!==cityModal) return;
+    session=startCity(cityModal,circuit,result,{
+      back,save:saveCircuit,warning:()=>cityWarning,
+      restore(next) {
+        if(resumingDuel || activeDuelInProgress) return false;
+        // A missing tournament file must be recoverable without deleting the
+        // suspended Duel. Only accept its matching ledger and leave the save intact.
+        const raw=readStoredValue(STORAGE_KEYS.activeDuel);
+        if(raw!==null) {
+          try {
+            const saved=readDuelSave(raw);
+            if(!cityEntry(saved.campaign?.id)) return false;
+            resolveDuelSave(saved,null,null,next);
+          } catch { return false; }
+        }
+        if(!window.confirm('Remplacer le tournoi local par cette progression ? Les autres campagnes restent inchangées.')) return false;
+        leave();
+        circuit=next;
+        saveCircuit();
+        void enterCity();
+        return true;
+      },
+      launch(id,stake) {
+        const entry=cityEntry(id);
+        const ticket={stake,round:circuit.history.length,revision:circuitRevision(circuit),resultId:crypto.randomUUID()};
+        if(!canPlay(circuit,entry,ticket)) return;
+        leave();
+        campaignController.onLaunch(entry,ticket).catch(()=>{
+          leaveCampaign();
+          openDialog(startModal,cityButton);
+          announceStatus('Impossible de lancer le tournoi. Votre mise est conservée.');
+        });
+      }
+    });
+  } catch (error) {
+    console.error(error);
+    back();
+    announceStatus('La ville n’a pas pu être chargée. Réessayez depuis le menu.');
+  }
+}
+cityButton.addEventListener('click',()=>enterCity());
+cityReturn.addEventListener('click',()=>{
+  const result={id:activeCampaignMissionId,winner:lastDuelResult?.winner,summary:cityTicket?.summary};
+  returnToConfiguration();
+  void enterCity(result);
 });
 const storyModal = document.getElementById('story-modal');
 const storyButton = document.getElementById('btn-story');
@@ -759,6 +845,9 @@ async function enterStory(result = null) {
     const { startStory } = await import('./src/ui/BeaconStory.js');
     if (revision !== dialogNavigationRevision || activeDialog !== storyModal) return;
     storySession = startStory(storyModal, campaignController.progress, result, {
+      solo: campaignController,
+      hasActiveDuel: () => activeDuelInProgress || resumingDuel || localStorage.getItem(STORAGE_KEYS.activeDuel) !== null,
+      reopen() { leave(); void enterStory(); },
       back() { leave(); openDialog(startModal,storyButton); },
       classic() { leave(); campaignController.open(); },
       launch(id) { leave(); void campaignController.launch(id); }
@@ -781,6 +870,7 @@ document.getElementById('btn-result-campaign').addEventListener('click', () => {
   campaignController.open();
 });
 function leaveCampaign() {
+  cityTicket = null;
   activeCampaignMissionId = null;
   campaignTracker = null;
   campaignResultId = null;
@@ -2887,7 +2977,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     singleStartingPlayer = campaignMission.firstPlayerId;
     matchController = null;
     pendingMatchLaunch = null;
-    campaignResultId = resume?.campaign?.resultId ?? crypto.randomUUID();
+    campaignResultId = resume?.campaign?.resultId ?? cityTicket?.resultId ?? crypto.randomUUID();
     campaignTracker = createCampaignDuelTracker(campaignResultId);
   } else if (selectedDuelSeries === 'match') {
     if (!matchLaunch) {
@@ -3152,7 +3242,11 @@ function updateUI(gameState) {
   const campaignMission = getMission(activeCampaignMissionId);
   const campaignStatus = document.getElementById('campaign-duel-status');
   campaignStatus.classList.toggle('hidden', !campaignMission);
-  if (campaignMission) {
+  if (campaignMission?.venue) {
+    campaignStatus.textContent = rounds[campaignMission.venue.index]+' · '+campaignMission.title+' · '+circuit.stars+'/10 ★'
+      +(cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
+    campaignStatus.title = 'Tournoi · '+circuit.fragments.length+'/6 fragments';
+  } else if (campaignMission) {
     const facts = campaignTracker?.snapshot(gameState) || {};
     const technical = campaignMission.objectives[0];
     const value = technical.comparison === 'distinct' ? (facts[technical.stat]?.length || 0) : (facts[technical.stat] || 0);
@@ -4404,7 +4498,7 @@ function showSavedDuel() {
   const detail = document.getElementById('duel-resume-detail');
   try {
     const state = readDuelSave(text);
-    const mode = state.campaign ? 'Défi · ' + getMission(state.campaign.id).title
+    const mode = state.campaign ? (cityEntry(state.campaign.id)?'Tournoi · ':'Défi · ') + getMission(state.campaign.id).title
       : state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
     const checkpoint = resumeCheckpointLabel(state);
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
@@ -4454,7 +4548,7 @@ function persistActiveDuel(record, selection = null) {
       const now = Date.now();
       const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
         difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
-        ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId } } : {}),
+        ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId, ...cityTicket } } : {}),
         ...(selection ? { selection } : {}), filters: duelHUD.recap.currentFilters(),
         clock: matchClock?.serialize() ?? null, savedAt: now, startedAt: duelStartedAt || now });
       if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
@@ -4516,11 +4610,12 @@ resumeButton.addEventListener('click', async () => {
       showSavedDuel();
       return;
     }
-    const { controller, launch, decks, mission } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode), campaignController.progress);
+    const { controller, launch, decks, mission } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode), campaignController.progress, circuit);
     leaveCampaign();
     if (mission) {
       campaignPreviousPreferences = { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
       activeCampaignMissionId = mission.id;
+      if (mission.venue) cityTicket = {stake:saved.campaign.stake, round:saved.campaign.round, revision:saved.campaign.revision};
     }
     selectedGameMode = saved.mode;
     selectedDuelSeries = launch ? 'match' : 'single';
@@ -4673,6 +4768,8 @@ function finishMatchAtTime() {
   document.getElementById('gameover-title').textContent = 'TEMPS ÉCOULÉ · DOUBLE DÉFAITE';
   document.getElementById('gameover-text').textContent = `Le Match n’est pas terminé après 50 minutes. La politique Swiss KDE-E attribue une défaite aux deux joueurs. Duels terminés : Vous ${result.scores.player} — ${result.scores.opponent} Adversaire.`;
   restartBtn.textContent = 'NOUVEAU MATCH';
+  restartBtn.classList.remove('hidden');
+  for (const id of ['btn-result-city','btn-result-story','btn-result-campaign']) document.getElementById(id)?.classList.add('hidden');
   document.body.classList.add('duel-ended');
   syncPendingDecisionControls();
   endTurnBtn?.classList.add('hidden');
@@ -5449,9 +5546,16 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     restartBtn.textContent = 'RECOMMENCER';
   }
 
-  document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId);
-  document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId);
-  if (activeCampaignMissionId && campaignTracker && game) {
+  cityReturn.classList.toggle('hidden', !cityTicket);
+  restartBtn.classList.toggle('hidden', Boolean(cityTicket));
+  document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
+  document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
+  if (cityTicket) {
+    cityTicket.summary = settle(circuit,{id:activeCampaignMissionId,resultId:campaignResultId,...cityTicket},result.winner || 'draw')
+      || 'Résultat déjà enregistré ou incompatible.';
+    saveCircuit();
+    gameoverText.textContent += ' '+cityTicket.summary+' '+cityWarning;
+  } else if (activeCampaignMissionId && campaignTracker && game) {
     campaignTracker.observeState(game);
     const campaignResult = campaignController.complete(activeCampaignMissionId, result.winner || 'draw', campaignTracker.snapshot(game));
     gameoverText.textContent += ` ${campaignResult.summary}`;
@@ -5469,7 +5573,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
   syncPendingDecisionControls();
   endTurnBtn?.classList.add('hidden');
   pendingAction = null;
-  openDialog(gameoverModal, restartBtn);
+  openDialog(gameoverModal, cityTicket ? cityReturn : restartBtn);
   announceStatus(`${gameoverTitle.textContent}. ${gameoverText.textContent}`);
 }
 

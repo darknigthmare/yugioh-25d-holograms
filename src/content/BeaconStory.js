@@ -140,6 +140,102 @@ export function travelState(raw, progress) {
   const found = archives.filter(d => Array.isArray(data.found) && data.found.includes(d.id)).map(d => d.id);
   const ending = nextPost(progress) === beacon && (data.ending === 'dawn' ||
     (data.ending === 'tide' && found.length === archives.length)) ? data.ending : null;
-  return { version:1, intro: data.intro === true, found, ending,
+  const state={ version:1, intro: data.intro === true, found, ending,
     spot: valid ? { x:spot.x,z:spot.z } : {x:0,z:10.7} };
+  for (const {archive,route,delivered} of errandsOf({found,letters:data.letters})) {
+    if (!route) continue;
+    state.letters??={};
+    state.letters[archive.id]={post:route.post.id,delivered};
+  }
+  if(data.morning===true && finalWatch(state)) state.morning=true;
+  return state;
+}
+
+// A letter can be redirected at its archive until a recipient accepts it.
+// Its keepsake is narrative and never grants cards, medals or Duel access.
+export const errands = [
+  {
+    title:'Les absents', prompt:'Deux passagers manquent au registre du bac. À qui confier leurs noms ?',
+    routes:[
+      { post:posts[0], action:'Prévenir les familles', reward:'Ruban de la jetée',
+        answer:'Mon frère a cousu les noms dans ce ruban. Il les portait pour qu’on ne les oublie pas. Garde-le.',
+        later:'Les familles ont noué des rubans de couleur au bout de chaque ponton.' },
+      { post:posts[2], action:'Corriger le registre', reward:'Sceau des remparts',
+        answer:'Je reconnais les deux noms. On les avait rayés à la fermeture du port. Ce sceau atteste leur passage.',
+        later:'Le nouveau registre compte enfin tous les passagers.' }
+    ]
+  },
+  {
+    title:'Un écho de trop', prompt:'La plaque vibre quand la cloche sonne. Une troisième note se cache sous les deux premières.',
+    routes:[
+      { post:posts[5], action:'Accorder les cloches', reward:'Diapason en verre',
+        answer:'La troisième note vient du fond du jardin. Tiens le diapason près de ton oreille. Tu entends les racines chanter ?',
+        later:'Les cloches des deux navires jouent désormais le même accord.' },
+      { post:posts[6], action:'Localiser la source', reward:'Fragment de balise',
+        answer:'Sous chaque dalle, il y a une balise. Celle-ci répond encore au passage des navires. Emporte ce fragment.',
+        later:'La sentinelle a dégagé les balises enfouies dans le jardin.' }
+    ]
+  },
+  {
+    title:'La signature effacée', prompt:'Une empreinte de cire subsiste au bas de l’ordre de fermeture. Où la porter ?',
+    routes:[
+      { post:posts[10], action:'Retrouver les témoins', reward:'Tresse de chanvre',
+        answer:'Les hommes du filet ont vu passer le dernier messager. Sa corde portait cette tresse. Le nœud désigne la citadelle.',
+        later:'Sur la digue, les témoins ont repris leur tour de garde.' },
+      { post:posts[11], action:'Faire lever le secret', reward:'Clef du conseil',
+        answer:'C’est mon empreinte. Ouvre la salle du conseil avec cette clef. Les prochains ordres y seront lus devant tous.',
+        later:'La salle du conseil est restée ouverte toute la nuit.' }
+    ]
+  }
+].map((quest,i)=>({...quest, archive:archives[i]}));
+
+export function errandsOf(state) {
+  return errands.map(quest=>{
+    const {archive,routes}=quest;
+    const discovered=state.found.includes(archive.id);
+    const letter=discovered && state.letters?.[archive.id];
+    const route=routes.find(item=>item.post.id===letter?.post);
+    const delivered=!!route && letter.delivered===true;
+    return {...quest,discovered,route,delivered,target:route && !delivered ? route.post : archive};
+  });
+}
+export function sendLetter(state,archive,index) {
+  const quest=errandsOf(state).find(item=>item.archive===archive);
+  const route=quest?.routes[index];
+  if(!quest?.discovered || quest.delivered || !route?.post) return false;
+  state.letters??={};
+  state.letters[archive.id]={post:route.post.id,delivered:false};
+  return true;
+}
+export function receiveLetter(state,post) {
+  const quest=errandsOf(state).find(item=>item.route?.post===post && !item.delivered);
+  if(!quest) return false;
+  state.letters[quest.archive.id].delivered=true;
+  return true;
+}
+
+const afterword=[
+  ['Mon frère est rentré. À présent, on veille ensemble.','Mon frère dort depuis l’aube. Pour la première fois, le quai est silencieux.'],
+  ['Les remparts brillent de nouveau. On entend les mouettes avant de les voir.','On apprend à reconnaître les bacs à leur sillage. Même sans feu, aucun ne nous échappe.'],
+  ['Je vais chercher une autre source pour les lentilles. On a besoin de nos réserves.','Le rempart a retrouvé sa dernière cellule. Je vais en profiter pour ouvrir la porte basse.'],
+  ['J’ai dessiné le chenal pour les novices. Le premier cours commence à marée basse.','J’ai effacé le chenal de la carte publique. Seuls nos pilotes auront le tracé.'],
+  ['Le jardin a repris ses couleurs au premier rayon du phare.','Viens voir les fleurs cette nuit. Elles s’ouvrent quand le grand feu s’éteint.'],
+  ['On a fait fondre l’ancienne cloche. La nouvelle sonnera chaque fois qu’un bac rentre à quai.','Nous testons des signaux plus discrets. Sous l’eau, une seule note franchit tout le détroit.'],
+  ['J’ai brisé le second sceau. Les registres du port sont ouverts aux familles.','Je garde les codes du chenal. La citadelle m’a confié le second sceau.'],
+  ['La ligne reste ouverte entre nos îles, de jour comme de nuit.','Les bâtisseurs ont remis leurs câbles en état. Ils peuvent nous prévenir sans allumer le phare.'],
+  ['Nous assurerons la garde avec les équipages du bac. Chacun prendra son quart.','Le chenal est invisible depuis le large. Nous pouvons rentrer au jardin.'],
+  ['Les vannes suivent les marées, maintenant. Plus jamais on ne les fermera sur un équipage.','Les balises déclenchent les vannes à l’approche du bac. J’ai enfin les mains libres.'],
+  ['On répare la digue sous la lumière du phare. Les bâtisseurs ont voulu travailler avec nous.','Le filet est rangé. Les bâtisseurs savent retrouver leur chemin, même dans la brume.'],
+  ['Nous voterons demain le partage des tours de garde. Je te réserve une place.','J’ai confié la garde du chenal aux bâtisseurs. La citadelle ne décidera plus seule.']
+];
+export function postscript(state,post) {
+  if(!state.ending) return '';
+  const route=errandsOf(state).find(q=>q.delivered && q.route.post===post)?.route;
+  return [afterword[post.index][state.ending==='tide'?1:0],route?.later].filter(Boolean).join(' ');
+}
+export function finalWatch(state) {
+  const quests=errandsOf(state);
+  if(!state.ending || !quests.every(q=>q.delivered)) return null;
+  return ['Le premier matin', quests.map(q=>q.route.later).join(' ')+(state.ending==='dawn'
+    ? ' Au lever du jour, le cadet vient prendre ta relève.' : ' Au lever du jour, le bac reprend la mer sans bruit.')];
 }

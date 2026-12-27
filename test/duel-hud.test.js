@@ -563,3 +563,15 @@ test('A returned Xyz target keeps the control and banishment history without bei
     assert.match(entry.lines[1],/La cible initiale a quitté le Terrain/);
   }
 });
+
+test('Xyz transfer lists the return to Extra in resolution order without inspecting occupants',()=>{
+  const from={owner:'player',zoneType:'main',zoneIndex:2};
+  for (const extraDeckLinks of [[3],[1],[2,2],[3,4],['3'],null]) {
+    const {hud}=fixture();
+    hud.handle({type:'xyz-transfer-interrupted',from,nativeTransfer:true,hidden:false,faceDown:false,
+      resolved:true,linkNumber:1,controlLinks:[4],extraDeckLinks,get card(){return trap();}});
+    const [entry]=hud.recap.timeline.entries('zone');
+    assert.equal(entry.lines[0].includes('Maillon 4 contrôle modifié · Maillon 3 retour à l’Extra Deck'),
+      extraDeckLinks?.length===1 && extraDeckLinks[0]===3);
+  }
+});

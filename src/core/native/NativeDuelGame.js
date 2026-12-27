@@ -986,10 +986,10 @@ export class NativeDuelGame {
       // Do not unlock a following command until this batch's intermediate
       // saves are complete. A listener might otherwise submit the next turn.
       const publishing = firstLive < batch.messages.length && transitions.size > 0;
-      if (!publishing) {
-        if (playerCommand) this._checkpoint();
-        else if (priority) this._checkpoint({priority});
-      } else if (playerCommand) this.isResolvingAction = true;
+      if (playerCommand) {
+        if (publishing) this.isResolvingAction = true;
+        else this._checkpoint();
+      }
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
       for (let offset=firstLive; offset<batch.messages.length; offset++) {
@@ -1009,7 +1009,9 @@ export class NativeDuelGame {
           if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
         }
       }
-      if (publishing && !this._duelEnded && batch.status !== S.END) {
+      // A priority checkpoint consumes the whole batch on replay. Publish
+      // targets before saving, even if this batch has no Chain transition.
+      if ((publishing || priority) && !this._duelEnded && batch.status !== S.END) {
         if (playerCommand) {
           this.isResolvingAction = false;
           this._checkpoint();

@@ -662,7 +662,7 @@ async function transferAcrossField(t, {first,source,copy,zone,extra,mode}) {
     assert.deepEqual(game.playerExtraDeck.map(c => +c.id),[destination ? shark : dragon]);
     assert.deepEqual([previews,actual],[[],[]]);
     assert.deepEqual(receipts,[{type:'xyz-transfer-interrupted',nativeTransfer:true,resolved:true,linkNumber:1,
-      from:locs[destination],hidden:false,faceDown:false}]);
+      from:locs[destination],extraDeckLinks:[2],hidden:false,faceDown:false}]);
   } else {
     expected[destination].push(expected[source].splice(copy,1)[0]);
     assert.deepEqual([0,1].map(i => ids(stack(i).xyzMaterials)),expected);
@@ -759,6 +759,7 @@ for (const turns of [2,3]) for (const departures of [0,1,2]) {
       const {receipt,notices} = await multipleSwitches(t,{first,source,copy:source,zone:4,extra:!!source,turns,departures});
       assert.deepEqual(receipt.controlLinks,Array.from({length:turns},(_,i) => 1+turns+departures-i));
       assert.ok(notices.every(n => n.text.startsWith('Contrôle modifié sur '+turns+' Maillons.')));
+      assert.deepEqual(receipt.extraDeckLinks,departures ? Array.from({length:departures},(_,i)=>1+departures-i) : undefined);
       assert.equal(!!receipt.secondFrom,departures===2);
     });
   }
@@ -826,6 +827,10 @@ for (const departures of [1,2]) for (let fill=0;fill<=departures;fill++) {
     test(`Xyz with ${departures} evacuations and ${fill} reoccupied slots, ${first} starts`, async t => {
       const source = Number(first === 'player');
       const receipt = await reoccupy(t,{first,source,slots:[0,1],revival:97077563,departures,fill});
+      const last=2+Math.max(1,fill);
+      assert.deepEqual(receipt.extraDeckLinks,departures===1?[last]:[last+1,last]);
+      assert.ok(Object.isFrozen(receipt.extraDeckLinks));
+      assert.doesNotMatch(JSON.stringify(receipt),/sequence|code|uid|card|overlay/i);
       assert.equal(Number(!!receipt.reoccupied)+Number(!!receipt.secondReoccupied),fill);
     });
   }
@@ -1082,6 +1087,7 @@ for (const turns of [1,2]) for (const first of ['player','opponent']) for (const
       assert.equal(arrival.slots[0].zoneIndex,destination);
       assert.equal(receipt.type,'xyz-transfer-interrupted');
       assert.deepEqual(receipt.controlLinks,turns===1?[4]:[5,4]);
+      assert.equal(receipt.extraDeckLinks,undefined);
       assert.deepEqual(receipt.temporaryLinks,[3]);
       assert.deepEqual(receipt.returnLinks,returned?[2]:undefined);
       assert.equal(!!receipt.reoccupied,destination===0);

@@ -58,20 +58,23 @@ function validHistory(links, minimum) {
     && Array.from(links).every((n,i) => Number.isInteger(n) && n >= 2 && n <= 255 && (!i || n < links[i-1]));
 }
 
-function transferHistory({controlLinks,exchangeLinks,temporaryLinks,returnLinks,type,linkNumber}) {
+function transferHistory({extraDeckLinks,controlLinks,exchangeLinks,temporaryLinks,returnLinks,type,linkNumber}) {
   const swaps = validHistory(exchangeLinks, 1);
+  const extra = type === 'xyz-transfer-interrupted' && validHistory(extraDeckLinks, 1)
+    && extraDeckLinks.at(-1) > linkNumber;
   const temporary = type === 'xyz-transfer-interrupted' && validHistory(temporaryLinks, 1)
     && temporaryLinks.at(-1) > linkNumber;
   const returned = temporary && validHistory(returnLinks, 1) && returnLinks.at(-1) > linkNumber
     && returnLinks[0] <= temporaryLinks[0];
-  const controls = validHistory(controlLinks, swaps || temporary ? 1 : 2);
-  if (temporary || (controls && swaps)) {
+  const controls = validHistory(controlLinks, swaps || temporary || extra ? 1 : 2);
+  if (extra || temporary || (controls && swaps)) {
     // Interleaving matters. Grouping by effect would tell the wrong story.
     const steps = [...new Set([...(controls ? controlLinks : []), ...(swaps ? exchangeLinks : []),
-      ...(temporary ? temporaryLinks : []), ...(returned ? returnLinks : [])])].sort((a,b) => b-a);
+      ...(extra ? extraDeckLinks : []), ...(temporary ? temporaryLinks : []), ...(returned ? returnLinks : [])])].sort((a,b) => b-a);
     return steps.map(n => ' · Maillon ' + n + ' ' + [
       swaps && exchangeLinks.includes(n) && 'zones échangées',
       controls && controlLinks.includes(n) && 'contrôle modifié',
+      extra && extraDeckLinks.includes(n) && 'retour à l’Extra Deck',
       temporary && temporaryLinks.includes(n) && 'bannissement temporaire',
       returned && returnLinks.includes(n) && 'retour sans rétablir la cible'
     ].filter(Boolean).join(' et ')).join('');

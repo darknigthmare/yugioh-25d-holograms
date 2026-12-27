@@ -1,5 +1,6 @@
 import { TRAVEL_KEY, islands, destinations, posts, beacon, archives, endings, approach,
-  distance, landAt, step, routeTo, nextPost, travelState } from '../content/BeaconStory.js';
+  distance, landAt, step, routeTo, nextPost, travelState, errandsOf, sendLetter, receiveLetter, postscript, finalWatch } from '../content/BeaconStory.js';
+import { encodeVoyage, readVoyage, restoreVoyage, travelFileLimit } from '../content/BeaconBackup.js';
 import { getMissionStatus } from '../content/SoloCampaign.js';
 import { playClick, playActivation, playDrawCard, playHarbourSound } from '../audio.js';
 import { createBeaconStage } from './BeaconStage.js';
@@ -42,7 +43,7 @@ const layout = `
 export function startStory(root, progress, result, actions) {
   const $ = sel => root.querySelector(sel);
   root.innerHTML=layout;
-  let storage = true;
+  let storage = true, replaced = false;
   try {
     const raw=localStorage.getItem(TRAVEL_KEY);
     if(raw) {
@@ -55,6 +56,7 @@ export function startStory(root, progress, result, actions) {
   const current=nextPost(progress);
   const wins=current.index??posts.length;
   const saved = () => {
+    if(replaced) return;
     notebook=state;
     try {
       if(storage) localStorage.setItem(TRAVEL_KEY, JSON.stringify(state));
@@ -67,17 +69,20 @@ export function startStory(root, progress, result, actions) {
   const game=$('.voyage-game'), film=$('.voyage-cut'), talk=$('.voyage-talk'), panel=$('.voyage-panel');
   const alert=$('.voyage-alert'),canvas=$('canvas'),stick=$('.voyage-stick'), action=$('[data-do="act"]');
   const map=$('.voyage-radar svg');
-  let view, focus, elapsed=0, followUp, duration=0;
+  let view, focus, elapsed=0, duration=0, morningFilm=false;
   let yaw=0,zoom=1,waypoints=[],destination=null,nearest=null,frame,previous=0;
   let drag=null,joystick=null,stage,lost=false,disposed=false;
   const keys=new Set();
-  const goal = () => state.ending ? archives.find(a=>!state.found.includes(a.id)) || beacon : current;
+  let quests, questPosts;
+  const goal = () => state.ending ? quests.find(q=>!q.delivered)?.target || beacon : current;
   function refresh() {
+    quests=errandsOf(state);
+    questPosts=quests.filter(q=>q.route && !q.delivered).map(q=>q.target.index);
     $('.voyage-count').textContent=`${pad(wins)} / 12 lentilles   ·   ${state.found.length} / 3 archives`;
     const plot=d=>`cx="${d.x}" cy="${d.z}"`;
     map.innerHTML=`<path d="M0 0L-30 -33H30Z" fill="none" stroke="#fdd396" stroke-width="2"/>
       ${islands.map(i=>`<circle ${plot(i)} r="15" fill="#435365" stroke="#afaaa0"/>`).join('')}
-      ${destinations.map(d=>`<circle ${plot(d)} r="${d===goal()?3.7:1.55}" fill="${d===goal()?'#ffd060':d.kind==='archive'?'#95fff4':'#e0e6ea'}"/>`).join('')}
+      ${destinations.map(d=>`<circle ${plot(d)} r="${d===goal()?3.7:1.55}" fill="${d===goal()?'#ffd060':d.kind==='archive'||questPosts.includes(d.index)?'#95fff4':'#e0e6ea'}"/>`).join('')}
       <path data-player d="M0 -5L-3.7 4L0 2L3.7 4Z" fill="white" stroke="#192238" stroke-width="1"/>`;
   }
   refresh();
@@ -92,7 +97,7 @@ export function startStory(root, progress, result, actions) {
     game.hidden=next!=='walk';
     film.hidden=next!=='film';
     talk.hidden=next!=='talk';
-    panel.hidden=next!=='map' && next!=='help';
+    panel.hidden=!['map','help','quests','backup'].includes(next);
     if(!panel.hidden) panel.scrollTop=0;
     if(!talk.hidden) talk.scrollTop=0;
     if(next!=='walk') { destination=null; waypoints=[]; }
@@ -104,12 +109,12 @@ export function startStory(root, progress, result, actions) {
     state.intro=true;
     saved(); refresh(); show('walk'); updateHud();
   }
-  function cut(d,[title,text],done=explore) {
+  function cut(d,[title,text],morning=false) {
+    morningFilm=morning;
     const label=d===beacon?'Épilogue':d?`Acte ${islands[d.region].act}  /  ${pad(d.index+1)}`:'Prologue';
     film.querySelector('article').innerHTML=`<small>${label}</small><h2>${title}</h2><p>${text}</p>`;
     duration=Math.max(6,text.length/17);
     film.querySelector('progress').value=0;
-    followUp=done;
     show('film',d);
     playHarbourSound('bell');
     playActivation(d?'field':'quick');
@@ -125,36 +130,120 @@ export function startStory(root, progress, result, actions) {
   function speak(d) {
     if(d===beacon) {
       if(wins!==12) dialogue(d,`Il reste ${12-wins} lentilles à rallumer. Rendez-vous auprès de l’adversaire indiqué sur la carte.`);
-      else dialogue(d,'Le port attend. Quel signal faut-il envoyer ?'+
-        (state.found.length<3?' Il manque des archives pour comprendre le code des bâtisseurs.':''),
-        [['dawn','Allumer le grand feu'],...(state.found.length===3?[['tide','Suivre les archives']]:[])]);
+      else {
+        const choices=[['dawn','Allumer le grand feu']];
+        if(state.found.length===3) choices.push(['tide','Suivre les archives']);
+        const bonus=finalWatch(state);
+        if(bonus) choices.unshift(['watch',(state.morning?'Revoir · ':'')+bonus[0]]);
+        dialogue(d,(state.ending?'Les navires sont rentrés. Vous pouvez revoir le dénouement.':'Le port attend. Quel signal faut-il envoyer ?')+
+          (state.found.length<3?' Il manque des archives pour comprendre le code des bâtisseurs.':'')+
+          (bonus?' Vos trois souvenirs racontent la suite.':''),choices);
+      }
     } else if (d.kind==='archive') {
       if(!state.found.includes(d.id)) {
         state.found.push(d.id); saved(); refresh(); playDrawCard();
       }
-      dialogue(d,d.text,[],`Archive · ${state.found.length} sur 3`);
+      const q=quests[d.region];
+      const hint=q.delivered?`Souvenir reçu · ${q.route.reward}`:q.route?`Destinataire · ${q.target.title}`:'Choisir un destinataire';
+      const note=q.delivered?'':q.route?' Votre lettre attend sa remise.':' Vous pouvez confier une lettre à un poste de l’île.';
+      dialogue(d,d.text+note,[['letter',hint]],`Archive · ${state.found.length} sur 3`);
     } else {
       const status=getMissionStatus(progress,d.id);
-      if (!status.unlocked) dialogue(d,`Le poste est fermé. Remportez d’abord « ${current.mission.title} » auprès de l’adversaire indiqué sur la carte.`);
-      else dialogue(d,status.completed?d.lines[2]:d.lines[0],
-        [['brief',status.completed?'Relever le défi':'Écouter la suite'],['tip','Conseil de duel']],d.mission.title);
+      const quest=quests.find(q=>!q.delivered && q.route?.post===d);
+      const replies=quest?[['deliver',`Remettre la lettre · ${quest.title}`]]:[];
+      if (!status.unlocked) dialogue(d,`Le poste est fermé. Remportez d’abord « ${current.mission.title} » auprès de l’adversaire indiqué sur la carte.`,replies);
+      else dialogue(d,postscript(state,d)||(status.completed?d.lines[2]:d.lines[0]),
+        [...replies,['brief',status.completed?'Relever le défi':'Écouter la suite'],['tip','Conseil de duel']],d.mission.title);
     }
   }
-  function journal(help=false) {
-    const mark=d=>d.kind==='duel'?d.index<wins?'✓':pad(d.index+1):d===beacon?'✧':state.found.includes(d.id)?'✓':'◇';
+  function letter() {
+    const q=quests[focus.region];
+    if(q.delivered) {
+      dialogue(focus,q.route.answer,[],`Souvenir · ${q.route.reward}`);
+      return;
+    }
+    const replies=q.routes.map((route,i)=>['route-'+i,route.action+' · '+route.post.title]);
+    if(q.route) replies.unshift(['follow','Rejoindre · '+q.target.title]);
+    dialogue(focus,q.prompt+' Vous pouvez changer de destinataire ici avant la remise.',replies,q.title);
+  }
+  function deliver() {
+    const q=quests.find(item=>!item.delivered && item.route?.post===focus);
+    if(!q || !receiveLetter(state,focus)) return;
+    saved(); refresh(); playHarbourSound('bell');
+    const bonus=finalWatch(state);
+    dialogue(focus,q.route.answer+(bonus?' Les trois souvenirs sont réunis. Retrouve le feu central.':''),
+      [['quests','Mes souvenirs'],['speak','Poursuivre la discussion']],`Souvenir reçu · ${q.route.reward}`);
+  }
+  function notices() {
+    const count=quests.filter(q=>q.delivered).length;
+    const hint=count===3?'Toutes les lettres ont été remises. Vous pouvez retourner auprès des destinataires ou relire les archives.':
+      'Lisez chaque archive, choisissez un destinataire et apportez-lui la lettre. Les étoiles turquoise indiquent les livraisons. Même un poste fermé accepte son courrier.';
+    return `<p>${count}/3 souvenirs · ${hint}</p>
+      <div class="voyage-itinerary voyage-letters">${quests.map(q=>`<section>
+        <small>${q.delivered?'Souvenir reçu':q.route?'Lettre en route':q.discovered?'À confier':'À découvrir'}</small>
+        <h3>${q.title}</h3>
+        ${q.delivered?`<strong>${q.route.reward}</strong><p>${q.route.answer}</p>`:`<p>${q.discovered?q.prompt:islands[q.archive.region].title}</p>`}
+        ${q.route?`<button data-go="${q.route.post.id}"><b>${q.delivered?'✓':'★'}</b>${q.route.post.title}</button>`:''}
+        <button data-go="${q.archive.id}"><b>◇</b>${q.archive.title}</button></section>`).join('')}</div>
+      <p>${state.morning?'Retournez au feu central pour revoir « Le premier matin ».':state.ending && count===3?'Le premier matin · Une scène vous attend au feu central.':'Réunissez trois souvenirs et terminez l’histoire pour découvrir une scène au feu central.'}</p>
+      ${state.ending && count===3?'<button data-go="beacon">Rejoindre le feu central</button>':''}`;
+  }
+  function journal(tab='map') {
+    const mark=d=>d.kind==='duel'?questPosts.includes(d.index)?'★':d.index<wins?'✓':pad(d.index+1):d===beacon?'✧':state.found.includes(d.id)?'✓':'◇';
+    const tabs={map:'Carte',quests:'Quêtes',backup:'Sauvegarde',help:'Aide'};
     panel.innerHTML=`<section><button class="voyage-close" data-do="walk" aria-label="Reprendre l’exploration">×</button>
-      <small>Les feux du détroit</small><h2>${help?'Commandes':'Carnet de voyage'}</h2>`+(help?`
+      <small>Les feux du détroit</small><h2>Carnet de voyage</h2>
+      <nav class="voyage-tabs" aria-label="Carnet">${Object.entries(tabs).map(([id,title])=>
+        `<button data-do="${id}" aria-pressed="${id===tab}">${title}</button>`).join('')}</nav>`+
+      (tab==='quests'?notices():tab==='backup'?`
+      <p>Transférez la position, les archives, les lettres, les souvenirs, le dénouement et les médailles du parcours solo. Les duels en cours, les Decks et la collection restent sur cet appareil.</p>
+      <p>Pour changer d’appareil, exportez le fichier JSON, puis importez-le dans le carnet de destination. L’import remplace le voyage et les résultats du parcours après confirmation.</p>
+      <button data-do="export">Exporter le voyage</button> <button data-do="import">Importer un voyage</button>
+      <input type="file" accept=".json,application/json" aria-label="Fichier du voyage" hidden>
+      <p class="voyage-notice" role="status"></p>`:tab==='help'?`
       <p>Déplacez-vous avec les flèches, ZQSD, WASD ou le joystick tactile. Maintenez Maj pour courir. Glissez sur le décor pour tourner la caméra ou utilisez J et L. La molette règle le recul.</p>
       <p>Appuyez sur E près d’une personne ou d’une archive. Touchez une silhouette, la destination dorée ou un lieu du carnet pour vous y rendre. Un mouvement manuel interrompt le trajet.</p>
-      <p>M ouvre le carnet. Échap revient à l’exploration. Les douze duels et médailles sont partagés avec le parcours solo. La position et les archives restent dans ce navigateur.</p>
+      <p>M ouvre le carnet. Échap revient à l’exploration. Les douze duels et médailles sont partagés avec le parcours solo. L’onglet Sauvegarde permet de transférer le voyage.</p>
       <button data-do="intro">Revoir le prologue</button> <button data-do="classic">Défis et médailles</button>`:`
-      <p>${wins}/12 lentilles · ${state.found.length}/3 archives${state.ending?' · '+endings[state.ending][0]:''}</p>
+      <p>${wins}/12 lentilles · ${state.found.length}/3 archives · ${quests.filter(q=>q.delivered).length}/3 souvenirs${state.ending?' · '+endings[state.ending][0]:''}</p>
       <p>Choisissez une destination. Le trajet est libre. Les duels se débloquent dans l’ordre des victoires.</p>
       <div class="voyage-itinerary">${islands.map((i,r)=>`<section><small>Acte ${i.act} · ${i.chapter}</small><h3>${i.title}</h3>
         ${destinations.filter(d=>d.region===r).map(d=>`<button data-go="${d.id}" ${d===goal()?'aria-current="step"':''}>
           <b>${mark(d)}</b>${d.title}${d.index>wins?' · fermé':''}</button>`).join('')}</section>`).join('')}</div>
       <button data-do="classic">Défis et médailles</button> <button data-do="intro">Revoir le prologue</button>`)+`</section>`;
-    show(help?'help':'map');
+    show(tab);
+    panel.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  }
+  function download() {
+    const notice=$('.voyage-notice');
+    try {
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([encodeVoyage(state,progress)],{type:'application/json'}));
+      link.download='les-feux-du-detroit-'+new Date().toISOString().slice(0,10)+'.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+      notice.textContent='Fichier préparé. Conservez-le pour retrouver votre voyage.';
+    } catch {notice.textContent='Impossible de préparer le fichier. Réessayez depuis ce carnet.';}
+  }
+  async function upload(input) {
+    const file=input.files?.[0], notice=$('.voyage-notice');
+    input.value='';
+    if(!file) return;
+    if(file.size>travelFileLimit) {notice.textContent='Fichier trop volumineux. Maximum 1,5 Mo.'; return;}
+    let backup;
+    try {backup=readVoyage(await file.text());} catch {backup=null;}
+    if(disposed || !panel.contains(input)) return;
+    if(!backup) {notice.textContent='Fichier de voyage invalide ou incompatible. Utilisez l’export du carnet.'; return;}
+    let status;
+    try {status=restoreVoyage(backup,actions,localStorage,question=>window.confirm(question));}
+    catch {status='failed';}
+    if(status==='saved') {
+      replaced=true;
+      notebook=backup.travel;
+      actions.solo.renderSummary();
+      actions.reopen();
+    } else notice.textContent=status==='blocked'?'Terminez le duel en cours ou suspendu avant l’import.':
+      status==='cancelled'?'Import annulé. Votre voyage reste inchangé.':'Échec de l’import. Vérifiez le stockage du navigateur.';
   }
   function travel(d) {
     if (!d) return;
@@ -175,16 +264,36 @@ export function startStory(root, progress, result, actions) {
     else travel(goal());
   }
   function back() {
-    if(view==='film') followUp();
-    else if(view==='walk') actions.back();
+    if(view==='walk') actions.back();
     else explore();
   }
   function command(id) {
     switch(id) {
       case 'back': case 'next': back(); break;
       case 'walk': explore(); break;
-      case 'map': journal(); break;
-      case 'help': journal(true); break;
+      case 'map': case 'help': case 'quests': case 'backup': journal(id); break;
+      case 'export': download(); break;
+      case 'import': panel.querySelector('input').click(); break;
+      case 'letter': letter(); break;
+      case 'route-0': case 'route-1':
+        if(sendLetter(state,focus,id==='route-0'?0:1)) {
+          saved(); refresh();
+          const q=quests[focus.region];
+          dialogue(focus,`Rendez-vous au poste « ${q.target.title} ». Votre choix sera définitif à la remise.`,
+            [['follow','Rejoindre le destinataire'],['letter','Changer de destinataire']],q.title);
+        }
+        break;
+      case 'follow': travel(quests[focus.region].target); break;
+      case 'deliver': deliver(); break;
+      case 'speak': speak(focus); break;
+      case 'watch': {
+        const bonus=finalWatch(state);
+        if(focus===beacon && bonus) {
+          state.morning=true;
+          saved(); cut(beacon,bonus,true);
+        }
+        break;
+      }
       case 'classic': actions.classic(); break;
       case 'intro': cut(null,intro); break;
       case 'act': interact(); break;
@@ -197,6 +306,7 @@ export function startStory(root, progress, result, actions) {
         break;
       case 'dawn': case 'tide':
         if(focus===beacon && wins===12 && (id==='dawn'||state.found.length===3)) {
+          if(state.ending!==id) delete state.morning;
           state.ending=id; saved(); cut(beacon,endings[id]);
         }
         break;
@@ -254,10 +364,11 @@ export function startStory(root, progress, result, actions) {
     }
     if (view==='film') {
       film.querySelector('progress').value=elapsed/duration;
-      if(elapsed>=duration) followUp();
+      if(elapsed>=duration) explore();
     }
     // Pause the world under the opaque journal or the controls.
-    if(panel.hidden || !still) stage.draw({spot:state.spot,yaw,focus,view,elapsed,dt,zoom,ending:state.ending});
+    if(panel.hidden || !still) stage.draw({spot:state.spot,yaw,focus,view,elapsed,dt,zoom,ending:state.ending,questPosts,
+      morning:view==='film'?morningFilm:!!state.morning});
     still=!panel.hidden;
     frame=requestAnimationFrame(animate);
   }
@@ -282,6 +393,7 @@ export function startStory(root, progress, result, actions) {
     on(root,'keydown',e=>{ if(e.key==='Escape') actions.back(); });
     return {dispose(){cancel.abort();root.replaceChildren();}};
   }
+  on(panel,'change',e=>{ if(e.target.type==='file') void upload(e.target); });
   on(root,'click',event=>{
     const button=event.target.closest('button');
     if(!button) return;
@@ -293,8 +405,8 @@ export function startStory(root, progress, result, actions) {
     if(e.ctrlKey||e.altKey||e.metaKey) return;
     const key=e.key.toLowerCase();
     if(key==='escape') { e.preventDefault(); if(!e.repeat) back(); return; }
-    if(key==='m' && (view==='walk'||view==='map')) {
-      e.preventDefault(); if(!e.repeat) view==='map'?explore():journal(); return;
+    if(key==='m' && (view==='walk'||!panel.hidden)) {
+      e.preventDefault(); if(!e.repeat) panel.hidden?journal():explore(); return;
     }
     if(view!=='walk') return;
     if(key==='e') { e.preventDefault(); if(!e.repeat) interact(); }

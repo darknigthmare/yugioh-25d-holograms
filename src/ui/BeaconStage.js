@@ -1,93 +1,92 @@
 import * as T from 'three';
 import { buildLandscape } from './BeaconLandscape.js';
-import { islands, destinations, posts, beacon, distance } from '../content/BeaconStory.js';
+import { islands, destinations, posts, beacon, archives, distance } from '../content/BeaconStory.js';
 import { AdaptiveQuality, adaptiveBuffer, resolutionMode } from './ArenaBenchmark.js';
+import { createTravellerParts, traveller } from './BeaconTraveller.js';
 
-
-
-// Joint pivots at the hips, knees, shoulders and elbows. Clothing is shared
-// by anonymous projections of the existing duelists, with no card artwork.
-function traveller(player, tint, parts, rank) {
-  const root = new T.Group(), body = new T.Group();
-  root.add(body);
-  const gold = parts.gold, navy = parts.dark;
-  const fabric = new T.MeshStandardMaterial({ color:tint, roughness:.74, flatShading:true });
-  function add(owner, geometry, material, x,y,z, w,h,d, tilt=0,roll=0) {
-    const m = new T.Mesh(geometry,material);
-    m.position.set(x,y,z); m.scale.set(w,h,d); m.rotation.set(tilt,0,roll);
-    m.castShadow=true;
-    owner.add(m);
-    return m;
-  }
-  function joint(parent,x,y,z) {
-    const group = new T.Group();
-    group.position.set(x,y,z); parent.add(group);
-    return group;
-  }
-  const {tube,orb,cone,block,shine}=parts;
-  const head = joint(body,0,1.58,0);
-  add(head,orb,navy,0,.115,.014,.19,.211,.19);
-  add(head,orb,fabric,0,.155,-.045,.223,.275,.21);
-  add(head,cone,fabric,0,.318,-.055,.186,.235,.164,-.46);
-  add(head,orb,gold,0,.16,.146,.169,.087,.07);
-  add(head,orb,shine,0,.17,.19,.112,.017,.041);
-  add(head,block,gold,0,.236,.153,.085,.085,.042,0,.78);
-  add(body,tube,fabric,0,1.16,0,.315,.62,.207,Math.PI);
-  add(body,tube,navy,0,.90,0,.3,.28,.234);
-  add(body,tube,gold,0,1.02,0,.263,.077,.21);
-  add(body,block,gold,0,1.22,.195,.13,.13,.03,0,.78);
-  add(body,tube,fabric,0,1.475,0,.343,.174,.26);
-  add(body,tube,gold,0,1.4,0,.342,.038,.257);
-  if(rank===1) {
-    for(const dir of [-1,1]) add(head,cone,gold,dir*.15,.35,-.054,.075,.32,.076,-.8,-dir*.28);
-    add(head,block,navy,0,.011,.183,.21,.062,.1,.33);
-  }
-  if(rank===2) {
-    add(head,tube,gold,0,.236,-.03,.38,.045,.36);
-    add(head,cone,fabric,0,.38,-.04,.4,.32,.36);
-  }
-  if(rank===3) {
-    for(let i=-2;i<=2;i++) add(head,cone,gold,i*.074,.31,.093,.052,.34-.036*Math.abs(i),.05,-.38,-i*.18);
-    add(body,block,shine,0,1.22,.21,.067,.067,.03,0,.78);
-  }
-  const cloak = joint(body,0,1.46,-.135);
-  add(cloak,tube,fabric,0,-.565,-.114,.43,1.12,.235,.16);
-  add(cloak,tube,gold,0,-1.11,-.2,.43,.042,.237,.16);
-  for (const [dy,size] of [[-.35,.25],[-.65,.115]]) {
-    add(cloak,block,gold,0,dy,-.411-.16*dy,size,size,.05,.16,.785);
-    add(cloak,block,navy,0,dy,-.433-.16*dy,size*.68,size*.68,.05,.16,.785);
-  }
-  const limbs=[-1,1].map(s=>{
-    const leg=joint(body,s*.132,.893,0), shin=joint(leg,0,-.415,0);
-    add(leg,tube,navy,0,-.207,0,.105,.425,.116,Math.PI);
-    add(shin,tube,navy,0,-.19,0,.098,.39,.11,Math.PI);
-    add(shin,tube,gold,0,-.155,0,.105,.034,.112);
-    add(shin,orb,navy,0,-.407,.045,.112,.079,.17);
-    const arm=joint(body,s*.302,1.389,0), forearm=joint(arm,0,-.312,0);
-    add(arm,orb,fabric,s*.023,-.043,0,.159,.18,.176);
-    add(arm,tube,navy,0,-.17,0,.111,.31,.117,Math.PI);
-    add(forearm,tube,fabric,0,-.114,0,.109,.266,.117);
-    add(forearm,tube,gold,0,-.226,0,.112,.054,.116);
-    add(forearm,orb,navy,0,-.306,0,.077,.104,.09);
-    if (s===-1) add(forearm,block,shine,-.103,-.126,0,.045,.131,.341,-.34);
-    return {leg,shin,arm,forearm,s};
-  });
-  return {root,update(t,walk,gesture) {
-    const breath=Math.sin(t*2.6);
-    body.position.y=.008*breath+.055*Math.abs(Math.sin(walk.phase))*walk.weight;
-    body.rotation.y=.096*Math.sin(walk.phase)*walk.weight;
-    cloak.rotation.x=.1+.29*walk.weight+.045*Math.sin(t*3);
-    head.rotation.x=(gesture ? .08*Math.sin(t*5):0)+.033*breath;
-    head.rotation.y=(player ? .04 : .15)*Math.sin(t*1.6);
-    for(const {leg,shin,arm,forearm,s} of limbs) {
-      const swing=Math.sin(walk.phase)*s*walk.weight;
-      leg.rotation.x=.53*swing-.08*walk.weight;
-      shin.rotation.x=.62*Math.max(0,Math.cos(walk.phase)*s)*walk.weight;
-      arm.rotation.z=s*(.22+.04*breath);
-      arm.rotation.x=-.44*swing-(s===1&&gesture ? .86+.26*breath:0);
-      forearm.rotation.x=-(s===-1&&!player ? .91:.23)-(s===1&&gesture ? .91:0);
+// Begin with the restored lens, then cut to the object in the dialogue.
+export function beaconShot(eye, look, focus, elapsed, portrait, reduced, ending, morning=false) {
+  const a=T.MathUtils.smoothstep(elapsed,0,3.1);
+  const b=reduced ? .55 : T.MathUtils.smoothstep(elapsed,3.1,6.1);
+  const island=islands[focus?.region??0];
+  if(morning) {
+    const dawn=reduced ? 1 : T.MathUtils.smoothstep(elapsed,0,6);
+    // Portrait gets a full aerial view of the three islands instead of
+    // cropping the outer two at the left and right edges.
+    if(portrait) eye.set(-11+15*dawn,146-13*dawn,154-8*dawn);
+    else eye.set(-10+18*dawn,53-14*dawn,53-4*dawn);
+    look.set(0,2,-17);
+  } else if(!focus) {
+    const t=reduced ? .55 : T.MathUtils.smoothstep(elapsed,0,6);
+    eye.set(-9+8*t,10-5*t,21-8*t);
+    look.set(-1+t,3.6-t*1.45,-1+4*t);
+  } else if(!reduced && elapsed<3.1) {
+    const angle=(a-.45)*(focus.index%2===1?-1:1)*1.25;
+    eye.set(island.x+Math.sin(angle)*9.4,4.7+a*2.7,island.z+Math.cos(angle)*9.4);
+    look.set(island.x,5,island.z);
+  } else if(focus.id===beacon.id) {
+    const tide=ending==='tide';
+    if(portrait) eye.set(16+b*3,10+b*3,-19+b);
+    else eye.set(tide?10+3*b:2+b*4,17+b*3,-18-b);
+    look.set(-.6,.65,-23);
+  } else switch(focus.index) {
+    case 0:
+      eye.set(13-b,6+b*2,-20);
+      look.set(4,1,-22);
+      break;
+    case 1:
+      eye.set(6-3*b,1.75,-29.5);
+      look.set(4,1.9,-22);
+      break;
+    case 2: case 6: {
+      const archive=archives[focus.region];
+      eye.set(archive.x+3-2*b,2.6-b,archive.z+4.6-b);
+      look.set(archive.x,1.43,archive.z);
+      break;
     }
-  }};
+    case 3:
+      eye.set(-25-b*5,12-3*b,-16-2*b);
+      look.set(-30,4.5,-33);
+      break;
+    case 4:
+      eye.set(1+5*b,13-b,-15.5-b);
+      look.set(-.6,.4,-23);
+      break;
+    case 5:
+      eye.set(-15+3*b,4.4+3*b,-20);
+      look.set(-4.7,1.45,-24);
+      break;
+    case 7:
+      eye.set(-8+b*9,13,-24-b);
+      look.set(15+15*b,4,-33);
+      break;
+    case 8:
+      eye.set(16-b*3,8+3*b,-25.5);
+      look.set(2,.8,-22);
+      break;
+    case 9:
+      eye.set(.4,2+1.6*b,-18.3);
+      look.set(-.6,-.78,-23);
+      break;
+    case 10:
+      eye.set(-13+2*b,8,-20.4);
+      look.set(-6,.4,-24);
+      break;
+    default:
+      eye.set(30+3*b,6-b,-27-b);
+      look.set(30,5.55,-33);
+  }
+}
+
+function questStar() {
+  const shape=new T.Shape();
+  for(let i=0;i<10;i++) {
+    const angle=i*Math.PI/5, r=i%2 ? .115 : .27;
+    const x=Math.sin(angle)*r, y=Math.cos(angle)*r;
+    if(i===0) shape.moveTo(x,y);
+    else shape.lineTo(x,y);
+  }
+  return new T.ShapeGeometry(shape);
 }
 
 export function createBeaconStage(canvas, wins, found, reduced) {
@@ -100,24 +99,21 @@ export function createBeaconStage(canvas, wins, found, reduced) {
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const obstacles=[];
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,1,.12,390);
-  const time={value:0}, scenery=buildLandscape(scene,time,wins,found,obstacles);
-  const parts={
-    orb:new T.SphereGeometry(1,14,10),tube:new T.CylinderGeometry(.76,1,1,10),
-    cone:new T.ConeGeometry(1,1,10),block:new T.BoxGeometry(),
-    dark:new T.MeshStandardMaterial({color:0x151d3b,roughness:.7}),
-    gold:new T.MeshStandardMaterial({color:0xf7b655,roughness:.31,metalness:.4}),
-    shine:new T.MeshBasicMaterial({color:0x9affff,toneMapped:false})
-  };
+  const time={value:0}, scenery=buildLandscape(scene,time,wins,found,obstacles,eco);
+  const parts=createTravellerParts();
   const hero=traveller(true,0x293d68,parts);
   scene.add(hero.root);
+  const star=questStar();
+  const crystal=new T.OctahedronGeometry(.15);
   const people=posts.map((p,i)=>{
     const actor=traveller(false,[0xbb3831,0x078479,0x7d428f][p.region],parts,i%4);
     actor.root.position.set(p.x,.12,p.z);
-    const marker=new T.Mesh(new T.OctahedronGeometry(.15),
+    const marker=new T.Mesh(crystal,
       new T.MeshBasicMaterial({color:i<wins?0x63ffe5:i===wins?0xffdc79:0x9796ac}));
     marker.scale.y=1.5;
-    actor.root.add(marker); scene.add(actor.root);
-    return { ...actor,p,marker };
+    const quest=new T.Mesh(star,new T.MeshBasicMaterial({color:0x50fff1,side:T.DoubleSide,toneMapped:false}));
+    actor.root.add(marker,quest); scene.add(actor.root);
+    return { ...actor,p,marker,quest };
   });
   const vectors=Array.from({length:destinations.length},()=>new T.Vector3());
   const walk={weight:0,phase:0}, idle={weight:0,phase:0};
@@ -136,7 +132,7 @@ export function createBeaconStage(canvas, wins, found, reduced) {
   const resize=new ResizeObserver(size);
   resize.observe(canvas);
   let resizePending=false;
-  function draw({spot,yaw,focus,view,elapsed,dt,zoom,ending}) {
+  function draw({spot,yaw,focus,view,elapsed,dt,zoom,ending,questPosts=[],morning=false}) {
     if(resizePending) {size(); resizePending=false;}
     const t=time.value+=reduced?0:dt, aspect=camera.aspect;
     const portrait=aspect<.82, cinematic=view==='film';
@@ -151,48 +147,33 @@ export function createBeaconStage(canvas, wins, found, reduced) {
     walk.weight=T.MathUtils.damp(walk.weight,walking&&!reduced?1:0,15,dt);
     hero.update(t,walk,false);
     lastSpot=spot;
-    for(const {root,update,p,marker} of people) {
+    for(const {root,update,p,marker,quest} of people) {
       const near=distance(p,spot);
-      marker.visible=focus!==p;
+      quest.visible=focus!==p && questPosts.includes(p.index);
+      marker.visible=focus!==p && !quest.visible;
       marker.position.y=2.62+.12*Math.sin(t*2+p.index);
       marker.rotation.y=t*1.8;
+      quest.position.y=marker.position.y;
       root.visible=near<35 || cinematic;
-      root.rotation.y=near<6?Math.atan2(spot.x-p.x,spot.z-p.z):0;
+      if (!root.visible) continue;
+      const turn=near<6?Math.atan2(spot.x-p.x,spot.z-p.z):0;
+      const diff=turn-root.rotation.y;
+      root.rotation.y+=Math.atan2(Math.sin(diff),Math.cos(diff))*(reduced || focus===p ? 1:1-Math.exp(-7*dt));
       update(t+p.index,idle,focus===p&&!reduced);
     }
-    const a=focus||spot, island=islands[focus?.region??0];
-    const smooth = x=>x*x*(3-2*x);
-    const beat = reduced ? .5 : smooth(Math.min(1,elapsed/5));
+    const a=focus||spot;
+    const beat = reduced ? .5 : T.MathUtils.smoothstep(elapsed,0,5);
     const key=view+(focus?.id||'');
     if(cinematic) {
-      const atSea=focus && (focus===beacon || [0,4,5,8,10].includes(focus.index));
-      if(atSea && (reduced || elapsed>3.1)) {
-        const pan=reduced ? .55 : smooth(Math.min(1,(elapsed-3.1)/3.7));
-        const tide=ending==='tide';
-        // Look down the channel in portrait to keep both ships in frame.
-        if (portrait) cameraGoal.set(16+pan*3,9+pan*3,-19+pan);
-        else cameraGoal.set(tide?-6+8*pan:10-9*pan,6.7+pan*3,-10-2*pan);
-        look.set(-.6,.18,-23);
-      } else if(focus===beacon) {
-        const angle=(beat-.45)*1.62;
-        cameraGoal.set(a.x+Math.sin(angle)*10,4.7+beat*3.1,a.z+Math.cos(angle)*10);
-        look.set(a.x,4.65,a.z);
-      } else if (focus) {
-        const reverse=focus.index%2===1?-1:1;
-        cameraGoal.set(island.x+reverse*(-8+beat*12),3.2+beat*4.4,island.z+12);
-        look.set(island.x,4.35,island.z);
-      } else {
-        cameraGoal.set(-10+8*beat,8-3*beat,22-9*beat);
-        look.set(-1+beat,3.6-beat*1.45,-1+4*beat);
-      }
-    } else if(view==='talk' && focus===beacon) {
+      beaconShot(cameraGoal,look,focus,elapsed,portrait,reduced,ending,morning);
+    } else if(view==='talk' && focus?.id===beacon.id) {
       cameraGoal.set(a.x+2.7,3.8,a.z+9);
       look.set(a.x,4.1,a.z);
     } else if(view==='talk' && focus) {
       const angle=Math.atan2(spot.x-a.x,spot.z-a.z)+.68+.12*beat;
-      const d=(portrait?3.9:3.26)-beat*.27;
-      cameraGoal.set(a.x+Math.sin(angle)*d,1.72,a.z+Math.cos(angle)*d);
-      look.set(a.x,portrait ? .82 : 1.12,a.z);
+      const d=(portrait?3.7:2.86)-beat*.27;
+      cameraGoal.set(a.x+Math.sin(angle)*d,1.74,a.z+Math.cos(angle)*d);
+      look.set(a.x,portrait ? .97 : 1.25,a.z);
     } else {
       const range=zoom*(portrait?7.4:5.7);
       const dirX=Math.sin(yaw),dirZ=Math.cos(yaw);
@@ -211,8 +192,10 @@ export function createBeaconStage(canvas, wins, found, reduced) {
     camera.position.lerp(cameraGoal,lerp); aim.lerp(look,lerp);
 
     camera.lookAt(aim);
+    for(const {quest} of people) if(quest.visible) quest.lookAt(camera.position);
     lastView=key;
-    scenery(camera,t,ending);
+    const dawn=morning ? (reduced||!cinematic ? 1 : T.MathUtils.smoothstep(elapsed,0,5)) : 0;
+    scenery(camera,t,ending,dawn,morning && cinematic);
     const now=performance.now();
     renderer.render(scene,camera);
     if(quality) {
@@ -225,7 +208,7 @@ export function createBeaconStage(canvas, wins, found, reduced) {
     const r=canvas.getBoundingClientRect();
     let nearest=null,best=Infinity;
     destinations.forEach((d,i)=>{
-      const v=vectors[i].set(d.x,d===beacon?5.5:1.43,d.z).project(camera);
+      const v=vectors[i].set(d.x,d.id===beacon.id?5.5:1.43,d.z).project(camera);
       if(v.z< -1||v.z>1) return;
       const delta=Math.hypot((v.x+1)*r.width*.5+r.left-x,(1-v.y)*r.height*.5+r.top-y);
       if(delta<best && delta<Math.min(96,Math.max(26,r.height*.65/

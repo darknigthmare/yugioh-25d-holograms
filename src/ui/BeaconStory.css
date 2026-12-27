@@ -160,3 +160,15 @@
   #story-modal .voyage-game header { padding:9px }
   .voyage-cut {border-width:12px;padding:3vw}
 }
+.voyage-tabs {display:flex; flex-wrap:wrap; gap:5px; margin-top:17px}
+#story-modal .voyage-tabs [aria-pressed=true] {
+  background:#efd397; color:var(--ink); border-color:#ffe7b0;
+}
+.voyage-notice,.voyage-letters strong {color:#b4fff3}
+.voyage-letters section {padding:14px; background:#0b172b88; border-top:2px solid #6fc5bc}
+.voyage-letters p {margin:8px 0 16px}
+#story-modal .voyage-letters b {color:#b4fff3}
+@media (max-width:620px) {
+  .voyage-tabs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+  #story-modal .voyage-tabs button {padding:8px 3px; font-size:13px}
+}

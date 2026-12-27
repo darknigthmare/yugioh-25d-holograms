@@ -123,7 +123,11 @@ export function createChainCheckpointTracker() {
         const point={chain,link:activating,stage:'payment',offset,payments:++payments};
         if (own && cost && message.player===player) point.cost='lp';
         if (own && move && message.from?.controller===player) {
-          if (message.from.location===2 && (message.reason & DISCARD_REASON)) point.cost='discard';
+          // A material can be redirected to banishment. Its origin still
+          // identifies a detach, unlike rule cleanup after the host leaves.
+          if (message.from.location===4 && Number.isInteger(message.from.overlay_sequence)
+            && message.from.overlay_sequence>=0 && message.from.overlay_sequence<=0xffff) point.cost='detach';
+          else if (message.from.location===2 && (message.reason & DISCARD_REASON)) point.cost='discard';
           else if (message.to?.location===32 && message.to.overlay_sequence==null) point.cost='banish';
         }
         return point;
@@ -137,7 +141,7 @@ function validChainTransition(point) {
   if (!point || !Number.isSafeInteger(point.chain) || point.chain<1
     || !Number.isSafeInteger(point.offset) || point.offset<0 || !Number.isInteger(point.link)) return false;
   if (paymentStage(point.stage)) {
-    const detailed=point.stage==='payment' && ['banish','discard','lp'].includes(point.cost);
+    const detailed=point.stage==='payment' && ['banish','discard','lp','detach'].includes(point.cost);
     return Object.keys(point).length===(detailed?6:5) && point.link>=1 && point.link<=255
       && Number.isSafeInteger(point.payments) && point.payments>=1;
   }

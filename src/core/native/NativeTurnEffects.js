@@ -4,7 +4,7 @@
 const ULCANIX = 44455560, WABOKU = 12607053, PHANTOM = 30312361;
 const SHIFTER = 91800273, LANCEA = 34267821;
 const TIME_SEAL = 35316708, OFFERINGS = 19230407, RECKLESS = 37576645;
-const MORGANITE = 19403423, SWALLOW = 10505300;
+const MORGANITE = 19403423, SWALLOW = 10505300, PENALTY_GAME = 967928;
 const faceUp = ref => [1, 4, 5].includes(ref?.position);
 const effect = code => BigInt(code) << 20n;
 const fieldKey = ref => ref?.location === 4 && [0, 1].includes(ref.controller)
@@ -14,7 +14,7 @@ const fieldKey = ref => ref?.location === 4 && [0, 1].includes(ref.controller)
 export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
   const links = new Map(), copies = new Map();
   const skips = [0, 0];
-  let opening = true;
+  let opening = true, choosingPenalty = null, blockedDraws = 0, drawBlocked = false;
   let doubleDraw = 0, permanentDraw = 0, turnPlayer = null, beforeDraw = false, drawingTwo = false;
   let resolving, used = 0, protectedPlayers = 0, redirectTurns = 0, noBanish = false;
   function clearTurn() {
@@ -25,11 +25,13 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
     noBanish = false;
     beforeDraw = false;
     drawingTwo = false;
+    choosingPenalty = null;
+    drawBlocked = false;
   }
   function reset() {
     clearTurn();
     skips.fill(0);
-    doubleDraw = permanentDraw = 0;
+    doubleDraw = permanentDraw = blockedDraws = 0;
     opening = true;
     turnPlayer = null;
   }
@@ -69,11 +71,11 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
     lancea() { return noBanish; },
     pendingDraw(player, regular) {
       if (!beforeDraw || player !== turnPlayer) return null;
-      if (opening && !firstTurnDraw) return 0;
+      if (drawBlocked || (opening && !firstTurnDraw)) return 0;
       return drawingTwo ? 2 : regular;
     },
     nextDraw(player, regular) {
-      if (skips[player]) return 0;
+      if (skips[player] || (blockedDraws & (1 << player))) return 0;
       return (doubleDraw | permanentDraw) & (1 << player) ? 2 : regular;
     },
     usedUlcanix(player) { return !!(used & (1 << player)); },
@@ -89,7 +91,21 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
       if (!M || !Number.isInteger(message.type)) return;
       const link = message.chain_size, player = message.triggering_controller;
       switch (message.type) {
+        case M.HINT:
+          // OPSELECTED identifies which of Penalty Game!'s two public
+          // options was chosen. Only the first prevents the next draw.
+          if (choosingPenalty && message.hint_type === 4 && message.player === choosingPenalty.player
+            && message.hint === effect(PENALTY_GAME)) {
+            links.set(choosingPenalty.link, { blockDraw: 1 - message.player });
+          }
+          break;
+        case M.CHAINED:
+        case M.CHAIN_SOLVING:
+          choosingPenalty = null;
+          if (message.type === M.CHAIN_SOLVING) resolving = links.get(link);
+          break;
         case M.CHAINING:
+          choosingPenalty = null;
           if (link === 1) { links.clear(); resolving = null; }
           if (!Number.isInteger(link) || link < 1 || ![0, 1].includes(player)) break;
           if (message.code === ULCANIX && message.triggering_location === 16
@@ -107,6 +123,9 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
             links.set(link, { skip: message.code === TIME_SEAL ? 1 - player : player,
               count: message.code === RECKLESS ? 2 : 1 });
           }
+          if (message.code === PENALTY_GAME && message.triggering_location === 8 && message.description === 0n) {
+            choosingPenalty = { link, player };
+          }
           if (message.code === MORGANITE && message.triggering_location === 8 && message.description === effect(MORGANITE)) {
             links.set(link, { player, permanentDraw:true });
           }
@@ -117,9 +136,6 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
             && fieldKey(message) != null && message.controller === player) {
             links.set(link, { player, source: fieldKey(message) });
           }
-          break;
-        case M.CHAIN_SOLVING:
-          resolving = links.get(link);
           break;
         case M.MOVE:
           relocate(message.from, message.to);
@@ -145,6 +161,7 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
           // Simultaneous skips cover the same turns. A link removed by a
           // negation or a disable must never change the future draw budget.
           if (item?.skip != null) skips[item.skip] = Math.max(skips[item.skip], item.count);
+          if (item?.blockDraw != null) blockedDraws |= 1 << item.blockDraw;
           if (item?.permanentDraw) permanentDraw |= 1 << item.player;
           if (item?.doubleDraw) doubleDraw |= 1 << item.player;
           if (item?.copy) copies.set(item.source, item.copy);
@@ -158,6 +175,7 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
           resolving = null;
           break;
         case M.CHAIN_END:
+          choosingPenalty = null;
           links.clear();
           resolving = null;
           break;
@@ -169,6 +187,10 @@ export function createNativeTurnEffects({firstTurnDraw=false} = {}) {
           turnPlayer = message.player;
           // When the phase is skipped there is no NEW_PHASE DRAW message.
           drawingTwo = Boolean((doubleDraw | permanentDraw) & (1 << turnPlayer));
+          // Penalty Game! expires on this turn even when Time Seal skips
+          // the phase and the core emits no NEW_PHASE DRAW notification.
+          drawBlocked = Boolean(blockedDraws & (1 << turnPlayer));
+          blockedDraws &= ~(1 << turnPlayer);
           if (skips[turnPlayer]) skips[turnPlayer]--;
           doubleDraw &= ~(1 << turnPlayer);
           break;
