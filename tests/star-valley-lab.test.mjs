@@ -6,6 +6,8 @@ import { STARTER_CARDS, EXTRA_DECK_CARDS } from '../src/cards.js';
 import { CLASSIC_FIELD_SPELLS } from '../src/core/ClassicFieldSpellEffects.js';
 import { encodeCircuit, readCircuit } from '../src/content/StarCircuit.js';
 import { auditStarValley, auditValleyProgress } from '../scripts/audit-star-valley.mjs';
+import { beacons } from '../src/content/StarSea.js';
+import { sounding } from '../src/content/StarSoundings.js';
 
 test('Each classic Field Spell has a Type lesson, a shared Field and a replacement battle with real local cards',()=>{
   const catalogue=new Map([...STARTER_CARDS,...EXTRA_DECK_CARDS].map(card=>[card.id,card]));
@@ -67,6 +69,23 @@ test('Native Field activations confirm all selections, both orders of simultaneo
   assert.equal(moves.flatMap(move=>move.stats).length,216);
   assert.equal(rows.reduce((n,row)=>n+row.subsets,0),864);
   const find=id=>rows.find(r=>r.id===id);
+  await t.test('each waterway beacon reports the same current DEF in both native Field activation orders',()=>{
+    assert.equal(beacons.length,6);
+    for(const v of beacons){
+      const {slot,offset,lesson,result,options}=sounding(v);
+      assert.equal(lesson.fieldId,v.id);
+      assert.equal(lesson.step,2);
+      assert.equal(new Set(options).size,3);
+      assert.ok(options.includes(result));
+      const {runs}=find(lesson.id);
+      assert.equal(runs.length,2);
+      for(const row of runs){
+        const monster=row.moves.at(-1).stats[offset];
+        assert.equal(monster.id,slot.card.id);
+        assert.equal(monster.def,result);
+      }
+    }
+  });
   for(const x of lessons){
     const row=find(x.id);
     assert.ok(solveLesson(x,row.answer));

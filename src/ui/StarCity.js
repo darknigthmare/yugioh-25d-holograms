@@ -8,21 +8,30 @@ import { tracked } from '../content/StarTrails.js';
 import { cityJournal } from './StarJournal.js';
 import { rememberVenue } from './CampaignTable.js';
 import { waterways,waterwayMenu } from './StarWaterways.js';
+import { harbour } from './StarHarbour.js';
+import { notice as bayNotice } from './BayTicket.js';
 import { stores,visitStore } from './StarStores.js';
 import { posters } from '../content/StarPosters.js';
 import { createSchool,schoolStops } from './StarSchool.js';
+import { createWorkbench } from './StarWorkbench.js';
+import { rivals } from './StarRivals.js';
+import { completedWorkshops } from '../content/StarWorkshops.js';
 import { clubGuide } from './StarClubGuide.js';
 import { club,entrance,inClub } from '../content/StarClub.js';
 import { radar,radarZone,localGoal,areaAt,atlas,venueTitle as legend } from './StarAtlas.js';
-import { onBridge,onArcade,onPier,docks,terraces,schools,inValley } from '../content/StarWalkways.js';
+import { onBridge,onPier,docks,terraces,schools,inValley } from '../content/StarWalkways.js';
+import { planJourney } from '../content/StarJourney.js';
+import { switchView,viewControl } from './CampaignView.js';
 import { displays,allVenues,duelSites,valleyVenues,badges,venues,loadouts,allLoadouts,venueDecks,beaten,ceremonyArchive,souvenirReply,outposts,
   rounds,gate,unlocked,nextVenue,streetMove,pedestrianRoute,distance,
   techniques,hasFinish,cityEntry,encodeCircuit,readCircuit,freshCircuit } from '../content/StarCircuit.js';
 import { railZone,localStops,districts } from '../content/StarTransit.js';
+import { directions,destinationMenu,previewGoal,previewStops } from './StarDirections.js';
 import { createTransitUI } from './StarTransitUI.js';
 import { cityProfile,citySurvey,readSurvey,surveyTable,cityQualityKey,renderModes } from './StarCityProfile.js';
 import { createCityStage } from './StarCityStage.js';
 import { playClick,playHarbourSound,playActivation } from '../audio.js';
+import { campaignSound,cityAcoustics,transportAcoustics } from './CampaignSound.js';
 
 const pad=n=>String(n).padStart(2,'0');
 const button=(id,label,style='')=>`<button type="button" class="${style}" data-city="${id}">${label}</button>`;
@@ -33,13 +42,13 @@ export function startCity(root,state,result,actions){
     <canvas aria-label="Tournoi urbain en trois dimensions"></canvas>
     <div class="city-hud">
       <header><div><small>La cité des dix étoiles</small><h2></h2></div>
-        <nav>${button('map','Plan')}${button('account','Carnet')}${button('exit','Quitter')}</nav>
+        <nav>${button('map','Plan')}${button('account','Carnet')}${switchView('city')}${button('exit','Quitter')}</nav>
       </header>
       <button class="city-stars" data-city="glove"></button>
       <button data-city="target" class="city-target"></button>
       <button data-city="map" class="city-radar" aria-label="Plan de la ville"></button>
       <div class="city-stick" aria-hidden="true"><i></i></div>
-      <footer>${button('action','Rejoindre','primary')}<span>ZQSD / WASD · Marcher　 E · Interagir　 M · Plan　 G · Gant</span></footer>
+      <footer>${button('action','Rejoindre','primary')}<span>ZQSD / WASD · Marcher　 E · Interagir　 V · Vue　 M · Plan　 G · Gant</span></footer>
     </div>
     <div class="city-layer" hidden></div>
     <p class="city-message" role="status"></p>
@@ -51,39 +60,65 @@ export function startCity(root,state,result,actions){
   const on=(el,event,handler,params={})=>el.addEventListener(event,handler,{...params,signal:controller.signal});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const keys=new Set();
+  const eyes=viewControl(root);
+  const scenery=campaignSound(window);
   let view, focus, destination, path=[], frame, last=0, elapsed=0, stride=0, drag, joystick, stage;
   let profile,report,survey,comparison,radarCentre,bookPage=0;
-  const photo={shot:'here',light:'story',frozen:false,yaw:0,pitch:0,focal:1,avatar:true};
+  const photo={shot:'here',light:'story',frozen:false,yaw:0,pitch:0,focal:1,avatar:true,optic:null};
   let travelMode='train',pitch=0,nextRain=0;
-  const nearby=()=>[...localStops(state.spot,state.champion),...valleyStops,...stores,...docks,...terraces,...schools,entrance,club,...displays,...allVenues];
+  const nearby=()=>[...streets.list(),...localStops(state.spot,state.champion),...valleyStops,...stores,...docks,...terraces,...schools,entrance,club,...displays,...allVenues];
   let yaw=0,zoom=1, stake=1, lost=false, dead=false, dirty=true, paused=false;
   const save=()=>{
     actions.save();
     if(!lost)alert.textContent=actions.warning();
   };
   const school=createSchool({state,show,travel,button,layer,save});
+  const bench=createWorkbench({state,show,travel,button,layer,save,has3D:()=>!!stage,
+    celebrate(){elapsed=0;dirty=true;}});
   const gallery=clubGuide({state,show,travel,button,layer,save});
-  const travelUI={state,show,travel,walk,save,button,layer,reduced,has3D:()=>!!stage,face:a=>{yaw=a;}};
+  const streets=rivals({state,show,travel,button,layer,save,reduced,stage:()=>stage});
+  const travelUI={state,show,travel,walk,save,button,layer,reduced,has3D:()=>!!stage,
+    soundOn:()=>scenery.enabled,face:a=>{yaw=a;}};
   const transit=createTransitUI(travelUI),ferries=waterways({...travelUI,toIslands:actions.toIslands});
+  const launch=harbour({...travelUI,toIslands:actions.toIslands,backToDock:ferries.interact});
   const valley=valleyGuide(travelUI);
   const journal=cityJournal({...travelUI,account});
   const heading=compass(hud,state);
   let trail,marks=[],lastPosition,lastYaw;
   const objective=()=>trail?.place||localGoal(state);
+  let preview=null;
+  function itinerary(goal=preview){
+    return planJourney(state,goal,stage?travelMode:'foot',reduced);
+  }
+  function updatePlan(){
+    if(view!=='map')return;
+    const route=itinerary();
+    $('.city-atlas').outerHTML=atlas(state,route,streets.list());
+    $('.city-trip output').textContent=directions(route,!!stage);
+    $('[data-city=follow-route]').disabled=!route;
+  }
   function release(){
     keys.clear();drag=joystick=null;
     stick.firstElementChild.style.transform='';
+    const handle=$('.sea-stick i');
+    if(handle)handle.style.transform='';
   }
   function stopMeasurement(){
     profile?.dispose();
     profile=null;
   }
   function show(mode,content='',v=null) {
+    scenery.silence();
+    streets.cancel();
+    if(view==='workbench')bench.dispose();
     release();
     stopMeasurement();
     if(!lost)alert.textContent=actions.warning();
     view=mode; focus=v; destination=null; path=[]; elapsed=0;dirty=true;
     root.dataset.view=mode;
+    root.dataset.flat=String(!stage);
+    if(!stage&&['dock','landing'].includes(mode))root.dataset.berth=v?.id||'lanterns';
+    else delete root.dataset.berth;
     hud.hidden=mode!=='walk';
     layer.hidden=mode==='walk';
     layer.innerHTML=content;
@@ -106,13 +141,15 @@ export function startCity(root,state,result,actions){
     const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
     const origin=radarZone(p), area=inValley(p)?'valley'+origin:onPier(p)?'dock'+origin:inClub(p)?'club':origin;
     if(area!==radarCentre){
-      $('.city-radar').innerHTML=radar(state);
+      $('.city-radar').innerHTML=radar(state,streets.list());
       radarCentre=area;
     }
     set($('header h2'),areaAt(p,n));
     const route=heading.point(p,yaw,goal,trail,destination?path:null);
     marks=destination||trail?route:[];
-    set($('[data-city="action"]'),destination?'Arrêter le trajet':n?.kind?n.title:n?'Parler · '+n.opponent.opponentName:'Rejoindre l’objectif');
+    const invite=n?.opponent&&streets.list().some(r=>r.venue===n);
+    set($('[data-city="action"]'),destination?'Arrêter le trajet':n?.kind?n.title:
+      n?(invite?'Revanche · ':'Parler · ')+n.opponent.opponentName:'Rejoindre l’objectif');
     const scale=onBridge(p)||inValley(p)?1.58:1;
     $('.runner').setAttribute('transform','translate('+(p.x-origin)+' '+p.z+') rotate('+(-yaw*180/Math.PI)+') scale('+scale+')');
     $('.radar-line').setAttribute('d',marks.length?'M'+[p,...marks].map(q=>(q.x-origin)+' '+q.z).join('L'):'');
@@ -144,17 +181,26 @@ export function startCity(root,state,result,actions){
   }
   function plan(){
     const wins=outposts.filter(v=>beaten(state,v)).length;
+    const goal=tracked(state)?.place||objective();
+    const stopsForPlan=previewStops(state,stores,streets.list());
+    preview=previewGoal(stopsForPlan,destination,goal);
+    const route=itinerary();
     const stops=(list)=>list.map(v=>`<button data-visit="${v.index}"><small>${pad(v.index+1)} / ${rounds[v.index]}</small>
       <strong>${v.title}</strong><span>${legend(state,v)}</span></button>`).join('');
     show('map',`<section class="city-sheet"><small>Tournoi · ${state.stars}/10 ★　 ${state.fragments.length}/6 fragments</small><h2>Plan des rencontres</h2>
-      ${atlas(state)}
-      <nav class="atlas-key"><span>● Vous</span><span>◆ Disponible</span><span>◆ Victoire</span><span>◆ Fermé</span></nav>
-      ${stage?`<div class="travel-options"><b>Trajet entre quartiers</b><div>
+      <div class="city-planner"><div>
+      ${atlas(state,route,streets.list())}
+      <nav class="atlas-key"><span>● Vous</span><span>● Disponible</span><span>● Victoire</span><span>● Fermé</span><span>◇ Destination</span>${streets.list().length?'<span class="rival-dot">◆ Rue</span>':''}</nav></div>
+      <div class="city-guide">
+      ${stage?`<div class="travel-options"><b>Transport préféré</b><div role="group" aria-label="Transport préféré">
         <button data-city="by-train" aria-pressed="${travelMode==='train'}">Monorail</button>
         <button data-city="by-sea" aria-pressed="${travelMode==='sea'}">Navette</button>
         <button data-city="by-foot" aria-pressed="${travelMode==='foot'}">À pied</button></div></div>`:
-        '<p>Mode sans 3D. Choisissez un lieu pour parler à son adversaire.</p>'}
+        '<p>Mode sans 3D · Choisissez un lieu pour le visiter directement.</p>'}
+      ${destinationMenu(stopsForPlan,route,!!stage)}
+      </div></div>
       <nav>${button('trails','Parcours','primary')}${button('valley-map','Vallée des Terrains')}${button('club','Club de Duel')}${button('stations','Gare · '+railZone(state.spot).title)}${button('workshop','Atelier du gant')}${stage?button('walk','Retour'):button('exit','Quitter')}</nav>
+      <nav>${streets.link()}</nav>
       ${schoolStops(state)}
       <section id="city-area-0"><h3>Centre · Tournoi des dix étoiles</h3>
         <div class="city-stops">${stops(venues)}</div>
@@ -168,6 +214,7 @@ export function startCity(root,state,result,actions){
       <h3>Promenades de la baie</h3>
       <nav>${terraces.map(v=>button('vista-'+v.id,v.title)).join('')}</nav>
       ${waterwayMenu(button)}
+      ${bayNotice(state,button)}
       ${valleyMap(state,button)}
       ${transit.menu()}
       <nav>${stage?button('walk','Explorer','primary'):''}${button('account','Carnet')}${button('exit','Quitter')}</nav></section>`);
@@ -224,10 +271,17 @@ export function startCity(root,state,result,actions){
       <p>Départ avec 2 ★. Chaque victoire en qualification gagne la mise, chaque défaite la perd. En cas d’égalité, la mise est rendue. À zéro, le tournoi repart avec 2 ★ et un plan vierge.</p>
       <p>Battez les six adversaires pour compléter le plan. Rejouez pour atteindre 10 ★. La demi-finale puis la finale se jouent sans mise. Une fois la demi-finale gagnée, les qualifications deviennent libres.</p>
       <p>Flèches, ZQSD ou WASD pour marcher, Maj pour courir. Glissez pour tourner, ou utilisez J et L. Touchez la rue pour avancer. E pour parler, G pour voir le gant, M pour le plan, C pour les parcours et P pour le mode photo.</p>
-      <nav>${stage?button('photo','Mode photo')+button('profile','Fluidité et météo'):''}</nav>
+      ${stage?'<p>Appuyez sur V ou sur l’œil pour passer à la première personne. Glissez verticalement ou utilisez I et K pour regarder en haut et en bas. La touche Début remet la vue à plat.</p>':''}
+      <nav>${streets.link()}${stage?button('photo','Mode photo')+button('profile','Fluidité et météo'):''}</nav>
+      <p>Les feux de la baie · ${state.sounding?.length||0}/6 balises. ${state.sounding?.length===6?
+          'Sillage aux six couleurs débloqué.':'Prenez la barre depuis un ponton.'}</p>
+      <nav>${button('sea-open','Ponton le plus proche')}</nav>
       <h3>Entraînement · ${state.practice.length}/12</h3>${schoolStops(state)}
+      <h3>Combinaisons guidées · ${completedWorkshops(state)}/12</h3>
+      <nav>${schools.map(s=>button('practice-'+s.id,s.title)).join('')}</nav>
       ${valleyMap(state,button)}
       <p>Souvenirs · ${state.discoveries.length}/4　${districts.flatMap(d=>d.sites).filter(s=>state.discoveries.includes(s.id)).map(s=>s.souvenir).join(' · ')}</p>
+      ${bayNotice(state,button)}
       <details><summary>${state.history.length} duel(s) · ${state.restarts} réinscription(s)</summary><ul>${history||'Aucun Duel enregistré.'}</ul></details>`:
       '<p>Sauvegarde illisible. Le fichier existant est conservé. Importez une sauvegarde valide ou réinscrivez-vous.</p>'}
       <p>Le fichier contient le tournoi et la position. Pour transférer aussi un Duel suspendu, utilisez le menu d’accueil.</p>
@@ -245,6 +299,7 @@ export function startCity(root,state,result,actions){
     'La foule est partie, mais la Tour du dernier train veille encore sur le Port. Prends le monorail, champion.'
   ];
   function talk(v,note=''){
+    if(v.kind==='meeting'){streets.speak(v);return;}
     if(v.kind==='valley'){valley.menu(v);return;}
     if(v.valley&&!unlocked(state,v)){valley.menu(v.valley);return;}
     if(v.kind==='store'){
@@ -252,7 +307,7 @@ export function startCity(root,state,result,actions){
       show('store',visitStore(v,state,button),v);
       return;
     }
-    if(v.kind==='school'){school.menu(v);return;}
+    if(v.kind==='school'){if(v.combos)bench.catalogue(v);else school.menu(v);return;}
     if(v===entrance){travel(club);return;}
     if(v.kind==='club'){gallery.catalogue();return;}
     if(v.kind==='display'){gallery.inspect(v);return;}
@@ -277,6 +332,8 @@ export function startCity(root,state,result,actions){
       ${open&&rematch?'<p class="city-prize">Revanche · Synchro, Xyz et Lien disponibles</p>':''}
       <nav>${open?button('prepare','Préparer le Duel','primary'):v.site?button('find-'+v.site.id,'Trouver le souvenir','primary'):button('map','Voir le plan','primary')}
       ${friend&&!beaten(state,friend)?button('challenge-'+friend.index,friend.title):''}
+      ${rematch&&!v.valley?button('meet-'+v.index,'Combat de rue'):''}
+      ${(v.index===8&&rematch||v.index===1&&friend&&beaten(state,friend))?button('to-strait','Le billet sans nom'):''}
       ${v.index===1?button('store-packs','Comptoir des boosters'):v.index===2?button('store-art','Bibliothèque des cartes'):''}
       ${v.site&&rematch?button('challenge-'+v.friend,'Voir le contact'):''}${v.valley?button('land-'+v.valley.id,'Épreuves'):''}${button('walk','Repartir')}</nav></section>`,v);
     playClick();
@@ -313,16 +370,17 @@ export function startCity(root,state,result,actions){
     if(!v)return;
     const local=(v.kind==='valley'||v.valley)&&inValley(state.spot);
     if(local&&distance(state.spot,gate(v))<.12){talk(v);return;}
-    if(v.title&&travelMode==='sea'&&!local&&ferries.route(v))return;
-    const ride=!['vista','school','dock','embark'].includes(v.kind)&&v.title&&travelMode==='train'&&!onBridge(state.spot)&&!onArcade(state.spot)&&!onPier(state.spot);
-    if(ride&&!local&&transit.route(v))return;
-    const end=v.title?gate(v):v;
+    const route=v.title?itinerary(v):null;
+    if(v.title&&!route)return;
+    if(route?.mode==='sea'&&ferries.route(v,route.ride.start,route.ride.end))return;
+    if(route?.mode==='train'&&transit.route(v))return;
+    const end=route?.end||v;
     if(!stage){
       state.spot=end;
       save(); talk(v); return;
     }
     walk();
-    path=pedestrianRoute(state.spot,end,state.champion);
+    path=route?(route.walks[0]?.slice(1)||[end]):pedestrianRoute(state.spot,end,state.champion);
     if(!path.length)return;
     destination=v;
     update();
@@ -335,11 +393,15 @@ export function startCity(root,state,result,actions){
     else travel(objective());
   }
   function back(){
+    if(launch.back(view))return;
+    if(view==='spar-choice'){streets.speak(focus);return;}
+    if(view==='sparring'){streets.speak(focus.place);return;}
     if(view==='versus'){prepare(focus);return;}
     if(journal.back(view))return;
     if(view==='survey'){diagnostics();return;}
     if(view==='field-test'||view==='confluence'){valley.menu();return;}
-    if(view==='strait'){ferries.interact(focus);return;}
+    if(view==='strait'){ferries.command('cancel-voyage',view,focus);return;}
+    if(view==='dock'&&focus?.lastLight){ferries.command('back-pier',view,focus);return;}
     if(view==='landing'){command('resume-city');return;}
     if(view==='crossing'){ferries.arrive();return;}
     if(view==='rail'){transit.arrive();return;}
@@ -347,6 +409,8 @@ export function startCity(root,state,result,actions){
     if(view==='archive'){account();return;}
     if(view==='display'){gallery.catalogue();return;}
     if(view==='exercise'){school.menu();return;}
+    if(view==='workbench'){bench.catalogue();return;}
+    if(view==='combos'){school.menu(bench.court());return;}
     if(!state||view==='walk'||(!stage&&view==='map')) actions.back();
     else if(view==='prepare')talk(focus);
     else walk();
@@ -361,11 +425,14 @@ export function startCity(root,state,result,actions){
     show('profile',`<section class="city-sheet"><small>Rendu 3D · Cet appareil</small><h2>Fluidité en ville</h2>
       <nav class="city-quality" aria-label="Qualité en ville">${Object.entries(renderModes).map(([id,name])=>
         `<button data-city="quality-${id}" aria-pressed="${id===mode}">${name}</button>`).join('')}</nav>
-      <p>Ce réglage concerne la ville. Ultra ajoute les reflets des quais sur l’eau pendant l’exploration et affine les ombres. Adaptatif ajuste la résolution, les détails lointains et les ombres selon le temps de rendu.</p>
+      <p>Ce réglage concerne la ville. Ultra affine les ombres et ajoute des reflets, des halos et des rayons de lumière. Adaptatif ajuste la résolution, les détails lointains et les ombres selon le temps de rendu.</p>
       <h3>Météo</h3>
       <nav class="city-quality" aria-label="Météo en ville">${Object.entries(forecasts).map(([id,name])=>
         `<button data-city="weather-${id}" aria-pressed="${id===stage.weather}">${name}</button>`).join('')}</nav>
       <p>En mode Tournoi, la pluie tombe au troisième fragment. Les rues restent mouillées au quatrième. Ce choix vaut pour la ville et ses photos sur cet appareil.</p>
+      <h3>Son de la baie</h3>
+      <nav>${scenery.button('city')}</nav>
+      <p>Les bruits du paysage et des transports suivent le volume des effets. Ce réglage s’applique aux deux campagnes.</p>
       <h3>Comparaison entre appareils</h3>
       <p>Quatre vues fixes par temps sec sont mesurées pendant au moins 10 secondes au total. Votre personnage reste en place.</p>
       ${survey?surveyTable(survey,comparison):''}
@@ -374,7 +441,9 @@ export function startCity(root,state,result,actions){
       ${report?`<p>${report.mode} · ${report.width} × ${report.height} px · ${report.frame.frames} images</p>
         <p data-prize>${report.frame.fps} i/s en moyenne · 95 % des images en ${report.frame.p95Ms} ms ou moins.</p>
         <p>${report.gpu?'Temps GPU au 95ᵉ percentile · '+report.gpu.p95Ms+' ms':'Chronométrage GPU indisponible sur cet appareil.'}</p>
-        <p>Maximum par image · ${report.max.calls} appels de dessin et ${report.max.triangles.toLocaleString('fr-FR')} triangles.</p>
+        <p>Maximum par image · ${report.max.calls} appels de dessin et ${report.max.triangles.toLocaleString('fr-FR')} triangles, ombres et reflets compris.</p>
+        ${report.settings.length>1?`<details><summary>Résolutions pendant le relevé</summary>
+          ${report.settings.map(s=>`<p>${s.width} × ${s.height} px · ${s.shadows?'avec':'sans'} ombres dynamiques · ${s.samples} relevé${s.samples===1?'':'s'}</p>`).join('')}</details>`:''}
         <p>${report.max.geometries} géométries et ${report.max.textures} textures. Données de géométrie · ${mb(report.geometryBufferBytes)}.
         Mémoire JavaScript de la page · ${report.jsHeapBytes?mb(report.jsHeapBytes):'indisponible'}. La mémoire vidéo exacte reste inconnue.</p>`:''}
       <p>Marchez ou tournez la caméra pendant six secondes. Ouvrir un autre écran interrompt la mesure. Les résultats restent sur cet appareil.</p>
@@ -403,6 +472,20 @@ export function startCity(root,state,result,actions){
   }
   function command(id){
     if(paused)return;
+    if(id==='scenery'&&view==='profile'){
+      scenery.toggle(layer.querySelector('[data-city=scenery]'));
+      return;
+    }
+    if(state&&launch.command(id,view,focus))return;
+    if(state&&streets.command(id,view,focus))return;
+    if(state&&bench.command(id,view))return;
+    if(id==='lessons'&&view==='combos'){school.menu(bench.court());return;}
+    if(id==='combos'&&view==='school'){bench.catalogue(focus);return;}
+    if(state&&id?.startsWith('practice-')){
+      const court=schools.find(s=>'practice-'+s.id===id);
+      if(court)travel({...court,combos:true});
+      return;
+    }
     if(state&&journal.command(id,view,time=>{elapsed=time;dirty=true;}))return;
     if(state&&valley.command(id,view))return;
     if(id?.startsWith('quality-')&&view==='profile'){switchQuality(id.slice(8));return;}
@@ -457,14 +540,23 @@ export function startCity(root,state,result,actions){
       case 'by-foot':case 'by-train':case 'by-sea':
         travelMode=id.slice(3);
         for(const el of layer.querySelectorAll('.travel-options button'))el.setAttribute('aria-pressed',String(el.dataset.city===id));
+        updatePlan();
+        break;
+      case 'follow-route':
+        if(view==='map'&&preview)travel(preview);
         break;
       case 'onward':travel(focus.goal);break;
       case 'archive':archive(view==='film'?bookPage:0);break;
       case 'older':archive(bookPage+1);break;
       case 'recent':archive(bookPage-1);break;
+      case 'eyes':
+        if(view==='walk'&&stage){eyes.turn();release();dirty=true;}
+        break;
       case 'photo':
         photo.yaw=photo.pitch=0;
-        photo.shot='here';photo.focal=1;photo.weather=stage.weather;
+        photo.shot=eyes.first?'eyes':'here';photo.focal=1;photo.weather=stage.weather;
+        photo.light=stage.hour;
+        photo.optic??=stage.metrics().mode==='ultra'?'cinema':'natural';
         show('photo',photoTools(button,photo),photo);break;
       case 'photo-freeze':
         photo.frozen=!photo.frozen;
@@ -482,7 +574,7 @@ export function startCity(root,state,result,actions){
           download(name,blob);
         };
         try {
-          stage.draw('photo',photo,yaw,zoom,elapsed,0,pitch);
+          stage.draw('photo',photo,yaw,zoom,elapsed,0,photo.shot==='eyes'?eyes.pitch:pitch);
           stage.capture(done);
         }catch{done(null);}
         break;
@@ -509,11 +601,14 @@ export function startCity(root,state,result,actions){
       case 'talk':talk(focus);break;
       case 'action':interact();break;
       case 'target':if(destination)interact();else travel(objective());break;
-      case 'glove':
-        show('glove',`<section class="city-caption"><small>Gant de qualification</small><h2>${state.stars} / 10 étoiles</h2>
+      case 'wrist':case 'glove':{
+        const worn=id==='wrist'?!focus?.worn:eyes.first;
+        show('glove',`<section class="city-caption${worn?' city-wrist':''}"><small>Gant de qualification</small><h2>${state.stars} / 10 étoiles</h2>
          <p>${state.fragments.length} fragments sur 6 · ${state.champion?'Titre remporté':nextVenue(state).title}</p>
-         <p>${techniques[state.finish]?.finish||'Cuir d’origine'}</p><nav>${button('walk','Retour','primary')}${button('workshop','Atelier du gant')}</nav></section>`);
+         ${state.sparring?.length?`<p>Couronne du circuit · ${state.sparring.length}/12 signatures</p>`:''}
+         <p>${techniques[state.finish]?.finish||'Cuir d’origine'}</p><nav>${button('walk','Retour','primary')}${button('wrist',worn?'Vitrine':'Au poignet')}${button('workshop','Atelier du gant')}</nav></section>`,{worn});
         playActivation('quick');break;
+      }
       case 'engage':if(view==='versus')duel();break;
       case 'duel':if(view==='prepare')duel();break;
       case 'reset':restore(freshCircuit());break;
@@ -523,7 +618,7 @@ export function startCity(root,state,result,actions){
   }
   on(root,'click',e=>{
     if(paused)return;
-    const b=e.target.closest('button');
+    const b=e.target.closest('button,.sea-plot [data-city]');
     if(!b)return;
     if(b.dataset.visit!==undefined)travel(allVenues[Number(b.dataset.visit)]);
     else command(b.dataset.city);
@@ -546,6 +641,9 @@ export function startCity(root,state,result,actions){
       let next;
       try{next=f.size<=2_000_000&&readCircuit(await f.text());}catch{next=null;}
       if(!dead&&view==='account')restore(next);
+    }else if(el.name==='city-destination'&&view==='map'){
+      const place=previewStops(state,stores,streets.list())[el.selectedIndex];
+      if(place){preview=place;updatePlan();}
     }else if(el.name==='city-shot'){
       photo.shot=el.value;
       photo.yaw=photo.pitch=0;
@@ -553,25 +651,41 @@ export function startCity(root,state,result,actions){
     }else if(el.name==='city-avatar'){photo.avatar=el.checked;}
     else if(el.name==='city-time'){photo.light=el.value;}
     else if(el.name==='city-weather'){photo.weather=el.value;}
+    else if(el.name==='city-optic'){photo.optic=el.value;}
     else if(el.name==='city-deck'){state.deck=el.value;describePrize();save();}
     else if(el.name==='stake'){stake=Number(el.value);describeRisk();}
   });
   on(root,'input',e=>{if(e.target.name==='city-focal')photo.focal=Number(e.target.value);});
   on(root,'keydown',e=>{
     if(paused||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.target.name==='city-destination')return;
     const key=e.key.toLowerCase();
     if(key==='escape'){e.preventDefault();if(!e.repeat)back();return;}
-    if(!state||!stage||e.repeat&&['e','m','g','p','c'].includes(key))return;
+    if(view==='sea'){
+      const action={e:'sea-action',m:'sea-chart',v:'sea-camera'}[key];
+      if(action){e.preventDefault();if(!e.repeat)command(action);}
+      else if(['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown'].includes(key)){
+        keys.add(key);e.preventDefault();
+      }
+      return;
+    }
+    if(!state||!stage||e.repeat&&['e','m','g','p','c','v'].includes(key))return;
+    if(key==='v'&&view==='glove'){command('wrist');return;}
     if(key==='c'&&view==='trails'){walk();return;}
     if(key==='c'&&view==='walk'){command('trails');return;}
     if(key==='m'&&view==='map'||key==='g'&&view==='glove'){walk();return;}
     if(view!=='walk')return;
+    if(key==='v'){e.preventDefault();if(!e.repeat)command('eyes');return;}
+    if(eyes.first&&['i','k','home'].includes(key)){keys.add(key);e.preventDefault();return;}
     if(key==='p')command('photo');else if(key==='m')plan();else if(key==='g')command('glove');else if(key==='e')interact();
     else if(['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown','shift','j','l'].includes(key)){
       keys.add(key);e.preventDefault();
     }
   });
   function dispose(){
+    scenery.silence();
+    streets.cancel();
+    bench.dispose();
     dead=true;
     stopMeasurement();
     canvasController?.abort();
@@ -582,6 +696,7 @@ export function startCity(root,state,result,actions){
   const session={
     dispose,
     pause(){
+      scenery.silence();
       paused=true;
       stopMeasurement();
       release();
@@ -616,41 +731,63 @@ export function startCity(root,state,result,actions){
     else plan();
     return session;
   }
-  const moveStick=e=>{
-    const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
+  const moveStick=(e,handle=stick)=>{
+    const r=handle.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
     const scale=Math.max(r.width*.38,Math.hypot(x,z));
     joystick={id:e.pointerId,x:x/scale,z:z/scale};
-    stick.firstElementChild.style.transform='translate('+joystick.x*25+'px,'+joystick.z*25+'px)';
+    handle.firstElementChild.style.transform='translate('+joystick.x*25+'px,'+joystick.z*25+'px)';
   };
   on(stick,'pointerdown',e=>{root.focus();stick.setPointerCapture(e.pointerId);moveStick(e);});
   on(stick,'pointermove',e=>{if(joystick?.id===e.pointerId)moveStick(e);});
   on(stick,'lostpointercapture',()=>{joystick=null;stick.firstElementChild.style.transform='';});
+  on(layer,'pointerdown',e=>{
+    const handle=e.target.closest('.sea-stick');
+    if(view!=='sea'||!handle)return;
+    root.focus();handle.setPointerCapture(e.pointerId);moveStick(e,handle);
+  });
+  on(layer,'pointermove',e=>{
+    if(view!=='sea'||joystick?.id!==e.pointerId)return;
+    const handle=e.target.closest('.sea-stick');
+    if(handle)moveStick(e,handle);
+  });
+  on(layer,'lostpointercapture',e=>{
+    if(view==='sea'&&joystick?.id===e.pointerId){joystick=null;$('.sea-stick i').style.transform='';}
+  });
   function bindCanvas(){
     canvasController?.abort();
     canvasController=new AbortController();
     const connect=(event,listener)=>canvas.addEventListener(event,listener,{signal:canvasController.signal});
     connect('pointerdown',e=>{
+      if(view==='sea'){
+        const point=stage.pick(e.clientX,e.clientY);
+        if(point){drag={x:e.clientX,y:e.clientY,id:e.pointerId,point};canvas.setPointerCapture(e.pointerId);}
+        return;
+      }
       if(view!=='walk'&&view!=='photo')return;
       if(view==='photo'){
         drag={x:e.clientX,y:e.clientY,yaw:photo.yaw,pitch:photo.pitch,id:e.pointerId};
         canvas.setPointerCapture(e.pointerId);
         return;
       }
-      root.focus();drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId};
+      root.focus();drag={x:e.clientX,y:e.clientY,yaw,pitch:eyes.first?eyes.pitch:pitch,id:e.pointerId};
       canvas.setPointerCapture(e.pointerId);
     });
     connect('pointermove',e=>{if(drag?.id===e.pointerId){
+        if(view==='sea')return;
         if(view==='photo'){
           photo.yaw=drag.yaw+(e.clientX-drag.x)*.0063;
           photo.pitch=Math.max(-.86,Math.min(.86,drag.pitch+(e.clientY-drag.y)*.0037));
           return;
         }
         yaw=drag.yaw+(e.clientX-drag.x)*.007;
-        pitch=Math.max(-.33,Math.min(.78,drag.pitch+(e.clientY-drag.y)*.0037));
+        if(eyes.first)eyes.drag(drag.pitch,e.clientY-drag.y);
+        else pitch=Math.max(-.33,Math.min(.78,drag.pitch+(e.clientY-drag.y)*.0037));
       }});
     connect('pointerup',e=>{
       if(drag?.id!==e.pointerId)return;
-      if(view==='walk'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)travel(stage.pick(e.clientX,e.clientY));
+      const d=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
+      if(view==='walk'&&d<6)travel(stage.pick(e.clientX,e.clientY));
+      if(view==='sea'&&d<12)launch.pick(drag.point);
       drag=null;
     });
     connect('lostpointercapture',()=>{drag=null;});
@@ -660,14 +797,16 @@ export function startCity(root,state,result,actions){
         $('[name=city-focal]').value=photo.focal;
         return;
       }
-      zoom=Math.max(.58,Math.min(1.63,zoom+e.deltaY*.001));});
+      if(view==='walk'&&!eyes.first)zoom=Math.max(.58,Math.min(1.63,zoom+e.deltaY*.001));});
     connect('webglcontextlost',e=>{
       e.preventDefault();
+      scenery.silence();
       if(view==='survey')diagnostics();
       stopMeasurement();lost=true;release();save();refresh();
       alert.textContent='Affichage interrompu. Votre position est conservée.';
     });
     connect('webglcontextrestored',()=>{lost=false;dirty=true;save();refresh();});
+    connect('bench-ready',()=>{if(view==='workbench'||view==='sparring')dirty=true;});
   }
   bindCanvas();
   function switchQuality(mode){
@@ -678,6 +817,7 @@ export function startCity(root,state,result,actions){
     try{
       nextStage=createCityStage(next,state,reduced,mode);
       nextStage.setWeather(stage.weather);
+      nextStage.setTime(stage.hour);
       nextStage.draw('profile',null,yaw,zoom,0,0,pitch);
       if(nextStage.context().isContextLost())throw new Error('WebGL');
     }catch{
@@ -701,14 +841,16 @@ export function startCity(root,state,result,actions){
   }
   on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));
   on(window,'blur',release);
-  on(window,'pagehide',save);
+  on(window,'pagehide',()=>{scenery.silence(); save();});
   on(document,'visibilitychange',()=>{
+    scenery.silence();
     if(view==='survey')diagnostics();
     stopMeasurement();release();save();refresh();
   });
   function move(dt,guidedDt){
     const press=(...names)=>Number(names.some(k=>keys.has(k)));
     yaw+=(press('j')-press('l'))*dt*2;
+    eyes.keys(keys,dt);
     const dx=press('arrowright','d')-press('arrowleft','q','a')+(joystick?.x||0);
     const dz=press('arrowdown','s')-press('arrowup','z','w')+(joystick?.z||0);
     const p=state.spot;
@@ -724,7 +866,7 @@ export function startCity(root,state,result,actions){
         if(!path.length){
           const v=destination; destination=null;
           if(v.title){
-            yaw=v.kind==='club'?Math.PI:v.kind==='display'?-Math.sign(v.x)*Math.PI/2:0;
+            yaw=v.kind==='meeting'?v.angle:v.kind==='club'?Math.PI:v.kind==='display'?-Math.sign(v.x)*Math.PI/2:0;
             save();talk(v);return;
           }
         }
@@ -739,6 +881,12 @@ export function startCity(root,state,result,actions){
     update(false);
   }
   function refresh(){last=0;cancelAnimationFrame(frame);if(!document.hidden&&!lost&&!paused)frame=requestAnimationFrame(animate);}
+  function surroundings(){
+    if(view==='walk')return cityAcoustics(state.spot,yaw,forecast(stage.weather,state),state.sluice);
+    if(view==='valley')return cityAcoustics(focus,yaw,forecast(stage.weather,state),state.sluice);
+    if(view==='dock'||view==='landing')return {kind:'water',pan:.12,level:.71};
+    return transportAcoustics(view,focus,view==='rail'&&reduced?elapsed*3:elapsed);
+  }
   function animate(now){
     if(dead||lost||paused||document.hidden)return;
     const guidedDt=last?Math.min(.45,(now-last)/1000):0;
@@ -749,12 +897,20 @@ export function startCity(root,state,result,actions){
     if(view==='confluence')valley.tick(elapsed);
     if(view==='rail')transit.tick(elapsed);
     if(view==='crossing')ferries.tick(elapsed);
+    if(view==='dock'&&focus?.lastLight)ferries.chime(elapsed);
     if(view==='strait'){
       ferries.sail(elapsed);
       if(dead)return;
     }
     if(view==='walk')move(dt,guidedDt);
-    if(view==='walk'&&now>=nextRain&&forecast(stage.weather,state)==='rain'&&!sheltered(state.spot)){
+    if(view==='sea'){
+      const press=(...names)=>Number(names.some(k=>keys.has(k)));
+      const helm=press('arrowright','d')-press('arrowleft','q','a')+(joystick?.x||0);
+      const throttle=press('arrowup','z','w')-press('arrowdown','s')-(joystick?.z||0);
+      launch.tick(guidedDt,elapsed,throttle,helm);
+    }
+    if(!profile)scenery.sample(now,surroundings);
+    if(scenery.enabled&&(view==='walk'||view==='sea')&&now>=nextRain&&forecast(stage.weather,state)==='rain'&&(view==='sea'||!sheltered(state.spot))){
       nextRain=now+1040;
       playHarbourSound('rain');
     }
@@ -777,9 +933,12 @@ export function startCity(root,state,result,actions){
       }
       $('progress').value=profile.progress;
     }
-    if(dirty||view==='dawn'&&!journal.paused||['survey','walk','talk','film','versus','glove','rail','site','station','vista','dock','crossing','strait','landing','photo','store','valley','confluence'].includes(view)){
+    if(view==='sparring')streets.tick(elapsed,focus);
+    if(dirty||view==='sea'||view==='sparring'&&!reduced&&elapsed<3||view==='workbench'&&!reduced||view==='dawn'&&!journal.paused||['survey','walk','talk','film','versus','glove','rail','site','station','vista','dock','crossing','strait','landing','photo','store','valley','confluence'].includes(view)){
       profile?.begin();
-      stage.draw(view,focus,yaw,zoom,elapsed,dt,pitch,view==='walk'?marks:[],!!profile);
+      const atEye=view==='photo'&&photo.shot==='eyes'||view==='walk'&&eyes.first||view==='glove'&&focus?.worn;
+      const tilt=atEye?eyes.pitch:pitch;
+      stage.draw(view,focus,yaw,zoom,elapsed,dt,tilt,view==='walk'?marks:[],!!profile,eyes.first);
       dirty=false;
       const sample=profile?.end(now);
       if(sample){

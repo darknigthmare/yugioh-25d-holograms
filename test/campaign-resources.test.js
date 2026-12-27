@@ -1,12 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from 'three';
-import { campaignResources,sizeBuffer } from '../src/ui/CampaignResources.js';
+import { campaignResources,sizeBuffer,renderWorld } from '../src/ui/CampaignResources.js';
 import { crowdBatches } from '../src/ui/StarCityCrowd.js';
 import { createTravellerParts,traveller } from '../src/ui/BeaconTraveller.js';
 import { billboards } from '../src/ui/StarBillboards.js';
 import { encounterStage } from '../src/ui/CampaignEncounter.js';
 import { posts } from '../src/content/BeaconStory.js';
+
+test('the campaign counts shadows and only reuses world matrices after a completed mirror',()=>{
+  for(const reflected of [true,false])for(const fail of [true,false]){
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera();
+    const mirror={metrics:{width:reflected?124:0}};
+    const info={autoReset:true,calls:42,reset(){this.calls=0;}};
+    const renderer={info,render(s,c){
+      assert.equal(c,camera);
+      assert.equal(s,scene);
+      assert.equal(s.matrixWorldAutoUpdate,!reflected);
+      assert.equal(info.calls,0);
+      info.calls+=5;
+      if(info.autoReset)info.reset();
+      info.calls+=10;
+      if(fail)throw new Error('render failed');
+    }};
+    const run=()=>renderWorld(renderer,scene,camera,mirror);
+    if(fail)assert.throws(run,/render failed/);else run();
+    assert.equal(info.calls,15);
+    assert.equal(info.autoReset,true);
+    assert.equal(scene.matrixWorldAutoUpdate,true);
+  }
+});
 
 function context(){
   const domElement=new EventTarget();

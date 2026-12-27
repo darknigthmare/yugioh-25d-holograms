@@ -111,6 +111,10 @@
 #story-modal .voyage-cut h2 { font-size:clamp(34px,4.7vw,86px); margin:7px 0 14px }
 .voyage-cut button { position:absolute; right:3vw;top:3vh }
 .voyage-cut button[data-do=abort] { left:3vw;right:auto }
+.voyage-cut button[data-do=deck] { left:50%;right:auto;transform:translateX(-50%) }
+@media(max-width:465px){
+  .voyage-cut button[data-do=deck] {left:3vw;top:calc(3vh + 51px);transform:none}
+}
 #story-modal[data-view=strait] .voyage-cut button { font-size:clamp(12px,2.4vw,16px);padding:10px 12px }
 .voyage-cut progress { position:absolute;bottom:-2px;left:0;width:100%;height:2px;accent-color:#fed888;border:none }
 .voyage-talk {
@@ -174,3 +178,20 @@
   .voyage-tabs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
   #story-modal .voyage-tabs button {padding:8px 3px; font-size:13px}
 }
+#story-modal .voyage-game nav .view-switch[aria-pressed=true]{background:var(--gold);color:var(--ink)}
+#story-modal .voyage-game header section{min-width:0}
+#story-modal .voyage-game header h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:540px){
+  #story-modal .voyage-game nav{display:grid;grid-template-columns:repeat(2,44px);gap:4px}
+  #story-modal .voyage-game nav button{padding:0}
+  #story-modal .voyage-game header h2{max-width:calc(100vw - 127px)}
+  #story-modal .voyage-goal{max-width:calc(100vw - 128px)}
+}
+#story-modal .island-quality{padding:10px 12px;border:1px solid var(--edge);margin:18px 0;min-width:0}
+.island-quality legend{font-weight:600;color:#ffe1a8;padding:0 6px}
+.island-quality div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#story-modal .island-quality button{padding:7px 3px}
+#story-modal .island-quality [aria-pressed=true]{color:var(--ink);background:#efd397}
+.island-quality p{font-size:14px;line-height:1.55;margin:.8em 0 0}
+.island-quality [role=status]{color:#a7f2ef;font-size:14px}
+@media(max-width:520px){.island-quality div{grid-template-columns:1fr 1fr}}

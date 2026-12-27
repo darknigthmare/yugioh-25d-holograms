@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { preference,cityQualityKey,sceneBytes,cityProfile,citySurvey,readSurvey,benchmarkViews,surveyTable } from '../src/ui/StarCityProfile.js';
+import { preference,cityQualityKey,islandQualityKey,sceneBytes,cityProfile,citySurvey,readSurvey,benchmarkViews,surveyTable } from '../src/ui/StarCityProfile.js';
 import { citySigns } from '../src/ui/StarCitySigns.js';
 
 function fakeStage(mode='adaptive'){
@@ -13,6 +13,9 @@ function fakeStage(mode='adaptive'){
 }
 test('player rendering preference is scoped to the city and survives blocked storage',()=>{
   assert.equal(preference({get localStorage(){throw new Error('denied');}}),null);
+  const device={localStorage:{getItem:key=>({[cityQualityKey]:'adaptive',[islandQualityKey]:'ultra'})[key]}};
+  assert.equal(preference(device),'adaptive');
+  assert.equal(preference(device,islandQualityKey),'ultra');
   for(const key of ['ultra','adaptive','standard','eco','prototype','__proto__',null]){
     const value=preference({localStorage:{getItem:k=>k===cityQualityKey?key:'eco'}});
     assert.equal(value,['ultra','adaptive','standard','eco'].includes(key)?key:null);
@@ -48,6 +51,29 @@ test('profile counts elapsed frames and extrema even when GPU queries are unavai
   assert.equal(data.frame.p95Ms,34);
   assert.equal(data.geometryBufferBytes,4096);
   assert.equal(data.gpu,null);
+  profile.dispose();
+});
+test('slow adaptation reports all buffer sizes actually measured and primes the fifth render',()=>{
+  const stage=fakeStage(),survey=citySurvey(stage);
+  const frame=(detail,width,height)=>Object.assign(stage.measurements,{detail,width,height,shadows:detail<3});
+  for(let i=0;i<5;i++){
+    if(i===4)frame(3,410,266);
+    assert.equal(survey.end(220*i),null);
+    assert.equal(survey.progress,0);
+  }
+  for(let i=5;i<=8;i++)survey.end(i*220);
+  assert.equal(survey.progress,660/2500);
+  survey.dispose();
+  const profile=cityProfile(stage,60);
+  for(let i=0;i<3;i++)assert.equal(profile.end(i*20),null);
+  frame(2,512,333);
+  const summary=profile.end(60);
+  assert.equal(summary.includesShadowPass,true);
+  assert.deepEqual(summary.settings,[
+    {detail:3,width:410,height:266,shadows:false,samples:3},
+    {detail:2,width:512,height:333,shadows:true,samples:1}
+  ]);
+  assert.equal(summary.width,512);
   profile.dispose();
 });
 test('the four camera measurements round-trip and reject a partial, malformed or reordered comparison',()=>{

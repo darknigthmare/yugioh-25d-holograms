@@ -207,6 +207,35 @@ function closeGlove(eco){
   return new T.Mesh(work.geometry(),atelier(eco));
 }
 
+// Extend the tapered cuff into the sleeve of the tournament uniform.
+// The under-cuff starts behind the lowest valley stone. The whole sleeve
+// shares the leather and alloy program already used by the close-up.
+function makeSleeve(eco,material){
+  const work=workshop(eco),w=work.plane();
+  const rings=[
+    [-1.12,.51,.21,ink],[-1.21,.56,.236,ink],[-1.252,.569,.253,white,metal],
+    [-1.29,.565,.242,white,metal],[-1.32,.529,.232,ink],[-1.407,.55,.278,0x263e6f],
+    [-1.51,.537,.281,0x1d3255],[-1.559,.552,.32,0x304f86],[-1.635,.559,.314,0x243b6b],
+    [-1.697,.546,.295,0x214169],[-1.73,.54,.316,0x1e3657],[-2.045,.589,.33,0x314e84],
+    [-2.121,.605,.35,white,metal],[-2.188,.606,.35,0x11233d],[-2.214,.602,.349,thread,metal],
+    [-2.255,.604,.34,0x081325],[-2.53,.614,.36,0x264b80],[-2.72,.634,.385,0x1a3864],
+    [-3.34,.71,.448,0x2d4376],[-4.74,.84,.523,0x143265],[-6.3,.96,.58,ink]
+  ];
+  profile(w,rings.map(([y,r,d,c,k])=>[y,0,-.045,r,d,c,k]),eco?14:22);
+  for(const s of sides){
+    for(let i=11;i<rings.length-1;i++){
+      const corner=(index,edge)=>{
+        const [y,r,d]=rings[index],angle=.62+edge*.062;
+        return [s*r*Math.sin(angle),y,-.045+d*Math.cos(angle)+.013];
+      };
+      w.face(corner(i,-1),corner(i,1),corner(i+1,1),corner(i+1,-1),thread,metal);
+    }
+  }
+  const sleeve=new T.Mesh(work.geometry(),material);
+  sleeve.name='Uniforme du tournoi';
+  return sleeve;
+}
+
 // A brilliant cut has a lower pavilion, an outer girdle and a small,
 // level table. Stars use the same setting with five alternating points.
 function brilliant(star){
@@ -427,7 +456,7 @@ function gloveModel(g,stars,eco){
     }
     lights.mesh.visible=any;
   }
-  return {glove:group,wearable,equip,slots,stones,setStones,clock:uniforms.time};
+  return {glove:group,wearable,equip,slots,stones,setStones,clock:uniforms.time,relief};
 }
 
 function trophy(eco,clock) {
@@ -502,7 +531,22 @@ export function awardShot(eye,aim,aspect,progress) {
 export function createCeremony(g,state,scene) {
   const eco=g.orb.parameters?.widthSegments<=8;
   const seal=new T.TorusGeometry(.223,.033,eco?5:8,eco?24:38);
-  const {glove,wearable,slots,equip,stones,setStones,clock}=gloveModel({...g,seal},state.stars,eco);
+  const {glove,wearable,slots,equip,stones,setStones,clock,relief}=gloveModel({...g,seal},state.stars,eco);
+  // The royal-blue bezel belongs to the twelve street signatures. Keep
+  // it separate from the stakes, the six stones and the recorded rewards.
+  const wreath=new T.InstancedMesh(g.box,jewelry(0xff97cc,clock),12);
+  wreath.name='Couronne du circuit';
+  wreath.visible=false;
+  const jewel=new T.Object3D();
+  for(let i=0;i<12;i++){
+    const theta=i*tau/12;
+    jewel.position.set(.447*Math.sin(theta),.43+.447*Math.cos(theta),.415);
+    jewel.rotation.z=-theta+.785;
+    jewel.scale.set(.063,.063,.029);
+    jewel.updateMatrix();
+    wreath.setMatrixAt(i,jewel.matrix);
+  }
+  glove.add(wreath);
   let history=state.history,round=history?.length,live=badges(state);
   const cup=trophy(eco,clock);
   const sparks=new T.InstancedMesh(g.star,new T.MeshBasicMaterial({color:0xffdb82,toneMapped:false}),48);
@@ -513,7 +557,35 @@ export function createCeremony(g,state,scene) {
   glove.position.y=64;
   sparks.position.y=64;
   let previous=false;
+  let sleeve=null;
+  const tilt=new T.Euler();
+  function raise(camera,elapsed,reduced){
+    if(!sleeve){
+      sleeve=makeSleeve(eco,relief.material);
+      glove.add(sleeve);
+    }
+    sleeve.visible=true;
+    const height=.494*Math.tan(T.MathUtils.degToRad(camera.fov*.5));
+    const portrait=camera.aspect<.87;
+    const progress=reduced?1:T.MathUtils.smoothstep(elapsed,0,.54);
+    const lift=1-progress;
+    // Frame the fingertips and both ends of the cuff even at peak sway.
+    const size=height*Math.min(portrait?.383:.409,camera.aspect*.799);
+    const x=portrait?Math.min(.045,camera.aspect*.102):Math.min(.6,camera.aspect*.369);
+    const y=portrait?.294:.089;
+    const sway=reduced?0:.014*Math.sin(elapsed*1.67);
+    glove.position.set((x-.53*lift)*height,(y-1.68*lift+sway)*height,-.494)
+      .applyQuaternion(camera.quaternion).add(camera.position);
+    tilt.set(-.31-.33*lift,-.21+sway*3,-.31+.381*lift,'ZXY');
+    glove.quaternion.setFromEuler(tilt).premultiply(camera.quaternion);
+    glove.scale.set(-size,size,size);
+  }
   function update(view,focus,t,elapsed,reduced,eye,aim,aspect) {
+    if(sleeve?.visible){
+      sleeve.visible=false;
+      glove.position.set(0,64,0);
+      glove.scale.setScalar(1);
+    }
     const memory=view==='film'&&focus?.memory;
     const total=memory?.stars??state.stars;
     if(history!==state.history||round!==state.history?.length){
@@ -525,6 +597,12 @@ export function createCeremony(g,state,scene) {
     equip(memory?.finish??state.finish,total);
     const film=view==='film'&&!!focus;
     const active=view==='glove'||(film&&(reduced||elapsed>=2.1));
+    wreath.visible=view==='glove'&&!!state.sparring?.length;
+    if(wreath.visible){
+      wreath.count=state.sparring.length;
+      wreath.frustumCulled=false;
+      wreath.material.color.setHex(wreath.count===12?0x87ffef:0xff97cc);
+    }
     cup.visible=active&&film&&focus.index===7;
     glove.visible=active&&!cup.visible;
     sparks.visible=active&&film&&!reduced;
@@ -566,5 +644,5 @@ export function createCeremony(g,state,scene) {
     }
     return active;
   }
-  return {wearable,glove,cup,slots,stones,update};
+  return {wearable,glove,cup,slots,stones,update,raise};
 }

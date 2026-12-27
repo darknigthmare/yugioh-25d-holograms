@@ -1,0 +1,52 @@
+.bay-ticket{
+  container-type:inline-size;
+  --paper:#ffd88e;--shade:#d79647;
+  box-sizing:border-box;display:flex;align-items:center;gap:12px;width:min(100%,458px);
+  margin:12px 0;padding:9px 16px;color:#271c17;line-height:1.26;text-shadow:none;
+  background:linear-gradient(113deg,var(--shade),var(--paper) 27%,var(--paper) 74%,var(--shade));
+  border-radius:5px;mask:radial-gradient(circle at 0 50%,transparent 6px,black 7px) left/51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%,transparent 6px,black 7px) right/51% 100% no-repeat;
+  box-shadow:inset 0 0 0 3px #fff3, inset 0 0 0 4px #271c174a
+}
+.bay-ticket[data-shade=marée]{--paper:#a2f6e8;--shade:#3a9d9f;color:#122e36}
+@container (max-width:290px){
+  .bay-ticket strong span{display:none}
+}
+/* In the interactive plan the canvas has no WebGL context. Use the same
+   ferry and landmarks, exported from the city renderer at each landing. */
+#city-modal[data-berth]{background-position:center 22%;background-size:cover}
+#city-modal[data-berth=club]{background-image:url('./campaign/club.webp')}
+#city-modal[data-berth=tides]{background-image:url('./campaign/tides.webp')}
+#city-modal[data-berth=lanterns]{background-image:url('./campaign/lanterns.webp')}
+#city-modal[data-berth=lanterns]:has([data-signal="4"]){background-image:url('./campaign/amber.webp')}
+#city-modal[data-berth=lanterns]:has([data-signal="5"]){background-image:url('./campaign/lighthouse.webp')}
+#city-modal[data-berth] .city-caption{background:linear-gradient(transparent,#07152cc4 18%,#091326e8)}
+@media(max-aspect-ratio:4/5){
+  #city-modal[data-berth]{background-repeat:no-repeat;background-size:auto 68%;background-position:49% 0}
+}
+.bay-ticket i{font:normal 30px Georgia,serif}
+.bay-ticket[data-signal="1"] i{clip-path:inset(0 50% 0 0)}
+.bay-ticket b{margin-left:auto;border-left:1.5px dashed currentColor;padding:5px 0 5px 12px;font:700 19px/1.5 monospace}
+#city-modal .bay-ticket small,#story-modal .bay-ticket small{display:block;color:inherit;font:700 10px/1.25 system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
+#city-modal .bay-ticket strong,#story-modal .bay-ticket strong{display:block;color:inherit;font:600 16px/1.18 Georgia,serif;margin-top:3px}
+#city-modal .bay-pass nav{margin:.5em 0}
+#city-modal .bay-pass>small{font-size:10px;letter-spacing:.75px}
+#story-modal .voyage-ticket{margin:12px 0 16px;padding:12px;border:1px solid #ffc77880;border-radius:6px}
+#story-modal .voyage-ticket .bay-ticket{margin:.5em 0}
+#story-modal .voyage-ticket p{margin:6px 0 10px}
+#story-modal .voyage-ticket h3{margin:0;color:#ffdd9e}
+#city-modal .bay-scene p{line-height:1.45}
+#city-modal .bay-scene h2{font-size:clamp(23px,3vw,34px)}
+@media(max-width:520px),(max-height:520px){
+  .bay-ticket{margin:8px 0;gap:7px;padding:8px 12px}
+  .bay-ticket i{font-size:22px}
+  .bay-ticket b{font-size:14px;padding-left:7px}
+  #city-modal .bay-ticket strong,#story-modal .bay-ticket strong{font-size:14px}
+  #city-modal .bay-ticket small,#story-modal .bay-ticket small{font-size:9px;letter-spacing:.4px}
+  #city-modal .bay-scene p{font-size:14px;margin:6px 0}
+  #city-modal .bay-scene nav{margin-top:8px}
+}
+@media(max-height:500px){
+  #city-modal .bay-scene{padding-top:12px;padding-bottom:12px;max-height:88%}
+  #city-modal .bay-scene .bay-ticket{display:none}
+}

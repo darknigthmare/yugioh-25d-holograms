@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { railLine } from './StarRailService.js';
+import { cabin } from './StarPassenger.js';
 
 const ink=0x14283d, navy=0x214062, steel=0x7087a1, cyan=0x81f1fc, enamel=0xe6e9d8;
 const amber=0xffbd5e, brass=0xb57a42, lacquer=0xbc3c45;
@@ -361,9 +362,19 @@ export function buildMonorail(add,train,districts,signs,label,scene,eco=false){
     platform(add,label,stop,signs,eco);
   }
   const map=stripMaps(scene,add,signs);
-  return (pose,eye)=>{
+  let room;
+  return (pose,eye,passenger)=>{
     train.position.set(pose.x-trainCenter,8.48,-16);
-    animate(pose);
+    if(passenger){
+      room??=cabin(train,2*pitch,eco,signs);
+      room.aim(pose,eye,passenger);
+    }else{
+      if(room){
+        room.dispose();
+        room=null;
+      }
+      animate(pose);
+    }
     map(pose,eye);
   };
 }

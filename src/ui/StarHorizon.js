@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ridgeMap,ridgeShader } from './StarRidges.js';
 import { visibleBatches } from './StarArchitecture.js';
 import { reflectionShader,reflectionUniforms } from './BayReflection.js';
 
@@ -6,7 +7,7 @@ function randoms(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 }
 
-// Seamless value noise. Clouds, the bay and the distant mountains all
+// Seamless value noise. Clouds, the bay and the distant windows all
 // read the same small texture, with independent scales and wind speeds.
 function weatherTexture(eco){
   const n=eco?128:256, bytes=new Uint8Array(n*n*4), rand=randoms(314);
@@ -34,11 +35,21 @@ function weatherTexture(eco){
   return map;
 }
 
+// Shared air colour at the mouth of each channel, including the strip
+// where the water fades to the horizon outside the camera far plane.
+const haze=`
+  vec3 seaHaze(float night,float rain){
+    vec3 day=mix(vec3(.576,.674,.744),vec3(.454,.569,.68),rain);
+    vec3 color=mix(day,vec3(.112,.138,.278),night);
+    return color+vec3(.13,.027,-.046)*(1.-abs(night*2.-1.))*(1.-rain);
+  }`;
 const skyShader=`
+  ${haze}
   uniform float t, night, rain;
   uniform sampler2D noiseMap;
   uniform vec3 lightDir;
   varying vec3 ray;
+  ${ridgeShader}
   void main(){
     vec3 d=normalize(ray);
     float h=max(.0,d.y), a=length(d-lightDir);
@@ -46,16 +57,18 @@ const skyShader=`
     vec3 horizon=mix(vec3(.998,.845,.716),vec3(.285,.255,.53),night);
     horizon=mix(horizon,vec3(1.,.61,.39),evening*.72);
     vec3 blue=mix(vec3(.22,.485,.775),vec3(.044,.109,.274),night);
-    // At and below zero elevation both ridge masks are fully opaque.
-    // Only the foreground ridge contributes to the final pixel.
-    if(d.y<=0.){
-      gl_FragColor=vec4(mix(blue,horizon,.41)+.11*exp(-a*3.4),1.);
+    float glow=exp(-a*3.4);
+    // The four passes overlap right around the bay. Below the lowest
+    // saddle they hide the clouds completely, so skip the noise lookups.
+    float altitude=d.y+min(.094,(cameraPosition.y+1.24)/480.);
+    if(altitude<.116){
+      vec3 mist=seaHaze(night,rain);
+      gl_FragColor=vec4(summits(d,altitude,mist,horizon,glow,evening),1.);
       return;
     }
     vec3 zenith=mix(vec3(.047,.149,.351),vec3(.021,.028,.12),night);
     vec3 c=mix(horizon,blue,smoothstep(.0,.42,h));
     c=mix(c,zenith,smoothstep(.26,1.,h));
-    float glow=exp(-a*3.4);
     vec2 uv=.112*d.xz/(h+.08)+vec2(.00097*t,.02);
     vec4 p=texture2D(noiseMap,uv*vec2(.66,1.26));
     float line=p.r+.22*p.g+.10*texture2D(noiseMap,uv*2.7-.0014*t).b;
@@ -76,23 +89,15 @@ const skyShader=`
     c+=sun*.27*exp(-abs(a-.05)*48.);
     vec3 squall=mix(vec3(.48,.57,.72),vec3(.11,.15,.29),night);
     c=mix(c,squall*(1.42-.78*line)+glow*.077,rain*.86);
-    // The ridges use angular coordinates so that they don't follow the
-    // foreground when the train crosses the bay.
-    vec2 slope=d.xz;
-    float ridge=texture2D(noiseMap,slope*.85).r;
-    float peak=.018+.166*ridge+.017*p.g;
-    vec3 m=mix(horizon,blue,.58);
-    m+=vec3(.09,.06,.062)*(1.-smoothstep(.0,.08,peak-h))*ridge;
-    c=mix(c,m+glow*.21,1.-smoothstep(peak-.002,peak,h));
-    float low=.011+.118*texture2D(noiseMap,slope*1.35+.3).r;
-    c=mix(c,mix(blue,horizon,.15+.26*exp(-h*17.))+glow*.11,1.-smoothstep(low-.002,low,h));
+    c=summits(d,altitude,c,horizon,glow,evening);
     gl_FragColor=vec4(c,1.);
   }`;
 
 const waterShader=`
+  ${haze}
   ${reflectionShader}
   uniform sampler2D noiseMap;
-  uniform float t, night;
+  uniform float t, night, rain;
   uniform vec3 lightDir;
   varying vec3 world;
   void main(){
@@ -148,9 +153,22 @@ const waterShader=`
     color+=vec3(.21,.56,.52)*(.14+.8*broken)*foam;
     color+=vec3(.11,.47,.44)*exp(-shore*.44)*(.22+.22*deep.r);
     color+=(ripple.g-.5)*.092+smoothstep(.81,.94,ripple.b)*.27;
-    color=mix(color,sky,smoothstep(60.,202.,range)*.69);
+    // The marker lights line up with the red and green harbour signals.
+    float banks=abs(abs(world.x-(world.z<0.?51.:-58.))-(world.z<0.?24.3:30.3));
+    float outward=world.z<0.?-world.z-140.:world.z-116.;
+    float marker=smoothstep(.0,.86,1.-abs(outward)*.027)*smoothstep(.0,.93,1.-banks*.34);
+    vec3 guide=(world.x< -58.||world.x>51.)?vec3(.98,.27,.12):vec3(.18,.93,.69);
+    color+=guide*marker*broken*(.17+.55*night);
+    float offshore=smoothstep(56.,213.,range);
+    color=mix(color,seaHaze(night,rain),offshore);
+    float wave=.6*deep.g+.4*ripple.b;
+    color+=(wave-.5)*.084*offshore*(1.-smoothstep(116.,213.,range));
+    float surf=smoothstep(.72,.93,ripple.b+deep.g*.23)*smoothstep(44.,110.,range);
+    color+=.085*surf*(1.-smoothstep(113.,186.,range))*(1.-night);
     gl_FragColor=vec4(color,1.);
   }`;
+
+const mouth=s=>s<0?[24,78]:[-91,-25];
 
 // Hundreds of windows are shaded in a single pass on the tower façades.
 // Pixel derivatives blend distant panes together instead of aliasing.
@@ -165,16 +183,43 @@ function cityscape(scene,uniforms,eco){
       radius:Math.hypot(w,h,d)/2,range:355});
   }
   const palette=[0x192c4b,0x30435f,0x493651,0x112f4f,0x245868];
-  // Continuous stone embankments join the far skyline to the waterline.
+  // Two openings in the seawall line up with the gaps in the skyline.
+  // Keep the wings of the breakwaters in the same instanced batch.
   for(const s of [-1,1]){
     const z=s<0?-132:108;
-    box(0,z+s*43,-1.7,384,2.4,86,0,0x0c2434);
-    box(0,z+s*.12,.58,384,.46,.54,0,0x987651);
+    const [left,right]=mouth(s);
+    for(const [a,b] of [[-192,left],[right,192]]){
+      const x=(a+b)/2;
+      box(x,z+s*43,-1.7,b-a,2.4,86,0,0x0c2434);
+      box(x,z+s*.12,.58,b-a,.46,.54,0,0x987651);
+    }
+    // Taper the ends into the channel. The green and red port lights
+    // are physical markers on the wall, safely clear of the launch.
+    for(const dir of [-1,1]){
+      const x=dir<0?left:right;
+      box(x-dir*2,z+s*8,-1.7,5.1,2.2,12,0,0x263850);
+      box(x-dir*1.7,z+s*8,.51,5.7,.32,13.1,0,0x715351);
+      box(x-dir*2,z+s*28,-1.7,5.9,1.77,34,0,0x263850);
+      const u=x-dir*2.7,v=z+s*8.46;
+      const paint=dir*s<0?0xc85542:0x317073;
+      box(u,v,.83,2.4,.53,2.4,0,0x445771);
+      box(u,v,1.36,1.87,1.7,1.87,.08,paint);
+      box(u,v,3.06,1.73,.86,1.73,.08,0xf5dfb2);
+      box(u,v,3.92,1.61,1.14,1.61,.08,paint);
+      box(u,v,5.06,2.07,.27,2.07,0,0x20304a);
+      box(u,v,5.33,1.36,1.21,1.36,.08,dir*s<0?0xff653b:0x4dffcc);
+      box(u,v,6.54,1.8,.31,1.8,0,0x20304a);
+      for(let j=0;j<(eco?2:6);j++){
+        const a=x-dir*4.9;
+        box(a,z+s*(15+5.73*j),-.36,.74,1.4,.78,.28,0x3c4656);
+      }
+    }
     box(s*185,-12,-1.7,38,2.35,248,0,0x102838);
     for(let i=0;i<32;i++){
-      const x=-171+11*i;
+      const x=-171+11*i,height=.56+rand()*1.24;
+      if(x>left-4&&x<right+4)continue;
       box(x,z,.49,.577,1.31,.48,0,0xa79975);
-      box(x,z+s*2.7,.76,9.91,.56+rand()*1.24,4.23,0,palette[i%5]);
+      box(x,z+s*2.7,.76,9.91,height,4.23,0,palette[i%5]);
     }
   }
   for(const s of [-1,1])for(let row=0;row<(eco?2:3);row++){
@@ -210,12 +255,16 @@ function cityscape(scene,uniforms,eco){
       offset=fract(instanceMatrix[3].x*.5667+instanceMatrix[3].z*.1386);
       base=pow(instanceColor,vec3(.4545));
       side=.85+normal.x*.13+normal.z*.18+normal.y*.28;
-      panes=uv*vec2(length(normal.x!=0.?instanceMatrix[2].xyz:instanceMatrix[0].xyz)*.9,length(instanceMatrix[1].xyz)*.73);
+      // Roofs, cornices and sea walls are solid, even after dark.
+      float h=length(instanceMatrix[1].xyz);
+      float w=length(normal.x!=0.?instanceMatrix[2].xyz:instanceMatrix[0].xyz);
+      panes=(normal.y!=0.||h<4.||w<1.)?vec2(-1.):uv*vec2(w*.9,h*.73);
       gl_Position=projectionMatrix*modelViewMatrix*v;
     }`,
     fragmentShader:`
     uniform sampler2D noiseMap;
-    uniform float night;
+    uniform float night,rain;
+    ${haze}
     varying vec3 world;
     varying vec3 base;
     varying vec2 panes;
@@ -227,7 +276,7 @@ function cityscape(scene,uniforms,eco){
       float glazed=step(.51,offset);
       float stripe=step(.92,offset);
       float level=smoothstep(.1,.82,world.y);
-      vec2 fade=min(vec2(.26),fwidth(panes)*.47);
+      vec2 fade=clamp(fwidth(panes)*.47,vec2(.001),vec2(.26));
       vec2 bars=smoothstep(vec2(.286,.16)-fade,vec2(.286,.16)+fade,cell);
       float pixels=(1.-bars.x)*(1.-bars.y);
       vec3 lamp=mix(vec3(.45,.756,.969),vec3(1.,.695,.341),step(.64,light));
@@ -237,12 +286,15 @@ function cityscape(scene,uniforms,eco){
       float occupied=step(.781-.235*night,light);
       col+=lamp*mix(.046,.56+.42*night,occupied)*pixels*level;
       col+=line*stripe*.041;
+      if(panes.x<0.)col=base*side;
       col*=.67+.34*smoothstep(-1.,8.,world.y);
       float mist=smoothstep(25.,183.,length(world-cameraPosition));
       vec3 air=mix(vec3(.652,.626,.714),vec3(.168,.158,.361),night);
       air+=vec3(.203,.032,.006)*(1.-abs(night*2.-1.));
-      col=mix(col,air,mist*.88);
-      col+=.22*night*lamp*occupied*pixels*level*mist;
+      air=mix(air,seaHaze(night,rain),rain*.55);
+      col=mix(col,air,mist*.88+rain*(.23-.13*mist));
+      if(panes.x>=0.)col+=.22*night*lamp*occupied*pixels*level*mist;
+      if(max(base.r,base.g)>.998)col=base+vec3(.11+.12*night);
       gl_FragColor=vec4(col,1.);
     }`});
   return visibleBatches(scene,[{geometry:new T.BoxGeometry(),material,name:'Far shore',
@@ -252,7 +304,7 @@ function cityscape(scene,uniforms,eco){
 // A continuous water plane used to run under every foundation. Its foam,
 // sky and reflection work is never visible there. Cut spans from the mesh
 // at the waterline, keeping a narrow overlap under each stone quay.
-export function tidalSurface(){
+export function tidalSurface(openSea=false){
   const land=[
     [0,0,19,19],[-120,0,18,18],[120,1.5,26.5,23],
     [0,34,13.65,13.4],
@@ -260,7 +312,7 @@ export function tidalSurface(){
     ...[-33,33].map(x=>[x,30.55,9.21,9.64]),
     ...[-94,-54,-17,17,54,94].map(x=>[x,-61.5,12.6,14.6])
   ].map(([x,z,w,d])=>[x-w+.08,x+w-.08,z-d+.08,z+d-.08]);
-  // The waterfront promenades end at the continuous perimeter embankments.
+  // The inner harbour ends at the two lines of breakwaters.
   const cuts=[...new Set([-134,110,...land.flatMap(r=>r.slice(2))])].sort((a,b)=>a-b);
   const positions=[],indices=[];
   function span(x1,x2,z1,z2){
@@ -279,6 +331,13 @@ export function tidalSurface(){
     }
     span(start,168,z1,z2);
   }
+  // Four spans extend the water through the harbour mouths and out past
+  // the jetties. The inner basins remain available for coverage checks.
+  if(openSea)for(const s of [-1,1]){
+    const [a,b]=mouth(s);
+    span(a-2,b+2,s<0?-218:110,s<0?-134:194);
+    span(-194,194,s<0?-330:194,s<0?-218:330);
+  }
   const mesh=new T.BufferGeometry();
   mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   mesh.setIndex(indices);
@@ -286,19 +345,19 @@ export function tidalSurface(){
 }
 
 export function harbourSky(scene,eco) {
-  const noise=weatherTexture(eco);
+  const noise=weatherTexture(eco),relief=ridgeMap(eco);
   const sun=new T.Vector3(.65,.46,-.84).normalize();
   const uniforms={t:{value:0},night:{value:0},rain:{value:0},lightDir:{value:sun},noiseMap:{value:noise},...reflectionUniforms()};
   // The fragment shader reconstructs the direction from the interpolated
   // position. Six inside-facing quads cover all directions exactly.
   const sky=new T.Mesh(new T.BoxGeometry(360,360,360),new T.ShaderMaterial({
-    uniforms,side:T.BackSide,depthWrite:false,toneMapped:false,
+    uniforms:{...uniforms,relief:{value:relief}},side:T.BackSide,depthWrite:false,toneMapped:false,
     vertexShader:`varying vec3 ray;
       void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}`,
     fragmentShader:skyShader}));
   sky.name='Vault of the bay';
   sky.renderOrder=99;
-  const water=new T.Mesh(tidalSurface(),new T.ShaderMaterial({
+  const water=new T.Mesh(tidalSurface(true),new T.ShaderMaterial({
     uniforms,toneMapped:false,
     vertexShader:`varying vec3 world;
       void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
@@ -310,7 +369,7 @@ export function harbourSky(scene,eco) {
   const towers=scene.getObjectByName('Far shore');
   const points=new T.BufferGeometry(), stars=[],rand=randoms(119);
   for(let i=0;i<870;i++){
-    const a=rand()*Math.PI*2,h=rand()*1.34+.16;
+    const a=rand()*Math.PI*2,h=rand()*1.29+.26;
     stars.push(188*Math.cos(h)*Math.cos(a),188*Math.sin(h),188*Math.cos(h)*Math.sin(a));
   }
   points.setAttribute('position',new T.Float32BufferAttribute(stars,3));
@@ -343,5 +402,5 @@ export function harbourSky(scene,eco) {
       scene.fog.color.lerp(mist,.62).lerp(mistNight,night*.78);
       scene.fog.density+=.0052;
     }
-  },dispose:()=>noise.dispose()};
+  },dispose(){noise.dispose();relief.dispose();}};
 }

@@ -172,6 +172,14 @@ export function getPackSoundOutput(cue) {
   return ctx ? bus(ctx, 'sfx') : null;
 }
 
+// Exploration shares the device, noise sample and effects gain. A fresh
+// connection on each short sound avoids retaining a muted or suspended bus.
+export function getSceneryOutput() {
+  const ctx=effectContext('scenery');
+  if(!ctx||ctx.state==='suspended')return null;
+  return {ctx,out:bus(ctx,'sfx'),noise:getNoiseBuffer(ctx)};
+}
+
 /** Returns the motif scheduled, or null for a silent/unsupported event. */
 export function playDuelCue(event) {
   try {

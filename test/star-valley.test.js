@@ -9,7 +9,7 @@ import { railStops,railZone,railArrival } from '../src/content/StarTransit.js';
 import { createTransitUI } from '../src/ui/StarTransitUI.js';
 import { radarZone,radar,atlas,areaAt,localGoal } from '../src/ui/StarAtlas.js';
 import { cameraView,movePhoto,viewpoints } from '../src/ui/StarCamera.js';
-import { valleyCamera,valleyShot } from '../src/ui/StarValleyStage.js';
+import { valleyCamera,valleyShot,valleyStage } from '../src/ui/StarValleyStage.js';
 import { riverFrame,riverCamera,runningWater } from '../src/ui/StarRiver.js';
 import { aqueductWalks } from '../src/ui/StarAqueduct.js';
 import { routeMarks } from '../src/ui/StarWayfinding.js';
@@ -156,8 +156,45 @@ test('the valve tracks six independent colours and jets run only after the relea
   }
 });
 
+test('a moving Terrain frame is culled from behind and only refreshes its lights on seal changes',()=>{
+  const scene=new T.Scene(),state=freshCircuit(),camera=new T.PerspectiveCamera(57,1.6,.08,355);
+  const stage=valleyStage({scene,eco:true,add(){},addLabel(){},exhibits:[]});
+  const place=valleys[3],root=scene.getObjectByName(place.title+' · Terrain');
+  const trim=root.children.find(m=>m.isInstancedMesh),color=new T.Color();
+  const point=index=>{trim.getColorAt(11+index,color);return color.getHex();};
+  const facing=target=>{
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const vp=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    return new T.Frustum().setFromProjectionMatrix(vp).intersectsObject(trim);
+  };
+  const draw=(t,view='walk')=>{
+    stage.draw(t,camera.position,0,view,place,state);
+    root.updateMatrixWorld();
+  };
+  camera.position.set(place.x,4,place.z+11);
+  draw(0);
+  assert.ok(root.visible&&trim.frustumCulled&&facing(root.position));
+  assert.ok(!facing(new T.Vector3(place.x,4,place.z+22)));
+  const version=trim.instanceColor.version;
+  assert.equal(point(0),0x354962);
+  state.seals.push(place.steps[0]);
+  draw(1,'valley');
+  assert.equal(root.visible,false);
+  assert.equal(trim.instanceColor.version,version);
+  camera.position.set(place.x-9,3,place.z-5);
+  draw(2);
+  assert.ok(root.visible&&facing(root.position));
+  assert.equal(trim.instanceColor.version,version+1);
+  assert.equal(point(0),0xffdd85);
+  assert.equal(point(1),0x354962);
+  draw(3);
+  assert.equal(trim.instanceColor.version,version+1);
+});
+
 test('cinematic, walking and photo lenses frame the six districts independently of orientation',()=>{
-  assert.equal(viewpoints.length,17);
+  assert.equal(viewpoints.length,18);
+  assert.ok(viewpoints.some(([id])=>id==='eyes'));
   for(const portrait of [true,false]){
     const eye=new T.Vector3(),aim=eye.clone(),camera=new T.PerspectiveCamera();
     const valid=()=>{

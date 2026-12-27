@@ -6,6 +6,10 @@ import { posters } from '../src/content/StarPosters.js';
 import { allVenues,loadouts,playableDecks,freshCircuit,drills,encodeCircuit,readCircuit,circuitRevision } from '../src/content/StarCircuit.js';
 import { exercises } from '../src/content/StarPractice.js';
 import { clubHall } from '../src/ui/StarClubHall.js';
+import { workshops } from '../src/content/StarWorkshops.js';
+import { schools } from '../src/content/StarWalkways.js';
+import { trainingCourt,courtPanel } from '../src/ui/StarArcades.js';
+import { benchCamera,schoolLights } from '../src/ui/StarSummoning.js';
 import { readFileSync } from 'node:fs';
 
 test('club doors, exercise courts and signposts use the same local tournament as the cards',()=>{
@@ -132,4 +136,106 @@ test('the door to the square and both court passages are free from beams and dis
     const ray=new T.Ray(new T.Vector3(p.x,1.58,p.z),new T.Vector3(0,0,-1));
     assert.equal(hall.pick(ray,p).kind,'school');
   }
+});
+
+const benchFor=({deck,target},won=false)=>({
+  ...schools[+(deck>=3)],bench:{deck,card:Number(target.id),won}
+});
+
+test('each of the six workshop projections stays clear of the board throughout the summon',()=>{
+  const eye=new T.Vector3(),aim=new T.Vector3(),camera=new T.PerspectiveCamera();
+  const scene=new T.Scene(),show=schoolLights(scene,false,false,()=>{});
+  const modes=new Set();
+  for(const w of workshops.filter(w=>w.number===1)){
+    const focus=benchFor(w,true);
+    for(const [width,height,side] of [[320,612,false],[390,844,false],[742,390,true],[609,372,false],
+      [840,840,true],[840,850,false],[795,705,false],[1180,720,true],[2560,1080,true]]){
+      camera.fov=width/height<.84?65:57;
+      camera.updateProjectionMatrix();
+      benchCamera(camera,eye,aim,focus,width,height);
+      camera.position.copy(eye);
+      camera.lookAt(aim);
+      camera.updateMatrixWorld();
+      const p=aim.clone().project(camera);
+      assert.ok(Math.abs(p.x-(side?.62:0))<1e-6);
+      assert.ok(Math.abs(p.y-(side?.08:.72))<1e-6);
+      assert.ok(eye.z<39.74&&Math.abs(eye.x-focus.x)<8.78);
+      for(const time of [0,.38,.8,1.22,1.6,6.1]){
+        show.draw(focus,time,height);
+        const card=scene.getObjectByName('Workshop · card');
+        modes.add(card.material.uniforms.mode.value);
+        card.updateWorldMatrix(true,false);
+        const vertices=card.geometry.attributes.position;
+        for(let i=0;i<vertices.count;i++){
+          p.fromBufferAttribute(vertices,i).applyMatrix4(card.matrixWorld).project(camera);
+          assert.ok(Math.abs(p.x)<.985&&Math.abs(p.y)<.985&&Math.abs(p.z)<1);
+          assert.ok(side?p.x>.26:p.y>.4);
+        }
+      }
+    }
+  }
+  assert.equal(modes.size,6);
+  show.draw(null);
+  assert.equal(scene.children.length,0);
+});
+
+test('workshops load just the target JPEG, keep it still in reduced motion and drop all resources on exit',()=>{
+  const before=globalThis.Image,images=[];
+  globalThis.Image=class {constructor(){images.push(this);}};
+  try{
+    const scene=new T.Scene();
+    for(const school of schools)trainingCourt({scene,add(){},label(){},school,eco:true});
+    let ready=0;
+    const show=schoolLights(scene,true,true,()=>ready++);
+    assert.equal(images.length,0);
+    show.draw(benchFor(workshops[0]),0,390);
+    const stale=images[0].onload;
+    show.draw(benchFor(workshops[2]),0,390);
+    stale();
+    assert.equal(ready,0);
+    const card=scene.getObjectByName('Workshop · card');
+    assert.equal(card.visible,false);
+    const {map,uniforms}=card.material;
+    for(const w of workshops){
+      const school=schools[+(w.deck>=3)];
+      show.draw(benchFor(w),0,390);
+      assert.equal(scene.getObjectByName(courtPanel(school)).visible,false);
+      const img=images.at(-1);
+      assert.equal(img.src,w.target.src);
+      assert.equal(readFileSync(new URL('../public'+img.src,import.meta.url)).readUInt16BE(),0xffd8);
+      if(!card.visible)img.onload();
+      assert.equal(card.visible,true);
+      assert.equal(map.image,img);
+      show.draw(benchFor(w,true),0,390);
+      card.updateMatrix();
+      const first=card.matrix.clone();
+      show.draw(benchFor(w,true),7.4,390);
+      card.updateMatrix();
+      assert.ok(first.equals(card.matrix));
+      assert.equal(uniforms.bloom.value,0);
+      assert.equal(uniforms.t.value,0);
+      assert.equal(uniforms.success.value,1);
+    }
+    assert.equal(images.length,8);
+    assert.equal(ready,6);
+    const group=scene.getObjectByName('Workshop · light well');
+    let disposed=0,triangles=0,points=0;
+    group.traverse(o=>{
+      if(!o.geometry)return;
+      if(o.isPoints)points+=o.geometry.attributes.position.count;
+      else triangles+=o.geometry.index.count/3;
+      o.geometry.addEventListener('dispose',()=>disposed++);
+      o.material.addEventListener('dispose',()=>disposed++);
+    });
+    assert.equal(points,72);
+    assert.ok(triangles<=96);
+    map.addEventListener('dispose',()=>disposed++);
+    const late=images.at(-1).onload;
+    show.draw(null);show.draw(null);
+    late();
+    assert.equal(ready,6);
+    assert.equal(disposed,11);
+    assert.equal(scene.children.length,2);
+    assert.ok(scene.children.every(o=>o.visible));
+  }finally{if(before)globalThis.Image=before;else delete globalThis.Image;}
 });

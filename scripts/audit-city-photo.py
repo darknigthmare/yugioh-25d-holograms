@@ -54,12 +54,17 @@ def exercise(browser, url, output, width, tall, mode, shots):
         cmd('photo-freeze')
         root.locator('[name=city-avatar]').uncheck()
         assert 'Animer' in root.inner_text()
-        assert root.locator('[name=city-shot] option').count()==17
+        assert root.locator('[name=city-shot] option').count()==18
         assert root.locator('[name=city-time] option').count()==4
         weather=root.locator('[name=city-weather]')
         assert weather.input_value()=='after' and weather.locator('option').count()==4
+        lens=root.locator('[name=city-optic]')
+        assert lens.input_value()==('cinema' if mode=='ultra' else 'natural')
+        assert lens.locator('option').count()==3
         results=[]
-        for shot,light in shots:
+        for i,(shot,light) in enumerate(shots):
+            optic=['natural','soft','cinema'][i%3]
+            lens.select_option(optic)
             sky='rain' if shot in ('here','square','harbour','gallery') else 'after' if shot=='field-aqueduct' else 'clear'
             weather.select_option(sky)
             root.locator('[name=city-shot]').select_option(shot)
@@ -86,7 +91,7 @@ def exercise(browser, url, output, width, tall, mode, shots):
             assert read()==start and output_ok()
             path=output/f'{width}-{shot}-{light}.png'
             path.write_bytes(data)
-            results.append({'preset':shot,'light':light,'weather':sky,'width':w,'height':h,'bytes':len(data)})
+            results.append({'preset':shot,'light':light,'weather':sky,'optic':optic,'width':w,'height':h,'bytes':len(data)})
             print(width,shot,light,w,h,len(data),flush=True)
         page.screenshot(path=output/f'{width}-tools.jpg',quality=90)
         if mobile:
@@ -124,7 +129,7 @@ if __name__=='__main__':
             args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         result=[]
         for w,h,mode in [(390,844,'eco'),(1280,800,'standard')]:
-            shots=[('here','story'),('bay','night'),('field-aqueduct','sunset')]
+            shots=[('here','story'),('eyes','sunset'),('bay','night'),('field-aqueduct','sunset')]
             if options.full and w==1280:
                 shots.extend([('square','day'),('harbour','night'),('garden','sunset'),('west','day'),
                               ('east','night'),('gallery','day'),('walkway','sunset'),('train','story'),

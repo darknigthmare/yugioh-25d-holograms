@@ -151,3 +151,91 @@ test('3D monorail shots follow the train on each trip and the ray targets only l
     }
   }
 });
+
+test('switching seats and banks preserves the journey clock, transfer and save',()=>{
+  for(const reduced of [false,true]){
+    const state=freshCircuit(),{ui,log,bar}=control(state,true,reduced);
+    state.spot=railArrival(0);
+    const target=districts[1].sites[0],duration=reduced?2:transitDuration;
+    ui.route(target);
+    const trip=log.focus;
+    const saved=encodeCircuit(state);
+    assert.match(log.html,/rail-view/);
+    ui.tick(duration*.25);
+    for(const [command,passenger,north] of [
+      ['rail-view',true,false],['rail-bank',true,true],['rail-view',false,true],['rail-view',true,true]
+    ]){
+      assert.ok(ui.command(command));
+      assert.equal(trip,log.focus);
+      assert.equal(trip.passenger,passenger);
+      assert.equal(trip.north,north);
+      assert.equal(trip.next,target);
+      assert.equal(bar.value,transitDuration*.25);
+      assert.equal(encodeCircuit(state),saved);
+    }
+    ui.tick(duration);
+    assert.equal(log.target,target);
+    assert.deepEqual(log.saved.spot,railArrival(1));
+    ui.command('rail-0');
+    assert.ok(log.focus.passenger&&log.focus.north);
+    ui.command('rail-arrive');
+    assert.deepEqual(state.spot,railArrival(0));
+    assert.equal(encodeCircuit(state),saved);
+  }
+});
+
+test('passenger angles track one car, keep the line in frame and release the interior on exit',()=>{
+  for(const reduced of [false,true]){
+    const state=freshCircuit(),train=new T.Group();
+    const routes=createCityRoutes({scene:new T.Scene(),train,state,reduced,eco:reduced,add:()=>{}});
+    const camera=new T.PerspectiveCamera(),eye=new T.Vector3(),aim=new T.Vector3();
+    const hero={root:new T.Group()},focus={from:1,to:2,passenger:true};
+    const draw=(view,t)=>routes.draw({camera,eye,aim,hero,t,elapsed:t,view,focus});
+    const exterior=train.children.slice();
+    assert.equal(exterior.length,3);
+    for(const north of [false,true])for(const aspect of [.4,.54,.84,1,1.9,2.4]){
+      focus.north=north;
+      camera.aspect=aspect;
+      camera.fov=aspect<.84?65:57;
+      camera.updateProjectionMatrix();
+      for(const t of [0,1.5,3,4.5,5.9]){
+        draw('rail',t);
+        assert.equal(hero.root.visible,false);
+        assert.ok(exterior.every(o=>!o.visible));
+        assert.ok(Math.abs(eye.x-train.position.x-5.13*2)<.36);
+        assert.ok(Math.abs(eye.z+16)<.34);
+        assert.ok(eye.y>8.5&&eye.y<8.7);
+        assert.equal(aim.z<eye.z,north);
+        if(reduced)assert.ok(Math.abs(train.position.x+7.695+120)<1e-5);
+        camera.position.copy(eye);
+        camera.lookAt(aim);
+        camera.updateMatrixWorld();
+        const panel=train.getObjectByName('Panorama').children[2];
+        for(const x of [-.244,.244])for(const y of [-.045,.045]){
+          const p=panel.localToWorld(new T.Vector3(x,y,0)).project(camera);
+          assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<1,JSON.stringify({p,aspect}));
+        }
+      }
+    }
+    let draws=0,triangles=0,disposed=0;
+    const room=train.getObjectByName('Panorama');
+    room.traverse(o=>{
+      if(!o.isMesh)return;
+      draws++;
+      triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;
+      for(const resource of [o.geometry,o.material])resource.addEventListener('dispose',()=>disposed++);
+    });
+    assert.ok(draws<=5);
+    assert.ok(triangles<8000,triangles);
+    focus.passenger=false;
+    draw('rail',3);
+    assert.equal(disposed,2*draws);
+    assert.deepEqual(train.children,exterior);
+    assert.ok(exterior.every(o=>o.visible));
+    focus.passenger=true;
+    draw('rail',4);
+    draw('walk',0);
+    assert.deepEqual(train.children,exterior);
+    assert.ok(exterior.every(o=>o.visible));
+  }
+});

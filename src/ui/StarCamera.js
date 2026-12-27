@@ -1,10 +1,12 @@
 import * as T from 'three';
 import { valleyStops } from '../content/StarValley.js';
 import { forecasts } from './StarRain.js';
+import { optics } from './CampaignLens.js';
 
 export const lighting=[['story','Tournoi'],['day','Jour'],['sunset','Crépuscule'],['night','Minuit']];
 export const viewpoints=[
   ['here','Ici'],
+  ['eyes','À hauteur des yeux'],
   ['square','Parvis'],
   ['harbour','Port des lanternes'],
   ['garden','Jardins de verre'],
@@ -60,15 +62,17 @@ export function photoTools(button,prefs){
     <label>Point de vue<select name="city-shot">${options(viewpoints,prefs.shot)}</select></label>
     <label>Éclairage<select name="city-time">${options(lighting,prefs.light)}</select></label>
     <label>Météo<select name="city-weather">${options(Object.entries(forecasts),prefs.weather)}</select></label>
+    <label>Rendu<select name="city-optic">${options(Object.entries(optics),prefs.optic)}</select></label>
     <label>Focale<input name="city-focal" type="range" min="0.76" max="1.85" step="0.01" value="${prefs.focal}"></label>
     <label>Joueur<input name="city-avatar" type="checkbox" ${prefs.avatar?'checked':''} ${prefs.shot==='here'?'':'disabled'}></label>
     <nav>${button('photo-freeze',prefs.frozen?'Animer':'Figer')}${button('photo-save','Photo PNG','primary')}${button('walk','Fermer')}</nav>
   </div>`;
 }
 
-export function movePhoto(camera,yaw,pitch,aspect,focal){
+export function movePhoto(camera,yaw,pitch,aspect,focal,first=false){
   camera.rotateY(-yaw);
   camera.rotateX(pitch);
-  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad((aspect<.84?65:57)/2))/focal));
+  const fov=first?aspect<.85?75:69:aspect<.84?65:57;
+  camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(fov/2))/focal));
   camera.updateProjectionMatrix();
 }

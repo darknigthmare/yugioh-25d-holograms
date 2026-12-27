@@ -1,5 +1,10 @@
 import { docks } from './StarWalkways.js';
 
+// Measured from the launch centre along local +Z. The wheelhouse roof
+// reaches 2.58 m, plus up to 6 cm as the boat pitches. Keep the eye on
+// the open foredeck even on a crest, including on the scaled island launch.
+export const bowStation=2.84;
+
 // Travel parallel to the quay at both ends. The central jetty projects
 // only to z=54.3, leaving room even for a through service.
 export const crossingTime=(from,to)=>Math.abs(from.x-to.x)===120?12:8;

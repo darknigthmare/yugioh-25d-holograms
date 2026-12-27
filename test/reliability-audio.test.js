@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { campaignSound, cityAcoustics, islandAcoustics, transportAcoustics } from '../src/ui/CampaignSound.js';
 
 let moduleIndex = 0;
 
@@ -180,4 +181,91 @@ test('harbour effects honour mute, tab visibility and the effects level', async 
   const started = contexts[0].nodes.filter(node=>node.started);
   assert.equal(started.length,10);
   assert.ok(started.every(node=>node.stopped));
+});
+
+test('outdoor effects respect the mix and reuse the noise sample on the same device',async t=>{
+  const {audio,contexts,document}=await audioHarness(t);
+  audio.toggleMute();
+  assert.equal(audio.getSceneryOutput(),null);
+  audio.toggleMute();
+  document.hidden=true;
+  assert.equal(audio.getSceneryOutput(),null);
+  document.hidden=false;
+  audio.setAudioMix({sfx:0});
+  assert.equal(audio.getSceneryOutput(),null);
+  assert.equal(contexts.length,0);
+  audio.setAudioMix({sfx:.6});
+  const first=audio.getSceneryOutput();
+  assert.equal(audio.getSceneryOutput(),null,'one pulse per cue window');
+  first.ctx.currentTime=.7;
+  const second=audio.getSceneryOutput();
+  assert.equal(second.out,first.out);
+  assert.equal(second.noise,first.noise);
+  first.ctx.state='closed';
+  const replacement=audio.getSceneryOutput();
+  assert.notEqual(replacement.noise,first.noise);
+  assert.equal(replacement.ctx,contexts[1]);
+});
+
+test('the sound of each valley follows the camera and flowing water requires a live sluice',()=>{
+  const call=(x,z,yaw=0,rain='clear',wet=false)=>cityAcoustics({x,z},yaw,rain,wet);
+  assert.deepEqual([-94,-54,-17,17,54,94].map(x=>call(x,-72).kind),
+    ['cavern','water','gravel','grass','leaves','ridge']);
+  const near=call(91,-72),far=call(86,-72),behind=call(91,-72,Math.PI);
+  assert.ok(near.pan>0&&behind.pan<0&&near.level>far.level&&near.level===behind.level);
+  assert.equal(call(0,25),null);
+  assert.equal(call(132,2).kind,'leaves');
+  assert.equal(call(-132,2).kind,'water');
+  assert.equal(call(132,2,0,'rain'),null);
+  assert.equal(call(0,-90),null);
+  assert.equal(call(0,-90,0,'clear',true).kind,'falls');
+  assert.equal(call(12,19,0,'clear',true).kind,'fountain');
+  assert.equal(call(-54,-33,0,'clear',true).kind,'water');
+  for(const [x,z,kind] of [[0,12,'water'],[-30,-33,'leaves'],[30,-33,'ridge'],[0,-33,'ridge']]){
+    assert.equal(islandAcoustics({x,z},0).kind,kind);
+  }
+});
+
+test('motor, spray and train doors track the actual trip rather than the frame count',()=>{
+  const rail=t=>transportAcoustics('rail',{},t);
+  assert.ok(rail(0).pan<0&&rail(6).pan>0);
+  assert.equal(rail(0).kind,'door');
+  assert.equal(rail(3).kind,'rail');
+  assert.ok(rail(3).level>transportAcoustics('rail',{passenger:true},3).level);
+  assert.equal(transportAcoustics('crossing',{duration:4},2).speed,1);
+  assert.equal(transportAcoustics('crossing',{duration:4},5),null);
+  assert.equal(transportAcoustics('strait',null,2).kind,'engine');
+  const sea=(speed,deck=false)=>transportAcoustics('sea',{pose:{speed},turn:1,deck},2);
+  assert.equal(sea(0).kind,'water');
+  assert.ok(sea(.8).level>sea(.3).level&&sea(.8).level>sea(.8,true).level&&sea(.8).pan>0);
+  assert.equal(transportAcoustics('versus',null,1),null);
+});
+
+test('ambient pulses are bounded, fully cancelled on pause, and share a two-campaign preference',()=>{
+  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+  const win={localStorage:storage},button={setAttribute(k,v){this[k]=v;}};
+  const ended=[],live=[];
+  const bay=campaignSound(win,({kind},i)=>{
+    live.push(kind);
+    return ()=>ended.push(i);
+  });
+  const emit=t=>bay.sample(t,()=>({kind:'water'}));
+  [0,500,700,1130].forEach(emit);
+  assert.equal(live.length,2);
+  bay.silence();
+  assert.deepEqual(ended,[1,2]);
+  emit(1140);
+  emit(50000);
+  assert.equal(live.length,4,'no backlog after a stall');
+  bay.toggle(button);
+  assert.equal(button['aria-pressed'],'false');
+  assert.deepEqual(ended,[1,2,3,4]);
+  assert.match(campaignSound(win).button('do'),/aria-pressed="false"/);
+  emit(52000);
+  assert.equal(live.length,4);
+  bay.toggle(button);
+  assert.equal(campaignSound(win).enabled,true);
+  const privateMode=campaignSound({get localStorage(){throw new Error('unavailable');}});
+  privateMode.toggle(button);
+  assert.equal(privateMode.enabled,false);
 });

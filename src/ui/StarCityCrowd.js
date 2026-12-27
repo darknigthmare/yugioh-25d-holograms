@@ -1,4 +1,13 @@
 import * as T from 'three';
+import { embroider,tailoredParts } from './TravellerTailoring.js';
+
+// Each pose rewrites the visible prefix. Three uploads the complete arrays
+// on creation/context restoration, then only these ranges on later frames.
+function uploadPose(attribute,count){
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
 
 // Keep the articulated rigs as the source of the poses. The camera only
 // sees the shared meshes below. The close cape retains its individual
@@ -25,6 +34,7 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
   const metal=new T.MeshStandardMaterial({roughness:.24,metalness:.48});
   const light=new T.MeshBasicMaterial({toneMapped:false});
   const white=new T.Color(0xffffff);
+  const cut=!eco&&tailoredParts();
   function batch(g,m){
     const key=g.id+'-'+m.id;
     if(!groups.has(key))groups.set(key,{g,m,n:0});
@@ -40,7 +50,7 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
       const g=o.geometry, m=o.material;
       if(g===parts.shade){
         const group=batch(g,parts.contact);
-        elements.push({o,near:group,far:group});
+        elements.push({o,near:group,far:group,portrait:group});
         o.layers.set(1);
         return;
       }
@@ -49,6 +59,7 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
       const small=size<.084;
       const onGlove=o.parent===wearable;
       if(isCape){
+        if(cut&&o.userData.braid)embroider(o);
         elements.push({o,far:batch(lowCape,lowCoat),tint:o.userData.thread||person.tint});
         return;
       }
@@ -61,7 +72,11 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
       const near=batch(miniature?lowOrb:g,material);
       const drop=onGlove||o.userData.detail||(small&&o.name!=='visor');
       const far=drop?null:g===parts.orb&&!miniature?batch(lowOrb,material):g===parts.tube?batch(lowSleeve,material):near;
-      elements.push({o,near,far,onGlove});
+      // The single fitted shell replaces all the primitive layers below it.
+      // Preserve the cheap originals in both the eco and distant passes.
+      const style=cut&&o.userData.cut;
+      const portrait=style==='underlay'?null:style?batch(cut[style],cut.material):near;
+      elements.push({o,near,far,onGlove,portrait});
     });
     samples.push({root,elements,position:new T.Vector3(),bound:new T.Sphere()});
   }
@@ -86,13 +101,14 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
       position.copy(root.position);position.y+=1;
       const range=position.distanceTo(camera.position);
       const close=range<(eco?7.8:10.4-level*.82);
+      const portrait=cut&&range<5.4&&level<3;
       const visible=range<48&&frustum.intersectsSphere(bound.set(position,1.64));
       if(visible)root.updateMatrixWorld();
-      for(const {o,near,far,onGlove,tint} of elements){
+      for(const {o,near,far,onGlove,tint,portrait:tailored} of elements){
         if(!near)o.visible=close&&visible;
         if(!visible||near&&!o.visible)continue;
         if(onGlove&&(!wearable.visible||range>10))continue;
-        const group=close?near:far;
+        const group=portrait?tailored:close?near:far;
         if(!group)continue;
         const mesh=group.mesh;
         mesh.setMatrixAt(mesh.count,o.matrixWorld);
@@ -102,7 +118,8 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
     for(const {mesh} of groups.values()){
       mesh.visible=mesh.count>0;
       if(!mesh.visible)continue;
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+      uploadPose(mesh.instanceMatrix,mesh.count);
+      uploadPose(mesh.instanceColor,mesh.count);
     }
   };
 }

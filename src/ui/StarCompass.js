@@ -24,7 +24,7 @@ export function bearing(origin,path,yaw){
 export function markerImage(point){
   if(point.valley)return point.valley.src;
   if(point.kind==='valley')return point.src;
-  if(point.opponent)return posters[point.index]?.icon;
+  if(point.opponent||point.kind==='meeting')return posters[point.index]?.icon;
 }
 
 const dial=`<svg viewBox="-20 -20 40 40" class="city-bearing" aria-hidden="true">

@@ -68,7 +68,11 @@ function valleyFloor(state){
 }
 const runner=`<path class="radar-line" stroke="#ffe9ae" stroke-width=".84" stroke-dasharray="1 1.2" fill="none"/>
   <g class="runner"><path d="M0 -6L-2.6 -.8L2.6 -.8Z" fill="#ffffff"/><circle r="2" fill="#fff" stroke="#227592" stroke-width=".72"/></g>`;
-export function radar(state){
+function stopsInStreet(visits,x,z,size){
+  return visits.map(v=>`<path d="M0 -1L1 0L0 1L-1 0Z" fill="#ff96cc" stroke="#35192f" stroke-width=".28"
+     transform="translate(${x(v)},${z(v)}) scale(${size})"/>`).join('');
+}
+export function radar(state,visits=[]){
   const origin=radarZone(state.spot), d=districtOf(state.spot);
   if(inValley(state.spot)){
     const bottom=state.spot.z> -47;
@@ -105,11 +109,36 @@ export function radar(state){
     ${allVenues.filter(v=>Math.abs(v.x-origin)<30).map(v=>glyph(v,state,origin)).join('')}
     ${stops.map(s=>`<rect x="${s.x-origin-2}" y="${s.z-2}" width="4" height="4" rx=".7" fill="${s.kind==='station'?'#ff8b76':state.discoveries.includes(s.id)?teal:gold}"/>`).join('')}
     ${span?`<path d="M${54*Math.sign(origin)-origin} -29V3" stroke="#7abcbf" stroke-width="4"/>`:''}
+    ${stopsInStreet(visits,v=>v.x-origin,v=>v.z,2.25)}
     ${runner}
   </svg>`;
 }
 
-export function atlas(state){
+function traceRoute(route,x,z){
+  if(!route)return '';
+  const {end,walks,ride,mode}=route;
+  const point=p=>x(p)+' '+z(p);
+  const steps=walks.map(points=>'M'+points.map(point).join('L')).join(' ');
+  let link='';
+  if(ride){
+    const a=ride.start,b=ride.end;
+    const d=mode==='sea'?`M${point(a)} Q${(x(a)+x(b))*.5} 277 ${point(b)}`:`M${point(a)} L${point(b)}`;
+    link=`<path d="${d}" stroke="#062638" stroke-width="8"/>
+      <path d="${d}" stroke="${mode==='sea'?teal:'#ff9c81'}" stroke-width="4" stroke-dasharray="9 6"/>
+      ${[a,b].map(p=>`<circle cx="${x(p)}" cy="${z(p)}" r="5" fill="#17283c" stroke="white" stroke-width="2.5"/>`).join('')}`;
+  }
+  return `<g data-route="${mode}" fill="none" stroke-linejoin="round" stroke-linecap="round">
+    ${link}
+    ${steps?`<path d="${steps}" stroke="#001928" stroke-width="8.1"/>
+      <path d="${steps}" stroke="#fff4c2" stroke-width="4"/>`:''}
+    <path d="M0 -17L17 0 0 17 -17 0Z" transform="translate(${point(end)})"
+      stroke="#091628" stroke-width="7"/>
+    <path d="M0 -17L17 0 0 17 -17 0Z" transform="translate(${point(end)})"
+      stroke="${gold}" stroke-width="4.3"/>
+  </g>`;
+}
+
+export function atlas(state,route=null,visits=[]){
   const x=v=>360+v.x*2.35,z=v=>115+v.z*2.35;
   const districts=[[-120,'Port',1],[0,'Centre',0],[120,'Jardins',2]];
   const routes=Array.from({length:34},(_,i)=>`M${i*23-41} 238l117 -244`).join(' ');
@@ -117,21 +146,17 @@ export function atlas(state){
     <svg viewBox="0 -138 720 404" aria-hidden="true">
       <path d="${routes}" fill="none" stroke="#69cdda" opacity=".047" stroke-width="9"/>
       <g transform="translate(360 115) scale(2.35)">${valleyFloor(state)}</g>
-      <g fill="#ffe2a8" font-size="16" text-anchor="middle" font-family="Georgia,serif">
-        <text x="360" y="-116">Aqueduc des six sceaux</text>
-        ${valleys.map((v,i)=>`<text x="${x(v)}" y="-30" font-size="14" fill="${ore(v)}">${i===2?'Terre<tspan x="'+x(v)+'" dy="13">Dévastée</tspan>':v.title}</text>`).join('')}
-      </g>
       <path d="M54 141H670" stroke="#4e797e" stroke-width="15"/>
       <path d="M54 141H670" stroke="#ffe3a2" stroke-width="1.4" stroke-dasharray="6 4"/>
       ${districts.map(([centre,title,id])=>`<g transform="translate(${x({x:centre})},115)">
         <path d="${id?'M-42 -42H42V42H14V66H-14V42H-42Z':'M-42 -42H-14V-67H14V-42H42V-10H67V10H42V42H5V51H31V111H-31V51H-5V42H-42V10H-67V-10H-42Z'}" fill="#244558" stroke="#7abcbf" stroke-width="1.1"/>
         <path d="M-33 -35H33V35H-33ZM-30 0H30M0 -26V39" stroke="#96d4d7" opacity=".3" fill="none"/>
-        <text y="-80" text-anchor="middle" fill="#ffe2a8" font-size="21" font-family="Georgia,serif">${title}</text></g>`).join('')}
+        <text y="-80" text-anchor="middle" fill="#ffe2a8" font-size="24" font-family="Georgia,serif">${title}</text></g>`).join('')}
       ${schools.map(v=>`<g transform="translate(${x(v)},185)">
         <path d="M-42 0H42" stroke="#559cae" stroke-width="9"/>
         <rect x="-20" y="-19" width="40" height="43" rx="4" fill="#224256" stroke="#7abcbf"/>
         <path d="M0 -15L9 -6L0 3L-9 -6Z" fill="#ffb96a"/>
-        <text y="41" text-anchor="middle" fill="#ffddab" font-size="13">${v.x<0?'Origines':'Extra'}</text>
+        <text y="41" text-anchor="middle" fill="#ffddab" font-size="16">${v.x<0?'Origines':'Extra'}</text>
       </g>`).join('')}
       <path d="M76 80H644" stroke="#e49b85" stroke-width="3" stroke-dasharray="5 3"/>
       <path d="M219 248Q289 271 360 248Q430 271 501 248" stroke="#71e9ee" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>
@@ -142,21 +167,28 @@ export function atlas(state){
       </g>`).join('')}
       ${terraces.map(v=>`<g transform="translate(${x(v)},142)"><path d="M-23 -20H23V58H-23Z" fill="#2a4e5e" stroke="#649fa8"/>
         <circle cy="41" r="13" fill="none" stroke="#ffdb91"/><path d="M0 30L7 41L0 52L-7 41Z" fill="#ffdb91"/></g>`).join('')}
-      ${allVenues.map(v=>`<circle cx="${x(v)}" cy="${z(v)}" r="9" stroke="#183444" stroke-width="1.6" fill="${!unlocked(state,v)?dim:beaten(state,v)?teal:gold}"/>
-        <text x="${x(v)}" y="${z(v)+4.4}" fill="#101e31" text-anchor="middle" font-weight="800" font-size="12">${v.index+1}</text>`).join('')}
+      ${state.champion?'<path d="M118 109H123V101H146V129H123V121H118" fill="#2a4e5e" stroke="#649fa8"/><circle cx="136.75" cy="115" r="6" fill="#f3bf80"/>':''}
+      <g class="city-journey-trace">${traceRoute(route,x,z)}</g>
+      ${allVenues.map(v=>`<circle cx="${x(v)}" cy="${z(v)}" r="10" stroke="#183444" stroke-width="1.6" fill="${!unlocked(state,v)?dim:beaten(state,v)?teal:gold}"/>
+        <text class="city-pin-number" x="${x(v)}" y="${z(v)+5.3}" fill="#101e31" text-anchor="middle" font-weight="800" font-size="14">${v.index+1}</text>`).join('')}
+      ${stopsInStreet(visits,x,z,6.42)}
       <g transform="translate(${x(state.spot)},${z(state.spot)})">
         <circle r="16" stroke="#fff" stroke-opacity=".66" stroke-width="2" fill="none"/>
         <circle r="5.6" fill="white" stroke="#0566a1" stroke-width="2"/>
       </g>
-      <g fill="#a2c2d6" font-size="15" font-weight="600" text-anchor="middle">
-        <text x="360" y="221">Club</text><text x="218" y="226">Cadran</text><text x="501" y="226">Observatoire</text>
+      <g fill="#ffe2a8" font-size="20" text-anchor="middle" font-family="Georgia,serif">
+        <text x="360" y="-116">Aqueduc des six sceaux</text>
+        ${valleys.map(v=>`<text x="${x(v)}" y="-21" font-size="${v.title.length>10?13:17}" fill="${ore(v)}">${v.title}</text>`).join('')}
+      </g>
+      <g fill="#c1dfef" font-size="16" font-weight="600" text-anchor="middle">
+        <text x="360" y="221">Club</text><text x="211" y="226">Cadran</text><text x="520" y="226">Observatoire</text>
       </g>
     </svg>
     ${districts.map(([x,title,id])=>`<button data-city="district-${id}" aria-label="Voir les rencontres · ${title}" style="left:${50+x*2.35/7.2}%"></button>`).join('')}
     ${valleyStops.map(v=>`<button data-city="pin-${v.id}" aria-label="Rejoindre · ${v.title}"
-      style="left:${x(v)/7.2}%;top:${v===aqueduct?6:26}%;height:${v===aqueduct?12:24}%;width:${v===aqueduct?30:11}%"></button>`).join('')}
-    <button data-city="club" aria-label="Rejoindre le Club de Duel" style="left:50%;top:88%;height:18%"></button>
-    ${schools.map(v=>`<button data-city="school-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2}%;top:80%;height:19%;width:9%"></button>`).join('')}
-    ${terraces.map(v=>`<button data-city="vista-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2}%;top:78%"></button>`).join('')}
+      style="left:${x(v)/7.2}%;top:${v===aqueduct?8:27}%;height:${v===aqueduct?16:22}%;width:${v===aqueduct?30:11}%"></button>`).join('')}
+    <button data-city="club" aria-label="Rejoindre le Club de Duel" style="left:50%;top:87%;height:19%;width:10%"></button>
+    ${schools.map(v=>`<button data-city="school-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2}%;top:82%;height:20%;width:9%"></button>`).join('')}
+    ${terraces.map(v=>`<button data-city="vista-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2+Math.sign(v.x)*.24}%;top:78%"></button>`).join('')}
   </div>`;
 }

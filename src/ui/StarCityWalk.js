@@ -17,8 +17,8 @@ export function patrol(v,t,proximity) {
   };
 }
 
-export function approach(npc,p,t,dt,selected,talking,reduced) {
-  const {v,actor,walk,marker}=npc, root=actor.root;
+export function approach(npc,p,t,dt,selected,talking,reduced,v=npc.v) {
+  const {actor,walk,marker}=npc, root=actor.root;
   const gap=distance(v,p);
   let next=selected||reduced?v:patrol(v,t,gap);
   // Keep the two wrist consoles clear when the player walks straight

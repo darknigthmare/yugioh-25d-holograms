@@ -149,3 +149,34 @@ test('a portrait or wide award shot keeps the glove and trophy inside the film b
     }
   }
 });
+test('eye camera faces the walking direction without leaving the stored spot or the UI height limit',async()=>{
+  const {eyeCamera,viewControl}=await import('../src/ui/CampaignView.js');
+  const control={setAttribute(k,v){this[k]=v;}},root={dataset:{},querySelector:()=>control};
+  const eyes=viewControl(root);
+  assert.equal(eyes.first,false);
+  eyes.turn();
+  assert.equal(control['aria-pressed'],'true');
+  assert.equal(root.dataset.eyes,'true');
+  const p={x:-60,z:50.74},eye=new T.Vector3(),aim=eye.clone();
+  for(let i=0;i<32;i++)for(const d of [-1000,-100,0,100,1000]){
+    const yaw=i*Math.PI/16;
+    eyes.drag(0,d);
+    eyeCamera(eye,aim,p,yaw,eyes.pitch);
+    assert.deepEqual(eye.toArray(),[p.x,1.69,p.z]);
+    const front=aim.sub(eye);
+    assert.ok(Math.abs(front.length()-6)<1e-6);
+    assert.ok(front.x*-Math.sin(yaw)-front.z*Math.cos(yaw)>2.49);
+    assert.equal(Math.sign(front.y),-Math.sign(d)||0);
+  }
+  eyes.keys(new Set(['home']),.1);
+  assert.equal(eyes.pitch,0);
+  eyes.keys(new Set(['i']),.1);
+  assert.ok(eyes.pitch<0);
+  eyes.keys(new Set(['k']),.3);
+  assert.ok(eyes.pitch>0);
+  eyes.turn();
+  assert.equal(eyes.first,false);
+  assert.equal(eyes.pitch,0);
+  assert.equal(root.dataset.eyes,'false');
+  assert.equal(control['aria-pressed'],'false');
+});

@@ -31,6 +31,30 @@ export function lightFacets(shader){
     .replace('#include <lights_fragment_end>','reflectedLight.directDiffuse=facetLight*diffuseColor.rgb;');
 }
 
+// The untextured architecture in Eco uses one colour per instance.
+// Apply ACES once at the vertices. Box faces have a constant response,
+// curved trim interpolates it, and fog still depends on fragment depth.
+// The textured pavement and the actors keep their own lighting path.
+export function ecoFacades(shader){
+  lightFacets(shader);
+  shader.vertexShader=shader.vertexShader
+    .replace('#include <common>',`
+      #include <common>
+      #include <tonemapping_pars_fragment>
+      #include <colorspace_pars_fragment>`)
+    .replace('facetLight*=RECIPROCAL_PI;',`
+      facetLight*=RECIPROCAL_PI;
+      vec3 facade=ACESFilmicToneMapping(facetLight*instanceColor);
+      facetLight=sRGBTransferOETF(vec4(facade,1.)).rgb;`);
+  shader.fragmentShader=`
+    varying vec3 facetLight;
+    #include <fog_pars_fragment>
+    void main(){
+      gl_FragColor=vec4(facetLight,1.);
+      #include <fog_fragment>
+    }`;
+}
+
 // Bake irradiance from the very same facades, trees and lanterns used to
 // populate the bay. RGB stores the scattered light, A stores proximity to
 // bases and pillars. A single UV lookup replaces hundreds of point lights.

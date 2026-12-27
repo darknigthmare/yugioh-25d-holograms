@@ -2,9 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Vector3, PerspectiveCamera } from 'three';
 import { posts, beacon, archives, endings, islands } from '../src/content/BeaconStory.js';
-import { lightAt } from '../src/ui/BeaconLandscape.js';
+import { lightAt,archiveLens } from '../src/ui/BeaconLandscape.js';
 import { beaconShot } from '../src/ui/BeaconStage.js';
 import { traveller, createTravellerParts } from '../src/ui/BeaconTraveller.js';
+
+test('each of the eight facets on the three archives faces outwards even at eye level',()=>{
+  const g=archiveLens(),{position,normal,brass}=g.attributes;
+  assert.equal(g.index.count,8*8*3);
+  assert.equal(brass.array.filter(m=>m===1).length,8*2*3);
+  const p=new Vector3(),n=p.clone();
+  for(let i=0;i<position.count;i++){
+    n.fromBufferAttribute(normal,i);
+    p.fromBufferAttribute(position,i);
+    assert.ok(n.dot(p)>0&&Math.abs(n.length()-1)<.00001);
+    assert.ok(Math.hypot(p.x,p.z)<=1.00001&&1.61+p.y*.456>1.15);
+  }
+  g.dispose();
+});
 
 test('the 13 progress states advance the light direction and preserve it on reload',()=>{
   let last=lightAt(0);

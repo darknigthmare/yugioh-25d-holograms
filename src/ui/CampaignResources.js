@@ -1,5 +1,27 @@
 import { Vector2 } from 'three';
 
+// Three normally clears renderer.info immediately after the shadow pass.
+// Reset once before it, then let the lens accumulate its own passes. A
+// successful reflection already propagated the same transforms down the
+// world tree and updated this frame's shadow map. All excluded objects
+// were still part of that propagation.
+export function renderWorld(renderer,scene,camera,mirror){
+  const {info}=renderer,reset=info.autoReset,update=scene.matrixWorldAutoUpdate;
+  const shared=mirror?.metrics.shadows&&renderer.shadowMap;
+  const automatic=shared?.autoUpdate;
+  try{
+    if(mirror?.metrics.width>0)scene.matrixWorldAutoUpdate=false;
+    if(shared)shared.autoUpdate=shared.needsUpdate=false;
+    info.autoReset=false;
+    info.reset();
+    renderer.render(scene,camera);
+  }finally{
+    if(shared)shared.autoUpdate=automatic;
+    info.autoReset=reset;
+    scene.matrixWorldAutoUpdate=update;
+  }
+}
+
 // setPixelRatio also resizes the old viewport. In particular a shrinking
 // adaptive viewport can briefly allocate a full-size, high-DPI framebuffer.
 export function sizeBuffer(renderer,w,h,ratio){

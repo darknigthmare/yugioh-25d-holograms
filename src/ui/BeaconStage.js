@@ -1,13 +1,18 @@
 import * as T from 'three';
+import { eyeCamera } from './CampaignView.js';
+import { islandQualityKey,preference } from './StarCityProfile.js';
 import { awaitExhibits,photograph,islandShot } from './CampaignTable.js';
 import { buildLandscape, lightAt } from './BeaconLandscape.js';
 import { islands, bridges, stops, posts, beacon, archives, distance, pier } from '../content/BeaconStory.js';
 import { harbourFleet } from './StarFleet.js';
+import { baySignal } from './BaySignal.js';
+import { bayDistant } from './BayDistant.js';
+import { campaignLens } from './CampaignLens.js';
 import { linkCamera, sailingPose } from './BayLink.js';
 import { AdaptiveQuality, adaptiveBuffer, resolutionMode } from './ArenaBenchmark.js';
 import { createTravellerParts, traveller } from './BeaconTraveller.js';
 import { crowdBatches } from './StarCityCrowd.js';
-import { campaignResources,sizeBuffer } from './CampaignResources.js';
+import { campaignResources,sizeBuffer,renderWorld } from './CampaignResources.js';
 import { staticStreet } from './CampaignIdle.js';
 import { bayReflection } from './BayReflection.js';
 import { encounterStage,encounterLens } from './CampaignEncounter.js';
@@ -125,8 +130,8 @@ function questStar() {
   return new T.ShapeGeometry(shape);
 }
 
-export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionMode(window)) {
-  const eco=mode==='eco';
+export function createBeaconStage(canvas, wins, found, reduced, mode=preference(window,islandQualityKey)||resolutionMode(window)) {
+  const eco=mode==='eco',ultra=mode==='ultra';
   const quality=mode==='adaptive'?new AdaptiveQuality():null;
   const options={antialias:!eco,powerPreference:'high-performance'};
   if(!canvas.getContext('webgl2',{...options,alpha:true}))return null;
@@ -137,8 +142,12 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const obstacles=[];
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,1,.12,390);
+  const strait=baySignal(scene,{island:true,eco,reduced});
+  const distant=bayDistant(scene,{island:true,eco,reduced});
+  const lens=ultra?campaignLens(renderer):null;
   const time={value:0}, exhibits=[],scenery=buildLandscape(scene,time,wins,found,obstacles,eco,exhibits);
-  const mirror=eco?null:bayReflection(scene,renderer,scene.getObjectByName('Le chenal'),[scene.getObjectByName('Le ciel du détroit')]);
+  const sky=scene.getObjectByName('Le ciel du détroit');
+  const mirror=eco?null:bayReflection(scene,renderer,scene.getObjectByName('Le chenal'),[sky],ultra);
   const encounter=encounterStage(scene,true);
   const launch=harbourFleet(scene,true),light=lightAt(wins);
   const parts=createTravellerParts();
@@ -169,8 +178,8 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
     camera.aspect=w/h;
     camera.fov=camera.aspect<.82?66:61;
     camera.updateProjectionMatrix();
-    sizeBuffer(renderer,w,h,quality?adaptiveBuffer(w,h,window.devicePixelRatio||1,0,false,quality.level).ratio:Math.min(window.devicePixelRatio || 1,eco?1:1.55,
-      Math.sqrt((eco?720000:1940000)/(w*h))));
+    sizeBuffer(renderer,w,h,quality?adaptiveBuffer(w,h,window.devicePixelRatio||1,0,false,quality.level).ratio:Math.min(window.devicePixelRatio || 1,eco?1:ultra?2:1.55,
+      Math.sqrt((eco?720000:ultra?3760000:1940000)/(w*h))));
   }
   size();
   const stillStreet=reduced?staticStreet(canvas,exhibits):null;
@@ -178,9 +187,11 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
   const resize=new ResizeObserver(()=>{resizePending=true;});
   resize.observe(canvas);
   const disposeResources=campaignResources(renderer,scene,mirror);
-  function draw({spot,yaw,focus,view,elapsed,dt,zoom,ending,questPosts=[],morning=false}) {
+  function draw({spot,yaw,focus,view,elapsed,dt,zoom,ending,questPosts=[],morning=false,passagePhase=0,deckView=null,
+    first=false,pitch=0}) {
+    const atEye=first&&view==='walk';
     if(resizePending&&view!=='table') {size(); resizePending=false;stillStreet?.invalidate();}
-    if(stillStreet?.skip(view,spot,yaw,zoom,0,questPosts))return;
+    if(stillStreet?.skip(view,spot,yaw,atEye?-1:zoom,atEye?pitch:0,questPosts))return;
     const t=time.value+=reduced?0:dt, aspect=camera.aspect;
     const portrait=aspect<.82, cinematic=view==='film',versus=view==='versus';
     const stride=lastSpot?distance(spot,lastSpot):0;
@@ -214,11 +225,11 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
     }
     const a=focus||spot;
     const beat = reduced ? .5 : T.MathUtils.smoothstep(elapsed,0,5);
-    const key=view+(focus?.id||'');
+    const key=atEye?'eyes':view+(focus?.id||'');
     encounter.draw(versus&&focus,focus?.id,elapsed,camera.aspect,hero,versus&&people[focus.index].actor,cameraGoal,look);
     let passage;
     if(crossing||berth){
-      passage=linkCamera(cameraGoal,look,aspect,true,crossing?elapsed:null,reduced);
+      passage=linkCamera(cameraGoal,look,aspect,true,crossing?elapsed:null,reduced,deckView);
     } else if(view==='table'){
       islandShot(islands[focus.region],focus,cameraGoal,look);
     }else if(cinematic) {
@@ -231,18 +242,22 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
       const d=(portrait?3.7:2.86)-beat*.27;
       cameraGoal.set(a.x+Math.sin(angle)*d,1.74,a.z+Math.cos(angle)*d);
       look.set(a.x,portrait ? .97 : 1.25,a.z);
+    } else if(atEye) {
+      eyeCamera(cameraGoal,look,spot,yaw,pitch);
+      player.visible=false;
     } else if(!versus) {
       const range=zoom*(portrait?7.4:6.78);
       const dirX=Math.sin(yaw),dirZ=Math.cos(yaw);
       cameraGoal.set(spot.x+dirX*range,1.53+range*.33,spot.z+dirZ*range);
       look.set(spot.x-dirX*1.86,1.36,spot.z-dirZ*1.86);
     }
-    const lerp=lastView===key&&!jump&&!reduced&&!cinematic&&!crossing&&!versus&&view!=='table'?1-Math.exp(-dt*12):1;
-    camera.position.lerp(cameraGoal,lerp); aim.lerp(look,lerp);
-    if(view==='walk')player.visible=limitBeaconOrbit(camera.position,aim,spot,portrait,obstacles);
+    const lerp=lastView===key&&!jump&&!reduced&&!cinematic&&!crossing&&!versus&&!atEye&&view!=='table'?1-Math.exp(-dt*12):1;
+    if(lerp===1){camera.position.copy(cameraGoal);aim.copy(look);}
+    else {camera.position.lerp(cameraGoal,lerp);aim.lerp(look,lerp);}
+    if(view==='walk'&&!atEye)player.visible=limitBeaconOrbit(camera.position,aim,spot,portrait,obstacles);
 
-    const fov=versus?encounterLens(aspect):portrait?66:61;
-    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    const fov=versus?encounterLens(aspect):atEye?portrait?75:69:portrait?66:61;
+    if(view!=='table'&&camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.lookAt(aim);
     for(const {quest} of people) if(quest.visible) quest.lookAt(camera.position);
     lastView=key;
@@ -251,10 +266,16 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
     renderer.shadowMap.enabled=!eco&&level<3;
     scenery(camera,t,ending,dawn,morning && cinematic,canvas.height,level);
     launch(camera,t,light.night*(1-dawn),passage||{pose:sailingPose(true,0)});
+    strait.draw(passagePhase,t,crossing||berth||Math.hypot(camera.position.x,camera.position.z-15)<50);
     crowd(camera,level);
     const now=performance.now();
-    mirror?.paint(camera,level===0&&(berth||crossing||cinematic));
-    renderer.render(scene,camera);
+    distant.draw(camera,t,light.night*(1-dawn),true);
+    mirror?.paint(camera,view!=='table'&&(ultra||level===0&&(berth||crossing||cinematic)));
+    renderWorld(renderer,scene,camera,mirror);
+    if(lens&&view!=='table'){
+      const {sun,night}=sky.material.uniforms;
+      lens.paint(camera,sun.value,night.value,'cinema');
+    }
     if(quality&&view!=='table') {
       quality.sample(now,performance.now()-now);
       if(quality.level!==level) resizePending=true;
@@ -264,7 +285,8 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
     const r=canvas.getBoundingClientRect();
     let nearest=null,best=Infinity;
     stops.forEach((d,i)=>{
-      const v=vectors[i].set(d.x,d.id===beacon.id?5.5:1.43,d.z).project(camera);
+      const height=d===beacon?5.5:d.kind==='archive'?1.61:1.43;
+      const v=vectors[i].set(d.x,height,d.z).project(camera);
       if(v.z< -1||v.z>1) return;
       const delta=Math.hypot((v.x+1)*r.width*.5+r.left-x,(1-v.y)*r.height*.5+r.top-y);
       if(delta<best && delta<Math.min(96,Math.max(26,r.height*.65/
@@ -277,8 +299,11 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=resolutionM
   const venuePhoto=(focus,state)=>photograph(canvas,renderer,camera,()=>draw({
     view:'table',spot:state.spot,focus,dt:0,elapsed:0,yaw:0,zoom:1,ending:state.ending,morning:state.morning
   }));
-  return {draw,pick,venuePhoto,ready:()=>awaitExhibits(exhibits),dispose(){
+  return {draw,pick,venuePhoto,mode,context:()=>renderer.getContext(),ready:()=>awaitExhibits(exhibits),dispose(){
     stillStreet?.dispose();
+    strait.dispose();
+    distant.dispose();
+    lens?.dispose();
     encounter.dispose();
     resize.disconnect();
     disposeResources();

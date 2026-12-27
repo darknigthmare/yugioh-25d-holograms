@@ -22,6 +22,7 @@ export function sceneBytes(scene){
 export function cityProfile(stage,minimumMs=6000){
   const timer=gpuTimer(stage.context()), intervals=[];
   const max={calls:0,triangles:0,geometries:0,textures:0};
+  const settings=[];
   let last, duration=0;
   return {
     begin(){timer?.begin();},
@@ -29,6 +30,10 @@ export function cityProfile(stage,minimumMs=6000){
       timer?.end();
       const sample=stage.metrics();
       for(const field of Object.keys(max))max[field]=Math.max(max[field],sample[field]);
+      const {detail,width,height,shadows}=sample;
+      const level=settings.find(r=>r.detail===detail&&r.width===width&&r.height===height&&r.shadows===shadows);
+      if(level)level.samples++;
+      else if(settings.length<32)settings.push({detail,width,height,shadows,samples:1});
       if(last!==undefined&&now>last){
         intervals.push(now-last);
         duration+=now-last;
@@ -36,7 +41,7 @@ export function cityProfile(stage,minimumMs=6000){
       last=now;
       if(duration<minimumMs || intervals.length<3)return null;
       return {format:'star-city-render',version:1,mode:sample.mode,width:sample.width,height:sample.height,
-        detail:sample.detail,shadows:sample.shadows,
+        detail,shadows,settings,includesShadowPass:true,
         frame:frameSummary(intervals),gpu:timer?.summary()??null,max,
         geometryBufferBytes:stage.geometryBytes(),jsHeapBytes:globalThis.performance?.memory?.usedJSHeapSize??null};
     },
@@ -54,9 +59,10 @@ export const benchmarkViews=[
 ];
 export const renderModes={ultra:'Ultra',standard:'Standard',adaptive:'Adaptatif',eco:'Éco'};
 export const cityQualityKey='ygo_city_quality';
-export function preference(win){
+export const islandQualityKey='ygo_isles_quality';
+export function preference(win,key=cityQualityKey){
   try{
-    const id=win.localStorage.getItem(cityQualityKey);
+    const id=win.localStorage.getItem(key);
     if(Object.hasOwn(renderModes,id))return id;
   }catch{ /* Same fallback when storage is disabled. */ }
   return null;
@@ -95,9 +101,10 @@ export function citySurvey(stage){
         return {changed:true};
       }
       fixed=size;
-      // Prime shaders and let the adaptive mode settle before timing.
+      // Three consecutive slow intervals are only detected on frame 4.
+      // Give the new buffer one render before starting an adaptive sample.
       if(!sample){
-        if(++frames===3)sample=cityProfile(stage,2500);
+        if(++frames===(stage.metrics().mode==='adaptive'?5:3))sample=cityProfile(stage,2500);
         return null;
       }
       const result=sample.end(now);

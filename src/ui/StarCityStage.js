@@ -1,20 +1,30 @@
 import { cameraView,movePhoto,timeOfDay } from './StarCamera.js';
-import { campaignResources,sizeBuffer } from './CampaignResources.js';
+import { eyeCamera } from './CampaignView.js';
+import { campaignResources,sizeBuffer,renderWorld } from './CampaignResources.js';
 import { staticStreet } from './CampaignIdle.js';
 import { bayReflection,reflectionUniforms } from './BayReflection.js';
+import { baySignal } from './BaySignal.js';
+import { bayDistant } from './BayDistant.js';
+import { campaignLens } from './CampaignLens.js';
+import { passagePhase } from '../content/StarCircuit.js';
 import { cityRain,cityWeather,forecast,forecasts } from './StarRain.js';
 import { encounterStage,encounterLens } from './CampaignEncounter.js';
 import { awaitExhibits,photograph,venueShot } from './CampaignTable.js';
 import { sunrise,morningSignal } from './StarMorning.js';
 import { harbourFleet,ferryCamera } from './StarFleet.js';
+import { seaCamera } from '../content/StarSea.js';
+import { starBuoys } from './StarBuoys.js';
+import { pilotLight } from './StarPilotLight.js';
 import { linkCamera } from './BayLink.js';
 import { valleyStage,valleyShot } from './StarValleyStage.js';
 import { riverCamera,riverFrame } from './StarRiver.js';
 import { landings } from './StarLandings.js';
 import { storefronts } from './StarStores.js';
 import { billboards } from './StarBillboards.js';
+import { revenge } from './StarRevenge.js';
 import { passers } from './StarPassers.js';
 import { limitArcadeCamera } from './StarArcades.js';
+import { benchCamera,schoolLights } from './StarSummoning.js';
 import { architecture,pavingFace } from './StarArchitecture.js';
 import { sceneBytes,preference } from './StarCityProfile.js';
 import * as T from 'three';
@@ -24,9 +34,11 @@ import { guideLights,lanterns } from './StarWayfinding.js';
 import { onBridge,onArcade,onPier,inValley } from '../content/StarWalkways.js';
 import { crowdBatches } from './StarCityCrowd.js';
 import { approach } from './StarCityWalk.js';
+import { sparring } from './StarSparring.js';
+import { collected, meetings, meetingPeriod } from '../content/StarMeetings.js';
 import { createCeremony } from './StarCityCeremony.js';
 import { pavingMaterial } from './StarCityMetal.js';
-import { groundLight,lightFacets } from './StarGroundLight.js';
+import { groundLight,ecoFacades } from './StarGroundLight.js';
 import { harbourSky } from './StarHorizon.js';
 import { citySigns } from './StarCitySigns.js';
 import { buildMetropolis } from './StarMetropolis.js';
@@ -85,7 +97,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     star:starGeometry(),orb:new T.SphereGeometry(1,eco?8:12,eco?6:8)};
   const lit=new T.MeshBasicMaterial({toneMapped:false});
   const matte=eco?new T.MeshLambertMaterial():new T.MeshStandardMaterial({roughness:.48,metalness:.18});
-  if(eco)matte.onBeforeCompile=lightFacets;
+  if(eco)matte.onBeforeCompile=ecoFacades;
   const paving=pavingMaterial(eco);
   const city=new T.Group();
   scene.add(city);
@@ -106,12 +118,28 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const exhibits=[];
   const club=clubHall({scene:city,add,addLabel,eco,exhibits});
   const dockAt=landings({add,addLabel,eco});
+  const strait=baySignal(scene,{island:false,eco,reduced});
+  const distant=bayDistant(scene,{island:false,eco,reduced});
   const valley=valleyStage({scene:city,add,addLabel,eco,exhibits});
   const shopAt=storefronts(city,add,addLabel,eco,exhibits);
   const fleet=harbourFleet(city);
+  const buoys=starBuoys(city,eco,reduced,exhibits);
+  const wake=pilotLight(city,eco,reduced);
   const centre=buildMetropolis({add,addLabel,scene:city,state,eco});
   const routes=createCityRoutes({scene:city,add,addLabel,state,reduced,train,eco});
   const bridges=harbourBridges({scene:city,add,addLabel,eco});
+  const redrawBench=()=>canvas.dispatchEvent(new Event('bench-ready'));
+  const school=schoolLights(city,eco,reduced,redrawBench);
+  const streetBattle=sparring(city,eco,reduced,redrawBench);
+  let timeSlot='story',timetable,guests=[];
+  function appointments(){
+    const period=meetingPeriod(timeOfDay(state,timeSlot),forecast(climate,state));
+    if(period!==timetable){
+      timetable=period;
+      guests=meetings(state,period);
+    }
+    return guests;
+  }
   for(const {x,z,index} of outposts){
     const tint=accents[index];
     add('tube',x,.006,z,2.52,.033,2.52,0xbd8452);
@@ -126,11 +154,13 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     }
   }
   billboards({scene:city,add,addLabel,eco,exhibits});
+  const reminders=revenge(city,eco,reduced);
   signs.finish();
   const cull=finish(), glow=lamps.finish(), guide=guideLights(city);
   const street={uniforms:reflectionUniforms(),height:.002,mesh:city.getObjectByName('City · tile')};
   const illuminate=lighting.apply(paving,sky.noise,street.uniforms);
-  let wetStreet=null;
+  const lens=campaignLens(renderer);
+  let wetStreet=null,optic='natural',storm=false;
   const ambient=new T.HemisphereLight(0xffedeb,0x848dcc,1.72);
   scene.add(ambient);
   const key=new T.DirectionalLight(0xffceac,2.4);
@@ -149,6 +179,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const hero=traveller(true,0x33518c,parts,0);
   scene.add(hero.root);
   const ceremony=createCeremony(g,state,scene);
+  sky.excluded.push(ceremony.glove);
   const {wearable}=ceremony;
   wearable.scale.setScalar(.141);
   wearable.rotation.set(0,-Math.PI/2,0);
@@ -169,9 +200,12 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const crowd=crowdBatches(scene,parts,[{actor:hero,tint:new T.Color(0x33518c)},...people],wearable,eco);
   const eye=new T.Vector3(),aim=new T.Vector3(),prior=new T.Vector3();
   const walk={phase:0,weight:0};
-  let t=0,last=null,lastMode='',resizePending=false,lightLevel=0;
+  let t=0,last=null,lastMode='',resizePending=false,lightLevel=0,frameLevel=0;
+  let viewportWidth,viewportHeight;
   function size(){
     const w=canvas.clientWidth||1,h=canvas.clientHeight||1,dpr=window.devicePixelRatio||1;
+    viewportWidth=w;
+    viewportHeight=h;
     camera.aspect=w/h;
     camera.fov=camera.aspect<.84?65:57;
     camera.updateProjectionMatrix();
@@ -180,18 +214,27 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   }
   size();
   const idle=reduced?staticStreet(canvas,exhibits):null;
-  const resize=new ResizeObserver(()=>{resizePending=true;});
+  const resize=new ResizeObserver(()=>{
+    resizePending=true;
+    if(lastMode==='sparring'||reduced&&lastMode==='workbench')redrawBench();
+  });
   resize.observe(canvas);
   const disposeResources=campaignResources(renderer,scene,mirror,sky);
-  function draw(view,focus,yaw,zoom,elapsed,dt,pitch=0,path=[],measuring=false){
+  function draw(view,focus,yaw,zoom,elapsed,dt,pitch=0,path=[],measuring=false,first=false){
+    const streetView=first&&view==='walk';
+    const worn=view==='glove'&&focus?.worn;
+    const atEye=streetView||worn||view==='photo'&&focus.shot==='eyes';
     if(resizePending&&view!=='table'){size();resizePending=false;idle?.invalidate();}
-    if(idle?.skip(measuring?'profile':view,state.spot,yaw,zoom,pitch,path.length?path:null))return;
+    if(idle?.skip(measuring?'profile':view,state.spot,yaw,streetView?-1:zoom,pitch,path.length?path:null))return;
     const photo=view==='photo';
     const surveying=view==='survey';
     const postcard=surveying||photo;
     if(photo&&focus.frozen)dt=0;
     if(!reduced)t+=dt;
-    if(photo&&focus.shot==='here'){
+    if(photo&&atEye){
+      yaw+=focus.yaw;
+      pitch-=focus.pitch;
+    }else if(photo&&focus.shot==='here'){
       yaw+=focus.yaw;
       pitch=T.MathUtils.clamp(pitch-focus.pitch,-.33,.78);
     }
@@ -205,11 +248,16 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     last=p;
     hero.update(t,walk,false);
     const film=view==='film',talk=view==='talk',versus=view==='versus',mobile=camera.aspect<.85;
-    const inspect=ceremony.update(view,focus,t,elapsed,reduced,eye,aim,camera.aspect);
-    actor.visible=!inspect&&!talk&&!(film&&focus?.memory);
-    const boating=view==='dock'||view==='crossing'||view==='strait'||view==='landing';
-    const passage=view==='strait'?linkCamera(eye,aim,camera.aspect,false,elapsed,reduced):
+    const spar=view==='sparring'&&!!focus?.duel;
+    const visiting=view==='walk'||worn||view==='photo'||view==='rail'||view==='vista'||talk&&focus?.kind==='meeting';
+    const guestsNow=visiting?appointments():null;
+    const inspect=ceremony.update(view,focus,t,elapsed,reduced,eye,aim,camera.aspect)&&!worn;
+    actor.visible=!inspect&&!talk&&!(film&&focus?.memory)&&!focus?.lastLight;
+    const sea=view==='sea'||view==='sea-chart'||view==='sea-stop'?focus:null;
+    const boating=!!sea||view==='dock'||view==='crossing'||view==='strait'||view==='landing';
+    const passage=sea?{from:sea.from,pose:sea.pose,free:true}:view==='strait'?linkCamera(eye,aim,camera.aspect,false,elapsed,reduced,focus.deckView):
       boating&&ferryCamera(view==='landing'?'dock':view,focus,eye,aim,elapsed,reduced,mobile,camera.aspect);
+    if(sea)seaCamera(eye,aim,camera.aspect,sea);
     const closing=view==='dawn'||view==='morning';
     const frame=closing&&sunrise(view==='morning'?Infinity:elapsed,reduced&&view!=='morning',mobile,eye,aim);
     signal?.(view==='dawn'&&frame,canvas.height);
@@ -218,25 +266,33 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       eye.set(focus.x-side*.87,2.38,mobile?11.2:13.12);
       aim.set(focus.x,mobile?.65:.93,18.36);
     }
+    const bench=view==='workbench'&&focus?.bench;
+    if(!spar&&lastMode==='sparring')streetBattle.close();
+    if(bench)benchCamera(camera,eye,aim,focus,viewportWidth,viewportHeight);
+    else if(lastMode==='workbench')camera.clearViewOffset();
+    if(spar)streetBattle.draw(focus,eye,aim,camera,viewportWidth,viewportHeight,elapsed);
     const table=view==='table';
     if(table)venueShot(focus.index,eye,aim);
     if(view==='valley')valleyShot(focus,eye,aim,mobile,elapsed,reduced);
     const flow=view==='confluence'&&riverFrame(elapsed,reduced,focus.step);
     if(flow)riverCamera(flow,mobile,eye,aim);
-    const remote=boating||closing||table||!!flow||view==='valley'||view==='store'||postcard&&cameraView(focus.shot,eye,aim,mobile);
+    const remote=spar||bench||boating||closing||table||!!flow||view==='valley'||view==='store'||postcard&&cameraView(focus.shot,eye,aim,mobile);
     if(remote)actor.visible=false;
     let nearest=Infinity;
     for(const npc of people){
       const {actor:other,v,marker}=npc;
       const selected=(talk||film||versus)&&v.index===focus?.index;
-      const dist=distance(v,remote?eye:p);
-      other.root.visible=!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
+      const visit=guestsNow?.find(r=>r.index===v.index);
+      const post=visit||v,dist=distance(post,remote?eye:p);
+      other.root.visible=!spar&&!bench&&!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
         !(postcard&&focus.shot?.startsWith('field-'))&&
         (selected||dist<52&&(!v.valley||unlocked(state,v)));
-      marker.visible=other.root.visible&&!talk&&!versus&&!film&&!postcard&&!boating&&!closing&&view!=='rail'&&view!=='valley';
+      marker.visible=other.root.visible&&!talk&&!versus&&!film&&!postcard&&!boating&&!closing&&!worn&&view!=='rail'&&view!=='valley';
       if(!other.root.visible)continue;
-      if(v.site||v.valley)marker.material.color.setHex(!unlocked(state,v)?0x897d96:beaten(state,v)?ice:amber);
-      approach(npc,p,t,dt,selected,selected&&talk,reduced);
+      if(visit)marker.material.color.setHex(collected(state,v.index)?ice:0xff83c5);
+      else if(v.site||v.valley)marker.material.color.setHex(!unlocked(state,v)?0x897d96:beaten(state,v)?ice:amber);
+      if(npc.post!==post){npc.post=post;npc.side=null;npc.ready=false;}
+      approach(npc,p,t,dt,selected,selected&&talk,reduced,post);
       if(dist<nearest){
         nearest=dist;
         fill.color.copy(npc.tint);
@@ -270,16 +326,27 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       }
     }else if(talk){
       const side=focus.index===3?Math.PI/2:focus.index===4?-Math.PI/2:0;
-      const a=focus.index===3||focus.index===4||focus.index===7?side+.26:Math.atan2(p.x-focus.x,p.z-focus.z)+.32+turn*.12;
+      const a=focus.kind==='meeting'?focus.angle+.2:focus.index===3||focus.index===4||focus.index===7?side+.26:Math.atan2(p.x-focus.x,p.z-focus.z)+.32+turn*.12;
       const selected=people[focus.index].actor.root;
       selected.rotation.y=a-.24;
       const r=mobile?3.46:3.17;
       eye.set(focus.x+Math.sin(a)*r,1.84,focus.z+Math.cos(a)*r);
       const offset=canvas.clientWidth>=840&&canvas.clientHeight>=500?Math.min(1.78,camera.aspect*.77):0;
       aim.set(focus.x+Math.cos(a)*offset,mobile?.59:1.05,focus.z-Math.sin(a)*offset);
+    }else if(atEye){
+      eyeCamera(eye,aim,p,yaw,pitch);
+      actor.visible=false;
     }else if(!remote&&!versus){
       const sx=Math.sin(yaw),sz=Math.cos(yaw);
       let range=zoom*(mobile?7.2:5.85);
+      // Pull back gradually on the two open piers so the pair of signal
+      // columns fit beside the player on portrait phones. The Club has a
+      // wall right behind its landing and must keep the original limit.
+      if(mobile&&Math.abs(Math.abs(p.x)-60)<5&&p.z>46&&sz<-.7&&onPier(p)){
+        const fit=T.MathUtils.clamp(6.76/camera.aspect-9.83,0,5.86);
+        const centre=1-T.MathUtils.smoothstep(Math.abs(Math.abs(p.x)-60),1.2,5);
+        range+=zoom*fit*centre*T.MathUtils.smoothstep(p.z,46,50)*T.MathUtils.smoothstep(-sz,.7,.98);
+      }
       for(let d=.8;d<range;d+=.19) {
         const x=p.x+d*sx,z=p.z+d*sz;
         if(inValley(p)&&((p.z>=-46.9&&Math.abs(x)>42&&z> -42.1)||(p.z< -87&&z>=-93.58&&z< -88.6)))continue;
@@ -302,7 +369,12 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
         fill.intensity=6;
       }else fill.intensity=(14+1.3*Math.sin(t))*(1-T.MathUtils.smoothstep(nearest,5,8));
     }
-    routes.draw({camera,eye,aim,hero,t,elapsed,view,focus,frame});
+    routes.draw({camera,eye,aim,hero,t,elapsed,view,focus,frame,timeSlot});
+    if(bench){
+      fill.color.setHex(school.draw(focus,elapsed,canvas.height));
+      fill.position.set(aim.x,1.58,aim.z+.39);
+      fill.intensity=bench.won?19:11;
+    }else if(lastMode==='workbench')school.draw(null);
     if(view==='vista'&&focus){
       actor.visible=false;
       const arc=(reduced?.75:Math.sin(elapsed*.317))*.64;
@@ -314,7 +386,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     bridges.draw(t,eye);
     city.visible=train.visible=!inspect;
     const memory=film&&focus?.memory;
-    const night=closing?frame.night:timeOfDay(memory||state,postcard?focus.light:undefined);
+    const night=closing?frame.night:timeOfDay(memory||state,postcard?focus.light:memory||film||table?'story':timeSlot);
     const weather=inspect||surveying||closing?'clear':forecast(postcard&&focus.weather||climate,memory||state);
     const rain=weather==='rain';
     centre?.update?.(closing?1.74+4.17*frame.u:t,remote||film?eye:p,view,dt,night,eye);
@@ -327,39 +399,53 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     key.color.setHex(0xffd5aa).lerp(sunset,T.MathUtils.smoothstep(night,.14,.43))
       .lerp(moonlight,T.MathUtils.smoothstep(night,.56,.85));
     if(rain)key.color.lerp(moonlight,.42);
-    const shot=inspect?'award':film&&!focus&&elapsed<3.12?'bay':view;
-    const lerp=lastMode===shot&&!reduced&&!postcard&&!boating&&!closing&&!table&&!flow&&!versus&&view!=='rail'?1-Math.exp(-dt*17):1;
-    camera.position.lerp(eye,lerp);prior.lerp(aim,lerp);camera.lookAt(prior);
-    if(photo)movePhoto(camera,focus.shot==='here'?0:focus.yaw,focus.shot==='here'?0:focus.pitch,camera.aspect,focus.focal);
-    else if(versus||lastMode==='photo'||lastMode==='versus'){
-      const fov=versus?encounterLens(camera.aspect):camera.aspect<.84?65:57;
+    const shot=inspect?'award':film&&!focus&&elapsed<3.12?'bay':atEye&&!photo?'eyes':view;
+    const lerp=lastMode===shot&&!atEye&&!reduced&&!postcard&&!boating&&!closing&&!table&&!bench&&!flow&&!versus&&!spar&&view!=='rail'?1-Math.exp(-dt*17):1;
+    if(lerp===1){camera.position.copy(eye);prior.copy(aim);}
+    else {camera.position.lerp(eye,lerp);prior.lerp(aim,lerp);}
+    camera.lookAt(prior);
+    if(photo){
+      const local=focus.shot==='here'||atEye;
+      movePhoto(camera,local?0:focus.yaw,local?0:focus.pitch,camera.aspect,focus.focal,atEye);
+    }else if(!table&&(versus||atEye||lastMode==='eyes'||lastMode==='photo'||lastMode==='versus')){
+      const fov=versus?encounterLens(camera.aspect):atEye?mobile?75:69:camera.aspect<.84?65:57;
       if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     }
+    if(worn)ceremony.raise(camera,elapsed,reduced);
     lastMode=shot;
+    reminders(view==='walk'?guestsNow:null,camera,t,night,p);
     for(const {marker} of people)if(marker.visible){
       if(marker.position.distanceToSquared(camera.position)<3.2**2){marker.visible=false;continue;}
       marker.lookAt(camera.position);
       marker.rotateY(.31*Math.sin(t*2));
     }
     const level=photo?0:quality?.level||0;
+    frameLevel=level;
     // At the last adaptive step retain the contact shadow under each
     // actor, but skip a second pass through all the buildings.
     key.castShadow=renderer.shadowMap.enabled=!eco&&level<3;
     if(city.visible)cull(camera,key.castShadow,level);
     if(city.visible)fleet(camera,t,night,passage);
+    wake(passage?.pose,state,t,night,sea?.turn);
+    buoys.draw(camera,t,night,sea,state);
+    strait.draw(passagePhase(state),t,city.visible&&(boating||Math.hypot(eye.x+60,eye.z-53)<60));
     illuminate(night,weather,t,!reduced);
-    showers.draw(rain&&!reduced&&!table,t,night,level);
+    showers.draw(rain&&!reduced&&!table&&!bench&&!spar&&!(view==='rail'&&focus?.passenger),t,night,level);
     glow(canvas.height,camera,night);
     lightLevel=night;
     guide(p,path,t);
-    walkers(t,camera,p,postcard||closing?'walk':view,reduced);
+    walkers(t,camera,p,postcard||closing||worn?'walk':view,reduced);
     crowd(camera,level);
     sky.update(t,camera,night,inspect,rain);
     const now=performance.now();
     wetStreet=weather!=='clear'&&street.mesh?.visible&&!boating&&!flow&&camera.position.y<10&&
       Math.abs(aim.z)<18&&Math.abs(aim.x-Math.round(aim.x/120)*120)<18?street:null;
+    distant.draw(camera,t,night,!inspect,rain);
     mirror?.paint(camera,!inspect&&(ultra||photo||level===0&&(boating||!!flow||closing)),wetStreet);
-    renderer.render(scene,camera);
+    renderWorld(renderer,scene,camera,mirror);
+    optic=photo?(focus.optic||'natural'):ultra&&!inspect&&!table?'cinema':'natural';
+    storm=rain;
+    lens.paint(camera,sky.sun,night,optic,rain);
     if(quality&&!photo&&!table){
       const prev=quality.level;
       quality.sample(now,performance.now()-now);
@@ -370,13 +456,14 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   function pick(x,y) {
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera(new T.Vector2((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height),camera);
-    const site=valley.pick(pickRay.ray,state.spot)||dockAt(pickRay.ray,state.spot)||club.pick(pickRay.ray,state.spot)||bridges.pick(pickRay.ray,state.spot)||routes.pick(pickRay.ray);
+    if(lastMode==='sea')return buoys.pick(pickRay.ray);
+    const site=reminders.pick(pickRay.ray)||valley.pick(pickRay.ray,state.spot)||dockAt(pickRay.ray,state.spot)||club.pick(pickRay.ray,state.spot)||bridges.pick(pickRay.ray,state.spot)||routes.pick(pickRay.ray);
     if(site)return site;
     const hit=pickRay.ray.intersectPlane(ground,new T.Vector3());
-    for(const {v,actor} of people){
-      if(!actor.root.visible||distance(v,state.spot)>60) continue;
+    for(const {post,v,actor} of people){
+      if(!actor.root.visible||distance(post||v,state.spot)>60) continue;
       const d=actor.root.position.clone().setY(1.23).project(camera);
-      if(d.z>=-1&&d.z<=1 && Math.hypot((d.x+1)*rect.width/2+rect.left-x,(1-d.y)*rect.height/2+rect.top-y)<40) return v;
+      if(d.z>=-1&&d.z<=1 && Math.hypot((d.x+1)*rect.width/2+rect.left-x,(1-d.y)*rect.height/2+rect.top-y)<40) return post||v;
     }
     const shop=shopAt(pickRay.ray,state.spot);
     if(shop&&(!hit||distance(hit,state.spot)+.5>=distance(shop,state.spot)))return shop;
@@ -392,7 +479,8 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       if(w>0&&h>0)sizeBuffer(renderer,w,h,ratio);
       glow(canvas.height,camera,lightLevel);
       mirror?.paint(camera,true,wetStreet);
-      renderer.render(scene,camera);
+      renderWorld(renderer,scene,camera,mirror);
+      lens.paint(camera,sky.sun,lightLevel,optic,storm);
       canvas.toBlob(done,'image/png');
     }finally{
       size();
@@ -404,16 +492,23 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const reflected=mirror?.metrics;
     return {width:canvas.width,height:canvas.height,calls:render.calls+(reflected?.calls||0),
       triangles:render.triangles+(reflected?.triangles||0),reflection:reflected?{...reflected}:null,
-      geometries:memory.geometries,textures:memory.textures,mode,detail:quality?.level||0,shadows:key.castShadow};
+      geometries:memory.geometries,textures:memory.textures,mode,detail:frameLevel,shadows:key.castShadow};
   }
   const viewport=()=>({width:canvas.clientWidth,height:canvas.clientHeight,dpr:window.devicePixelRatio||1});
   const venuePhoto=v=>photograph(canvas,renderer,camera,()=>draw('table',v,0,1,0,0));
   const setWeather=id=>{if(Object.hasOwn(forecasts,id)){climate=id;idle?.invalidate();}};
-  return {draw,pick,capture,venuePhoto,get weather(){return climate;},setWeather,
+  const setTime=key=>{if(['story','day','sunset','night'].includes(key)){timeSlot=key;idle?.invalidate();}};
+  return {draw,pick,capture,venuePhoto,get weather(){return climate;},setWeather,get hour(){return timeSlot;},setTime,appointments,
     ready:()=>awaitExhibits(exhibits),viewport,context:()=>renderer.getContext(),geometryBytes:()=>sceneBytes(scene),metrics,dispose(){
     resize.disconnect();
     idle?.dispose();
+    lens.dispose();
+    streetBattle.close();
+    buoys.dispose();
     encounter.dispose();
+    strait.dispose();
+    distant.dispose();
+    school.draw(null);
     centre?.dispose?.();
     club.dispose();
     disposeResources();

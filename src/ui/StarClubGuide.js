@@ -44,6 +44,7 @@ export function clubGuide({state,show,travel,button,layer,save}){
     show('display',`<section class="city-sheet"><small>Club de Duel · ${number<3?'Tournoi':'Revanche'}</small>
       <h2>${name}</h2><p>${list.briefing}</p>
       <nav>${button('club-list','Les six Decks')}${button('school-'+schools[+(number>=3)].id,'S’entraîner')}${button('club-choose','Jouer ce Deck','primary')}</nav>
+      <nav>${button('practice-'+schools[+(number>=3)].id,'Combinaisons guidées')}</nav>
       <div class="club-table"><figure class="club-card" aria-live="polite">
         <img alt=""><figcaption><small></small><h3></h3><b></b><p></p></figcaption>
       </figure><section><h4>Main Deck · ${list.mainCount}</h4>${grid(list.main,0)}

@@ -5,6 +5,8 @@ import { beam } from './StarCityPromenades.js';
 const sides=[-1,1],tau=Math.PI*2;
 const ink=0x142238,night=0x243b59,brass=0xc08d50,ivory=0xffe6bd;
 const classic=[0xffb954,0x68baff,0xd387ff],extra=[0xe7fff8,0xf6ce6b,0x62efff];
+export const socketSpacing=1.32,signSpacing=4.22,courtFront=20.53;
+export const courtPanel=school=>'Projection · '+school.title;
 
 export function limitArcadeCamera(p,eye){
   if(!onArcade(p))return;
@@ -36,7 +38,7 @@ function projections(scene,school,colors){
   }
   for(const [j,color] of colors.entries()){
     const k=j+(school.id==='classic'?0:3);
-    const base=school.x+(j-1)*1.32,h=1.84-(j===1?0:.19),z=school.z;
+    const base=school.x+(j-1)*socketSpacing,h=1.84-(j===1?0:.19),z=school.z;
     const point=(x,y,d=0)=>[base+x,h+y,z+d];
     function line(a,b,width=.038,tint=color){
       const vx=b[0]-a[0],vy=b[1]-a[1],l=Math.hypot(vx,vy);
@@ -97,7 +99,7 @@ function projections(scene,school,colors){
   const mat=new T.MeshBasicMaterial({side:T.FrontSide,transparent:true,opacity:.98,depthWrite:false,
     forceSinglePass:true,toneMapped:false,vertexColors:true});
   const light=new T.Mesh(geo,mat);
-  light.name='Projection · '+school.title;
+  light.name=courtPanel(school);
   scene.add(light);
 }
 
@@ -270,7 +272,7 @@ export function trainingCourt({scene,add,label,school,eco}){
 
   // Three technique bays, with different backs on the land and water sides.
   const title=school.title.toUpperCase(),skills=school.skills.split(' · ');
-  const front=20.53,rear=40.39;
+  const front=courtFront,rear=40.39;
   box(x,2.52,front,18.42,5.82,.64,trim);
   box(x,5.52,front,18.74,.44,.89,ink);
   for(const height of [.33,3.98,5.74]){
@@ -354,7 +356,7 @@ export function trainingCourt({scene,add,label,school,eco}){
     }
   }
   for(let i=-1;i<=1;i++){
-    const u=x+i*4.22,color=colors[i+1];
+    const u=x+i*signSpacing,color=colors[i+1];
     box(u,2.04,front,3.99,3.84,.93,ink);
     box(u,2.21,front+.49,3.59,2.97,.071,night);
     for(const q of sides){
@@ -395,7 +397,7 @@ export function trainingCourt({scene,add,label,school,eco}){
     for(let j=0;j<9;j++)box(x+side*2.31,.074,z+(j-4)*.26,.21,.019,.124,j%2?accent:brass,0,true);
   }
   for(let i=-1;i<=1;i++){
-    const u=x+i*1.32;
+    const u=x+i*socketSpacing;
     add('coin',u,.074,z,.32,.034,.32,colors[i+1],0,true);
     add('coin',u,.091,z,.26,.025,.26,night);
   }

@@ -116,3 +116,68 @@ test('all gem settings, glints and handles fit the portrait and ultrawide film f
     }
   }
 });
+test('street signatures light one gem each and keep the original ceremony recording intact',()=>{
+  for(const eco of [true,false]){
+    const {draw,state,glove}=setup(eco);
+    const wreath=glove.getObjectByName('Couronne du circuit');
+    draw();
+    assert.ok(wreath.isInstancedMesh&&!wreath.visible);
+    state.sparring=[];
+    for(let i=0;i<12;i++){
+      state.sparring.push(i);
+      draw('glove',null,2.1,true);
+      assert.equal(wreath.visible,true);
+      assert.equal(wreath.count,i+1);
+      assert.equal(wreath.material.color.getHex(),i===11?0x87ffef:0xff97cc);
+      draw('film',{...venues[0],memory:{badges:[],stars:2,finish:'classic'}});
+      assert.equal(wreath.visible,false);
+      draw('walk');
+      assert.equal(wreath.visible,false);
+    }
+    assert.equal(state.finish,'classic');
+  }
+});
+test('the wrist view frames the full glove at every aspect, then gives the stage back to the award camera',()=>{
+  const p=new T.Vector3(),world=new T.Matrix4();
+  for(const eco of [true,false]){
+    const {draw,state,glove,raise,scene}=setup(eco);
+    state.history=valleyVenues.map(v=>({id:'city-'+v.index+'-'+state.deck,winner:'player'}));
+    state.stars=10;
+    state.sparring=Array.from({length:12},(_,i)=>i);
+    assert.ok(!glove.getObjectByName('Uniforme du tournoi'));
+    for(const aspect of [320/960,320/844,320/725,390/820,.48,.84,.87,1,1.17,16/9,2.24,21/9]){
+      const camera=new T.PerspectiveCamera(aspect<.85?75:69,aspect,.08,355);
+      camera.position.set(-80,1.69,57);
+      camera.lookAt(12,75,-2);
+      camera.updateMatrixWorld();
+      let previous;
+      for(const [elapsed,reduced] of [[.54,false],[.94,false],[2.82,false],[0,true],[2.98,true]]){
+        draw('glove',{worn:true},elapsed,reduced,aspect);
+        raise(camera,elapsed,reduced);
+        glove.updateMatrixWorld();
+        assert.equal(glove.getObjectByName('Uniforme du tournoi').visible,true);
+        if(reduced&&previous)assert.deepEqual(glove.matrixWorld,previous);
+        if(reduced)previous=glove.matrixWorld.clone();
+        glove.traverseVisible(o=>{
+          const position=o.geometry?.attributes.position;
+          if(!position||o.name==='Uniforme du tournoi')return;
+          for(let index=0;index<(o.isInstancedMesh?o.count:1);index++){
+            if(o.isInstancedMesh){o.getMatrixAt(index,world);world.premultiply(o.matrixWorld);}
+            else world.copy(o.matrixWorld);
+            for(let i=0;i<position.count;i++){
+              p.fromBufferAttribute(position,i).applyMatrix4(world).project(camera);
+              if(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>=1)
+                assert.fail(`Aspect ${aspect}, ${elapsed}s, ${o.name} hors cadre (${p.toArray()})`);
+            }
+          }
+        });
+      }
+      draw('film',venues[0],3.1,false,aspect);
+      assert.equal(glove.getObjectByName('Uniforme du tournoi').visible,false);
+      assert.deepEqual(glove.position.toArray(),[0,64,0]);
+      assert.deepEqual(glove.scale.toArray(),[1,1,1]);
+      assert.equal(scene.getObjectByName('Couronne du circuit').visible,false);
+    }
+    assert.equal(glove.children.filter(o=>o.name==='Uniforme du tournoi').length,1);
+  }
+});

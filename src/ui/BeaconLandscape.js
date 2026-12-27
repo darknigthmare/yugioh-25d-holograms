@@ -12,6 +12,78 @@ import { lanterns } from './StarWayfinding.js';
 import { islands, bridges, radius, archives, posts } from '../content/BeaconStory.js';
 
 const tau = Math.PI*2;
+// Archive lenses can be seen from 1.15 m in the eye camera. All three
+// share the same bevels, shoulders and engraved brass band. The colour of
+// the core tells whether this archive has been read.
+export function archiveLens(){
+  const vertices=[],faces=[],normals=[],tints=[];
+  const point=(k,r,y,twist)=>{
+    const theta=k*tau/8+twist;
+    return new T.Vector3(r*Math.cos(theta),y,r*Math.sin(theta));
+  };
+  function face(a,b,c,accent){
+    const normal=new T.Triangle(a,b,c).getNormal(new T.Vector3());
+    const start=vertices.length/3;
+    for(const v of [a,b,c]){
+      vertices.push(...v);
+      normals.push(...normal);
+      tints.push(accent);
+    }
+    faces.push(start,start+1,start+2);
+  }
+  const bevel=Math.PI/8;
+  for(let k=0;k<8;k++){
+    const layer=(r,y,w=0)=>[point(k,r,y,w),point(k+1,r,y,w)];
+    const [south]=layer(0,-1),[north]=layer(0,1);
+    const [a,b]=layer(.74,-.29,bevel),[c,d]=layer(1,-.027),[e,f]=layer(1,.027),[g,h]=layer(.74,.29,bevel);
+    face(south,a,b,0);
+    face(a,c,d,0);face(a,d,b,0);
+    face(c,e,f,1);face(c,f,d,1);
+    face(e,g,f,0);face(g,h,f,0);
+    face(g,north,h,0);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+  geometry.setAttribute('brass',new T.Float32BufferAttribute(tints,1));
+  geometry.setIndex(faces);
+  return geometry;
+}
+
+function lensMaterial(){
+  return new T.ShaderMaterial({
+    uniforms:{seen:{value:0}},toneMapped:false,
+    vertexShader:`
+      attribute float brass;
+      varying vec3 local,n,view;
+      varying float metal;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*p;
+        local=position; n=normalize(normalMatrix*normal);
+        view=-p.xyz; metal=brass;
+      }`,
+    fragmentShader:`
+      varying vec3 local,n,view;
+      varying float metal;
+      uniform float seen;
+      void main(){
+        vec3 eye=normalize(view);
+        vec3 r=reflect(-eye,normalize(n));
+        float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),2.);
+        float band=smoothstep(.22,.37,r.y)*(1.-smoothstep(.59,.62,r.y));
+        float shine=pow(max(0.,dot(r,vec3(-.6,.64,.48))),19.);
+        vec3 core=mix(vec3(.015,.66,.85),vec3(.18,.24,.46),seen);
+        vec3 ink=vec3(.03,.055,.23);
+        vec3 gem=mix(ink,core,.51+.29*r.x+.15*r.z);
+        gem+=core*(.14+.32*band+.28*fresnel+.13*abs(local.y));
+        vec3 gold=mix(vec3(.31,.1,.036),vec3(1.,.68,.22),.6+.4*r.x);
+        vec3 col=mix(gem,gold,metal)+.7*shine+.25*fresnel;
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+}
 // Tied to the twelve victories, so loading a save restores the same sky.
 // The moon replaces the sun above the water during the final watch.
 export function lightAt(wins) {
@@ -372,7 +444,7 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
   }
   passages({scene,add,label:signs.addLabel,obstacles,eco,wins,exhibits});
   signs.finish();
-  const crystals=[];
+  const crystals=[],prism=archiveLens();
   for(const a of archives) {
     put(pillar,dark,a.x,.52,a.z,.64,1,.64);
     put(pillar,gold,a.x,1.04,a.z,.6,.18,.6);
@@ -382,8 +454,11 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
       put(box,gold,x,.54,z,.031,.76,.039,t);
       if(!(i%2))put(box,0x83ffdb,x,.54,z,.093,.093,.088,t,0,.785,lit);
     }
-    const crystal=new T.Mesh(shard,bright(0x85ffff));
-    crystal.position.set(a.x,1.7,a.z); crystal.scale.set(.34,.62,.34);
+    const crystal=new T.Mesh(prism,lensMaterial());
+    crystal.position.set(a.x,1.61,a.z); crystal.scale.set(.268,.456,.268);
+    crystal.name=a.title;
+    put(pillar,dark,a.x,1.135,a.z,.432,.012,.432);
+    put(pillar,0x83ffdb,a.x,1.145,a.z,.29,.012,.29,0,0,0,lit);
     scene.add(crystal); crystals.push(crystal);
   }
   for (const p of posts) {
@@ -492,7 +567,7 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     }
     crystals.forEach((c,i)=>{
       c.rotation.y=t*1.5;
-      c.material.color.setHex(found.includes(archives[i].id)?0x9ca6c0:0x85ffff);
+      c.material.uniforms.seen.value=found.includes(archives[i].id)?1:0;
     });
     sky.position.copy(camera.position);
     lantern.position.copy(camera.position);

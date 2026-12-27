@@ -29,7 +29,7 @@ function projection(scene,place,exhibits){
   const panel=new T.Mesh(new T.PlaneGeometry(2.48,3.62),new T.MeshBasicMaterial({map:texture,toneMapped:false}));
   root.add(panel);
   const trim=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),14);
-  trim.frustumCulled=false;
+  // Only the parent moves. Three can reuse the local bounding sphere.
   root.add(trim);
   const matrix=new T.Matrix4(),tint=new T.Color();
   let n=0;
@@ -48,6 +48,7 @@ function projection(scene,place,exhibits){
   }
   for(const x of [-.54,0,.54])box(x,-2.083,0,.41,.091,.063,0x354962);
   const bounds=new T.Sphere(root.position,1.96);
+  let sealCount=0;
   return {
     pick:ray=>root.visible&&ray.intersectsSphere(bounds),
     draw(t,eye,hide,seals){
@@ -56,6 +57,9 @@ function projection(scene,place,exhibits){
       if(!root.visible)return;
       root.position.y=5.81+Math.sin(t*1.65+.083*place.x)*.119;
       root.rotation.y=Math.atan2(eye.x-place.x,eye.z-place.z);
+      // Seals are append-only. A hidden panel catches up when it reappears.
+      if(sealCount===(seals?.length??0))return;
+      sealCount=seals?.length??0;
       for(const [i,id] of place.steps.entries())trim.setColorAt(11+i,tint.setHex(seals?.includes(id)?0xffdd85:0x354962));
       trim.instanceColor.needsUpdate=true;
     }

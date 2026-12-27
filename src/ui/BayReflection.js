@@ -15,6 +15,7 @@ export function reflectCamera(mirror,source,height,vp){
   mirror.lookAt(ahead.add(mirror.position));
   mirror.near=source.near;
   mirror.far=source.far;
+  mirror.layers.mask=source.layers.mask;
   mirror.updateMatrixWorld();
   const p=mirror.projectionMatrix.copy(source.projectionMatrix);
   vp.multiplyMatrices(p,mirror.matrixWorldInverse);
@@ -58,7 +59,7 @@ export function bayReflection(scene,renderer,water,excluded,ultra=false){
   const camera=new T.PerspectiveCamera();
   let u=water.material.uniforms;
   const color=new T.Color(),dimensions=new T.Vector2();
-  const metrics={calls:0,triangles:0,width:0,height:0};
+  const metrics={calls:0,triangles:0,width:0,height:0,shadows:false};
   let target;
   // The bay and the pavement share one target. Disengage the previous
   // sampler before binding that texture as a framebuffer again.
@@ -67,6 +68,7 @@ export function bayReflection(scene,renderer,water,excluded,ultra=false){
     u.reflectedScene.value=null;
     u=street?.uniforms||water.material.uniforms;
     metrics.calls=metrics.triangles=metrics.width=metrics.height=0;
+    metrics.shadows=false;
     if(!enabled||!water.visible||!reflectCamera(camera,source,street?.height??water.position.y,u.reflectedProjection.value))return;
     renderer.getDrawingBufferSize(dimensions);
     const scale=Math.min(.65,(ultra?960:616)/Math.max(dimensions.x,dimensions.y));
@@ -77,14 +79,18 @@ export function bayReflection(scene,renderer,water,excluded,ultra=false){
     renderer.getClearColor(color);
     const visible=excluded.filter(o=>o?.visible);
     if(street?.mesh?.visible)visible.push(street.mesh);
-    const shadows=renderer.shadowMap.autoUpdate;
-    const pending=renderer.shadowMap.needsUpdate;
+    // Both eyes see the same shadow casters. The water, sky, rain,
+    // glove and reflecting pavement never cast a shadow. Update the
+    // map here so a camera cut cannot reflect shadows from the last shot.
+    const {info,shadowMap}=renderer;
+    const reset=info.autoReset,pending=shadowMap.needsUpdate;
+    const shadows=shadowMap.enabled&&(shadowMap.autoUpdate||pending);
     try{
       water.visible=false;
       for(const o of visible)o.visible=false;
       scene.background=null;
-      renderer.shadowMap.autoUpdate=false;
-      renderer.shadowMap.needsUpdate=false;
+      info.autoReset=false;
+      info.reset();
       renderer.setRenderTarget(target);
       renderer.setClearColor(0,0);
       renderer.render(scene,camera);
@@ -92,13 +98,14 @@ export function bayReflection(scene,renderer,water,excluded,ultra=false){
       metrics.triangles=renderer.info.render.triangles;
       metrics.width=w;
       metrics.height=h;
+      metrics.shadows=!!shadows;
       u.reflectedScene.value=target.texture;
       u.reflectedAmount.value=1;
     }finally{
       renderer.setRenderTarget(prior);
       renderer.setClearColor(color,alpha);
-      renderer.shadowMap.autoUpdate=shadows;
-      renderer.shadowMap.needsUpdate=pending;
+      info.autoReset=reset;
+      if(!metrics.shadows)shadowMap.needsUpdate=pending;
       scene.background=bg;
       for(const o of visible)o.visible=true;
       water.visible=true;

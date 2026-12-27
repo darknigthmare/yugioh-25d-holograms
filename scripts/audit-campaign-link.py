@@ -80,7 +80,9 @@ def exercise(browser, url, output, width, fallback):
         if not fallback:
             view('strait')
             if not mobile:
+                cmd('voyage-deck')
                 page.wait_for_function("document.querySelector('.city-caption progress')?.value > 2.8")
+                assert page.locator('[data-city="voyage-deck"]').inner_text()=='Extérieur'
                 shot('quais')
                 cmd('skip-voyage')
         land('landing')
@@ -101,7 +103,9 @@ def exercise(browser, url, output, width, fallback):
         if not fallback:
             land('strait')
             if not mobile:
+                arch('deck')
                 page.wait_for_function("document.querySelector('.voyage-cut progress').value > .33")
+                assert page.locator('[data-do="deck"]').inner_text()=='Extérieur'
                 shot('detroit')
                 arch('next')
         view('landing')

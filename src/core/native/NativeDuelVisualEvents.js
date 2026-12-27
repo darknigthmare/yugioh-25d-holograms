@@ -149,7 +149,7 @@ function ensureContext(context) {
   context.tributeMaterialCount ??= 0;
   context.publicSummonSequence ??= 0;
   context.publicReturnSequence ??= 0;
-  context.observeCostReturn ??= createCostReturnTracker();
+  context.observeCostReturn ??= createCostReturnTracker({includeTemporary:true});
   context.publicSetSequence ??= 0;
   context.nativeTurnCount ??= 0;
   context.publicRollSequence ??= 0;
@@ -585,7 +585,7 @@ export function translateNativeVisualEvents(message, context = {}) {
   // arrive at once. The payload never contains a card or a pile ordinal.
   const announceReturn = (sourceSide, slots, summoned, sourceZone = 'banished', graveyardCount = 0) => {
     const side=sourceSide==='player'?context.playerController:1-context.playerController;
-    const costLinks=returned?.bySide[side];
+    const costLinks=returned?.bySide?.[side];
     const linked=costLinks?.length && (sourceZone==='banished' || graveyardCount)
       && !context.resolvingLink?.negated && returned.link===context.resolvingLink?.loc.chain_size;
     add({ type:'native-field-return', resolved:true, sourceSide, sourceZone, summoned,
@@ -794,7 +794,7 @@ export function translateNativeVisualEvents(message, context = {}) {
         && ['main','extra'].includes(to?.zoneType) && !context.resolvingLink?.negated;
       if (fieldReturn && msg.reason === SPECIAL_SUMMON_REASON) {
         context.pendingSummonOrigins.set(locKey(msg.to), { code:Number(msg.card), banishedOwner:from.owner, temporaryHosts });
-      } else if (fieldReturn && msg.reason === EFFECT_REASON) {
+      } else if (fieldReturn && (msg.reason === EFFECT_REASON || returned?.temporary)) {
         // Returning after a temporary banishment does not start a summon.
         markTransferOccupant(context,to,occupant(msg.to.position));
         recordTransferReturn(context,temporaryHosts);

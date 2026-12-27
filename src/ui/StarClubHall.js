@@ -3,6 +3,7 @@ import { displays } from '../content/StarCircuit.js';
 import { arcadeZ,schools,onArcade } from '../content/StarWalkways.js';
 import { club, clubDeck, inClub } from '../content/StarClub.js';
 import { trackExhibit } from './CampaignTable.js';
+import { clubInterior } from './StarClubInterior.js';
 
 const dark=0x142138,panel=0x263e59,copper=0xc38651,gold=0xffd389;
 const colors=[0xffc448,0x80e8a4,0x7cc1ff,0xd1ffe5,0xc3a2ff,0x7affff];
@@ -185,6 +186,7 @@ export function clubHall({scene,add,addLabel,eco,exhibits}) {
     for(let j=0;j<4;j++)add('box',s*(4.44+j*1.55),.016,z,.37,.017,.089,hue,0,true);
   }
   const wall=cardWall(scene,eco,exhibits);
+  const interior=clubInterior(scene,eco,displays,colors);
   const box=new T.Box3();
   return {
     pick(ray,p){
@@ -213,7 +215,10 @@ export function clubHall({scene,add,addLabel,eco,exhibits}) {
         eye.y=Math.min(door?2.74:Math.abs(eye.x)>10?4.65:7.89,eye.y);
       }
     },
-    update(eye){wall.show?.(Math.abs(eye.x)<43&&eye.z>-16);},
+    update(eye){
+      wall.show?.(Math.abs(eye.x)<43&&eye.z>-16);
+      interior(eye);
+    },
     dispose(){wall.dispose?.();}
   };
 }

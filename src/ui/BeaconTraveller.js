@@ -44,7 +44,7 @@ function tailor(pattern,thread,trim,gem) {
     weave.setXYZ(i,thread.r*dye,thread.g*dye,thread.b*dye);
   }
   const cloth=new T.Mesh(drape,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88}));
-  cloth.userData.thread=thread;
+  Object.assign(cloth.userData,{thread,braid:trim,enamel:gem});
   cloth.name='Pleated mantle';
   cloth.castShadow=true;
   let previousT,previousSpeed;
@@ -149,10 +149,10 @@ export function traveller(player, tint, parts, rank=0, index=rank) {
   head.name='head';
   // A continuous, shaded helmet under the brow guard. The inset cheeks
   // leave the visor readable even while the head turns in dialogue.
-  add(head,orb,navy,0,.115,.014,.187,.212,.189);
-  add(head,orb,fabric,0,.169,-.045,.217,.254,.215);
-  add(head,orb,gold,0,.15,.113,.202,.107,.099);
-  add(head,orb,navy,0,.143,.126,.195,.093,.104);
+  add(head,orb,navy,0,.115,.014,.187,.212,.189).userData.cut='underlay';
+  add(head,orb,fabric,0,.169,-.045,.217,.254,.215).userData.cut='helmet';
+  add(head,orb,gold,0,.15,.113,.202,.107,.099).userData.cut='underlay';
+  add(head,orb,navy,0,.143,.126,.195,.093,.104).userData.cut='underlay';
   add(head,block,gold,0,.247,.165,.078,.078,.039,0,.785);
   detail(add(head,block,jewel,0,.247,.188,.046,.046,.015,0,.785));
   for(const s of [-1,1]){
@@ -168,7 +168,7 @@ export function traveller(player, tint, parts, rank=0, index=rank) {
   }
   detail(add(head,block,jewel,0,.175,-.264,.043,.043,.013,0,.785));
   const eyes=[-1,1].map(s=>{
-    const eye=add(head,orb,shine,s*.077,.147,.225,.046,.017,.012);
+    const eye=add(head,orb,shine,s*.077,.147,.227,.046,.017,.012);
     eye.rotation.y=.27*s;
     eye.name='visor';
     eye.castShadow=false;
@@ -197,12 +197,14 @@ export function traveller(player, tint, parts, rank=0, index=rank) {
     const lapel=officer?.31:ceremonial?1.06:.86;
     const tail=draped?.364:ceremonial?.276:.204;
     const front=officer?lining:fabric;
-    add(body,block,front,s*.168,1.214,.113,.164,.366,.084,.093,-s*.07).rotation.y=s*.36;
+    const breast=add(body,block,front,s*.168,1.214,.113,.164,.366,.084,.093,-s*.07);
+    breast.rotation.y=s*.36;
+    breast.userData.cut='panel';
     add(body,block,navy,s*.136,1.285,.208,.064,.272,.032,0,-s*lapel);
     add(body,block,gold,s*.104,1.336,.229,.025,.253,.023,0,-s*lapel);
     detail(add(body,block,trim,s*.174,1.167,.188,.014,.226,.025,0,-s*.53));
     detail(add(body,block,steel,s*.134,1.154,.192,.013,.206,.019,0,-s*.53));
-    add(body,block,front,s*.212,.953-.5*tail,.073,.118,tail,.149,.11,s*.156);
+    add(body,block,front,s*.212,.953-.5*tail,.073,.118,tail,.149,.11,s*.156).userData.cut='panel';
     detail(add(body,block,gold,s*.225,.982-tail,.147,.117,.016,.019,0,s*.156));
     if(ceremonial||draped) {
       for(let j=0;j<3;j++){
@@ -375,12 +377,12 @@ export function traveller(player, tint, parts, rank=0, index=rank) {
     detail(add(shin,block,gold,0,-.215,.103,.017,.132,.025,.083));
     const ankle=joint(shin,0,-.392,0);
     ankle.name='ankle';
-    add(ankle,orb,navy,0,-.014,.045,.112,.079,.17);
-    add(ankle,block,navy,0,-.069,.052,.186,.036,.23);
-    add(ankle,block,gold,0,-.042,.125,.177,.019,.138);
+    add(ankle,orb,navy,0,-.014,.045,.112,.079,.17).userData.cut='leather';
+    add(ankle,block,navy,0,-.069,.052,.186,.036,.23).userData.cut='underlay';
+    add(ankle,block,gold,0,-.042,.125,.177,.019,.138).userData.cut='underlay';
     const arm=joint(torso,s*.302,.415,0), forearm=joint(arm,0,-.312,0);
     add(arm,tube,navy,0,-.17,0,.111,.31,.117,Math.PI);
-    add(arm,orb,officer?lining:fabric,s*.021,-.021,0,.148,.157,.157);
+    add(arm,orb,officer?lining:fabric,s*.021,-.021,0,.148,.157,.157).userData.cut='leather';
     if(ceremonial||officer||player){
       for(let j=0;j<(ceremonial?3:2);j++){
         const w=.207-.031*j;

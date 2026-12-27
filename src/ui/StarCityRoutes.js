@@ -43,11 +43,14 @@ export function createCityRoutes({scene,add,state,reduced,train,eco=false,addLab
     }
   }
 
-  function draw({camera,eye,aim,hero,t,elapsed,view,focus,frame}){
+  function draw({camera,eye,aim,hero,t,elapsed,view,focus,frame,timeSlot}){
     const atTower=view==='site'&&focus?.id===summit.id&&!!tower;
     const d=railZone(state.spot);
     const pose=service(view,t,elapsed,d,focus,frame);
-    if(!frame&&view==='rail'){
+    const passenger=!frame&&view==='rail'&&focus.passenger;
+    if(passenger){
+      hero.root.visible=false;
+    }else if(!frame&&view==='rail'){
       const {x,dir}=pose;
       const u=reduced?0:Math.min(1,elapsed/transitDuration);
       hero.root.visible=false;
@@ -85,10 +88,10 @@ export function createCityRoutes({scene,add,state,reduced,train,eco=false,addLab
     }
     const free=view==='walk'||view==='photo'&&focus?.shot==='here';
     if(free)limitMonorailCamera(state.spot,eye);
-    move(pose,eye);
+    move(pose,eye,passenger&&{aim,aspect:camera.aspect,to:focus.to,north:focus.north,light:timeOfDay(state,timeSlot)});
     if(tower){
       if(free&&tower.limit(state.spot,eye))hero.root.visible=false;
-      const light=view==='photo'||view==='survey'?focus?.light:undefined;
+      const light=view==='photo'||view==='survey'?focus?.light:view==='film'||view==='table'?undefined:timeSlot;
       tower.draw(t,elapsed,view,atTower,frame,eye,frame?frame.night:timeOfDay(state,light));
     }
     for(const q of quarters){

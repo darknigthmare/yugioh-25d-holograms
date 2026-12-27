@@ -1,4 +1,5 @@
 import { exercises,solves } from '../content/StarPractice.js';
+import { workshops,workshopDone } from '../content/StarWorkshops.js';
 import { schools } from '../content/StarWalkways.js';
 import { allLoadouts,displays } from '../content/StarCircuit.js';
 import { playClick,playSummon } from '../audio.js';
@@ -29,6 +30,7 @@ export function createSchool({state,show,travel,button,layer,save}){
     const items=lessons(v);
     show('school',`<section class="city-sheet"><small>Entraînement libre · ${completed(state,v)}/6</small>
       <h2>${v.title}</h2><p>Choisissez les cartes sur le Terrain ou dans votre main. Chaque exercice se joue sans mise. Vous pouvez essayer plusieurs solutions.</p>
+      <nav>${button('combos','Combinaisons guidées · '+workshops.filter(w=>(w.deck<3)===(v.x<0)&&workshopDone(state,w)).length+'/6','primary')}</nav>
       <div class="city-stops">${items.map(e=>`<button class="school-lesson" data-city="lesson-${e.id}">
         <img src="${e.target.src}" alt=""><span><small>${allLoadouts[typeOf(e)][1]} · ${e.id.at(-1)}</small>
         <strong>${e.target.name}</strong>${state.practice.includes(e.id)?'✓ Réussi':'À jouer'}</span></button>`).join('')}</div>

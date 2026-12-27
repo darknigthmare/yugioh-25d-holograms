@@ -93,6 +93,10 @@ def exercise(browser, url, output, width, reference):
         for r in data['runs']:
             assert r['frame']['frames']>=3 and r['frame']['elapsedMs']>=2499.9
             assert r['max']['triangles']>0 and r['max']['calls']>0
+            assert r['includesShadowPass']
+            assert sum(p['samples'] for p in r['settings'])==r['frame']['frames']+1
+            assert any(all(p[key]==r[key] for key in ('detail','width','height','shadows'))
+                       for p in r['settings'])
         with page.expect_file_chooser() as picker:
             cmd('compare')
         picker.value.set_files({'name':'other.json','mimeType':'application/json','buffer':b'{"runs":[]}'})

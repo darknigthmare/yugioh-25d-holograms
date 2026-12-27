@@ -20,6 +20,10 @@ import {
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
 import './src/ui/BeaconStory.css';
 import './src/ui/StarCity.css';
+import './src/ui/StarWorkbench.css';
+import './src/ui/BayTicket.css';
+import './src/ui/StarRivals.css';
+import './src/ui/StarHarbour.css';
 import './src/ui/StarValley.css';
 import { showVenue,clearVenue } from './src/ui/CampaignTable.js';
 import './src/ui/CampaignTable.css';
@@ -29,7 +33,8 @@ import './src/ui/BoardOverview.css';
 import { revealOverview } from './src/ui/BoardSelectionGuide.js';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, CIRCUIT_KEY,
-  readStoredCircuit, circuitFits, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish, badges } from './src/content/StarCircuit.js';
+  readStoredCircuit, circuitFits, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish, badges,
+  changePassage,passagePhase } from './src/content/StarCircuit.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
 import { chooseAIChainResponse, chooseAIResponseTarget } from './src/content/AIResponsePolicy.js';
 import { isHandPlacementDestinationLegal } from './src/ui/HandPlacement.js';
@@ -830,10 +835,14 @@ let circuit = readStoredCircuit(cityRaw);
 let cityWarning = '';
 function citySummary() {
   document.getElementById('city-summary').textContent = !circuit ? 'Sauvegarde incompatible. Importez une copie valide.'
-    : circuit.history.length||circuit.seals.length||circuit.practice.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
+    : circuit.history.length||circuit.seals.length||circuit.practice.length||circuit.workshops?.length||circuit.sounding?.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
       + ' · '+circuit.stars+'/10 étoiles · '+circuit.fragments.length+'/6 fragments'
       + (circuit.seals.length?' · Vallée '+circuit.seals.length+'/18 · '+badges(circuit).filter(Boolean).length+'/6 pierres':'')
       + (circuit.practice.length?' · Club '+circuit.practice.length+'/12':'')
+      + (circuit.workshops?.length?' · Combinaisons '+circuit.workshops.length+'/12':'')
+      + (circuit.sounding?.length?' · Baie '+circuit.sounding.length+'/6':'')
+      + (circuit.sparring?.length?' · Signatures '+circuit.sparring.length+'/12':'')
+      + (passagePhase(circuit)>3?' · Détroit éclairé':'')
     : 'Remplissez votre gant d’étoiles et gagnez votre place au Dôme des finales.';
 }
 citySummary();
@@ -952,6 +961,13 @@ async function enterStory(result = null) {
     storySession = startStory(storyModal, campaignController.progress, result, {
       solo: campaignController,
       cityOpen:!!circuit,
+      passage:()=>passagePhase(circuit),
+      signal(step,proof){
+        if(!changePassage(circuit,step,proof))return false;
+        saveCircuit();
+        return true;
+      },
+      cityWarning:()=>cityWarning,
       toCity(){leave();void enterCity({arrival:true});},
       hasActiveDuel: () => activeDuelInProgress || resumingDuel || localStorage.getItem(STORAGE_KEYS.activeDuel) !== null,
       reopen() { leave(); void enterStory(); },

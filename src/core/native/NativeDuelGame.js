@@ -30,6 +30,28 @@ const freezeNested = value => {
   for (const entry of Object.values(value)) freezeNested(entry);
   return Object.freeze(value);
 };
+// Copy the printed data before freezing it. In particular, the CDB's string
+// tables and the local templates are shared with other Duels and the editor.
+function printedSnapshot(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return frozen(value.map(printedSnapshot));
+  const copy = { ...value };
+  for (const key of Object.keys(copy)) copy[key] = printedSnapshot(copy[key]);
+  return frozen(copy);
+}
+// Native queries contain numbers, BigInts, flags, nested references and
+// arrays. Compare all fields, including any added by a later core version.
+function sameQuery(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== b.length)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key) || !sameQuery(a[key], b[key])) return false;
+  }
+  return true;
+}
 export { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
 
 function secureShuffleWords() {
@@ -135,6 +157,9 @@ export class NativeDuelGame {
     this._duelGeneration += 1;
     this._pumpPromise = null;
     this._metadata = new Map();
+    this._printedMetadata = new Map();
+    this._cardsByRef = new Map();
+    this._visualContext = null;
     this._slotIds = new Map();
     this._nextCardId = 0;
     this._annotations = new Map();
@@ -415,17 +440,23 @@ export class NativeDuelGame {
   }
   _canonicalCode(code) { return lookup(this.resources?.sourceCodeToCanonical, code) ?? Number(code); }
   _getMetadata(code) {
+    const cached = this._printedMetadata.get(code);
+    if (cached) return cached;
     const canonical = this._canonicalCode(code);
     const database = lookup(this.resources?.metadata, canonical) || lookup(this.resources?.metadata, code) || {};
     const data = lookup(this.resources?.cards, code) || {};
     const template = createNativeCardPresentationTemplate(this.resources, canonical) || {};
     const referenceArt = getNativeCardReferenceArt(canonical);
-    return { ...template, ...database, card_type: nativeCardKind(data.type) || 'monster',
+    const metadata = printedSnapshot({ ...template, ...database, card_type: nativeCardKind(data.type) || 'monster',
       type: this.runtime ? this._printedType(data.type || 0) : '',
       race: this.runtime ? nativeRaceName(data.race) : '',
       ...this._metadata.get(canonical), id: canonical,
       ...(referenceArt ? { image_url: referenceArt.full.assetPath,
-        image_url_cropped: referenceArt.cropped.assetPath } : {}) };
+        image_url_cropped: referenceArt.cropped.assetPath } : {}) });
+    // Key by the physical source code. A copied name uses a separate lookup
+    // and must never replace the printed card's own illustration or text.
+    if (this.runtime) this._printedMetadata.set(code, metadata);
+    return metadata;
   }
   _queryFlags() {
     return Object.values(this.runtime.constants.OcgQueryFlags).reduce((mask, flag) => mask | flag, 0);
@@ -513,9 +544,21 @@ export class NativeDuelGame {
     }
   }
 
-  _projectCard(query, controller, location, sequence) {
+  _projectCard(query, controller, location, sequence, key = slotKey({ controller, location, sequence })) {
     if (!query || !query.code) return null;
     const { OcgType: T, OcgLocation: L, OcgPosition: P } = this.runtime.constants;
+    const identity = this._identityFor(this._slotIds.get(key), Number(query.code));
+    this._slotIds.set(key, identity);
+    // Only reuse an immutable pile snapshot in the same slot. A shuffle
+    // retires the identity even for identical copies. Field annotations,
+    // activations and material stacks always follow the full path below.
+    if (location !== L.MZONE && location !== L.SZONE && !identity.materials?.length && !this._annotations.has(key)) {
+      const previous = this._cardsByRef.get(key);
+      if (previous?.uid === identity.uid && !previous.xyzMaterials.length && sameQuery(query, previous.nativeQuery)) {
+        identity.faceUpExtra = previous.isFaceUpInExtraDeck;
+        return previous;
+      }
+    }
     const id = this._canonicalCode(query.code);
     const data = lookup(this.resources?.cards, id) || lookup(this.resources?.cards, query.code) || {};
     const metadata = this._getMetadata(query.code);
@@ -529,9 +572,6 @@ export class NativeDuelGame {
     const position = query.position ?? P.FACEDOWN_DEFENSE;
     const faceDown = Boolean(position & (P.FACEDOWN_ATTACK | P.FACEDOWN_DEFENSE));
     const nativeRef = frozen({ controller, location, sequence, code: Number(query.code) });
-    const key = slotKey(nativeRef);
-    const identity = this._identityFor(this._slotIds.get(key), Number(query.code));
-    this._slotIds.set(key, identity);
     const card = new NativeCardProjection({
       ...metadata, uid: identity.uid, id,
       name: currentName.name || printedName, name_en: currentName.name_en || currentName.name || printedNameEn,
@@ -632,16 +672,19 @@ export class NativeDuelGame {
     if (!this.runtime || this.runtime.closed) return;
     const { OcgLocation: L } = this.runtime.constants;
     const nativeField = this.runtime.queryField();
+    const flags = this._queryFlags();
     const field = new FieldState();
     const cardsByRef = new Map();
     for (const side of SIDES) {
       const controller = this.controllerForSide(side);
       const zones = {};
       for (const location of [L.DECK, L.HAND, L.MZONE, L.SZONE, L.GRAVE, L.REMOVED, L.EXTRA]) {
-        zones[location] = this.runtime.queryLocation({ controller, location, flags: this._queryFlags() })
+        zones[location] = this.runtime.queryLocation({ controller, location, flags })
           .map((query, sequence) => {
-            const card = this._projectCard(query, controller, location, sequence);
-            if (card) cardsByRef.set(slotKey(card.nativeRef), card);
+            if (!query?.code) return null;
+            const key = slotKey({ controller, location, sequence });
+            const card = this._projectCard(query, controller, location, sequence, key);
+            cardsByRef.set(key, card);
             return card;
           });
       }

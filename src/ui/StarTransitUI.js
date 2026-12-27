@@ -3,8 +3,8 @@ import { distance,outposts,dawnAvailable,beaten } from '../content/StarCircuit.j
 import { playHarbourSound, playClick } from '../audio.js';
 import { expressTrain, railLine } from './StarRailService.js';
 
-export function createTransitUI({state,show,travel,walk,save,button,layer,reduced,has3D,face}) {
-  let ride,wind;
+export function createTransitUI({state,show,travel,walk,save,button,layer,reduced,has3D,face,soundOn=()=>true}) {
+  let ride,wind,passenger=false,north=false;
   const current=()=>railZone(state.spot);
   function destinations(){
     const here=current();
@@ -40,13 +40,31 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
     ride={from,to,next};
     wind=false;
     if(!has3D()){arrive();return;}
+    if(passenger)Object.assign(ride,{passenger,north});
     save();
     playHarbourSound('bell');
-    show('rail',`<section class="city-caption"><small>Monorail · <span data-rail-phase>${reduced?'Trajet direct':expressTrain(ride,0).phase}</span></small>
-      <h2>${railStops[to].title}</h2>
-      <p>Départ de ${railStops[from].title}.${next?' Puis à pied vers '+next.title+'.':''}</p>
-      ${button('rail-arrive','Passer le trajet','primary')}<progress aria-label="Trajet en monorail" max="${transitDuration}" value="0"></progress>
+    show('rail',`<section class="city-caption">
+      <div><small>Monorail · <span data-rail-phase>${reduced?'Trajet direct':expressTrain(ride,0).phase}</span></small>
+        <h2>${railStops[to].title}</h2>
+        <p>Départ · ${railStops[from].title}${next?' · Puis à pied vers '+next.title:''}</p></div>
+      <nav aria-label="Trajet en monorail">
+        ${button('rail-view',passenger?'Extérieur':'Vue passager')}
+        <span data-rail-side${passenger?'':' hidden'}>${button('rail-bank',north?'Côté baie':'Côté vallée')}</span>
+        ${button('rail-arrive','Passer','primary')}
+      </nav><progress aria-label="Trajet en monorail" max="${transitDuration}" value="0"></progress>
     </section>`,ride);
+  }
+  // Only the camera changes. Reopening the dialog would reset the clock,
+  // lose keyboard focus and interrupt the transfer to a walking route.
+  function changeView(id){
+    if(!ride||id==='rail-bank'&&!passenger)return;
+    if(id==='rail-view')passenger=!passenger;
+    else north=!north;
+    Object.assign(ride,{passenger,north});
+    layer.querySelector('[data-rail-side]').hidden=!passenger;
+    layer.querySelector('[data-city=rail-view]').textContent=passenger?'Extérieur':'Vue passager';
+    layer.querySelector('[data-city=rail-bank]').textContent=north?'Côté baie':'Côté vallée';
+    playClick();
   }
   function board(to,next){
     const {station}=current();
@@ -63,6 +81,7 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
   }
   function command(id){
     if(id==='rail-arrive') arrive();
+    else if(id==='rail-view'||id==='rail-bank')changeView(id);
     else if(id==='rail-stop') travel(current().station);
     else if(id?.startsWith('rail-')){
       const d=railStops.find(d=>'rail-'+d.index===id);
@@ -119,7 +138,7 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
     }
     if(!wind&&elapsed>.86){
       wind=true;
-      playHarbourSound('wind');
+      if(soundOn())playHarbourSound('wind');
     }
     const bar=layer.querySelector('progress');
     bar.value=transitDuration*elapsed/duration;

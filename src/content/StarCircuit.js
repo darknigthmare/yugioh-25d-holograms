@@ -1,6 +1,6 @@
 import { displaysFor } from './StarClub.js';
 import { accessible,pedestrianRoute,streetSegment } from './StarWalkways.js';
-import { validSeals,degrees,cleared } from './StarValley.js';
+import { validSeals,degrees,cleared,valleys } from './StarValley.js';
 import { invitations,visitingDeck } from './StarValleyDuel.js';
 import { districts, districtOf, validDiscoveries } from './StarTransit.js';
 import { replayChecksum } from '../core/native/NativeDuelReplay.js';
@@ -113,6 +113,19 @@ export function freshCircuit(){
 }
 export function beaten(state,v){
   return state.history.some(row=>row.winner==='player'&&cityEntry(row.id)?.venue===v);
+}
+// This optional story is stored with the tournament. The other voyage
+// keeps its own Duel results, rewards and archive, including on transfer.
+export const passages=['ticket','amber','tide','lamp','lanterns'];
+export const passagePhase=state=>passages.indexOf(state?.passage)+1;
+export function changePassage(state,step,proof){
+  if(!state)return false;
+  const phase=passagePhase(state);
+  if(step==='accept'&&!phase&&beaten(state,outposts[0]))state.passage='ticket';
+  else if((step==='amber'||step==='tide')&&phase===1&&proof?.first===true&&proof.manifest===true)state.passage=step;
+  else if(step==='finish'&&(phase===2||phase===3))state.passage=passages[phase+1];
+  else return false;
+  return true;
 }
 // A route pin and the closing scene are optional. Neither changes the
 // Duel ledger, the round number or a suspended Duel's revision.
@@ -277,9 +290,12 @@ function unpackRow(row){
   return {id,stake,resultId,winner,signature:signature??undefined,finish};
 }
 export function encodeCircuit(state) {
-  const {history,spot,deck,intro,discoveries,finish,practice,trail,dawn,seals,sluice}=state;
+  const {history,spot,deck,intro,discoveries,finish,practice,trail,dawn,seals,sluice,workshops}=state;
   const data={format:'star-circuit',version:1,history,spot,deck,intro,discoveries,finish,
-    practice:practice?.length?practice:undefined,trail,dawn,seals:seals?.length?seals:undefined,sluice};
+    practice:practice?.length?practice:undefined,trail,dawn,seals:seals?.length?seals:undefined,sluice,
+    workshops:workshops?.length?workshops:undefined,passage:state.passage,
+    sparring:state.sparring?.length?state.sparring:undefined,
+    sounding:state.sounding?.length?state.sounding:undefined};
   const text=JSON.stringify(data);
   if(circuitFits(text))return text;
   // Even when too large for another write, keep the full archive available
@@ -312,6 +328,12 @@ function parseCircuit(text,local) {
        ||practice.some(id=>!drills.includes(id)))return null;
     if(!validDiscoveries(discoveries))return null;
     const state=freshCircuit(), ledger=records(state);
+    if(data.workshops!==undefined){
+      const ids=data.workshops;
+      if(!Array.isArray(ids)||ids.length>drills.length||new Set(ids).size!==ids.length||
+        ids.some(id=>!drills.includes(id)))return null;
+      if(ids.length)state.workshops=ids;
+    }
     if(data.sluice!==undefined){
       if(data.sluice!==true||seals.length!==degrees.length)return null;
       state.sluice=true;
@@ -320,6 +342,22 @@ function parseCircuit(text,local) {
     state.seals=seals;
     for(const row of rows) if(!append(state,packed?unpackRow(row):row,ledger)) return null;
     if(!ledger.won.size&&rematchDecks.some(([id])=>id===data.deck))return null;
+    if(data.passage!==undefined){
+      if(!passages.includes(data.passage)||!ledger.won.has(outposts[0].index))return null;
+      state.passage=data.passage;
+    }
+    if(data.sparring!==undefined){
+      const ids=data.sparring;
+      if(!Array.isArray(ids)||ids.length>allVenues.length||new Set(ids).size!==ids.length||
+        ids.some(i=>!Number.isInteger(i)||!allVenues[i]||!ledger.won.has(i)))return null;
+      if(ids.length)state.sparring=ids;
+    }
+    if(data.sounding!==undefined){
+      const ids=data.sounding;
+      if(!Array.isArray(ids)||ids.length>valleys.length||new Set(ids).size!==ids.length||
+        ids.some(id=>!valleys.some(v=>v.id===id)))return null;
+      if(ids.length)state.sounding=ids;
+    }
     if(!accessible(data.spot,state.champion)||!hasFinish(state,finish)) return null;
     if(data.trail!==undefined){
       if(!trailIds.includes(data.trail))return null;
