@@ -104,7 +104,7 @@ def restore_on_target(page, target):
     return result
 
 
-def run(page, url, out, view):
+def run(page, url, out, view, export_pending=None):
     deck = fixture(view.get('transfer'))
     touch = view['touch']
     view.update(stages=[], pageErrors=[], nativeFailures=[], trace=[])
@@ -114,8 +114,9 @@ def run(page, url, out, view):
     page.add_init_script(ui.RNG_FIXTURE)
     page.add_init_script(f"localStorage.setItem('ygo_custom_deck',{json.dumps(json.dumps(deck))});")
     response = page.goto(url, wait_until='domcontentloaded')
-    assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
-    assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
+    if export_pending is None or response.header_value('content-security-policy'):
+        assert response.header_value('content-security-policy') == ui.production_headers()['Content-Security-Policy']
+        assert page.evaluate('typeof window.__YGO_QA__') == 'undefined'
 
     def click(selector):
         board.click(page, selector, touch)
@@ -126,7 +127,8 @@ def run(page, url, out, view):
     def capture(stage):
         assert not page.locator('#decision-modal, #public-zone-modal, #extra-deck-modal').filter(visible=True).count()
         assert not page.evaluate('document.body.scrollWidth > innerWidth')
-        board.capture(page, out, stage, view)
+        if export_pending is None:
+            board.capture(page, out, stage, view)
 
     def count(pile):
         return int(page.locator(f'#player-{pile}-count').inner_text())
@@ -228,6 +230,9 @@ def run(page, url, out, view):
         click(hosts[0] + '.board-decision-target')
         click('.board-decision-option:has-text("Transférer")')
         click(hosts[0] + '.board-decision-target')
+        if export_pending is not None and view.get('exportFirstTarget'):
+            page.wait_for_selector(hosts[0] + '.board-decision-selected')
+            return export_pending(page)
         click(hosts[1] + '.board-decision-target')
         covered = view['transfer'] == 'book'
         if covered:
@@ -365,6 +370,8 @@ def run(page, url, out, view):
                 return parseFloat(chip.top)+parseFloat(chip.height)+parseFloat(chip.paddingTop)+parseFloat(chip.paddingBottom)
                     <= button.querySelector('span').getBoundingClientRect().top-button.getBoundingClientRect().top
             }''')
+        if export_pending is not None:
+            return export_pending(page)
         capture('transfer')
         if (cross or covered) and view['resumeMaterial']:
             # Resume the second choice independently. The native ordinal and

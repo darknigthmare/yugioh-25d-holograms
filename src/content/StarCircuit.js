@@ -1,16 +1,32 @@
-import { districtOf, districtWalkable, districtPath, validDiscoveries } from './StarTransit.js';
+import { displaysFor } from './StarClub.js';
+import { accessible,pedestrianRoute,streetSegment } from './StarWalkways.js';
+import { validSeals,degrees,cleared } from './StarValley.js';
+import { invitations,visitingDeck } from './StarValleyDuel.js';
+import { districts, districtOf, validDiscoveries } from './StarTransit.js';
 import { replayChecksum } from '../core/native/NativeDuelReplay.js';
 import { getMission, buildMissionDecks } from './SoloCampaign.js';
 
 // Tournament entries reference unmodified, strict local Decks. The missions
 // and medal prerequisites of the original solo campaign stay independent.
+export { accessible,pedestrianRoute };
 export const CIRCUIT_KEY = 'ygo_star_circuit_v1';
 export const loadouts = [
   ['tribute-investment','Sacrifice','Magicien Sombre et Dragon Blanc aux Yeux Bleus'],
   ['ritual-balance','Rituel','Soldat du Lustre Noir et son Rituel'],
   ['three-dragons','Fusion','Les trois Dragons Blancs et Polymérisation']
 ];
+export const rematchDecks = [
+  ['synchronization','Synchro','Robot Synchronique et deux choix dans l’Extra Deck'],
+  ['rank-four','Xyz','Deux monstres de Niveau 4 pour Utopie'],
+  ['link-exchange','Lien','Deux monstres pour LANphorhynchus']
+];
+export const allLoadouts=[...loadouts,...rematchDecks];
+export const displays=displaysFor(allLoadouts);
+export const drills=allLoadouts.flatMap(([id])=>[id+'-1',id+'-2']);
 export const techniques = {
+  'synchronization': {stat:'synchroSummons', action:'Synchro', finish:'Orbite de platine'},
+  'rank-four': {stat:'xyzSummons', action:'Xyz', finish:'Éclipse d’onyx'},
+  'link-exchange': {stat:'linkSummons', action:'Lien', finish:'Flèches d’azur'},
   'tribute-investment': {stat:'tributeSummons', action:'Sacrifice', finish:'Couronne d’ambre'},
   'ritual-balance': {stat:'ritualSummons', action:'Rituelle', finish:'Sceau de jade'},
   'three-dragons': {stat:'fusionSummons', action:'Fusion', finish:'Trinité de saphir'}
@@ -28,10 +44,37 @@ export const venues = [
   ['measured-resistance',12,-11,'Gare aérienne','Le plan est complet. Une seule place reste dans la rame qui monte vers la coupole. Je ne la céderai pas.','Les portillons se lèvent. À travers le verre, tu vois l’arène s’ouvrir au nord.'],
   ['adaptive-finale',0,-25,'Dôme des finales','Tu as rassemblé les six fragments et rempli le gant. Dans cette arène, personne ne mise plus rien. Le titre se gagne en un Duel.','Minuit. Le dernier train traverse enfin la ville. Sous la coupole, les dix étoiles du gant se reflètent sur chaque façade.']
 ].map(([id,x,z,title,brief,after],index)=>({id,x,z,title,brief,after,index,opponent:getMission(id)}));
-export const rounds = venues.map((v,i)=>i<6?'Qualifications':i===6?'Demi-finale':'Finale');
+// The four exhibitions are independent of the championship. A visit
+// reveals the opponent's clue. A victory lights the matching arena seal.
+export const outposts = [
+  ['three-dragons',1,0,1,'Quai des départs',
+    'Ce billet donne droit à un passage après la dernière rame. Le nom du voyageur a disparu. Si tu gagnes, je te montrerai le mien.',
+    'Un poinçon en forme d’étoile traverse les deux billets. À contre-jour, ils portent le même nom. Celui du marché.',
+    'Tu as trouvé mon billet de nuit. Quand le train s’arrête au marché, j’ouvre le dernier stand pour les duellistes du Port.'],
+  ['rank-four',1,1,3,'Forge des médailles',
+    'Le cuivre du gant vient de cette forge. Approche ton sceau du mien. Si je perds, le mécanisme libérera la matrice.',
+    'La matrice a la forme du gant exposé au musée. Une encoche presque invisible marque la place de la dixième étoile.',
+    'Le sceau de cuivre entre pile dans le socle du premier gant. Regarde ici. Une main gauche, comme la tienne.'],
+  ['link-exchange',2,0,2,'Galerie des lucioles',
+    'Deux chemins de lumière, un seul reflet. Choisis bien quels monstres tu veux garder sur le Terrain.',
+    'Les lucioles s’envolent de l’herbier. Leurs traînées rejoignent la grande fontaine de l’autre côté du pont.',
+    'Ton herbier brille encore. Plonge une seule feuille dans le bassin. Tu vois les chemins qui mènent au jardin ?'],
+  ['pendulum-window',2,1,4,'Rosace des prismes',
+    'Tu as rapporté le prisme. Pour mettre l’horloge du Dôme à l’heure, il nous faut la lumière d’un dernier Duel.',
+    'Le prisme envoie un rayon à travers la baie. L’aiguille de la grande horloge reprend sa course.',
+    'Le prisme est intact ! À travers lui, les heures arrêtées sur mes cadrans indiquent toutes les étapes du tournoi.']
+].map(([id,district,site,friend,title,brief,after,reply],i)=>({
+  id,index:i+venues.length,opponent:getMission(id),x:district===1?-130:130,z:site?11:-7,
+  district,site:districts[district].sites[site],friend,title,brief,after,reply
+}));
+export const allVenues=[...venues,...outposts];
+export const valleyVenues=invitations(allVenues);
+export const duelSites=[...allVenues,...valleyVenues];
+export const badges=state=>valleyVenues.map(v=>!!state.history&&beaten(state,v));
+export const rounds=duelSites.map((v,i)=>v.valley?'Duel de la Vallée':v.site?'Défi de quartier':i<6?'Qualifications':i===6?'Demi-finale':'Finale');
 const entries = new Map();
-for (const v of venues) {
-  for (const [deck] of loadouts) {
+for (const v of duelSites) {
+  for (const [deck] of allLoadouts) {
     const id = 'city-'+v.index+'-'+deck;
     const player = getMission(deck);
     entries.set(id, Object.freeze({id, venue:v, deck, title:v.title, opponentName:v.opponent.opponentName,
@@ -45,45 +88,50 @@ export function playableMission(id) { return cityEntry(id) || getMission(id); }
 export function playableDecks(id) {
   const match=cityEntry(id);
   if (!match) return buildMissionDecks(id);
-  return {player:buildMissionDecks(match.deck).player,opponent:buildMissionDecks(match.venue.id).opponent};
+  return {player:buildMissionDecks(match.deck).player,opponent:match.venue.valley?visitingDeck(match.venue):buildMissionDecks(match.venue.id).opponent};
 }
 
-export const gate = v => ({x:v.x, z:v.z+2.25});
+export const gate = v => v.stand?{...v.stand}:({x:v.x,z:v.z+2.25});
 export const start = {x:0,z:10};
 export const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export function accessible({x,z},champion=false) {
-  if(!Number.isFinite(x)||!Number.isFinite(z)) return false;
-  const d=districtOf({x});
-  if(d.index) return districtWalkable({x,z},d,champion);
-  return (Math.abs(x)<=17.6 && Math.abs(z)<=17.6)
-    || (Math.abs(x)<=28.5 && (Math.abs(z)<=3.4 || (Math.abs(x)>=19 && Math.abs(z)<=6.4)))
-    || (z>=-28.5 && z<=0 && (Math.abs(x)<=3.4 || (z<=-19 && Math.abs(x)<=6.4)));
-}
 export function streetMove(p,dx,dz,champion=false) {
-  const x = accessible({x:p.x+dx,z:p.z},champion) ? p.x+dx : p.x;
-  return {x,z:accessible({x,z:p.z+dz},champion) ? p.z+dz : p.z};
+  const x=p.x+dx,z=p.z+dz;
+  if(dx&&dz&&streetSegment(p,{x,z},champion))return {x,z};
+  if(dx&&streetSegment(p,{x,z:p.z},champion))return {x,z:p.z};
+  if(dz&&streetSegment(p,{x:p.x,z},champion))return {x:p.x,z};
+  return p;
 }
-function doors(p) {
-  if(Math.abs(p.x)>17) return [{x:p.x,z:0},{x:16*Math.sign(p.x),z:0}];
-  if(p.z < -17) return [{x:0,z:p.z},{x:0,z:-16}];
-  return [];
+// Keep local navigation separate from crossing a district boundary. A
+// station booking still has one rail leg, even when a bridge is in view.
+export function cityRoute(p,q,champion=false){
+  return districtOf(p)===districtOf(q)?pedestrianRoute(p,q,champion):[];
 }
-export function cityRoute(p,q,champion=false) {
-  if(!accessible(p,champion)||!accessible(q,champion)) return [];
-  const d=districtOf(p);
-  if(d!==districtOf(q)) return [];
-  if(d.index) return districtPath(p,q,d);
-  const path=[...doors(p),...doors(q).reverse(),q];
-  // Skip detours if both points are already in the same room.
-  if((Math.sign(p.x)===Math.sign(q.x)&&Math.min(Math.abs(p.x),Math.abs(q.x))>=19)
-    || Math.max(p.z,q.z)<=-19) return [q];
-  return path;
-}
+
 export function freshCircuit(){
   return {stars:2, fragments:[], semi:false, champion:false, restarts:0, history:[],
-    discoveries:[], finish:'classic', lastGain:0, intro:false, spot:{...start}, deck:loadouts[0][0]};
+    discoveries:[], practice:[], seals:[], finish:'classic', lastGain:0, intro:false, spot:{...start}, deck:loadouts[0][0]};
+}
+export function beaten(state,v){
+  return state.history.some(row=>row.winner==='player'&&cityEntry(row.id)?.venue===v);
+}
+// A route pin and the closing scene are optional. Neither changes the
+// Duel ledger, the round number or a suspended Duel's revision.
+export const trailIds=['tournament','lanterns','glass','school','finishes','dawn','valley','stones'];
+export function dawnAvailable(state){
+  return state.champion && outposts.every(v=>beaten(state,v));
+}
+export function venueDecks(state,v) {
+  return beaten(state,v)?allLoadouts:loadouts;
+}
+export function souvenirReply(state,v){
+  const quest=outposts.find(q=>q.friend===v.index);
+  if(!quest||!state.discoveries.includes(quest.site.id))return '';
+  return quest.reply+(beaten(state,quest)?' Les gradins parlent encore de ta victoire à '+quest.title+'.':
+    ' On t’attend au prochain Duel. Rejoins '+quest.title+'.');
 }
 export function unlocked(state,v) {
+  if(v.valley)return cleared(state,v.valley)===3;
+  if(v.site)return state.discoveries.includes(v.site.id);
   return v.index<6 || (v.index===6 ? state.stars===10 && state.fragments.length===6 : state.semi);
 }
 export function nextVenue(state) {
@@ -91,7 +139,7 @@ export function nextVenue(state) {
     || (state.stars<10?venues[0]:state.semi?venues[7]:venues[6]);
 }
 export function validStake(entry,stake,state) {
-  if (!entry || !Number.isInteger(stake)) return false;
+  if (!entry || entry!==cityEntry(entry.id) || !Number.isInteger(stake)) return false;
   if (entry.venue.index>=6 || state?.semi) return stake===0;
   // Decoding an isolated save precedes checking the current standings.
   return stake===1 || stake===2 || (!state && stake===0);
@@ -99,8 +147,13 @@ export function validStake(entry,stake,state) {
 export function circuitRevision(state) {
   return replayChecksum(JSON.stringify(state.history));
 }
-export function canPlay(state,entry,{stake,round,resultId,revision}){
-  return Boolean(state && validStake(entry,stake,state) && unlocked(state,entry.venue) && stake<=state.stars &&
+export function canPlay(state,entry,ticket){
+  // The launch screen passes the entry separately. Once a ticket includes
+  // its id it cannot be presented against another site or another Deck.
+  const {id,stake,round,resultId,revision}=ticket??{};
+  return Boolean(state && validStake(entry,stake,state) && (id===undefined||id===entry.id)
+    && unlocked(state,entry.venue) && stake<=state.stars &&
+    venueDecks(state,entry.venue).some(([id])=>id===entry.deck) &&
     round===state.history.length && revision===circuitRevision(state) && typeof resultId==='string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(resultId)
     && !state.history.some(row=>row.resultId===resultId));
 }
@@ -108,6 +161,14 @@ export function canPlay(state,entry,{stake,round,resultId,revision}){
 // the same transitions. It never trusts a submitted total or championship flag.
 function apply(state,entry,stake,winner){
   const i=entry.venue.index;
+  if(entry.venue.valley){
+    return winner==='player'?'Duel remporté · '+entry.venue.title+'. Revanche ouverte avec les six Decks du Club.':
+      winner==='draw'?'Égalité. La rencontre reste disponible.':'Défi libre. Votre sceau et vos étoiles sont conservés.';
+  }
+  if(entry.venue.site) {
+    return winner==='player'?'Défi terminé · '+entry.venue.title+'. Retrouve ton contact à '+venues[entry.venue.friend].title+'.':
+      winner==='draw'?'Égalité. Rejoue quand tu veux.':'Défi libre. Tu peux reprendre ce Duel sans perdre d’étoiles.';
+  }
   if(winner==='draw') return 'Égalité. La mise est rendue.';
   if(i>=6) {
     if(winner==='opponent') return 'Qualification conservée. Tu peux reprendre ce Duel.';
@@ -128,48 +189,146 @@ function apply(state,entry,stake,winner){
   state.stars=Math.min(10,state.stars+stake);
   return (novel?'Fragment obtenu. ':'')+state.stars+'/10 ★ · '+state.fragments.length+'/6 fragments.';
 }
-function append(state,row,seen){
-  const {id,stake,resultId,winner}=row||{}, entry=cityEntry(id);
+// Build the lookup sets once when replaying a long ledger. An old row
+// without a finish keeps its original bytes (and its suspended-Duel checksum).
+function records(state){
+  const ids=new Set(),won=new Set(),finishes=new Set(['classic']);
+  for(const row of state.history){
+    ids.add(row.resultId);
+    const entry=cityEntry(row.id);
+    if(row.winner==='player')won.add(entry.venue.index);
+    if(row.signature)finishes.add(entry.deck);
+  }
+  return {ids,won,finishes};
+}
+
+function append(state,row,ledger){
+  const {id,stake,resultId,winner,finish}=row||{},entry=cityEntry(id);
   if(!entry || !validStake(entry,stake,state) || stake>state.stars || !unlocked(state,entry.venue)
+    || (!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
-    || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || seen.has(resultId)) return null;
-  if (row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
+    || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || ledger.ids.has(resultId)) return null;
+  if(row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
   const before=state.stars;
-  const award=row.signature && !hasFinish(state,entry.deck);
-  seen.add(resultId);
+  const award=row.signature && !ledger.finishes.has(entry.deck);
+  if(finish!==undefined&&(winner!=='player'||(award?finish!==entry.deck:!ledger.finishes.has(finish))))return null;
+  ledger.ids.add(resultId);
   const item={id,stake,resultId,winner};
-  if(row.signature) item.signature=row.signature;
+  if(winner==='player')ledger.won.add(entry.venue.index);
+  if(row.signature)item.signature=row.signature;
+  if(finish!==undefined){
+    item.finish=finish;
+    state.finish=finish;
+  }
   state.history.push(item);
   const summary=apply(state,entry,stake,winner);
   state.lastGain=winner==='player' ? Math.max(0,state.stars-before) : 0;
   if(!award) return summary;
+  ledger.finishes.add(entry.deck);
   state.finish=entry.deck;
   return summary+' Finition obtenue et équipée · '+techniques[entry.deck].finish+'.';
 }
 export function settle(state,ticket,winner,facts) {
-  const entry=cityEntry(ticket.id);
+  const entry=cityEntry(ticket?.id);
   if(!canPlay(state,entry,ticket)) return null;
   const count=facts?.[techniques[entry.deck].stat];
   const signature=winner==='player' && facts?.resultId===ticket.resultId && Number.isSafeInteger(count) && count>0 ? count : undefined;
-  return append(state,{...ticket,winner,signature},new Set());
+  const ledger=records(state);
+  const finish=winner==='player'?(signature&&!ledger.finishes.has(entry.deck)?entry.deck:state.finish):undefined;
+  return append(state,{...ticket,winner,signature,finish},ledger);
+}
+
+export function ceremonyArchive(state) {
+  const copy=freshCircuit(), ledger=records(copy), films=[];
+  copy.discoveries=[...state.discoveries];
+  copy.seals=[...state.seals];
+  for(const row of state.history){
+    const summary=append(copy,row,ledger);
+    if(!summary)return [];
+    if(row.winner!=='player')continue;
+    const {venue,deck}=cityEntry(row.id);
+    films.push({venue,deck,summary,round:copy.history.length,stars:copy.stars,gain:copy.lastGain,
+      badges:valleyVenues.map(v=>ledger.won.has(v.index)),
+      finish:copy.finish,legacy:row.finish===undefined,fragments:copy.fragments.length,semi:copy.semi,champion:copy.champion});
+  }
+  return films.reverse();
+}
+
+const circuitLimit=2_000_000;
+function fits(text,limit) {
+  // All canonical names and ids in a notebook are ASCII. Imported JSON may
+  // also contain other strings, so apply the file limit in bytes there too.
+  return typeof text==='string' && text.length<=limit &&
+    (text.length<=Math.floor(limit/3)||new TextEncoder().encode(text).length<=limit);
+}
+export const circuitFits=text=>fits(text,circuitLimit);
+// Only large notebooks need tuples. Keep passcodes, ids and Deck names as
+// text so reordering the menu will never change the meaning of an old row.
+function packRow({id,stake,resultId,winner,signature,finish}){
+  const row=[id,stake,resultId,winner];
+  if(signature!==undefined||finish!==undefined)row.push(signature??null);
+  if(finish!==undefined)row.push(finish);
+  return row;
+}
+function unpackRow(row){
+  if(!Array.isArray(row)||row.length<4||row.length>6)return null;
+  const [id,stake,resultId,winner,signature,finish]=row;
+  if(row.length===5&&signature===null)return null;
+  return {id,stake,resultId,winner,signature:signature??undefined,finish};
 }
 export function encodeCircuit(state) {
-  const {history,spot,deck,intro,discoveries,finish}=state;
-  return JSON.stringify({format:'star-circuit',version:1,history,spot,deck,intro,discoveries,finish});
+  const {history,spot,deck,intro,discoveries,finish,practice,trail,dawn,seals,sluice}=state;
+  const data={format:'star-circuit',version:1,history,spot,deck,intro,discoveries,finish,
+    practice:practice?.length?practice:undefined,trail,dawn,seals:seals?.length?seals:undefined,sluice};
+  const text=JSON.stringify(data);
+  if(circuitFits(text))return text;
+  // Even when too large for another write, keep the full archive available
+  // to the player. Never drop rounds to make a notebook fit.
+  return JSON.stringify({...data,history:undefined,ledger:history.map(packRow)});
 }
 export function readCircuit(text) {
+  return parseCircuit(text,false);
+}
+export function readStoredCircuit(text) {
+  return parseCircuit(text,true);
+}
+function parseCircuit(text,local) {
   if(text===null) return freshCircuit();
   try {
-    if(typeof text!=='string'||text.length>2_000_000) return null;
+    const oversized=!circuitFits(text);
+    if(oversized&&(!local||!fits(text,2*circuitLimit)))return null;
     const data=JSON.parse(text);
-    if(data?.format!=='star-circuit'||data.version!==1||!Array.isArray(data.history)
+    const packed=data?.ledger!==undefined;
+    // A previous release could store an oversized, uncompressed history.
+    // This recovery path is deliberately unavailable for file imports.
+    if(packed&&(oversized||data.history!==undefined))return null;
+    const rows=packed?data.ledger:data?.history;
+    if(data?.format!=='star-circuit'||data.version!==1||!Array.isArray(rows)
       || !data.spot || typeof data.intro!=='boolean'
-      || !loadouts.some(([id])=>id===data.deck)) return null;
-    const {discoveries=[],finish='classic'}=data;
+      || !allLoadouts.some(([id])=>id===data.deck)) return null;
+    const {discoveries=[],finish='classic',practice=[],seals=[]}=data;
+    if(!validSeals(seals))return null;
+    if(!Array.isArray(practice)||practice.length>drills.length||new Set(practice).size!==practice.length
+       ||practice.some(id=>!drills.includes(id)))return null;
     if(!validDiscoveries(discoveries))return null;
-    const state=freshCircuit(), seen=new Set();
-    for(const row of data.history) if(!append(state,row,seen)) return null;
+    const state=freshCircuit(), ledger=records(state);
+    if(data.sluice!==undefined){
+      if(data.sluice!==true||seals.length!==degrees.length)return null;
+      state.sluice=true;
+    }
+    state.discoveries=discoveries;
+    state.seals=seals;
+    for(const row of rows) if(!append(state,packed?unpackRow(row):row,ledger)) return null;
+    if(!ledger.won.size&&rematchDecks.some(([id])=>id===data.deck))return null;
     if(!accessible(data.spot,state.champion)||!hasFinish(state,finish)) return null;
-    return {...state,discoveries,finish,intro:data.intro,deck:data.deck,spot:{x:data.spot.x,z:data.spot.z}};
+    if(data.trail!==undefined){
+      if(!trailIds.includes(data.trail))return null;
+      state.trail=data.trail;
+    }
+    if(data.dawn!==undefined){
+      if(data.dawn!==true||!dawnAvailable(state))return null;
+      state.dawn=true;
+    }
+    return {...state,discoveries,practice,seals,finish,intro:data.intro,deck:data.deck,spot:{x:data.spot.x,z:data.spot.z}};
   } catch { return null; }
 }

@@ -1,3 +1,4 @@
+import { inValley } from './StarWalkways.js';
 export const transitDuration = 6;
 export const districts = [
   { title:'Centre', x:0, sites:[] },
@@ -19,6 +20,13 @@ export const summit={kind:'site',district:1,id:'summit',title:'Tour du dernier t
   text:'Au pied du réflecteur, les dix étoiles s’allument une à une. Au loin, le Dôme répond. Les rames de nuit s’arrêtent désormais pour tous les duellistes.'};
 
 const siteIds = new Set(districts.flatMap(d=>d.sites.map(s=>s.id)));
+// The two new stops use the existing line. The four district keepsakes
+// remain tied to their original districts and saved identifiers.
+export const railStops=[...districts,...['Vallée ouest','Vallée est'].map((title,i)=>{
+  const index=i+3,x=i?54:-54;
+  return {index,x,title,sites:[],station:{kind:'station',id:'station-'+index,x,z:-15,title:'Station · '+title,district:index}};
+})];
+export const railZone=spot=>inValley(spot)?railStops[spot.x<0?3:4]:districtOf(spot);
 export function validDiscoveries(list) {
   return Array.isArray(list) && list.length<=siteIds.size && list.every(id=>siteIds.has(id)) && new Set(list).size===list.length;
 }
@@ -26,28 +34,11 @@ export function districtOf(spot) {
   return districts[spot.x < -60 ? 1 : spot.x > 60 ? 2 : 0];
 }
 export function localStops(spot,champion=false) {
+  if(inValley(spot))return [railZone(spot).station];
   const d=districtOf(spot);
   return champion&&d.index===1?[d.station,...d.sites,summit]:[d.station,...d.sites];
 }
 export function railArrival(index) {
-  const {x,z}=districts[index].station;
+  const {x,z}=railStops[index].station;
   return {x,z:z+2.25};
-}
-
-// The concourse is a rectangle. Both outlying buildings have a single
-// pedestrian doorway to the south of it. The railway never carries foot traffic.
-export function districtWalkable(p,d,champion=false) {
-  const dx=Math.abs(p.x-d.x);
-  if(champion && d.index===1 && p.x>d.x+17.6) {
-    return p.x<=-91 && Math.abs(p.z)<=(p.x < -101 ? 3.2 : 6.4);
-  }
-  return (dx<=17.6 && Math.abs(p.z)<=17.6)
-    || (p.z>=17 && p.z<=28.5 && dx<=(p.z<19?3.2:6.4));
-}
-export function districtPath(p,q,d) {
-  const onTower=spot=>d.index===1 && spot.x>d.x+17.6;
-  if(onTower(p)&&onTower(q)&&Math.min(p.x,q.x)>=-101) return [q];
-  const doors=spot=>onTower(spot)?[{x:spot.x,z:0},{x:d.x+16,z:0}]:spot.z>17.6?[{x:d.x,z:spot.z},{x:d.x,z:16}]:[];
-  if(Math.min(p.z,q.z)>=19) return [q];
-  return [...doors(p),...doors(q).reverse(),q];
 }

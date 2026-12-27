@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 
-def exercise(browser, url, out, width):
+def exercise(browser, url, out, width, chart=False):
     page = browser.new_page(viewport={'width': width, 'height': 844 if width < 500 else 768},
                             has_touch=width < 500, reduced_motion='reduce')
     errors = []
@@ -52,6 +52,9 @@ def exercise(browser, url, out, width):
         page.reload(wait_until='domcontentloaded')
         page.locator('#btn-story').click()
         view('walk')
+        assert bool(page.locator('#story-modal .voyage-chart').count()) == chart
+        if chart:
+            shot('chart')
 
     try:
         page.goto(url, wait_until='domcontentloaded')
@@ -130,7 +133,7 @@ def exercise(browser, url, out, width):
             shot('morning')
             result = {'preparedSave': True, 'medals': 24, 'roundTrip': True, 'morning': True}
         assert not errors, errors
-        return {'width': width, **result}
+        return {'width': width, 'chart': chart, **result}
     except Exception:
         shot('failure')
         raise
@@ -143,6 +146,7 @@ if __name__ == '__main__':
     parser.add_argument('--url', default='http://127.0.0.1:5187/')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--width', type=int, action='append', help='390 for delivery, other sizes for endgame')
+    parser.add_argument('--chart', action='store_true', help='Exercise the same journey with WebGL disabled')
     args = parser.parse_args()
     base = args.url.rstrip('/') + '/'
     if urlsplit(base).hostname not in ['localhost', '127.0.0.1'] or urlsplit(base).scheme not in ['http', 'https']:
@@ -150,10 +154,11 @@ if __name__ == '__main__':
     args.output.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
-            args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            args=['--no-sandbox']+(['--disable-webgl'] if args.chart else
+                  ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']))
         rows = []
         for width in args.width or [390, 1024, 320]:
-            row = exercise(browser, base, args.output, width)
+            row = exercise(browser, base, args.output, width, args.chart)
             rows.append(row)
             print(row, flush=True)
         browser.close()

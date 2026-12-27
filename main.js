@@ -20,9 +20,16 @@ import {
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
 import './src/ui/BeaconStory.css';
 import './src/ui/StarCity.css';
+import './src/ui/StarValley.css';
+import { showVenue,clearVenue } from './src/ui/CampaignTable.js';
+import './src/ui/CampaignTable.css';
+import './src/ui/CampaignEncounter.css';
+import './src/ui/CampaignHub.css';
+import './src/ui/BoardOverview.css';
+import { revealOverview } from './src/ui/BoardSelectionGuide.js';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, CIRCUIT_KEY,
-  readCircuit, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish } from './src/content/StarCircuit.js';
+  readStoredCircuit, circuitFits, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish, badges } from './src/content/StarCircuit.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
 import { chooseAIChainResponse, chooseAIResponseTarget } from './src/content/AIResponsePolicy.js';
 import { isHandPlacementDestinationLegal } from './src/ui/HandPlacement.js';
@@ -413,10 +420,47 @@ document.addEventListener('keydown', event => {
 // Initialize board tilt
 initBoardTilt('#parallax-container', '#duel-board');
 
+const sizeSwitch=document.getElementById('btn-field-size');
+const mobileHelp=document.getElementById('mobile-board-help');
+let enlarged=readStoredValue('ygo_board_detail')==='large';
+sizeSwitch.addEventListener('click',()=>{
+  enlarged=!enlarged;
+  writeStoredValue('ygo_board_detail',enlarged?'large':'all');
+  updateResponsiveBoardScale();
+  boardDecision.refresh();
+  if(enlarged){
+    requestAnimationFrame(()=>{
+      const field=document.getElementById('parallax-container');
+      if(!field.classList.contains('board-pan-mode')||field.classList.contains('board-overview'))return;
+      const zone=field.querySelector('.board-decision-selected,.can-target')||
+        field.querySelector('.board-decision-target,.active-zone')||field.querySelector('.player-m-zone[data-index="2"]');
+      const frame=field.getBoundingClientRect(),at=zone.getBoundingClientRect();
+      field.scrollBy({top:(at.top+at.bottom-frame.top-frame.bottom)/2,left:(at.left+at.right-frame.left-frame.right)/2});
+    });
+  }
+  announceStatus(enlarged?'Plateau agrandi. Faites glisser pour vous déplacer.':'Vue d’ensemble des deux camps.');
+});
+
 function updateResponsiveBoardScale() {
   const field = document.getElementById('parallax-container');
   const boardWrapper = document.querySelector('.duel-board-shadow-box');
   if (!field || !boardWrapper) return;
+  const compactMobile=window.innerWidth<=600 && field.dataset.duelView==='compact';
+  const together=compactMobile&&!enlarged;
+  const wasOverview=field.classList.contains('board-overview');
+  field.classList.toggle('board-overview',together);
+  const sizeLabel=enlarged?'Vue entière':'Agrandir';
+  if(sizeSwitch.textContent!==sizeLabel)sizeSwitch.textContent=sizeLabel;
+  sizeSwitch.setAttribute('aria-pressed',String(enlarged));
+  sizeSwitch.setAttribute('aria-label',enlarged?'Vue entière du plateau':'Agrandir le plateau');
+  const help=together?'Les deux camps sont visibles. Agrandir permet de voir les cartes de près.':
+    'Faites glisser le plateau pour atteindre les autres zones.';
+  if(mobileHelp.textContent!==help)mobileHelp.textContent=help;
+  if(together||wasOverview){field.scrollLeft=0;field.scrollTop=0;}
+  if(together)requestAnimationFrame(()=>{
+    const tray=document.querySelector('.board-selection-guide .board-xyz-stack');
+    revealOverview(field,document.getElementById('board-decision-prompt'),tray?.offsetHeight||0);
+  });
 
   // Vue Réelle projects this exact board with the shared Three/CSS3D camera.
   // A second mobile-pan or wrapper transform would desynchronise its hitboxes.
@@ -446,7 +490,8 @@ function positionMobileBoardForPlayer() {
   if (!field || field.classList.contains('real-duel-view-active')) return;
   requestAnimationFrame(() => {
     // A view change or resize can occur after this pan was scheduled.
-    if (window.innerWidth > 600 || field.classList.contains('real-duel-view-active')) return;
+    if (window.innerWidth > 600 || field.classList.contains('real-duel-view-active') ||
+      field.classList.contains('board-overview')) return;
     field.scrollLeft = Math.max(0, (field.scrollWidth - field.clientWidth) / 2);
     field.scrollTop = Math.max(0, field.scrollHeight - field.clientHeight);
   });
@@ -497,6 +542,14 @@ muteBtn.addEventListener('click', () => {
 
 // Setup Start game trigger (safeguard for Web Audio)
 const startModal = document.getElementById('start-modal');
+startModal.addEventListener('click',event=>{
+  const id=event.target.closest('button[data-home]')?.dataset.home;
+  if(!id)return;
+  const target=document.getElementById(id);
+  if(!target||!startModal.contains(target))return;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+});
 const sealedDialog = document.getElementById('sealed-modal');
 const sealedTrigger = document.getElementById('btn-open-sealed');
 let sealedRoom = null;
@@ -507,12 +560,25 @@ async function loadWornFinishes() {
   wearFinish = wear;
 }
 if (readStoredValue('ygo_sealed_collection_v1')) loadWornFinishes().catch(() => {});
-sealedTrigger.addEventListener('click', async () => {
+// The venue owns the return focus. Opening a catalogue from town keeps
+// the same tournament, position and camera without running a second loop.
+let cityVisit;
+function resumeCityVisit(dialog){
+  if(cityVisit?.dialog!==dialog || activeDialog!==dialog)return false;
+  const {session,trigger}=cityVisit;
+  cityVisit.returned=true;
+  cityVisit=null;
+  openDialog(cityModal,trigger);
+  session.resume();
+  return true;
+}
+sealedTrigger.addEventListener('click', () => showSealed());
+async function showSealed(source=startModal) {
   const revision = dialogNavigationRevision;
   sealedTrigger.disabled = true;
   try {
     const [{ SealedRoom }] = await Promise.all([import('./src/sealed/SealedRoom.js'), loadWornFinishes()]);
-    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    if (activeDialog !== source || revision !== dialogNavigationRevision) return;
     sealedRoom ??= new SealedRoom(sealedDialog, {
       read: readStoredValue, write: writeStoredValue,
       muted: () => uiMuted, toggle: () => muteBtn.click(),
@@ -520,6 +586,7 @@ sealedTrigger.addEventListener('click', async () => {
       importDeck: importSealedDeck, addCard: addSealedCard,
       refreshDeck: () => { if (currentSelectedDeckId === 'custom') updateDeckBuilderList(); },
       close(imported) {
+        if(resumeCityVisit(sealedDialog))return;
         const target = imported ? document.querySelector('[data-deck-id="custom"]') : sealedTrigger;
         openDialog(startModal, target);
         requestAnimationFrame(() => target.scrollIntoView({block:'center'}));
@@ -530,7 +597,7 @@ sealedTrigger.addEventListener('click', async () => {
   } catch {
     sealedTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour accéder à la collection.';
   } finally { sealedTrigger.disabled = false; }
-});
+}
 const artworkDialog = document.getElementById('artwork-modal');
 const artworkTrigger = document.getElementById('btn-open-artwork');
 const artworkStatus = document.getElementById('artwork-status');
@@ -549,7 +616,7 @@ const artworkReady = refreshArtwork().then(count => {
 const deckArtButton = document.getElementById('builder-images');
 artworkTrigger.addEventListener('click', () => showArtwork(artworkTrigger));
 deckArtButton.addEventListener('click', () => showArtwork(deckArtButton));
-async function showArtwork(trigger) {
+async function showArtwork(trigger,source=startModal) {
   if (artworkTrigger.disabled) return;
   const fromDeck = trigger === deckArtButton;
   const revision = dialogNavigationRevision;
@@ -558,13 +625,14 @@ async function showArtwork(trigger) {
     const [{ openLibrary }, resources, storageReady] = await Promise.all([
       import('./src/ui/ArtworkLibrary.js'), ensureNativeCatalogue(), artworkReady
     ]);
-    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    if (activeDialog !== source || revision !== dialogNavigationRevision) return;
     artworkLibrary = openLibrary(artworkDialog, resources, nativeCatalogueToolkit, {
       addCard:addSealedCard, storageReady, updateCount:artworkCount, fromDeck,
       deck:() => [...customDeckMainIds,...customDeckExtraIds,...customDeckSideIds],
       close:() => {
         artworkLibrary = null;
         if (currentSelectedDeckId === 'custom') initDeckBuilderUI();
+        if(resumeCityVisit(artworkDialog))return;
         openDialog(startModal,trigger);
         requestAnimationFrame(() => trigger.scrollIntoView({block:'center'}));
       }
@@ -580,17 +648,19 @@ const galleryTrigger = document.getElementById('btn-open-gallery');
 let gallery = null;
 function closeMonsterGallery() {
   gallery?.close();
+  if(resumeCityVisit(galleryDialog))return;
   openDialog(startModal, galleryTrigger);
   requestAnimationFrame(() => galleryTrigger.scrollIntoView({block: 'center'}));
 }
-galleryTrigger.addEventListener('click', async () => {
+galleryTrigger.addEventListener('click', () => showMonsterGallery());
+async function showMonsterGallery(source=startModal) {
   const revision = dialogNavigationRevision;
   galleryTrigger.disabled = true;
   try {
     const [{ MonsterGallery, galleryCatalogue }, resources] = await Promise.all([
       import('./src/ui/MonsterGallery.js'), ensureNativeCatalogue()
     ]);
-    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    if (activeDialog !== source || revision !== dialogNavigationRevision) return;
     gallery ??= new MonsterGallery(galleryDialog, galleryCatalogue(resources, nativeCatalogueToolkit), {
       close: closeMonsterGallery, addCard: addSealedCard,
       muted: () => uiMuted, toggle: () => muteBtn.click(),
@@ -603,23 +673,25 @@ galleryTrigger.addEventListener('click', async () => {
     gallery = null;
     galleryTrigger.previousElementSibling.querySelector('p').textContent = 'Galerie indisponible. Réessayez pour charger le catalogue.';
   } finally { galleryTrigger.disabled = false; }
-});
+}
 const sigilDialog = document.getElementById('sigil-modal');
 const sigilTrigger = document.getElementById('btn-open-sigils');
 let sigilGallery;
 function closeSigilGallery() {
   sigilGallery?.close();
+  if(resumeCityVisit(sigilDialog))return;
   openDialog(startModal, sigilTrigger);
   requestAnimationFrame(() => sigilTrigger.scrollIntoView({block: 'center'}));
 }
-sigilTrigger.addEventListener('click', async () => {
+sigilTrigger.addEventListener('click', () => showSigilGallery());
+async function showSigilGallery(source=startModal) {
   const revision = dialogNavigationRevision;
   sigilTrigger.disabled = true;
   try {
     const [{ SigilGallery, sigilCatalogue }, resources] = await Promise.all([
       import('./src/ui/SigilGallery.js'), ensureNativeCatalogue()
     ]);
-    if (activeDialog !== startModal || revision !== dialogNavigationRevision) return;
+    if (activeDialog !== source || revision !== dialogNavigationRevision) return;
     sigilGallery ??= new SigilGallery(sigilDialog, sigilCatalogue(resources, nativeCatalogueToolkit), {
       close: closeSigilGallery, addCard: addSealedCard, sound: playActivation,
       muted: () => uiMuted, toggle: () => muteBtn.click()
@@ -630,17 +702,19 @@ sigilTrigger.addEventListener('click', async () => {
     sigilGallery = null;
     sigilTrigger.previousElementSibling.querySelector('p').textContent = 'Chargement interrompu. Réessayez pour afficher les cartes.';
   } finally { sigilTrigger.disabled = false; }
-});
+}
 const fieldAtlasDialog = document.getElementById('field-atlas-modal');
 let fieldAtlas = null;
 let fieldAtlasLoader = null;
 function closeFieldAtlas() {
   fieldAtlas?.close();
+  if(resumeCityVisit(fieldAtlasDialog))return;
   closeDialog(fieldAtlasDialog, { restoreFocus: false });
   openDialog(startModal, document.getElementById('btn-open-field-atlas'));
 }
 document.getElementById('btn-close-field-atlas').addEventListener('click', closeFieldAtlas);
-document.getElementById('btn-open-field-atlas').addEventListener('click', async () => {
+document.getElementById('btn-open-field-atlas').addEventListener('click', showFieldAtlas);
+async function showFieldAtlas(){
   openDialog(fieldAtlasDialog, document.getElementById('field-atlas-search'));
   try {
     fieldAtlasLoader ||= import('./src/ui/FieldSpellAtlas.js');
@@ -656,7 +730,7 @@ document.getElementById('btn-open-field-atlas').addEventListener('click', async 
     fieldAtlasLoader = null;
     document.getElementById('field-atlas-summary').textContent = 'Le catalogue n’a pas pu se charger. Réessayez en le rouvrant.';
   }
-});
+}
 let tokenModelAtlas = null;
 let tokenModelAtlasLoader = null;
 let tokenModelAtlasRequest = 0;
@@ -665,7 +739,7 @@ let tokenModelAtlasReturnDialog = null;
 let tokenModelAtlasReturnButton = null;
 async function openTokenModelAtlas(button) {
   const sourceDialog = activeDialog;
-  if (!sourceDialog || !['start-modal', 'settings-modal'].includes(sourceDialog.id)) return;
+  if (!sourceDialog || !['start-modal', 'settings-modal', 'city-modal'].includes(sourceDialog.id)) return;
   const sourceNavigationRevision = dialogNavigationRevision;
   const request = ++tokenModelAtlasRequest;
   tokenModelAtlasButtonRequests.set(button, request);
@@ -689,6 +763,7 @@ async function openTokenModelAtlas(button) {
         const returnButton = tokenModelAtlasReturnButton;
         tokenModelAtlasReturnDialog = null;
         tokenModelAtlasReturnButton = null;
+        if(resumeCityVisit(dialog))return;
         closeDialog(dialog, { restoreFocus: false });
         if (returnDialog?.isConnected) openDialog(returnDialog, returnButton);
       }
@@ -751,13 +826,15 @@ const cityModal = document.getElementById('city-modal');
 const cityButton = document.getElementById('btn-city');
 const cityReturn = document.getElementById('btn-result-city');
 let cityRaw = readStoredValue(CIRCUIT_KEY);
-let circuit = readCircuit(cityRaw);
+let circuit = readStoredCircuit(cityRaw);
 let cityWarning = '';
 function citySummary() {
   document.getElementById('city-summary').textContent = !circuit ? 'Sauvegarde incompatible. Importez une copie valide.'
-    : circuit.history.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
+    : circuit.history.length||circuit.seals.length||circuit.practice.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
       + ' · '+circuit.stars+'/10 étoiles · '+circuit.fragments.length+'/6 fragments'
-    : 'Tournoi 3D · Remplissez le gant et rassemblez les six fragments du plan.';
+      + (circuit.seals.length?' · Vallée '+circuit.seals.length+'/18 · '+badges(circuit).filter(Boolean).length+'/6 pierres':'')
+      + (circuit.practice.length?' · Club '+circuit.practice.length+'/12':'')
+    : 'Remplissez votre gant d’étoiles et gagnez votre place au Dôme des finales.';
 }
 citySummary();
 function saveCircuit() {
@@ -765,6 +842,8 @@ function saveCircuit() {
   const data = encodeCircuit(circuit);
   if (readStoredValue(CIRCUIT_KEY)!==cityRaw) {
     cityWarning='Autre sauvegarde détectée. Exportez votre partie avant de recharger.';
+  } else if (!circuitFits(data)) {
+    cityWarning='Carnet trop volumineux. Copie précédente conservée. Exportez une archive de secours.';
   } else if (writeStoredValue(CIRCUIT_KEY,data)) {
     cityRaw=data;
     cityWarning='';
@@ -786,6 +865,31 @@ async function enterCity(result=null) {
     if(revision!==dialogNavigationRevision||activeDialog!==cityModal) return;
     session=startCity(cityModal,circuit,result,{
       back,save:saveCircuit,warning:()=>cityWarning,
+      toIslands(){leave();void enterStory({arrival:true});},
+      async visit(key,trigger){
+        if(cityVisit || activeDialog!==cityModal)return false;
+        const entry={
+          packs:[sealedDialog,()=>showSealed(cityModal)],
+          art:[artworkDialog,()=>showArtwork(artworkTrigger,cityModal)],
+          monsters:[galleryDialog,()=>showMonsterGallery(cityModal)],
+          sigils:[sigilDialog,()=>showSigilGallery(cityModal)],
+          fields:[fieldAtlasDialog,showFieldAtlas],
+          tokens:[document.getElementById('token-atlas-modal'),()=>openTokenModelAtlas(trigger)]
+        }[key];
+        if(!entry)return false;
+        const [dialog,open]=entry;
+        const visit={dialog,session,trigger};
+        cityVisit=visit;
+        session.pause();
+        try { await open(); }
+        finally {
+          if(cityVisit===visit&&activeDialog!==dialog){
+            cityVisit=null;
+            session.resume();
+          }
+        }
+        return activeDialog===dialog||visit.returned;
+      },
       restore(next) {
         if(resumingDuel || activeDuelInProgress) return false;
         // A missing tournament file must be recoverable without deleting the
@@ -831,7 +935,7 @@ cityReturn.addEventListener('click',()=>{
 });
 const storyModal = document.getElementById('story-modal');
 const storyButton = document.getElementById('btn-story');
-let storySession;
+let storySession,restoreJourney;
 async function enterStory(result = null) {
   storyModal.textContent = 'Chargement de l’archipel…';
   openDialog(storyModal,storyModal);
@@ -842,10 +946,13 @@ async function enterStory(result = null) {
     closeDialog(storyModal,{restoreFocus:false});
   };
   try {
-    const { startStory } = await import('./src/ui/BeaconStory.js');
+    const { startStory,importedJourney } = await import('./src/ui/BeaconStory.js');
+    restoreJourney=importedJourney;
     if (revision !== dialogNavigationRevision || activeDialog !== storyModal) return;
     storySession = startStory(storyModal, campaignController.progress, result, {
       solo: campaignController,
+      cityOpen:!!circuit,
+      toCity(){leave();void enterCity({arrival:true});},
       hasActiveDuel: () => activeDuelInProgress || resumingDuel || localStorage.getItem(STORAGE_KEYS.activeDuel) !== null,
       reopen() { leave(); void enterStory(); },
       back() { leave(); openDialog(startModal,storyButton); },
@@ -870,6 +977,7 @@ document.getElementById('btn-result-campaign').addEventListener('click', () => {
   campaignController.open();
 });
 function leaveCampaign() {
+  clearVenue(document.getElementById('parallax-container'));
   cityTicket = null;
   activeCampaignMissionId = null;
   campaignTracker = null;
@@ -3080,6 +3188,9 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       // startDuel returns. The Duel is already running during this window.
       activeDuelInProgress = true;
       duelStartedAt = resume?.startedAt ?? Date.now();
+      if (campaignMission) void showVenue(document.getElementById('parallax-container'),campaignMission,{
+        circuit,progress:campaignController.progress,read:readStoredJson
+      });
       if (!resume) clearDuelSave();
       if (history) {
         history.publish(addLogEntry, boardEvents, game.playerController);
@@ -4611,16 +4722,35 @@ transferFile.addEventListener('change',async ()=>{
     const {transferLimit,importTransfer,transferSnapshot}=await import('./src/ui/DuelTransfer.js');
     if(file.size>transferLimit){transferStatus.textContent='Fichier trop volumineux. Maximum 4 Mio.';return;}
     const before=transferSnapshot(localStorage,STORAGE_KEYS);
-    const ok=await importTransfer(await file.text(),{storage:localStorage,keys:STORAGE_KEYS,before,
+    const imported=await importTransfer(await file.text(),{storage:localStorage,keys:STORAGE_KEYS,before,
       resources:await ensureNativeCatalogue(),builderOptions:nativeBuilderOptions,
       current:()=>activeDialog===startModal&&!activeDuelInProgress,confirm:message=>window.confirm(message)});
-    if(ok){window.location.reload();return;}
+    if(imported){
+      if(imported.circuit){
+        circuit=imported.circuit;
+        cityRaw=encodeCircuit(circuit);
+        cityWarning='';
+        citySummary();
+      }
+      if(imported.voyage){
+        restoreJourney?.(imported.voyage.travel);
+        campaignController.progress=imported.voyage.progress;
+        campaignController.storageBlocked=false;
+        campaignController.message='';
+        campaignController.renderSummary();
+      }
+      lastDuelSave=null;
+      showSavedDuel();
+      transferStatus.textContent='Duel importé. Sélectionnez « Reprendre » pour continuer.';
+      return;
+    }
     transferStatus.textContent='Import annulé. Sauvegardes conservées.';
   } catch {
     transferStatus.textContent='Import impossible. Vérifiez le fichier, la version du moteur, le Match en cours et l’espace disponible.';
   } finally {
     panel.inert=false;
     resumingDuel=false;
+    if(!resumePanel.hidden&&!resumeButton.hidden&&transferReady())resumeButton.focus();
   }
 });
 

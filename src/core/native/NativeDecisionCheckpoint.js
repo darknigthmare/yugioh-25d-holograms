@@ -1,3 +1,4 @@
+import { createCostReturnTracker } from './NativeCostReturns.js';
 import { nativeDecisionKind } from './NativeDuelDecisions.js';
 
 // Older saves mark just the native kind, and only for the human selector.
@@ -86,9 +87,12 @@ const COST_REASON = 0x80, DISCARD_REASON = 0x4000;
 // prompts (discard, tribute, targets) but close it at CHAINED, before any
 // resolution moves. Never derive costs from the card or a selection hint.
 export function createChainCheckpointTracker() {
+  const observeReturn=createCostReturnTracker();
   let chain=0, activating=0, payments=0, removedCounters=false, own=false;
   return (message,types,offset,player) => {
     const {type,chain_size:link}=message;
+    const returned=observeReturn(message,types);
+    if (chain && returned) return {chain,link:returned.link,stage:'costReturn',offset};
     const point=chainTransition(message,types,chain,offset);
     if (point) chain=point.chain;
     if (type === types.CHAINING) {
@@ -152,7 +156,7 @@ function validChainTransition(point) {
   if (Object.keys(point).length!==4) return false;
   if (point.stage==='end') return point.link===0;
   if (point.stage==='start') return point.link===1;
-  return ['solving','resolved','negated','disabled','counter','counterEnd','shown'].includes(point.stage) && point.link>=1 && point.link<=255;
+  return ['solving','resolved','negated','disabled','counter','counterEnd','shown','costReturn'].includes(point.stage) && point.link>=1 && point.link<=255;
 }
 
 export function sameChainTransition(a,b) {

@@ -6,7 +6,8 @@ export function encodeReplay(value) {
 }
 
 export function decodeReplay(text) {
-  return JSON.parse(text, (_, value) => typeof value === 'string' && /^\d{1,20}n$/.test(value)
+  // Campaign result ids are opaque text, even when they resemble a seed word.
+  return JSON.parse(text, (key, value) => key !== 'resultId' && typeof value === 'string' && /^\d{1,20}n$/.test(value)
     ? BigInt(value.slice(0, -1)) : value);
 }
 
@@ -23,18 +24,25 @@ export function replayRevision(resources) {
   return ['ocgcore-38d04c9f', 'tcg-mr5-1', sources?.scripts?.commit, sources?.database?.commit].join('/');
 }
 
-const code = card => Number(card.id ?? card.code);
+const code = card => Number(card.id ?? card.code ?? card);
 export const deckCodes = deck => deck.map(code);
-export function verifyReplay(record, resources, startingPlayer, main, extra) {
+// Campaign definitions store padded decimal passcodes. Compare the full
+// lists and the multiplicity of the shuffled copies before a transfer too.
+export function replayMatchesLists(record, main, extra) {
   const equal = (a, b) => Array.isArray(a) && a.length === b.length && a.every((id, i) => id === b[i]);
+  return main.every((deck, i) => {
+    const ids = deckCodes(deck);
+    return equal(record.main?.[i], ids) && equal(record.extra?.[i], deckCodes(extra[i]))
+      && Array.isArray(record.shuffled?.[i]) && equal([...record.shuffled[i]].sort(), ids.sort());
+  });
+}
+export function verifyReplay(record, resources, startingPlayer, main, extra) {
   if (record.revision !== replayRevision(resources) || record.startingPlayer !== startingPlayer
     || !Array.isArray(record.seed) || record.seed.length !== 4
     || record.seed.some(word => typeof word !== 'bigint' || word < 0n || word > 0xffffffffffffffffn)
     || !Array.isArray(record.steps) || record.steps.length > MAX_DUEL_RESPONSES
     || !Number.isInteger(record.trace)
-    || main.some((deck, i) => !equal(record.main?.[i], deckCodes(deck))
-      || !equal(record.extra?.[i], deckCodes(extra[i]))
-      || !Array.isArray(record.shuffled?.[i]) || !equal([...record.shuffled[i]].sort(), deckCodes(deck).sort()))) {
+    || !replayMatchesLists(record, main, extra)) {
     throw new Error('Données du Duel incompatibles.');
   }
 }

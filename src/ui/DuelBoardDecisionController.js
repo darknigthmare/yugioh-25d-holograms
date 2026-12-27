@@ -1,5 +1,5 @@
 import { boardPaymentExamples } from './BoardPayment.js';
-import { centerBoardTarget, showBoardSelection, showMaterialStack } from './BoardSelectionGuide.js';
+import { centerBoardTarget, showBoardSelection, showMaterialStack, revealOverview } from './BoardSelectionGuide.js';
 import { renderChainRows } from './BoardDuelEvents.js';
 import { createPlacementMap, navigateBoardCards } from './BoardPlacement.js';
 import { announcementForPrint, createBoardAnnouncement, isBoardAnnouncement } from './BoardAnnouncement.js';
@@ -174,7 +174,7 @@ export class DuelBoardDecisionController {
     }
     if (this._hasHandChoice() && initial && handTarget(initial)) {
       first?.scrollIntoView?.({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    }
+    } else if (!material) revealOverview(this.documentRef.getElementById('parallax-container'),this.host);
     return true;
   }
 

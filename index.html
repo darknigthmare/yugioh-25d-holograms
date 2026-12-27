@@ -16,10 +16,17 @@
   <!-- Start Game Modal (Audio Context Activation) -->
   <div id="start-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="start-modal-title" aria-describedby="start-modal-description">
     <div class="modal-content modal-large" tabindex="-1">
-      <h2 id="start-modal-title" class="modal-title" tabindex="-1">DUEL SIMULATOR 2.5D</h2>
-      <p id="start-modal-description" class="modal-text">
-        Bienvenue dans l'arène holographique de KaibaCorp. Choisissez votre Deck de départ ou construisez-le sur mesure avant de commencer le duel.
-      </p>
+      <header class="duel-lobby">
+        <h2 id="start-modal-title" class="modal-title" tabindex="-1">
+          <img width="180" height="60" src="/sealed/marque-fr.webp" alt="Yu-Gi-Oh! Jeu de Cartes à Jouer">
+          <span>Simulateur 2.5D<small>Projet fan non officiel</small></span>
+        </h2>
+        <nav aria-label="Raccourcis de l’accueil">
+          <button type="button" data-home="collection-heading">Collection</button>
+          <button type="button" data-home="free-heading">Duel libre</button>
+        </nav>
+      </header>
+      <p id="start-modal-description" class="sr-only">Choisissez une campagne en 3D ou un Duel libre. Votre progression reste sur cet appareil.</p>
 
       <section id="duel-resume" hidden aria-labelledby="duel-resume-title">
         <strong id="duel-resume-title">Duel en cours</strong>
@@ -32,21 +39,32 @@
         </nav>
       </section>
 
+      <section class="campaign-hub" aria-label="Campagnes solo en 3D">
+        <div class="campaign-entry city-entry">
+          <span class="campaign-rank">Tournoi · 18 rencontres</span>
+          <div>
+            <strong>La Cité des dix étoiles</strong>
+            <p id="city-summary">Remplissez votre gant d’étoiles et rassemblez les six fragments du plan.</p>
+          </div>
+          <button type="button" class="btn" id="btn-city">Entrer en ville</button>
+        </div>
+        <div class="campaign-entry story-entry">
+          <span class="campaign-rank">Aventure · 3 îles</span>
+          <div>
+            <strong>Les feux du détroit</strong>
+            <p id="story-summary">Rallumez les douze lentilles des phares et retrouvez les équipages disparus.</p>
+          </div>
+          <button type="button" class="btn" id="btn-story">Entrer dans l’archipel</button>
+        </div>
+      </section>
       <div id="duel-transfer">
         <button type="button" id="btn-import-duel" class="btn">IMPORTER UN DUEL</button>
         <input type="file" id="duel-transfer-file" hidden accept=".json,application/json">
-        <span>Pour changer d’appareil. Gardez le fichier privé, il contient les deux Decks et les décisions du Duel.</span>
+        <span>Pour changer d’appareil, importez votre sauvegarde privée. Elle contient les deux Decks et les décisions du Duel.</span>
         <p id="duel-transfer-status" role="status"></p>
       </div>
 
-      <div class="campaign-entry city-entry">
-        <div><strong>LA CITÉ DES DIX ÉTOILES</strong><p id="city-summary">Tournoi 3D · Remplissez le gant et rassemblez les six fragments du plan.</p></div>
-        <button type="button" class="btn" id="btn-city">ENTRER EN VILLE</button>
-      </div>
-      <div class="campaign-entry story-entry">
-        <div><strong>CAMPAGNE 3D</strong><p>Les feux du détroit · Explorez trois îles et retrouvez les équipages disparus.</p></div>
-        <button type="button" class="btn" id="btn-story">ENTRER DANS L’ARCHIPEL</button>
-      </div>
+      <div class="lobby-divider"><h3 id="collection-heading" tabindex="-1">Collection et parcours</h3><button type="button" data-home="start-modal-title">Accueil ↑</button></div>
       <div class="campaign-entry sealed-entry">
         <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
         <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
@@ -111,7 +129,7 @@
         <div><strong>ATLAS DES JETONS</strong><p>Consultez les Jetons, leurs éditions imprimées et les cartes qui les créent.</p></div>
         <button type="button" id="btn-open-token-atlas" class="btn">EXPLORER LES JETONS</button>
       </div>
-      <h3 class="free-duel-heading">DUEL LIBRE</h3>
+      <div class="lobby-divider"><h3 class="free-duel-heading" id="free-heading" tabindex="-1">Duel libre</h3><button type="button" data-home="start-modal-title">Accueil ↑</button></div>
       <div class="duel-config-grid">
         <fieldset class="config-group">
           <legend>MODE DE JEU</legend>
@@ -409,6 +427,8 @@
     <header class="header-bar glass-panel">
       <div class="title-container">
         <h1>KC HOLOGRAPHICS</h1>
+        <button type="button" class="btn" id="btn-field-size" aria-controls="parallax-container"
+          aria-pressed="false">Agrandir</button>
         <span id="match-status" class="match-status hidden" aria-live="polite"></span>
         <span id="match-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
         <span id="campaign-duel-status" class="match-status hidden"></span>
@@ -514,7 +534,7 @@
       <div class="stadium-searchlight searchlight-1"></div>
       <div class="stadium-searchlight searchlight-2"></div>
       <p id="mobile-board-help" class="mobile-board-help">
-        Sur petit écran, faites glisser le plateau horizontalement et verticalement pour atteindre toutes les zones.
+        Faites glisser le plateau pour atteindre les autres zones.
       </p>
 
       <div class="duel-board-shadow-box">

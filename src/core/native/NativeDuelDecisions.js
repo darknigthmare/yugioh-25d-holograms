@@ -1372,12 +1372,13 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
       options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
       options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
       if (singleDraw || groupDraw) {
-        // Hard mode reserves two turns. In the Draw Phase the first is
-        // already pending, so only add the upcoming turn. Never increase
-        // the number of replacements allowed in the current Draw Phase.
+        // Recompute the three-turn horizon on each actual offer. A public
+        // continuous effect may have been destroyed or disabled since the
+        // last draw. A pending draw occupies the first turn and still caps
+        // the number of replacements available right now.
         if (options.aiDifficulty==='hard') {
-          options.drawReserve = options.pendingDraw!=null ? options.nextDraw
-            : runtime.turnEffects?.nextDraw?.(prompt.player,regular,1) ?? regular;
+          const future = offset => runtime.turnEffects?.nextDraw?.(prompt.player,regular,offset) ?? regular;
+          options.drawReserve = future(1) + (options.pendingDraw!=null ? options.nextDraw : future(2));
         }
         options.liveDraw = ref => liveDrawSource(runtime,prompt.player,options.ownZones,ref);
       }

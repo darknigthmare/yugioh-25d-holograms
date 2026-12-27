@@ -43,6 +43,14 @@ export class SoloCampaignController {
 
   renderSummary() {
     const states = SOLO_MISSIONS.map(mission => getMissionStatus(this.progress, mission.id));
+    const story = document.getElementById('story-summary');
+    if (story) {
+      const completed = states.filter(state => state.completed).length;
+      const next = SOLO_MISSIONS[states.findIndex(state => !state.completed && state.unlocked)];
+      story.textContent = !completed
+        ? 'Rallumez les douze lentilles des phares et retrouvez les équipages disparus.'
+        : completed + '/' + states.length + ' lentilles allumées · ' + (next ? next.title : 'Rejoignez le feu central.');
+    }
     document.getElementById('campaign-summary').textContent =
       `${states.filter(state => state.completed).length}/${SOLO_MISSIONS.length} défis remportés · ${states.reduce((sum, state) => sum + state.medals, 0)}/${SOLO_MISSIONS.length * 3} médailles`;
   }

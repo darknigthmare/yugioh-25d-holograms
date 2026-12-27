@@ -41,6 +41,26 @@ function position(node, rect) {
   if (node.style.transform !== transform) node.style.transform = transform;
 }
 
+// On the short portrait field the page, not the board, can be scrolled.
+// Make room for a pending decision once, without chasing the user's swipe.
+export function revealOverview(field, host, trayHeight=0) {
+  if (!field?.classList.contains('board-overview') || !host?.isConnected || host.classList.contains('hidden')) return;
+  const doc = field.ownerDocument, win=doc.defaultView;
+  if (!win?.scrollBy || doc.querySelector('#player-hand .board-decision-target') ||
+      !field.querySelector('.board-decision-target')) return;
+  const frame=field.getBoundingClientRect(),dock=host.getBoundingClientRect();
+  if (!frame.height || !dock.height || dock.top<=0) return;
+  const overlap=frame.bottom + (trayHeight ? trayHeight+12 : 4) - dock.top;
+  if (frame.top<0 || overlap>0) win.scrollBy({top:Math.ceil(Math.min(frame.top,overlap)),behavior:'instant'});
+}
+
+export function materialShelf(frame, dock, w, h) {
+  if (!w || !h || !dock?.height || w>frame.right-frame.left) return null;
+  const top=frame.bottom+7;
+  if (top+h+3>dock.top) return null;
+  return box(centerX(frame)-w/2,top,w,h);
+}
+
 // The real renderer resets the scroll origin to align its two canvases.
 // On returning to the panned phone view, restore the selected slot once.
 // Restoring the previous page scroll can put the board entirely above
@@ -246,18 +266,23 @@ export function showMaterialStack({ host, pile, buttons, confirm, route }) {
     }
   });
   doc.body.appendChild(layer);
-  let frameId;
+  let frameId,lastLayout;
   const clear = () => {
     win.cancelAnimationFrame(frameId);
     layer.remove();
   };
   const paint = () => {
     if (!host.isConnected || !field.isConnected || !layer.isConnected) { clear(); return; }
+    const overview=field.classList.contains('board-overview');
+    const layout=overview ? [win.innerWidth,win.innerHeight,tray.offsetHeight,host.offsetHeight,field.offsetTop].join('/') : '';
+    if (overview && lastLayout!==layout) revealOverview(field,host,tray.offsetHeight);
+    lastLayout=layout;
     const frame = fieldFrame(field, win);
     const obstacles = [host, field.querySelector('.real-duel-camera-controls'),
       ...field.querySelectorAll('.board-decision-target')].filter(Boolean).map(el => el.getBoundingClientRect());
     const rect = zone.getBoundingClientRect();
-    position(tray, rect.width && rect.height && boardConfirmationBox(frame, rect, obstacles, tray.offsetWidth, tray.offsetHeight));
+    const shelf=overview && materialShelf(frame,obstacles[0],tray.offsetWidth,tray.offsetHeight);
+    position(tray, rect.width && rect.height && (shelf || boardConfirmationBox(frame, rect, obstacles, tray.offsetWidth, tray.offsetHeight)));
     frameId = win.requestAnimationFrame(paint);
   };
   paint();

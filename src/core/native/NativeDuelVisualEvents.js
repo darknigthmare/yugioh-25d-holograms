@@ -4,12 +4,14 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
+import { createCostReturnTracker } from './NativeCostReturns.js';
 import { MASS_PROFILES, moveProfile, acceptsMoveOrigin } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
 
 const MESSAGE = Object.freeze({
+  WIN: 5, NEW_TURN: 40,
   CONFIRM_DECKTOP: 30, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_HAND: 33,
   SHUFFLE_SET_CARD: 36, DECK_TOP: 38, SHUFFLE_EXTRA: 39, CONFIRM_EXTRATOP: 42,
   MOVE: 50, POS_CHANGE: 53, SET: 54, SWAP: 55, FIELD_DISABLED: 56,
@@ -147,6 +149,7 @@ function ensureContext(context) {
   context.tributeMaterialCount ??= 0;
   context.publicSummonSequence ??= 0;
   context.publicReturnSequence ??= 0;
+  context.observeCostReturn ??= createCostReturnTracker();
   context.publicSetSequence ??= 0;
   context.nativeTurnCount ??= 0;
   context.publicRollSequence ??= 0;
@@ -188,6 +191,15 @@ function clearMaterialEvidence(context) {
   context.fusionMaterialCount = 0;
   context.tributeMaterialCount = 0;
   context.pendingSummonOrigins.clear();
+}
+
+// A return from banishment announced during resolution must be confirmed
+// in that group. Other summons can legitimately wait for a negation window.
+function dropUnconfirmedReturns(context, link) {
+  if (!link) return;
+  for (const [key,attempt] of context.pendingSummons) {
+    if (attempt.returnLink===link) context.pendingSummons.delete(key);
+  }
 }
 
 function forgetPublicSlot(loc, context) {
@@ -565,15 +577,23 @@ function publicLifeChange(msg, context) {
  */
 export function translateNativeVisualEvents(message, context = {}) {
   ensureContext(context);
+  const returned=context.observeCostReturn(message ?? {},MESSAGE);
   const events = [];
   const logs = [];
   const add = event => events.push(Object.freeze(event));
   // One signal per public origin pile, regardless of how many monsters
   // arrive at once. The payload never contains a card or a pile ordinal.
   const announceReturn = (sourceSide, slots, summoned, sourceZone = 'banished', graveyardCount = 0) => {
+    const side=sourceSide==='player'?context.playerController:1-context.playerController;
+    const costLinks=returned?.bySide[side];
+    const linked=costLinks?.length && (sourceZone==='banished' || graveyardCount)
+      && !context.resolvingLink?.negated && returned.link===context.resolvingLink?.loc.chain_size;
     add({ type:'native-field-return', resolved:true, sourceSide, sourceZone, summoned,
+      ...(linked ? {linkNumber:returned.link,costLinks} : {}),
       ...(graveyardCount ? { graveyardCount } : {}),
       group:++context.publicReturnSequence, slots:Object.freeze(slots), hidden:false, faceDown:false });
+    if (linked) log('Retour du bannissement au Maillon '+returned.link+' après paiement '+
+      (costLinks.length===1?'au Maillon ':'aux Maillons ')+costLinks.join(' et ')+'.',sourceSide);
   };
   const log = (text, type = 'system') => logs.push(Object.freeze({ message: text, type }));
   const ref = loc => nativeLocationToCardRef(loc, context.playerController);
@@ -590,9 +610,10 @@ export function translateNativeVisualEvents(message, context = {}) {
     context.activeAttack = null;
   }
   switch (msg.type) {
-    case 40: // NEW_TURN is public and supplies the campaign turn boundary.
+    case MESSAGE.NEW_TURN: // Public campaign turn boundary.
       context.nativeTurnCount += 1;
       context.battleDestroyed.clear();
+      context.pendingSummons.clear();
       clearMaterialEvidence(context);
       context.activeAttack = null;
       break;
@@ -600,7 +621,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (battle.phase) add({ type: 'native-phase', ...battle.phase, nativePhaseConfirmed: true });
       if (battle.phase?.phase !== 'battle') context.activeAttack = null;
       break;
-    case 5: { // Never derive a winner from a visual LP total or card name.
+    case MESSAGE.WIN: { // Never derive a winner from a visual LP total or card name.
+      context.pendingSummons.clear();
+      clearMaterialEvidence(context);
       const victory = nativeVictoryPresentation(msg, context.playerController);
       if (victory && battle.victoryConfirmed) add({ type: 'native-victory', ...victory });
       context.activeAttack = null;
@@ -650,7 +673,8 @@ export function translateNativeVisualEvents(message, context = {}) {
       context.pendingSummons.set(locKey(msg), { loc, destination, card, summonType,
         ...(nativeRevival ? { revivalFrom: origin.from } : {}),
         ...(msg.type === MESSAGE.SPSUMMONING && card && origin?.banishedOwner && origin.code === Number(msg.code)
-          ? { banishedOwner:origin.banishedOwner, temporaryHosts:origin.temporaryHosts } : {}) });
+          ? { banishedOwner:origin.banishedOwner, temporaryHosts:origin.temporaryHosts,
+            returnLink:context.resolvingLink } : {}) });
       break;
     }
     case MESSAGE.SUMMONED:
@@ -958,12 +982,14 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.CHAIN_DISABLED: {
       const link = context.chains.get(msg.chain_size);
       if (msg.type === MESSAGE.CHAIN_SOLVING) {
+        dropUnconfirmedReturns(context,context.resolvingLink);
         clearMaterialEvidence(context);
         context.resolvingLink = link;
         context.confirmSourceLink = link && !link.negated ? msg.chain_size : null;
       }
       const negated = msg.type === MESSAGE.CHAIN_NEGATED || msg.type === MESSAGE.CHAIN_DISABLED;
       if (link && negated) link.negated = true;
+      if (negated || msg.type === MESSAGE.CHAIN_SOLVED) dropUnconfirmedReturns(context,link);
       if ((negated || msg.type === MESSAGE.CHAIN_SOLVED)
         && context.confirmSourceLink === msg.chain_size) context.confirmSourceLink = null;
       add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.anchor === undefined ? link.source : link.anchor) : {}),
@@ -1031,6 +1057,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       break;
     }
     case MESSAGE.CHAIN_END:
+      dropUnconfirmedReturns(context,context.resolvingLink);
       add({ type: 'chain-end' }); context.chains.clear(); context.confirmSourceLink = null;
       context.resolvingLink = null;
       clearMaterialEvidence(context); break;

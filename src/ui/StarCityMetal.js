@@ -36,7 +36,8 @@ export function pavingMaterial(eco) {
     tex.needsUpdate=true;
     return tex;
   }
-  const material=new T.MeshStandardMaterial({map:map(albedo),metalness:.27,roughness:.55});
+  const material=eco?new T.MeshLambertMaterial({map:map(albedo)}):
+    new T.MeshStandardMaterial({map:map(albedo),metalness:.27,roughness:.55});
   material.map.colorSpace=T.SRGBColorSpace;
   if(!eco) {
     const normal=new Uint8Array(count*4);

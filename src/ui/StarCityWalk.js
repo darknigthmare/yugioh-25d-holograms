@@ -20,11 +20,30 @@ export function patrol(v,t,proximity) {
 export function approach(npc,p,t,dt,selected,talking,reduced) {
   const {v,actor,walk,marker}=npc, root=actor.root;
   const gap=distance(v,p);
-  const next=selected||reduced?v:patrol(v,t,gap);
+  let next=selected||reduced?v:patrol(v,t,gap);
+  // Keep the two wrist consoles clear when the player walks straight
+  // through a pin. Use the previous side to avoid flipping at its centre.
+  if(!selected&&gap<3.15){
+    const radius=1.64;
+    if(!npc.side)npc.side=gap>.001?{x:(p.z-v.z)/gap,z:(v.x-p.x)/gap}:{x:1,z:0};
+    const side=radius*(1-MathUtils.smoothstep(gap,.51,2.18));
+    next={x:v.x+npc.side.x*side,z:v.z+npc.side.z*side};
+    // If the player changes direction mid-step, project onto the free
+    // arc of the two equal circles centred on player and pin.
+    const r=distance(p,next);
+    if(r<radius&&gap>.001){
+      const x=(v.x-p.x)/gap,z=(v.z-p.z)/gap;
+      const dot=r>.001?((next.x-p.x)*x+(next.z-p.z)*z)/r:1;
+      const c=Math.min(1,Math.max(dot,gap/(2*radius)));
+      const s=Math.sqrt(1-c*c)*((next.z-p.z)*x<(next.x-p.x)*z?-1:1);
+      next.x=p.x+radius*(x*c-z*s);
+      next.z=p.z+radius*(z*c+x*s);
+    }
+  }else npc.side=null;
   const {x,z}=root.position, stride=distance(root.position,next);
-  const speed=npc.ready&&dt>0&&!selected?Math.min(1,stride/dt):0;
+  const speed=npc.ready&&dt>0&&!selected&&!reduced?Math.min(1,stride/dt):0;
   let bearing=root.rotation.y;
-  if(gap<4.2||selected||(reduced&&gap<7))bearing=Math.atan2(p.x-v.x,p.z-v.z);
+  if(gap<4.2||selected||(reduced&&gap<7))bearing=Math.atan2(p.x-next.x,p.z-next.z);
   else if(speed>.04)bearing=Math.atan2(next.x-x,next.z-z);
   else if(!npc.ready||reduced)bearing=Math.atan2(-v.x,-v.z);
   const turn=bearing-root.rotation.y;

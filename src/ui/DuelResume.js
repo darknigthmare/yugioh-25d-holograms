@@ -1,6 +1,6 @@
 import { validDecisionCheckpoint } from '../core/native/NativeDecisionCheckpoint.js';
 import { nativeDecisionKind } from '../core/native/NativeDuelDecisions.js';
-import { decodeReplay, encodeReplay, MAX_DUEL_RESPONSES, replayChecksum } from '../core/native/NativeDuelReplay.js';
+import { decodeReplay, encodeReplay, MAX_DUEL_RESPONSES, replayChecksum, replayMatchesLists } from '../core/native/NativeDuelReplay.js';
 import { playableMission, canPlay, validStake } from '../content/StarCircuit.js';
 import { getMission, getMissionStatus } from '../content/SoloCampaign.js';
 import { MatchController } from './MatchController.js';
@@ -47,6 +47,8 @@ export function readDuelSave(text) {
       : stake!==undefined || round!==undefined || revision!==undefined) invalid();
     if (!mission || state.mode !== 'strict' || state.match !== null
       || state.difficulty !== mission.aiDifficulty || record.startingPlayer !== mission.firstPlayerId
+      || !replayMatchesLists(record, [mission.playerDeck, mission.opponentDeck],
+        [mission.playerExtraDeck, mission.opponentExtraDeck])
       || typeof state.campaign.resultId !== 'string' || !/^[a-zA-Z0-9._:-]{1,128}$/.test(state.campaign.resultId)) invalid();
   }
   return state;
@@ -72,7 +74,7 @@ export function resumeCheckpointLabel({record,selection}) {
     if (stage === 'start') return label + ' · Début de Chaîne';
     if (stage === 'end') return label + ' · Chaîne terminée';
     const detail = {detach:'détachement',send:'envoi au Cimetière',banish:'bannissement',discard:'défausse',lp:'paiement de LP'}[record.transition.cost];
-    const action = {shown:'Carte montrée',solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
+    const action = {costReturn:'Retour sur le Terrain après bannissement en coût',shown:'Carte montrée',solving:'en résolution',resolved:'résolu',negated:'activation annulée',disabled:'effet annulé',
       counter:'Compteurs retirés', counterEnd:'Activation enregistrée après retrait de compteurs',
       payment:'Paiement du coût · étape ' + record.transition.payments + (detail ? ' · ' + detail : ''),
       paid:'Coût payé · activation enregistrée'};

@@ -1,0 +1,170 @@
+/* Reflow the actual hit boxes. In portrait a row has five main zones,
+   a pile at either end and space for the two banished stacks on the
+   shared centre line. No second board, proxy targets or CSS zoom. */
+#btn-field-size{display:none}
+@media (max-width:600px){
+  .app-container[data-duel-view=compact] .title-container{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    text-align:left;
+    column-gap:7px;
+  }
+  .app-container[data-duel-view=compact] .title-container :is(h1,.match-status){
+    grid-column:1;
+    max-width:100%;
+  }
+  .app-container[data-duel-view=compact] .title-container h1{
+    font-size:clamp(.65rem,3.55vw,.91rem);align-self:center
+  }
+  .app-container[data-duel-view=compact] #btn-field-size{
+    display:block;
+    grid-column:2;
+    grid-row:1 / span 3;
+    min-height:44px;
+    min-width:90px;
+    padding:6px 9px;
+    font:650 .76rem/1.1 var(--font-ui);
+    color:#ffe3a7;
+    border-color:#ac8c55;
+    background:#162239;
+  }
+  .app-container[data-duel-view=compact] #btn-field-size[aria-pressed=true]{
+    color:#141b28;
+    background:#ffe3a7;
+  }
+  #parallax-container.board-overview{
+    --rank:56px;
+    --edge:calc(100% / 7);
+    padding:0;
+    overflow:clip;
+    scrollbar-gutter:auto;
+    touch-action:pan-y;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    width:100%;
+  }
+  #parallax-container.board-overview .mobile-board-help{
+    position:absolute;
+    inset:auto;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+    margin:0;padding:0;border:none
+  }
+  #parallax-container.board-overview .duel-board-shadow-box{
+    inset:auto;
+    min-width:0;
+    min-height:0;
+    width:min(100%,480px);
+    height:calc(5 * var(--rank) + 4px);
+    transform-style:flat;
+  }
+  #parallax-container.board-overview .duel-board{
+    width:100%;
+    border-width:2px;
+    border-radius:11px;
+    box-shadow:0 3px 0 #344b63,0 5px 0 #c29352,0 7px 8px #081122;
+    transform-style:flat;
+    transition:none
+  }
+  #parallax-container.board-overview .board-half{height:calc(2 * var(--rank));transition:none}
+  #parallax-container.board-overview .arena-center-gap{height:var(--rank);transition:none}
+  #parallax-container.board-overview :is(.zones-half-container,.extra-monster-zones){
+    padding:0 var(--edge);
+    gap:0;
+    align-items:center;
+  }
+  #parallax-container.board-overview .zones-row{gap:0;grid-template-columns:repeat(5,minmax(0,1fr))}
+  #parallax-container.board-overview .extra-monster-zones{
+    top:calc(2 * var(--rank));
+    height:var(--rank);
+    grid-template-columns:repeat(5,minmax(0,1fr));
+  }
+  #parallax-container.board-overview .duel-board :is(.card-zone,.deck-zone,.graveyard-zone,.banished-zone,.extra-deck-zone){
+    width:clamp(44px,calc(100% - 5px),52px);
+    min-width:0;
+    height:calc(var(--rank) - 4px);
+    font:650 .59rem/1.15 var(--font-ui);
+    text-transform:none;
+    border-radius:5px;
+    transition:background-color .2s,box-shadow .2s;
+    letter-spacing:-.02em;
+  }
+  #parallax-container.board-overview .duel-board :is(.field-zone,.deck-zone,.graveyard-zone,.banished-zone,.extra-deck-zone){
+    width:clamp(44px,calc(var(--edge) - 5px),52px);
+    translate:-50% 0;
+    right:auto;
+    bottom:auto;
+    color:#abeefb;
+  }
+  #parallax-container.board-overview .deck-count{font:650 .86rem/1 var(--font-ui)}
+  #parallax-container.board-overview .duel-board :is(.extra-deck-zone,.banished-zone){color:#f3c7ff}
+  #parallax-container.board-overview .duel-board .graveyard-zone{color:#d8dfed;font-size:.57rem}
+  #parallax-container.board-overview .duel-board .field-zone{color:#8df2b5}
+  #parallax-container.board-overview .duel-board :is(.opponent-banished-pos,.opponent-gy-pos,.opponent-deck-pos,.player-field-pos,.player-extra-pos){left:calc(var(--edge) / 2)}
+  #parallax-container.board-overview .duel-board :is(.player-banished-pos,.player-gy-pos,.player-deck-pos,.opponent-field-pos,.opponent-extra-pos){left:calc(100% - var(--edge) / 2)}
+  #parallax-container.board-overview .duel-board :is(.opponent-deck-pos,.opponent-extra-pos,.player-field-pos,.player-gy-pos){top:2px}
+  #parallax-container.board-overview .duel-board :is(.opponent-gy-pos,.opponent-field-pos,.player-deck-pos,.player-extra-pos){top:calc(var(--rank) + 2px)}
+  #parallax-container.board-overview .duel-board .opponent-banished-pos{top:calc(2 * var(--rank) + 2px)}
+  #parallax-container.board-overview .duel-board .player-banished-pos{top:calc(2px - var(--rank))}
+  #parallax-container.board-overview .card-zone > .card-flat-on-board{width:80% !important;height:98% !important}
+  #parallax-container.board-overview .card-zone.defense-position > .card-flat-on-board{width:71% !important;height:85% !important}
+  #parallax-container.board-overview .extra-m-zone::before{font-size:.46rem}
+  #parallax-container.board-overview .extra-m-zone::after{font:700 .57rem/1 var(--font-ui)}
+  #parallax-container.board-overview .board-decision-target[data-board-response]::after{
+    padding:2px 1px;
+    font:750 .59rem/1 var(--font-ui);
+    max-width:calc(100% + 5px);
+    overflow-wrap:anywhere;
+  }
+  /* A vertical hologram would be edge-on in the overhead view. Keep the
+     public ATK/DEF facing the viewer and leave the card itself tappable. */
+  #parallax-container.board-overview .card-zone .monster-hologram-entity{
+    inset:auto 0 0;
+    width:100%;height:auto;
+    transform:translateZ(9px) !important;
+    transition:none;
+    animation:none !important;
+    pointer-events:none;
+  }
+  #parallax-container.board-overview .monster-hologram-entity > :not(.holo-stats),
+  #parallax-container.board-overview .holo-stats :is(.holo-stat-name,.holo-label),
+  #parallax-container.board-overview .monster-hologram-entity:not([data-card-visible=true]){display:none}
+  #parallax-container.board-overview .card-zone .monster-hologram-entity .holo-stats{
+    position:static;
+    transform:none;
+    width:100%;
+    opacity:1;
+    padding:0;
+    border:0;
+    font:750 .61rem/1.17 var(--font-ui);
+    background:#051020f0;
+    pointer-events:none;
+  }
+  #parallax-container.board-overview .holo-stat-atkdef{flex-direction:column;gap:0}
+  #parallax-container.board-overview .holo-stat-atkdef .stat-badge{padding:0 1px}
+  #parallax-container.board-overview .stat-badge.atk:before{content:'A ';}
+  #parallax-container.board-overview .stat-badge.def:before{content:'D ';}
+  #parallax-container.board-overview .holo-value.wide-value{font-size:.52rem}
+  #parallax-container.board-overview .public-card-badges{
+    top:0;left:-2px;gap:0;max-width:calc(100% + 4px)
+  }
+  #parallax-container.board-overview :is(.public-xyz-badge,.public-counter-badge){
+    font:750 .61rem/1.12 var(--font-ui);
+    padding:1px 3px;gap:1px;border-radius:4px;
+  }
+  #parallax-container.board-overview .extra-m-zone:has(.public-card-badges)::after{display:none}
+  body:has(.board-overview) .board-selection-guide:has(.board-xyz-stack){z-index:51}
+  body:has(.board-overview) .board-selection-guide .board-xyz-stack{
+    border-color:#70ddd8;
+    background:linear-gradient(150deg,#14344c,#060f20 74%);
+    color:#f6fafc
+  }
+  body:has(.board-overview) .board-xyz-material[aria-pressed=false]{color:#eaf7ff}
+  body:has(.board-xyz-stack) .app-container:has(.board-overview) .sidebar-left #board-decision-prompt.board-pile-open:has(.board-xyz-options){
+    max-height:clamp(128px,calc(100dvh - 422px),320px);
+  }
+}

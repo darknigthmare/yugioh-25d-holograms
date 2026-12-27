@@ -1,13 +1,18 @@
-import { TRAVEL_KEY, islands, destinations, posts, beacon, archives, endings, approach,
+import { TRAVEL_KEY, islands, stops, pier, posts, beacon, archives, endings, approach,
   distance, landAt, step, routeTo, nextPost, travelState, errandsOf, sendLetter, receiveLetter, postscript, finalWatch } from '../content/BeaconStory.js';
 import { encodeVoyage, readVoyage, restoreVoyage, travelFileLimit } from '../content/BeaconBackup.js';
 import { getMissionStatus } from '../content/SoloCampaign.js';
 import { playClick, playActivation, playDrawCard, playHarbourSound } from '../audio.js';
 import { createBeaconStage } from './BeaconStage.js';
+import { createBeaconChart } from './BeaconChart.js';
+import { rememberVenue } from './CampaignTable.js';
+import { encounterCaption,encounterTime } from './CampaignEncounter.js';
+import { sailingTime } from './BayLink.js';
 
 const intro = ['Les feux du détroit', 'Le dernier bac a disparu dans la brume. Sur les trois îles, les douze lentilles des phares se sont éteintes. Au loin, une cloche répond.'];
 const pad = n => String(n).padStart(2,'0');
 let notebook;
+export function importedJourney(travel){notebook=travel;}
 const layout = `
   <canvas aria-label="Archipel en trois dimensions"></canvas>
   <div class="voyage-shadow"></div>
@@ -34,6 +39,7 @@ const layout = `
   </div>
   <div class="voyage-cut" hidden>
     <article aria-live="polite"></article>
+    <button data-do="abort" hidden>Retour au quai</button>
     <button data-do="next">Passer ›</button><progress aria-label="Durée du plan" max="1"></progress>
   </div>
   <div class="voyage-talk" hidden><article aria-live="polite"></article><div></div></div>
@@ -67,9 +73,10 @@ export function startStory(root, progress, result, actions) {
   const on=(node,type,fn,opts={})=>node.addEventListener(type,fn,{...opts,signal:cancel.signal});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const game=$('.voyage-game'), film=$('.voyage-cut'), talk=$('.voyage-talk'), panel=$('.voyage-panel');
-  const alert=$('.voyage-alert'),canvas=$('canvas'),stick=$('.voyage-stick'), action=$('[data-do="act"]');
+  const alert=$('.voyage-alert'),stick=$('.voyage-stick'), action=$('[data-do="act"]');
+  let canvas=$('canvas');
   const map=$('.voyage-radar svg');
-  let view, focus, elapsed=0, duration=0, morningFilm=false;
+  let view, focus, elapsed=0, duration=0, morningFilm=false, nextWake=0;
   let yaw=0,zoom=1,waypoints=[],destination=null,nearest=null,frame,previous=0;
   let drag=null,joystick=null,stage,lost=false,disposed=false;
   const keys=new Set();
@@ -82,7 +89,7 @@ export function startStory(root, progress, result, actions) {
     const plot=d=>`cx="${d.x}" cy="${d.z}"`;
     map.innerHTML=`<path d="M0 0L-30 -33H30Z" fill="none" stroke="#fdd396" stroke-width="2"/>
       ${islands.map(i=>`<circle ${plot(i)} r="15" fill="#435365" stroke="#afaaa0"/>`).join('')}
-      ${destinations.map(d=>`<circle ${plot(d)} r="${d===goal()?3.7:1.55}" fill="${d===goal()?'#ffd060':d.kind==='archive'||questPosts.includes(d.index)?'#95fff4':'#e0e6ea'}"/>`).join('')}
+      ${stops.map(d=>`<circle ${plot(d)} r="${d===goal()?3.7:1.55}" fill="${d===goal()?'#ffd060':d.kind==='archive'||questPosts.includes(d.index)?'#95fff4':'#e0e6ea'}"/>`).join('')}
       <path data-player d="M0 -5L-3.7 4L0 2L3.7 4Z" fill="white" stroke="#192238" stroke-width="1"/>`;
   }
   refresh();
@@ -95,14 +102,17 @@ export function startStory(root, progress, result, actions) {
     view=next; focus=d; elapsed=0;
     root.dataset.view=next;
     game.hidden=next!=='walk';
-    film.hidden=next!=='film';
-    talk.hidden=next!=='talk';
+    film.hidden=next!=='film'&&next!=='strait'&&next!=='versus';
+    const abort=film.querySelector('[data-do="abort"]');
+    abort.hidden=next!=='strait'&&next!=='versus';
+    abort.textContent=next==='versus'?'Retour':'Retour au quai';
+    talk.hidden=next!=='talk'&&next!=='landing';
     panel.hidden=!['map','help','quests','backup'].includes(next);
     if(!panel.hidden) panel.scrollTop=0;
     if(!talk.hidden) talk.scrollTop=0;
     if(next!=='walk') { destination=null; waypoints=[]; }
     const target=next==='walk'?root:root.querySelector(
-      next==='film'?'.voyage-cut button':next==='talk'?'.voyage-talk button':'.voyage-panel button');
+      !film.hidden?'.voyage-cut [data-do="next"]':!talk.hidden?'.voyage-talk button':'.voyage-panel button');
     target?.focus({preventScroll:true});
   }
   function explore() {
@@ -128,7 +138,11 @@ export function startStory(root, progress, result, actions) {
     playClick();
   }
   function speak(d) {
-    if(d===beacon) {
+    if(d===pier){
+      dialogue(d,actions.cityOpen?'Le bac rejoint le ponton du couchant. Les lentilles et les lettres de l’archipel restent dans votre carnet.':
+        'Le carnet de la Cité doit être restauré depuis le menu avant la traversée.',
+        actions.cityOpen?[['city','Rejoindre le tournoi']]:[],'Campagne II · La cité des dix étoiles');
+    }else if(d===beacon) {
       if(wins!==12) dialogue(d,`Il reste ${12-wins} lentilles à rallumer. Rendez-vous auprès de l’adversaire indiqué sur la carte.`);
       else {
         const choices=[['dawn','Allumer le grand feu']];
@@ -189,7 +203,7 @@ export function startStory(root, progress, result, actions) {
       ${state.ending && count===3?'<button data-go="beacon">Rejoindre le feu central</button>':''}`;
   }
   function journal(tab='map') {
-    const mark=d=>d.kind==='duel'?questPosts.includes(d.index)?'★':d.index<wins?'✓':pad(d.index+1):d===beacon?'✧':state.found.includes(d.id)?'✓':'◇';
+    const mark=d=>d.kind==='duel'?questPosts.includes(d.index)?'★':d.index<wins?'✓':pad(d.index+1):d===beacon?'✧':d===pier?'⇆':state.found.includes(d.id)?'✓':'◇';
     const tabs={map:'Carte',quests:'Quêtes',backup:'Sauvegarde',help:'Aide'};
     panel.innerHTML=`<section><button class="voyage-close" data-do="walk" aria-label="Reprendre l’exploration">×</button>
       <small>Les feux du détroit</small><h2>Carnet de voyage</h2>
@@ -201,14 +215,14 @@ export function startStory(root, progress, result, actions) {
       <button data-do="export">Exporter le voyage</button> <button data-do="import">Importer un voyage</button>
       <input type="file" accept=".json,application/json" aria-label="Fichier du voyage" hidden>
       <p class="voyage-notice" role="status"></p>`:tab==='help'?`
-      <p>Déplacez-vous avec les flèches, ZQSD, WASD ou le joystick tactile. Maintenez Maj pour courir. Glissez sur le décor pour tourner la caméra ou utilisez J et L. La molette règle le recul.</p>
+      <p>Déplacez-vous avec les flèches, ZQSD, WASD ou le joystick tactile. Maintenez Maj pour courir. ${stage.chart?'La carte est orientée au nord. Touchez un numéro pour rencontrer un duelliste ou un losange pour examiner une archive.':'Glissez sur le décor pour tourner la caméra ou utilisez J et L.'} La molette règle le recul.</p>
       <p>Appuyez sur E près d’une personne ou d’une archive. Touchez une silhouette, la destination dorée ou un lieu du carnet pour vous y rendre. Un mouvement manuel interrompt le trajet.</p>
       <p>M ouvre le carnet. Échap revient à l’exploration. Les douze duels et médailles sont partagés avec le parcours solo. L’onglet Sauvegarde permet de transférer le voyage.</p>
       <button data-do="intro">Revoir le prologue</button> <button data-do="classic">Défis et médailles</button>`:`
       <p>${wins}/12 lentilles · ${state.found.length}/3 archives · ${quests.filter(q=>q.delivered).length}/3 souvenirs${state.ending?' · '+endings[state.ending][0]:''}</p>
       <p>Choisissez une destination. Le trajet est libre. Les duels se débloquent dans l’ordre des victoires.</p>
       <div class="voyage-itinerary">${islands.map((i,r)=>`<section><small>Acte ${i.act} · ${i.chapter}</small><h3>${i.title}</h3>
-        ${destinations.filter(d=>d.region===r).map(d=>`<button data-go="${d.id}" ${d===goal()?'aria-current="step"':''}>
+        ${stops.filter(d=>d.region===r).map(d=>`<button data-go="${d.id}" ${d===goal()?'aria-current="step"':''}>
           <b>${mark(d)}</b>${d.title}${d.index>wins?' · fermé':''}</button>`).join('')}</section>`).join('')}</div>
       <button data-do="classic">Défis et médailles</button> <button data-do="intro">Revoir le prologue</button>`)+`</section>`;
     show(tab);
@@ -265,11 +279,38 @@ export function startStory(root, progress, result, actions) {
   }
   function back() {
     if(view==='walk') actions.back();
+    else if(view==='versus')command('brief');
+    else if(view==='strait')speak(pier);
+    else if(view==='landing'&&!state.intro)cut(null,intro);
     else explore();
+  }
+  function begin(){
+    saved();
+    rememberVenue(focus.id,stage,focus,state);
+    actions.launch(focus.id);
   }
   function command(id) {
     switch(id) {
-      case 'back': case 'next': back(); break;
+      case 'back': case 'abort': back(); break;
+      case 'next':
+        if(view==='strait')actions.toCity();
+        else if(view==='versus')begin();
+        else back();
+        break;
+      case 'city':
+        if(view!=='talk'||focus!==pier||distance(pier,state.spot)>3.15||!actions.cityOpen)return;
+        saved();
+        if(stage.chart){actions.toCity();return;}
+        duration=sailingTime(reduced);
+        nextWake=.67;
+        film.querySelector('progress').value=0;
+        film.querySelector('article').innerHTML='<small>Campagne II · Traversée du détroit</small><h2>Vers la Cité</h2><p>Le dernier train attend ses finalistes.</p>';
+        show('strait',pier);
+        playHarbourSound('bell');
+        break;
+      case 'ashore':
+        if(view==='landing'){state.spot=approach(pier);yaw=0;explore();}
+        break;
       case 'walk': explore(); break;
       case 'map': case 'help': case 'quests': case 'backup': journal(id); break;
       case 'export': download(); break;
@@ -300,8 +341,14 @@ export function startStory(root, progress, result, actions) {
       case 'tip': dialogue(focus,focus.mission.strategy,[['brief','Préparer le duel']]); break;
       case 'brief': dialogue(focus,focus.lines[1],[['duel','Lancer le duel'],['tip','Conseil de duel']],focus.mission.title); break;
       case 'duel':
-        if (focus?.mission && getMissionStatus(progress,focus.id).unlocked) {
-          saved(); actions.launch(focus.id);
+        if (view==='talk'&&focus?.mission&&getMissionStatus(progress,focus.id).unlocked) {
+          if(stage.chart||reduced||lost){begin();return;}
+          duration=encounterTime;
+          nextWake=.67;
+          film.querySelector('progress').value=0;
+          film.querySelector('article').innerHTML=encounterCaption(focus.id);
+          show('versus',focus);
+          playHarbourSound('bell');
         }
         break;
       case 'dawn': case 'tide':
@@ -317,7 +364,7 @@ export function startStory(root, progress, result, actions) {
     function label(node,value) { if (node.textContent!==value) node.textContent=value; }
     label($('[data-act]'),island?`Acte ${island.act}  /  ${island.chapter}`:'Traversée');
     label($('[data-place]'),island?.title || 'Le détroit');
-    nearest=destinations.find(d=>distance(state.spot,d)<3.15);
+    nearest=stops.find(d=>distance(state.spot,d)<(d===pier?2.75:3.15));
     label($('[data-go="goal"] span'),`${target.title} · ${Math.round(distance(state.spot,target))} m`);
     label(action,destination?'Arrêter le trajet':nearest?`${nearest.mission?'Parler':'Examiner'} · ${nearest.title}`:'Rejoindre l’objectif');
     const angle=Math.atan2(target.x-state.spot.x,state.spot.z-target.z)+yaw;
@@ -326,7 +373,7 @@ export function startStory(root, progress, result, actions) {
   }
   function move(dt) {
     const press=(...list)=>Number(list.some(k=>keys.has(k)));
-    yaw+=(press('j')-press('l'))*dt*2;
+    if(!stage.chart)yaw+=(press('j')-press('l'))*dt*2;
     const dx=press('arrowright','d')-press('arrowleft','q','a')+(joystick?.x||0);
     const dz=press('arrowdown','s')-press('arrowup','z','w')+(joystick?.z||0);
     if(dx||dz) {
@@ -338,7 +385,7 @@ export function startStory(root, progress, result, actions) {
       const p=waypoints[0], d=distance(p,state.spot);
       const dx=p.x-state.spot.x,dz=p.z-state.spot.z;
       const diff=Math.atan2(-dx,-dz)-yaw;
-      if(!reduced) yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*3));
+      if(!reduced&&!stage.chart) yaw+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*3));
       if(d<=dt*7) {
         state.spot=waypoints.shift();
         if(!waypoints.length) { yaw=0; saved(); speak(destination); return; }
@@ -350,9 +397,10 @@ export function startStory(root, progress, result, actions) {
   let still=false;
   function animate(now) {
     if(disposed || document.hidden || lost) return;
-    const dt=previous?Math.min(.15,(now-previous)/1000):0;
+    const interval=previous?Math.min(.45,(now-previous)/1000):0;
+    const dt=Math.min(.15,interval);
     previous=now;
-    elapsed+=dt;
+    elapsed+=view==='versus'||view==='strait'?interval:dt;
     if (view==='walk') {
       const start=state.spot;
       move(dt);
@@ -362,12 +410,25 @@ export function startStory(root, progress, result, actions) {
         playHarbourSound(landAt(state.spot)<0?'bridge':'step');
       }
     }
-    if (view==='film') {
+    if(view==='versus'){
+      film.querySelector('progress').value=elapsed/duration;
+      if(elapsed>=duration){begin();return;}
+      if(elapsed>=nextWake){
+        if(nextWake<1){playActivation('quick',-.41);nextWake=1.13;}
+        else if(nextWake<3){playActivation('field',.41);nextWake=3.55;}
+        else {playHarbourSound('bloom');nextWake=Infinity;}
+      }
+    }else if(view==='strait'){
+      film.querySelector('progress').value=elapsed/duration;
+      if(elapsed>=duration){actions.toCity();return;}
+      if(elapsed>=nextWake){playHarbourSound('surf');nextWake=elapsed+2.35;}
+    }else if (view==='film') {
       film.querySelector('progress').value=elapsed/duration;
       if(elapsed>=duration) explore();
     }
     // Pause the world under the opaque journal or the controls.
     if(panel.hidden || !still) stage.draw({spot:state.spot,yaw,focus,view,elapsed,dt,zoom,ending:state.ending,questPosts,
+      target:destination||goal(),waypoints,
       morning:view==='film'?morningFilm:!!state.morning});
     still=!panel.hidden;
     frame=requestAnimationFrame(animate);
@@ -384,21 +445,20 @@ export function startStory(root, progress, result, actions) {
   }
   try {
     stage=createBeaconStage(canvas,wins,state.found,reduced);
-  } catch {
-    root.textContent='';
-    const el=document.createElement('button');
-    el.textContent='3D indisponible · Ouvrir les défis en 2D';
-    root.append(el);
-    on(el,'click',actions.classic); el.focus();
-    on(root,'keydown',e=>{ if(e.key==='Escape') actions.back(); });
-    return {dispose(){cancel.abort();root.replaceChildren();}};
+  } catch { /* Continue the same story on the map. */ }
+  if(!stage){
+    const surface=canvas.cloneNode(false);
+    canvas.replaceWith(surface);
+    canvas=surface;
+    stage=createBeaconChart(canvas,wins,state.found);
+    $('.voyage-keys').textContent='ZQSD / WASD · Marcher　 E · Interagir　 M · Carnet';
   }
   on(panel,'change',e=>{ if(e.target.type==='file') void upload(e.target); });
   on(root,'click',event=>{
     const button=event.target.closest('button');
     if(!button) return;
     const {go,do:id}=button.dataset;
-    if(go) travel(go==='goal'?(destination||goal()):destinations.find(d=>d.id===go));
+    if(go) travel(go==='goal'?(destination||goal()):stops.find(d=>d.id===go));
     else command(id);
   });
   on(root,'keydown',e=>{
@@ -434,7 +494,7 @@ export function startStory(root, progress, result, actions) {
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw};
     canvas.setPointerCapture(e.pointerId);
   });
-  on(canvas,'pointermove',e=>{if(drag?.id===e.pointerId) yaw=drag.yaw+(e.clientX-drag.x)*.007;});
+  on(canvas,'pointermove',e=>{if(!stage.chart&&drag?.id===e.pointerId) yaw=drag.yaw+(e.clientX-drag.x)*.007;});
   on(canvas,'pointerup',e=>{
     if(drag?.id!==e.pointerId) return;
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6) travel(stage.pick(e.clientX,e.clientY));
@@ -443,7 +503,12 @@ export function startStory(root, progress, result, actions) {
   on(canvas,'lostpointercapture',()=>{drag=null;});
   on(canvas,'wheel',e=>{if(view==='walk') zoom=Math.max(.56,Math.min(1.7,zoom+e.deltaY*.001));});
   const returning=posts.find(p=>p.id===result?.id);
-  if(returning) {
+  if(result?.arrival){
+    talk.querySelector('article').innerHTML='<small>Traversée du détroit · Campagne I</small><h2>Les quais d’ambre</h2><p>Trois îles, douze lentilles à rallumer. Sur la place, le premier poste de Duel ouvre la voie vers les phares.</p>';
+    talk.querySelector('div').innerHTML=`<button data-do="ashore">Débarquer sur le quai</button><button data-do="back">${state.intro?'Reprendre à ma position':'Voir le prologue'}</button>`;
+    show('landing',pier);
+    playHarbourSound('bell');
+  }else if(returning) {
     state.spot=approach(returning); state.intro=true;
     const won=result.winner==='player'&&getMissionStatus(progress,returning.id).completed;
     saved();

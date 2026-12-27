@@ -1,10 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { boardConfirmationBox, centerBoardTarget } from '../src/ui/BoardSelectionGuide.js';
+import { boardConfirmationBox, centerBoardTarget, materialShelf, revealOverview } from '../src/ui/BoardSelectionGuide.js';
 
 const box = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
 const frame = box(3, 161, 314, 294);
 const target = box(112, 218, 80, 110);
+
+test('portrait · la pile reste sous le Terrain et au-dessus du panneau de choix',()=>{
+  const dock={...box(8,414,304,146),height:146};
+  const view=box(3,27,314,294);
+  const shelf=materialShelf(view,dock,288,74);
+  assert.ok(shelf.top>view.bottom&&shelf.bottom<dock.top);
+  assert.equal(shelf.left,16);
+  assert.equal(materialShelf(view,dock,288,88),null);
+  assert.equal(materialShelf(view,dock,317,44),null);
+  assert.equal(materialShelf(view,null,288,74),null);
+});
+
+test('portrait · le choix de Matériels demande juste la place nécessaire et laisse la main accessible',()=>{
+  let shift=0,hand=false,overview=true;
+  const win={scrollBy:({top})=>{shift+=top;}};
+  const field={
+    ownerDocument:{defaultView:win,querySelector:()=>hand},
+    classList:{contains:()=>overview},querySelector:()=>true,
+    getBoundingClientRect:()=>({...box(0,183-shift,320,300),height:300})
+  };
+  const host={isConnected:true,classList:{contains:()=>false},
+    getBoundingClientRect:()=>({...box(8,414,304,146),height:146})};
+  revealOverview(field,host,74);
+  assert.equal(shift,155);
+  revealOverview(field,host,74);
+  assert.equal(shift,155);
+  hand=true;shift=0;
+  revealOverview(field,host,74);
+  assert.equal(shift,0);
+  overview=false;hand=false;
+  revealOverview(field,host,74);
+  assert.equal(shift,0);
+});
 
 test('the upright confirmation stays on screen and chooses a clear side of a projected zone', () => {
   const above = boardConfirmationBox(frame, target, [], 106, 44);

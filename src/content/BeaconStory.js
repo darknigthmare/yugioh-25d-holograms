@@ -1,3 +1,4 @@
+import { clipFloor,covered } from './WalkSegments.js';
 import { SOLO_MISSIONS, getMissionStatus } from './SoloCampaign.js';
 
 // The campaign save is the only authority for duel victories. The travel
@@ -69,6 +70,10 @@ export const archives = islands.map(({x,z}, region) => ({
 }));
 export const beacon = { id:'beacon', kind:'ending', region:2, x:30, z:-33, title:'Le feu central' };
 export const destinations = [...posts, ...archives, beacon];
+// The berth is a point on the accessible quay, not a blocking story post.
+// In particular, a pre-existing save can be standing on its exact coordinates.
+export const pier = {id:'star-pier',kind:'pier',region:0,x:0,z:13.6,title:'Ponton de la Cité'};
+export const stops = [...destinations,pier];
 export const endings = {
   dawn: ['Le grand feu', 'Une colonne d’or fend la brume. Les deux navires entrent au port. Sur la jetée, le cadet reconnaît enfin son frère. Dès demain, il faudra monter la garde.'],
   tide: ['La voie des bâtisseurs', 'Trois éclats, puis la nuit. Sous la mer, les balises dessinent une route que seuls les pilotes du port connaissent. Les deux équipages rentrent. Cette fois, la garde peut dormir.']
@@ -77,23 +82,56 @@ export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 export function landAt(point) {
   return islands.findIndex(i => distance(i, point) <= radius);
 }
+const spans=bridges.map(({x,z,angle,length})=>({
+  x,z,c:Math.cos(angle),s:Math.sin(angle),left:-2.12,right:2.12,top:-length/2,bottom:length/2
+}));
+const blockers=[
+  ...islands.flatMap(i=>[-1,1].map(s=>({x:i.x+s*3.95,z:i.z,r:1.15}))),
+  ...destinations.map(d=>({x:d.x,z:d.z,r:d.kind==='duel'?.85:1.15,post:true}))
+];
+
+function blocked(x,z,d){
+  const squared=(x-d.x)**2+(z-d.z)**2;
+  return d.post?squared<=d.r*d.r:squared<d.r*d.r;
+}
 export function walkable(p) {
-  if (islands.some(i => Math.hypot(Math.abs(p.x-i.x)-3.95,p.z-i.z)<1.15)) return false;
-  if (landAt(p) < 0 && !bridges.some(b => {
-    const x = p.x-b.x, z = p.z-b.z, c = Math.cos(b.angle), s = Math.sin(b.angle);
-    return Math.abs(x*c-z*s) <= 2.12 && Math.abs(x*s+z*c) <= b.length/2;
-  })) return false;
-  return destinations.every(d => distance(d,p) > (d.kind === 'duel' ? .85 : 1.15));
+  if(landAt(p)<0&&!spans.some(b=>{
+    const x=p.x-b.x,z=p.z-b.z;
+    return Math.abs(x*b.c-z*b.s)<=b.right&&Math.abs(x*b.s+z*b.c)<=b.bottom;
+  }))return false;
+  return !blockers.some(d=>blocked(p.x,p.z,d));
 }
 
 export function approach(d) {
-  return { x:d.x, z:d.z + 2.25 };
+  return { x:d.x, z:d.z + (d===pier?-1.42:2.25) };
 }
+
+// Sampling ten points misses short excursions into the sea at an oblique
+// abutment. Clip against the round islands and the three rotated decks.
 function clearSegment(p,q) {
-  for (let j=1; j<10; j++) {
-    if (!walkable({x:p.x+(q.x-p.x)*j/10, z:p.z+(q.z-p.z)*j/10})) return false;
+  const dx=q.x-p.x,dz=q.z-p.z,len2=dx*dx+dz*dz;
+  if(!len2)return walkable(p);
+  for(const d of blockers){
+    const t=Math.max(0,Math.min(1,((d.x-p.x)*dx+(d.z-p.z)*dz)/len2));
+    if(blocked(p.x+t*dx,p.z+t*dz,d))return false;
   }
-  return true;
+  const ground=[];
+  for(const island of islands){
+    const x=island.x-p.x,z=island.z-p.z;
+    const u=(x*dx+z*dz)/len2;
+    const chord2=radius*radius-(x*dz-z*dx)**2/len2;
+    if(chord2<0)continue;
+    const half=Math.sqrt(chord2/len2);
+    if(u-half<=0&&u+half>=1)return true;
+    if(u+half>=0&&u-half<=1)ground.push({start:u-half,end:u+half});
+  }
+  for(const b of spans){
+    const x=p.x-b.x,z=p.z-b.z;
+    const local={x:x*b.c-z*b.s,z:x*b.s+z*b.c};
+    const span=clipFloor(local,dx*b.c-dz*b.s,dx*b.s+dz*b.c,b);
+    if(span)ground.push(span);
+  }
+  return covered(ground);
 }
 export function step(p, dx, dz) {
   for (const [x,z] of [[dx,dz], [dx,0], [0,dz]]) {

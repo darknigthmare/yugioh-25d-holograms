@@ -47,11 +47,28 @@ export class AdaptiveQuality {
     this.previous = null;
     this.slow = 0;
     this.fast = 0;
+    this.longFrames = 0;
+    this.overloaded = 0;
   }
 
   sample(now, renderMs) {
     const elapsed = now - this.previous;
-    const valid = this.previous !== null && elapsed > 0 && elapsed < 1000 && Number.isFinite(renderMs) && renderMs >= 0;
+    // Never lower quality after a single stalled frame (tab switches,
+    // shader warm-up). A run of very slow frames on software renderers
+    // must still be able to reach the lower levels.
+    const timed=this.previous!==null&&elapsed>0&&Number.isFinite(renderMs)&&renderMs>=0;
+    // At less than ten frames per second a sequence of intermediate
+    // resizes can take several seconds. Include mixed 0.8 s / 1.2 s
+    // intervals here, but neither a tab switch nor an isolated shader
+    // compile should make the world drop straight to the last level.
+    this.overloaded=timed&&elapsed>100&&elapsed<10000?this.overloaded+1:0;
+    if(this.overloaded===3&&this.level<3){
+      this.reset();
+      this.level=3;
+      return;
+    }
+    this.longFrames=timed&&elapsed>=1000&&elapsed<10000?this.longFrames+1:0;
+    const valid = timed && (elapsed < 1000 || this.longFrames >= 2);
     this.previous = now;
     // Ignore isolated stalls and skip one sample after each resize.
     this.slow = valid && (elapsed > 36 || renderMs > 24) ? this.slow + 1 : 0;

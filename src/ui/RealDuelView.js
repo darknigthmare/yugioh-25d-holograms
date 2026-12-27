@@ -640,6 +640,7 @@ export class RealDuelView {
     layer.dataset.active = 'false';
     delete layer.dataset.environmentId;
     delete layer.dataset.environmentFallback;
+    delete layer.dataset.baseScene;
     delete layer.dataset.transitionDuration;
     delete layer.dataset.backdropProjection;
     layer.setAttribute('aria-hidden', 'true');
@@ -1207,6 +1208,7 @@ export class RealDuelView {
 
     this.layerElement.dataset.environmentId = safeEnvironmentId;
     this.layerElement.dataset.environmentFallback = selection.isFallback ? 'true' : 'false';
+    this.layerElement.dataset.baseScene = selection.sourceCardId==null ? 'true' : 'false';
     this.layerElement.dataset.referenceArt = showReference
       ? 'true' : 'false';
     this.layerElement.dataset.transitionDuration = String(

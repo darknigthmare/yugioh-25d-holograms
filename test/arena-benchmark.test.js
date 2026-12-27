@@ -192,6 +192,42 @@ test('adaptive quality rejects isolated stalls, drops on sustained RAF or render
   assert.equal(samples(3,60),0);
 });
 
+test('adaptive quality reaches the last step after three consecutive sub-10 FPS frames and gradually recovers',async()=>{
+  const { AdaptiveQuality }=await import('../src/ui/ArenaBenchmark.js');
+  const controller=new AdaptiveQuality();
+  let now=0;
+  const render=ms=>controller.sample(now+=ms,12);
+  for(const ms of [16,1300,800,16,610,1080,17,100,140,11000,16,800,1200])render(ms);
+  assert.equal(controller.level,0);
+  render(930);
+  assert.equal(controller.level,3);
+  for(let i=0;i<24;i++)render(20);
+  assert.equal(controller.level,2);
+  for(const ms of [133,154,120])render(ms);
+  assert.equal(controller.level,2,'first frame after a resize is unmeasured');
+  render(128);
+  assert.equal(controller.level,3);
+  controller.reset();
+  for(const ms of [16,200,140])render(ms);
+  controller.reset();
+  for(const ms of [16,170,135])render(ms);
+  assert.equal(controller.level,0);
+});
+
+test('continuous very slow frames lower detail, isolated tab switches and invalid costs do not',async()=>{
+  const { AdaptiveQuality }=await import('../src/ui/ArenaBenchmark.js');
+  const quality=new AdaptiveQuality();
+  let time=0;
+  for(let i=0;i<15;i++)quality.sample(time+=i%2?1240:17,9);
+  for(let i=0;i<18;i++)quality.sample(time+=13000,9);
+  for(let i=0;i<18;i++)quality.sample(time+=1300,NaN);
+  assert.equal(quality.level,0);
+  for(let i=0;i<15;i++)quality.sample(time+=1200,12);
+  assert.equal(quality.level,3);
+  for(let i=0;i<85;i++)quality.sample(time+=18,12);
+  assert.equal(quality.level,0);
+});
+
 test('one animated effect adapts without touching camera, CSS or static quality', async () => {
   const { RealDuelScene3D } = await import('../src/ui/RealDuelScene3D.js');
   const view = new RealDuelScene3D({adaptiveResolution:true, windowRef:{devicePixelRatio:2}});

@@ -1,20 +1,25 @@
-import { summit, districts, districtOf, railArrival, transitDuration } from '../content/StarTransit.js';
-import { distance } from '../content/StarCircuit.js';
+import { summit, railStops, railZone, railArrival, transitDuration } from '../content/StarTransit.js';
+import { distance,outposts,dawnAvailable,beaten } from '../content/StarCircuit.js';
 import { playHarbourSound, playClick } from '../audio.js';
+import { expressTrain, railLine } from './StarRailService.js';
 
 export function createTransitUI({state,show,travel,walk,save,button,layer,reduced,has3D,face}) {
-  let ride;
-  const current=()=>districtOf(state.spot);
-  const destinations=()=>districts.filter(d=>d!==current()).map(d=>button('rail-'+d.index,d.title)).join('');
+  let ride,wind;
+  const current=()=>railZone(state.spot);
+  function destinations(){
+    const here=current();
+    return railLine.filter(d=>d!==here).map(d=>button('rail-'+d.index,
+      d.station.x<here.station.x?'← '+d.title:d.title+' →')).join('');
+  }
   function menu(){
     const d=current();
-    return `<fieldset><legend>Monorail · ${d.title}</legend>
-      <p>Choisissez un quartier. Le trajet jusqu’à la station est guidé et gratuit.</p>
+    return `<fieldset class="city-rail"><legend>Monorail · ${d.title}</legend>
+      <p>Choisissez une destination. Le trajet en monorail est gratuit et le chemin jusqu’à la gare est guidé.</p>
       <nav>${destinations()}${button('rail-stop','Voir la station')}</nav>
       <p>Souvenirs de voyage · ${state.discoveries.length}/4</p>
       ${d.sites.length?`<nav>${d.sites.map(s=>button('site-'+s.id,
         state.discoveries.includes(s.id)?s.title+' · ✓':s.title)).join('')}</nav>`:
-        '<p>Deux souvenirs vous attendent dans chaque quartier desservi.</p>'}
+        '<p>Deux souvenirs se trouvent au Port et deux aux Jardins. Les accès nord desservent les six Terrains.</p>'}
       ${state.champion?`<nav>${button('site-summit','Après la finale · '+summit.title,'primary')}</nav>`:'<p>La Tour du dernier train ouvre ses portes après la finale.</p>'}
     </fieldset>`;
   }
@@ -31,14 +36,15 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
   }
   function depart(to,next){
     const from=current().index;
-    if(!districts[to] || from===to) return;
+    if(!railStops[to] || from===to) return;
     ride={from,to,next};
+    wind=false;
     if(!has3D()){arrive();return;}
     save();
     playHarbourSound('bell');
-    show('rail',`<section class="city-caption"><small>Monorail · Départ de ${districts[from].title}</small>
-      <h2>${districts[to].title}</h2>
-      <p>${next?'Puis à pied vers '+next.title+'.':'Le quai donne sur la place. Consultez le plan pour explorer le quartier.'}</p>
+    show('rail',`<section class="city-caption"><small>Monorail · <span data-rail-phase>${reduced?'Trajet direct':expressTrain(ride,0).phase}</span></small>
+      <h2>${railStops[to].title}</h2>
+      <p>Départ de ${railStops[from].title}.${next?' Puis à pied vers '+next.title+'.':''}</p>
       ${button('rail-arrive','Passer le trajet','primary')}<progress aria-label="Trajet en monorail" max="${transitDuration}" value="0"></progress>
     </section>`,ride);
   }
@@ -50,7 +56,7 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
     else travel({...station,kind:'boarding',to,next});
   }
   function route(v){
-    const d=districtOf(v);
+    const d=railZone(v);
     if(current()===d) return false;
     board(d.index,v);
     return true;
@@ -59,7 +65,7 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
     if(id==='rail-arrive') arrive();
     else if(id==='rail-stop') travel(current().station);
     else if(id?.startsWith('rail-')){
-      const d=districts.find(d=>'rail-'+d.index===id);
+      const d=railStops.find(d=>'rail-'+d.index===id);
       if(d && d!==current())board(d.index);
     }else if(id?.startsWith('site-')){
       if(id==='site-summit' && state.champion){travel(summit);return true;}
@@ -73,15 +79,18 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
       depart(v.to,v.next);
     }else if(v.kind==='station'){
       face(0);
-      show('station',`<section class="city-caption"><small>Monorail · Accès libre</small>
-        <h2>${v.title}</h2><p>Quelle direction souhaitez-vous prendre ?</p>
+      show('station',`<section class="city-caption"><small>Monorail · Ligne des cinq gares</small>
+        <h2>${current().title}</h2><p>Choisissez votre destination. Trajet direct et gratuit.</p>
         <nav>${destinations()}${button('walk','Repartir')}</nav></section>`,v);
       playClick();
     }else if(v.id===summit.id && state.champion){
       face(0);
+      const all=dawnAvailable(state),won=outposts.filter(q=>beaten(state,q)).length;
       show('site',`<section class="city-caption"><small>Épilogue · Champion de la Cité</small>
         <h2>${summit.title}</h2><p>${summit.text}</p>
-        <nav>${has3D()?button('glove','Voir le gant','primary'):''}${button('walk','Repartir')}${button('map','Plan')}</nav></section>`,v);
+        <p>${all?'Les quatre souvenirs se mettent à briller.':'Il manque des signaux du Port et des Jardins. Défis remportés · '+won+'/4.'}</p>
+        <nav>${all?button('dawn-start',state.dawn?'Revoir la première rame':'Allumer le signal','primary'):button('trails','Voir les parcours','primary')}
+          ${has3D()?button('glove','Voir le gant'):''}${button('walk','Repartir')}${button('map','Plan')}</nav></section>`,v);
       playHarbourSound('bell');
     }else if(v.kind==='site' && v.id!==summit.id){
       const novel=!state.discoveries.includes(v.id);
@@ -90,16 +99,28 @@ export function createTransitUI({state,show,travel,walk,save,button,layer,reduce
         save();
         playHarbourSound('bell');
       }
+      const opponent=outposts.find(q=>q.site.id===v.id);
       face(Math.atan2(state.spot.x-v.x,state.spot.z-v.z));
       show('site',`<section class="city-caption"><small>${current().title} · ${state.discoveries.length}/4</small>
         <h2>${v.title}</h2><p>${v.text}</p>
         <p><b>${novel?'Souvenir obtenu':'Souvenir'} · ${v.souvenir}</b></p>
-        <nav>${button('walk','Repartir','primary')}${button('map','Plan')}</nav></section>`,v);
+        <nav>${opponent?button('challenge-'+opponent.index,'Défier · '+opponent.title,'primary'):''}
+          ${button('walk','Repartir')}${button('map','Plan')}</nav></section>`,v);
     }else return false;
     return true;
   }
   function tick(elapsed){
+    if(!ride)return;
     const duration=reduced?2:transitDuration;
+    if(!reduced){
+      const label=layer.querySelector('[data-rail-phase]');
+      const {phase}=expressTrain(ride,elapsed);
+      if(label&&label.textContent!==phase)label.textContent=phase;
+    }
+    if(!wind&&elapsed>.86){
+      wind=true;
+      playHarbourSound('wind');
+    }
     const bar=layer.querySelector('progress');
     bar.value=transitDuration*elapsed/duration;
     if(elapsed>=duration)arrive();

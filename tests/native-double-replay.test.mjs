@@ -16,7 +16,7 @@ test('Successive native replays, optional draws before a real Draw Phase, and tw
   assert.equal(group('defending').length,72);
   assert.equal(group('attacking').length,16);
   const draws=rows.filter(r=>r.trial.drawPerTurn===1);
-  assert.ok(draws.every(r=>!r.deckOut && r.beforeDraw===(r.trial.difficulty==='hard'?2:1)));
+  assert.ok(draws.every(r=>!r.deckOut && r.beforeDraw===(r.trial.difficulty==='hard'?3:1)));
   assert.equal(draws.filter(r=>r.chosen).length,44);
   assert.equal(group('interruptions').length,48);
   assert.ok(group('interruptions').every(r=>r.kept && r.negated===1 && r.disabled===1));

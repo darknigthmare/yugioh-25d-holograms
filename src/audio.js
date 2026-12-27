@@ -207,14 +207,40 @@ export function playActivation(kind, pan = 0) {
 
 // Short non-musical impacts on the shared effects bus. No extra context
 // or looping sound remains active when exploration hands over to a duel.
+const harbourNoise = {
+  // Low and high cutoffs, duration, attack, level, stereo spread.
+  surf: [570, 2900, 1.24, .32, .114, -.52],
+  wind: [230, 890, 1.4, .45, .087, .4],
+  rain: [3600, 4780, 1.48, .41, .061, .12],
+  bloom: [1320, 103, 1.19, .035, .24, -.25]
+};
 export function playHarbourSound(kind) {
-  if (!['step', 'bridge', 'bell'].includes(kind)) return;
+  if (!['step', 'bridge', 'bell'].includes(kind) && !Object.hasOwn(harbourNoise,kind)) return;
   try {
     const ctx = effectContext('harbour:' + kind);
     if (!ctx) return;
     const t = ctx.currentTime;
     const out = bus(ctx, 'sfx');
-    if (kind === 'bell') {
+    if (Object.hasOwn(harbourNoise,kind)) {
+      const [from,to,duration,attack,level,spread]=harbourNoise[kind];
+      const noise=ctx.createBufferSource(), tone=ctx.createBiquadFilter(), env=ctx.createGain();
+      noise.buffer=getNoiseBuffer(ctx);
+      tone.type=kind==='bloom'?'lowpass':'bandpass';
+      tone.Q.setValueAtTime(.72,t);
+      tone.frequency.setValueAtTime(from,t);
+      tone.frequency.exponentialRampToValueAtTime(to,t+duration*.71);
+      env.gain.setValueAtTime(.0001,t);
+      env.gain.linearRampToValueAtTime(level,t+attack);
+      if(kind==='rain'){
+        env.gain.setValueAtTime(level,t+1.04);
+        env.gain.linearRampToValueAtTime(.0001,t+duration);
+      }else env.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      noise.connect(tone);
+      tone.connect(env);
+      env.connect(pannedOutput(ctx,spread,-spread));
+      noise.start(t);
+      noise.stop(t+duration);
+    } else if (kind === 'bell') {
       for (const [frequency, decay] of [[349, 1.65], [715, 1.13], [1149, .63], [1982, .28]]) {
         const oscillator = ctx.createOscillator(), envelope = ctx.createGain();
         oscillator.frequency.setValueAtTime(frequency, t);

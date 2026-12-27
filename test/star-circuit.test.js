@@ -1,12 +1,61 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { venues,loadouts,freshCircuit,gate,accessible,cityRoute,streetMove,settle,encodeCircuit,readCircuit,
-  circuitRevision,canPlay,cityEntry,unlocked,nextVenue,playableDecks,playableMission } from '../src/content/StarCircuit.js';
+  circuitRevision,circuitFits,readStoredCircuit,canPlay,cityEntry,unlocked,nextVenue,playableDecks,playableMission } from '../src/content/StarCircuit.js';
 
 const ticket=(state,i,stake=i<6?2:0,deck=loadouts[0][0])=>({
   id:'city-'+i+'-'+deck,resultId:'duel-'+state.history.length,stake,round:state.history.length,revision:circuitRevision(state)
 });
 const win=(s,i,stake)=>assert.ok(settle(s,ticket(s,i,stake),'player'));
+
+test('a ticket is bound to the named opponent and Deck, and an absent ticket settles nothing',()=>{
+  const state=freshCircuit(),saved=encodeCircuit(state);
+  const t=ticket(state,0);
+  const entry=cityEntry(t.id);
+  assert.ok(canPlay(state,entry,t));
+  assert.equal(canPlay(state,cityEntry(ticket(state,1).id),t),false);
+  assert.equal(canPlay(state,cityEntry('city-0-three-dragons'),t),false);
+  assert.equal(canPlay(state,{id:t.id},t),false);
+  for(const missing of [undefined,null,{}]){
+    assert.equal(canPlay(state,entry,missing),false);
+    assert.equal(settle(state,missing,'player'),null);
+  }
+  assert.equal(encodeCircuit(state),saved);
+});
+test('packed histories replay the same rules as ordinary rows, including legacy finishes',()=>{
+  const {history,...shape}=JSON.parse(encodeCircuit(freshCircuit()));
+  const first=['city-0-three-dragons',1,'win','player',1];
+  const rematch=['city-0-rank-four',2,'rematch','player',1,'rank-four'];
+  const loss=['city-0-three-dragons',1,'loss','opponent'];
+  const read=(...ledger)=>readCircuit(JSON.stringify({...shape,ledger}));
+  const valid=read(first,rematch,loss);
+  assert.equal(valid.stars,4);
+  assert.equal(valid.history[0].finish,undefined);
+  assert.equal(valid.history[0].signature,1);
+  assert.equal(valid.history[1].finish,'rank-four');
+  assert.deepEqual(readCircuit(encodeCircuit(valid)),valid);
+  assert.equal(readCircuit(JSON.stringify({...shape,history,ledger:[first]})),null);
+  for(const rows of [
+    [first,first],[rematch],[first,[...rematch,'extra']],[first,[...loss,1]],
+    [first,[...loss,null,'classic']],[first,[...rematch.slice(0,5),'three-dragons']],
+    [[...first.slice(0,4),null]],[[first[0],0,...first.slice(2)]],
+    [['city-8-three-dragons',0,...first.slice(2)]],[loss,rematch],
+    [['city-12-three-dragons',0,...first.slice(2)]],[['city-7-three-dragons',0,...first.slice(2)]],
+    [[first[0],1,'short']],[{}],[null]
+  ])assert.equal(read(...rows),null,JSON.stringify(rows));
+});
+test('file imports count bytes and only old on-device histories get the bounded recovery path',()=>{
+  const text=encodeCircuit(freshCircuit());
+  const pad=' '.repeat(2_000_000-text.length);
+  assert.ok(circuitFits(text+pad));
+  assert.equal(readCircuit(text+pad+' '),null);
+  assert.equal(readStoredCircuit(text+pad+' '.repeat(2_000_001)),null);
+  const bytes=JSON.stringify({...JSON.parse(text),note:'★'.repeat(700_000)});
+  assert.equal(circuitFits(bytes),false);
+  assert.equal(readCircuit(bytes),null);
+  const packed=JSON.stringify({format:'star-circuit',version:1,ledger:[],spot:{x:0,z:0},deck:loadouts[0][0],intro:true});
+  assert.equal(readStoredCircuit(packed+' '.repeat(2_000_000)),null);
+});
 
 test('a city title requires six distinct fragments, a full glove and a semifinal, in any qualifying order',()=>{
   let checked=0;

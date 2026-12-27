@@ -171,9 +171,13 @@ test('harbour effects honour mute, tab visibility and the effects level', async 
   audio.playHarbourSound('step');
   assert.equal(contexts.length,0);
   audio.setAudioMix({sfx:1});
-  for (const cue of ['bell','bridge','step']) audio.playHarbourSound(cue);
+  for (const cue of ['bell','bridge','step','wind','surf','bloom','rain','unknown']) audio.playHarbourSound(cue);
   assert.equal(contexts.length,1);
+  assert.equal(contexts[0].nodes.filter(node=>node.started).length,9,'six cues already occupy the current window');
+  contexts[0].currentTime=1.04;
+  audio.playHarbourSound('rain');
+  audio.playHarbourSound('rain');
   const started = contexts[0].nodes.filter(node=>node.started);
-  assert.equal(started.length,6);
+  assert.equal(started.length,10);
   assert.ok(started.every(node=>node.stopped));
 });

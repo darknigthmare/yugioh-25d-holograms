@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { venues,distance,accessible,freshCircuit,loadouts } from '../src/content/StarCircuit.js';
+import { venues,allVenues,distance,accessible,freshCircuit,loadouts } from '../src/content/StarCircuit.js';
 import { createCeremony } from '../src/ui/StarCityCeremony.js';
 import { pavingMaterial } from '../src/ui/StarCityMetal.js';
 import { approach,patrol } from '../src/ui/StarCityWalk.js';
@@ -48,7 +48,7 @@ test('each projection welcomes the player once, stops for dialogue and honours r
 test('paving shares deterministic pigment, normal and roughness across instanced tiles',()=>{
   const material=pavingMaterial(false),eco=pavingMaterial(true);
   assert.equal(eco.normalMap,null);
-  assert.equal(eco.roughnessMap,null);
+  assert.ok(eco.isMeshLambertMaterial&&!eco.roughnessMap);
   assert.equal(eco.map.colorSpace,T.SRGBColorSpace);
   for(const map of [material.map,material.normalMap,material.roughnessMap]){
     assert.equal(map.image.width,128);
@@ -56,6 +56,24 @@ test('paving shares deterministic pigment, normal and roughness across instanced
     assert.ok(new Set(map.image.data).size>16);
   }
   assert.deepEqual(material.map.image.data,pavingMaterial(false).map.image.data);
+});
+
+test('all twelve duellists step clear of the player and keep their markers for every approach',()=>{
+  for(const v of allVenues)for(const reduced of [true,false]){
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6,root=new T.Group(),marker=new T.Group();
+      const npc={v,actor:{root,update(){}},marker,walk:{phase:0,weight:0}};
+      for(let j=40;j>=-40;j--){
+        const p={x:v.x+.1*j*Math.cos(a),z:v.z+.1*j*Math.sin(a)};
+        approach(npc,p,(40-j)*.02,.02,false,false,reduced);
+        assert.ok(distance(root.position,p)>=1.6399);
+        assert.ok(accessible(root.position));
+        assert.equal(distance(root.position,marker.position),0);
+      }
+      approach(npc,v,1.9,.05,true,true,reduced);
+      assert.equal(distance(root.position,v),0);
+    }
+  }
 });
 
 function setUp(){

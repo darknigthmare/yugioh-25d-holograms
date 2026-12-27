@@ -33,7 +33,7 @@ function consoleMask(scene) {
   const vertices = [], v = new Vector3();
   for (const name of ['player-console','opponent-console']) {
     scene.getObjectByName(name)?.traverseVisible(part => {
-      if (!part.isMesh || part.material.transparent) return;
+      if (!part.isMesh || part.material.transparent || part.geometry.userData.trim) return;
       const { index, attributes } = part.geometry;
       part.updateWorldMatrix(true,false);
       for (let i=0; i<index.count; i++) {

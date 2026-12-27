@@ -58,6 +58,15 @@ function validHistory(links, minimum) {
     && Array.from(links).every((n,i) => Number.isInteger(n) && n >= 2 && n <= 255 && (!i || n < links[i-1]));
 }
 
+function costReturnCaption(event) {
+  const links=event.costLinks, n=event.linkNumber;
+  if (!event.summoned || (event.sourceZone==='graveyard' && !event.graveyardCount)
+    || !Number.isInteger(n) || n<1 || n>255 || !Array.isArray(links) || !links.length
+    || links.length>event.slots.length-(event.graveyardCount??0)
+    || !Array.from(links).every((v,i)=>Number.isInteger(v) && v>=1 && v<=255 && (!i || v>links[i-1]))) return '';
+  return ' · Maillon '+n+' · Coût '+(links.length===1?'du Maillon ':'des Maillons ')+links.join(' et ');
+}
+
 function transferHistory({extraDeckLinks,controlLinks,exchangeLinks,temporaryLinks,returnLinks,type,linkNumber}) {
   const swaps = validHistory(exchangeLinks, 1);
   const extra = type === 'xyz-transfer-interrupted' && validHistory(extraDeckLinks, 1)
@@ -407,10 +416,11 @@ export class DuelHUD {
         : kind === 'extra-deck' ? (many ? 'retours à l’Extra Deck' : 'retour à l’Extra Deck')
         : kind === 'deck' ? (many ? 'retours au Deck' : 'retour au Deck')
         : kind === 'banished' ? (many ? 'bannissements' : 'bannissement') : (many ? 'destructions' : 'destruction');
-      const title = result.graveyardCount ? count+' Invocations Spéciales simultanées'
+      const title = (result.graveyardCount ? count+' Invocations Spéciales simultanées'
         : returned ? (event.summoned
         ? count+(many ? ' Invocations Spéciales' : ' Invocation Spéciale')+(result.sourceZone === 'graveyard' ? ' depuis le Cimetière' : ' depuis le bannissement')
-        : 'Retour sur le Terrain sans Invocation') : count+' '+label+' · Maillon '+event.linkNumber;
+        : 'Retour sur le Terrain sans Invocation') : count+' '+label+' · Maillon '+event.linkNumber)
+        + (returned ? costReturnCaption(event) : '');
       const positions = slots.map(slot => zoneCaption(slot) + (slot.count ? ' × ' + slot.count : ''));
       if (result.graveyardCount) {
         const banned = positions.splice(result.graveyardCount);

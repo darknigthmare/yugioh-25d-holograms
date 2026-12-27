@@ -1,0 +1,98 @@
+#city-modal:is([data-view=valley],[data-view=confluence]) .city-layer {
+  align-items:end;justify-content:start;padding:0;
+  background:linear-gradient(transparent 35%,#071226bb 73%,#040c1df7);
+}
+#city-modal:is([data-view=valley],[data-view=confluence]) .city-caption {
+  width:min(895px,100%);background:linear-gradient(transparent,#07162de5 34%);padding-bottom:4vh;
+}
+.valley-index { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px }
+#city-modal .valley-index button {
+  display:flex;align-items:center;text-align:left;gap:12px;padding:8px;
+  color:#fff9eb;border-top:2px solid var(--ore);
+}
+.valley-index img { width:32%;max-width:54px }
+.valley-index b { display:block;color:var(--ore);font-size:13px;font-weight:600 }
+.valley-sign { display:grid;grid-template-columns:min(17vw,80px) 1fr;align-items:center;gap:20px;margin-top:8px }
+.valley-sign img,.valley-fields img { display:block;width:100%;border-radius:3px;box-shadow:0 0 0 1px #fff3,0 6px 12px #080f2780 }
+#city-modal .valley-sign p { margin:4px 0 }
+#city-modal .valley-lab {
+  width:min(925px,100%);border-top:2px solid var(--ore);padding:clamp(16px,2.1vh,28px);
+  background:radial-gradient(ellipse at 86% 32%,#254259aa,transparent 58%),linear-gradient(135deg,#102235,#0b182c 74%,#0f2741);
+}
+#city-modal .valley-lab h2 { font-size:clamp(20px,2.34vw,30px);margin-top:7px }
+#city-modal .valley-lab small,.valley-fields figcaption { color:var(--ore) }
+.valley-fields { display:flex;gap:12px;align-items:center;margin-bottom:12px }
+.valley-fields figure { display:flex;align-items:center;gap:10px;margin:0 }
+.valley-fields figcaption { max-width:110px;font-size:13px;font-weight:700 }
+.valley-fields img { width:clamp(42px,5.4vw,60px) }
+#city-modal .valley-fields p { margin:0;padding:6px 0 6px 15px;flex:1;border-left:1px solid #ffffff47;font-size:14px }
+.valley-table { border:1px solid #78c0d34f;padding:8px;border-radius:6px;box-shadow:inset 0 0 14px #0005;
+  background:linear-gradient(180deg,#5324486e,#241e3d 49.8%,#b29270a8 50%,#112a3a 50.2%,#1d535660) }
+.valley-row { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px }
+.valley-row+.valley-row { margin-top:16px }
+#city-modal .valley-card {
+  position:relative;display:grid;grid-template-columns:31% 1fr;align-items:center;text-align:left;
+  min-width:0;padding:7px;gap:10px;background:#0c1a2e99;color:#d4dfeb;font-weight:500;
+  border:1px solid #a1c9df57;border-radius:5px;font-size:12px;overflow-wrap:anywhere;line-height:1.28;
+}
+#city-modal button.valley-card:hover { background:#23485d;border-color:#94fff6 }
+.valley-card span { display:grid;gap:5px }
+.valley-card em { color:#b8c5ed;letter-spacing:1px;font-style:normal;text-transform:uppercase;font-size:10px }
+.valley-card strong,.valley-card b { color:#fff1cf;font-size:14px }
+.valley-card b { color:var(--ore);font-variant-numeric:tabular-nums }
+.valley-card img { width:100%;max-width:82px;justify-self:center;box-shadow:0 4px 9px #0007 }
+#city-modal .valley-fight { display:flex;align-items:stretch;justify-content:center;gap:9%;position:relative;
+  background:linear-gradient(90deg,#194551,#112638 49.8%,#afa28080 50%,#1c203c 50.2%,#44263e) }
+.valley-fight::before { content:'→';font:500 clamp(20px,3vw,34px)/1 serif;color:var(--ore);
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) }
+.valley-fight .valley-row { grid-template-columns:1fr;width:43%;max-width:290px;margin:0;order:1 }
+.valley-fight .valley-row:last-child { order:0 }
+.valley-fight [data-facing=defense] img { transform:rotate(90deg) scale(.71) }
+.valley-choices { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px }
+#city-modal .valley-lab [aria-pressed=true] {
+  border-color:#ffe098;box-shadow:inset 0 0 0 1px #ffe4a0,0 0 12px #ffbd5b30;background:#97662855;
+}
+#city-modal .valley-lab .valley-card[aria-pressed=true]::before {
+  content:'✓';position:absolute;left:0;top:0;width:22px;height:22px;color:#0c1932;
+  background:var(--honey);text-align:center;line-height:22px;font-weight:bold;border-radius:4px;
+}
+#city-modal .valley-cleared :disabled { opacity:1;cursor:default }
+#city-modal .valley-cleared [aria-pressed=false] { opacity:.76 }
+#city-modal .valley-cleared b { color:#80fff2 }
+@media(prefers-reduced-motion:no-preference){
+  .valley-cleared .valley-table { animation:valley-gleam .67s ease-out }
+  @keyframes valley-gleam { from {box-shadow:inset 0 0 33px var(--ore),0 0 22px var(--ore)} }
+}
+@media(max-width:760px){
+  #city-modal[data-view=field-test] .city-layer { padding:5px }
+  #city-modal .valley-index button { gap:8px;font-size:13px }
+  .valley-index { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #city-modal .valley-lab { padding:12px }
+  #city-modal .valley-lab small { letter-spacing:1.4px;font-size:10px }
+  #city-modal .valley-lab h2 { font-size:19px;line-height:1.17 }
+  .valley-fields { flex-wrap:wrap;gap:7px }
+  .valley-fields img { width:32px }
+  .valley-fields figure { flex:1;font-size:12px;gap:6px }
+  .valley-fields figcaption { font-size:11px }
+  #city-modal .valley-fields p { flex-basis:100%;padding:0;font-size:13px;border:0 }
+  .valley-table { padding:4px }
+  .valley-row { gap:4px }
+  .valley-row+.valley-row { margin-top:10px }
+  #city-modal .valley-card { padding:4px;gap:4px;text-align:center;grid-template-columns:1fr;align-content:start;
+    font-size:10px;line-height:1.18 }
+  .valley-card span { gap:3px }
+  .valley-card em { font-size:9px;letter-spacing:.3px }
+  .valley-card b,.valley-card strong { font-size:11px }
+  .valley-card img { width:55px;max-width:92% }
+  .valley-fight .valley-card img { width:70px }
+  .valley-fight .valley-row { margin-top:0 }
+  #city-modal .valley-choices button { font-size:12px;padding:6px }
+  #city-modal .valley-lab .drill-actions button { padding:7px 9px;font-size:13px }
+  #city-modal .valley-lab .drill-readout { padding:5px 9px;margin:8px 0;font-size:13px }
+  #city-modal[data-view=valley] .city-caption { max-height:61%;padding-inline:4vw }
+  #city-modal[data-view=valley] button { padding:7px 9px;font-size:13px }
+  .valley-sign { gap:12px }
+}
+@media(max-width:360px) {
+  #city-modal .valley-index button { font-size:12px;gap:4px;padding:4px }
+}

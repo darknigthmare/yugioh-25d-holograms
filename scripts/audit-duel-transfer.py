@@ -6,8 +6,57 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 
-def exercise(browser, url, output):
+def export_saved_duel(page):
+    page.wait_for_selector('#btn-export-duel')
+    before = page.evaluate("localStorage.getItem('ygo_active_duel_v1')")
+    with page.expect_download() as downloaded:
+        page.click('#btn-export-duel')
+    payload = downloaded.value.path().read_bytes()
+    assert json.loads(payload)['duel'] == before
+    return payload
+
+
+def upload_duel(page, data):
+    page.set_input_files('#duel-transfer-file', dict(name='test.json', mimeType='application/json', buffer=data))
+
+
+def check_table(page, output, label, site):
+    """Five views of the same field on each side of the transfer."""
+    host = page.locator('#parallax-container')
+    page.wait_for_function("""() => document.getElementById('parallax-container')
+        .style.getPropertyValue('--duel-venue').startsWith('url("blob:')""")
+    assert host.get_attribute('data-campaign-site') == site
+    projections = set()
+    for mode in ('compact', 'arena', 'real'):
+        page.wait_for_selector('#btn-toggle-view[data-view-mode="'+mode+'"]:not([aria-busy="true"])')
+        if mode == 'real':
+            for preset in ['diagonal-left', 'diagonal-right', 'overview', 'console', 'player']:
+                page.click('[data-camera-preset="'+preset+'"]')
+                page.wait_for_selector('[data-camera-preset="'+preset+'"][aria-pressed=true]')
+                backdrop = host.locator('[data-base-scene=true] .real-duel-environment-backdrop[data-active=true]')
+                picture, transform = backdrop.evaluate("""el => [
+                  getComputedStyle(el, '::before').backgroundImage, el.style.transform]""")
+                assert 'blob:' in picture and transform.startswith('matrix3d(')
+                projections.add(transform)
+                assert page.evaluate("""() => {
+                    const a=document.querySelector('.command-panel').getBoundingClientRect();
+                    const b=document.getElementById('parallax-container').getBoundingClientRect();
+                    return (a.left>=b.right-1 || a.top>=b.bottom-1)
+                        && a.left>=0 && a.right<=innerWidth+1;
+                }""")
+                page.screenshot(path=output/f'{label}-{preset}.jpg',quality=91)
+        else:
+            assert 'blob:' in host.evaluate('el=>getComputedStyle(el).backgroundImage')
+            page.screenshot(path=output/f'{label}-{mode}.jpg',quality=91)
+        page.click('#btn-toggle-view')
+    page.wait_for_selector('#btn-toggle-view[data-view-mode="compact"]')
+    assert len(projections)==5
+    return {'width':page.viewport_size['width'],'site':site,'modes':3,'projections':len(projections),'commandsClear':True}
+
+
+def exercise(browser, url, output, table=False):
     errors = []
+    views = []
 
     def open_game(w):
         page = browser.new_page(viewport={'width': w, 'height': 820}, reduced_motion='reduce')
@@ -44,48 +93,54 @@ def exercise(browser, url, output):
     cmd('duel')
     original = hand(source)
     assert len(original) == 5 and all(original)
+    if table:
+        views.append(check_table(source,output,'city','centre'))
     source.click('#btn-settings')
     source.click('#btn-suspend-duel')
     source.wait_for_selector('#btn-export-duel')
     before = snapshot(source)
-    with source.expect_download() as downloaded:
-        source.click('#btn-export-duel')
-    payload = downloaded.value.path().read_bytes()
-    assert json.loads(payload)['duel'] == before[0]
+    payload = export_saved_duel(source)
+    assert b'blob:' not in payload
+    if table:
+        assert not source.locator('#parallax-container[data-campaign-site]').count()
     source.close()
     print('Exported',flush=True)
     target = open_game(390)
+    target.evaluate("window.beforeTransfer=true")
     assert snapshot(target) == [None,None]
 
-    def upload(data):
-        target.set_input_files('#duel-transfer-file',dict(name='test.json',mimeType='application/json',buffer=data))
-    upload(payload[:-10])
+    upload_duel(target, payload[:-10])
     target.locator('#duel-transfer-status',has_text='impossible').wait_for()
     assert snapshot(target)==[None,None]
     target.once('dialog',lambda d:d.dismiss())
-    upload(payload)
+    upload_duel(target, payload)
     target.locator('#duel-transfer-status',has_text='annulé').wait_for()
     assert snapshot(target)==[None,None]
     target.once('dialog',lambda d:d.accept())
-    upload(payload)
+    upload_duel(target, payload)
     target.wait_for_selector('#btn-resume-duel')
+    assert target.evaluate('window.beforeTransfer===true')
+    assert 'importé' in target.inner_text('#duel-transfer-status')
     assert snapshot(target)==before
     assert target.evaluate('document.documentElement.scrollWidth <= innerWidth')
     target.screenshot(path=output/'import.jpg',quality=92)
     target.click('#btn-resume-duel')
     assert original == hand(target)
+    if table:
+        views.append(check_table(target,output,'resumed','centre'))
     assert 'Fusion' in target.inner_text('#campaign-duel-status')
     target.screenshot(path=output/'resumed.jpg',quality=92)
     assert not errors,errors
     target.close()
-    return dict(viewports=[1280,390],isolatedProfiles=2,handCards=len(original),sameCardsInOrder=True,
-                rejectedCorruption=True,declinedBeforeOverwrite=True,circuitEqual=True,prizes=3,errors=errors)
+    return dict(viewports=[1280,390],isolatedProfiles=2,handCards=len(original),sameCardsInOrder=True,views=views,
+                rejectedCorruption=True,declinedBeforeOverwrite=True,circuitEqual=True,noReload=True,prizes=3,errors=errors)
 
 
 if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument('--url',default='http://127.0.0.1:5187/')
     args.add_argument('--output',type=Path,required=True)
+    args.add_argument('--table',action='store_true',help='Check the venue and all camera projections before and after transfer')
     options=args.parse_args()
     url=options.url.rstrip('/')+'/'
     assert urlsplit(url).hostname in ['localhost','127.0.0.1']
@@ -93,6 +148,6 @@ if __name__=='__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,
             args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        result=exercise(browser,url,options.output)
+        result=exercise(browser,url,options.output,options.table)
         (options.output/'report.json').write_text(json.dumps(result,indent=2))
         browser.close()

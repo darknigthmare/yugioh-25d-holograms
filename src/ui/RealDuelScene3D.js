@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lightArenaSurfaces } from './ArenaAtmosphere.js';
 import { createArenaBloom, markEmitters } from './ArenaBloom.js';
 import { detailPlatform } from './ArenaSurface.js';
+import { consoleEdge,lifeDisplay,tableTrim } from './ArenaInlay.js';
 import { adaptiveBuffer, AdaptiveQuality, atmosphereEnabled, surfaceEnabled, resolutionMode } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
@@ -986,6 +987,7 @@ export class RealDuelScene3D {
       ...[-7.5,-2.5,2.5,7.5].map(z => [0,y,z,15.7,.018,.04]),
       ...[-5.25,0,5.25].map(x => [x,y,0,.04,.018,19.7])
     ]);
+    tableTrim(arena,this.eco);
     this.scene.add(arena);
 
     this.scene.add(this._createConsole({
@@ -1037,6 +1039,7 @@ export class RealDuelScene3D {
 
     if (withPlaymat) {
       this._addPlayerConsolePlaymat(group);
+      consoleEdge(group,this.eco);
     } else {
       const panelMaterial = new THREE.MeshStandardMaterial({
         color: '#17272e',
@@ -1128,6 +1131,7 @@ export class RealDuelScene3D {
     publicDisplay.rotation.x = -0.08;
     console.add(publicDisplay);
 
+    this._lifeDisplay=lifeDisplay(console,this.eco);
     console.userData.visibility = 'public-only';
     return console;
   }
@@ -1298,6 +1302,8 @@ export class RealDuelScene3D {
     // Retain only the caller-provided public aggregate. The scene currently
     // uses no private card data and intentionally does not inspect hands.
     this.publicSummary = publicSummary || null;
+    const changed=this._lifeDisplay?.(this.publicSummary?.opponentLP,this.publicSummary?.currentTurn==='opponent');
+    if(changed&&this.active&&this.documentRef?.hidden!==true)this.render();
     if (this.publicSummary?.duelEnded) {
       this.clearCombatEffects();
       this.pause();
@@ -1966,6 +1972,7 @@ export class RealDuelScene3D {
     this._bloom?.dispose();
     this._emitterMaterials.clear();
     this._bloom = null;
+    this._lifeDisplay = null;
     this._relief = null;
     this._updateAtmosphere = null;
     this._boardBatches = null;

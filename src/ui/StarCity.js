@@ -1,33 +1,32 @@
-import { venues,loadouts,rounds,gate,unlocked,nextVenue,streetMove,cityRoute,distance,
+import { photoTools } from './StarCamera.js';
+import { forecasts,forecast,weatherKey,sheltered } from './StarRain.js';
+import { compass } from './StarCompass.js';
+import { encounterCaption,encounterTime } from './CampaignEncounter.js';
+import { valleyStops } from '../content/StarValley.js';
+import { valleyGuide,valleyMap } from './StarValleyGuide.js';
+import { tracked } from '../content/StarTrails.js';
+import { cityJournal } from './StarJournal.js';
+import { rememberVenue } from './CampaignTable.js';
+import { waterways,waterwayMenu } from './StarWaterways.js';
+import { stores,visitStore } from './StarStores.js';
+import { posters } from '../content/StarPosters.js';
+import { createSchool,schoolStops } from './StarSchool.js';
+import { clubGuide } from './StarClubGuide.js';
+import { club,entrance,inClub } from '../content/StarClub.js';
+import { radar,radarZone,localGoal,areaAt,atlas,venueTitle as legend } from './StarAtlas.js';
+import { onBridge,onArcade,onPier,docks,terraces,schools,inValley } from '../content/StarWalkways.js';
+import { displays,allVenues,duelSites,valleyVenues,badges,venues,loadouts,allLoadouts,venueDecks,beaten,ceremonyArchive,souvenirReply,outposts,
+  rounds,gate,unlocked,nextVenue,streetMove,pedestrianRoute,distance,
   techniques,hasFinish,cityEntry,encodeCircuit,readCircuit,freshCircuit } from '../content/StarCircuit.js';
-import { districtOf,localStops,districts } from '../content/StarTransit.js';
+import { railZone,localStops,districts } from '../content/StarTransit.js';
 import { createTransitUI } from './StarTransitUI.js';
-import { cityProfile } from './StarCityProfile.js';
+import { cityProfile,citySurvey,readSurvey,surveyTable,cityQualityKey,renderModes } from './StarCityProfile.js';
 import { createCityStage } from './StarCityStage.js';
 import { playClick,playHarbourSound,playActivation } from '../audio.js';
 
 const pad=n=>String(n).padStart(2,'0');
 const button=(id,label,style='')=>`<button type="button" class="${style}" data-city="${id}">${label}</button>`;
-const starBar=n=>Array.from({length:10},(_,i)=>`<i class="${i<n?'full':''}">★</i>`).join('');
-const legend=(s,v)=>v.index<6?s.fragments.includes(v.index)?'Fragment obtenu':'Fragment à gagner':
-  unlocked(s,v)?'Accès ouvert':v.index===6?'10 ★ et 6 fragments requis':'Gagner la demi-finale';
 const saveButtons=button('export','Exporter')+button('import','Importer')+button('reset','Nouvelle inscription');
-
-function minimap(state) {
-  const d=districtOf(state.spot);
-  const x=state.spot.x-d.x,z=state.spot.z;
-  const stops=localStops(state.spot,state.champion).map(s=>`<rect x="${s.x-d.x-2}" y="${s.z-2}" width="4" height="4" rx=".7" fill="${s.kind==='station'?'#ff8b76':state.discoveries.includes(s.id)?'#7ef3ee':'#ffc769'}"/>`).join('');
-  const quarter=`${state.champion&&d.index===1?'<path d="M17 3H19V6H29V-6H19V-3H17" fill="#192942" stroke="#7186a8"/>':''}<path d="M-18 17V-17H18V17H4V19H7V29H-7V19H-4V17Z" fill="#192942" stroke="#7186a8"/>
-    <path d="M0 -15V24M0 2H${d.sites[0]?.x-d.x||0}" stroke="#8eb5df" stroke-width="1.1"/>`;
-  return `<svg viewBox="-35 -34 70 66" aria-hidden="true">
-    ${d.index?quarter:`<path d="M-18 17V-17H-4V-29H4V-17H18V-4H29V4H18V17ZM-18 4H-29V-4H-18" fill="#192942" stroke="#7186a8"/>
-    <path d="M-25 0H25M0 16V-24" stroke="#8eb5df" stroke-opacity=".5" stroke-width="1.1"/>
-    ${venues.map(v=>`<circle cx="${v.x}" cy="${v.z}" r="2" fill="${unlocked(state,v)?state.fragments.includes(v.index)?'#7ef3ee':'#ffc769':'#647597'}"/>`).join('')}
-    `}
-    ${stops}
-    <circle class="runner" cx="${x}" cy="${z}" r="1.7" fill="white" stroke="#1973a5" stroke-width=".66"/>
-  </svg>`;
-}
 
 export function startCity(root,state,result,actions){
   root.innerHTML=`
@@ -46,19 +45,31 @@ export function startCity(root,state,result,actions){
     <p class="city-message" role="status"></p>
     <input type="file" accept=".json,application/json" hidden>`;
   const $=sel=>root.querySelector(sel);
-  const canvas=$('canvas'), hud=$('.city-hud'), layer=$('.city-layer'), alert=$('.city-message'), stick=$('.city-stick');
+  let canvas=$('canvas'),canvasController;
+  const hud=$('.city-hud'), layer=$('.city-layer'), alert=$('.city-message'), stick=$('.city-stick');
   const controller=new AbortController();
   const on=(el,event,handler,params={})=>el.addEventListener(event,handler,{...params,signal:controller.signal});
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const keys=new Set();
   let view, focus, destination, path=[], frame, last=0, elapsed=0, stride=0, drag, joystick, stage;
-  let profile,report;
-  let yaw=0,zoom=1, stake=1, lost=false, dead=false, dirty=true;
+  let profile,report,survey,comparison,radarCentre,bookPage=0;
+  const photo={shot:'here',light:'story',frozen:false,yaw:0,pitch:0,focal:1,avatar:true};
+  let travelMode='train',pitch=0,nextRain=0;
+  const nearby=()=>[...localStops(state.spot,state.champion),...valleyStops,...stores,...docks,...terraces,...schools,entrance,club,...displays,...allVenues];
+  let yaw=0,zoom=1, stake=1, lost=false, dead=false, dirty=true, paused=false;
   const save=()=>{
     actions.save();
     if(!lost)alert.textContent=actions.warning();
   };
-  const transit=createTransitUI({state,show,travel,walk,save,button,layer,reduced,has3D:()=>!!stage,face:a=>{yaw=a;}});
+  const school=createSchool({state,show,travel,button,layer,save});
+  const gallery=clubGuide({state,show,travel,button,layer,save});
+  const travelUI={state,show,travel,walk,save,button,layer,reduced,has3D:()=>!!stage,face:a=>{yaw=a;}};
+  const transit=createTransitUI(travelUI),ferries=waterways({...travelUI,toIslands:actions.toIslands});
+  const valley=valleyGuide(travelUI);
+  const journal=cityJournal({...travelUI,account});
+  const heading=compass(hud,state);
+  let trail,marks=[],lastPosition,lastYaw;
+  const objective=()=>trail?.place||localGoal(state);
   function release(){
     keys.clear();drag=joystick=null;
     stick.firstElementChild.style.transform='';
@@ -81,53 +92,116 @@ export function startCity(root,state,result,actions){
   }
   function nearest(){
     let best,range=3.15;
-    for(const point of [...localStops(state.spot,state.champion),...venues]){
+    for(const point of nearby()){
       const r=distance(point,state.spot);
       if(r<range){best=point;range=r;}
     }
     return best;
   }
-  function update(){
-    const p=state.spot, n=nearest(), d=districtOf(p), goal=destination||(d.index?d.station:nextVenue(state));
+  function update(force=true){
+    if(!force&&lastPosition===state.spot&&lastYaw===yaw)return;
+    lastPosition=state.spot;
+    lastYaw=yaw;
+    const p=state.spot, n=nearest(), goal=destination||objective();
     const set=(el,text)=>{if(el.textContent!==text)el.textContent=text;};
-    const place=d.index?(d.index===1&&p.x>d.x+17.6?'Tour du dernier train':p.z>19?d.sites[1].title:n?.title||d.title):p.x>19?'Salle des horloges':p.x< -19?'Hall du musée':p.z< -19?'Dôme des finales':
-      n?.title || (p.z< -8?'Boulevard des finales':'Place centrale');
-    set($('header h2'),place);
-    set($('.city-target'),goal.title?goal.title+'  ·  '+Math.round(distance(p,goal))+' m':'Trajet en cours');
+    const origin=radarZone(p), area=inValley(p)?'valley'+origin:onPier(p)?'dock'+origin:inClub(p)?'club':origin;
+    if(area!==radarCentre){
+      $('.city-radar').innerHTML=radar(state);
+      radarCentre=area;
+    }
+    set($('header h2'),areaAt(p,n));
+    const route=heading.point(p,yaw,goal,trail,destination?path:null);
+    marks=destination||trail?route:[];
     set($('[data-city="action"]'),destination?'Arrêter le trajet':n?.kind?n.title:n?'Parler · '+n.opponent.opponentName:'Rejoindre l’objectif');
-    $('.runner').setAttribute('cx',p.x-d.x);
-    $('.runner').setAttribute('cy',p.z);
+    const scale=onBridge(p)||inValley(p)?1.58:1;
+    $('.runner').setAttribute('transform','translate('+(p.x-origin)+' '+p.z+') rotate('+(-yaw*180/Math.PI)+') scale('+scale+')');
+    $('.radar-line').setAttribute('d',marks.length?'M'+[p,...marks].map(q=>(q.x-origin)+' '+q.z).join('L'):'');
   }
   function walk(){
     if(!stage){plan();return;}
     state.intro=true;
     show('walk');
-    $('.city-stars').innerHTML=`<b>Gant · ${state.stars}/10</b><span>${starBar(state.stars)}</span><b>Plan · ${state.fragments.length}/6</b>`;
-    $('.city-radar').innerHTML=minimap(state);
+    trail=tracked(state);
+    const completed=trail?.done?trail:null;
+    if(completed){
+      delete state.trail;
+      trail=null;
+    }
+    heading.reset();
+    radarCentre=null;
     update();
     save();
+    if(completed&&!alert.textContent)alert.textContent='Parcours terminé · '+completed.title;
   }
-  function film(v=null){
-    const title=v?(v.index===7?'Champion de la Cité':v.index===6?'La dernière rame':'Le signal de '+v.title):'La cité des dix étoiles';
-    const text=v?v.after:'Deux étoiles sur ton gant. Six fragments dispersés en ville. À minuit, le monorail emmènera les finalistes sous le Dôme.';
-    show('film',`<section class="city-caption"><small>${v?'Victoire · '+rounds[v.index]:'Campagne II  /  Prologue'}</small><h2>${title}</h2><p>${text}</p>
-      ${v&&result?.summary?`<p class="city-prize">${result.summary}</p>`:''}
-      ${button('walk','Continuer ›','primary')}<progress max="7" value="0"></progress></section>`,v);
+  function film(v=null,memory=null){
+    const title=v?(v.site||v.valley?v.title:v.index===7?'Champion de la Cité':v.index===6?'La dernière rame':'Le signal de '+v.title):'La cité des dix étoiles';
+    const text=v?v.after:'Deux étoiles au gant. Six fragments à gagner en Duel avant le départ du dernier train. Explore les rives ou remonte le boulevard jusqu’au Dôme.';
+    show('film',`<section class="city-caption"><small>${memory?'Carnet · Duel '+memory.round:v?'Victoire · '+rounds[v.index]:'Campagne II  /  Prologue'}</small><h2>${title}</h2><p>${text}</p>
+      ${memory?`<p class="city-prize">${memory.stars}/10 ★ · Gain +${memory.gain} ★ · ${techniques[memory.finish]?.finish||'Cuir d’origine'}</p>`:
+        v&&result?.summary?`<p class="city-prize">${result.summary}</p>`:''}
+      ${memory?button('archive','Retour aux cérémonies','primary'):button('walk','Continuer ›','primary')}${stage?'<progress max="7" value="0"></progress>':''}</section>`,memory?{...v,memory}:v);
     playActivation('field');
   }
   function plan(){
+    const wins=outposts.filter(v=>beaten(state,v)).length;
+    const stops=(list)=>list.map(v=>`<button data-visit="${v.index}"><small>${pad(v.index+1)} / ${rounds[v.index]}</small>
+      <strong>${v.title}</strong><span>${legend(state,v)}</span></button>`).join('');
     show('map',`<section class="city-sheet"><small>Tournoi · ${state.stars}/10 ★　 ${state.fragments.length}/6 fragments</small><h2>Plan des rencontres</h2>
-      <p>${stage?'Choisissez un lieu pour vous y rendre.':'Mode sans 3D. Choisissez un lieu pour parler à son adversaire.'} Les qualifications se jouent dans l’ordre de votre choix.</p>
-      <nav>${button('stations','Monorail · '+districtOf(state.spot).title)}${button('workshop','Atelier du gant')}</nav>
-      <div class="city-stops">${venues.map(v=>`<button data-visit="${v.index}"><small>${pad(v.index+1)} / ${rounds[v.index]}</small>
-        <strong>${v.title}</strong><span>${legend(state,v)}</span></button>`).join('')}</div>
+      ${atlas(state)}
+      <nav class="atlas-key"><span>● Vous</span><span>◆ Disponible</span><span>◆ Victoire</span><span>◆ Fermé</span></nav>
+      ${stage?`<div class="travel-options"><b>Trajet entre quartiers</b><div>
+        <button data-city="by-train" aria-pressed="${travelMode==='train'}">Monorail</button>
+        <button data-city="by-sea" aria-pressed="${travelMode==='sea'}">Navette</button>
+        <button data-city="by-foot" aria-pressed="${travelMode==='foot'}">À pied</button></div></div>`:
+        '<p>Mode sans 3D. Choisissez un lieu pour parler à son adversaire.</p>'}
+      <nav>${button('trails','Parcours','primary')}${button('valley-map','Vallée des Terrains')}${button('club','Club de Duel')}${button('stations','Gare · '+railZone(state.spot).title)}${button('workshop','Atelier du gant')}${stage?button('walk','Retour'):button('exit','Quitter')}</nav>
+      ${schoolStops(state)}
+      <section id="city-area-0"><h3>Centre · Tournoi des dix étoiles</h3>
+        <div class="city-stops">${stops(venues)}</div>
+      </section>
+      <h3>Les boutiques du Centre</h3>
+      <nav>${stores.map(v=>button('store-'+v.id,v.title)).join('')}</nav>
+      <h3>Défis de quartier · ${wins}/4</h3><p>Rapportez le souvenir demandé pour disputer un Duel sans mise.</p>
+      ${districts.slice(1).map(d=>`<section id="city-area-${d.index}"><h4>${d.title}</h4>
+        <div class="city-stops">${stops(outposts.filter(v=>v.district===d.index))}</div>
+        <nav>${d.sites.map(s=>button('find-'+s.id,s.title+(state.discoveries.includes(s.id)?' ✓':''))).join('')}</nav></section>`).join('')}
+      <h3>Promenades de la baie</h3>
+      <nav>${terraces.map(v=>button('vista-'+v.id,v.title)).join('')}</nav>
+      ${waterwayMenu(button)}
+      ${valleyMap(state,button)}
       ${transit.menu()}
       <nav>${stage?button('walk','Explorer','primary'):''}${button('account','Carnet')}${button('exit','Quitter')}</nav></section>`);
   }
+  function vista(v){
+    const challenges=outposts.filter(q=>q.district===v.district);
+    const cleared=challenges.filter(q=>beaten(state,q)).length;
+    const next=challenges.find(q=>!beaten(state,q));
+    const goal=next?(unlocked(state,next)?next:next.site):venues[challenges[1].friend];
+    const hint=cleared===2?'Les deux sceaux du quartier illuminent les anneaux. Retrouve ton contact au centre de la ville.':v.text;
+    show('vista',`<section class="city-caption"><small>Baie · ${cleared}/2 défis remportés</small><h2>${v.title}</h2>
+      <p>${hint}</p><nav>${button('onward',goal.title,'primary')}${button('walk','Repartir')}${button('map','Plan')}</nav></section>`,{...v,goal});
+    playHarbourSound('bell');
+  }
+  function archive(page=bookPage) {
+    const films=ceremonyArchive(state),size=6;
+    bookPage=Math.max(0,Math.min(page,Math.ceil(films.length/size)-1));
+    const first=size*bookPage;
+    show('archive',`<section class="city-sheet"><small>Carnet · ${films.length} victoire(s)</small>
+      <h2>Cérémonies</h2>
+      <p>${films.length?'Les projections conservent les gains du Duel. Votre tournoi actuel reste inchangé.':'Gagnez un Duel pour revoir sa cérémonie ici.'}</p>
+      <div class="city-stops">${films.slice(first,first+size).map((m,i)=>`<button data-city="replay-${first+i}">
+        <small>Duel ${m.round} · +${m.gain} ★ · ${m.stars}/10</small><strong>${m.venue.title}</strong>
+        <span>${techniques[m.finish]?.finish||'Cuir d’origine'}${m.legacy?' · estimé':''}</span></button>`).join('')}</div>
+      ${films.some(m=>m.legacy)?'<p>Pour les anciennes parties, la finition est estimée à partir des déblocages.</p>':''}
+      <nav>${first?button('recent','Plus récentes'):''}${first+size<films.length?button('older','Plus anciennes'):''}
+      ${button('account','Carnet','primary')}${button('walk','Retour')}</nav></section>`);
+  }
   function workshop(){
-    const choices=[['classic','Cuir d’origine'],...loadouts];
-    show('workshop',`<section class="city-sheet"><small>Gant · ${loadouts.filter(([id])=>hasFinish(state,id)).length}/3 finitions gagnées</small>
-      <h2>Atelier du gant</h2><p>Remportez un Duel avec le Deck indiqué après au moins une Invocation de la technique demandée. La finition reste acquise si vous perdez vos étoiles.</p>
+    const firstWin=state.history.some(row=>row.winner==='player');
+    const choices=[['classic','Cuir d’origine'],...(firstWin?allLoadouts:loadouts)];
+    const gems=badges(state);
+    show('workshop',`<section class="city-sheet"><small>Gant · ${allLoadouts.filter(([id])=>hasFinish(state,id)).length}/6 finitions gagnées</small>
+      <h2>Atelier du gant</h2><p>Remportez un Duel avec le Deck indiqué après au moins une Invocation de la technique demandée. La finition reste acquise si vous perdez vos étoiles. Synchro, Xyz et Lien se jouent en revanche chez un adversaire déjà battu.</p>
       <div class="city-stops">${choices.map(([id,name])=>{
         const ready=hasFinish(state,id),selected=id===state.finish;
         return `<button data-city="equip-${id}" aria-pressed="${selected}" ${ready?'':'disabled'}>
@@ -135,6 +209,9 @@ export function startCity(root,state,result,actions){
         <strong>${techniques[id]?.finish||name}</strong>
         <span>${ready?(selected?'Sur le gant':'Équiper'):'Invocation '+techniques[id].action+' puis victoire'}</span></button>`;
       }).join('')}</div>
+      <h3>Pierres de la Vallée · ${gems.filter(Boolean).length}/6</h3>
+      <p>Chaque invité apparaît une fois les trois épreuves de son Terrain réussies. Battez-le en Duel pour sertir une pierre sur la manchette.</p>
+      <nav>${valleyVenues.map((v,i)=>button('land-'+v.valley.id,(gems[i]?'◆ ':'◇ ')+v.valley.title)).join('')}</nav>
       <nav>${stage?button('glove','Voir le gant','primary'):''}${button('walk','Retour')}${button('account','Carnet')}</nav></section>`);
   }
   function account(){
@@ -143,10 +220,13 @@ export function startCity(root,state,result,actions){
       return `<li>${v.title} · ${{player:'Victoire',opponent:'Défaite',draw:'Égalité'}[row.winner]} · ${row.stake} ★</li>`;
     }).join('');
     show('account',`<section class="city-sheet"><small>Campagne II / Progression locale</small><h2>${state?.champion?'Champion de la Cité':'Carnet du tournoi'}</h2>
-      ${state?`<p>Départ avec 2 ★. Chaque victoire en qualification gagne la mise, chaque défaite la perd. En cas d’égalité, la mise est rendue. À zéro, le tournoi repart avec 2 ★ et un plan vierge.</p>
+      ${state?`<nav>${button('trails','Parcours de la Cité','primary')}${button('workshop','Atelier du gant')}${button('archive','Cérémonies')}</nav>
+      <p>Départ avec 2 ★. Chaque victoire en qualification gagne la mise, chaque défaite la perd. En cas d’égalité, la mise est rendue. À zéro, le tournoi repart avec 2 ★ et un plan vierge.</p>
       <p>Battez les six adversaires pour compléter le plan. Rejouez pour atteindre 10 ★. La demi-finale puis la finale se jouent sans mise. Une fois la demi-finale gagnée, les qualifications deviennent libres.</p>
-      <p>Flèches, ZQSD ou WASD pour marcher, Maj pour courir. Glissez pour tourner, ou utilisez J et L. Touchez la rue pour avancer. E pour parler, G pour voir le gant et M pour ouvrir le plan.</p>
-      <nav>${button('workshop','Atelier du gant')}${stage?button('profile','Fluidité en ville'):''}</nav>
+      <p>Flèches, ZQSD ou WASD pour marcher, Maj pour courir. Glissez pour tourner, ou utilisez J et L. Touchez la rue pour avancer. E pour parler, G pour voir le gant, M pour le plan, C pour les parcours et P pour le mode photo.</p>
+      <nav>${stage?button('photo','Mode photo')+button('profile','Fluidité et météo'):''}</nav>
+      <h3>Entraînement · ${state.practice.length}/12</h3>${schoolStops(state)}
+      ${valleyMap(state,button)}
       <p>Souvenirs · ${state.discoveries.length}/4　${districts.flatMap(d=>d.sites).filter(s=>state.discoveries.includes(s.id)).map(s=>s.souvenir).join(' · ')}</p>
       <details><summary>${state.history.length} duel(s) · ${state.restarts} réinscription(s)</summary><ul>${history||'Aucun Duel enregistré.'}</ul></details>`:
       '<p>Sauvegarde illisible. Le fichier existant est conservé. Importez une sauvegarde valide ou réinscrivez-vous.</p>'}
@@ -165,23 +245,51 @@ export function startCity(root,state,result,actions){
     'La foule est partie, mais la Tour du dernier train veille encore sur le Port. Prends le monorail, champion.'
   ];
   function talk(v,note=''){
-    if(transit.interact(v))return;
+    if(v.kind==='valley'){valley.menu(v);return;}
+    if(v.valley&&!unlocked(state,v)){valley.menu(v.valley);return;}
+    if(v.kind==='store'){
+      yaw=Math.PI;
+      show('store',visitStore(v,state,button),v);
+      return;
+    }
+    if(v.kind==='school'){school.menu(v);return;}
+    if(v===entrance){travel(club);return;}
+    if(v.kind==='club'){gallery.catalogue();return;}
+    if(v.kind==='display'){gallery.inspect(v);return;}
+    if(v.kind==='vista'){vista(v);return;}
+    if(transit.interact(v)||ferries.interact(v))return;
     const open=unlocked(state,v);
     stake=state.semi||v.index>=6?0:1;
-    const rematch=state.fragments.includes(v.index)||(v.index===6?state.semi:v.index===7&&state.champion);
-    const briefing=!open?(v.index===6?'L’accès à la rame est réservé aux duellistes munis du plan complet et des dix étoiles.':'Je te retrouverai sous la coupole quand tu auras gagné ta place à la gare aérienne.'):
-      rematch?replies[v.index]:v.brief;
+    const rematch=beaten(state,v);
+    const friend=outposts.find(q=>q.friend===v.index&&state.discoveries.includes(q.site.id));
+    const reply=souvenirReply(state,v),poster=posters[v.index];
+    const briefing=v.valley?(rematch?'La pierre est sertie sur ta manchette. On remet le Terrain en jeu ?':v.brief):v.site?(!open?'Le public attend le signal. Rapporte le souvenir « '+v.site.souvenir+' » de '+v.site.title+' pour entrer dans l’arène.':
+      rematch?'Les tribunes connaissent déjà ton nom. Montre-nous une autre technique.':v.brief):
+      !open?(v.index===6?'L’accès à la rame est réservé aux duellistes munis du plan complet et des dix étoiles.':'Je te retrouverai sous la coupole quand tu auras gagné ta place à la gare aérienne.'):
+      reply||(rematch?replies[v.index]:v.brief);
+    const deck=rematch?state.deck:loadouts.find(([id])=>id===state.deck)?.[0]||loadouts[0][0];
     show('talk',`<section class="city-caption"><small>${rounds[v.index]} · ${v.title}</small><h2>${v.opponent.opponentName}</h2>
       <p>${note||briefing}</p>${!open?`<p>${legend(state,v)}</p>`:''}
-      ${open?`<details><summary>Conseil de jeu</summary><p>${v.opponent.opponentPlan}</p><p>${hasFinish(state,state.deck)?'Tu as déjà la marque de cette technique. Essaie un autre Deck pour compléter ton gant.':'Tente une Invocation '+techniques[state.deck].action+' et gagne avec ton Deck actuel pour orner ton gant.'}</p></details>`:''}
-      <nav>${open?button('prepare','Préparer le Duel','primary'):button('map','Voir le plan','primary')}${button('walk','Repartir')}</nav></section>`,v);
+      ${open?`<details><summary>Conseil de jeu</summary>
+      ${poster?`<div class="city-preview"><img src="${poster.icon}" alt=""><div><small>Dans son Deck</small><strong>${poster.card.name}</strong>
+      <span>${poster.copies} exemplaire${poster.copies>1?'s':''} · ${poster.card.belongsInExtraDeck?'Extra Deck':'Main Deck'}</span>
+      <span>ATK ${poster.card.atk}${poster.card.linkRating?' · LIEN–'+poster.card.linkRating:' · DEF '+poster.card.def}</span></div></div>`:''}<p>${v.opponent.opponentPlan}</p><p>${hasFinish(state,deck)?'Tu as déjà la marque de cette technique. Essaie un autre Deck pour compléter ton gant.':'Tente une Invocation '+techniques[deck].action+' et gagne pour orner ton gant.'}</p></details>`:''}
+      ${open&&rematch?'<p class="city-prize">Revanche · Synchro, Xyz et Lien disponibles</p>':''}
+      <nav>${open?button('prepare','Préparer le Duel','primary'):v.site?button('find-'+v.site.id,'Trouver le souvenir','primary'):button('map','Voir le plan','primary')}
+      ${friend&&!beaten(state,friend)?button('challenge-'+friend.index,friend.title):''}
+      ${v.index===1?button('store-packs','Comptoir des boosters'):v.index===2?button('store-art','Bibliothèque des cartes'):''}
+      ${v.site&&rematch?button('challenge-'+v.friend,'Voir le contact'):''}${v.valley?button('land-'+v.valley.id,'Épreuves'):''}${button('walk','Repartir')}</nav></section>`,v);
     playClick();
   }
   function prepare(v){
     const free=state.semi||v.index>=6;
+    const available=venueDecks(state,v);
+    if(!available.some(([id])=>id===state.deck))state.deck=available[0][0];
     show('prepare',`<section class="city-sheet"><small>${v.title} / ${state.stars} ★ en poche</small>
       <h2>${v.opponent.opponentName}</h2><p>${v.opponent.opponentPlan}</p>
-      <fieldset><legend>Votre Deck · TCG strict</legend>${loadouts.map(([deck,name,info])=>`<label><input type="radio" name="city-deck" value="${deck}" ${state.deck===deck?'checked':''}><span><b>${name}</b> · ${info}</span></label>`).join('')}</fieldset>
+      ${v.valley?`<div class="valley-sign"><img src="${v.valley.src}" alt=""><div><h3>${v.valley.title}</h3>
+      <p>Trois exemplaires dans le Deck adverse. L’effet s’applique uniquement si la Magie de Terrain est activée et résolue.</p></div></div>`:''}
+      <fieldset><legend>Votre Deck · TCG strict</legend>${available.map(([deck,name,info])=>`<label><input type="radio" name="city-deck" value="${deck}" ${state.deck===deck?'checked':''}><span><b>${name}</b> · ${info}</span></label>`).join('')}</fieldset>
       <p data-prize aria-live="polite"></p>
       ${free?'<p>Sans mise. Votre qualification est conservée.</p>':`<fieldset><legend>Étoiles en jeu</legend><div class="city-bets">
         ${[1,2].map(n=>`<label><input name="stake" type="radio" value="${n}" ${n===stake?'checked':''} ${state.stars<n?'disabled':''}> ${n} ★</label>`).join('')}</div>
@@ -202,14 +310,19 @@ export function startCity(root,state,result,actions){
       (stake===state.stars?'gant vide, retour à 2 ★ et perte des fragments.':(state.stars-stake)+' ★.');
   }
   function travel(v) {
-    if(!v||transit.route(v))return;
+    if(!v)return;
+    const local=(v.kind==='valley'||v.valley)&&inValley(state.spot);
+    if(local&&distance(state.spot,gate(v))<.12){talk(v);return;}
+    if(v.title&&travelMode==='sea'&&!local&&ferries.route(v))return;
+    const ride=!['vista','school','dock','embark'].includes(v.kind)&&v.title&&travelMode==='train'&&!onBridge(state.spot)&&!onArcade(state.spot)&&!onPier(state.spot);
+    if(ride&&!local&&transit.route(v))return;
     const end=v.title?gate(v):v;
     if(!stage){
       state.spot=end;
       save(); talk(v); return;
     }
     walk();
-    path=cityRoute(state.spot,end,state.champion);
+    path=pedestrianRoute(state.spot,end,state.champion);
     if(!path.length)return;
     destination=v;
     update();
@@ -219,10 +332,21 @@ export function startCity(root,state,result,actions){
     if(destination){destination=null;path=[];update();return;}
     const v=nearest();
     if(v)talk(v);
-    else travel(nextVenue(state));
+    else travel(objective());
   }
   function back(){
+    if(view==='versus'){prepare(focus);return;}
+    if(journal.back(view))return;
+    if(view==='survey'){diagnostics();return;}
+    if(view==='field-test'||view==='confluence'){valley.menu();return;}
+    if(view==='strait'){ferries.interact(focus);return;}
+    if(view==='landing'){command('resume-city');return;}
+    if(view==='crossing'){ferries.arrive();return;}
     if(view==='rail'){transit.arrive();return;}
+    if(view==='film'&&focus?.memory){archive();return;}
+    if(view==='archive'){account();return;}
+    if(view==='display'){gallery.catalogue();return;}
+    if(view==='exercise'){school.menu();return;}
     if(!state||view==='walk'||(!stage&&view==='map')) actions.back();
     else if(view==='prepare')talk(focus);
     else walk();
@@ -233,7 +357,20 @@ export function startCity(root,state,result,actions){
   }
   function diagnostics(){
     const mb=n=>(n/1048576).toFixed(2).replace('.',',')+' Mio';
+    const mode=stage.metrics().mode;
     show('profile',`<section class="city-sheet"><small>Rendu 3D · Cet appareil</small><h2>Fluidité en ville</h2>
+      <nav class="city-quality" aria-label="Qualité en ville">${Object.entries(renderModes).map(([id,name])=>
+        `<button data-city="quality-${id}" aria-pressed="${id===mode}">${name}</button>`).join('')}</nav>
+      <p>Ce réglage concerne la ville. Ultra ajoute les reflets des quais sur l’eau pendant l’exploration et affine les ombres. Adaptatif ajuste la résolution, les détails lointains et les ombres selon le temps de rendu.</p>
+      <h3>Météo</h3>
+      <nav class="city-quality" aria-label="Météo en ville">${Object.entries(forecasts).map(([id,name])=>
+        `<button data-city="weather-${id}" aria-pressed="${id===stage.weather}">${name}</button>`).join('')}</nav>
+      <p>En mode Tournoi, la pluie tombe au troisième fragment. Les rues restent mouillées au quatrième. Ce choix vaut pour la ville et ses photos sur cet appareil.</p>
+      <h3>Comparaison entre appareils</h3>
+      <p>Quatre vues fixes par temps sec sont mesurées pendant au moins 10 secondes au total. Votre personnage reste en place.</p>
+      ${survey?surveyTable(survey,comparison):''}
+      <nav>${button('survey','Tester les quatre vues','primary')}${survey?button('save-survey','Enregistrer le relevé')+button('compare','Comparer un relevé'):''}</nav>
+      <h3>Exploration libre</h3>
       ${report?`<p>${report.mode} · ${report.width} × ${report.height} px · ${report.frame.frames} images</p>
         <p data-prize>${report.frame.fps} i/s en moyenne · 95 % des images en ${report.frame.p95Ms} ms ou moins.</p>
         <p>${report.gpu?'Temps GPU au 95ᵉ percentile · '+report.gpu.p95Ms+' ms':'Chronométrage GPU indisponible sur cet appareil.'}</p>
@@ -245,11 +382,58 @@ export function startCity(root,state,result,actions){
   }
   function download(name,text){
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    a.href=URL.createObjectURL(text instanceof Blob?text:new Blob([text],{type:'application/json'}));
     a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
   }
+  let cue=0;
+  function duel(){
+    if(view!=='prepare'&&view!=='versus')return;
+    const key='city-'+focus.index+'-'+state.deck;
+    if(view==='prepare'&&stage&&!reduced&&!lost){
+      cue=0;
+      show('versus',`<section class="city-caption">${encounterCaption(key)}
+        <nav>${button('engage','Passer la scène','primary')}${button('prepare','Retour')}</nav>
+        <progress aria-label="Début du Duel" max="${encounterTime}" value="0"></progress></section>`,focus);
+      playHarbourSound('bell');
+      return;
+    }
+    save();
+    rememberVenue(key,stage,focus);
+    actions.launch(key,stake);
+  }
   function command(id){
-    if(state&&transit.command(id))return;
+    if(paused)return;
+    if(state&&journal.command(id,view,time=>{elapsed=time;dirty=true;}))return;
+    if(state&&valley.command(id,view))return;
+    if(id?.startsWith('quality-')&&view==='profile'){switchQuality(id.slice(8));return;}
+    if(id?.startsWith('weather-')&&view==='profile'){
+      const key=id.slice(8);
+      if(!Object.hasOwn(forecasts,key))return;
+      stage.setWeather(key);
+      for(const b of layer.querySelectorAll('[data-city^="weather-"]'))b.setAttribute('aria-pressed',String(b.dataset.city===id));
+      try{localStorage.setItem(weatherKey,key);}
+      catch{alert.textContent='Météo active pour cette session seulement.';}
+      dirty=true;
+      return;
+    }
+    if(id?.startsWith('pin-')){travel(valleyStops.find(v=>v.id===id.slice(4)));return;}
+    if(id?.startsWith('store-')){travel(stores.find(v=>v.id===id.slice(6)));return;}
+    if(id==='resume-city'&&view==='landing'){if(state.intro)walk();else film();return;}
+    if(state&&(school.command(id)||gallery.command(id)||transit.command(id)||ferries.command(id,view,focus)))return;
+    if(id?.startsWith('district-')){
+      const area=$('#city-area-'+id.slice(9));
+      area.querySelector('button').focus({preventScroll:true});
+      area.scrollIntoView({block:'start'});
+      return;
+    }
+    if(id?.startsWith('challenge-')){travel(duelSites[Number(id.slice(10))]);return;}
+    if(id?.startsWith('find-')){travel(districts.flatMap(d=>d.sites).find(v=>v.id===id.slice(5)));return;}
+    if(id?.startsWith('vista-')){travel(terraces.find(v=>v.id===id.slice(6)));return;}
+    if(id?.startsWith('replay-')&&view==='archive'){
+      const m=ceremonyArchive(state)[Number(id.slice(7))];
+      if(m)film(m.venue,m);
+      return;
+    }
     if(id?.startsWith('equip-') && view==='workshop'){
       const deck=id.slice(6);
       if(hasFinish(state,deck)){state.finish=deck; save(); if(stage)command('glove');else workshop();}
@@ -257,12 +441,60 @@ export function startCity(root,state,result,actions){
     }
     switch(id){
       case 'stations':{
-        const rail=$('.city-sheet fieldset');
+        const rail=$('.city-sheet .city-rail');
         rail.querySelector('button').focus({preventScroll:true});
         rail.scrollIntoView({block:'start'});
         break;
       }
+      case 'club':travel(club);break;
+      case 'browse':{
+        const trigger=$('[data-city=browse]');
+        if(view!=='store'||!trigger)return;
+        const failed=()=>{if(!dead&&trigger.isConnected)alert.textContent='Ouverture impossible. Réessayez depuis la boutique.';};
+        actions.visit(focus.id,trigger).then(ok=>{if(!ok)failed();},failed);
+        break;
+      }
+      case 'by-foot':case 'by-train':case 'by-sea':
+        travelMode=id.slice(3);
+        for(const el of layer.querySelectorAll('.travel-options button'))el.setAttribute('aria-pressed',String(el.dataset.city===id));
+        break;
+      case 'onward':travel(focus.goal);break;
+      case 'archive':archive(view==='film'?bookPage:0);break;
+      case 'older':archive(bookPage+1);break;
+      case 'recent':archive(bookPage-1);break;
+      case 'photo':
+        photo.yaw=photo.pitch=0;
+        photo.shot='here';photo.focal=1;photo.weather=stage.weather;
+        show('photo',photoTools(button,photo),photo);break;
+      case 'photo-freeze':
+        photo.frozen=!photo.frozen;
+        $('[data-city=photo-freeze]').textContent=photo.frozen?'Animer':'Figer';break;
+      case 'photo-save':{
+        const control=$('[data-city=photo-save]');
+        if(control.getAttribute('aria-busy')==='true')break;
+        control.setAttribute('aria-busy','true');
+        const name='cite-'+photo.shot+'-'+photo.light+'.png';
+        const done=blob=>{
+          if(dead)return;
+          control.removeAttribute('aria-busy');
+          if(control.isConnected&&document.activeElement===document.body)control.focus({preventScroll:true});
+          if(!blob){alert.textContent='Photo indisponible sur cet appareil.';return;}
+          download(name,blob);
+        };
+        try {
+          stage.draw('photo',photo,yaw,zoom,elapsed,0,pitch);
+          stage.capture(done);
+        }catch{done(null);}
+        break;
+      }
       case 'profile':diagnostics();break;
+      case 'survey':
+        show('survey',`<section class="city-caption"><small>Mesure du rendu · 4 vues</small><h2></h2>
+        ${button('profile','Arrêter')}<progress max="4" value="0" aria-label="Vues testées"></progress></section>`);
+        profile=citySurvey(stage);
+        break;
+      case 'compare':$('input[type=file]').click();break;
+      case 'save-survey':download('parcours-cite-'+survey.mode+'.json',JSON.stringify(survey,null,2));break;
       case 'measure':
         walk(); profile=cityProfile(stage);
         alert.textContent='Mesure de fluidité pendant 6 secondes…';break;
@@ -276,23 +508,24 @@ export function startCity(root,state,result,actions){
       case 'prepare':prepare(focus);break;
       case 'talk':talk(focus);break;
       case 'action':interact();break;
-      case 'target':travel(destination||(districtOf(state.spot).index?districtOf(state.spot).station:nextVenue(state)));break;
+      case 'target':if(destination)interact();else travel(objective());break;
       case 'glove':
         show('glove',`<section class="city-caption"><small>Gant de qualification</small><h2>${state.stars} / 10 étoiles</h2>
          <p>${state.fragments.length} fragments sur 6 · ${state.champion?'Titre remporté':nextVenue(state).title}</p>
          <p>${techniques[state.finish]?.finish||'Cuir d’origine'}</p><nav>${button('walk','Retour','primary')}${button('workshop','Atelier du gant')}</nav></section>`);
         playActivation('quick');break;
-      case 'duel':
-        save(); actions.launch('city-'+focus.index+'-'+state.deck,stake);break;
+      case 'engage':if(view==='versus')duel();break;
+      case 'duel':if(view==='prepare')duel();break;
       case 'reset':restore(freshCircuit());break;
       case 'export':download('tournoi-dix-etoiles.json',encodeCircuit(state));break;
       case 'import':$('input[type=file]').click();break;
     }
   }
   on(root,'click',e=>{
+    if(paused)return;
     const b=e.target.closest('button');
     if(!b)return;
-    if(b.dataset.visit!==undefined)travel(venues[Number(b.dataset.visit)]);
+    if(b.dataset.visit!==undefined)travel(allVenues[Number(b.dataset.visit)]);
     else command(b.dataset.city);
   });
   on(root,'change',async e=>{
@@ -300,20 +533,40 @@ export function startCity(root,state,result,actions){
     if(el.type==='file'){
       const f=el.files[0];el.value='';
       if(!f)return;
+      if(view==='profile'){
+        let next;
+        try{next=f.size<=65536&&readSurvey(await f.text());}catch{}
+        if(view==='profile'&&!dead){
+          if(!next){alert.textContent='Ce fichier ne contient pas les quatre vues complètes.';return;}
+          comparison=next;
+          diagnostics();
+        }
+        return;
+      }
       let next;
       try{next=f.size<=2_000_000&&readCircuit(await f.text());}catch{next=null;}
       if(!dead&&view==='account')restore(next);
-    }else if(el.name==='city-deck'){state.deck=el.value;describePrize();save();}
+    }else if(el.name==='city-shot'){
+      photo.shot=el.value;
+      photo.yaw=photo.pitch=0;
+      $('[name=city-avatar]').disabled=photo.shot!=='here';
+    }else if(el.name==='city-avatar'){photo.avatar=el.checked;}
+    else if(el.name==='city-time'){photo.light=el.value;}
+    else if(el.name==='city-weather'){photo.weather=el.value;}
+    else if(el.name==='city-deck'){state.deck=el.value;describePrize();save();}
     else if(el.name==='stake'){stake=Number(el.value);describeRisk();}
   });
+  on(root,'input',e=>{if(e.target.name==='city-focal')photo.focal=Number(e.target.value);});
   on(root,'keydown',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(paused||e.ctrlKey||e.altKey||e.metaKey)return;
     const key=e.key.toLowerCase();
     if(key==='escape'){e.preventDefault();if(!e.repeat)back();return;}
-    if(!state||!stage||e.repeat&&['e','m','g'].includes(key))return;
+    if(!state||!stage||e.repeat&&['e','m','g','p','c'].includes(key))return;
+    if(key==='c'&&view==='trails'){walk();return;}
+    if(key==='c'&&view==='walk'){command('trails');return;}
     if(key==='m'&&view==='map'||key==='g'&&view==='glove'){walk();return;}
     if(view!=='walk')return;
-    if(key==='m')plan();else if(key==='g')command('glove');else if(key==='e')interact();
+    if(key==='p')command('photo');else if(key==='m')plan();else if(key==='g')command('glove');else if(key==='e')interact();
     else if(['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown','shift','j','l'].includes(key)){
       keys.add(key);e.preventDefault();
     }
@@ -321,13 +574,48 @@ export function startCity(root,state,result,actions){
   function dispose(){
     dead=true;
     stopMeasurement();
+    canvasController?.abort();
     controller.abort(); cancelAnimationFrame(frame);
     if(state)save();
     stage?.dispose(); root.replaceChildren();
   }
-  if(!state){account();return {dispose};}
-  try { stage=createCityStage(canvas,state,reduced); }
-  catch{plan();return {dispose};}
+  const session={
+    dispose,
+    pause(){
+      paused=true;
+      stopMeasurement();
+      release();
+      cancelAnimationFrame(frame);
+      root.setAttribute('aria-busy','true');
+      save();
+    },
+    resume(){
+      if(dead)return;
+      root.removeAttribute('aria-busy');
+      paused=false;
+      dirty=true;
+      if(stage)refresh();
+    }
+  };
+  if(!state){account();return session;}
+  const v=cityEntry(result?.id)?.venue;
+  // The player can explore elsewhere while a Duel is suspended. Stage
+  // its result at the actual venue, without moving nearby duelists or
+  // overwriting the saved position for an archive replay.
+  if(v&&distance(state.spot,v)>3.15){
+    state.spot=gate(v);
+    save();
+  }
+  try {
+    stage=createCityStage(canvas,state,reduced);
+  }catch(error){console.warn('Cité 3D indisponible, passage au plan interactif.',error);}
+  if(!stage){
+    if(result?.arrival)ferries.landing();
+    else if(v&&result.winner==='player')film(v);
+    else if(v)talk(v,result.summary);
+    else plan();
+    return session;
+  }
   const moveStick=e=>{
     const r=stick.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,z=e.clientY-r.top-r.height/2;
     const scale=Math.max(r.width*.38,Math.hypot(x,z));
@@ -337,29 +625,88 @@ export function startCity(root,state,result,actions){
   on(stick,'pointerdown',e=>{root.focus();stick.setPointerCapture(e.pointerId);moveStick(e);});
   on(stick,'pointermove',e=>{if(joystick?.id===e.pointerId)moveStick(e);});
   on(stick,'lostpointercapture',()=>{joystick=null;stick.firstElementChild.style.transform='';});
-  on(canvas,'pointerdown',e=>{
-    if(view!=='walk')return;
-    root.focus();drag={x:e.clientX,y:e.clientY,yaw,id:e.pointerId};
-    canvas.setPointerCapture(e.pointerId);
-  });
-  on(canvas,'pointermove',e=>{if(drag?.id===e.pointerId)yaw=drag.yaw+(e.clientX-drag.x)*.007;});
-  on(canvas,'pointerup',e=>{
-    if(drag?.id!==e.pointerId)return;
-    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)travel(stage.pick(e.clientX,e.clientY));
-    drag=null;
-  });
-  on(canvas,'lostpointercapture',()=>{drag=null;});
-  on(canvas,'wheel',e=>{zoom=Math.max(.58,Math.min(1.63,zoom+e.deltaY*.001));});
+  function bindCanvas(){
+    canvasController?.abort();
+    canvasController=new AbortController();
+    const connect=(event,listener)=>canvas.addEventListener(event,listener,{signal:canvasController.signal});
+    connect('pointerdown',e=>{
+      if(view!=='walk'&&view!=='photo')return;
+      if(view==='photo'){
+        drag={x:e.clientX,y:e.clientY,yaw:photo.yaw,pitch:photo.pitch,id:e.pointerId};
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      root.focus();drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId};
+      canvas.setPointerCapture(e.pointerId);
+    });
+    connect('pointermove',e=>{if(drag?.id===e.pointerId){
+        if(view==='photo'){
+          photo.yaw=drag.yaw+(e.clientX-drag.x)*.0063;
+          photo.pitch=Math.max(-.86,Math.min(.86,drag.pitch+(e.clientY-drag.y)*.0037));
+          return;
+        }
+        yaw=drag.yaw+(e.clientX-drag.x)*.007;
+        pitch=Math.max(-.33,Math.min(.78,drag.pitch+(e.clientY-drag.y)*.0037));
+      }});
+    connect('pointerup',e=>{
+      if(drag?.id!==e.pointerId)return;
+      if(view==='walk'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)travel(stage.pick(e.clientX,e.clientY));
+      drag=null;
+    });
+    connect('lostpointercapture',()=>{drag=null;});
+    connect('wheel',e=>{
+      if(view==='photo'){
+        photo.focal=Math.max(.76,Math.min(1.85,photo.focal-e.deltaY*.0006));
+        $('[name=city-focal]').value=photo.focal;
+        return;
+      }
+      zoom=Math.max(.58,Math.min(1.63,zoom+e.deltaY*.001));});
+    connect('webglcontextlost',e=>{
+      e.preventDefault();
+      if(view==='survey')diagnostics();
+      stopMeasurement();lost=true;release();save();refresh();
+      alert.textContent='Affichage interrompu. Votre position est conservée.';
+    });
+    connect('webglcontextrestored',()=>{lost=false;dirty=true;save();refresh();});
+  }
+  bindCanvas();
+  function switchQuality(mode){
+    if(!Object.hasOwn(renderModes,mode)||mode===stage.metrics().mode)return;
+    const next=canvas.cloneNode(false);
+    canvas.before(next);
+    let nextStage;
+    try{
+      nextStage=createCityStage(next,state,reduced,mode);
+      nextStage.setWeather(stage.weather);
+      nextStage.draw('profile',null,yaw,zoom,0,0,pitch);
+      if(nextStage.context().isContextLost())throw new Error('WebGL');
+    }catch{
+      nextStage?.dispose();
+      next.remove();
+      alert.textContent='Ce mode est indisponible. Le réglage précédent est conservé.';
+      return;
+    }
+    const original=stage,previous=canvas;
+    canvas=next;
+    stage=nextStage;
+    bindCanvas();
+    previous.remove();
+    original.dispose();
+    lost=false;
+    report=null;
+    diagnostics();
+    refresh();
+    try { localStorage.setItem(cityQualityKey,mode); }
+    catch {alert.textContent='Réglage actif pour cette session seulement.';}
+  }
   on(window,'keyup',e=>keys.delete(e.key.toLowerCase()));
   on(window,'blur',release);
   on(window,'pagehide',save);
-  on(document,'visibilitychange',()=>{stopMeasurement();release();save();refresh();});
-  on(canvas,'webglcontextlost',e=>{
-    e.preventDefault();stopMeasurement();lost=true;release();save();refresh();
-    alert.textContent='Affichage interrompu. Votre position est conservée.';
+  on(document,'visibilitychange',()=>{
+    if(view==='survey')diagnostics();
+    stopMeasurement();release();save();refresh();
   });
-  on(canvas,'webglcontextrestored',()=>{lost=false;dirty=true;save();refresh();});
-  function move(dt){
+  function move(dt,guidedDt){
     const press=(...names)=>Number(names.some(k=>keys.has(k)));
     yaw+=(press('j')-press('l'))*dt*2;
     const dx=press('arrowright','d')-press('arrowleft','q','a')+(joystick?.x||0);
@@ -371,12 +718,15 @@ export function startCity(root,state,result,actions){
       const c=Math.cos(yaw),s=Math.sin(yaw);
       state.spot=streetMove(p,(c*dx+s*dz)*speed,(c*dz-s*dx)*speed,state.champion);
     }else if(destination){
-      const q=path[0],d=distance(p,q),speed=dt*10;
+      const q=path[0],d=distance(p,q),speed=guidedDt*10;
       if(d<=speed){
         state.spot=path.shift();
         if(!path.length){
           const v=destination; destination=null;
-          if(v.title){yaw=0;save();talk(v);return;}
+          if(v.title){
+            yaw=v.kind==='club'?Math.PI:v.kind==='display'?-Math.sign(v.x)*Math.PI/2:0;
+            save();talk(v);return;
+          }
         }
       }else{
         const x=q.x-p.x,z=q.z-p.z;
@@ -385,34 +735,68 @@ export function startCity(root,state,result,actions){
       }
     }
     stride+=distance(p,state.spot);
-    if(stride>=1.8){stride%=1.8;playHarbourSound('step');}
-    update();
+    if(stride>=1.8){stride%=1.8;playHarbourSound(onBridge(state.spot)||onPier(state.spot)?'bridge':'step');}
+    update(false);
   }
-  function refresh(){last=0;cancelAnimationFrame(frame);if(!document.hidden&&!lost)frame=requestAnimationFrame(animate);}
+  function refresh(){last=0;cancelAnimationFrame(frame);if(!document.hidden&&!lost&&!paused)frame=requestAnimationFrame(animate);}
   function animate(now){
-    if(dead||lost||document.hidden)return;
-    const dt=last?Math.min(.15,(now-last)/1000):0;
-    last=now;elapsed+=dt;
+    if(dead||lost||paused||document.hidden)return;
+    const guidedDt=last?Math.min(.45,(now-last)/1000):0;
+    const dt=Math.min(.15,guidedDt);
+    last=now;
+    if(view!=='dawn'||!journal.paused)elapsed+=guidedDt;
+    if(view==='dawn')journal.tick(elapsed);
+    if(view==='confluence')valley.tick(elapsed);
     if(view==='rail')transit.tick(elapsed);
-    if(view==='walk')move(dt);
+    if(view==='crossing')ferries.tick(elapsed);
+    if(view==='strait'){
+      ferries.sail(elapsed);
+      if(dead)return;
+    }
+    if(view==='walk')move(dt,guidedDt);
+    if(view==='walk'&&now>=nextRain&&forecast(stage.weather,state)==='rain'&&!sheltered(state.spot)){
+      nextRain=now+1040;
+      playHarbourSound('rain');
+    }
+    if(view==='versus'){
+      $('progress').value=elapsed;
+      if(elapsed>=encounterTime){duel();return;}
+      if(cue===0&&elapsed>=.58){cue=1;playActivation('quick',-.41);}
+      if(cue===1&&elapsed>=1.13){cue=2;playActivation('field',.41);}
+      if(cue===2&&elapsed>=3.55){cue=3;playHarbourSound('bloom');}
+    }
     if(view==='film'){
       $('progress').value=elapsed;
-      if(elapsed>=7)walk();
+      if(elapsed>=7){if(focus?.memory)archive();else walk();}
     }
-    if(dirty||['walk','talk','film','glove','rail','site','station'].includes(view)){
+    if(view==='survey'){
+      const point=profile.view;
+      if(focus!==point){
+        focus=point;
+        $('.city-caption h2').textContent=point.title;
+      }
+      $('progress').value=profile.progress;
+    }
+    if(dirty||view==='dawn'&&!journal.paused||['survey','walk','talk','film','versus','glove','rail','site','station','vista','dock','crossing','strait','landing','photo','store','valley','confluence'].includes(view)){
       profile?.begin();
-      stage.draw(view,focus,yaw,zoom,elapsed,dt);
+      stage.draw(view,focus,yaw,zoom,elapsed,dt,pitch,view==='walk'?marks:[],!!profile);
       dirty=false;
       const sample=profile?.end(now);
-      if(sample){report=sample;diagnostics();}
+      if(sample){
+        if(view==='survey'){
+          if(!sample.changed){survey=sample;comparison=null;}
+        }else report=sample;
+        diagnostics();
+        if(sample.changed)alert.textContent='Taille d’affichage modifiée. Relancez le parcours pour comparer les mêmes vues.';
+      }
     }
     frame=requestAnimationFrame(animate);
   }
-  const v=cityEntry(result?.id)?.venue;
-  if(v&&result.winner==='player')film(v);
+  if(result?.arrival)ferries.landing();
+  else if(v&&result.winner==='player')film(v);
   else if(v)talk(v,result.summary);
   else if(!state.intro)film();
   else walk();
   refresh();
-  return {dispose};
+  return session;
 }

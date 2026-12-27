@@ -125,7 +125,7 @@ test('four independent visits, including repeat visits, leave the tournament unc
 test('3D monorail shots follow the train on each trip and the ray targets only local stops',()=>{
   const scene=new T.Scene(),train=new T.Group(),state=freshCircuit();
   const routes=createCityRoutes({scene,train,state,reduced:false,add:(shape,...values)=>{
-    assert.ok(['box','tube','tile','star','orb'].includes(shape));
+    assert.ok(['box','tube','tile','star','orb','cone','leaf','rock','trunk','column','coin'].includes(shape));
     assert.ok(values.slice(0,7).every(Number.isFinite));
   }});
   const camera=new T.PerspectiveCamera(),eye=new T.Vector3(),aim=new T.Vector3(),hero={root:new T.Group()};

@@ -49,7 +49,7 @@ def tour(browser, url, output, width):
         cmd('walk')
         cmd('glove')
         cmd('workshop')
-        assert panel.locator('[data-city^=equip-]:disabled').count()==2
+        assert panel.locator('[data-city^=equip-]:disabled').count()==5
         cmd('equip-three-dragons')
         view('glove')
         assert 'Trinité de saphir' in panel.inner_text()
@@ -61,7 +61,10 @@ def tour(browser, url, output, width):
         cmd('site-summit')
         view('rail')
         shot('train')
-        cmd('rail-arrive')
+        # Reduced motion takes only two seconds. Let the train arrive
+        # automatically on mobile and test the skip control on desktop.
+        if width>=600:
+            cmd('rail-arrive')
         view('site')
         page.wait_for_timeout(2900)
         assert 'ÉPILOGUE' in panel.inner_text().upper()
