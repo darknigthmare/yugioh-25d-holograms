@@ -28,7 +28,7 @@ function projection(entry){
   root.name='Projection';
   root.rotation.y=player?2.16:-.51;
   model.traverse(o=>{o.castShadow=false;});
-  // A zone has a pitch of 2.25 m. Use its true width and the radial
+  // A zone has a pitch of 2.25 scene units. Use its true width and the radial
   // footprint of the whole pose, including wings and tails. A long tail
   // must not push the head into the row in front of the card.
   const box=new T.Box3().setFromObject(model);
@@ -45,6 +45,17 @@ function projection(entry){
 }
 
 // An optional pair of campaign actors can share the layer with the models.
+export function castOccludesField(camera,bounds){
+  if(!bounds)return false;
+  const origin=camera.getWorldPosition(new T.Vector3()),target=new T.Vector3(),hit=new T.Vector3();
+  const ray=new T.Ray();ray.origin.copy(origin);
+  for(const z of [-7.2,-3.4,0,3.4,7.2])for(const x of [-4.5,-2.25,0,2.25,4.5]){
+    target.set(x,.7,z);ray.direction.subVectors(target,origin).normalize();
+    if(ray.intersectBox(bounds,hit)&&origin.distanceTo(hit)<origin.distanceTo(target)-.05)return true;
+  }
+  return false;
+}
+
 export function createPublicDuelModels(scene,people=[],contact=null){
   const crowd=new T.Group();
   crowd.name=people.length?'Duel de campagne':'Projections du Duel';
@@ -81,11 +92,13 @@ export function createPublicDuelModels(scene,people=[],contact=null){
     for(const [index,member] of people.entries()){
       const owner=index===0?'player':'opponent';
       const {group}=member;
-      projected.copy(group.position);projected.y+=2.95;
+      projected.copy(group.position);projected.y+=member.focusY??2.95;
       projected.project(camera);
       // The console lens can be closer than the player's hand. Do not
       // let a stray sleeve appear at the very edge in that view.
-      group.visible=Math.abs(projected.x)<1.07&&projected.z<1&&Math.abs(projected.y)<1.12;
+      const occludes=castOccludesField(camera,member.bodyOcclusion);
+      group.userData.occludesCards=occludes;
+      group.visible=!occludes&&Math.abs(projected.x)<1.07&&projected.z<1&&Math.abs(projected.y)<1.12;
       if(group.visible)member.paint(clock,summary?.[owner+'LP']??null,signals.get(owner)?.getGestureState(),entries);
     }
     for(const {lod} of figures.values())lod.update(camera,height);

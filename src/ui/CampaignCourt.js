@@ -1,5 +1,7 @@
 import { Vector3 } from 'three';
 import { sizeBuffer } from './CampaignResources.js';
+import { courtDimensions,castCourtDimensions } from '../content/CampaignCourtLayout.js';
+export { courtDimensions,castCourtDimensions };
 
 const up = new Vector3(0,1,0);
 
@@ -8,11 +10,8 @@ const up = new Vector3(0,1,0);
 // Apply one similarity transform to both the eye and the viewing ray.
 // In particular, changing the viewport never stretches a ground texture.
 export function courtPose(site,source,eye,aim,flight=null,island=false){
-  const angle=flight?.deckAngle??Math.atan2(eye.x-aim.x,eye.z-aim.z);
-  const indoors=!island&&!flight&&(site.index===3||site.index===4);
-  const dome=!island&&site.index===7;
-  const scale=flight?(site.locator?.tower?.48:.193):dome?.174:indoors?.165:.213;
-  const height=flight?(site.locator?.tower?2.45:.74):dome?.99:indoors?.85:1.75;
+  const {scale,height,angle:fixedAngle}=courtDimensions(site,flight,island);
+  const angle=fixedAngle??flight?.deckAngle??Math.atan2(eye.x-aim.x,eye.z-aim.z);
   const x=flight?flight.x+Math.sin(angle)*1.59:site.x;
   const z=flight?flight.z+Math.cos(angle)*1.59:site.z;
   eye.copy(source.position).multiplyScalar(scale).applyAxisAngle(up,angle);

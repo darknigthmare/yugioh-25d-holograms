@@ -1,6 +1,11 @@
 .riding-hud{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:18px;pointer-events:none;color:#edf8ff;font-family:Inter,Arial,sans-serif}
 .riding-hud header,.riding-hud footer{pointer-events:none;display:flex;gap:12px;align-items:center;justify-content:space-between}
 .riding-hud header{align-items:flex-start}
+.riding-hud header>div{min-width:0;max-width:60%}
+.ride-machine-picker{pointer-events:auto;display:grid;gap:3px;max-width:360px;margin-top:8px;font-size:10px;color:#d4e6f4}
+.ride-machine-picker select{min-width:0;max-width:100%;width:100%;min-height:44px;background:#10293cf2;color:#edf8ff;border:1px solid #6395bc88;border-radius:6px;padding:8px;font:600 11px/1.2 Inter,Arial,sans-serif}
+.ride-machine-picker option,.ride-machine-picker optgroup{background:#102436;color:#edf8ff}
+.ride-machine-picker select:focus-visible{outline:3px solid #ffe7a4;outline-offset:3px}
 .riding-hud h2{margin:4px 0;font:750 clamp(18px,3vw,30px)/1.08 Inter,Arial,sans-serif;text-shadow:0 2px 6px #000}
 .riding-hud small{color:#c5dcf4;text-shadow:0 1px 5px #000}
 .riding-hud nav,.ride-pedals,.ride-rules{pointer-events:auto}

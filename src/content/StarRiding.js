@@ -1,9 +1,8 @@
 // Distances are local to the circuit. Driving never changes a campaign save.
 export const ridingCircuit=Object.freeze({radius:28,straight:120,width:11,length:240+56*Math.PI});
-export const ridingMachines=Object.freeze([
-  Object.freeze({id:'yusei-go',name:'Yusei Go',series:'5D’s',color:0xb72034,reference:'https://yugipedia.com/wiki/Yusei_Go'}),
-  Object.freeze({id:'wheel-of-fortune',name:'Wheel of Fortune',series:'5D’s',color:0xf4eee7,reference:'https://yugipedia.com/wiki/Wheel_of_Fortune'})
-]);
+import { ridingMachines,runnerProfile } from './StarRidingCatalogue.js';
+export { ridingMachines,runnerProfile } from './StarRidingCatalogue.js';
+export const ridingLaneLimit=machine=>Math.max(.35,Math.min(4.1,ridingCircuit.width/2-runnerProfile(machine).width/2-.55));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const number=(v,f=0)=>Number.isFinite(v)?v:f;
 export function ridingPoint(distance,lane=0){
@@ -39,7 +38,8 @@ export function ridingStep(p,dt,keys=new Set(),controls={}){
     p.distance=(p.distance+travelled)%ridingCircuit.length;
     p.travel+=travelled;p.elapsed+=step;
     p.steer+=(steer-p.steer)*(1-Math.exp(-step*8));
-    p.lane=clamp(p.lane+p.steer*Math.min(4.6,p.speed*.18)*step,-4.1,4.1);
+    const edge=ridingLaneLimit(p.machine);
+    p.lane=clamp(p.lane+p.steer*Math.min(4.6,p.speed*.18)*step,-edge,edge);
     time-=step;
   }
   return p.speed>.001;

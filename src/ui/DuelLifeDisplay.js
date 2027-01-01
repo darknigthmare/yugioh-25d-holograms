@@ -1,5 +1,5 @@
 export const lifeDisplays=Object.freeze([
-  ['tcg','TCG'],['dm','Duel Monsters'],['gx','GX'],['5ds',"5D’s"],['zexal','ZEXAL']
+  ['tcg','TCG'],['dm','Duel Monsters'],['dm-tv','Duel Monsters · TV 4Kids'],['gx','GX'],['5ds',"5D’s"],['zexal','ZEXAL']
 ].map(([id,label])=>Object.freeze({id,label})));
 export const lifeDisplayKey='ygo_duel_life_display_v1';
 export function readLifeDisplay(win=globalThis.window){
@@ -15,4 +15,8 @@ export function saveLifeDisplay(win,id){
   if(!lifeDisplays.some(e=>e.id===id))return false;
   applyLifeDisplay(win?.document?.querySelector('.app-container'),id);
   try{win.localStorage.setItem(lifeDisplayKey,id);return true;}catch{return false;}
+}
+export function fitLifeDisplayNumber(element,value){
+  const count=String(value).replace(/\D/g,'').length;
+  element?.style?.setProperty?.('--lp-fit',String(Math.min(1,4/Math.max(1,count))));
 }

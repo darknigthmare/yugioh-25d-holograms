@@ -784,6 +784,17 @@
         </section>
         <button type="button" id="btn-settings-avatars" class="btn">CHOISIR MON AVATAR</button>
         <button type="button" id="btn-settings-token-atlas" class="btn">EXPLORER LES JETONS</button>
+        <fieldset class="duel-presentation-settings">
+          <legend>AFFICHAGE DU DUEL</legend>
+          <label for="select-life-display">Compteur de points de vie</label>
+          <select id="select-life-display" class="search-input"></select>
+          <div id="life-display-preview" class="life-display-preview" aria-label="Aperçu du compteur avec 2 000 points de vie">
+            <div class="lp-display-wrapper"><span class="lp-value">2000</span></div>
+          </div>
+          <label class="gazer-option"><input id="toggle-duel-gazer" type="checkbox">Duel Gazer · vision AR en Vue Réelle</label>
+          <p class="modal-inline-help">La vision AR affiche les hologrammes et informations publiques. Le choix du compteur conserve les points de vie réels du Duel.</p>
+          <p id="duel-presentation-status" class="modal-inline-help" role="status"></p>
+        </fieldset>
         <div class="settings-form">
           <label for="input-card-back">DOS DE CARTE PERSONNALISÉ (URL) :</label>
           <input type="url" id="input-card-back" class="search-input settings-url-input" placeholder="https://example.com/cardback.png" aria-describedby="card-back-help">

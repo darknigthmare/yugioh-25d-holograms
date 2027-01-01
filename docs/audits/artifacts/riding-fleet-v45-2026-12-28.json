@@ -1,0 +1,8702 @@
+[
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20243,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-go-chase.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 47,
+      "triangles": 15729,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-go-pilot.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20243,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/wheel-of-fortune-chase.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17409,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/wheel-of-fortune-pilot.jpg"
+  },
+  {
+    "id": "blackbird",
+    "name": "Blackbird",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22539,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-chase.jpg"
+  },
+  {
+    "id": "blackbird",
+    "name": "Blackbird",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18025,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-pilot.jpg"
+  },
+  {
+    "id": "bloody-kiss",
+    "name": "Bloody Kiss",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22707,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bloody-kiss-chase.jpg"
+  },
+  {
+    "id": "bloody-kiss",
+    "name": "Bloody Kiss",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18193,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bloody-kiss-pilot.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 66,
+      "triangles": 23711,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/delta-eagle-chase.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18045,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/delta-eagle-pilot.jpg"
+  },
+  {
+    "id": "giganto-l",
+    "name": "Giganto L",
+    "family": "dark",
+    "owner": "Kalin Kessler",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22267,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/giganto-l-chase.jpg"
+  },
+  {
+    "id": "giganto-l",
+    "name": "Giganto L",
+    "family": "dark",
+    "owner": "Kalin Kessler",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 19169,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/giganto-l-pilot.jpg"
+  },
+  {
+    "id": "minerva",
+    "name": "Minerva",
+    "family": "minerva",
+    "owner": "Carly Carmine",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22323,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/minerva-chase.jpg"
+  },
+  {
+    "id": "minerva",
+    "name": "Minerva",
+    "family": "minerva",
+    "owner": "Carly Carmine",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 19225,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/minerva-pilot.jpg"
+  },
+  {
+    "id": "sturm-und-drang",
+    "name": "Sturm und Drang",
+    "family": "horse",
+    "owner": "Sherry LeBlanc",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22355,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sturm-und-drang-chase.jpg"
+  },
+  {
+    "id": "sturm-und-drang",
+    "name": "Sturm und Drang",
+    "family": "horse",
+    "owner": "Sherry LeBlanc",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17841,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sturm-und-drang-pilot.jpg"
+  },
+  {
+    "id": "machine-day-breaker",
+    "name": "Machine Day Breaker",
+    "family": "salvage",
+    "owner": "Team Taiyo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22307,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/machine-day-breaker-chase.jpg"
+  },
+  {
+    "id": "machine-day-breaker",
+    "name": "Machine Day Breaker",
+    "family": "salvage",
+    "owner": "Team Taiyo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17793,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/machine-day-breaker-pilot.jpg"
+  },
+  {
+    "id": "terrible-omen",
+    "name": "Terrible Omen \u00b7 T 666",
+    "family": "trike",
+    "owner": "Primo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 67,
+      "triangles": 23841,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/terrible-omen-chase.jpg"
+  },
+  {
+    "id": "terrible-omen",
+    "name": "Terrible Omen \u00b7 T 666",
+    "family": "trike",
+    "owner": "Primo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18487,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/terrible-omen-pilot.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 26871,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/trinidart-ouroboros-chase.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 22065,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/trinidart-ouroboros-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-alpha",
+    "name": "Deep Fissure Alpha",
+    "family": "fissure",
+    "owner": "Nicolas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22635,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-alpha-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-alpha",
+    "name": "Deep Fissure Alpha",
+    "family": "fissure",
+    "owner": "Nicolas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18409,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-alpha-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-beta",
+    "name": "Deep Fissure Beta",
+    "family": "fissure",
+    "owner": "Hermann",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22635,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-beta-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-beta",
+    "name": "Deep Fissure Beta",
+    "family": "fissure",
+    "owner": "Hermann",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18409,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-beta-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-gamma",
+    "name": "Deep Fissure Gamma",
+    "family": "fissure",
+    "owner": "Hans",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22635,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-gamma-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-gamma",
+    "name": "Deep Fissure Gamma",
+    "family": "fissure",
+    "owner": "Hans",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18409,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/deep-fissure-gamma-pilot.jpg"
+  },
+  {
+    "id": "monoceros-andre",
+    "name": "Monoceros \u00b7 Andre",
+    "family": "unicorn",
+    "owner": "Andre",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22369,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-andre-chase.jpg"
+  },
+  {
+    "id": "monoceros-andre",
+    "name": "Monoceros \u00b7 Andre",
+    "family": "unicorn",
+    "owner": "Andre",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17855,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-andre-pilot.jpg"
+  },
+  {
+    "id": "monoceros-breo",
+    "name": "Monoceros \u00b7 Breo",
+    "family": "unicorn",
+    "owner": "Breo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22369,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-breo-chase.jpg"
+  },
+  {
+    "id": "monoceros-breo",
+    "name": "Monoceros \u00b7 Breo",
+    "family": "unicorn",
+    "owner": "Breo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17855,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-breo-pilot.jpg"
+  },
+  {
+    "id": "monoceros-jean",
+    "name": "Monoceros \u00b7 Jean",
+    "family": "unicorn",
+    "owner": "Jean",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22369,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-jean-chase.jpg"
+  },
+  {
+    "id": "monoceros-jean",
+    "name": "Monoceros \u00b7 Jean",
+    "family": "unicorn",
+    "owner": "Jean",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17855,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/monoceros-jean-pilot.jpg"
+  },
+  {
+    "id": "valhallander-halldor",
+    "name": "Valhallander \u00b7 Halldor",
+    "family": "norse",
+    "owner": "Halldor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22515,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-halldor-chase.jpg"
+  },
+  {
+    "id": "valhallander-halldor",
+    "name": "Valhallander \u00b7 Halldor",
+    "family": "norse",
+    "owner": "Halldor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18001,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-halldor-pilot.jpg"
+  },
+  {
+    "id": "valhallander-brodor",
+    "name": "Valhallander \u00b7 Brodor",
+    "family": "norse",
+    "owner": "Brodor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22515,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-brodor-chase.jpg"
+  },
+  {
+    "id": "valhallander-brodor",
+    "name": "Valhallander \u00b7 Brodor",
+    "family": "norse",
+    "owner": "Brodor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18001,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-brodor-pilot.jpg"
+  },
+  {
+    "id": "valhallander-dragan",
+    "name": "Valhallander \u00b7 Dragan",
+    "family": "norse",
+    "owner": "Dragan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22515,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-dragan-chase.jpg"
+  },
+  {
+    "id": "valhallander-dragan",
+    "name": "Valhallander \u00b7 Dragan",
+    "family": "norse",
+    "owner": "Dragan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18001,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/valhallander-dragan-pilot.jpg"
+  },
+  {
+    "id": "the-beast",
+    "name": "The Beast",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 79,
+      "triangles": 28415,
+      "reflection": null,
+      "geometries": 75,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/the-beast-chase.jpg"
+  },
+  {
+    "id": "the-beast",
+    "name": "The Beast",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 50,
+      "triangles": 18105,
+      "reflection": null,
+      "geometries": 75,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/the-beast-pilot.jpg"
+  },
+  {
+    "id": "the-beast-dark",
+    "name": "The Beast \u00b7 Dark Signer",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 79,
+      "triangles": 28535,
+      "reflection": null,
+      "geometries": 75,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/the-beast-dark-chase.jpg"
+  },
+  {
+    "id": "the-beast-dark",
+    "name": "The Beast \u00b7 Dark Signer",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 50,
+      "triangles": 18225,
+      "reflection": null,
+      "geometries": 75,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/the-beast-dark-pilot.jpg"
+  },
+  {
+    "id": "yusei-first",
+    "name": "Premier Duel Runner de Yusei",
+    "family": "prototype",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-first-chase.jpg"
+  },
+  {
+    "id": "yusei-first",
+    "name": "Premier Duel Runner de Yusei",
+    "family": "prototype",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-first-pilot.jpg"
+  },
+  {
+    "id": "sector-security",
+    "name": "Duel Runner de la S\u00e9curit\u00e9",
+    "family": "security",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22251,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sector-security-chase.jpg"
+  },
+  {
+    "id": "sector-security",
+    "name": "Duel Runner de la S\u00e9curit\u00e9",
+    "family": "security",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17737,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sector-security-pilot.jpg"
+  },
+  {
+    "id": "hunter-pace",
+    "name": "Duel Runner de Hunter Pace",
+    "family": "chopper",
+    "owner": "Hunter Pace",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 61,
+      "triangles": 22359,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/hunter-pace-chase.jpg"
+  },
+  {
+    "id": "hunter-pace",
+    "name": "Duel Runner de Hunter Pace",
+    "family": "chopper",
+    "owner": "Hunter Pace",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 19261,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/hunter-pace-pilot.jpg"
+  },
+  {
+    "id": "bolt-tanner",
+    "name": "Duel Runner de Bolt Tanner",
+    "family": "roadster",
+    "owner": "Bolt Tanner",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bolt-tanner-chase.jpg"
+  },
+  {
+    "id": "bolt-tanner",
+    "name": "Duel Runner de Bolt Tanner",
+    "family": "roadster",
+    "owner": "Bolt Tanner",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bolt-tanner-pilot.jpg"
+  },
+  {
+    "id": "blister-aero",
+    "name": "Duel Runner de Blister et Aero",
+    "family": "sidecar",
+    "owner": "Blister / Aero",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 67,
+      "triangles": 23803,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blister-aero-chase.jpg"
+  },
+  {
+    "id": "blister-aero",
+    "name": "Duel Runner de Blister et Aero",
+    "family": "sidecar",
+    "owner": "Blister / Aero",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18161,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blister-aero-pilot.jpg"
+  },
+  {
+    "id": "security-tag",
+    "name": "V\u00e9hicule de Tag Duel de la S\u00e9curit\u00e9",
+    "family": "van",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 25279,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/security-tag-chase.jpg"
+  },
+  {
+    "id": "security-tag",
+    "name": "V\u00e9hicule de Tag Duel de la S\u00e9curit\u00e9",
+    "family": "van",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 19753,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/security-tag-pilot.jpg"
+  },
+  {
+    "id": "goodwin-daedalus",
+    "name": "Duel Runner du pont Daedalus",
+    "family": "vintage",
+    "owner": "Rex Goodwin",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 61,
+      "triangles": 22235,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-daedalus-chase.jpg"
+  },
+  {
+    "id": "goodwin-daedalus",
+    "name": "Duel Runner du pont Daedalus",
+    "family": "vintage",
+    "owner": "Rex Goodwin",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 51,
+      "triangles": 18009,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-daedalus-pilot.jpg"
+  },
+  {
+    "id": "ghost",
+    "name": "Prototype de Ghost",
+    "family": "roadster",
+    "owner": "Ghost",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/ghost-chase.jpg"
+  },
+  {
+    "id": "ghost",
+    "name": "Prototype de Ghost",
+    "family": "roadster",
+    "owner": "Ghost",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/ghost-pilot.jpg"
+  },
+  {
+    "id": "elsworth",
+    "name": "Duel Runner d\u2019Elsworth",
+    "family": "car",
+    "owner": "Elsworth",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22363,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/elsworth-chase.jpg"
+  },
+  {
+    "id": "elsworth",
+    "name": "Duel Runner d\u2019Elsworth",
+    "family": "car",
+    "owner": "Elsworth",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 55,
+      "triangles": 19185,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/elsworth-pilot.jpg"
+  },
+  {
+    "id": "dobocle",
+    "name": "Duel Runner de Dobocle",
+    "family": "roadster",
+    "owner": "Dobocle",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/dobocle-chase.jpg"
+  },
+  {
+    "id": "dobocle",
+    "name": "Duel Runner de Dobocle",
+    "family": "roadster",
+    "owner": "Dobocle",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/dobocle-pilot.jpg"
+  },
+  {
+    "id": "akiza-prototype",
+    "name": "Prototype d\u2019Akiza",
+    "family": "prototype",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-prototype-chase.jpg"
+  },
+  {
+    "id": "akiza-prototype",
+    "name": "Prototype d\u2019Akiza",
+    "family": "prototype",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-prototype-pilot.jpg"
+  },
+  {
+    "id": "license-exam",
+    "name": "Duel Runner d\u2019examen",
+    "family": "prototype",
+    "owner": "Candidats au permis",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/license-exam-chase.jpg"
+  },
+  {
+    "id": "license-exam",
+    "name": "Duel Runner d\u2019examen",
+    "family": "prototype",
+    "owner": "Candidats au permis",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/license-exam-pilot.jpg"
+  },
+  {
+    "id": "civilian-new-domino",
+    "name": "Duel Runner civil de New Domino",
+    "family": "roadster",
+    "owner": "Habitant de New Domino",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22271,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/civilian-new-domino-chase.jpg"
+  },
+  {
+    "id": "civilian-new-domino",
+    "name": "Duel Runner civil de New Domino",
+    "family": "roadster",
+    "owner": "Habitant de New Domino",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17757,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/civilian-new-domino-pilot.jpg"
+  },
+  {
+    "id": "bruno-compact",
+    "name": "Petit Duel Runner de Bruno",
+    "family": "scooter",
+    "owner": "Bruno",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 61,
+      "triangles": 22247,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bruno-compact-chase.jpg"
+  },
+  {
+    "id": "bruno-compact",
+    "name": "Petit Duel Runner de Bruno",
+    "family": "scooter",
+    "owner": "Bruno",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 50,
+      "triangles": 17733,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bruno-compact-pilot.jpg"
+  },
+  {
+    "id": "radley-gang",
+    "name": "Duel Runner du gang de Radley",
+    "family": "chopper",
+    "owner": "Gang de Radley",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 61,
+      "triangles": 22359,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/radley-gang-chase.jpg"
+  },
+  {
+    "id": "radley-gang",
+    "name": "Duel Runner du gang de Radley",
+    "family": "chopper",
+    "owner": "Gang de Radley",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 19261,
+      "reflection": null,
+      "geometries": 58,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/radley-gang-pilot.jpg"
+  },
+  {
+    "id": "lawton",
+    "name": "Duel Runner de Lawton",
+    "family": "drill",
+    "owner": "Lawton",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22481,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/lawton-chase.jpg"
+  },
+  {
+    "id": "lawton",
+    "name": "Duel Runner de Lawton",
+    "family": "drill",
+    "owner": "Lawton",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 19383,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/lawton-pilot.jpg"
+  },
+  {
+    "id": "bolton-px3a",
+    "name": "PX3A",
+    "family": "booster",
+    "owner": "Bolton",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22207,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bolton-px3a-chase.jpg"
+  },
+  {
+    "id": "bolton-px3a",
+    "name": "PX3A",
+    "family": "booster",
+    "owner": "Bolton",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 17981,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bolton-px3a-pilot.jpg"
+  },
+  {
+    "id": "team-white-tiger",
+    "name": "Duel Runner de Team White Tiger",
+    "family": "tiger",
+    "owner": "Team White Tiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22475,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-white-tiger-chase.jpg"
+  },
+  {
+    "id": "team-white-tiger",
+    "name": "Duel Runner de Team White Tiger",
+    "family": "tiger",
+    "owner": "Team White Tiger",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 55,
+      "triangles": 19297,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-white-tiger-pilot.jpg"
+  },
+  {
+    "id": "team-lightning",
+    "name": "Duel Runner de Team Lightning",
+    "family": "streamlined",
+    "owner": "Team Lightning",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-lightning-chase.jpg"
+  },
+  {
+    "id": "team-lightning",
+    "name": "Duel Runner de Team Lightning",
+    "family": "streamlined",
+    "owner": "Team Lightning",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-lightning-pilot.jpg"
+  },
+  {
+    "id": "team-white-wind",
+    "name": "Duel Runner de Team White Wind",
+    "family": "blade",
+    "owner": "Team White Wind",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22315,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-white-wind-chase.jpg"
+  },
+  {
+    "id": "team-white-wind",
+    "name": "Duel Runner de Team White Wind",
+    "family": "blade",
+    "owner": "Team White Wind",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18089,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-white-wind-pilot.jpg"
+  },
+  {
+    "id": "team-burning",
+    "name": "Duel Runner de Team Burning",
+    "family": "flame",
+    "owner": "Team Burning",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22267,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-burning-chase.jpg"
+  },
+  {
+    "id": "team-burning",
+    "name": "Duel Runner de Team Burning",
+    "family": "flame",
+    "owner": "Team Burning",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18041,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/team-burning-pilot.jpg"
+  },
+  {
+    "id": "greiger-sidecar",
+    "name": "Second Duel Runner de Greiger",
+    "family": "sidecar",
+    "owner": "Greiger, Annie et Max",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 67,
+      "triangles": 23859,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/greiger-sidecar-chase.jpg"
+  },
+  {
+    "id": "greiger-sidecar",
+    "name": "Second Duel Runner de Greiger",
+    "family": "sidecar",
+    "owner": "Greiger, Annie et Max",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18217,
+      "reflection": null,
+      "geometries": 63,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/greiger-sidecar-pilot.jpg"
+  },
+  {
+    "id": "jakob-chariot",
+    "name": "Duel Runner de Jakob",
+    "family": "chariot",
+    "owner": "Jakob",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 25607,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/jakob-chariot-chase.jpg"
+  },
+  {
+    "id": "jakob-chariot",
+    "name": "Duel Runner de Jakob",
+    "family": "chariot",
+    "owner": "Jakob",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 50,
+      "triangles": 18105,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/jakob-chariot-pilot.jpg"
+  },
+  {
+    "id": "johnny-opponent",
+    "name": "Duel Runner fus\u00e9e",
+    "family": "rocket",
+    "owner": "Adversaire de Johnny",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22219,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/johnny-opponent-chase.jpg"
+  },
+  {
+    "id": "johnny-opponent",
+    "name": "Duel Runner fus\u00e9e",
+    "family": "rocket",
+    "owner": "Adversaire de Johnny",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 17993,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/johnny-opponent-pilot.jpg"
+  },
+  {
+    "id": "yusei-wrgp",
+    "name": "Yusei Go \u00b7 WRGP",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 23095,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-wrgp-chase.jpg"
+  },
+  {
+    "id": "yusei-wrgp",
+    "name": "Yusei Go \u00b7 WRGP",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18581,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-wrgp-pilot.jpg"
+  },
+  {
+    "id": "yusei-wing",
+    "name": "Yusei Go \u00b7 Ailes d\u2019Aporia",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 23351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-wing-chase.jpg"
+  },
+  {
+    "id": "yusei-wing",
+    "name": "Yusei Go \u00b7 Ailes d\u2019Aporia",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-wing-pilot.jpg"
+  },
+  {
+    "id": "yusei-zone",
+    "name": "Yusei Go \u00b7 Futur de Z-one",
+    "family": "yusei",
+    "owner": "Z-one",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 23187,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-zone-chase.jpg"
+  },
+  {
+    "id": "yusei-zone",
+    "name": "Yusei Go \u00b7 Futur de Z-one",
+    "family": "yusei",
+    "owner": "Z-one",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18673,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-zone-pilot.jpg"
+  },
+  {
+    "id": "fortune-volcanic",
+    "name": "Volcanic Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20243,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/fortune-volcanic-chase.jpg"
+  },
+  {
+    "id": "fortune-volcanic",
+    "name": "Volcanic Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17409,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/fortune-volcanic-pilot.jpg"
+  },
+  {
+    "id": "blackbird-volcanic",
+    "name": "Blackbird \u00b7 WRGP",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22539,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-volcanic-chase.jpg"
+  },
+  {
+    "id": "blackbird-volcanic",
+    "name": "Blackbird \u00b7 WRGP",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18025,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-volcanic-pilot.jpg"
+  },
+  {
+    "id": "bloody-kiss-wrgp",
+    "name": "Bloody Kiss \u00b7 WRGP",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22707,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bloody-kiss-wrgp-chase.jpg"
+  },
+  {
+    "id": "bloody-kiss-wrgp",
+    "name": "Bloody Kiss \u00b7 WRGP",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18193,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/bloody-kiss-wrgp-pilot.jpg"
+  },
+  {
+    "id": "paradox",
+    "name": "Duel Runner de Paradox",
+    "family": "paradox",
+    "owner": "Paradox",
+    "series": "Bonds Beyond Time",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 26107,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/paradox-chase.jpg"
+  },
+  {
+    "id": "paradox",
+    "name": "Duel Runner de Paradox",
+    "family": "paradox",
+    "owner": "Paradox",
+    "series": "Bonds Beyond Time",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 21289,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/paradox-pilot.jpg"
+  },
+  {
+    "id": "omega-hawk",
+    "name": "Omega Hawk",
+    "family": "eagle",
+    "owner": "Misaki",
+    "series": "Over the Nexus",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 66,
+      "triangles": 23711,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/omega-hawk-chase.jpg"
+  },
+  {
+    "id": "omega-hawk",
+    "name": "Omega Hawk",
+    "family": "eagle",
+    "owner": "Misaki",
+    "series": "Over the Nexus",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18045,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/omega-hawk-pilot.jpg"
+  },
+  {
+    "id": "destiny-clown",
+    "name": "Destiny Clown",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22623,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/destiny-clown-chase.jpg"
+  },
+  {
+    "id": "destiny-clown",
+    "name": "Destiny Clown",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18109,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/destiny-clown-pilot.jpg"
+  },
+  {
+    "id": "destiny-clown-game",
+    "name": "Destiny Clown \u00b7 Wheelie Breakers",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22571,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/destiny-clown-game-chase.jpg"
+  },
+  {
+    "id": "destiny-clown-game",
+    "name": "Destiny Clown \u00b7 Wheelie Breakers",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18057,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/destiny-clown-game-pilot.jpg"
+  },
+  {
+    "id": "akiza-wheelie",
+    "name": "Duel Runner virtuel d\u2019Akiza",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22707,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-wheelie-chase.jpg"
+  },
+  {
+    "id": "akiza-wheelie",
+    "name": "Duel Runner virtuel d\u2019Akiza",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18193,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-wheelie-pilot.jpg"
+  },
+  {
+    "id": "leo-wheelie",
+    "name": "Duel Runner virtuel de Leo",
+    "family": "small",
+    "owner": "Leo",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/leo-wheelie-chase.jpg"
+  },
+  {
+    "id": "leo-wheelie",
+    "name": "Duel Runner virtuel de Leo",
+    "family": "small",
+    "owner": "Leo",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/leo-wheelie-pilot.jpg"
+  },
+  {
+    "id": "luna-wheelie",
+    "name": "Duel Runner virtuel de Luna",
+    "family": "small",
+    "owner": "Luna",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22431,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/luna-wheelie-chase.jpg"
+  },
+  {
+    "id": "luna-wheelie",
+    "name": "Duel Runner virtuel de Luna",
+    "family": "small",
+    "owner": "Luna",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17917,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/luna-wheelie-pilot.jpg"
+  },
+  {
+    "id": "armstrong-wheelie",
+    "name": "Duel Runner de Mr Armstrong",
+    "family": "security",
+    "owner": "Mr Armstrong",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22251,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/armstrong-wheelie-chase.jpg"
+  },
+  {
+    "id": "armstrong-wheelie",
+    "name": "Duel Runner de Mr Armstrong",
+    "family": "security",
+    "owner": "Mr Armstrong",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17737,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/armstrong-wheelie-pilot.jpg"
+  },
+  {
+    "id": "gill-wheelie",
+    "name": "Duel Runner de Gill Randsborg",
+    "family": "knight",
+    "owner": "Gill Randsborg",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22471,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/gill-wheelie-chase.jpg"
+  },
+  {
+    "id": "gill-wheelie",
+    "name": "Duel Runner de Gill Randsborg",
+    "family": "knight",
+    "owner": "Gill Randsborg",
+    "series": "Wheelie Breakers",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17957,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/gill-wheelie-pilot.jpg"
+  },
+  {
+    "id": "sect-ant",
+    "name": "Premier Duel Runner de Sect",
+    "family": "ant",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22683,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sect-ant-chase.jpg"
+  },
+  {
+    "id": "sect-ant",
+    "name": "Premier Duel Runner de Sect",
+    "family": "ant",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18457,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sect-ant-pilot.jpg"
+  },
+  {
+    "id": "sect-second",
+    "name": "Second Duel Runner de Sect",
+    "family": "mantis",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22843,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sect-second-chase.jpg"
+  },
+  {
+    "id": "sect-second",
+    "name": "Second Duel Runner de Sect",
+    "family": "mantis",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 53,
+      "triangles": 18617,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sect-second-pilot.jpg"
+  },
+  {
+    "id": "ran-kobayakawa",
+    "name": "Duel Runner de Ran Kobayakawa",
+    "family": "streamlined",
+    "owner": "Ran Kobayakawa",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/ran-kobayakawa-chase.jpg"
+  },
+  {
+    "id": "ran-kobayakawa",
+    "name": "Duel Runner de Ran Kobayakawa",
+    "family": "streamlined",
+    "owner": "Ran Kobayakawa",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/ran-kobayakawa-pilot.jpg"
+  },
+  {
+    "id": "tiger-eyes",
+    "name": "Duel Runner de Tiger Eyes",
+    "family": "tiger",
+    "owner": "Tiger Eyes",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22475,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tiger-eyes-chase.jpg"
+  },
+  {
+    "id": "tiger-eyes",
+    "name": "Duel Runner de Tiger Eyes",
+    "family": "tiger",
+    "owner": "Tiger Eyes",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 55,
+      "triangles": 19297,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tiger-eyes-pilot.jpg"
+  },
+  {
+    "id": "leo-luna-manga",
+    "name": "Duel Runner de Leo et Luna",
+    "family": "dragon",
+    "owner": "Leo et Luna",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22343,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/leo-luna-manga-chase.jpg"
+  },
+  {
+    "id": "leo-luna-manga",
+    "name": "Duel Runner de Leo et Luna",
+    "family": "dragon",
+    "owner": "Leo et Luna",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17829,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/leo-luna-manga-pilot.jpg"
+  },
+  {
+    "id": "akiza-manga",
+    "name": "Duel Runner d\u2019Akiza \u00b7 Manga",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22707,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-manga-chase.jpg"
+  },
+  {
+    "id": "akiza-manga",
+    "name": "Duel Runner d\u2019Akiza \u00b7 Manga",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18193,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/akiza-manga-pilot.jpg"
+  },
+  {
+    "id": "goodwin-manga",
+    "name": "Phoenix Whirlwind de Goodwin",
+    "family": "monowheel",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20291,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-manga-chase.jpg"
+  },
+  {
+    "id": "goodwin-manga",
+    "name": "Phoenix Whirlwind de Goodwin",
+    "family": "monowheel",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17457,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-manga-pilot.jpg"
+  },
+  {
+    "id": "goodwin-ancient",
+    "name": "Duel Runner ancien de Goodwin",
+    "family": "ancient",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 25767,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-ancient-chase.jpg"
+  },
+  {
+    "id": "goodwin-ancient",
+    "name": "Duel Runner ancien de Goodwin",
+    "family": "ancient",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 20937,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/goodwin-ancient-pilot.jpg"
+  },
+  {
+    "id": "speed-loader",
+    "name": "Speed Loader",
+    "family": "loader",
+    "owner": "Thunder Spark",
+    "series": "ZEXAL",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22451,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/speed-loader-chase.jpg"
+  },
+  {
+    "id": "speed-loader",
+    "name": "Speed Loader",
+    "family": "loader",
+    "owner": "Thunder Spark",
+    "series": "ZEXAL",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 55,
+      "triangles": 19273,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/speed-loader-pilot.jpg"
+  },
+  {
+    "id": "tk2000ps",
+    "name": "TK2000PS",
+    "family": "hornet",
+    "owner": "Yugo et Rin",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22415,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tk2000ps-chase.jpg"
+  },
+  {
+    "id": "tk2000ps",
+    "name": "TK2000PS",
+    "family": "hornet",
+    "owner": "Yugo et Rin",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17901,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tk2000ps-pilot.jpg"
+  },
+  {
+    "id": "fortune-arcv",
+    "name": "Phoenix Whirlwind \u00b7 HOF-01/R",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20499,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/fortune-arcv-chase.jpg"
+  },
+  {
+    "id": "fortune-arcv",
+    "name": "Phoenix Whirlwind \u00b7 HOF-01/R",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17665,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/fortune-arcv-pilot.jpg"
+  },
+  {
+    "id": "blackbird-arcv",
+    "name": "Blackbird \u00b7 ARC-V",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22539,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-arcv-chase.jpg"
+  },
+  {
+    "id": "blackbird-arcv",
+    "name": "Blackbird \u00b7 ARC-V",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18025,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/blackbird-arcv-pilot.jpg"
+  },
+  {
+    "id": "duel-chaser",
+    "name": "Duel Runner des Duel Chasers",
+    "family": "security",
+    "owner": "Duel Chasers",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22263,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/duel-chaser-chase.jpg"
+  },
+  {
+    "id": "duel-chaser",
+    "name": "Duel Runner des Duel Chasers",
+    "family": "security",
+    "owner": "Duel Chasers",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17749,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/duel-chaser-pilot.jpg"
+  },
+  {
+    "id": "shay-arcv",
+    "name": "Duel Runner de Shay",
+    "family": "heavy",
+    "owner": "Shay Obsidian",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/shay-arcv-chase.jpg"
+  },
+  {
+    "id": "shay-arcv",
+    "name": "Duel Runner de Shay",
+    "family": "heavy",
+    "owner": "Shay Obsidian",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/shay-arcv-pilot.jpg"
+  },
+  {
+    "id": "dennis-arcv",
+    "name": "Duel Runner de Dennis",
+    "family": "streamlined",
+    "owner": "Dennis McField",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/dennis-arcv-chase.jpg"
+  },
+  {
+    "id": "dennis-arcv",
+    "name": "Duel Runner de Dennis",
+    "family": "streamlined",
+    "owner": "Dennis McField",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/dennis-arcv-pilot.jpg"
+  },
+  {
+    "id": "yuya-arcv",
+    "name": "Duel Runner de Yuya",
+    "family": "streamlined",
+    "owner": "Yuya Sakaki",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yuya-arcv-chase.jpg"
+  },
+  {
+    "id": "yuya-arcv",
+    "name": "Duel Runner de Yuya",
+    "family": "streamlined",
+    "owner": "Yuya Sakaki",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yuya-arcv-pilot.jpg"
+  },
+  {
+    "id": "gong-arcv",
+    "name": "Duel Runner de Gong",
+    "family": "heavy",
+    "owner": "Gong Strong",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/gong-arcv-chase.jpg"
+  },
+  {
+    "id": "gong-arcv",
+    "name": "Duel Runner de Gong",
+    "family": "heavy",
+    "owner": "Gong Strong",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/gong-arcv-pilot.jpg"
+  },
+  {
+    "id": "moon-shadow-arcv",
+    "name": "Duel Runner de Moon Shadow",
+    "family": "heavy",
+    "owner": "Moon Shadow",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/moon-shadow-arcv-chase.jpg"
+  },
+  {
+    "id": "moon-shadow-arcv",
+    "name": "Duel Runner de Moon Shadow",
+    "family": "heavy",
+    "owner": "Moon Shadow",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/moon-shadow-arcv-pilot.jpg"
+  },
+  {
+    "id": "shinji-arcv",
+    "name": "Duel Runner de Shinji",
+    "family": "swept",
+    "owner": "Shinji Weber",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22379,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/shinji-arcv-chase.jpg"
+  },
+  {
+    "id": "shinji-arcv",
+    "name": "Duel Runner de Shinji",
+    "family": "swept",
+    "owner": "Shinji Weber",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17865,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/shinji-arcv-pilot.jpg"
+  },
+  {
+    "id": "zuzu-arcv",
+    "name": "Duel Runner de Zuzu",
+    "family": "swept",
+    "owner": "Zuzu Boyle",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22379,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/zuzu-arcv-chase.jpg"
+  },
+  {
+    "id": "zuzu-arcv",
+    "name": "Duel Runner de Zuzu",
+    "family": "swept",
+    "owner": "Zuzu Boyle",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17865,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/zuzu-arcv-pilot.jpg"
+  },
+  {
+    "id": "chojiro-arcv",
+    "name": "Duel Runner de Chojiro",
+    "family": "heavy",
+    "owner": "Chojiro Tokumatsu",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/chojiro-arcv-chase.jpg"
+  },
+  {
+    "id": "chojiro-arcv",
+    "name": "Duel Runner de Chojiro",
+    "family": "heavy",
+    "owner": "Chojiro Tokumatsu",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/chojiro-arcv-pilot.jpg"
+  },
+  {
+    "id": "tony-arcv",
+    "name": "Duel Runner de Tony",
+    "family": "heavy",
+    "owner": "Tony Zomboni",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tony-arcv-chase.jpg"
+  },
+  {
+    "id": "tony-arcv",
+    "name": "Duel Runner de Tony",
+    "family": "heavy",
+    "owner": "Tony Zomboni",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/tony-arcv-pilot.jpg"
+  },
+  {
+    "id": "celina-arcv",
+    "name": "Duel Runner de Celina",
+    "family": "streamlined",
+    "owner": "Celina",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22351,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/celina-arcv-chase.jpg"
+  },
+  {
+    "id": "celina-arcv",
+    "name": "Duel Runner de Celina",
+    "family": "streamlined",
+    "owner": "Celina",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17837,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/celina-arcv-pilot.jpg"
+  },
+  {
+    "id": "sylvio-arcv",
+    "name": "Duel Runner de Sylvio",
+    "family": "heavy",
+    "owner": "Sylvio Sawatari",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22387,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sylvio-arcv-chase.jpg"
+  },
+  {
+    "id": "sylvio-arcv",
+    "name": "Duel Runner de Sylvio",
+    "family": "heavy",
+    "owner": "Sylvio Sawatari",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 54,
+      "triangles": 18825,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sylvio-arcv-pilot.jpg"
+  },
+  {
+    "id": "damon-arcv",
+    "name": "Duel Runner de Damon",
+    "family": "swept",
+    "owner": "Damon Lopez",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 63,
+      "triangles": 22379,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/damon-arcv-chase.jpg"
+  },
+  {
+    "id": "damon-arcv",
+    "name": "Duel Runner de Damon",
+    "family": "swept",
+    "owner": "Damon Lopez",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17865,
+      "reflection": null,
+      "geometries": 59,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/damon-arcv-pilot.jpg"
+  },
+  {
+    "id": "sergey-arcv",
+    "name": "Duel Runner de Sergey",
+    "family": "sergey",
+    "owner": "Sergey Volkov",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 25831,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sergey-arcv-chase.jpg"
+  },
+  {
+    "id": "sergey-arcv",
+    "name": "Duel Runner de Sergey",
+    "family": "sergey",
+    "owner": "Sergey Volkov",
+    "series": "ARC-V",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18905,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/sergey-arcv-pilot.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79776,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-go-chase.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 71,
+      "triangles": 60144,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-go-pilot.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79680,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/wheel-of-fortune-chase.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 76,
+      "triangles": 64192,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/wheel-of-fortune-pilot.jpg"
+  },
+  {
+    "id": "blackbird",
+    "name": "Blackbird",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-chase.jpg"
+  },
+  {
+    "id": "blackbird",
+    "name": "Blackbird",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-pilot.jpg"
+  },
+  {
+    "id": "bloody-kiss",
+    "name": "Bloody Kiss",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 93308,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bloody-kiss-chase.jpg"
+  },
+  {
+    "id": "bloody-kiss",
+    "name": "Bloody Kiss",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 73652,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bloody-kiss-pilot.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 99,
+      "triangles": 97852,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/delta-eagle-chase.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 75052,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/delta-eagle-pilot.jpg"
+  },
+  {
+    "id": "giganto-l",
+    "name": "Giganto L",
+    "family": "dark",
+    "owner": "Kalin Kessler",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89500,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/giganto-l-chase.jpg"
+  },
+  {
+    "id": "giganto-l",
+    "name": "Giganto L",
+    "family": "dark",
+    "owner": "Kalin Kessler",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 85,
+      "triangles": 73596,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/giganto-l-pilot.jpg"
+  },
+  {
+    "id": "minerva",
+    "name": "Minerva",
+    "family": "minerva",
+    "owner": "Carly Carmine",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89996,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/minerva-chase.jpg"
+  },
+  {
+    "id": "minerva",
+    "name": "Minerva",
+    "family": "minerva",
+    "owner": "Carly Carmine",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 85,
+      "triangles": 74044,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/minerva-pilot.jpg"
+  },
+  {
+    "id": "sturm-und-drang",
+    "name": "Sturm und Drang",
+    "family": "horse",
+    "owner": "Sherry LeBlanc",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sturm-und-drang-chase.jpg"
+  },
+  {
+    "id": "sturm-und-drang",
+    "name": "Sturm und Drang",
+    "family": "horse",
+    "owner": "Sherry LeBlanc",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70700,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sturm-und-drang-pilot.jpg"
+  },
+  {
+    "id": "machine-day-breaker",
+    "name": "Machine Day Breaker",
+    "family": "salvage",
+    "owner": "Team Taiyo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89804,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/machine-day-breaker-chase.jpg"
+  },
+  {
+    "id": "machine-day-breaker",
+    "name": "Machine Day Breaker",
+    "family": "salvage",
+    "owner": "Team Taiyo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70148,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/machine-day-breaker-pilot.jpg"
+  },
+  {
+    "id": "terrible-omen",
+    "name": "Terrible Omen \u00b7 T 666",
+    "family": "trike",
+    "owner": "Primo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 101,
+      "triangles": 97804,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/terrible-omen-chase.jpg"
+  },
+  {
+    "id": "terrible-omen",
+    "name": "Terrible Omen \u00b7 T 666",
+    "family": "trike",
+    "owner": "Primo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 87,
+      "triangles": 76436,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/terrible-omen-pilot.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 111228,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/trinidart-ouroboros-chase.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 95,
+      "triangles": 91476,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/trinidart-ouroboros-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-alpha",
+    "name": "Deep Fissure Alpha",
+    "family": "fissure",
+    "owner": "Nicolas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92148,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-alpha-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-alpha",
+    "name": "Deep Fissure Alpha",
+    "family": "fissure",
+    "owner": "Nicolas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 73524,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-alpha-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-beta",
+    "name": "Deep Fissure Beta",
+    "family": "fissure",
+    "owner": "Hermann",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92148,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-beta-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-beta",
+    "name": "Deep Fissure Beta",
+    "family": "fissure",
+    "owner": "Hermann",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 73524,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-beta-pilot.jpg"
+  },
+  {
+    "id": "deep-fissure-gamma",
+    "name": "Deep Fissure Gamma",
+    "family": "fissure",
+    "owner": "Hans",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92148,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-gamma-chase.jpg"
+  },
+  {
+    "id": "deep-fissure-gamma",
+    "name": "Deep Fissure Gamma",
+    "family": "fissure",
+    "owner": "Hans",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 73524,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/deep-fissure-gamma-pilot.jpg"
+  },
+  {
+    "id": "monoceros-andre",
+    "name": "Monoceros \u00b7 Andre",
+    "family": "unicorn",
+    "owner": "Andre",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90388,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-andre-chase.jpg"
+  },
+  {
+    "id": "monoceros-andre",
+    "name": "Monoceros \u00b7 Andre",
+    "family": "unicorn",
+    "owner": "Andre",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70756,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-andre-pilot.jpg"
+  },
+  {
+    "id": "monoceros-breo",
+    "name": "Monoceros \u00b7 Breo",
+    "family": "unicorn",
+    "owner": "Breo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90388,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-breo-chase.jpg"
+  },
+  {
+    "id": "monoceros-breo",
+    "name": "Monoceros \u00b7 Breo",
+    "family": "unicorn",
+    "owner": "Breo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70756,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-breo-pilot.jpg"
+  },
+  {
+    "id": "monoceros-jean",
+    "name": "Monoceros \u00b7 Jean",
+    "family": "unicorn",
+    "owner": "Jean",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90388,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-jean-chase.jpg"
+  },
+  {
+    "id": "monoceros-jean",
+    "name": "Monoceros \u00b7 Jean",
+    "family": "unicorn",
+    "owner": "Jean",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70756,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/monoceros-jean-pilot.jpg"
+  },
+  {
+    "id": "valhallander-halldor",
+    "name": "Valhallander \u00b7 Halldor",
+    "family": "norse",
+    "owner": "Halldor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-halldor-chase.jpg"
+  },
+  {
+    "id": "valhallander-halldor",
+    "name": "Valhallander \u00b7 Halldor",
+    "family": "norse",
+    "owner": "Halldor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-halldor-pilot.jpg"
+  },
+  {
+    "id": "valhallander-brodor",
+    "name": "Valhallander \u00b7 Brodor",
+    "family": "norse",
+    "owner": "Brodor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-brodor-chase.jpg"
+  },
+  {
+    "id": "valhallander-brodor",
+    "name": "Valhallander \u00b7 Brodor",
+    "family": "norse",
+    "owner": "Brodor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-brodor-pilot.jpg"
+  },
+  {
+    "id": "valhallander-dragan",
+    "name": "Valhallander \u00b7 Dragan",
+    "family": "norse",
+    "owner": "Dragan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-dragan-chase.jpg"
+  },
+  {
+    "id": "valhallander-dragan",
+    "name": "Valhallander \u00b7 Dragan",
+    "family": "norse",
+    "owner": "Dragan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/valhallander-dragan-pilot.jpg"
+  },
+  {
+    "id": "the-beast",
+    "name": "The Beast",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 125,
+      "triangles": 121148,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 75,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/the-beast-chase.jpg"
+  },
+  {
+    "id": "the-beast",
+    "name": "The Beast",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 95,
+      "triangles": 86916,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 75,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/the-beast-pilot.jpg"
+  },
+  {
+    "id": "the-beast-dark",
+    "name": "The Beast \u00b7 Dark Signer",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 125,
+      "triangles": 121388,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 75,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/the-beast-dark-chase.jpg"
+  },
+  {
+    "id": "the-beast-dark",
+    "name": "The Beast \u00b7 Dark Signer",
+    "family": "beast",
+    "owner": "Greiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 95,
+      "triangles": 87156,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 75,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/the-beast-dark-pilot.jpg"
+  },
+  {
+    "id": "yusei-first",
+    "name": "Premier Duel Runner de Yusei",
+    "family": "prototype",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90108,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-first-chase.jpg"
+  },
+  {
+    "id": "yusei-first",
+    "name": "Premier Duel Runner de Yusei",
+    "family": "prototype",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-first-pilot.jpg"
+  },
+  {
+    "id": "sector-security",
+    "name": "Duel Runner de la S\u00e9curit\u00e9",
+    "family": "security",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89316,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sector-security-chase.jpg"
+  },
+  {
+    "id": "sector-security",
+    "name": "Duel Runner de la S\u00e9curit\u00e9",
+    "family": "security",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 69684,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sector-security-pilot.jpg"
+  },
+  {
+    "id": "hunter-pace",
+    "name": "Duel Runner de Hunter Pace",
+    "family": "chopper",
+    "owner": "Hunter Pace",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 90,
+      "triangles": 90832,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/hunter-pace-chase.jpg"
+  },
+  {
+    "id": "hunter-pace",
+    "name": "Duel Runner de Hunter Pace",
+    "family": "chopper",
+    "owner": "Hunter Pace",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 74952,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/hunter-pace-pilot.jpg"
+  },
+  {
+    "id": "bolt-tanner",
+    "name": "Duel Runner de Bolt Tanner",
+    "family": "roadster",
+    "owner": "Bolt Tanner",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90084,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bolt-tanner-chase.jpg"
+  },
+  {
+    "id": "bolt-tanner",
+    "name": "Duel Runner de Bolt Tanner",
+    "family": "roadster",
+    "owner": "Bolt Tanner",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bolt-tanner-pilot.jpg"
+  },
+  {
+    "id": "blister-aero",
+    "name": "Duel Runner de Blister et Aero",
+    "family": "sidecar",
+    "owner": "Blister / Aero",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 101,
+      "triangles": 97608,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blister-aero-chase.jpg"
+  },
+  {
+    "id": "blister-aero",
+    "name": "Duel Runner de Blister et Aero",
+    "family": "sidecar",
+    "owner": "Blister / Aero",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 86,
+      "triangles": 75328,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blister-aero-pilot.jpg"
+  },
+  {
+    "id": "security-tag",
+    "name": "V\u00e9hicule de Tag Duel de la S\u00e9curit\u00e9",
+    "family": "van",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 104728,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/security-tag-chase.jpg"
+  },
+  {
+    "id": "security-tag",
+    "name": "V\u00e9hicule de Tag Duel de la S\u00e9curit\u00e9",
+    "family": "van",
+    "owner": "Sector Security",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 91,
+      "triangles": 79800,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/security-tag-pilot.jpg"
+  },
+  {
+    "id": "goodwin-daedalus",
+    "name": "Duel Runner du pont Daedalus",
+    "family": "vintage",
+    "owner": "Rex Goodwin",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 90,
+      "triangles": 89976,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-daedalus-chase.jpg"
+  },
+  {
+    "id": "goodwin-daedalus",
+    "name": "Duel Runner du pont Daedalus",
+    "family": "vintage",
+    "owner": "Rex Goodwin",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 78,
+      "triangles": 70344,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-daedalus-pilot.jpg"
+  },
+  {
+    "id": "ghost",
+    "name": "Prototype de Ghost",
+    "family": "roadster",
+    "owner": "Ghost",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90084,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/ghost-chase.jpg"
+  },
+  {
+    "id": "ghost",
+    "name": "Prototype de Ghost",
+    "family": "roadster",
+    "owner": "Ghost",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/ghost-pilot.jpg"
+  },
+  {
+    "id": "elsworth",
+    "name": "Duel Runner d\u2019Elsworth",
+    "family": "car",
+    "owner": "Elsworth",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90116,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/elsworth-chase.jpg"
+  },
+  {
+    "id": "elsworth",
+    "name": "Duel Runner d\u2019Elsworth",
+    "family": "car",
+    "owner": "Elsworth",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 74076,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/elsworth-pilot.jpg"
+  },
+  {
+    "id": "dobocle",
+    "name": "Duel Runner de Dobocle",
+    "family": "roadster",
+    "owner": "Dobocle",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90084,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/dobocle-chase.jpg"
+  },
+  {
+    "id": "dobocle",
+    "name": "Duel Runner de Dobocle",
+    "family": "roadster",
+    "owner": "Dobocle",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/dobocle-pilot.jpg"
+  },
+  {
+    "id": "akiza-prototype",
+    "name": "Prototype d\u2019Akiza",
+    "family": "prototype",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90108,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-prototype-chase.jpg"
+  },
+  {
+    "id": "akiza-prototype",
+    "name": "Prototype d\u2019Akiza",
+    "family": "prototype",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-prototype-pilot.jpg"
+  },
+  {
+    "id": "license-exam",
+    "name": "Duel Runner d\u2019examen",
+    "family": "prototype",
+    "owner": "Candidats au permis",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90108,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/license-exam-chase.jpg"
+  },
+  {
+    "id": "license-exam",
+    "name": "Duel Runner d\u2019examen",
+    "family": "prototype",
+    "owner": "Candidats au permis",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/license-exam-pilot.jpg"
+  },
+  {
+    "id": "civilian-new-domino",
+    "name": "Duel Runner civil de New Domino",
+    "family": "roadster",
+    "owner": "Habitant de New Domino",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90084,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/civilian-new-domino-chase.jpg"
+  },
+  {
+    "id": "civilian-new-domino",
+    "name": "Duel Runner civil de New Domino",
+    "family": "roadster",
+    "owner": "Habitant de New Domino",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70452,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/civilian-new-domino-pilot.jpg"
+  },
+  {
+    "id": "bruno-compact",
+    "name": "Petit Duel Runner de Bruno",
+    "family": "scooter",
+    "owner": "Bruno",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 90,
+      "triangles": 90072,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bruno-compact-chase.jpg"
+  },
+  {
+    "id": "bruno-compact",
+    "name": "Petit Duel Runner de Bruno",
+    "family": "scooter",
+    "owner": "Bruno",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 78,
+      "triangles": 70416,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bruno-compact-pilot.jpg"
+  },
+  {
+    "id": "radley-gang",
+    "name": "Duel Runner du gang de Radley",
+    "family": "chopper",
+    "owner": "Gang de Radley",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 90,
+      "triangles": 90832,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/radley-gang-chase.jpg"
+  },
+  {
+    "id": "radley-gang",
+    "name": "Duel Runner du gang de Radley",
+    "family": "chopper",
+    "owner": "Gang de Radley",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 74952,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 58,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/radley-gang-pilot.jpg"
+  },
+  {
+    "id": "lawton",
+    "name": "Duel Runner de Lawton",
+    "family": "drill",
+    "owner": "Lawton",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90332,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/lawton-chase.jpg"
+  },
+  {
+    "id": "lawton",
+    "name": "Duel Runner de Lawton",
+    "family": "drill",
+    "owner": "Lawton",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 85,
+      "triangles": 74500,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/lawton-pilot.jpg"
+  },
+  {
+    "id": "bolton-px3a",
+    "name": "PX3A",
+    "family": "booster",
+    "owner": "Bolton",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89260,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bolton-px3a-chase.jpg"
+  },
+  {
+    "id": "bolton-px3a",
+    "name": "PX3A",
+    "family": "booster",
+    "owner": "Bolton",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 70612,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bolton-px3a-pilot.jpg"
+  },
+  {
+    "id": "team-white-tiger",
+    "name": "Duel Runner de Team White Tiger",
+    "family": "tiger",
+    "owner": "Team White Tiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90836,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-white-tiger-chase.jpg"
+  },
+  {
+    "id": "team-white-tiger",
+    "name": "Duel Runner de Team White Tiger",
+    "family": "tiger",
+    "owner": "Team White Tiger",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 74748,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-white-tiger-pilot.jpg"
+  },
+  {
+    "id": "team-lightning",
+    "name": "Duel Runner de Team Lightning",
+    "family": "streamlined",
+    "owner": "Team Lightning",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90300,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-lightning-chase.jpg"
+  },
+  {
+    "id": "team-lightning",
+    "name": "Duel Runner de Team Lightning",
+    "family": "streamlined",
+    "owner": "Team Lightning",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70668,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-lightning-pilot.jpg"
+  },
+  {
+    "id": "team-white-wind",
+    "name": "Duel Runner de Team White Wind",
+    "family": "blade",
+    "owner": "Team White Wind",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90124,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-white-wind-chase.jpg"
+  },
+  {
+    "id": "team-white-wind",
+    "name": "Duel Runner de Team White Wind",
+    "family": "blade",
+    "owner": "Team White Wind",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71476,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-white-wind-pilot.jpg"
+  },
+  {
+    "id": "team-burning",
+    "name": "Duel Runner de Team Burning",
+    "family": "flame",
+    "owner": "Team Burning",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89524,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-burning-chase.jpg"
+  },
+  {
+    "id": "team-burning",
+    "name": "Duel Runner de Team Burning",
+    "family": "flame",
+    "owner": "Team Burning",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 70900,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/team-burning-pilot.jpg"
+  },
+  {
+    "id": "greiger-sidecar",
+    "name": "Second Duel Runner de Greiger",
+    "family": "sidecar",
+    "owner": "Greiger, Annie et Max",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 101,
+      "triangles": 98056,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/greiger-sidecar-chase.jpg"
+  },
+  {
+    "id": "greiger-sidecar",
+    "name": "Second Duel Runner de Greiger",
+    "family": "sidecar",
+    "owner": "Greiger, Annie et Max",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 86,
+      "triangles": 75776,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 63,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/greiger-sidecar-pilot.jpg"
+  },
+  {
+    "id": "jakob-chariot",
+    "name": "Duel Runner de Jakob",
+    "family": "chariot",
+    "owner": "Jakob",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 106956,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/jakob-chariot-chase.jpg"
+  },
+  {
+    "id": "jakob-chariot",
+    "name": "Duel Runner de Jakob",
+    "family": "chariot",
+    "owner": "Jakob",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 87,
+      "triangles": 79508,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/jakob-chariot-pilot.jpg"
+  },
+  {
+    "id": "johnny-opponent",
+    "name": "Duel Runner fus\u00e9e",
+    "family": "rocket",
+    "owner": "Adversaire de Johnny",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89292,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/johnny-opponent-chase.jpg"
+  },
+  {
+    "id": "johnny-opponent",
+    "name": "Duel Runner fus\u00e9e",
+    "family": "rocket",
+    "owner": "Adversaire de Johnny",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 70716,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/johnny-opponent-pilot.jpg"
+  },
+  {
+    "id": "yusei-wrgp",
+    "name": "Yusei Go \u00b7 WRGP",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 94648,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-wrgp-chase.jpg"
+  },
+  {
+    "id": "yusei-wrgp",
+    "name": "Yusei Go \u00b7 WRGP",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 75016,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-wrgp-pilot.jpg"
+  },
+  {
+    "id": "yusei-wing",
+    "name": "Yusei Go \u00b7 Ailes d\u2019Aporia",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 95864,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-wing-chase.jpg"
+  },
+  {
+    "id": "yusei-wing",
+    "name": "Yusei Go \u00b7 Ailes d\u2019Aporia",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 76232,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-wing-pilot.jpg"
+  },
+  {
+    "id": "yusei-zone",
+    "name": "Yusei Go \u00b7 Futur de Z-one",
+    "family": "yusei",
+    "owner": "Z-one",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 95184,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-zone-chase.jpg"
+  },
+  {
+    "id": "yusei-zone",
+    "name": "Yusei Go \u00b7 Futur de Z-one",
+    "family": "yusei",
+    "owner": "Z-one",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 75552,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-zone-pilot.jpg"
+  },
+  {
+    "id": "fortune-volcanic",
+    "name": "Volcanic Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79680,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/fortune-volcanic-chase.jpg"
+  },
+  {
+    "id": "fortune-volcanic",
+    "name": "Volcanic Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 76,
+      "triangles": 64192,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/fortune-volcanic-pilot.jpg"
+  },
+  {
+    "id": "blackbird-volcanic",
+    "name": "Blackbird \u00b7 WRGP",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-volcanic-chase.jpg"
+  },
+  {
+    "id": "blackbird-volcanic",
+    "name": "Blackbird \u00b7 WRGP",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-volcanic-pilot.jpg"
+  },
+  {
+    "id": "bloody-kiss-wrgp",
+    "name": "Bloody Kiss \u00b7 WRGP",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 93308,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bloody-kiss-wrgp-chase.jpg"
+  },
+  {
+    "id": "bloody-kiss-wrgp",
+    "name": "Bloody Kiss \u00b7 WRGP",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 73652,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/bloody-kiss-wrgp-pilot.jpg"
+  },
+  {
+    "id": "paradox",
+    "name": "Duel Runner de Paradox",
+    "family": "paradox",
+    "owner": "Paradox",
+    "series": "Bonds Beyond Time",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 109724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/paradox-chase.jpg"
+  },
+  {
+    "id": "paradox",
+    "name": "Duel Runner de Paradox",
+    "family": "paradox",
+    "owner": "Paradox",
+    "series": "Bonds Beyond Time",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89748,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/paradox-pilot.jpg"
+  },
+  {
+    "id": "omega-hawk",
+    "name": "Omega Hawk",
+    "family": "eagle",
+    "owner": "Misaki",
+    "series": "Over the Nexus",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 99,
+      "triangles": 97852,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/omega-hawk-chase.jpg"
+  },
+  {
+    "id": "omega-hawk",
+    "name": "Omega Hawk",
+    "family": "eagle",
+    "owner": "Misaki",
+    "series": "Over the Nexus",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 75052,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/omega-hawk-pilot.jpg"
+  },
+  {
+    "id": "destiny-clown",
+    "name": "Destiny Clown",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92500,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/destiny-clown-chase.jpg"
+  },
+  {
+    "id": "destiny-clown",
+    "name": "Destiny Clown",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 72868,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/destiny-clown-pilot.jpg"
+  },
+  {
+    "id": "destiny-clown-game",
+    "name": "Destiny Clown \u00b7 Wheelie Breakers",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92340,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/destiny-clown-game-chase.jpg"
+  },
+  {
+    "id": "destiny-clown-game",
+    "name": "Destiny Clown \u00b7 Wheelie Breakers",
+    "family": "clown",
+    "owner": "Lazar",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 72708,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/destiny-clown-game-pilot.jpg"
+  },
+  {
+    "id": "akiza-wheelie",
+    "name": "Duel Runner virtuel d\u2019Akiza",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 93308,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-wheelie-chase.jpg"
+  },
+  {
+    "id": "akiza-wheelie",
+    "name": "Duel Runner virtuel d\u2019Akiza",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 73652,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-wheelie-pilot.jpg"
+  },
+  {
+    "id": "leo-wheelie",
+    "name": "Duel Runner virtuel de Leo",
+    "family": "small",
+    "owner": "Leo",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/leo-wheelie-chase.jpg"
+  },
+  {
+    "id": "leo-wheelie",
+    "name": "Duel Runner virtuel de Leo",
+    "family": "small",
+    "owner": "Leo",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70964,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/leo-wheelie-pilot.jpg"
+  },
+  {
+    "id": "luna-wheelie",
+    "name": "Duel Runner virtuel de Luna",
+    "family": "small",
+    "owner": "Luna",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91132,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/luna-wheelie-chase.jpg"
+  },
+  {
+    "id": "luna-wheelie",
+    "name": "Duel Runner virtuel de Luna",
+    "family": "small",
+    "owner": "Luna",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71476,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/luna-wheelie-pilot.jpg"
+  },
+  {
+    "id": "armstrong-wheelie",
+    "name": "Duel Runner de Mr Armstrong",
+    "family": "security",
+    "owner": "Mr Armstrong",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89316,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/armstrong-wheelie-chase.jpg"
+  },
+  {
+    "id": "armstrong-wheelie",
+    "name": "Duel Runner de Mr Armstrong",
+    "family": "security",
+    "owner": "Mr Armstrong",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 69684,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/armstrong-wheelie-pilot.jpg"
+  },
+  {
+    "id": "gill-wheelie",
+    "name": "Duel Runner de Gill Randsborg",
+    "family": "knight",
+    "owner": "Gill Randsborg",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90876,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/gill-wheelie-chase.jpg"
+  },
+  {
+    "id": "gill-wheelie",
+    "name": "Duel Runner de Gill Randsborg",
+    "family": "knight",
+    "owner": "Gill Randsborg",
+    "series": "Wheelie Breakers",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71268,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/gill-wheelie-pilot.jpg"
+  },
+  {
+    "id": "sect-ant",
+    "name": "Premier Duel Runner de Sect",
+    "family": "ant",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 92764,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sect-ant-chase.jpg"
+  },
+  {
+    "id": "sect-ant",
+    "name": "Premier Duel Runner de Sect",
+    "family": "ant",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 74116,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sect-ant-pilot.jpg"
+  },
+  {
+    "id": "sect-second",
+    "name": "Second Duel Runner de Sect",
+    "family": "mantis",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 93764,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sect-second-chase.jpg"
+  },
+  {
+    "id": "sect-second",
+    "name": "Second Duel Runner de Sect",
+    "family": "mantis",
+    "owner": "Sect",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 75140,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sect-second-pilot.jpg"
+  },
+  {
+    "id": "ran-kobayakawa",
+    "name": "Duel Runner de Ran Kobayakawa",
+    "family": "streamlined",
+    "owner": "Ran Kobayakawa",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90300,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/ran-kobayakawa-chase.jpg"
+  },
+  {
+    "id": "ran-kobayakawa",
+    "name": "Duel Runner de Ran Kobayakawa",
+    "family": "streamlined",
+    "owner": "Ran Kobayakawa",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70668,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/ran-kobayakawa-pilot.jpg"
+  },
+  {
+    "id": "tiger-eyes",
+    "name": "Duel Runner de Tiger Eyes",
+    "family": "tiger",
+    "owner": "Tiger Eyes",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90836,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tiger-eyes-chase.jpg"
+  },
+  {
+    "id": "tiger-eyes",
+    "name": "Duel Runner de Tiger Eyes",
+    "family": "tiger",
+    "owner": "Tiger Eyes",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 74748,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tiger-eyes-pilot.jpg"
+  },
+  {
+    "id": "leo-luna-manga",
+    "name": "Duel Runner de Leo et Luna",
+    "family": "dragon",
+    "owner": "Leo et Luna",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90316,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/leo-luna-manga-chase.jpg"
+  },
+  {
+    "id": "leo-luna-manga",
+    "name": "Duel Runner de Leo et Luna",
+    "family": "dragon",
+    "owner": "Leo et Luna",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70660,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/leo-luna-manga-pilot.jpg"
+  },
+  {
+    "id": "akiza-manga",
+    "name": "Duel Runner d\u2019Akiza \u00b7 Manga",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 93308,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-manga-chase.jpg"
+  },
+  {
+    "id": "akiza-manga",
+    "name": "Duel Runner d\u2019Akiza \u00b7 Manga",
+    "family": "rose",
+    "owner": "Akiza Izinski",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 73652,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/akiza-manga-pilot.jpg"
+  },
+  {
+    "id": "goodwin-manga",
+    "name": "Phoenix Whirlwind de Goodwin",
+    "family": "monowheel",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79776,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-manga-chase.jpg"
+  },
+  {
+    "id": "goodwin-manga",
+    "name": "Phoenix Whirlwind de Goodwin",
+    "family": "monowheel",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 76,
+      "triangles": 64288,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-manga-pilot.jpg"
+  },
+  {
+    "id": "goodwin-ancient",
+    "name": "Duel Runner ancien de Goodwin",
+    "family": "ancient",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 107620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-ancient-chase.jpg"
+  },
+  {
+    "id": "goodwin-ancient",
+    "name": "Duel Runner ancien de Goodwin",
+    "family": "ancient",
+    "owner": "Rex Goodwin",
+    "series": "Manga 5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 87524,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/goodwin-ancient-pilot.jpg"
+  },
+  {
+    "id": "speed-loader",
+    "name": "Speed Loader",
+    "family": "loader",
+    "owner": "Thunder Spark",
+    "series": "ZEXAL",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90564,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/speed-loader-chase.jpg"
+  },
+  {
+    "id": "speed-loader",
+    "name": "Speed Loader",
+    "family": "loader",
+    "owner": "Thunder Spark",
+    "series": "ZEXAL",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 74476,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/speed-loader-pilot.jpg"
+  },
+  {
+    "id": "tk2000ps",
+    "name": "TK2000PS",
+    "family": "hornet",
+    "owner": "Yugo et Rin",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90404,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tk2000ps-chase.jpg"
+  },
+  {
+    "id": "tk2000ps",
+    "name": "TK2000PS",
+    "family": "hornet",
+    "owner": "Yugo et Rin",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70772,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tk2000ps-pilot.jpg"
+  },
+  {
+    "id": "fortune-arcv",
+    "name": "Phoenix Whirlwind \u00b7 HOF-01/R",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 80896,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/fortune-arcv-chase.jpg"
+  },
+  {
+    "id": "fortune-arcv",
+    "name": "Phoenix Whirlwind \u00b7 HOF-01/R",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 76,
+      "triangles": 65408,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/fortune-arcv-pilot.jpg"
+  },
+  {
+    "id": "blackbird-arcv",
+    "name": "Blackbird \u00b7 ARC-V",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 91356,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-arcv-chase.jpg"
+  },
+  {
+    "id": "blackbird-arcv",
+    "name": "Blackbird \u00b7 ARC-V",
+    "family": "bird",
+    "owner": "Crow Hogan",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 71724,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/blackbird-arcv-pilot.jpg"
+  },
+  {
+    "id": "duel-chaser",
+    "name": "Duel Runner des Duel Chasers",
+    "family": "security",
+    "owner": "Duel Chasers",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 89340,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/duel-chaser-chase.jpg"
+  },
+  {
+    "id": "duel-chaser",
+    "name": "Duel Runner des Duel Chasers",
+    "family": "security",
+    "owner": "Duel Chasers",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 69708,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/duel-chaser-pilot.jpg"
+  },
+  {
+    "id": "shay-arcv",
+    "name": "Duel Runner de Shay",
+    "family": "heavy",
+    "owner": "Shay Obsidian",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/shay-arcv-chase.jpg"
+  },
+  {
+    "id": "shay-arcv",
+    "name": "Duel Runner de Shay",
+    "family": "heavy",
+    "owner": "Shay Obsidian",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/shay-arcv-pilot.jpg"
+  },
+  {
+    "id": "dennis-arcv",
+    "name": "Duel Runner de Dennis",
+    "family": "streamlined",
+    "owner": "Dennis McField",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90300,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/dennis-arcv-chase.jpg"
+  },
+  {
+    "id": "dennis-arcv",
+    "name": "Duel Runner de Dennis",
+    "family": "streamlined",
+    "owner": "Dennis McField",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70668,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/dennis-arcv-pilot.jpg"
+  },
+  {
+    "id": "yuya-arcv",
+    "name": "Duel Runner de Yuya",
+    "family": "streamlined",
+    "owner": "Yuya Sakaki",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90300,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yuya-arcv-chase.jpg"
+  },
+  {
+    "id": "yuya-arcv",
+    "name": "Duel Runner de Yuya",
+    "family": "streamlined",
+    "owner": "Yuya Sakaki",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70668,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yuya-arcv-pilot.jpg"
+  },
+  {
+    "id": "gong-arcv",
+    "name": "Duel Runner de Gong",
+    "family": "heavy",
+    "owner": "Gong Strong",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/gong-arcv-chase.jpg"
+  },
+  {
+    "id": "gong-arcv",
+    "name": "Duel Runner de Gong",
+    "family": "heavy",
+    "owner": "Gong Strong",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/gong-arcv-pilot.jpg"
+  },
+  {
+    "id": "moon-shadow-arcv",
+    "name": "Duel Runner de Moon Shadow",
+    "family": "heavy",
+    "owner": "Moon Shadow",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/moon-shadow-arcv-chase.jpg"
+  },
+  {
+    "id": "moon-shadow-arcv",
+    "name": "Duel Runner de Moon Shadow",
+    "family": "heavy",
+    "owner": "Moon Shadow",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/moon-shadow-arcv-pilot.jpg"
+  },
+  {
+    "id": "shinji-arcv",
+    "name": "Duel Runner de Shinji",
+    "family": "swept",
+    "owner": "Shinji Weber",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90412,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/shinji-arcv-chase.jpg"
+  },
+  {
+    "id": "shinji-arcv",
+    "name": "Duel Runner de Shinji",
+    "family": "swept",
+    "owner": "Shinji Weber",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70780,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/shinji-arcv-pilot.jpg"
+  },
+  {
+    "id": "zuzu-arcv",
+    "name": "Duel Runner de Zuzu",
+    "family": "swept",
+    "owner": "Zuzu Boyle",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90412,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/zuzu-arcv-chase.jpg"
+  },
+  {
+    "id": "zuzu-arcv",
+    "name": "Duel Runner de Zuzu",
+    "family": "swept",
+    "owner": "Zuzu Boyle",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70780,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/zuzu-arcv-pilot.jpg"
+  },
+  {
+    "id": "chojiro-arcv",
+    "name": "Duel Runner de Chojiro",
+    "family": "heavy",
+    "owner": "Chojiro Tokumatsu",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/chojiro-arcv-chase.jpg"
+  },
+  {
+    "id": "chojiro-arcv",
+    "name": "Duel Runner de Chojiro",
+    "family": "heavy",
+    "owner": "Chojiro Tokumatsu",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/chojiro-arcv-pilot.jpg"
+  },
+  {
+    "id": "tony-arcv",
+    "name": "Duel Runner de Tony",
+    "family": "heavy",
+    "owner": "Tony Zomboni",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tony-arcv-chase.jpg"
+  },
+  {
+    "id": "tony-arcv",
+    "name": "Duel Runner de Tony",
+    "family": "heavy",
+    "owner": "Tony Zomboni",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/tony-arcv-pilot.jpg"
+  },
+  {
+    "id": "celina-arcv",
+    "name": "Duel Runner de Celina",
+    "family": "streamlined",
+    "owner": "Celina",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90300,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/celina-arcv-chase.jpg"
+  },
+  {
+    "id": "celina-arcv",
+    "name": "Duel Runner de Celina",
+    "family": "streamlined",
+    "owner": "Celina",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70668,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/celina-arcv-pilot.jpg"
+  },
+  {
+    "id": "sylvio-arcv",
+    "name": "Duel Runner de Sylvio",
+    "family": "heavy",
+    "owner": "Sylvio Sawatari",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90244,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sylvio-arcv-chase.jpg"
+  },
+  {
+    "id": "sylvio-arcv",
+    "name": "Duel Runner de Sylvio",
+    "family": "heavy",
+    "owner": "Sylvio Sawatari",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 82,
+      "triangles": 71620,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sylvio-arcv-pilot.jpg"
+  },
+  {
+    "id": "damon-arcv",
+    "name": "Duel Runner de Damon",
+    "family": "swept",
+    "owner": "Damon Lopez",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 93,
+      "triangles": 90412,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/damon-arcv-chase.jpg"
+  },
+  {
+    "id": "damon-arcv",
+    "name": "Duel Runner de Damon",
+    "family": "swept",
+    "owner": "Damon Lopez",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 81,
+      "triangles": 70780,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 59,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/damon-arcv-pilot.jpg"
+  },
+  {
+    "id": "sergey-arcv",
+    "name": "Duel Runner de Sergey",
+    "family": "sergey",
+    "owner": "Sergey Volkov",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 107492,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sergey-arcv-chase.jpg"
+  },
+  {
+    "id": "sergey-arcv",
+    "name": "Duel Runner de Sergey",
+    "family": "sergey",
+    "owner": "Sergey Volkov",
+    "series": "ARC-V",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 89,
+      "triangles": 82420,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/sergey-arcv-pilot.jpg"
+  }
+]

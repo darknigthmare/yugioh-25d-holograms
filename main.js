@@ -132,6 +132,9 @@ import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js
 import './src/ui/DuelHUD.css';
 import './src/ui/CampaignScore.css';
 import './src/ui/DuelLifeDisplay.css';
+import {applyLifeDisplay,fitLifeDisplayNumber} from './src/ui/DuelLifeDisplay.js';
+import {initDuelPresentationSettings} from './src/ui/DuelPresentationSettings.js';
+import './src/ui/DuelGazer.css';
 import './src/ui/CampaignBoardReal.css';
 
 let game = null;
@@ -1987,6 +1990,12 @@ const inputCardBack = document.getElementById('input-card-back');
 const presetBackButtons = document.querySelectorAll('.btn-preset-back');
 const commentaryToggleBtn = document.getElementById('btn-toggle-commentary');
 const realEnvironmentSelect = document.getElementById('select-real-environment');
+let gazerPresentationRequest=0;
+const duelPresentationSettings=initDuelPresentationSettings(document,window,{onGazer:async enabled=>{
+  const request=++gazerPresentationRequest;
+  if(enabled&&activeDuelInProgress)await duelViewController?.setMode('real');
+  if(request===gazerPresentationRequest)duelViewController?.realView?.setGazer?.(enabled);
+}});
 
 function updateCommentaryControl() {
   if (!commentaryToggleBtn) return;
@@ -2016,6 +2025,7 @@ function syncSuspendButton() {
 
 if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
   settingsBtn.addEventListener('click', () => {
+    duelPresentationSettings?.refresh();
     inputCardBack.value = safeCardBackUrl(readStoredValue('custom_card_back', ''));
     inputCardBack.removeAttribute('aria-invalid');
     if (realEnvironmentSelect) {
@@ -3472,6 +3482,7 @@ function updateMatchScoreboard() {
 }
 
 function updateUI(gameState) {
+  if(typeof applyLifeDisplay==='function')applyLifeDisplay(document.querySelector('.app-container'));
   if (activeDialog === settingsModal && gameState === game) syncSuspendButton();
   const phaseActions = gameState.getAvailableActions?.('player') || {};
   if (shuffleHandButton) {
@@ -3493,9 +3504,9 @@ function updateUI(gameState) {
     campaignStatus.textContent='Club · '+clubMatch.trial.name+' · TCG Advanced';
     campaignStatus.title=clubMatch.trial.goal;
   } else if (campaignMission?.venue) {
-    const {heat,flight,locator,riding}=campaignMission.venue;
-    const stage=locator?'Tournoi de la ville · '+locator.label:riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
-    const counter=locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
+    const {heat,flight,locator,riding,shadow}=campaignMission.venue;
+    const stage=locator?'Tournoi de la ville · '+locator.label:shadow?'Jeux des Ombres · TCG':riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
+    const counter=shadow?'Sept reliques':riding?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
     campaignStatus.textContent = stage+' · '+campaignMission.title+' · '+counter
       +(locator?.double?' · 2 en jeu':locator?.index<5?' · 1 en jeu':cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
     const {action,stat,finish}=techniques[campaignMission.deck];
@@ -3734,6 +3745,7 @@ function updateUI(gameState) {
 function animateLpChange(elId, targetValue) {
   const el = document.getElementById(elId);
   if (!el) return;
+  if(typeof fitLifeDisplayNumber==='function')fitLifeDisplayNumber(el,targetValue);
   const previousFrame = lpAnimationFrames.get(elId);
   if (previousFrame !== undefined) {
     cancelAnimationFrame(previousFrame);
@@ -5948,7 +5960,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
 
   cityReturn.classList.toggle('hidden', !cityTicket&&!clubMatch);
   const place=cityEntry(activeCampaignMissionId)?.venue;
-  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
+  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.shadow?'RETOUR AUX OMBRES':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
   restartBtn.classList.toggle('hidden', Boolean(cityTicket||clubMatch));
   document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));

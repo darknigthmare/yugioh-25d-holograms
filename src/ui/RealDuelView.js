@@ -1,3 +1,4 @@
+import { castCourtDimensions } from '../content/CampaignCourtLayout.js';
 import { resolutionLimit, resolutionMode } from './ArenaBenchmark.js';
 import { paintPersonalField, personalField } from './PersonalField.js';
 import {
@@ -8,6 +9,8 @@ import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest
 import { RealDuelScene3D } from './RealDuelScene3D.js';
 import { illustratedModel } from './CombatVisualProfiles.js';
 import { campaignScenery } from './CampaignScenery.js';
+import {readDuelGazer,duelGazerEvent} from '../content/DuelGazer.js';
+import {setGazerVisibility,syncGazerHUD} from './DuelGazer.js';
 import { RealDuelDOM3DAdapter } from './RealDuelDOM3DAdapter.js';
 import { createRealDuelBackdropProjection } from './RealDuelBackdropProjection.js';
 import { Vector3 } from 'three';
@@ -204,6 +207,11 @@ export class RealDuelView {
     this.disposed = false;
     this._visibilityListenerAttached = false;
     this._boundVisibilityChange = () => this._syncLayerActivity();
+    this._boundGazerChange=event=>{
+      if(typeof event?.detail?.enabled!=='boolean')return;
+      this._gazerEnabled=event.detail.enabled;this._syncGazer();
+    };
+    if(typeof this.windowRef?.CustomEvent==='function')this.windowRef.addEventListener?.(duelGazerEvent,this._boundGazerChange);
     this._bound3DResize = () => this._resize3D();
     this._resizeListenerAttached = false;
     this._resizeObserver = null;
@@ -596,14 +604,18 @@ export class RealDuelView {
     try{
       let factory=null;
       if(this.showCast){
-        if(campaign)factory=(await import('./CampaignCast.js')).createCampaignCast;
+        if(campaign){
+          const {createCampaignCast}=await import('./CampaignCast.js');
+          const kind=field.dataset.campaignSite;
+          factory=(scene,role,coast,reduced)=>createCampaignCast(scene,role,coast,reduced,{kind});
+        }
         else{
           const {createPublicDuelModels}=await import('./PublicDuelModels.js');
           factory=scene=>createPublicDuelModels(scene);
         }
       }
       if(gen!==this._castGeneration||!this.active||this.disposed||b!==this.castButton)return;
-      enabled=this.scene3D.setCampaignCast(factory,campaign?Number(role):null,field.dataset?.campaignSite==='coast');
+      enabled=this.scene3D.setCampaignCast(factory,campaign?Number(role):null,field.dataset?.campaignSite==='coast',campaign?castCourtDimensions(field.dataset.campaignSite,Number(role)):null);
       this._syncFieldHolograms();
       this.scene3D.render?.();
     }catch{
@@ -619,6 +631,7 @@ export class RealDuelView {
     b.classList.toggle('is-active',enabled);
     b.setAttribute('aria-pressed',String(enabled));
     b.title=enabled?'Revenir aux illustrations':'Projeter les modèles disponibles';
+    this._syncGazer();
     if(campaign)this._syncCourt(enabled);
   }
 
@@ -1034,6 +1047,7 @@ export class RealDuelView {
         this._syncFieldHolograms();
       }
       this.active = true;
+      this._syncGazer();
       this._syncLayerActivity();
       if(this.enable3D)void this._showCampaignCast();
       return layer;
@@ -1046,11 +1060,27 @@ export class RealDuelView {
     }
   }
 
+  setGazer(enabled){
+    if(typeof enabled!=='boolean')return false;
+    this._gazerEnabled=enabled;
+    this._syncGazer();
+    if(enabled&&this.active){this.showCast=true;void this._showCampaignCast();}
+    return true;
+  }
+
+  _syncGazer(){
+    const enabled=this._gazerEnabled??readDuelGazer(this.windowRef);
+    syncGazerHUD(this.layerElement,this.active&&enabled);
+    if(this.scene3D?.scene)setGazerVisibility(this.scene3D.scene,enabled);
+    return enabled;
+  }
+
   update(gameState) {
     if (this.disposed) return null;
     // Keep the exact live object. The immersive view must not clone or own duel
     // state, including while it is inactive.
     this._acceptGameState(gameState);
+    this._syncGazer();
     if (!this.active) return this.selection;
     if (!this.isMounted) this.mount();
     const selection = this._applyCurrentEnvironment();
@@ -1226,6 +1256,7 @@ export class RealDuelView {
   deactivate() {
     if (this.disposed) return false;
     this.active = false;
+    syncGazerHUD(this.layerElement,false);
     // A file can be removed or replaced while this view is inactive.
     for (const layer of this.backdropLayers) {
       const frame = layer.querySelector?.('.personal-field');
@@ -1246,6 +1277,7 @@ export class RealDuelView {
 
   dispose() {
     if (this.disposed) return false;
+    this.windowRef?.removeEventListener?.(duelGazerEvent,this._boundGazerChange);
     this.deactivate();
     if (this._visibilityListenerAttached) {
       this.documentRef?.removeEventListener?.(

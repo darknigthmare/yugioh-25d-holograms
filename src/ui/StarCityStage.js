@@ -1,4 +1,8 @@
 import { cameraView,movePhoto } from './StarCamera.js';
+import {gazerLesson} from './GazerLesson.js';
+import {setGazerVisibility} from './DuelGazer.js';
+import {createShadowWorld} from './ShadowWorld.js';
+import {readShadowProgress} from '../content/MillenniumTrials.js';
 import { createDuelArena } from './StarDuelArena.js';
 import { arenaPlace,arenaBounds } from '../content/StarDuelArena.js';
 import { ridingScene } from './StarRidingStage.js';
@@ -250,6 +254,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const people=duelSites.map((v,i)=>{
     const role=v.host??i,tint=accents[role];
     const actor=traveller(false,tint,parts,role%4,role);
+    actor.setEquipment('battle-city');
     actor.root.position.set(v.x,.066,v.z);
     const color=!unlocked(state,v)?0x897d96:
       (v.site||v.valley?beaten(state,v):i===6?state.semi:i===7?state.champion:state.fragments.includes(i))?ice:amber;
@@ -260,7 +265,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   });
   const crowd=crowdBatches(scene,parts,[{actor:hero,tint:new T.Color(0x33518c)},...people],wearable,eco);
   const eye=new T.Vector3(),aim=new T.Vector3(),prior=new T.Vector3();
-  let duelArena,ridingWorld,ridingMachine;
+  let duelArena,ridingWorld,ridingMachine,shadowWorld,gazerWorld;
   try{ridingMachine=window.localStorage.getItem('ygo_riding_machine_v1');}catch{}
   const equipmentPoint=new T.Vector3(),equipmentNormal=new T.Vector3();
   const walk={phase:0,weight:0};
@@ -310,6 +315,11 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     }
     const p=state.spot, actor=hero.root, walking=last&&distance(p,last)>.0001;
     const arenaVisit=view==='arena';
+    const shadow=view==='shadow'||!!focus?.shadow&&['table','versus','combat'].includes(view);
+    const gazer=view==='gazer';
+    if(!arenaVisit)duelArena?.restoreActors?.();
+    if(shadow&&!shadowWorld)shadowWorld=createShadowWorld(scene,{eco,reduced});
+    const shadowCourt=shadow&&view!=='shadow'?shadowWorld.court(focus,readShadowProgress(canvas)):null;
     const riding=view==='riding'||!!focus?.riding&&['table','versus'].includes(view);
     if(riding&&!ridingWorld)ridingWorld=ridingScene(scene,{eco,reduced});
     const ridingCourt=riding&&view!=='riding'?ridingWorld.court(focus,t,ridingMachine):null;
@@ -361,7 +371,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     if(!spar||printed||combat)streetDuel.close();
     if(!combat)ring.close();
     if(bench)benchCamera(camera,eye,aim,focus,viewportWidth,viewportHeight);
-    else if(['workbench','lifts','lift-hit','museum','equipment','arena'].includes(lastMode))camera.clearViewOffset();
+    else if(['workbench','lifts','lift-hit','museum','equipment','arena','gazer','shadow'].includes(lastMode))camera.clearViewOffset();
     if(printed)streetBattle.draw(focus,eye,aim,camera,viewportWidth,viewportHeight,elapsed);
     const table=view==='table';
     if(table){
@@ -391,7 +401,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       const post=selected&&focus.locator?focus:visiting&&v.index===0&&inClockSquare(p)?locatorSites[0]:
         visiting&&v.index===aquariumSite.index&&inAquarium(p)?aquariumSite:visit||v;
       const dist=distance(post,remote?eye:p);
-      other.root.visible=!arenaVisit&&!riding&&!exhibit&&!showtime&&!aloft&&!interior&&!spar&&!bench&&!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
+      other.root.visible=!arenaVisit&&!shadow&&!gazer&&!riding&&!exhibit&&!showtime&&!aloft&&!interior&&!spar&&!bench&&!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
         !(postcard&&focus.shot?.startsWith('field-'))&&
         (selected||dist<52&&(!v.valley||unlocked(state,v)));
       marker.visible=other.root.visible&&!talk&&!versus&&!film&&!postcard&&!boating&&!closing&&!worn&&view!=='rail'&&view!=='valley';
@@ -556,12 +566,14 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     }
     if(arenaVisit){
       duelArena??=createDuelArena(city,eco,{reduced});
+      duelArena.setVariant(focus.variant);
       actor.position.set(arenaPlace.x+focus.x,arenaBounds.y,arenaPlace.z+focus.z);
       actor.rotation.y=focus.bearing||0;
       actor.visible=focus.shot===-1&&!focus.first;
       hero.update(t,focus.walk||{phase:0,weight:0},false);
       if(focus.shot<0)duelArena.walkCamera(focus,eye,aim,camera.aspect);
       else duelArena.camera(focus.shot,eye,aim,camera.aspect);
+      duelArena.placeActors?.([hero,people[7].actor,people[5].actor,people[6].actor],t,{active:focus.active,visitor:focus.shot<0,eye});
       if(Math.hypot(actor.position.x-eye.x,actor.position.z-eye.z)<.65)actor.visible=false;
       camera.setViewOffset(viewportWidth,viewportHeight,mobile?0:-.15*viewportWidth,mobile?.18*viewportHeight:0,viewportWidth,viewportHeight);
     }
@@ -575,14 +587,29 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
         camera.fov=lens.fov;camera.updateProjectionMatrix();
       }
     }
+    if(gazer){
+      gazerWorld??=gazerLesson(scene,{eco,onReady:()=>canvas.dispatchEvent(new Event('bench-ready'))});
+      gazerWorld.draw(focus,t,hero,eye,aim,camera.aspect);
+      camera.setViewOffset(viewportWidth,viewportHeight,mobile?0:-.16*viewportWidth,mobile?.19*viewportHeight:0,viewportWidth,viewportHeight);
+    }else gazerWorld?.hide();
+    if(shadow){
+      actor.visible=false;
+      shadowWorld.draw(view==='shadow'?focus:shadowCourt.focus,t,dt);
+      camera.clearViewOffset();
+      shadowWorld.camera(view==='shadow'?focus:shadowCourt.focus,eye,aim,camera.aspect,camera);
+      if(table&&boardCamera)courtPose(focus,boardCamera,eye,aim,shadowCourt.site);
+      else if(view==='shadow'){
+        camera.fov=focus.p.first?72:62;camera.updateProjectionMatrix();
+      }
+    }else if(shadowWorld)shadowWorld.root.visible=false;
     club.update(eye);
-    city.visible=train.visible=!inspect&&!interior&&!riding;
-    const night=title?(focus.cut===2?.35:.172):shopping?.084:closing?frame.night:conditions.night;
+    city.visible=train.visible=!inspect&&!interior&&!riding&&!shadow;
+    const night=shadow?1:title?(focus.cut===2?.35:.172):shopping?.084:closing?frame.night:conditions.night;
     const {weather,rain,minute,dawn,overcast}=conditions;
     if(!riding)ridingWorld?.hide();
-    const arenaDuel=!!focus&&focus.index===7&&!focus.locator&&!riding&&['table','versus','combat'].includes(view);
+    const arenaDuel=!!focus&&focus.index===7&&!focus.locator&&!shadow&&!riding&&['table','versus','combat'].includes(view);
     if(arenaDuel&&!duelArena)duelArena=createDuelArena(city,eco,{reduced});
-    duelArena?.draw(t,eye,{active:arenaVisit?focus.active:arenaDuel,visit:arenaVisit,dt,lp:arenaDuel?focus.arenaLP:null});
+    duelArena?.draw(t,eye,{active:arenaVisit?focus.active:arenaDuel,visit:arenaVisit,variant:arenaVisit?focus.variant:'classic',dt,lp:arenaDuel?focus.arenaLP:null});
     const damp=wetSurface(weather)>.001;
     breeze(t,rain,night,photo?0:quality?.level);
     bridges.draw(t,eye,night,weather);
@@ -594,7 +621,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     airship.light(t,night,sky.sun,eye);
     if(city.visible||concourse)windows(night,rain,sky.sun);
     if(city.visible)office.update(t,eye,night,rain,sky.sun,reduced);
-    key.target.position.set(inspect?0:aim.x,inspect?64:interior||aloft||riding?aim.y:0,inspect?0:aim.z);
+    key.target.position.set(inspect?0:aim.x,inspect?64:interior||aloft||riding||shadow?aim.y:0,inspect?0:aim.z);
     key.position.copy(key.target.position).addScaledVector(sky.sun,52);
     // Let the street lamps take over as the blue hour ends. The rear
     // light and hemisphere also see the sky, including in Eco, where
@@ -681,7 +708,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const now=performance.now();
     distant.draw(camera,t,night,city.visible,overcast);
     mirror?.paint(camera,reflecting,wetStreet);
-    optic=photo?(focus.optic||'natural'):ultra&&(city.visible||shopping)&&!table?'cinema':'natural';
+    optic=photo?(focus.optic||'natural'):ultra&&(city.visible||shopping||shadow||riding)&&!table?'cinema':'natural';
     storm=shopping?1:overcast;
     depth=null;
     if(optic==='portrait')depth={point:focus.point||{x:.5,y:.5},aperture:.0117,tolerance:.123};
@@ -696,7 +723,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       depth.bounce=cinema.bounce;
       depth.dt=dt;
       depth.motion=!reduced&&!photo&&!atEye&&!(view==='skydeck'&&(focus.first||focus.lookout))&&cinema.blur&&
-        ['walk','rail','concourse','skydeck','shop','sea'].includes(view)?shot:null;
+        ['walk','rail','concourse','skydeck','shop','sea','riding','shadow'].includes(view)&&!(view==='riding'&&focus.first)&&!(view==='shadow'&&focus.p.first)?shot:null;
     }
     lens.paint(camera,sky.sun,night,optic,storm,paintWorld,depth,cinema.look);
     if(quality&&!photo&&!table&&view!=='profile'&&!(reduced&&bench)){
@@ -730,6 +757,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   function pick(x,y) {
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera(new T.Vector2((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height),camera);
+    if(lastMode==='shadow')return shadowWorld?.pick(pickRay.ray);
     if(lastMode==='sea')return buoys.pick(pickRay.ray);
     if(lastMode==='concourse')return hall.pick(pickRay.ray);
     if(lastMode==='shop')return boutique.pick(pickRay.ray);
@@ -788,6 +816,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const setTime=key=>{climate.setTime(key);idle?.invalidate();};
   return {draw,pick,invitation,capture,venuePhoto,perspective,setWeather,setTime,appointments,commuting,
     setEquipment(id){hero.setEquipment?.(id);idle?.invalidate();},
+    setGazer(enabled){setGazerVisibility(scene,enabled);idle?.invalidate();},
     get cycle(){return climate.cycle;},
     get cycleElapsed(){return climate.elapsed;},
     get weather(){return climate.cycle.weather;},
@@ -825,6 +854,8 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     idle?.dispose();
     duelArena?.dispose();
     ridingWorld?.dispose();
+    shadowWorld?.dispose();
+    gazerWorld?.dispose();
     radiance?.dispose();
     lens.dispose();
     streetBattle.close();

@@ -8,7 +8,7 @@ Simulateur de duel solo dans le navigateur, inspiré des arènes holographiques 
 
 Les [techniques graphiques partagées](docs/audits/techniques-v43-2026-12-28.md) couvrent les matériaux PBR, le ciel HDR, les nuages en volume, le cycle jour et nuit, la météo, les reflets et l’éclairage indirect. Les options de la ville et de l’aide des îles adaptent les effets au profil de l’appareil.
 
-[Bilan V44, pourcentages et limites](docs/audits/ville-v44-2027-01-01.md). Les douze équipements sont sélectionnables. Les deux D-Wheels et les trois postes de l’arène sont accessibles depuis le Plan. La fidélité visuelle 1:1 et la couverture de toutes les variantes de la série restent à valider.
+[Bilan V45, pourcentages et limites](docs/audits/ville-v45-2027-01-01.md). Le Plan propose deux arènes avec sept postes, 87 D-Wheels sélectionnables, le Duel Gazer et les sept épreuves des Objets Millénium. Les options de Duel ajoutent le compteur TV 4Kids parmi six styles de LP. Les duellistes se tiennent aux extrémités du Terrain avec les proportions de leurs modèles de promenade. La fidélité visuelle 1:1 reste à valider, les dimensions des motos autres que les trois cotes publiées de Yusei Go restent estimées.
 
 ### Personnages et Jetons
 

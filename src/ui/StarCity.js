@@ -1,11 +1,16 @@
 import { photoTools } from './StarCamera.js';
 import { equipmentVisit } from './StarEquipmentVisit.js';
+import {gazerVisit} from './GazerVisit.js';
+import {shadowVisit} from './ShadowVisit.js';
+import {readDuelGazer} from '../content/DuelGazer.js';
+import {saveShadow} from '../content/MillenniumTrials.js';
+import './ShadowWorld.css';
 import './StarEquipmentVisit.css';
 import { arenaVisit } from './StarDuelArenaVisit.js';
 import './StarDuelArenaVisit.css';
 import { ridingVisit } from './StarRidingVisit.js';
 import './StarRiding.css';
-import { ridingSite } from '../content/StarCircuit.js';
+import { ridingSite,shadowSite } from '../content/StarCircuit.js';
 import { cyclePanel,cycleTime,cycleChange,saveCycle } from './CampaignCycle.js';
 import { cityCycleKey } from './StarClimate.js';
 import { cinemaPanel,applyCinema } from './CampaignCinema.js';
@@ -126,6 +131,7 @@ export function startCity(root,state,result,actions){
     ...inClockCafe(state.spot)?[clockScreen]:[],...inAquarium(state.spot)?[aquarium,aquariumWindow,aquariumLagoon]:[]];
   let yaw=0,zoom=1, stake=1, lost=false, dead=false, dirty=true, settlePrint=false, paused=false;
   const save=()=>{
+    if(view==='shadow'&&focus)saveShadow(focus.progress,focus.p,window);
     actions.save();
     if(!lost)alert.textContent=actions.warning();
   };
@@ -146,7 +152,9 @@ export function startCity(root,state,result,actions){
   const arena=arenaVisit({show,walk,button,layer,has3D:()=>!!stage,canDuel:()=>unlocked(state,venues[7]),
     challenge:()=>prepare(venues[7]),reduced});
   const riding=ridingVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,challenge:()=>prepare(ridingSite)});
-  const indoor=()=>view==='concourse'||view==='skydeck'||view==='shop'||view==='arena';
+  const gazer=gazerVisit({show,walk,button,layer,has3D:()=>!!stage,apply:value=>{stage?.setGazer(value);dirty=true;}});
+  const shadow=shadowVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,soundOn:()=>scenery.enabled,challenge:()=>prepare(shadowSite)});
+  const indoor=()=>view==='concourse'||view==='skydeck'||view==='shop'||view==='arena'||view==='shadow';
   const driving=()=>view==='sea'||indoor();
   const launch=harbour({...travelUI,toIslands:actions.toIslands,backToDock:ferries.interact});
   const valley=valleyGuide(travelUI);
@@ -302,7 +310,7 @@ export function startCity(root,state,result,actions){
       ${destinationMenu(stopsForPlan,route,!!stage)}
       </div></div>
       <nav>${button('trails','Parcours','primary')}${button('valley-map','Vallée des Terrains')}${button('club','Club de Duel')}${button('stations','Gare · '+railZone(state.spot).title)}${button('workshop','Atelier du gant')}${stage?button('walk','Retour'):button('exit','Quitter')}</nav>
-      <nav>${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${streets.link()}</nav>
+      <nav>${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${button('gazer','Duel Gazer · AR')}${button('shadow','Jeux des Ombres · Reliques')}${streets.link()}</nav>
       ${schoolStops(state)}
       <section id="city-area-0"><h3>Centre · Tournoi des dix étoiles</h3>
         <div class="city-stops">${stops(venues)}</div>
@@ -475,7 +483,7 @@ export function startCity(root,state,result,actions){
   // The airship lends six Decks from round one. A borrowed Deck must not
   // become a locked rematch Deck in the ground tournament notebook.
   let airDeck;
-  const loan=v=>v?.flight||v?.locator||v?.riding;
+  const loan=v=>v?.flight||v?.locator||v?.riding||v?.shadow;
   const selectedDeck=v=>loan(v)?airDeck:state.deck;
   function prepare(v){
     const free=loan(v)||v.heat||state.semi||v.index>=6;
@@ -555,6 +563,7 @@ export function startCity(root,state,result,actions){
     }
   }
   function back(){
+    if(view==='shadow'){shadow.keypress('escape');dirty=true;return;}
     if(riding.back(view))return;
     if(view==='aquarium'){walk();return;}
     if(view==='museum'){museum.back(focus);return;}
@@ -584,7 +593,7 @@ export function startCity(root,state,result,actions){
     if(view==='chains'){school.menu(focus);return;}
     if(view==='combos'){school.menu(bench.court());return;}
     if(!state||view==='walk'||(!stage&&view==='map')) actions.back();
-    else if(view==='prepare')talk(focus);
+    else if(view==='prepare'){if(focus?.shadow)shadow.enter();else talk(focus);}
     else walk();
   }
   function restore(next){
@@ -660,6 +669,8 @@ export function startCity(root,state,result,actions){
   }
   function command(id){
     if(paused)return;
+    if(state&&gazer.command(id,view)){dirty=true;return;}
+    if(state&&shadow.command(id,view)){dirty=true;return;}
     if(state&&arena.command(id,view)){dirty=true;return;}
     if(state&&riding.command(id,view)){dirty=true;return;}
     if(state&&equipment.command(id,view))return;
@@ -833,7 +844,7 @@ export function startCity(root,state,result,actions){
       case 'map':plan();break;
       case 'account':account();break;
       case 'prepare':prepare(focus);break;
-      case 'talk':talk(focus);break;
+      case 'talk':if(focus?.shadow)shadow.enter();else talk(focus);break;
       case 'action':interact();break;
       case 'invite':invite();break;
       case 'target':if(destination)interact();else travel(objective());break;
@@ -931,6 +942,10 @@ export function startCity(root,state,result,actions){
     if(paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.target.name==='city-destination')return;
     const key=e.key.toLowerCase();
+    if(view==='shadow'&&shadow.keypress(key)){e.preventDefault();dirty=true;return;}
+    if(view==='shadow'&&['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown','shift'].includes(key)){
+      keys.add(key);e.preventDefault();return;
+    }
     if(key==='escape'){e.preventDefault();if(!e.repeat)back();return;}
     if(e.target.name==='aqua-position')return;
     if(view==='museum'&&museum.keypress(key,focus)){e.preventDefault();return;}
@@ -1024,6 +1039,7 @@ export function startCity(root,state,result,actions){
       if(dead)return;
       root.removeAttribute('aria-busy');
       paused=false;
+      stage?.setGazer?.(readDuelGazer(window));
       gallery.resume(view);
       shop.resume(view,focus);
       dirty=true;
@@ -1036,7 +1052,7 @@ export function startCity(root,state,result,actions){
   // The player can explore elsewhere while a Duel is suspended. Stage
   // its result at the actual venue, without moving nearby duelists or
   // overwriting the saved position for an archive replay.
-  if(v&&distance(state.spot,v)>3.15){
+  if(v&&!v.shadow&&distance(state.spot,v)>3.15){
     state.spot=gate(v);
     save();
   }
@@ -1044,7 +1060,8 @@ export function startCity(root,state,result,actions){
     stage=createCityStage(canvas,state,reduced,undefined,undefined,footfall);
   }catch(error){console.warn('Cité 3D indisponible, passage au plan interactif.',error);}
   if(!stage){
-    if(result?.locators)locator.map();
+    if(v?.shadow)shadow.enter();
+    else if(result?.locators)locator.map();
     else if(result?.club)gallery.trials(result);
     else if(result?.arrival)ferries.landing();
     else if(v&&result.winner==='player')film(v);
@@ -1086,7 +1103,7 @@ export function startCity(root,state,result,actions){
         return;
       }
       if(view==='photo'||indoor()){
-        const lens=view==='photo'?photo:focus;
+        const lens=view==='photo'?photo:view==='shadow'?focus.p:focus;
         drag={x:e.clientX,y:e.clientY,yaw:lens.yaw,pitch:lens.pitch,id:e.pointerId};
         canvas.setPointerCapture(e.pointerId);
         return;
@@ -1104,8 +1121,9 @@ export function startCity(root,state,result,actions){
             if(focus.lookout)flight.command('air-close',view);
           }
           if(view==='shop'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8)focus.selection=null;
-          focus.yaw=drag.yaw+(e.clientX-drag.x)*.0063;
-          focus.pitch=Math.max(-.45,Math.min(view==='skydeck'?.9:.52,drag.pitch+(e.clientY-drag.y)*.0037));
+          const lens=view==='shadow'?focus.p:focus;
+          lens.yaw=drag.yaw+(e.clientX-drag.x)*.0063;
+          lens.pitch=Math.max(-.45,Math.min(view==='skydeck'?.9:.52,drag.pitch+(e.clientY-drag.y)*.0037));
           return;
         }
         if(view==='photo'){
@@ -1126,6 +1144,7 @@ export function startCity(root,state,result,actions){
       if(view==='skydeck'&&d<8)flight.pick(stage.pick(e.clientX,e.clientY));
       if(view==='shop'&&d<8)shop.pick(stage.pick(e.clientX,e.clientY));
       if(view==='arena'&&d<8)arena.pick(stage.pick(e.clientX,e.clientY));
+      if(view==='shadow'&&d<8)shadow.pickTarget(stage.pick(e.clientX,e.clientY));
       if(view==='photo'&&photo.optic==='portrait'&&d<8){
         setFocus(focusPoint(e.clientX,e.clientY,canvas.getBoundingClientRect()));
         root.focus({preventScroll:true});
@@ -1149,7 +1168,7 @@ export function startCity(root,state,result,actions){
     });
     connect('webglcontextrestored',()=>{lost=false;dirty=true;save();refresh();});
     connect('bench-ready',()=>{
-      if(!['workbench','sparring','spar-choice','lifts','lift-hit','museum','aquarium'].includes(view))return;
+      if(!['workbench','sparring','spar-choice','lifts','lift-hit','museum','aquarium','gazer','shadow'].includes(view))return;
       dirty=true;
       // WebKit can present the previous buffer when a static view stops
       // just after the texture upload. Give it one more identical draw.
@@ -1297,6 +1316,7 @@ export function startCity(root,state,result,actions){
     if(view==='concourse')transit.explore(dt,guidedDt,keys,joystick);
     if(view==='shop')shop.tick(dt,guidedDt,keys,joystick);
     if(view==='arena')arena.tick(focus,dt,guidedDt,keys,joystick);
+    if(view==='shadow')shadow.tick(focus,dt,keys,joystick);
     if(view==='riding')riding.tick(focus,dt,keys);
     flight.tick(view,focus,elapsed,dt,guidedDt,keys,joystick);
     locator.tick(view,focus,elapsed);
@@ -1336,7 +1356,7 @@ export function startCity(root,state,result,actions){
       $('progress').value=profile.progress;
     }
     if(view==='sparring')streets.tick(elapsed,focus);
-    const activeScene=['arena','riding'].includes(view)||!reduced&&(['museum','spar-choice','workbench','lifts','lift-hit','lift-pass'].includes(view)||
+    const activeScene=['arena','riding','shadow'].includes(view)||!reduced&&(['museum','spar-choice','workbench','lifts','lift-hit','lift-pass'].includes(view)||
       view==='loc-title'&&!focus.paused||view==='sparring'&&elapsed<3);
     if(dirty||driving()||view==='shop-item'||view==='shop-desk'||activeScene||view==='dawn'&&!journal.paused||['survey','walk','talk','film','versus','glove','rail','site','station','vista','dock','crossing','strait','landing','photo','store','valley','confluence','await-rival','flight','takeoff','salute'].includes(view)){
       profile?.begin();
@@ -1362,7 +1382,8 @@ export function startCity(root,state,result,actions){
     }
     frame=requestAnimationFrame(animate);
   }
-  if(result?.locators)locator.map();
+  if(v?.shadow)shadow.enter();
+  else if(result?.locators)locator.map();
   else if(result?.club)gallery.trials(result);
   else if(result?.arrival)ferries.landing();
   else if(v&&result.winner==='player')film(v);

@@ -144,6 +144,11 @@ export function equipmentShape(w,b,id){
     const trim=id==='battle-city'?0x7c9fbc:id==='yusei'?0xa42a40:accent;
     relief(blade,bevel(0,0,prototype?.043:.053,prototype?.063:.087,.007),virtual?-.006:.015,.006,trim,virtual?enamel:alloy);
     panel(w,blade,0,0,virtual?.001:.022,prototype?.036:.042,prototype?.056:.071,dark,bay+i);
+    if(id==='battle-city'){
+      panel(w,blade,0,0,.0225,.043,.071,0x83a6bf,bay+i);
+      patch(blade,[[-.053,.091,.024],[-.021,.091,.024],[.021,-.085,.024],[-.008,-.085,.024]],silver,enamel);
+      patch(blade,[[.016,.057,.025],[.047,.057,.025],[.032,.024,.025]],0xc92d3b,enamel);
+    }
     if(rush){
       patch(blade,[[-.024,-.085,.024],[.024,-.085,.024],[0,-.055,.024]],0xf8d34a,enamel);
       panel(w,blade,0,.09,.024,.048,.009,light,enamel);
@@ -174,6 +179,23 @@ export function deployEquipment(b,duel){
   const ready=id==='yusei'?1:Math.max(0,Math.min(1,duel/.81));
   const active=ready*ready*(3-2*ready);
   const factor=.074+.926*active;
+  if(id==='battle-city'||id==='academy'){
+    // Five rigid trays form two hinged banks. Folding changes their
+    // transforms, never the dimensions of the cards or the hard shell.
+    b.wing.scale.set(1,1,1);
+    b.wing.position.set(b.side*.073,.018,0);
+    const angle=Math.PI*(1-active),c=Math.cos(angle),s=Math.sin(angle);
+    const hinge=.064+2*.129;
+    for(let i=0;i<5;i++){
+      const a=i-2,dx=i*.129+.064-hinge,dy=(id==='academy'?.003:.011)*a*a;
+      const moving=i>2;
+      const x=moving?hinge+c*dx-s*dy:hinge+dx;
+      const y=moving?s*dx+c*dy:dy;
+      b.bays[i].position.set(b.side*x,y,moving?.054*(1-active):0);
+      b.bays[i].rotation.set(0,0,b.side*((id==='academy'?.035:.167)*a+(moving?angle:0)));
+    }
+    return;
+  }
   for(let i=0;i<5;i++){
     const blade=b.bays[i],a=i-2;
     if(id==='sevens'||id==='go-rush'){

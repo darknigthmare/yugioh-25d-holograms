@@ -263,6 +263,6 @@ test('campaign portraits follow the 12 hosts across decks, airship, tournament a
   assert.deepEqual(dataset,{duelDisplay:'dm'});
   clearVenue(el);
   scoreStrike(impact);
-  assert.deepEqual(dataset,{});
+  assert.deepEqual(dataset,{duelDisplay:'dm'});
   assert.equal(styles.size+classes.size,0);
 });

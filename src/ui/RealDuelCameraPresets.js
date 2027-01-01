@@ -1,3 +1,4 @@
+import { castCourtDimensions } from '../content/CampaignCourtLayout.js';
 export const REAL_DUEL_CAMERA_PRESET_IDS = Object.freeze([
   'player',
   'diagonal-left',
@@ -136,9 +137,13 @@ const table = [
   [1.6, 4.95, -12.5], [11.05, 6, -4.4], [11.05, 6, 2.4]
 ];
 
-function frameCampaign(pose, preset, width, height) {
+function frameCampaign(pose, preset, width, height, suppliedLayout) {
   const consoleView = preset === 'console';
-  const bounds = consoleView ? consoleArea : table;
+  const layout=suppliedLayout||castCourtDimensions();
+  const end=layout.end??14.8;
+  const head=(layout.ground-layout.height+2.12)/layout.scale;
+  const bounds=[...(consoleView ? consoleArea : table),[.42/layout.scale,head,-end]];
+  if(preset==='overview'||preset.startsWith('diagonal'))bounds.push([.42/layout.scale,head,end]);
   const portrait = preset === 'player' ? Math.min(1, Math.max(0, 4 * (height / width - 1))) : 0;
   const [x, y, z] = consoleView ? [0, 13.8, 22.5] : [
     pose.position[0],
@@ -178,7 +183,7 @@ function frameCampaign(pose, preset, width, height) {
   };
 }
 
-export function resolveRealDuelCameraPose(presetId, viewportWidth = 1280, boardHeight) {
+export function resolveRealDuelCameraPose(presetId, viewportWidth = 1280, boardHeight, layout) {
   const normalizedPreset = normalizeRealDuelCameraPreset(presetId);
   const width = Number(viewportWidth);
   const breakpoint = Number.isFinite(width) && width <= 600
@@ -186,7 +191,7 @@ export function resolveRealDuelCameraPose(presetId, viewportWidth = 1280, boardH
     : (Number.isFinite(width) && width <= 1050 ? 'tablet' : 'desktop');
   const initial = CAMERA_POSES[breakpoint][normalizedPreset];
   const pose = Number.isFinite(boardHeight) && boardHeight >= 160 && Number.isFinite(width) && width >= 160
-    ? frameCampaign(initial, normalizedPreset, width, boardHeight) : initial;
+    ? frameCampaign(initial, normalizedPreset, width, boardHeight,layout) : initial;
 
   return Object.freeze({
     presetId: normalizedPreset,

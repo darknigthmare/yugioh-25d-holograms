@@ -1,0 +1,117 @@
+{
+  "version": "V45",
+  "date": "2027-01-01",
+  "baseline": "3cdc820ceac81cfa110488750fc81f6535f525bf",
+  "tests": {
+    "changedFiles": 11,
+    "uniquePassed": 63,
+    "failed": 0,
+    "logs": [
+      "final-units.log",
+      "gazer-batching.log"
+    ],
+    "relatedBatchingRegressionPassed": 37,
+    "nativePublicUiPassed": 41
+  },
+  "build": {
+    "success": true,
+    "latestLog": "build-final2.log",
+    "largeChunksWarning": true,
+    "nativeWasmRuntimeUrlWarning": true
+  },
+  "security": {
+    "vulnerabilities": 0
+  },
+  "progressAudit": true,
+  "fieldAssetsAudit": true,
+  "rootApplication": [
+    {
+      "width": 320,
+      "flat": true,
+      "publicScans": 3,
+      "trials": 7,
+      "wrongChoices": 3,
+      "nativeShadow": true,
+      "prepareCancel": [
+        "button",
+        "escape"
+      ],
+      "styles": 6,
+      "resumed": true,
+      "issues": []
+    },
+    {
+      "width": 390,
+      "flat": false,
+      "publicScans": 3,
+      "trials": 7,
+      "wrongChoices": 0,
+      "nativeShadow": true,
+      "resumed": true,
+      "issues": []
+    },
+    {
+      "width": 1280,
+      "flat": false,
+      "publicScans": 3,
+      "trials": 7,
+      "wrongChoices": 0,
+      "nativeShadow": true,
+      "resumed": true,
+      "issues": []
+    }
+  ],
+  "rootApplicationEvidence": {
+    "width320": "Final build, includes both prepare cancellation paths and all six settings",
+    "width390And1280": "Prior build, followed by isolated input, batching and cancellation regressions on final sources"
+  },
+  "nativeShadow": {
+    "decks": 6,
+    "turns": 62,
+    "restoredSteps": 388,
+    "reason": "lp_zero"
+  },
+  "arena": {
+    "variants": 2,
+    "posts": 7,
+    "cameras": 5,
+    "headFramingCases": 105,
+    "nativeMobileHits": 160,
+    "nativeWebGLRecovery": true,
+    "nativeAttackResolved": true
+  },
+  "riding": {
+    "inventoried": 89,
+    "available": 87,
+    "profiles": 45,
+    "geometries": 56,
+    "lodModels": 174,
+    "fleetViews": 348,
+    "finalViews": 16,
+    "certifiedOneToOne": 0,
+    "publishedYuseiDimensions": 3
+  },
+  "shadow": {
+    "items": 7,
+    "adaptedPowers": 7,
+    "trials": 7,
+    "guidedDistanceM": 368.94,
+    "roomsAuthoredForThisGame": true,
+    "heldInputPreserved": true
+  },
+  "references": {
+    "consultedOnlineOnly": true,
+    "assetStorageRejectedByAutomaticReview": true,
+    "referenceImagesAdded": 0
+  },
+  "limitations": [
+    "Physical GPU and Safari iOS not measured",
+    "87 vehicle reconstructions not certified visually 1:1",
+    "Other vehicle dimensions estimated",
+    "Double arena remains a visit, not a four-player Duel engine",
+    "Speed World, Expert and Rush rules remain separate work",
+    "Shadow powers adapted to authored trials, not every series power",
+    "AR simulated in game, no physical camera tracking",
+    "Native monsters remain table projections"
+  ]
+}

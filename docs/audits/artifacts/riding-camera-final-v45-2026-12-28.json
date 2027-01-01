@@ -1,0 +1,402 @@
+[
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20243,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-go-chase.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 47,
+      "triangles": 15729,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/yusei-go-pilot.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 58,
+      "triangles": 20243,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/wheel-of-fortune-chase.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 17409,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/wheel-of-fortune-pilot.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 66,
+      "triangles": 23711,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/delta-eagle-chase.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 52,
+      "triangles": 18045,
+      "reflection": null,
+      "geometries": 62,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/delta-eagle-pilot.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 71,
+      "triangles": 26871,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/trinidart-ouroboros-chase.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "eco",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 620,
+      "calls": 56,
+      "triangles": 22065,
+      "reflection": null,
+      "geometries": 67,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "file": "eco/trinidart-ouroboros-pilot.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79776,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-go-chase.jpg"
+  },
+  {
+    "id": "yusei-go",
+    "name": "Yusei Go",
+    "family": "yusei",
+    "owner": "Yusei Fudo",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 71,
+      "triangles": 60144,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/yusei-go-pilot.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 83,
+      "triangles": 79680,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/wheel-of-fortune-chase.jpg"
+  },
+  {
+    "id": "wheel-of-fortune",
+    "name": "Wheel of Fortune",
+    "family": "monowheel",
+    "owner": "Jack Atlas",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 76,
+      "triangles": 64192,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/wheel-of-fortune-pilot.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 99,
+      "triangles": 97852,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/delta-eagle-chase.jpg"
+  },
+  {
+    "id": "delta-eagle",
+    "name": "Delta Eagle",
+    "family": "eagle",
+    "owner": "Antinomy / Vizor",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 84,
+      "triangles": 75052,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 62,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/delta-eagle-pilot.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": false,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 109,
+      "triangles": 111228,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/trinidart-ouroboros-chase.jpg"
+  },
+  {
+    "id": "trinidart-ouroboros",
+    "name": "Trinidart Ouroboros",
+    "family": "cerberus",
+    "owner": "Aporia",
+    "series": "5D\u2019s",
+    "mode": "standard",
+    "first": true,
+    "metrics": {
+      "width": 740,
+      "height": 450,
+      "calls": 95,
+      "triangles": 91476,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 67,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    },
+    "file": "standard/trinidart-ouroboros-pilot.jpg"
+  }
+]

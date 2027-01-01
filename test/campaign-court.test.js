@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { PerspectiveCamera,Vector3,Vector2 } from 'three';
-import { courtPose,courtLens } from '../src/ui/CampaignCourt.js';
+import { courtPose,courtLens,courtDimensions } from '../src/ui/CampaignCourt.js';
 import { venueShot,islandShot } from '../src/ui/CampaignTable.js';
 import { campaignScenery } from '../src/ui/CampaignScenery.js';
 import { resolveRealDuelCameraPose,REAL_DUEL_CAMERA_PRESET_IDS } from '../src/ui/RealDuelCameraPresets.js';
@@ -42,7 +42,7 @@ test('a change in viewport or camera angle preserves the common ground perspecti
       const eye=new Vector3(),aim=eye.clone();
       if(onIsland)islandShot(islands[site.region],site,eye,aim);
       else venueShot(site.index,eye,aim);
-      const yaw=flight?.deckAngle??Math.atan2(eye.x-aim.x,eye.z-aim.z);
+      const yaw=courtDimensions(site,flight,onIsland).angle??flight?.deckAngle??Math.atan2(eye.x-aim.x,eye.z-aim.z);
       courtPose(site,source,eye,aim,flight,onIsland);
       assert.ok(eye.y>=(flight?.altitude||0)+1);
       if(flight&&!tower)assert.ok(eye.y-flight.altitude<7.2);

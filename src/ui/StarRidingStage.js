@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { ridingCircuit,ridingPoint,boardRiding } from '../content/StarRiding.js';
+import { ridingCircuit,ridingPoint,boardRiding,ridingLaneLimit,runnerProfile } from '../content/StarRiding.js';
 import { duelRunner } from './StarDuelRunner.js';
+import { fitRunnerRider } from './RunnerRiderFit.js';
 import { createTravellerParts,traveller } from './BeaconTraveller.js';
 import { releaseDistrict } from './CampaignResources.js';
 
@@ -104,18 +105,27 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
   });
   const fill=new T.HemisphereLight(0xbcd8ff,0x293449,.8);root.add(fill);
   const riderEye=new T.Vector3();
-  const selected=p=>p.machine==='wheel-of-fortune'?1:0;
+  const selected=()=>0;
+  function choose(machine){
+    const id=runnerProfile(machine).id;
+    const desired=[id,id==='yusei-go'?'wheel-of-fortune':'yusei-go'];
+    for(let i=0;i<2;i++)if(runners[i].profile.id!==desired[i]){
+      const previous=runners[i],next=duelRunner(desired[i],{eco});
+      next.cockpit.add(riders[i].actor.root);helmets[i].material=next.materials.shell;
+      root.add(next.root);runners[i]=next;previous.dispose();
+    }
+  }
   function cockpitVisibility(p){
     for(let i=0;i<riders.length;i++){
       const own=i===selected(p);
       riders[i].actor.root.visible=!own||!p.first;
-      // The enclosing monowheel is an exterior shell. Its forward arc
-      // otherwise crosses the driver's eye line in this interpretation.
-      for(const wheel of runners[i].wheels)wheel.visible=!(own&&p.first&&i===1);
+      // The pilot sits ahead of the rear hoop, keeping the complete
+      // vehicle visible from its actual eye position.
+      for(const wheel of runners[i].wheels)wheel.visible=true;
     }
   }
   let disposed=false;
-  function ridePose(rider,t){
+  function ridePose(rider,t,machine){
     const {actor,byName}=rider;actor.update(reduced?0:t,still,false,0,0);
     const hips=byName('Hips')[0];if(hips){hips.position.y=.94;hips.rotation.set(0,0,0);}
     const torso=byName('Torso')[0];if(torso)torso.rotation.set(.22,0,0);
@@ -128,19 +138,23 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     byName('Elbow fold').forEach(b=>b.rotation.set(-.31,0,0));
     byName('wrist').forEach(b=>b.rotation.set(.12,0,0));
     if(actor.console)actor.console.scale.setScalar(.001);
-    actor.root.updateMatrixWorld(true);
+    actor.root.updateWorldMatrix(true,true);
+    fitRunnerRider(rider,machine);
   }
   function update(p,t=0,dt=0,night=0){
     if(disposed)return;
     root.visible=true;
+    choose(p.machine);
+    const edge=ridingLaneLimit(p.machine);p.lane=clamp(p.lane,-edge,edge);
+    const wide=runners[0].profile.width>2.2;
     for(let i=0;i<runners.length;i++){
-      const active=runners[i].root.name.includes(p.machine==='wheel-of-fortune'?'Fortune':'Yusei');
-      const distance=p.distance+(active||p.duel?0:17),lane=active?p.lane:p.lane>0?-2.25:2.25;
+      const active=i===0;
+      const distance=p.distance+(active||p.duel?0:17),lane=active?p.lane:p.rivalLane??(p.lane>0?-(wide?3.9:2.25):wide?3.9:2.25);
       const pose=ridingPoint(distance,lane);
       runners[i].root.position.set(pose.x,pose.y,pose.z);runners[i].root.rotation.y=pose.yaw;
       runners[i].animate(p.travel,pose.bank-(reduced?0:p.steer*.075*clamp(p.speed/10,0,1)));
-      frame.position.set(pose.x,pose.y+.013,pose.z);frame.scale.set(1,1,1);frame.rotation.set(0,pose.yaw,pose.bank,'YXZ');frame.updateMatrix();contacts.setMatrixAt(i,frame.matrix);
-      ridePose(riders[i],t);
+      frame.position.set(pose.x,pose.y+.013,pose.z);frame.scale.set(Math.max(1,runners[i].profile.width/1.3),1,Math.max(1,runners[i].profile.length/3.1));frame.rotation.set(0,pose.yaw,pose.bank,'YXZ');frame.updateMatrix();contacts.setMatrixAt(i,frame.matrix);
+      ridePose(riders[i],t,runners[i]);
     }
     contacts.instanceMatrix.needsUpdate=true;
     cockpitVisibility(p);
@@ -151,6 +165,7 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     const pose=ridingPoint(p.distance,p.lane),direction=new T.Vector3(pose.dx,0,pose.dz);
     const origin=new T.Vector3(pose.x,pose.y+root.position.y,pose.z);
     const first=p.first;
+    const profile=runnerProfile(p.machine),distance=Math.max(aspect<.8?5.8:5.1,profile.length*.8+3);
     cockpitVisibility(p);
     if(first){
       const rider=riders[selected(p)],head=rider.byName('head')[0];
@@ -158,7 +173,7 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
       eye.copy(riderEye);
       aim.copy(eye).addScaledVector(direction,14);aim.y-=.24;
     }else{
-      eye.copy(origin).addScaledVector(direction,-(aspect<.8?5.8:5.1));eye.y+=2.38;
+      eye.copy(origin).addScaledVector(direction,-distance);eye.y+=2.38+Math.max(0,profile.seat-.86);
       eye.addScaledVector(new T.Vector3(-pose.dz,0,pose.dx),.44);
       aim.copy(origin).addScaledVector(direction,3.4);aim.y+=1.02;
     }
@@ -167,8 +182,9 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
   function court(site,t=0,machine='yusei-go'){
     const state=boardRiding(machine),time=Number.isFinite(t)?Math.max(0,t):0;
     state.distance=(18+(reduced?0:time*6))%ridingCircuit.length;state.travel=reduced?0:time*6;
-    state.lane=-2.25;state.speed=reduced?0:6;state.duel=true;
-    const p=ridingPoint(state.distance,0);
+    state.lane=-Math.min(2.25,ridingLaneLimit(machine));state.speed=reduced?0:6;state.duel=true;
+    state.rivalLane=runnerProfile(machine).width>2.2?3.9:2.25;
+    const p=ridingPoint(state.distance,(state.lane+state.rivalLane)*.5);
     return {state,site:{...site,x:p.x,z:p.z,altitude:root.position.y+p.y,deckAngle:p.yaw+Math.PI/2}};
   }
   return {root,runners,riders,helmets,update,camera,court,

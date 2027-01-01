@@ -92,6 +92,10 @@ export const ridingSite=Object.freeze({...venues[6],
   riding:Object.freeze({key:'riding-'}),title:'Exhibition à moto · TCG',
   brief:'Sur le circuit, les deux D-Wheels avancent côte à côte. Le Duel suit les règles TCG. Les effets de Speed World de l’anime restent à intégrer.',
   after:'Exhibition terminée. Les étoiles et les cartes de localisation sont conservées.'});
+export const shadowSite=Object.freeze({...venues[7],
+  shadow:Object.freeze({key:'shadow-'}),title:'Jeux des Ombres · Duel des sept reliques',
+  brief:'Les sept épreuves ont ouvert cette rencontre. Les pouvoirs des reliques restent dans le labyrinthe. Le Duel suit les règles TCG et les informations cachées du moteur restent protégées.',
+  after:'Le Duel des sept reliques est terminé. La progression du labyrinthe et celle du tournoi sont conservées.'});
 function locatorSite(locator){
   const host=allVenues[locator.host];
   const spot=locator.index===0?clockSquare:locator.index<5?host:terminal;
@@ -108,8 +112,8 @@ export const aquariumSite=Object.freeze({
   opponent:marine.opponent,terrain:marine.valley,brief:oceanStage.brief,after:oceanStage.after
 });
 export const tournamentVenues=[...locatorSites,...otherStages.map(locatorSite),aquariumSite];
-export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
-for (const v of [...duelSites,...finalSites,...airSites,ridingSite,...tournamentVenues]) {
+export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
+for (const v of [...duelSites,...finalSites,...airSites,ridingSite,shadowSite,...tournamentVenues]) {
   for (const [deck] of allLoadouts) {
     const id=encounterId(v,deck);
     const player = getMission(deck);
@@ -173,7 +177,7 @@ export function dawnAvailable(state){
   return state.champion && outposts.every(v=>beaten(state,v));
 }
 export function venueDecks(state,v) {
-  return v.locator||v.flight||v.riding||v.heat||beaten(state,v)?allLoadouts:loadouts;
+  return v.locator||v.flight||v.riding||v.shadow||v.heat||beaten(state,v)?allLoadouts:loadouts;
 }
 export function souvenirReply(state,v){
   const quest=outposts.find(q=>q.friend===v.index);
@@ -182,7 +186,7 @@ export function souvenirReply(state,v){
     ' On t’attend au prochain Duel. Rejoins '+quest.title+'.');
 }
 export function unlocked(state,v) {
-  if(v.riding)return true;
+  if(v.riding||v.shadow)return true;
   if(v.locator)return eligible(locatorRecord(state),v.locator);
   if(v.flight)return readyToFly(flights(state),v.flight.round);
   if(v.heat){
@@ -199,7 +203,7 @@ export function nextVenue(state) {
 }
 export function validStake(entry,stake,state) {
   if (!entry || entry!==cityEntry(entry.id) || !Number.isInteger(stake)) return false;
-  if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
+  if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.shadow || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
   // Decoding an isolated save precedes checking the current standings.
   return stake===1 || stake===2 || (!state && stake===0);
 }
@@ -222,6 +226,8 @@ export function canPlay(state,entry,ticket){
 // the same transitions. It never trusts a submitted total or championship flag.
 function apply(state,entry,stake,winner,replay){
   const i=entry.venue.index;
+  if(entry.venue.shadow)return (winner==='player'?'Duel des reliques remporté. ':winner==='draw'?'Égalité. ':'Duel des reliques terminé. ')+
+    'Les étoiles, les cartes de localisation et les reliques sont conservées.';
   if(entry.venue.riding)return (winner==='player'?'Exhibition à moto remportée. ':winner==='draw'?'Égalité. ':'Exhibition terminée. ')+
     'Les étoiles et les cartes de localisation sont conservées.';
   const {heat,flight}=entry.venue;
@@ -272,7 +278,7 @@ function records(state){
     const entry=cityEntry(row.id);
     if(row.winner==='player'){
       if(entry.venue.heat)lights.add(entry.venue.heat);
-      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding)won.add(entry.venue.index);
+      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding&&!entry.venue.shadow)won.add(entry.venue.index);
     }
     if(row.signature)finishes.add(entry.deck);
   }
@@ -281,13 +287,13 @@ function records(state){
 
 function append(state,row,ledger){
   const {id,stake,resultId,winner,finish}=row||{},entry=cityEntry(id);
-  const {heat,flight,locator,riding}=entry?.venue||{};
+  const {heat,flight,locator,riding,shadow}=entry?.venue||{};
   if(locator&&!eligible(ledger.city,locator))return null;
   if(flight&&!readyToFly(ledger.sky,flight.round))return null;
   if(heat&&(state.passage!==heat.signal||!ledger.won.has(outposts[0].index)||
       heat.leg===2&&!ledger.lights.has(finalFor(heat.signal,1))))return null;
   if(!entry || !validStake(entry,stake,state) || stake>state.stars || !heat&&!flight&&!locator&&!unlocked(state,entry.venue)
-    || (!flight&&!heat&&!locator&&!riding&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
+    || (!flight&&!heat&&!locator&&!riding&&!shadow&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
     || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || ledger.ids.has(resultId)) return null;
   if(row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
@@ -300,7 +306,7 @@ function append(state,row,ledger){
   if(winner==='player'&&!locator){
     if(flight)ledger.sky.add(flight);
     else if(heat)ledger.lights.add(heat);
-    else if(!riding)ledger.won.add(entry.venue.index);
+    else if(!riding&&!shadow)ledger.won.add(entry.venue.index);
   }
   if(row.signature)item.signature=row.signature;
   if(finish!==undefined){

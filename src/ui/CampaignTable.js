@@ -115,7 +115,6 @@ function resetSite(field){
   const app=field.closest?.('.app-container');
   app?.classList.remove('venue-board');
   if(app?.dataset)delete app.dataset.venueStrike;
-  if(app?.dataset)delete app.dataset.duelDisplay;
   app?.style.removeProperty('--rival-column');
   field.style.removeProperty('--duel-venue');
   delete field.dataset.campaignSite;
@@ -228,7 +227,7 @@ export async function showVenue(field,mission,context) {
     if(typeof applyLifeDisplay==='function')applyLifeDisplay(app);
     app.style.setProperty('--rival-column',role*100/12+'%');
   }
-  field.dataset.campaignSite=!city?'coast':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
+  field.dataset.campaignSite=!city?'coast':city.shadow?'shadow':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
     city.locator?.double?'aquarium':city.locator?.index===0?'clock':city.valley?'valley':
       city.district===1?'harbour':city.district===2?'garden':'centre';
   try{

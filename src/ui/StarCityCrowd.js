@@ -72,6 +72,8 @@ export function crowdBatches(scene,parts,people,wearable,eco){
     }
     root.traverse(o=>{
       if(!o.isMesh||o.isSkinnedMesh)return;
+      // The transparent monocle keeps its own shader and vertex colours.
+      for(let p=o;p;p=p.parent)if(p.userData?.duelGazer)return;
       if(o===cloth){
         if(actor.flowing){
           const far=o.userData.ceremony?batch(lowCape,lining):batch(lowCoat,jacket);

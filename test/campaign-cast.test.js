@@ -5,6 +5,8 @@ import * as T from 'three';
 import { createCampaignCast } from '../src/ui/CampaignCast.js';
 import { illustratedModel, SUPPORTED_HOLOGRAM_MODEL_IDS, resolveHologramMonsterProfile } from '../src/ui/CombatVisualProfiles.js';
 import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
+import { castCourtDimensions } from '../src/ui/CampaignCourt.js';
+import { resolveRealDuelCameraPose,REAL_DUEL_CAMERA_PRESET_IDS } from '../src/ui/RealDuelCameraPresets.js';
 
 const entries = new Map(), signals = new Map();
 const publicZone=(id,owner='player',position='attack')=>({
@@ -110,4 +112,43 @@ test('city and coast opponents have articulated bodies in the same scene as the 
     assert.equal(scene.children.length,0);
   }
   assert.throws(()=>createCampaignCast(scene,-1),RangeError);
+});
+
+test('duelists retain street dimensions, stand on the ground behind both ends, and clear all card rows',()=>{
+  for(const [kind,role,coast] of [['centre',0,false],['centre',3,false],['centre',7,false],
+    ['airship',7,false],['tower',7,false],['coast',2,true],['shadow',7,false]]){
+    const scene=new T.Scene(),layout=castCourtDimensions(kind,role);
+    const cast=createCampaignCast(scene,role,coast,true,{kind});
+    scene.updateMatrixWorld(true);
+    for(const [i,name] of ['Challenger','Host'].entries()){
+      const member=scene.getObjectByName(name),actor=member.children[0];
+      assert.equal(member.position.x,0);
+      assert.equal(member.position.z,(i?-1:1)*(layout.end??14.8));
+      assert.ok(Math.abs(actor.scale.x*layout.scale-1)<1e-10);
+      const bounds=new T.Box3().setFromObject(member),height=(bounds.max.y-bounds.min.y)*layout.scale;
+      assert.ok(height>1.75&&height<2.1,kind+' '+name+' '+height);
+      assert.ok(Math.abs(bounds.min.y*layout.scale+layout.height-layout.ground)<.006);
+      assert.ok(i?bounds.max.z< -9.2:bounds.min.z>9.2,'No sleeve, foot or disk enters the card rows.');
+      assert.equal(scene.getObjectByName('Plateforme de Duel'),undefined);
+    }
+    cast.close();assert.equal(scene.children.length,0);
+  }
+});
+
+test('only an actor between the camera and a card row is hidden, preserving the end positions',()=>{
+  for(const [w,h] of [[390,820],[742,390],[1366,824]]){
+    const scene=new T.Scene(),cast=createCampaignCast(scene,0,false,true);
+    const self=scene.getObjectByName('Challenger'),other=scene.getObjectByName('Host');
+    for(const id of REAL_DUEL_CAMERA_PRESET_IDS){
+      const p=resolveRealDuelCameraPose(id,w,h),camera=new T.PerspectiveCamera(p.fov,w/h,.1,120);
+      camera.position.fromArray(p.position);camera.lookAt(new T.Vector3().fromArray(p.target));
+      cast.draw(camera,h,{playerLP:8000,opponentLP:8000},0,new Map(),new Map());
+      assert.equal(self.position.z,14.8);assert.equal(other.position.z,-14.8);
+      assert.equal(other.userData.occludesCards,false);
+      if(id==='console'||id==='player'&&w>600)assert.equal(self.visible,false);
+      if(self.userData.occludesCards)assert.equal(self.visible,false);
+      if(id==='overview')assert.equal(self.userData.occludesCards,false);
+    }
+    cast.close();assert.equal(scene.children.length,0);
+  }
 });

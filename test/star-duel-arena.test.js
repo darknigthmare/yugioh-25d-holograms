@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as T from 'three';
 import { createDuelArena,arenaCamera,arenaWalkingCamera } from '../src/ui/StarDuelArena.js';
 import { arenaPlace,arenaStations,arenaEntrance,arenaTarget,arenaStep,arenaWalkable,
-  arenaPoint,arenaBounds } from '../src/content/StarDuelArena.js';
+  arenaPoint,arenaBounds,arenaOperators,arenaVisitStations } from '../src/content/StarDuelArena.js';
 import { arenaVisit } from '../src/ui/StarDuelArenaVisit.js';
 
 const idle=new Set();
@@ -74,7 +74,7 @@ test('each quality mounts exactly twenty fields, ten physical trays per cockpit,
         o.getMatrixAt(i,matrix);assert.ok(matrix.elements.every(Number.isFinite));
       }
     });
-    assert.equal(sizes.length,6);
+    assert.equal(sizes.length,5);
     const count=arena.root.children.length;
     arena.draw(1,eye,{active:true,lp:[0,12000],occupied:[[],[4]]});
     assert.deepEqual(arena.lifePoints,[0,12000]);
@@ -113,9 +113,9 @@ test('station cameras stay finite across phone and desktop and picking resolves 
     const origin=target.clone().add(new T.Vector3(0,2.5,0));
     assert.equal(arena.pick(new T.Ray(origin,new T.Vector3(0,-1,0))),station);
   }
-  const floorRay=new T.Ray(new T.Vector3(arenaPlace.x+5.3,3,arenaPlace.z),new T.Vector3(0,-1,0));
+  const floorRay=new T.Ray(new T.Vector3(arenaPlace.x+4.9,3,arenaPlace.z),new T.Vector3(0,-1,0));
   assert.equal(arena.pick(floorRay),null);
-  assert.deepEqual(arena.pick(floorRay,true),{x:5.3,z:0,kind:'floor'});
+  assert.deepEqual(arena.pick(floorRay,true),{x:4.9,z:0,kind:'floor'});
   arena.draw(0,new T.Vector3(200,2,200));
   assert.equal(arena.pick(new T.Ray(new T.Vector3(0,2,-25),new T.Vector3(0,-1,0))),null);
   arena.dispose();
@@ -131,7 +131,7 @@ test('walking cameras follow the visitor and keep the eye inside the actual hall
       assert.deepEqual(focus,saved);
       assert.ok(eye.distanceTo(aim)>.9);
       assert.ok(Math.abs(eye.x-arenaPlace.x)<=6.42&&Math.abs(eye.z-arenaPlace.z)<=5.43);
-      assert.ok(eye.y>1.8&&eye.y<2.5);
+      assert.ok(eye.y>arenaBounds.y+1.6&&eye.y<arenaBounds.y+2.5);
       assert.ok(eye.z> -28.81);
       if(Math.abs(eye.x)>3.76)assert.ok(eye.z< -18.94,'The side aisle must stay behind the entrance pillars.');
       if(first){
@@ -171,4 +171,43 @@ test('the visit routes touch and keyboard through the same stations and enforces
     for(let i=0;scene.mode==='arena'&&i<2000;i++)visit.tick(scene.focus,.016,.016,idle,null);
     assert.equal(scene.mode,'walk');
   }
+});
+
+test('classic and double arenas put two or four full-size operators behind their desks and restore their street poses',()=>{
+  const scene=new T.Scene(),arena=createDuelArena(scene,false,{reduced:true});
+  const actors=Array.from({length:4},(_,i)=>({root:new T.Object3D(),update(){},duelPose(t,params){this.lp=params.lp;}}));
+  const originals=actors.map((a,i)=>{
+    a.root.position.set(i+11,2,i+30);a.root.rotation.y=i*.4;a.root.scale.setScalar(1.1);a.root.visible=!!(i%2);
+    return {p:a.root.position.clone(),q:a.root.quaternion.clone(),s:a.root.scale.clone(),visible:a.root.visible};
+  });
+  for(const variant of ['classic','double','classic']){
+    arena.setVariant(variant);arena.draw(0,new T.Vector3(0,4,-20),{visit:true,lp:[8000,4000,3000,2000]});
+    const positions=arenaOperators(variant);
+    assert.equal(arena.operators.length,variant==='double'?4:2);
+    arena.placeActors(actors,0,{active:true,lp:[8000,4000,3000,2000]});
+    for(let i=0;i<positions.length;i++){
+      const a=actors[i].root,p=positions[i];
+      assert.deepEqual(a.position.toArray(),[arenaPlace.x+p.x,p.y,arenaPlace.z+p.z]);
+      assert.ok(a.scale.equals(new T.Vector3(1,1,1)));
+      const toward=new T.Vector3(-p.x,0,-p.z).normalize();
+      assert.ok(new T.Vector3(0,0,1).applyQuaternion(a.quaternion).dot(toward)>.999);
+      assert.equal(actors[i].lp,[8000,4000,3000,2000][i]);
+    }
+    assert.equal(arena.lifePoints.length,positions.length);
+    for(const target of arenaVisitStations(variant)){
+      const control=target.control||{...target,y:arenaBounds.y+.9};
+      const origin=new T.Vector3(arenaPlace.x+control.x,control.y+2.5,arenaPlace.z+control.z);
+      assert.equal(arena.pick(new T.Ray(origin,new T.Vector3(0,-1,0)))?.id,target.id);
+      const point={...arenaEntrance(),variant};arenaTarget(point,target);
+      for(let j=0;point.aim&&j<1500;j++)arenaStep(point,.016,.016,idle,null,true);
+      assert.equal(point.aim,null);assert.equal(point.selection,target);
+    }
+  }
+  arena.restoreActors();
+  for(let i=0;i<4;i++){
+    const a=actors[i].root,p=originals[i];
+    assert.ok(a.position.equals(p.p)&&a.quaternion.equals(p.q)&&a.scale.equals(p.s));
+    assert.equal(a.visible,p.visible);
+  }
+  arena.dispose();assert.equal(scene.children.length,0);
 });

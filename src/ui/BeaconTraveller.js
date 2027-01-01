@@ -5,6 +5,8 @@ import { uniform,wardrobeCut } from './TravellerUniform.js';
 import { consoleShape } from './TravellerConsole.js';
 import { equipmentShape } from './TravellerEquipment.js';
 import { equipmentProfile,readDuelEquipment } from '../content/DuelEquipment.js';
+import {readDuelGazer} from '../content/DuelGazer.js';
+import {attachDuelGazer} from './DuelGazer.js';
 import { animate } from './TravellerMotion.js';
 export { advanceGait } from '../content/StarPace.js';
 
@@ -348,6 +350,14 @@ export function traveller(player,tint,parts,rank=0,index=rank){
     return selected;
   }
   const motion=animate(b,{player,id,rank,cadence,cloak,flutter,reduced:parts.reduced,controls:material.userData});
+  let gazer=null;
+  function setGazer(enabled){
+    if(!player)return false;
+    if(enabled&&!gazer)gazer=attachDuelGazer(head,{eco:parts.eco});
+    gazer?.set(Boolean(enabled));return true;
+  }
+  root.setDuelGazer=setGazer;
+  if(player&&readDuelGazer())setGazer(true);
   function setEquipment(value){
     const next=equipmentProfile(value)?.id;
     if(!next)return false;
@@ -385,7 +395,7 @@ export function traveller(player,tint,parts,rank=0,index=rank){
   }
   return {root,body,player,shade,surface,surfaces,solo,cloth,flowing,material,bays,deck,console:bracer,
     ankles:limbs.map(l=>l.ankle),leftWrist:limbs[0].wrist,
-    get equipment(){return equipment;},setEquipment,
+    get equipment(){return equipment;},setEquipment,setGazer,
     get equipmentWrist(){return limbs[b.side===1?1:0].wrist;},
     starWrist:limbs[1].wrist,
     get freeHand(){return limbs[b.side===1?0:1].wrist;},...motion};

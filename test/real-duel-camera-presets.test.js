@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PerspectiveCamera,Vector3 } from 'three';
+import { castCourtDimensions } from '../src/content/CampaignCourtLayout.js';
 import {
   REAL_DUEL_CAMERA_PRESET_IDS,
   REAL_DUEL_CAMERA_PRESETS,
@@ -64,4 +66,15 @@ test('console view targets the physical foreground console', () => {
   assert.ok(consolePose.target[2] > 7);
   assert.ok(consolePose.position[1] < playerPose.position[1]);
   assert.ok(consolePose.position[2] < playerPose.position[2]);
+});
+
+test('all five campaign views keep the full-size opponent head below the toolbar',()=>{
+  for(const [kind,role] of [['centre',0],['centre',3],['centre',7],['airship',7],['tower',7],['shadow',7],['coast',2]])
+    for(const [width,height] of [[390,820],[742,390],[1366,824]])for(const id of REAL_DUEL_CAMERA_PRESET_IDS){
+      const layout=castCourtDimensions(kind,role),pose=resolveRealDuelCameraPose(id,width,height,layout);
+      const camera=new PerspectiveCamera(pose.fov,width/height,.1,120);
+      camera.position.fromArray(pose.position);camera.lookAt(new Vector3().fromArray(pose.target));camera.updateMatrixWorld(true);
+      const head=new Vector3(0,(layout.ground-layout.height+2.015)/layout.scale,-(layout.end??14.8)).project(camera);
+      assert.ok(head.y<=1-2*52/height&&Math.abs(head.x)<.98,kind+' '+width+' '+id);
+    }
 });

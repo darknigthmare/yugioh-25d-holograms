@@ -1,4 +1,4 @@
-import { boardRiding,ridingStep,ridingTelemetry,ridingMachines } from '../content/StarRiding.js';
+import { boardRiding,ridingStep,ridingTelemetry,ridingMachines,ridingLaneLimit } from '../content/StarRiding.js';
 
 const title='Circuit de Riding Duel';
 const recognized=new Set(['v','p',' ','enter','escape','arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','z','q']);
@@ -35,7 +35,9 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
       return;
     }
     show('riding',`<section class="riding-hud" aria-label="Conduite sur le circuit">
-      <header><div><small>5D’s · Circuit d’entraînement</small><h2>${current.name}</h2></div>
+      <header><div><small>${current.series} · Circuit d’entraînement</small><h2>${current.name}</h2>
+        <label class="ride-machine-picker"><span>Machine</span><select data-ride-machine aria-label="Choisir une D-Wheel">${[...new Set(ridingMachines.map(m=>m.series))].map(series=>
+          `<optgroup label="${series}">${ridingMachines.filter(m=>m.series===series).map(m=>`<option value="${m.id}" ${m.id===state.machine?'selected':''}>${m.name} · ${m.owner}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
         <nav>${button('ride-bike','Changer de D-Wheel')}${button('ride-view',state.first?'Vue extérieure':'Vue pilote')}${button('ride-exit','Ville')}</nav></header>
       <footer>
         <div class="ride-instruments"><strong data-ride-speed aria-live="off">0 km/h</strong><span data-ride-lap>Tour 1 · 0 %</span>
@@ -48,7 +50,8 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
         </div>
         <nav>${button('ride-pause',state.paused?'Reprendre':'Pause')}${button('ride-cruise','Régulateur')}${button('ride-duel','Duel TCG d’exhibition','primary')}</nav>
         <details class="ride-rules"><summary>Règles du Duel</summary>
-          <p>Les machines reprennent les silhouettes de Yusei Go et de Wheel of Fortune. La conduite est un entraînement libre. Elle ne modifie ni les étoiles ni les cartes de localisation.</p>
+          <p>${ridingMachines.length} machines et variantes officielles sont répertoriées. La conduite est un entraînement libre. Elle ne modifie ni les étoiles ni les cartes de localisation.</p>
+          <p>${current.note} ${current.dimensionsEstimated?'Dimensions estimées pour cette reconstitution.':'Dimensions publiées de Yusei Go utilisées comme référence d’échelle.'} La fidélité visuelle reste à valider.</p>
           <p>Le Duel d’exhibition emploie les règles TCG du moteur. Les Magies de Vitesse et les effets de Speed World de l’anime restent à intégrer.</p>
         </details>
       </footer></section>`,state);
@@ -56,6 +59,7 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     refresh();
     const Abort=win?.AbortController||globalThis.AbortController;lifetime=new Abort();
     const listen=(target,type,handler,options={})=>target?.addEventListener(type,handler,{...options,signal:lifetime.signal});
+    listen(layer,'change',event=>{if(event.target.matches?.('[data-ride-machine]'))choose(event.target.value);});
     const updateControls=()=>{
       const active=new Set(pressed.values());controls.gas=active.has('gas');controls.brake=active.has('brake');controls.steer=Number(active.has('right'))-Number(active.has('left'));
       for(const b of layer.querySelectorAll('[data-ride-hold]'))b.setAttribute('aria-pressed',String(active.has(b.dataset.rideHold)));
@@ -67,12 +71,20 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     const release=event=>{if(pressed.delete(event.pointerId))updateControls();};
     listen(layer,'pointerup',release);listen(layer,'pointercancel',release);listen(layer,'lostpointercapture',release);
     listen(layer,'keydown',event=>{
+      if(event.target.matches?.('[data-ride-machine]')){event.stopPropagation();return;}
       const target=event.target.closest?.('[data-ride-hold]');if(!target||![' ','Enter'].includes(event.key))return;
       event.preventDefault();event.stopPropagation();pressed.set('keyboard',target.dataset.rideHold);updateControls();
     });
     listen(layer,'keyup',event=>{if([' ','Enter'].includes(event.key)&&pressed.delete('keyboard')){event.preventDefault();event.stopPropagation();updateControls();}});
     listen(win,'blur',()=>{reset();state.paused=true;refresh();});
     listen(win?.document,'visibilitychange',()=>{if(win.document.hidden){reset();state.paused=true;refresh();}});
+  }
+  function choose(id){
+    if(!ridingMachines.some(m=>m.id===id))return false;
+    state.machine=id;state.paused=true;state.speed=0;
+    const edge=ridingLaneLimit(id);state.lane=Math.max(-edge,Math.min(edge,state.lane));
+    try{win?.localStorage?.setItem('ygo_riding_machine_v1',id);}catch{}
+    open();return true;
   }
   function command(id,view){
     if(id==='ride-enter'){enter();return true;}
@@ -83,10 +95,8 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     else if(id==='ride-cruise'){state.cruise=!state.cruise;state.paused=false;refresh();}
     else if(id==='ride-view'){state.first=!state.first;open();}
     else if(id==='ride-bike'){
-      state.machine=ridingMachines.find(m=>m.id!==state.machine).id;
-      try{win?.localStorage?.setItem('ygo_riding_machine_v1',state.machine);}catch{}
-      open();
-    }
+      const index=ridingMachines.findIndex(m=>m.id===state.machine);choose(ridingMachines[(index+1)%ridingMachines.length].id);
+    }else if(id.startsWith('ride-choose-'))choose(id.slice(12));
     return true;
   }
   function tick(focus,dt,keys=new Set()){

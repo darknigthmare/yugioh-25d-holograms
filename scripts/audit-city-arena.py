@@ -49,7 +49,7 @@ def run(browser, url, output, width):
         cmd('arena-power')
         assert root.locator('[data-city=arena-power]').get_attribute('aria-pressed') == 'true'
         page.screenshot(path=output/f'{width}-entree.jpg', quality=91)
-        for station, title in [('player','Cockpit du joueur'), ('opponent','Cockpit adverse'),
+        for station, title in [('player','Pupitre du joueur'), ('opponent','Pupitre adverse'),
                                ('projector','Projecteur holographique')]:
             cmd('arena-'+station)
             page.wait_for_function('title=>document.querySelector("[data-arena-location]")?.textContent===title',
@@ -78,13 +78,29 @@ def run(browser, url, output, width):
         cmd('arena-overview')
         cmd('arena-power')
         assert root.locator('[data-city=arena-power]').get_attribute('aria-pressed') == 'false'
+        cmd('arena-mode-double')
+        assert root.locator('[data-city=arena-mode-double]').get_attribute('aria-pressed') == 'true'
+        assert root.locator('h2').last.inner_text() == 'Arène double · Labyrinthe'
+        assert not root.locator('[data-city=arena-duel]').is_enabled()
+        page.screenshot(path=output/f'{width}-double-overview.jpg', quality=91)
+        for station, title in [('player','Équipe bleue · 1'),('blue-second','Équipe bleue · 2'),
+                               ('opponent','Équipe rouge · 1'),('red-second','Équipe rouge · 2')]:
+            cmd('arena-'+station)
+            page.wait_for_function('title=>document.querySelector("[data-arena-location]")?.textContent===title',
+                                   arg=title)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert not issues, issues
+            page.screenshot(path=output/f'{width}-double-{station}.jpg', quality=91)
+        cmd('arena-mode-classic')
+        assert root.locator('[data-city=arena-mode-classic]').get_attribute('aria-pressed') == 'true'
+        assert root.locator('h2').last.inner_text() == 'Arène classique'
         cmd('walk')
         page.locator('#city-modal[data-view=walk]:visible').wait_for()
         after = page.evaluate('JSON.parse(localStorage.getItem("ygo_star_circuit_v1"))')
         assert after['spot'] == saved['spot'] and after['history'] == saved['history'], after
         assert not issues, issues
         print(width, 'passed', flush=True)
-        return dict(width=width, height=height, stations=3, touch=touch, keyboard=True,
+        return dict(width=width, height=height, variants=['classic','double'], stations=7, touch=touch, keyboard=True,
                     power=True, firstPerson=True, joystick=touch, preserved=True)
     finally:
         if issues:

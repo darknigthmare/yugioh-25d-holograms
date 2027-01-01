@@ -522,7 +522,7 @@ export class RealDuelScene3D {
     if (this.disposed) return false;
     const nextPreset = normalizeRealDuelCameraPreset(presetId);
     const pose = resolveRealDuelCameraPose(nextPreset, this._width,
-      this.root?.closest?.('.venue-board') ? this._height : undefined);
+      this.root?.closest?.('.venue-board') ? this._height : undefined,this._campaignLayout);
     const reducedMotion = this.windowRef?.matchMedia?.(
       '(prefers-reduced-motion: reduce)'
     )?.matches === true;
@@ -914,7 +914,7 @@ export class RealDuelScene3D {
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
     this._applyCameraPose(
       resolveRealDuelCameraPose(this.cameraPreset, this._width,
-        this.root?.closest?.('.venue-board') ? this._height : undefined)
+        this.root?.closest?.('.venue-board') ? this._height : undefined,this._campaignLayout)
     );
 
     this._hemiLight = new THREE.HemisphereLight('#cce7db', '#18221f', 1);
@@ -1321,7 +1321,10 @@ export class RealDuelScene3D {
   /** Caller supplies public, face-up field descriptors. Hidden cards are never read. */
   // The encounter owns these optional figures. A plain game or a
   // device without WebGL retains its upright card projections.
-  setCampaignCast(factory,role,coast){
+  setCampaignCast(factory,role,coast,layout=null){
+    const changed=JSON.stringify(this._campaignLayout)!==JSON.stringify(layout);
+    this._campaignLayout=layout;
+    if(changed&&this.active&&this.camera&&this.root?.closest?.('.venue-board'))this.setCameraPreset(this.cameraPreset,{immediate:true});
     if(this._cast)for(const pose of this._monsterPoses.values()){
       pose.figure?.dispose();
       pose.figure=null;
@@ -1840,7 +1843,7 @@ export class RealDuelScene3D {
     if (!this._requiresAnimationFrame()) this._stopFrameLoop();
     this._applyCameraPose(
       resolveRealDuelCameraPose(this.cameraPreset, nextWidth,
-        this.root?.closest?.('.venue-board') ? nextHeight : undefined)
+        this.root?.closest?.('.venue-board') ? nextHeight : undefined,this._campaignLayout)
     );
     this.camera.aspect = nextWidth / nextHeight;
     this.camera.updateProjectionMatrix();

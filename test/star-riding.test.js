@@ -100,8 +100,8 @@ test('riding cameras, riders and native Duel frame keep the same transform on ev
 test('the first-person eye follows the rider and clears both cockpit sight lines at rest',()=>{
   for(const eco of [true,false])for(const machine of ['yusei-go','wheel-of-fortune']){
     const scene=new T.Scene(),world=ridingScene(scene,{eco}),p=boardRiding(machine),eye=new T.Vector3(),aim=eye.clone();
-    const own=machine==='yusei-go'?0:1,other=1-own;
     p.first=true;world.update(p,0,0,0);world.camera(eye,aim,p,390/820);scene.updateMatrixWorld(true);
+    const own=world.runners.findIndex(m=>m.profile.id===machine),other=1-own;
     assert.equal(world.riders[own].actor.root.visible,false);
     assert.equal(world.riders[other].actor.root.visible,true);
     assert.ok(world.runners[other].wheels.every(w=>w.visible));

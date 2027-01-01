@@ -110,8 +110,6 @@ export function arenaContact(){
         float d=box(q,vec2(8.42,10.32));
         d=min(d,box(q-vec2(0.,11.5),vec2(7.23,1.65)));
         d=min(d,box(q+vec2(0.,11.53),vec2(5.1,1.67)));
-        d=min(d,length(q-vec2(-10.08,2.37))-1.55);
-        d=min(d,length(q-vec2(10.08,-4.41))-1.55);
         float a=.34*(1.-smoothstep(-.44,1.35,d))+.15*(1.-smoothstep(-.4,.15,d));
         gl_FragColor=vec4(.02,.049,.112,a);
       }`});

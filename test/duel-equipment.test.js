@@ -124,3 +124,30 @@ test('changing equipment migrates legacy hardware, reuses fitted meshes and expo
   releaseDistrict(new T.Scene().add(actor.root),actor.root);
   assert.equal(released,meshes);
 });
+
+test('Battle City and Academy trays fold into two rigid banks and deploy without scaling the physical cards',()=>{
+  for(const equipment of ['battle-city','academy']){
+    const actor=traveller(true,0x3371b3,createTravellerParts({equipment}));
+    actor.solo(1);actor.update(0);actor.duelPose(0);
+    const wing=actor.bays[0].parent;
+    const folded=actor.bays[0].position.distanceTo(actor.bays[4].position);
+    assert.ok(wing.scale.equals(new T.Vector3(1,1,1)));
+    const matrices=[];
+    for(let i=0;i<=40;i++){
+      actor.duelPose(i/40);actor.root.updateMatrixWorld(true);
+      assert.ok(wing.scale.equals(new T.Vector3(1,1,1)));
+      for(const bay of actor.bays){
+        assert.ok(bay.scale.equals(new T.Vector3(1,1,1)));
+        assert.ok(bay.matrixWorld.elements.every(Number.isFinite));
+      }
+      matrices.push(actor.bays.map(b=>b.position.toArray()));
+    }
+    const opened=actor.bays[0].position.distanceTo(actor.bays[4].position);
+    assert.ok(opened>.5&&folded<.13,equipment+' '+folded+'/'+opened);
+    for(let i=39;i>=0;i--){
+      actor.duelPose(i/40);
+      assert.deepEqual(actor.bays.map(b=>b.position.toArray()),matrices[i]);
+    }
+    assert.equal(actor.deck.parent,actor.console);
+  }
+});

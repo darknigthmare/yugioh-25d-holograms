@@ -3,7 +3,8 @@ import { cityAccents,coastAccents,createTravellerParts,traveller } from './Beaco
 import { posts } from '../content/BeaconStory.js';
 import { allVenues } from '../content/StarCircuit.js';
 import { createPublicDuelModels } from './PublicDuelModels.js';
-import { podium,arenaContact } from './CampaignPodium.js';
+import { arenaContact } from './CampaignPodium.js';
+import { castCourtDimensions } from './CampaignCourt.js';
 
 // This layer lives inside the existing renderer and uses its camera. Its
 // inputs are the public zone anchors, console gestures and LP totals. No
@@ -13,16 +14,19 @@ const warm=new T.Color(0xff9966);
 
 // The front rail faces the other player's side. The two cast members
 // share the field's camera, while their podium stays outside the zones.
-function castMember(owner,parts,role,tint){
+function castMember(owner,parts,role,tint,layout){
   const self=owner==='player';
   const actor=traveller(self,tint,parts,role%4,role);
+  if(actor.equipment==='legacy')actor.setEquipment('battle-city');
   actor.solo(1,{tails:true,shadow:true});
   actor.root.traverse(o=>{o.castShadow=false;});
-  actor.root.scale.setScalar(2.56);
-  actor.root.rotation.y=self?2.16:-1.03;
-  const group=podium(self?pale:warm,self?1:-1);
+  actor.root.scale.setScalar(1/layout.scale);
+  actor.root.rotation.y=self?Math.PI:0;
+  actor.update(0);actor.duelPose(1,{lp:null,occupied:[]});
+  const group=new T.Group();
   group.name=self?'Challenger':'Host';
-  group.position.set(self?-10.08:10.08,.56,self?2.37:-4.41);
+  group.position.set(0,(layout.ground-layout.height)/layout.scale,(self?1:-1)*(layout.end??14.8));
+  group.userData.castScale=layout.scale;
   group.add(actor.root);
   const bays=[];
   let previousLP,previousTime,previousSlots,previousGesture,previousLevel;
@@ -43,14 +47,20 @@ function castMember(owner,parts,role,tint){
     actor.update(time+(self?1.06:.58));
     actor.duelPose(1,{lp,occupied:bays,order:point?level:0,draw:kind==='summon'?level:0,hit:hit?level:0});
   }
-  return {group,paint};
+  const bodyOcclusion=new T.Box3(
+    new T.Vector3(-.34/layout.scale,group.position.y+.06/layout.scale,group.position.z-.36/layout.scale),
+    new T.Vector3(.34/layout.scale,group.position.y+1.96/layout.scale,group.position.z+.36/layout.scale)
+  );
+  return {group,paint,focusY:1.32/layout.scale,bodyOcclusion};
 }
 
-export function createCampaignCast(scene,role,coast=false,reduced=false){
+export function createCampaignCast(scene,role,coast=false,reduced=false,options={}){
   if(!Number.isInteger(role)||role<0||role>=cityAccents.length)throw new RangeError('Unknown campaign role');
   const parts=createTravellerParts({stars:!coast,reduced,compact:true});
   const region=coast?posts.find(post=>post.id===allVenues[role].id)?.region:null;
   const tint=coast?coastAccents[region]??coastAccents[0]:cityAccents[role];
-  const people=[castMember('player',parts,0,coast?0x293d68:0x33518c),castMember('opponent',parts,role,tint)];
+  const layout=options.layout||castCourtDimensions(coast?'coast':options.kind,role);
+  if(!Number.isFinite(layout.scale)||layout.scale<=0)throw new RangeError('Invalid court scale');
+  const people=[castMember('player',parts,0,coast?0x293d68:0x33518c,layout),castMember('opponent',parts,role,tint,layout)];
   return createPublicDuelModels(scene,people,arenaContact());
 }
