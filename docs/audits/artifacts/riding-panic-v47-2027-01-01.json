@@ -1,0 +1,19 @@
+{
+  "code": 100100525,
+  "revision": "native-riding-panic7-v1",
+  "sourceSha256": "9def90e51ffde4aee0b29aa4e59048786024542f7fa5a2e2300f9d80d4ab7530",
+  "references": [
+    "https://w.atwiki.jp/lucs/pages/1010.html",
+    "https://yugipedia.com/index.php?title=Speed_Spell_-_Synchro_Panic&oldid=5667238"
+  ],
+  "refusedAt": 6,
+  "acceptedAt": 7,
+  "controller": 1,
+  "counterCost": 0,
+  "attack": 0,
+  "properSynchroHistory": true,
+  "effectsNegated": true,
+  "endPhaseBanished": true,
+  "replayed": true,
+  "responses": 50
+}

@@ -1,0 +1,36 @@
+{
+  "engine": "ocgcore-wasm",
+  "format": "EDOPro shared-field Tag, not current official four-field Tag",
+  "nativeWinner": 0,
+  "nativeReason": 2,
+  "turns": 142,
+  "humanResponses": 340,
+  "automaticPasses": 617,
+  "firstFourTurns": [
+    {
+      "turn": 1,
+      "seat": 0
+    },
+    {
+      "turn": 2,
+      "seat": 2
+    },
+    {
+      "turn": 3,
+      "seat": 1
+    },
+    {
+      "turn": 4,
+      "seat": 3
+    }
+  ],
+  "fourParticipants": 4,
+  "swaps": 141,
+  "attackDeclarations": 4,
+  "privateHandsMasked": true,
+  "invalidRejected": true,
+  "staleRejected": true,
+  "restored": true,
+  "corruptRejected": true,
+  "errors": []
+}

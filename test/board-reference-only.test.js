@@ -89,7 +89,7 @@ test('board uses exact local references for 14,356 entries and never substitutes
     }
   }
   assert.deepEqual(totals, {
-    fronts: 406, crops: 92, records: 13858, monstersWithImage: 105, monstersWithStatsOnly: 9270
+    fronts: 427, crops: 92, records: 13837, monstersWithImage: 121, monstersWithStatsOnly: 9254
   });
 });
 

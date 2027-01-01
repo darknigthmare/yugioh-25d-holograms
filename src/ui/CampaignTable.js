@@ -234,11 +234,12 @@ export async function showVenue(field,mission,context) {
   field.dataset.campaignSite=!city?'coast':city.soul?'soul':city.battleCity?'battle-city':city.shadow?'shadow':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
     city.locator?.double?'aquarium':city.locator?.index===0?'clock':city.valley?'valley':
       city.district===1?'harbour':city.district===2?'garden':'centre';
-  if(city?.soul){
-    field.dataset.campaignOpponent=city.soul.villainId;
+  const namedRival=city?.soul?.villainId||city?.opponent?.characterId;
+  if(namedRival){
+    field.dataset.campaignOpponent=namedRival;
     if(app?.dataset){
-      app.dataset.namedOpponent=city.soul.villainId;
-      app.style.setProperty('--campaign-opponent-portrait',`url("data:image/svg+xml,${encodeURIComponent(renderDuelistAvatarPortrait(city.soul.villainId,{decorative:true}))}")`);
+      app.dataset.namedOpponent=namedRival;
+      app.style.setProperty('--campaign-opponent-portrait',`url("data:image/svg+xml,${encodeURIComponent(renderDuelistAvatarPortrait(namedRival,{decorative:true}))}")`);
     }
   }
   try{

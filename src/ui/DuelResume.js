@@ -46,6 +46,7 @@ export function readDuelSave(text) {
       || !Number.isInteger(revision) || revision<0 || revision>0xffffffff
       : stake!==undefined || round!==undefined || revision!==undefined) invalid();
     if (!mission || state.mode !== 'strict' || state.match !== null
+      || (mission.venue?.riding?.version?record.riding?.format!=='riding-anime-'+mission.venue.riding.version:record.riding!==undefined)
       || state.difficulty !== mission.aiDifficulty || record.startingPlayer !== mission.firstPlayerId
       || !replayMatchesLists(record, [mission.playerDeck, mission.opponentDeck],
         [mission.playerExtraDeck, mission.opponentExtraDeck])

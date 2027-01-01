@@ -1,0 +1,30 @@
+{
+  "url": "http://127.0.0.1:5317/",
+  "release": "/workspace/v47-qa/release",
+  "width": 390,
+  "height": 820,
+  "matchedSourceHashes": 63,
+  "exactPathsInCompiledBundles": 63,
+  "totalBytes": 5614712,
+  "libraryRatio": "519 / 14 356 · 3,62 %",
+  "cards": [
+    {
+      "id": "15259703",
+      "label": "Monde des Toons",
+      "src": "/cards/reference/15259703.jpg",
+      "width": 813,
+      "height": 1185
+    },
+    {
+      "id": "53183600",
+      "label": "Dragon Toon aux Yeux Bleus",
+      "src": "/cards/reference/53183600.jpg",
+      "width": 813,
+      "height": 1185
+    }
+  ],
+  "sourceImportsAbsent": true,
+  "devHookAbsent": true,
+  "passed": true,
+  "errors": []
+}

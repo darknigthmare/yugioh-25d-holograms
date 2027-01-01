@@ -39,7 +39,7 @@ const sources = [
 test('bundled illustrations cover exactly the verified crops without an existing card front or duplicate image', () => {
   const fronts = new Set(['cards/small', 'tokens/duel-small'].flatMap(folder =>
     readdirSync(file('public/' + folder)).filter(f => /^\d+\.jpg$/.test(f)).map(f => Number(f.slice(0, -4)))));
-  assert.equal(fronts.size, 406);
+  assert.equal(fronts.size, 427);
   const expected = {}, hashes = new Set();
   for (const { folder, records, cards } of sources) {
     for (const row of records) {

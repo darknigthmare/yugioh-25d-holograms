@@ -15,6 +15,9 @@ import { replayAscent } from './StarAscent.js';
 import { clockSquare } from './StarClockSquare.js';
 import {soulEncounters} from './SoulCards.js';
 import {battleCityPlaces} from './BattleCityPlaces.js';
+import {getPegasusToonProfile,buildPegasusToonDeck} from './PegasusToonDecks.js';
+import {ridingAnimeProfiles,ridingAnimeDecks} from './RidingFormat.js';
+import {buildNativeRidingDeck} from './NativeRidingDecks.js';
 
 // Tournament entries reference unmodified, strict local Decks. The missions
 // and medal prerequisites of the original solo campaign stay independent.
@@ -94,15 +97,25 @@ export const ridingSite=Object.freeze({...venues[6],
   riding:Object.freeze({key:'riding-'}),title:'Exhibition à moto · TCG',
   brief:'Sur le circuit, les deux D-Wheels avancent côte à côte. Le Duel suit les règles TCG. Les effets de Speed World de l’anime restent à intégrer.',
   after:'Exhibition terminée. Les étoiles et les cartes de localisation sont conservées.'});
+export const nativeRidingSites=ridingAnimeProfiles.map(profile=>Object.freeze({...ridingSite,id:'synchronization',
+  riding:Object.freeze({key:profile.key+'-',version:profile.version}),title:profile.title,
+  brief:profile.brief+' '+profile.rules,
+  opponent:Object.freeze({...getMission('synchronization'),opponentName:'Jack Atlas',characterId:'jack',
+    opponentDeck:ridingAnimeDecks.resonator.main,opponentExtraDeck:ridingAnimeDecks.resonator.extra,
+    opponentPlan:'Deck de prêt Resonator adapté pour le Riding, avec de vraies Speed Spells anime. Cette liste ne reproduit pas un épisode précis.'})}));
 export const shadowSite=Object.freeze({...venues[7],
   shadow:Object.freeze({key:'shadow-'}),title:'Jeux des Ombres · Duel des sept reliques',
   brief:'Les sept épreuves ont ouvert cette rencontre. Les pouvoirs des reliques restent dans le labyrinthe. Le Duel suit les règles TCG et les informations cachées du moteur restent protégées.',
   after:'Le Duel des sept reliques est terminé. La progression du labyrinthe et celle du tournoi sont conservées.'});
-export const soulSites=soulEncounters.map(s=>Object.freeze({...venues[s.host],id:s.mission,
+export const legacySoulSites=soulEncounters.map(s=>Object.freeze({...venues[s.host],id:s.mission,
   opponent:{...getMission(s.mission),opponentName:s.villainName,opponentPlan:'Rencontre TCG adaptée. Remporter ce Duel libère '+s.friendName+'.'},
   x:s.x,z:s.z,soul:s,battleCity:Object.freeze({place:s.place,key:s.key}),title:s.title,
   brief:s.canon+' Ce souvenir du Royaume des Duellistes est rejoué ici avec les règles TCG.',
   after:s.friendName+' est libéré de son sceau. Les progressions du tournoi sont conservées.'}));
+export const soulSites=legacySoulSites.map(v=>Object.freeze({...v,pegasusToon:true,
+  soul:Object.freeze({...v.soul,key:v.soul.key+'toon-v47-'}),
+  opponent:Object.freeze({...v.opponent,...getPegasusToonProfile(v.soul.id)}),
+  brief:v.soul.canon+' Pegasus emploie une adaptation TCG de ses cartes Toon attestées. Sa liste complète de l’anime reste inconnue.'}));
 export const battleCitySites=battleCityPlaces.filter(p=>p.duel).map((p,i)=>Object.freeze({...venues[[0,2,6][i]],
   x:p.x,z:p.z,battleCity:Object.freeze({place:p.id,key:'domino-'+p.id+'-'}),
   title:p.title+' · Exhibition TCG',brief:p.text+' Cette exhibition emploie les Decks TCG du jeu.',
@@ -124,14 +137,15 @@ export const aquariumSite=Object.freeze({
 });
 export const tournamentVenues=[...locatorSites,...otherStages.map(locatorSite),aquariumSite];
 export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.soul?.key||venue.battleCity?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
-for (const v of [...duelSites,...finalSites,...airSites,ridingSite,shadowSite,...soulSites,...battleCitySites,...tournamentVenues]) {
-  for (const [deck] of allLoadouts) {
+for (const v of [...duelSites,...finalSites,...airSites,ridingSite,...nativeRidingSites,shadowSite,...legacySoulSites,...soulSites,...battleCitySites,...tournamentVenues]) {
+  for (const [deck] of v.riding?.version?[rematchDecks[0]]:allLoadouts) {
     const id=encounterId(v,deck);
     const player = getMission(deck);
     entries.set(id, Object.freeze({id, venue:v, deck, title:v.title, opponentName:v.opponent.opponentName,
       aiDifficulty:v.heat||v.terrain||v.index>=6?'hard':v.opponent.aiDifficulty,
       firstPlayerId:v.heat?.firstPlayerId||(v.terrain||v.index%2?'opponent':'player'),
-      playerDeck:player.playerDeck, playerExtraDeck:player.playerExtraDeck,
+      playerDeck:v.riding?.version?ridingAnimeDecks.synchron.main:player.playerDeck,
+      playerExtraDeck:v.riding?.version?ridingAnimeDecks.synchron.extra:player.playerExtraDeck,
       opponentDeck:v.opponent.opponentDeck, opponentExtraDeck:v.opponent.opponentExtraDeck}));
   }
 }
@@ -141,8 +155,12 @@ export function playableDecks(id) {
   const match=cityEntry(id);
   if (!match) return buildMissionDecks(id);
   const {venue}=match;
+  if(venue.riding?.version){
+    const player=buildNativeRidingDeck('synchron'),opponent=buildNativeRidingDeck('resonator');
+    return {player:{mainDeck:player.main,extraDeck:player.extra},opponent:{mainDeck:opponent.main,extraDeck:opponent.extra}};
+  }
   return {player:buildMissionDecks(match.deck).player,
-    opponent:venue.valley||venue.terrain?visitingDeck(venue):buildMissionDecks(venue.id).opponent};
+    opponent:venue.pegasusToon?buildPegasusToonDeck(venue.soul.id):venue.valley||venue.terrain?visitingDeck(venue):buildMissionDecks(venue.id).opponent};
 }
 
 export const gate = v => v.stand?{...v.stand}:({x:v.x,z:v.z+2.25});
@@ -188,6 +206,7 @@ export function dawnAvailable(state){
   return state.champion && outposts.every(v=>beaten(state,v));
 }
 export function venueDecks(state,v) {
+  if(v.riding?.version)return [['synchronization','Prêt Synchro · Synchron','Cartes existantes, Speed Spells anime vérifiées et Extra Deck Synchro. Liste adaptée.']];
   return v.locator||v.flight||v.riding||v.shadow||v.soul||v.battleCity||v.heat||beaten(state,v)?allLoadouts:loadouts;
 }
 export function souvenirReply(state,v){
@@ -241,7 +260,7 @@ function apply(state,entry,stake,winner,replay){
   if(entry.venue.battleCity)return winner==='player'?entry.venue.after:'Exhibition terminée. Une revanche reste disponible sur ce lieu.';
   if(entry.venue.shadow)return (winner==='player'?'Duel des reliques remporté. ':winner==='draw'?'Égalité. ':'Duel des reliques terminé. ')+
     'Les étoiles, les cartes de localisation et les reliques sont conservées.';
-  if(entry.venue.riding)return (winner==='player'?'Exhibition à moto remportée. ':winner==='draw'?'Égalité. ':'Exhibition terminée. ')+
+  if(entry.venue.riding)return (winner==='player'?(entry.venue.riding.version?'Riding Duel remporté. ':'Exhibition à moto remportée. '):winner==='draw'?'Égalité. ':'Rencontre à moto terminée. ')+
     'Les étoiles et les cartes de localisation sont conservées.';
   const {heat,flight}=entry.venue;
   if(flight){

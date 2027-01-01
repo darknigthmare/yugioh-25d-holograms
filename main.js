@@ -137,6 +137,8 @@ import {initDuelPresentationSettings} from './src/ui/DuelPresentationSettings.js
 import './src/ui/DuelGazer.css';
 import './src/ui/SoulCardVisit.css';
 import './src/ui/BattleCityVisit.css';
+import './src/ui/NativeTagVisit.css';
+import './src/ui/NativeRidingDuel.css';
 import './src/ui/CampaignBoardReal.css';
 
 let game = null;
@@ -2696,7 +2698,7 @@ function updateModeControls() {
   }
 
   if (modeDescription) {
-    modeDescription.textContent = strictMode
+    modeDescription.textContent = game?.ridingProfile?game.ridingProfile.label+' · règles anime MR1 · 4 000 LP · compteurs et effets natifs.':strictMode
       ? (matchMode
         ? 'Match TCG Advanced : Side Deck, choix du premier joueur et premier à deux victoires.'
         : 'TCG Advanced : catalogue natif et liste complète des cartes interdites, limitées et semi-limitées.')
@@ -3082,6 +3084,7 @@ async function resolveOpeningFirstPlayer(sessionLabel = 'Duel') {
  * Initializes the game core
  */
 async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume = null) {
+  document.body.classList.remove('riding-duel');
   privateCardInspection.clear();
   publicCardConfirmation.clear();
   const launchGeneration = ++duelLaunchGeneration;
@@ -3284,7 +3287,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
 
   const opponentLabel = document.getElementById('opponent-label');
   const characterNames = { kaiba: 'KAIBA', yugi: 'YUGI', joey: 'JOEY', custom: 'DUELLISTE' };
-  synchronizeDuelistAvatarAppearance(campaignMission?.venue?.soul?.villainId||opponentDeckId);
+  synchronizeDuelistAvatarAppearance(campaignMission?.venue?.soul?.villainId||campaignMission?.venue?.opponent?.characterId||opponentDeckId);
   if (opponentLabel) opponentLabel.textContent = `${characterNames[opponentDeckId]} (IA)`;
   if (campaignMission) {
     opponentLabel.textContent = `${campaignMission.opponentName.toUpperCase()} (IA)`;
@@ -3293,13 +3296,14 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
 
   let GameClass = DuelGame;
   let nativeResources;
+  const ridingVersion=campaignMission?.venue?.riding?.version;
   if (selectedGameMode !== 'sandbox') {
     announceStatus('Chargement des règles et des scripts de cartes…');
     try {
       const [module, resources] = await Promise.all([
-        import('./src/core/native/NativeDuelGame.js'), loadNativeCardResources()
+        ridingVersion?import('./src/core/native/NativeRidingGame.js'):import('./src/core/native/NativeDuelGame.js'), loadNativeCardResources()
       ]);
-      GameClass = module.NativeDuelGame;
+      GameClass = ridingVersion?module.NativeRidingGame:module.NativeDuelGame;
       nativeResources = resources;
       if (!currentLaunch()) return;
     } catch (error) {
@@ -3380,6 +3384,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     rulesMode: selectedGameMode,
     resolveCard: selectedGameMode === 'sandbox' ? nativeBuilderOptions('sandbox').resolveCard : undefined,
     nativeResources,
+    ridingVersion,
     validateDeck: ({ mainDeck, extraDeck }, mode) => validateCustomDeck({ mainDeck, extraDeck, sideDeck: [] }, mode, {
       ...nativeBuilderOptions(mode), ...(matchLaunch?.banlistId ? { banlistId: matchLaunch.banlistId } : {})
     }),
@@ -3416,7 +3421,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     ? `, Duel ${matchLaunch?.gameNumber || 1} du Match`
     : '';
   announceStatus(resume ? `Duel repris au tour ${game.turnCount}.` :
-    `Duel lancé en mode ${selectedGameMode === 'strict' ? 'TCG Advanced strict' : selectedGameMode === 'native' ? 'Duel libre • tous les Terrains' : 'Anime Sandbox'}${matchSuffix}, difficulté ${selectedAiDifficulty}. `
+    `Duel lancé en mode ${ridingVersion?'Riding anime · Speed World'+(ridingVersion===2?' 2':''):selectedGameMode === 'strict' ? 'TCG Advanced strict' : selectedGameMode === 'native' ? 'Duel libre • tous les Terrains' : 'Anime Sandbox'}${matchSuffix}, difficulté ${selectedAiDifficulty}. `
     + `${startingPlayerId === 'player' ? 'Vous commencez.' : 'L’adversaire commence.'}`
   );
   startBGM();
@@ -3484,6 +3489,7 @@ function updateMatchScoreboard() {
 }
 
 function updateUI(gameState) {
+  document.body.classList.toggle('riding-duel',!!gameState.ridingProfile);
   if(typeof applyLifeDisplay==='function')applyLifeDisplay(document.querySelector('.app-container'));
   if (activeDialog === settingsModal && gameState === game) syncSuspendButton();
   const phaseActions = gameState.getAvailableActions?.('player') || {};
@@ -3507,10 +3513,11 @@ function updateUI(gameState) {
     campaignStatus.title=clubMatch.trial.goal;
   } else if (campaignMission?.venue) {
     const {heat,flight,locator,riding,shadow,soul,battleCity}=campaignMission.venue;
-    const stage=locator?'Tournoi de la ville · '+locator.label:soul?'Âme des cartes · Sauvetage':battleCity?'Domino · Exhibition TCG':shadow?'Jeux des Ombres · TCG':riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
+    const stage=locator?'Tournoi de la ville · '+locator.label:soul?'Âme des cartes · Sauvetage':battleCity?'Domino · Exhibition TCG':shadow?'Jeux des Ombres · TCG':riding?.version?'Riding anime · Speed World'+(riding.version===2?' 2':''):riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
     const counter=soul?soul.friendName:shadow?'Sept reliques':riding||battleCity?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
     campaignStatus.textContent = stage+' · '+campaignMission.title+' · '+counter
       +(locator?.double?' · 2 en jeu':locator?.index<5?' · 1 en jeu':cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
+    if(gameState.ridingState){const speed=gameState.ridingState;campaignStatus.textContent+=' · Compteurs : vous '+speed.player.count+' / adversaire '+speed.opponent.count;}
     const {action,stat,finish}=techniques[campaignMission.deck];
     const done=campaignTracker?.snapshot(gameState)?.[stat]>0;
     const earned=hasFinish(circuit,campaignMission.deck);

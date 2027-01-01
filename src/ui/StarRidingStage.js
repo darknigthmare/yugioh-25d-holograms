@@ -239,12 +239,12 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     }
     return {fov:first?68:aspect<.8?77:62,up};
   }
-  function court(site,t=0,machine='yusei-go'){
+  function court(site,t=0,machine='yusei-go',projectionLead=0){
     const state=boardRiding(machine),time=Number.isFinite(t)?Math.max(0,t):0;
     state.distance=(18+(reduced?0:time*6))%ridingCircuit.length;state.travel=reduced?0:time*6;
     state.lane=-Math.min(2.25,ridingLaneLimit(machine));state.speed=reduced?0:6;state.duel=true;
     state.rivalLane=runnerProfile(machine).width>2.2?3.9:2.25;
-    const p=ridingPoint(state.distance,(state.lane+state.rivalLane)*.5);
+    const p=ridingPoint(state.distance+projectionLead,(state.lane+state.rivalLane)*.5);
     return {state,site:{...site,x:p.x,z:p.z,altitude:ridingAltitude+p.y,deckAngle:p.yaw+Math.PI/2}};
   }
   return {root,runners,riders,helmets,update,camera,court,

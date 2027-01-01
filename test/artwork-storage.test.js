@@ -14,7 +14,7 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   const items = Array.from(map.values());
   const included = items.filter(item => sourceOf(item) !== 'missing');
   assert.equal(items.length,14356);
-  assert.equal(included.length,498);
+  assert.equal(included.length,519);
   const review = items.filter(missingFrench);
   assert.equal(review.length,122);
   assert.equal(review.filter(item=>item.limit != null).length,8);
@@ -25,7 +25,7 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   assert.ok(lines.find(row=>row.startsWith('"68811206";')).includes('ope=1&keyword=Tyler'));
   assert.ok(!lines.some(row=>row.startsWith('"483";')));
   assert.equal(frenchReviewCsv(included).trimEnd().split('\r\n').length,1+included.filter(missingFrench).length);
-  assert.equal(included.filter(row => row.limit !== null).length,483);
+  assert.equal(included.filter(row => row.limit !== null).length,504);
   assert.equal(items.filter(row => row.limit > 0).length,13693);
   assert.equal(sourceOf(map.get(43422537)),'front');
   assert.equal(sourceOf(map.get(483)),'missing');
@@ -33,7 +33,7 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   assert.equal(sourceOf(map.get(36996508)),'bundled');
   assert.equal(map.get(3129527).limit,null);
   assert.deepEqual(included.map(r=>r.id).filter(n => n===36996508),[36996508]);
-  assert.equal(items.filter(row => row.front).length,406);
+  assert.equal(items.filter(row => row.front).length,427);
 });
 
 test('a numbered JPG, PNG or WebP accepts zero padding, rejects unknown paths, URLs, other types and zero', () => {

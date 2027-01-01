@@ -1,0 +1,124 @@
+{
+  "date": "2027-01-01",
+  "source": "YGOPRODeck canonical card API and original image endpoints",
+  "imagePolicyConsulted": "https://ygoprodeck.com/api-guide/",
+  "missingPegasusCardsAdded": 21,
+  "localPegasusFaces": 22,
+  "pegasusDistinctCards": 22,
+  "publishedFilesAdded": 63,
+  "addedBytes": 5614712,
+  "sourceBytesPreserved": true,
+  "imageGeneration": false,
+  "imageEditing": false,
+  "productionImageHotlinksAdded": false,
+  "catalogue": {
+    "native": 14356,
+    "tcg": 13849,
+    "tcgDeckEligible": 13693
+  },
+  "metrics": {
+    "monsterArt": {
+      "available": 121,
+      "total": 9375,
+      "percent": 1.2907
+    },
+    "tcgMonsterArt": {
+      "available": 116,
+      "total": 8869,
+      "percent": 1.3079
+    },
+    "art": {
+      "available": 519,
+      "total": 14356,
+      "percent": 3.6152
+    },
+    "scans": {
+      "available": 427,
+      "total": 14356,
+      "percent": 2.9744
+    },
+    "tcgArt": {
+      "available": 504,
+      "total": 13849,
+      "percent": 3.6393
+    },
+    "spellArt": {
+      "available": 377,
+      "total": 2894,
+      "percent": 13.027
+    },
+    "trapArt": {
+      "available": 21,
+      "total": 2087,
+      "percent": 1.0062
+    }
+  },
+  "unitTestsPassed": 33,
+  "unitTestsFailed": 0,
+  "browser": {
+    "viewport": [
+      390,
+      820
+    ],
+    "decodedVariants": 63,
+    "libraryCards": 22,
+    "libraryRatio": "519 / 14 356 · 3,62 %",
+    "errors": [],
+    "passed": true
+  },
+  "visualInspection": {
+    "pages": [
+      "visual-1.jpg",
+      "visual-2.jpg",
+      "visual-3.jpg"
+    ],
+    "realCardFacesInspected": 21,
+    "libraryCaptureInspected": "library-390-53183600.jpg"
+  },
+  "localSearch": {
+    "scope": "Names matching exact canonical IDs, leading-zero IDs or full English card names; no extraction; excludes dependency/cache directories and native source tarballs.",
+    "imageFiles": 136306,
+    "zipArchives": 100,
+    "usableMissingFaces": 0,
+    "rejectedModelRenders": [
+      "88979991",
+      "99261403"
+    ]
+  },
+  "polymerizationUnchanged": true,
+  "limitations": [
+    "Published TCG card images are not certified as the exact printing or language of each anime episode.",
+    "This adds no 3D model fidelity certification."
+  ],
+  "compiled": {
+    "url": "http://127.0.0.1:5317/",
+    "release": "/workspace/v47-qa/release",
+    "width": 390,
+    "height": 820,
+    "matchedSourceHashes": 63,
+    "exactPathsInCompiledBundles": 63,
+    "totalBytes": 5614712,
+    "libraryRatio": "519 / 14 356 · 3,62 %",
+    "cards": [
+      {
+        "id": "15259703",
+        "label": "Monde des Toons",
+        "src": "/cards/reference/15259703.jpg",
+        "width": 813,
+        "height": 1185
+      },
+      {
+        "id": "53183600",
+        "label": "Dragon Toon aux Yeux Bleus",
+        "src": "/cards/reference/53183600.jpg",
+        "width": 813,
+        "height": 1185
+      }
+    ],
+    "sourceImportsAbsent": true,
+    "devHookAbsent": true,
+    "passed": true,
+    "errors": [],
+    "capturesVisuallyInspected": true
+  }
+}

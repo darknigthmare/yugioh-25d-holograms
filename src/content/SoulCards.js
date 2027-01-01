@@ -63,7 +63,7 @@ export function reconcileSoulCards(progress,history=[]){
  const rescued=new Set(),results={},seen=new Set();
  for(const row of Array.isArray(history)?history:[]){
   if(!row||row.stake!==0||typeof row.resultId!=='string'||!/^[a-zA-Z0-9._:-]{1,128}$/.test(row.resultId)||seen.has(row.resultId))continue;
-  const encounter=soulEncounters.find(s=>typeof row.id==='string'&&row.id.startsWith(s.key)&&decks.includes(row.id.slice(s.key.length)));
+  const encounter=soulEncounters.find(s=>typeof row.id==='string'&&[s.key,s.key+'toon-v47-'].some(key=>row.id.startsWith(key)&&decks.includes(row.id.slice(key.length))));
   if(!encounter||!['player','opponent','draw'].includes(row.winner))continue;
   seen.add(row.resultId);results[encounter.id]={winner:row.winner,resultId:row.resultId};
   if(row.winner==='player')rescued.add(encounter.id);

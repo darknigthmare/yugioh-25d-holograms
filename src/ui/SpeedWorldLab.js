@@ -17,7 +17,7 @@ export function speedWorldLab({show,button,returnTo,window:win=globalThis.window
       <div class="speed-answers">${q.options.map((label,i)=>`<button data-city="speed-answer-${i}" aria-pressed="${picked===i}">${label}</button>`).join('')}</div>
       ${picked!==null?`<div class="speed-feedback" role="status" data-correct="${correct}"><b>${correct?'Calcul correct.':'Essayez un autre résultat.'}</b><p>${q.explanation}</p></div>`:''}
       <footer><nav>${button('speed-return','Retour à la conduite')}${index>0?button('speed-prev','Précédent'):''}${index<speedWorldLessons.length-1?button('speed-next','Suivant',correct?'primary':''):''}</nav>
-        <p>Les effets, cibles, réponses et cartes du Riding Duel natif restent à intégrer. La conduite et les exhibitions TCG conservent leurs règles actuelles.</p>
+        <p>Les modes anime natifs disposent d’un catalogue vérifié de 21 Magies de Vitesse. Cet atelier reste un exercice indépendant. La conduite et les exhibitions TCG conservent leurs règles actuelles.</p>
         <small>Sources ${speedWorldReferences.map((url,i)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">Speed World${i?' 2':''}</a>`).join(' · ')}</small></footer>
     </section>`,focus);
   }

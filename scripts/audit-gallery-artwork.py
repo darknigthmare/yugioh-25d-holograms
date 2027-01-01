@@ -40,7 +40,7 @@ def check(page, url, width, output):
 
     click('#btn-open-gallery')
     page.wait_for_selector('#mg-source img')
-    for origin, total in [('illustrated',105), ('front',51), ('missing',9270), ('bundled',54)]:
+    for origin, total in [('illustrated',121), ('front',67), ('missing',9254), ('bundled',54)]:
         page.select_option('#mg-images',origin)
         assert count('#mg-count') == total
     page.fill('#mg-query', '00645087')
@@ -74,7 +74,7 @@ def check(page, url, width, output):
 
     click('#btn-open-sigils')
     page.wait_for_selector('#sg-source img')
-    for source, total in [('illustrated',393), ('missing',4588), ('personal',0), ('front',355)]:
+    for source, total in [('illustrated',398), ('missing',4583), ('personal',0), ('front',360)]:
         page.select_option('#sg-images', source)
         assert count('#sg-count') == total
     page.fill('#sg-query', '43422537')
@@ -121,8 +121,8 @@ def check(page, url, width, output):
     }""", list(manifest.values()))
     assert decoded == 92
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
-    return dict(width=width, decoded=decoded, monsters=105, fronts=51, illustrations=54,
-                spellsAndTraps=393, newSpells=23, newTraps=15, realDoubleSummon=True,
+    return dict(width=width, decoded=decoded, monsters=121, fronts=67, illustrations=54,
+                spellsAndTraps=398, newSpells=23, newTraps=15, realDoubleSummon=True,
                 keyboard=True, zoom=True, variants=7, activation=True, errors=errors)
 
 

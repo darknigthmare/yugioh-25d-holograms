@@ -21,7 +21,7 @@ export function replayChecksum(text, prior = 2166136261) {
 
 export function replayRevision(resources) {
   const sources = resources.manifest?.sources;
-  return ['ocgcore-38d04c9f', 'tcg-mr5-1', sources?.scripts?.commit, sources?.database?.commit].join('/');
+  return ['ocgcore-38d04c9f', resources.replayProfile ?? 'tcg-mr5-1', sources?.scripts?.commit, sources?.database?.commit].join('/');
 }
 
 const code = card => Number(card.id ?? card.code ?? card);

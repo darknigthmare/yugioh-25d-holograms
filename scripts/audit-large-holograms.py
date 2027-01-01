@@ -12,9 +12,9 @@ def run(browser,url,fixture,out,width):
   el=page.locator(selector+':visible').first
   el.tap() if width<600 else el.click()
  try:
-  page.goto(url,wait_until='domcontentloaded')
+  page.goto(url,wait_until='networkidle')
   page.evaluate("""s=>{localStorage.ygo_star_circuit_v1=s.city;localStorage.ygo_active_duel_v1=s.duel;localStorage.ygo_city_quality='eco';localStorage.ygo_real_resolution='eco';}""",fixture)
-  page.reload(wait_until='domcontentloaded');hit('#btn-resume-duel');page.locator('.card-zone.attack-drag-source').first.wait_for()
+  page.reload(wait_until='networkidle');hit('#btn-resume-duel');page.locator('.card-zone.attack-drag-source').first.wait_for()
   hit('#btn-toggle-view');hit('#btn-toggle-view')
   page.locator('[data-campaign-models][aria-pressed=true]:not([aria-busy])').wait_for()
   if page.locator('.real-duel-view-layer[data-base-scene=true]').count():page.locator('.campaign-viewfinder[data-ready=true]').wait_for()

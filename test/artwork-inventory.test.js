@@ -12,11 +12,11 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   assert.equal(cards.length, 14356);
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   assert.equal(new Set(cards.map(c => c.fichierAttendu)).size, cards.length);
-  assert.equal(cards.filter(c => c.illustration === 'Carte complète').length, 406);
+  assert.equal(cards.filter(c => c.illustration === 'Carte complète').length, 427);
   assert.equal(cards.filter(c => c.illustration === 'Illustration recadrée').length, 92);
   const missing = cards.filter(c => c.illustration === 'Manquante');
   assert.deepEqual(['Monstre', 'Magie', 'Piège'].map(kind => missing.filter(c => c.categorie === kind).length),
-    [9270, 2520, 2068]);
+    [9254, 2517, 2066]);
   assert.deepEqual([null, 0, 1, 2, 3].map(n => cards.filter(c => c.limiteTcg === n).length),
     [507, 156, 93, 7, 13593]);
   const card = id => cards.find(c => c.id === String(id));
@@ -42,7 +42,7 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   const folder = await mkdtemp(join(tmpdir(), 'artwork-inventory-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const output = join(folder, 'export');
-  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 498, manquantes: 13858 });
+  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 519, manquantes: 13837 });
   assert.deepEqual(await readdir(output).then(files => files.sort()),
     ['cartes.csv', 'cartes.json', 'manquantes.csv', 'manquantes.json']);
   for (const [filename, rows] of [['cartes', cards], ['manquantes', missing]]) {

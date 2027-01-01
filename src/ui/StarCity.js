@@ -11,8 +11,9 @@ import './StarEquipmentVisit.css';
 import { arenaVisit } from './StarDuelArenaVisit.js';
 import './StarDuelArenaVisit.css';
 import { ridingVisit } from './StarRidingVisit.js';
+import { nativeTagVisit } from './NativeTagVisit.js';
 import './StarRiding.css';
-import { ridingSite,shadowSite,soulSites,battleCitySites } from '../content/StarCircuit.js';
+import { ridingSite,nativeRidingSites,shadowSite,soulSites,battleCitySites } from '../content/StarCircuit.js';
 import { cyclePanel,cycleTime,cycleChange,saveCycle } from './CampaignCycle.js';
 import { cityCycleKey } from './StarClimate.js';
 import { cinemaPanel,applyCinema } from './CampaignCinema.js';
@@ -153,7 +154,8 @@ export function startCity(root,state,result,actions){
   const equipment=equipmentVisit({show,walk,button,has3D:()=>!!stage,apply:id=>{stage?.setEquipment?.(id);dirty=true;}});
   const arena=arenaVisit({show,walk,button,layer,has3D:()=>!!stage,canDuel:()=>unlocked(state,venues[7]),
     challenge:()=>prepare(venues[7]),reduced});
-  const riding=ridingVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,challenge:()=>prepare(ridingSite)});
+  const riding=ridingVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,challenge:version=>prepare(nativeRidingSites.find(v=>v.riding.version===version)||ridingSite)});
+  const tag=nativeTagVisit({show,walk,button,layer});
   const gazer=gazerVisit({show,walk,button,layer,has3D:()=>!!stage,apply:value=>{stage?.setGazer(value);dirty=true;}});
   const shadow=shadowVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,soundOn:()=>scenery.enabled,challenge:()=>prepare(shadowSite)});
   const battleCity=battleCityVisit({show,walk,button,layer,reduced,has3D:()=>!!stage,
@@ -196,6 +198,7 @@ export function startCity(root,state,result,actions){
   function show(mode,content='',v=null) {
     scenery.silence();
     if(view==='riding'&&mode!=='riding')riding.dispose();
+    if(view==='tag'&&mode!=='tag')tag.dispose();
     streets.cancel();
     if(view==='workbench')bench.dispose();
     release();
@@ -317,7 +320,7 @@ export function startCity(root,state,result,actions){
       ${destinationMenu(stopsForPlan,route,!!stage)}
       </div></div>
       <nav>${button('trails','Parcours','primary')}${button('valley-map','Vallée des Terrains')}${button('club','Club de Duel')}${button('stations','Gare · '+railZone(state.spot).title)}${button('workshop','Atelier du gant')}${stage?button('walk','Retour'):button('exit','Quitter')}</nav>
-      <nav>${button('bc-enter','Battle City · Domino','primary')}${button('souls','Âme des cartes · Sauvetages')}${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${button('gazer','Duel Gazer · AR')}${button('shadow','Jeux des Ombres · Reliques')}${streets.link()}</nav>
+      <nav>${button('bc-enter','Battle City · Domino','primary')}${button('souls','Âme des cartes · Sauvetages')}${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${button('tag','Tag · Quatre participants')}${button('gazer','Duel Gazer · AR')}${button('shadow','Jeux des Ombres · Reliques')}${streets.link()}</nav>
       ${schoolStops(state)}
       <section id="city-area-0"><h3>Centre · Tournoi des dix étoiles</h3>
         <div class="city-stops">${stops(venues)}</div>
@@ -495,7 +498,7 @@ export function startCity(root,state,result,actions){
   function prepare(v){
     const free=loan(v)||v.heat||state.semi||v.index>=6;
     const available=venueDecks(state,v);
-    if(loan(v)){airDeck??=state.deck;stake=0;}
+    if(loan(v)){airDeck??=state.deck;if(!available.some(([id])=>id===airDeck))airDeck=available[0][0];stake=0;}
     else if(!available.some(([id])=>id===state.deck))state.deck=available[0][0];
     const selected=selectedDeck(v);
     const terrain=v.terrain||v.valley;
@@ -503,7 +506,7 @@ export function startCity(root,state,result,actions){
       <h2>${v.opponent.opponentName}</h2><p>${v.opponent.opponentPlan}</p>
       ${terrain?`<div class="valley-sign"><img src="${terrain.src}" alt=""><div><h3>${terrain.title}</h3>
       <p>Trois exemplaires dans le Deck adverse. L’effet s’applique uniquement si la Magie de Terrain est activée et résolue.</p></div></div>`:''}
-      <fieldset><legend>Votre Deck · TCG strict</legend>${available.map(([deck,name,info])=>`<label><input type="radio" name="city-deck" value="${deck}" ${selected===deck?'checked':''}><span><b>${name}</b> · ${info}</span></label>`).join('')}</fieldset>
+      <fieldset><legend>Votre Deck · ${v.riding?.version?'Riding anime · MR1':'TCG strict'}</legend>${available.map(([deck,name,info])=>`<label><input type="radio" name="city-deck" value="${deck}" ${selected===deck?'checked':''}><span><b>${name}</b> · ${info}</span></label>`).join('')}</fieldset>
       <p data-prize aria-live="polite"></p>
       ${v.locator?.index<5?`<p>${locator.wager(v)}</p>`:free?'<p>Sans mise. Votre qualification est conservée.</p>':`<fieldset><legend>Étoiles en jeu</legend><div class="city-bets">
         ${[1,2].map(n=>`<label><input name="stake" type="radio" value="${n}" ${n===stake?'checked':''} ${state.stars<n?'disabled':''}> ${n} ★</label>`).join('')}</div>
@@ -570,6 +573,8 @@ export function startCity(root,state,result,actions){
     }
   }
   function back(){
+    if(view==='tag'){tag.command('tag-close',view);return;}
+    if(view==='battle-city'&&battleCity.back())return;
     if(view==='shadow'){shadow.keypress('escape');dirty=true;return;}
     if(view==='soul'){souls.keypress('escape');dirty=true;return;}
     if(view==='battle-city'){walk();return;}
@@ -602,7 +607,7 @@ export function startCity(root,state,result,actions){
     if(view==='chains'){school.menu(focus);return;}
     if(view==='combos'){school.menu(bench.court());return;}
     if(!state||view==='walk'||(!stage&&view==='map')) actions.back();
-    else if(view==='prepare'){if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else talk(focus);}
+    else if(view==='prepare'){if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);}
     else walk();
   }
   function restore(next){
@@ -677,6 +682,7 @@ export function startCity(root,state,result,actions){
     actions.launch(key,stake);
   }
   function command(id){
+    if(state&&tag.command(id,view)){dirty=true;return;}
     if(paused)return;
     if(state&&gazer.command(id,view)){dirty=true;return;}
     if(state&&shadow.command(id,view)){dirty=true;return;}
@@ -855,7 +861,7 @@ export function startCity(root,state,result,actions){
       case 'map':plan();break;
       case 'account':account();break;
       case 'prepare':prepare(focus);break;
-      case 'talk':if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else talk(focus);break;
+      case 'talk':if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);break;
       case 'action':interact();break;
       case 'invite':invite();break;
       case 'target':if(destination)interact();else travel(objective());break;
@@ -953,6 +959,7 @@ export function startCity(root,state,result,actions){
     if(paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.target.name==='city-destination')return;
     const key=e.key.toLowerCase();
+    if(view==='tag'){e.stopPropagation();if(key==='escape'){e.preventDefault();if(!e.repeat)back();}return;}
     if(view==='soul'&&souls.keypress(key)){e.preventDefault();dirty=true;return;}
     if(view==='battle-city'&&!e.target.closest('input,select,textarea')){
       if(['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown','shift'].includes(key)){keys.add(key);e.preventDefault();return;}
@@ -1028,6 +1035,7 @@ export function startCity(root,state,result,actions){
     }
   });
   function dispose(){
+    tag.dispose();
     souls.dispose();
     riding.dispose();
     scenery.silence();
@@ -1069,7 +1077,7 @@ export function startCity(root,state,result,actions){
   // The player can explore elsewhere while a Duel is suspended. Stage
   // its result at the actual venue, without moving nearby duelists or
   // overwriting the saved position for an archive replay.
-  if(v&&!v.shadow&&!v.battleCity&&!v.soul&&distance(state.spot,v)>3.15){
+  if(v&&!v.riding&&!v.shadow&&!v.battleCity&&!v.soul&&distance(state.spot,v)>3.15){
     state.spot=gate(v);
     save();
   }
@@ -1080,6 +1088,7 @@ export function startCity(root,state,result,actions){
     if(v?.soul)souls.enter(v.soul.id);
     else if(v?.battleCity)battleCity.enter(v.battleCity.place);
     else if(v?.shadow)shadow.enter();
+    else if(v?.riding)riding.enter();
     else if(result?.locators)locator.map();
     else if(result?.club)gallery.trials(result);
     else if(result?.arrival)ferries.landing();
@@ -1122,7 +1131,7 @@ export function startCity(root,state,result,actions){
         return;
       }
       if(view==='photo'||indoor()){
-        const lens=view==='photo'?photo:view==='shadow'||view==='battle-city'?focus.p:focus;
+        const lens=view==='photo'?photo:view==='battle-city'?battleCity.cameraState:view==='shadow'?focus.p:focus;
         drag={x:e.clientX,y:e.clientY,yaw:lens.yaw,pitch:lens.pitch,id:e.pointerId};
         canvas.setPointerCapture(e.pointerId);
         return;
@@ -1140,7 +1149,7 @@ export function startCity(root,state,result,actions){
             if(focus.lookout)flight.command('air-close',view);
           }
           if(view==='shop'&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8)focus.selection=null;
-          const lens=view==='shadow'||view==='battle-city'?focus.p:focus;
+          const lens=view==='battle-city'?battleCity.cameraState:view==='shadow'?focus.p:focus;
           lens.yaw=drag.yaw+(e.clientX-drag.x)*.0063;
           lens.pitch=Math.max(-.45,Math.min(view==='skydeck'?.9:.52,drag.pitch+(e.clientY-drag.y)*.0037));
           return;
@@ -1407,6 +1416,7 @@ export function startCity(root,state,result,actions){
   if(v?.soul)souls.enter(v.soul.id);
   else if(v?.battleCity)battleCity.enter(v.battleCity.place);
   else if(v?.shadow)shadow.enter();
+  else if(v?.riding)riding.enter();
   else if(result?.locators)locator.map();
   else if(result?.club)gallery.trials(result);
   else if(result?.arrival)ferries.landing();

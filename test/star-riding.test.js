@@ -69,6 +69,13 @@ test('riding cameras, riders and native Duel frame keep the same transform on ev
     const source={riding:true,title:'Exhibition'};
     for(let i=0;i<480;i++){
       const result=world.court(source,i*.31,'wheel-of-fortune');
+      if(i%120===0){
+        const ahead=world.court(source,i*.31,'wheel-of-fortune',8);
+        assert.deepEqual(ahead.state,result.state);
+        assert.ok(Math.hypot(ahead.site.x-result.site.x,ahead.site.z-result.site.z)>7.5);
+        const p=ridingPoint(result.state.distance+8,(result.state.lane+result.state.rivalLane)*.5);
+        assert.ok(Math.hypot(ahead.site.x-p.x,ahead.site.z-p.z)<1e-10);
+      }
       assert.equal(source.altitude,undefined);
       world.update(result.state,i*.31,.016,i%2);
       world.root.updateMatrixWorld(true);

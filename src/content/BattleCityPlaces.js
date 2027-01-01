@@ -23,13 +23,14 @@ export const battleCityPlaces=Object.freeze([
   detail:'L’entrée vitrée et le bassin extérieur sont visibles. L’exhibition TCG se joue sur le parvis ; le Duel de l’épisode sur l’île du bassin reste à adapter.'},
  {id:'kaibacorp',title:'Siège de KaibaCorp',x:42,z:-117,kind:'office',source:'KaibaCorp_head_office',
   text:'Le siège de la société de Seto Kaiba se trouve à Domino. Le bâtiment abrite ses bureaux et une arène de Duel.',
-  detail:'Le volume de la tour est une interprétation de travail. Les sculptures de Dragons Blancs et l’arène intérieure restent à réaliser.'},
+  detail:'La tour vitrée courbe, le cube KC rouge et le portail jaune reprennent une vue de l’anime. Trois statues du Dragon Blanc entourent le siège ; leurs poses et la position de la troisième restent interprétées. L’arène intérieure reste à réaliser.'},
  {id:'pier',title:'Jetée de Domino',x:0,z:-151,kind:'pier',source:'Domino_Pier',duel:'joey',
   text:'Point de départ vers le Royaume des Duellistes. Pendant Battle City, Marik y force Yugi et Joey à s’affronter.',
   detail:'Le quai, son eau et la charpente à chaînes reprennent la mise en scène visible. L’exhibition reste un Duel TCG ; le piège de Marik et les chaînes attachées aux duellistes ne sont pas simulés.'}
 ].map(Object.freeze));
 export const battleCitySouls=Object.freeze({solomon:{x:-40,z:0},kaiba:{x:42,z:-112},mokuba:{x:48,z:-112}});
 export const battleCityTrees=Object.freeze([[-64,-52],[-64,-108],[63,-80],[29,-133],[-64,-7]]);
+export const battleCityKCStatues=Object.freeze([[29.5,-119.5,-.17],[55.5,-119.5,.17],[25.5,-132,0]]);
 export const battleCityBuildings=Object.freeze([
  {id:'kame',left:-47,right:-37,top:-13,bottom:-3,height:8.1},
  {id:'school',left:-60,right:-24,top:-65,bottom:-46,height:12},
@@ -38,6 +39,7 @@ export const battleCityBuildings=Object.freeze([
  {id:'aquarium',left:27,right:58,top:-88,bottom:-70,height:9},
  {id:'pool',left:34,right:57,top:-102,bottom:-90,height:1.2},
  {id:'kaibacorp',left:32,right:53,top:-139,bottom:-123,height:43},
+ ...battleCityKCStatues.map(([x,z])=>({id:'kc-statue',left:x-1.625,right:x+1.625,top:z-1.625,bottom:z+1.625,height:8.9})),
  {id:'fountain',left:-3.8,right:3.8,top:-41.8,bottom:-34.2,height:1},
  // Buildings at the square's edges preserve two routes around the clock.
  {id:'square-west',left:-24,right:-16,top:-44,bottom:-20,height:24},

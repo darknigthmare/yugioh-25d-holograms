@@ -10,6 +10,7 @@ import {characterDuelRig} from './CharacterDuelRig.js';
 import { createDuelArena } from './StarDuelArena.js';
 import { arenaPlace,arenaBounds } from '../content/StarDuelArena.js';
 import { ridingScene } from './StarRidingStage.js';
+import { runnerProfile } from '../content/StarRiding.js';
 import { cityClimate,citySun } from './StarClimate.js';
 import { eyeCamera } from './CampaignView.js';
 import { campaignResources,sizeBuffer,renderWorld } from './CampaignResources.js';
@@ -322,8 +323,9 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const spectacle=view==='combat'&&focus?.take?.immersive===true;
     const domino=!spectacle&&(view==='battle-city'||view==='soul'||!!focus?.battleCity&&['table','versus','combat'].includes(view));
     const soulView=view==='soul';
-    const knownRival=focus?.soul&&['versus','combat'].includes(view);
-    if(knownRival&&soulRival?.id!==focus.soul.villainId){soulRival?.dispose();soulRival=characterDuelRig(focus.soul.villainId,{reduced});scene.add(soulRival.root);}
+    const rivalId=focus?.soul?.villainId||focus?.opponent?.characterId;
+    const knownRival=rivalId&&['versus','combat'].includes(view);
+    if(knownRival&&soulRival?.id!==rivalId){soulRival?.dispose();soulRival=characterDuelRig(rivalId,{reduced});scene.add(soulRival.root);}
     if(soulRival)soulRival.root.visible=!!knownRival;
     if(domino&&!battleCityWorld){
       battleCityWorld=createBattleCityWorld(scene,{eco,reduced});
@@ -340,9 +342,10 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     if(!arenaVisit)duelArena?.restoreActors?.();
     if(shadow&&!shadowWorld)shadowWorld=createShadowWorld(scene,{eco,reduced});
     const shadowCourt=shadow&&view!=='shadow'?shadowWorld.court(focus,readShadowProgress(canvas)):null;
-    const riding=view==='riding'||!!focus?.riding&&['table','versus'].includes(view);
+    const riding=!spectacle&&(view==='riding'||!!focus?.riding&&['table','versus','combat'].includes(view));
     if(riding&&!ridingWorld)ridingWorld=ridingScene(scene,{eco,reduced});
-    const ridingCourt=riding&&view!=='riding'?ridingWorld.court(focus,t,ridingMachine):null;
+    const projectionLead=view==='combat'?Math.max(8,runnerProfile(ridingMachine).length*.6+3):0;
+    const ridingCourt=riding&&view!=='riding'?ridingWorld.court(focus,t,ridingMachine,projectionLead):null;
     const target=walking?Math.atan2(p.x-last.x,p.z-last.z):focus?.x!=null?Math.atan2(focus.x-p.x,focus.z-p.z):Math.PI+yaw;
     actor.rotation.y+=Math.atan2(Math.sin(target-actor.rotation.y),Math.cos(target-actor.rotation.y))*
       (reduced||!last?1:1-Math.exp(-dt*17));
@@ -437,7 +440,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       }
     }
     const turn=reduced?.52:Math.min(1,elapsed/5.6);
-    encounter.draw(versus&&(dominoCourt?.site||flyingCourt||focus),versus&&encounterId(focus,focus.loan||state.deck),elapsed,camera.aspect,hero,versus&&(knownRival?soulRival:people[focus.index].actor),eye,aim);
+    encounter.draw(versus&&(ridingCourt?.site||dominoCourt?.site||flyingCourt||focus),versus&&encounterId(focus,focus.loan||state.deck),elapsed,camera.aspect,hero,versus&&(knownRival?soulRival:people[focus.index].actor),eye,aim);
     if(inspect){
       fill.position.set(1.37,65.8,1.9);
       fill.color.setHex(amber);
@@ -541,7 +544,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       {...focus,x:arenaPlace.x,z:arenaPlace.z}:focus,boardCamera,eye,aim,flyingCourt);
     if(spar&&!printed){
       const {flash,point}=combat?
-        ring.draw(spectacle?{...focus,x:0,z:0,altitude:512+arenaBounds.y*3.2,deckAngle:0}:dominoCourt?.site||flyingCourt||focus,focus.take,view==='lift-hit'&&reduced?1.14:elapsed,eye,aim,camera,
+        ring.draw(spectacle?{...focus,x:0,z:0,altitude:512+arenaBounds.y*3.2,deckAngle:0}:ridingCourt?.site||dominoCourt?.site||flyingCourt||focus,focus.take,view==='lift-hit'&&reduced?1.14:elapsed,eye,aim,camera,
           focus.attackingHost>=0?people[focus.attackingHost].actor:hero,focus.index<0?hero:knownRival?soulRival:people[focus.index].actor):
         streetDuel.draw(focus,eye,aim,camera,viewportWidth,viewportHeight,elapsed,hero,people[focus.index].actor);
       fill.position.copy(point);
@@ -599,10 +602,11 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     }
     if(riding){
       actor.visible=false;
+      if(combat&&soulRival)soulRival.root.visible=false;
       if(view==='riding')ridingMachine=focus.machine;
       ridingWorld.update(view==='riding'?focus:ridingCourt.state,t,dt,conditions.night);
       if(table&&boardCamera) courtPose(focus,boardCamera,eye,aim,ridingCourt.site);
-      else{
+      else if(!combat){
         const lens=ridingWorld.camera(eye,aim,view==='riding'?focus:ridingCourt.state,camera.aspect);
         camera.fov=lens.fov;camera.updateProjectionMatrix();
       }
@@ -628,6 +632,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       const localFocus=view==='battle-city'?focus:{p:{x:captive?.x??dominoCourt?.site.x??0,z:captive?.z??dominoCourt?.site.z??0,first:false},table:true,moving:false};
       battleCityWorld.draw(localFocus,t,dt);
       soulWorld.draw(readSoulCardProgress(canvas,state),t);
+      soulWorld.root.visible=!localFocus.interior;
       if(view==='battle-city'||soulView){
         camera.fov=soulView?54:localFocus.p.first?72:62;camera.updateProjectionMatrix();
         if(soulView)soulWorld.camera(focus.id,eye,aim,camera.aspect,camera);
@@ -794,7 +799,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera(new T.Vector2((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height),camera);
     if(lastMode==='shadow')return shadowWorld?.pick(pickRay.ray);
-    if(lastMode==='battle-city')return soulWorld?.pick(pickRay.ray)||battleCityWorld?.pick(pickRay.ray);
+    if(lastMode==='battle-city')return battleCityWorld?.interior?battleCityWorld.pick(pickRay.ray):soulWorld?.pick(pickRay.ray)||battleCityWorld?.pick(pickRay.ray);
     if(lastMode==='sea')return buoys.pick(pickRay.ray);
     if(lastMode==='concourse')return hall.pick(pickRay.ray);
     if(lastMode==='shop')return boutique.pick(pickRay.ray);

@@ -8,7 +8,7 @@ Simulateur de duel solo dans le navigateur, inspiré des arènes holographiques 
 
 Les [techniques graphiques partagées](docs/audits/techniques-v43-2026-12-28.md) couvrent les matériaux PBR, le ciel HDR, les nuages en volume, le cycle jour et nuit, la météo, les reflets et l’éclairage indirect. Les options de la ville et de l’aide des îles adaptent les effets au profil de l’appareil.
 
-[Bilan V46, pourcentages et limites](docs/audits/ville-v46-2027-01-01.md). **Âme des cartes · Sauvetages** relie trois combinaisons natives aux sauvetages de Solomon, Mokuba et Seto. **Battle City · Domino** propose sept lieux documentés, avec navigation, collisions et souvenirs. Les 87 D-Wheels disposent de quatre angles d’inspection et d’un atelier séparé de calculs de Speed World. La revue d’un combat confirmé propose de grandes projections. La fidélité visuelle 1:1 reste à valider ; distances géographiques et dimensions non publiées restent estimées.
+La [V47](docs/audits/ville-v47-2027-01-01.md) ajoute les Decks Toon de Pegasus, deux formats Riding natifs, un Tag local à quatre et l’intérieur de Kame. Les taux bornés, preuves et limites de fidélité sont détaillés dans le rapport.
 
 ### Personnages et Jetons
 

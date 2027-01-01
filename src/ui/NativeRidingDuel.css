@@ -1,0 +1,4 @@
+.riding-duel .extra-monster-zones{visibility:hidden;pointer-events:none}
+.riding-duel [data-modern-rule-help]{display:none}
+[data-riding-rule-help]{display:none}
+.riding-duel [data-riding-rule-help]{display:list-item}

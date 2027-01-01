@@ -41,7 +41,7 @@ test('world geometry, cameras, picking, native pose and disposal share a single 
  for(const eco of [true,false]){
   const scene=new T.Scene(),world=createBattleCityWorld(scene,{eco,reduced:true});
   const focus={p:battleCityEntrance(),place:'kame'},eye=new T.Vector3(),aim=eye.clone();
-  assert.equal(world.root.position.y,battleCityAltitude);
+  assert.equal(world.root.position.y,battleCityAltitude);assert.ok(world.root.userData.fontLicense.includes('MAGENTA Ltd.'));assert.ok(world.root.userData.fontLicense.includes('Permission is hereby granted'));
   const external=new T.Mesh(new T.BoxGeometry(),new T.MeshBasicMaterial());world.root.add(external);let foreignDisposed=0;external.geometry.addEventListener('dispose',()=>foreignDisposed++);
   for(const place of places)for(const aspect of [.4,1,1.77])for(const first of [true,false]){
    focus.p={...battleCityEntrance(),x:place.x,z:place.z,first};focus.place=place.id;

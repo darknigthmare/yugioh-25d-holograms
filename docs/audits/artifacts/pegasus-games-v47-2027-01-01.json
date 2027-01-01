@@ -1,0 +1,83 @@
+{
+  "engine": "ocgcore-wasm",
+  "rows": [
+    {
+      "id": "solomon",
+      "seed": 19,
+      "fixtureOpening": true,
+      "winner": "player",
+      "reason": "lp_zero",
+      "turns": 6,
+      "playerLP": 8000,
+      "opponentLP": 0,
+      "steps": 161,
+      "played": [
+        65570596,
+        15259703,
+        91842653,
+        65458948,
+        53183600,
+        97590747,
+        83764718,
+        12580477,
+        46986414,
+        88979991,
+        14898066
+      ],
+      "toonWorldActivations": 1
+    },
+    {
+      "id": "mokuba",
+      "seed": 19,
+      "fixtureOpening": true,
+      "winner": "player",
+      "reason": "lp_zero",
+      "turns": 6,
+      "playerLP": 8000,
+      "opponentLP": 0,
+      "steps": 163,
+      "played": [
+        65570596,
+        15259703,
+        65458948,
+        41426869,
+        64631466,
+        97590747,
+        83764718,
+        12580477,
+        38247752,
+        46986414,
+        59383041,
+        14898066
+      ],
+      "toonWorldActivations": 1
+    },
+    {
+      "id": "kaiba",
+      "seed": 19,
+      "fixtureOpening": true,
+      "winner": "player",
+      "reason": "lp_zero",
+      "turns": 8,
+      "playerLP": 6900,
+      "opponentLP": 0,
+      "steps": 257,
+      "played": [
+        27125110,
+        15259703,
+        65458948,
+        24094653,
+        63519819,
+        97590747,
+        83764718,
+        12580477,
+        99261403,
+        14898066,
+        65570596,
+        46986414,
+        91152256
+      ],
+      "toonWorldActivations": 1
+    }
+  ]
+}

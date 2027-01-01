@@ -1,0 +1,170 @@
+{
+  "format": "project-ignis-riding-v1",
+  "cards": 23,
+  "scripts": 23,
+  "files": {
+    "cards.json": {
+      "sha256": "b95f52363ee18e03758135f135d17824616d8169645c5873fde57151f79a99b7",
+      "bytes": 8430
+    },
+    "scripts.json": {
+      "sha256": "596cfa032ad8ee0f0070dff39eb6db5f1569b87e999c0ba55064886296904d0e",
+      "bytes": 43754
+    }
+  },
+  "sources": {
+    "database": {
+      "repository": "https://github.com/ProjectIgnis/BabelCDB",
+      "path": "cards-unofficial.cdb",
+      "commit": "c23498625e10960aa1de8011a90d9adcf3f53324",
+      "sha256": "2399d1f958280108807f73fc6312cac0cd99c57a9e488e162f6c383f44276ba9"
+    },
+    "scripts": {
+      "repository": "https://github.com/ProjectIgnis/CardScripts",
+      "commit": "8767d36053cf3efcc2d2cbd172772921d84c2ffc",
+      "directory": "unofficial",
+      "files": [
+        {
+          "code": 513000145,
+          "path": "unofficial/c513000145.lua",
+          "sha256": "dad7bb63a8598fce9acbf87f45cb4003889b6927d026cdd5592deebe1df86c49",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000145.lua"
+        },
+        {
+          "code": 513000146,
+          "path": "unofficial/c513000146.lua",
+          "sha256": "79d62afbb41305808cc9cec73219e71bdcd876262f56f50ec28a0f44a7540efc",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000146.lua"
+        },
+        {
+          "code": 513000149,
+          "path": "unofficial/c513000149.lua",
+          "sha256": "9e1954903743872302f2f9a06df4521039211b742a83e2e4bfcb7cb865e0afb9",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000149.lua"
+        },
+        {
+          "code": 511000093,
+          "path": "unofficial/c511000093.lua",
+          "sha256": "414e2786dcd63c17d868d035e49b32fd451c5f62612728a3022a360e033e8dc5",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511000093.lua"
+        },
+        {
+          "code": 513000148,
+          "path": "unofficial/c513000148.lua",
+          "sha256": "a67ae61f56540a1c3200b1d5d87f5c4e798266eeeb2f96342c26f9fb4ed8dd3f",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000148.lua"
+        },
+        {
+          "code": 513000150,
+          "path": "unofficial/c513000150.lua",
+          "sha256": "050acf8fd8ba60bbcb9edb87a781688d3e83edd11ed36a5012bb5787501fa096",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000150.lua"
+        },
+        {
+          "code": 511000972,
+          "path": "unofficial/c511000972.lua",
+          "sha256": "a98e18eba0e2beac6638af1ac10ab59ea8e47ae27586ab4cbf8f49299e796008",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511000972.lua"
+        },
+        {
+          "code": 511000780,
+          "path": "unofficial/c511000780.lua",
+          "sha256": "ce1d3d5d80cff1ee278666a3ecd0520fc1a600164e56ff3cffb4821e70baceee",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511000780.lua"
+        },
+        {
+          "code": 511600294,
+          "path": "unofficial/c511600294.lua",
+          "sha256": "f0abe249af46c247110d263450b3c8abfebdf6be8742340d17c07772770a9b66",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511600294.lua"
+        },
+        {
+          "code": 511000977,
+          "path": "unofficial/c511000977.lua",
+          "sha256": "efcfc65efcc07c15da1e4da340858e370c3731f46c47bf843daa3346c446948b",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511000977.lua"
+        },
+        {
+          "code": 513000152,
+          "path": "unofficial/c513000152.lua",
+          "sha256": "936119c6fde0bba0d8fea33b9a27e5febbfaa0cf961b0674001fab7aa85767fd",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000152.lua"
+        },
+        {
+          "code": 513000153,
+          "path": "unofficial/c513000153.lua",
+          "sha256": "3dc4ca79e74dea9396e979b884d7993fa75eb68e7e62991a612a0681679ba420",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000153.lua"
+        },
+        {
+          "code": 513000154,
+          "path": "unofficial/c513000154.lua",
+          "sha256": "ebc4a60807755f4adb37f239eb71dec22b15fd41b7e0f3519a72038820c4f576",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000154.lua"
+        },
+        {
+          "code": 513000155,
+          "path": "unofficial/c513000155.lua",
+          "sha256": "278ea1e288d0ae6d3f181d8d720a863f4b650b91a56f39e69e3c65a916de76fa",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000155.lua"
+        },
+        {
+          "code": 513000156,
+          "path": "unofficial/c513000156.lua",
+          "sha256": "53c9829c07a1fe1f567f38405fbdfa8fe6ed463be52f0d48e2b422c1b308db78",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000156.lua"
+        },
+        {
+          "code": 100100525,
+          "path": "unofficial/c100100525.lua",
+          "sha256": "9def90e51ffde4aee0b29aa4e59048786024542f7fa5a2e2300f9d80d4ab7530",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c100100525.lua"
+        },
+        {
+          "code": 511000978,
+          "path": "unofficial/c511000978.lua",
+          "sha256": "041abd1a51fdd5fd25cfcc52f1c0472cf959e68b692302ad9435fb4f3c0337ae",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511000978.lua"
+        },
+        {
+          "code": 513000147,
+          "path": "unofficial/c513000147.lua",
+          "sha256": "ffef74f4fd800664c6e964186e140fe240670854611a6c5562010d5afdad870a",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000147.lua"
+        },
+        {
+          "code": 513000157,
+          "path": "unofficial/c513000157.lua",
+          "sha256": "860349bcb7b78f5de756271baf4a80d3f651e19bdc5a34189d33396ac9e82e28",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000157.lua"
+        },
+        {
+          "code": 513000158,
+          "path": "unofficial/c513000158.lua",
+          "sha256": "8f591c46bea43af74a78c602617bc0ee7c1af4387409dc9bd1ea77c94e5ebe61",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000158.lua"
+        },
+        {
+          "code": 513000159,
+          "path": "unofficial/c513000159.lua",
+          "sha256": "2229fa3784bd45ac5dbee9b71e44ae2fe342b2784c9a84ebffb3aec27c064771",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c513000159.lua"
+        },
+        {
+          "code": 511600373,
+          "path": "unofficial/c511600373.lua",
+          "sha256": "80e411afd14028338f5fc7cec5209fb53ee52254dcced19834736e1bead961fe",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511600373.lua"
+        },
+        {
+          "code": 511600374,
+          "path": "unofficial/c511600374.lua",
+          "sha256": "f15c8e40119b90b369248ef7c1442097f1c32c07a7e259d59ee8b2c8286da55f",
+          "source": "https://raw.githubusercontent.com/ProjectIgnis/CardScripts/8767d36053cf3efcc2d2cbd172772921d84c2ffc/unofficial/c511600374.lua"
+        }
+      ]
+    }
+  },
+  "identity": "Upstream simulator identifiers, not official printed passcodes",
+  "scope": "Existing anime cards only; no Tag Force variants, OC or artwork"
+}

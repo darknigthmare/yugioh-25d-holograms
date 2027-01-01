@@ -62,12 +62,15 @@ async function verifyDraft(game,{record,selection}){
 // any new effect, AI choice, statistics or checkpoint can escape into the UI.
 export async function verifyTransfer(bundle,resources,options){
   const {saved,circuit,voyage}=bundle;
-  check(saved.record.revision===replayRevision(resources));
   const {mission,launch,decks}=resolveDuelSave(saved,options,voyage?.progress,circuit);
+  const ridingVersion=mission?.venue?.riding?.version;
+  check(ridingVersion?saved.record.riding?.format==='riding-anime-'+ridingVersion:saved.record.revision===replayRevision(resources));
+  const GameClass=ridingVersion?(await import('../core/native/NativeRidingGame.js')).NativeRidingGame:NativeDuelGame;
   const {player,opponent}=mission?playableDecks(mission.id):launch?.decks??decks;
   let verified=false;
-  const game=new NativeDuelGame({onDuelStarted(){verified=true;}},{
+  const game=new GameClass({onDuelStarted(){verified=true;}},{
     nativeResources:resources,rulesMode:saved.mode,aiDelay:0,aiDifficulty:saved.difficulty,
+    ridingVersion,ridingFetch:options?.ridingFetch,runtimeOptions:options?.runtimeOptions,
     isSessionCurrent:()=>!verified,
     validateDeck:({mainDeck,extraDeck},mode)=>validateCustomDeck({mainDeck,extraDeck,sideDeck:[]},mode,{
       ...options,...(launch?.banlistId?{banlistId:launch.banlistId}:{})

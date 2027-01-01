@@ -1,12 +1,19 @@
 import * as T from 'three';
+import {FontLoader} from 'three/examples/jsm/loaders/FontLoader.js';
+import {TextGeometry} from 'three/examples/jsm/geometries/TextGeometry.js';
+import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'};
+import {createHologramMonsterModel} from './HologramMonsterModels.js';
+import {createBattleCityInteriorWorld} from './BattleCityInteriorWorld.js';
 import { traveller,createTravellerParts } from './BeaconTraveller.js';
 import { battleCityAltitude as altitude,battleCityPlaces as places,battleCityBuildings as buildings,
- battleCityWalkable,battleCityNearest,battleCityBounds as bounds,battleCityTrees } from '../content/BattleCityPlaces.js';
+ battleCityWalkable,battleCityNearest,battleCityBounds as bounds,battleCityTrees,battleCityKCStatues } from '../content/BattleCityPlaces.js';
+
+const BATTLE_CITY_FONT_LICENSE="Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying this license (\"Fonts\") and associated documentation files (the \"Font Software\"), to reproduce and distribute the Font Software, including without limitation the rights to use, copy, merge, publish, distribute, and/or sell copies of the Font Software, and to permit persons to whom the Font Software is furnished to do so, subject to the following conditions:\n\nThe above copyright and this permission notice shall be included in all copies of one or more of the Font Software typefaces.\n\nThe Font Software may be modified, altered, or added to, and in particular the designs of glyphs or characters in the Fonts may be modified and additional glyphs or characters may be added to the Fonts, only if the fonts are renamed to names not containing the word \"MgOpen\", or if the modifications are accepted for inclusion in the Font Software itself by the each appointed Administrator.\n\nThis License becomes null and void to the extent applicable to Fonts or Font Software that has been modified and is distributed under the \"MgOpen\" name.\n\nThe Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.\n\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.\n";
 
 // Geometry is authored from observed silhouettes; reference images are not
 // fetched by this module and are never bundled as textures.
 export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
- const root=new T.Group();root.name='Domino · Parcours Battle City';root.position.y=altitude;root.visible=false;scene.add(root);
+ const root=new T.Group();root.name='Domino · Parcours Battle City';root.userData.fontLicense=BATTLE_CITY_FONT_LICENSE;root.position.y=altitude;root.visible=false;scene.add(root);
  const resources={geometries:new Set(),materials:new Set(),textures:new Set()};
  const keep=(value,type)=>{resources[type].add(value);return value;};
  const geometry=keep(new T.BoxGeometry(1,1,1),'geometries'),cylinder=keep(new T.CylinderGeometry(1,1,1,eco?12:24),'geometries');
@@ -52,7 +59,11 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  clock(0,4.24,-38,1);
  // Three ornamental planters stay within the fountain's collidable volume.
  for(const x of [-2.7,2.7])ball(x,.93,-38,.45,.44,.45,green);
- const labels=[];
+ const labels=[],font=new FontLoader().parse(fontData);
+ function raisedText(text,x,y,z,w,h,color,angle=0){
+  const g=keep(new TextGeometry(text,{font,size:.5,depth:.065,curveSegments:eco?3:6,bevelEnabled:true,bevelThickness:.006,bevelSize:.005,bevelSegments:1}),'geometries');g.computeBoundingBox();const size=g.boundingBox.getSize(new T.Vector3());g.center();
+  const m=keep(new T.MeshStandardMaterial({color,roughness:.43,metalness:.43}),'materials');const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.scale.set(w/size.x,h/size.y,1);mesh.rotation.y=angle;mesh.castShadow=!eco;root.add(mesh);return mesh;
+ }
  const sign=(text,x,y,z,w=6,h=.8,angle=0)=>labels.push({text,x,y,z,w,h,angle});
  // Kame: rounded yellow entrance, green overhang, stepped pitched roofs.
  box(-42,2.8,-9,9,5.6,7.8,0xd8bc76);
@@ -68,7 +79,7 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
   box(x,4.8,-3.18,.5,.5,.08,0x293d35);
   ball(x,4.85,-3.1,.13,.14,.08,0xe7d999);
  }
- sign('GAME',-42,5.47,-2.8,3.3,.63);
+ for(const [i,a] of [-.58,-.2,.2,.58].entries())raisedText('GAME'[i],-42+Math.sin(a)*2.42,6.0,-5.22+Math.cos(a)*2.42,.66,.55,0xaa8262,a);
  for(const s of [-1,1]){
   box(-42+s*2.7,6.13,-5.12,1.22,1.3,.1,0x5b797e);
   box(-42+s*2.7,6.13,-5.04,.04,1.3,.03,stone);
@@ -115,11 +126,40 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  box(45.5,1.38,-96,5.4,.12,4.6,0xc6ceca);
  for(let i=0;i<4;i++)box(45.5,1.4+i*.45,-102-i*.85,23,.34,.8,0x8192a3);
  sign('DOMINO AQUARIUM',42,6.35,-69.75,16,.95);
- // KC: twelve office levels in a provisional massing, disclosed in the UI.
- box(42.5,21.2,-131,21,42.4,16,0x71899a,0,.4,.46);
- for(let y=2.2;y<42;y+=3.3){box(42.5,y,-122.96,20,.14,.12,0xd0d5d3);box(42.5,y,-122.87,18.5,2.65,.04,0x3b6480,0,.5,.23);}
- for(let x=34;x<=51;x+=2)box(x,21,-122.8,.11,40,.08,0xbcc5c7);
- sign('KAIBACORP',42.5,40,-122.65,16,1.65);
+ // The DM reference shows a curved blue tower, yellow entrance frame,
+ // a red KC cube and monumental Blue-Eyes statues. The unseen crown is plain.
+ const towerMaterial=keep(new T.MeshStandardMaterial({color:0x507e9d,metalness:.4,roughness:.3}),'materials');
+ const towerGeometry=keep(new T.CylinderGeometry(8.7,10.5,43,eco?24:40,1,false),'geometries');
+ const tower=new T.Mesh(towerGeometry,towerMaterial);tower.position.set(42.5,21.5,-131);tower.scale.z=.76;tower.receiveShadow=true;root.add(tower);
+ for(let y=1.75;y<43;y+=3.3){
+  const radius=10.5-1.8*y/43;
+  for(let j=0;j<12;j++){
+   const a=-1.38+j*.25,x=42.5+Math.sin(a)*radius,z=-131+Math.cos(a)*radius*.76;
+   const angle=Math.atan2(Math.sin(a),Math.cos(a)/.76),chord=.25*radius*Math.hypot(Math.cos(a),.76*Math.sin(a));
+   box(x,y,z,chord*.92,2.77,.075,0x346d94,angle,.4,.24);
+   box(x,y+1.53,z+.02,chord+ .07,.14,.12,0xa7babd,angle,.35,.4);
+   box(x+Math.cos(angle)*chord*.5,y,z-Math.sin(angle)*chord*.5,.085,3.3,.12,0xb0bec0,angle,.35,.4);
+  }
+ }
+ for(const x of [37.8,47.2])box(x,3.25,-122.1,1.05,6.5,2.1,0xd4c477);
+ box(42.5,6.7,-122.1,10.45,.8,2.1,0xd4c477);
+ box(42.5,3.05,-122.9,8.35,6.1,.09,0x426681,0,.4,.25);
+ for(const x of [39.75,42.5,45.25])box(x,3.05,-122.8,.12,6.1,.1,0xaabdc1,0,.4,.4);
+ box(42.5,7.2,-120.88,12.5,2.1,.65,0xa34543);
+ raisedText('KAIBA-CO',42.5,7.2,-120.51,11.3,1.28,0xd5c478);
+ box(42.5,11,-121.35,4,4,2.7,0x9f4b47);
+ raisedText('KC',42.5,11,-119.96,3.4,2.6,0xd5bd69);
+ const statueLocations=battleCityKCStatues;
+ for(const [x,z] of statueLocations){box(x,1.15,z,3.25,2.3,3.25,0x8e9ba8);raisedText('KC',x,1.35,z+1.66,1.8,1,0xa9b8c2);}
+ const dragon=createHologramMonsterModel({id:89631139},{projection:false});dragon.updateMatrixWorld(true);
+ const dragonBox=new T.Box3().setFromObject(dragon),dragonScale=6.6/(dragonBox.max.y-dragonBox.min.y);
+ const statueStone=keep(new T.MeshStandardMaterial({color:0xa9bcc8,roughness:.68,metalness:.08,side:T.DoubleSide}),'materials'),replaced=new Set();
+ for(const source of dragon.children){
+  if(!source.isMesh)continue;keep(source.geometry,'geometries');replaced.add(source.material);
+  const mesh=new T.InstancedMesh(source.geometry,statueStone,3);mesh.name='KaibaCorp · Dragon Blanc aux Yeux Bleus';mesh.userData.cardId=89631139;mesh.castShadow=!eco;mesh.receiveShadow=true;
+  for(let i=0;i<3;i++){const [x,z,angle]=statueLocations[i];dummy.position.set(x,2.3-dragonBox.min.y*dragonScale,z);dummy.rotation.set(0,angle,0);dummy.scale.copy(dragon.scale).multiplyScalar(dragonScale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}root.add(mesh);
+ }
+ for(const old of replaced)old.dispose();
  // Glass frontages bound the square without closing either side street.
  for(const r of buildings.filter(r=>r.id.startsWith('square-'))){
   const x=(r.left+r.right)/2,z=(r.top+r.bottom)/2;
@@ -179,10 +219,18 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  marker.rotation.x=-Math.PI/2;marker.position.y=.075;root.add(marker);marker.visible=false;
  const owned=new Set(root.children);
  for(const value of Object.values(parts))if(value?.isBufferGeometry)resources.geometries.add(value);else if(value?.isMaterial)resources.materials.add(value);
- let disposed=false;
+ let disposed=false,interiorWorld=null,activeInterior=null;
+ const exteriorVisibility=new Map();
  function draw(focus,t,dt=0){
   if(disposed||!focus?.p){root.visible=false;return;}
-  root.visible=true;const p=focus.p;
+  root.visible=true;
+  if(focus.interior==='kame'&&focus.roomP&&!focus.table){
+   interiorWorld??=createBattleCityInteriorWorld(root,{eco,reduced,baseAltitude:altitude});
+   if(!activeInterior){for(const node of owned){exteriorVisibility.set(node,node.visible);node.visible=false;}}
+   activeInterior=focus.interior;interiorWorld.draw(focus,t,hero);return;
+  }
+  if(activeInterior){for(const [node,visible] of exteriorVisibility)node.visible=visible;exteriorVisibility.clear();interiorWorld.root.visible=false;root.add(hero.root);activeInterior=null;}
+  const p=focus.p;
   hero.root.position.set(p.x,.125,p.z);hero.root.rotation.y=p.bearing??Math.PI;hero.root.visible=!p.first&&!focus.table;
   hero.update(reduced?0:t,focus.moving?p.walk:undefined);
   const near=places.find(v=>v.id===focus.place)||battleCityNearest(p);
@@ -201,12 +249,13 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
   return false;
  }
  function camera(focus,eye,aim,aspect=1,lens=null){
+  if(activeInterior&&focus.roomP){interiorWorld.camera(focus,eye,aim,aspect,lens,hero);return;}
   const p=focus.p;
   lens?.clearViewOffset();
   if(p.first){eye.set(p.x,altitude+1.75,p.z);aim.set(p.x-Math.sin(p.yaw),altitude+1.75+Math.sin(p.pitch||0),p.z-Math.cos(p.yaw));return;}
   const target=focus.examine&&places.find(v=>v.id===focus.place);
   if(target){
-   const top=target.id==='kaibacorp'?21:target.id==='museum'?6.5:target.id==='school'?7:target.id==='pier'?3.5:4.4;
+   const top=target.id==='kaibacorp'?7.8:target.id==='museum'?6.5:target.id==='school'?7:target.id==='pier'?3.5:4.4;
    const widths={kame:10,school:36,museum:36,aquarium:31,kaibacorp:21,pier:24,clock:20};
    const vertical=Math.tan((lens?.fov||62)*Math.PI/360);
    const length=Math.max(16,widths[target.id]*.57/(vertical*Math.max(.35,aspect)),top*1.35/vertical);
@@ -228,6 +277,12 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  }
  const plane=new T.Plane(new T.Vector3(0,1,0),-(altitude+.05)),hit=new T.Vector3();
  function pick(ray){
+  if(activeInterior)return interiorWorld.pick(ray);
+  const door=-2.99;
+  if(root.visible&&ray.origin.z>door&&ray.direction.z<0){
+   const face=new T.Plane(new T.Vector3(0,0,1),-door);
+   if(ray.intersectPlane(face,hit)&&Math.abs(hit.x+42)<.83&&hit.y>altitude+.05&&hit.y<altitude+3.05)return {battleCity:true,enter:'kame'};
+  }
   if(!root.visible||!ray.intersectPlane(plane,hit)||!battleCityWalkable(hit,0))return null;
   const place=battleCityNearest(hit,3.2);
   return place?{battleCity:true,place:place.id,point:{x:place.x,z:place.z}}:{battleCity:true,point:{x:hit.x,z:hit.z}};
@@ -240,11 +295,11 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
   return {site:{...site,x:p.x,z:p.z,altitude,deckAngle:0,battleCity:site.battleCity||{place:place.id}},focus:{p,place:place.id,table:true,moving:false}};
  }
  function dispose(){
-  if(disposed)return;disposed=true;
+  if(disposed)return;disposed=true;interiorWorld?.dispose();
   const skeletons=new Set();for(const child of owned)child.traverse(o=>{if(o.geometry)resources.geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])resources.materials.add(m);if(o.skeleton)skeletons.add(o.skeleton);if(o.isInstancedMesh)o.dispose();});
   for(const m of resources.materials)for(const v of Object.values(m))if(v?.isTexture)resources.textures.add(v);
   for(const set of Object.values(resources))for(const r of set)r.dispose();for(const s of skeletons)s.dispose();
   root.removeFromParent();root.clear();if(atlas)atlas.width=atlas.height=1;
  }
- return {root,hero,draw,camera,pick,court,dispose,batches:batchMeshes.length,buildings:buildings.length,bounds};
+ return {root,hero,draw,camera,pick,court,dispose,get interior(){return activeInterior;},batches:batchMeshes.length,buildings:buildings.length,bounds};
 }

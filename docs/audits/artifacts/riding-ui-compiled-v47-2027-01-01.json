@@ -1,0 +1,54 @@
+[
+  {
+    "width": 390,
+    "version": 1,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "version": 2,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "version": 1,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "version": 2,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "circuitPreserved": true,
+    "errors": []
+  }
+]

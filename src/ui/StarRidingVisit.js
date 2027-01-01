@@ -39,8 +39,8 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     if(!has3D()){
       show('riding',`<section class="city-sheet"><small>Yu-Gi-Oh! 5D’s · D-Wheels</small><h2>${title}</h2>
         <p>La conduite nécessite le rendu 3D. Le Duel d’exhibition reste disponible avec les règles TCG et les Decks du Club.</p>
-        <p>Les Magies de Vitesse et les effets de Speed World de l’anime ne sont pas encore pris en charge dans ce Duel.</p>
-        <nav>${button('ride-duel','Duel d’exhibition','primary')}${button('ride-speed-lab','Atelier Speed World')}${button('ride-exit','Revenir dans la ville')}</nav></section>`,state);
+        <p>Speed World et Speed World 2 disposent de modes anime séparés : compteurs et effets sont résolus par le moteur natif. Aucun format anime ne modifie les règles TCG.</p>
+        <nav>${button('ride-native-1','Riding · Speed World')}${button('ride-native-2','Riding · Speed World 2','primary')}${button('ride-duel','Exhibition TCG')}${button('ride-speed-lab','Atelier Speed World')}${button('ride-exit','Revenir dans la ville')}</nav></section>`,state);
       return;
     }
     show('riding',`<section class="riding-hud" data-inspection="${inspection}" aria-label="${inspection?'Inspection de la moto':'Conduite sur le circuit'}">
@@ -61,12 +61,12 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
           <button type="button" data-ride-hold="brake">Freiner</button>
           <button type="button" data-ride-hold="gas">Accélérer</button>
         </div>
-        <nav>${button('ride-pause',state.paused?'Reprendre':'Pause')}${button('ride-cruise','Régulateur')}${button('ride-duel','Duel TCG d’exhibition','primary')}</nav>
+        <nav>${button('ride-pause',state.paused?'Reprendre':'Pause')}${button('ride-cruise','Régulateur')}${button('ride-native-2','Riding · Speed World 2','primary')}</nav>
         <details class="ride-rules"><summary>Règles du Duel</summary>
           <p>${ridingMachines.length} machines et variantes officielles sont répertoriées. La conduite est un entraînement libre. Elle ne modifie ni les étoiles ni les cartes de localisation.</p>
           <p>${current.note} ${current.dimensionsEstimated?'Dimensions estimées pour cette reconstitution.':'Dimensions publiées de Yusei Go utilisées comme référence d’échelle.'} La fidélité visuelle reste à valider.</p>
-          <p>Le Duel d’exhibition emploie les règles TCG du moteur. Les Magies de Vitesse et les effets de Speed World de l’anime restent à intégrer.</p>
-          <nav>${button('ride-speed-lab','Atelier de compteurs Speed World')}</nav>
+          <p>L’exhibition emploie les règles TCG. Les deux modes anime utilisent cinq colonnes, les procédures MR1 et 4 000 LP par défaut. Les compteurs commencent au deuxième tour. Les 21 Magies de Vitesse disponibles sont des cartes anime existantes.</p>
+          <nav>${button('ride-native-1','Riding · Speed World')}${button('ride-native-2','Riding · Speed World 2')}${button('ride-duel','Exhibition TCG')}${button('ride-speed-lab','Atelier de compteurs Speed World')}</nav>
         </details>
       </footer></section>`,state);
     readouts={speed:layer.querySelector('[data-ride-speed]'),lap:layer.querySelector('[data-ride-lap]'),pause:layer.querySelector('[data-city=ride-pause]'),cruise:layer.querySelector('[data-city=ride-cruise]'),dimensions:layer.querySelector('[data-ride-dimensions]')};
@@ -109,7 +109,8 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     if(id==='ride-enter'){enter();return true;}
     if(!id?.startsWith('ride-')||view!=='riding')return false;
     if(id==='ride-exit'){dispose();walk();}
-    else if(id==='ride-duel'){dispose();state.paused=true;challenge(state);}
+    else if(id==='ride-duel'){dispose();state.paused=true;challenge();}
+    else if(id==='ride-native-1'||id==='ride-native-2'){dispose();state.paused=true;challenge(Number(id.slice(-1)));}
     else if(id==='ride-pause'){state.paused=!state.paused;reset();refresh();}
     else if(id==='ride-cruise'){state.cruise=!state.cruise;state.paused=false;refresh();}
     else if(id==='ride-speed-lab'){dispose();state.paused=true;lab.open(state);}

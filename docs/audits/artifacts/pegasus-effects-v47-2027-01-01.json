@@ -1,0 +1,36 @@
+{
+  "engine": "ocgcore-wasm",
+  "preparedPublicPositions": true,
+  "rows": [
+    {
+      "name": "world-condition-delay-direct-and-cost",
+      "passed": true,
+      "playerLP": 6500,
+      "opponentLP": 6600
+    },
+    {
+      "name": "opposing-toon-blocks-direct",
+      "passed": true,
+      "playerLP": 7000,
+      "opponentLP": 8000
+    },
+    {
+      "name": "world-destruction-destroys-original-toon",
+      "passed": true
+    },
+    {
+      "name": "relinquished-ritual-material-and-absorption",
+      "passed": true,
+      "atk": 1900
+    },
+    {
+      "name": "fusion-rejects-missing-idol",
+      "passed": true
+    },
+    {
+      "name": "fusion-exact-materials-absorption-and-attack-lock",
+      "passed": true,
+      "atk": 1300
+    }
+  ]
+}

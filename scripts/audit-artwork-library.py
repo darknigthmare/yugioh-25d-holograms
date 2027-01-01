@@ -36,7 +36,7 @@ def check(page, url, width, output):
 
     open_library()
     check_layout()
-    assert page.inner_text('#al-ratio').startswith('498'), page.inner_text('#al-ratio')
+    assert page.inner_text('#al-ratio').startswith('519'), page.inner_text('#al-ratio')
     page.screenshot(path=output / f'bibliotheque-{width}.png')
     page.select_option('#al-filter','variants')
     assert page.inner_text('#al-results').endswith('18')
@@ -179,13 +179,13 @@ def check(page, url, width, output):
     page.wait_for_selector('#al-preview .card-print > .local-artwork > img')
     text = page.inner_text('#al-info')
     assert '1 ajout' in text and '3 déjà' in text and '2 numéro' in text and '1 image' in text, text
-    assert '499' in page.inner_text('#al-ratio')
+    assert '520' in page.inner_text('#al-ratio')
     assert page.eval_on_selector('#al-preview img', 'i=>i.naturalWidth') == 250
     check_layout()
     with page.expect_download() as download:
         click('#al-export')
     rows = list(csv.reader(io.StringIO(download.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
-    assert len(rows) == 13858 and not any(r[0] == '483' for r in rows)
+    assert len(rows) == 13837 and not any(r[0] == '483' for r in rows)
     page.keyboard.press('Escape')
     page.wait_for_selector('#artwork-modal.hidden',state='attached')
     page.wait_for_function("() => document.activeElement.id === 'btn-open-artwork'")
@@ -198,7 +198,7 @@ def check(page, url, width, output):
     page.once('dialog',lambda dialog:dialog.accept())
     click('#al-remove')
     page.wait_for_selector('#al-empty')
-    assert page.inner_text('#al-ratio').startswith('498')
+    assert page.inner_text('#al-ratio').startswith('519')
     page.select_option('#al-filter','all')
     page.fill('#al-search','483')
     assert page.inner_text('#al-origin') == 'Illustration absente'
@@ -226,7 +226,7 @@ def check(page, url, width, output):
     page.fill('#builder-card-search','cid 21465')
     page.wait_for_selector('#library-cards-list [data-card-id="74733322"]')
     check_layout()
-    return dict(width=width, initial=498, saved=499, afterRemoval=498, missingCsv=len(rows)-1,
+    return dict(width=width, initial=519, saved=520, afterRemoval=519, missingCsv=len(rows)-1,
                 localOnly=True, persisted=True, importedDeck=True, errors=errors)
 
 

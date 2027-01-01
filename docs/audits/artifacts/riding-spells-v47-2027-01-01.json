@@ -1,0 +1,318 @@
+{
+  "scope": "one native resolution per delivered Speed Spell; interaction coverage is not exhaustive",
+  "revision": "b95f52363ee18e03758135f135d17824616d8169645c5873fde57151f79a99b7/596cfa032ad8ee0f0070dff39eb6db5f1569b87e999c0ba55064886296904d0e/native-riding-panic7-v1",
+  "delivered": 21,
+  "resolved": 21,
+  "rows": [
+    {
+      "code": 513000145,
+      "name": "Speed Spell - Angel Baton (Anime)",
+      "resolved": true,
+      "turn": 3,
+      "counters": [
+        2,
+        2
+      ],
+      "detail": {
+        "draw": 2,
+        "discard": 1
+      }
+    },
+    {
+      "code": 513000146,
+      "name": "Speed Spell - Curse of Fate (Anime)",
+      "resolved": true,
+      "turn": 3,
+      "counters": [
+        2,
+        2
+      ],
+      "detail": {
+        "cursed": 2,
+        "spent": 1,
+        "damage": 1500,
+        "cannotAttack": true
+      }
+    },
+    {
+      "code": 511000093,
+      "name": "Speed Spell - Defense Buster",
+      "resolved": true,
+      "turn": 3,
+      "counters": [
+        2,
+        2
+      ],
+      "detail": {
+        "defenseToAttack": true
+      }
+    },
+    {
+      "code": 513000148,
+      "name": "Speed Spell - Final Attack (Anime)",
+      "resolved": true,
+      "turn": 10,
+      "counters": [
+        9,
+        9
+      ],
+      "detail": {
+        "attack": 6000,
+        "cannotDirect": true,
+        "endDestruction": true
+      }
+    },
+    {
+      "code": 513000150,
+      "name": "Speed Spell - Half Seize (Anime)",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        4
+      ],
+      "detail": {
+        "attack": 1500,
+        "recovery": 1500
+      }
+    },
+    {
+      "code": 511000972,
+      "name": "Speed Spell - Lightning Rod",
+      "resolved": true,
+      "turn": 3,
+      "counters": [
+        2,
+        2
+      ],
+      "detail": {
+        "destroyed": 89631139
+      }
+    },
+    {
+      "code": 511000780,
+      "name": "Speed Spell - Overspeed",
+      "resolved": true,
+      "turn": 9,
+      "counters": [
+        1,
+        8
+      ],
+      "detail": {
+        "recovered": 2,
+        "nextStandby": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    {
+      "code": 511600294,
+      "name": "Speed Spell - Overtune (Anime)",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        4
+      ],
+      "detail": {
+        "tributed": 90357090,
+        "summoned": 63977008
+      }
+    },
+    {
+      "code": 511000977,
+      "name": "Speed Spell - Silent Burn",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        4
+      ],
+      "detail": {
+        "unattackingMonsters": 2,
+        "damage": 600,
+        "mainPhase2": true
+      }
+    },
+    {
+      "code": 513000152,
+      "name": "Speed Spell - Silver Contrails (Anime)",
+      "resolved": true,
+      "turn": 7,
+      "counters": [
+        6,
+        6
+      ],
+      "detail": {
+        "wind": 76812113,
+        "battleBonus": 1000,
+        "endsOutsideBattle": true
+      }
+    },
+    {
+      "code": 513000153,
+      "name": "Speed Spell - Sonic Buster (Anime)",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        4
+      ],
+      "detail": {
+        "damage": 1500
+      }
+    },
+    {
+      "code": 513000154,
+      "name": "Speed Spell - Speed Energy (Anime)",
+      "resolved": true,
+      "turn": 4,
+      "counters": [
+        3,
+        3
+      ],
+      "detail": {
+        "gain": 400,
+        "resetsAtEnd": true
+      }
+    },
+    {
+      "code": 513000155,
+      "name": "Speed Spell - Speed Force (Anime)",
+      "resolved": true,
+      "turn": 8,
+      "counters": [
+        7,
+        7
+      ],
+      "detail": {
+        "enemySpellProtection": true,
+        "expiresAtNextOwnEnd": true
+      }
+    },
+    {
+      "code": 513000156,
+      "name": "Speed Spell - Summon Close (Anime)",
+      "resolved": true,
+      "turn": 6,
+      "counters": [
+        5,
+        5
+      ],
+      "detail": {
+        "discard": 1,
+        "draw": 1,
+        "opponentSpecialBlockedThisTurn": true,
+        "expiresAtEnd": true
+      }
+    },
+    {
+      "code": 511000978,
+      "name": "Speed Spell - Takeover",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        0
+      ],
+      "detail": {
+        "destroyedEnemyWorld": true,
+        "counters": 4,
+        "recovery": 400
+      }
+    },
+    {
+      "code": 513000147,
+      "name": "Speed Spell - The End of the Storm (Anime)",
+      "resolved": true,
+      "turn": 11,
+      "counters": [
+        10,
+        10
+      ],
+      "detail": {
+        "destroyed": 2,
+        "damageEach": 300
+      }
+    },
+    {
+      "code": 513000157,
+      "name": "Speed Spell - Tyrant Force (Anime)",
+      "resolved": true,
+      "turn": 11,
+      "counters": [
+        10,
+        10
+      ],
+      "detail": {
+        "effectProtection": true,
+        "battleProtection": true,
+        "destructionBurn": 300
+      }
+    },
+    {
+      "code": 513000158,
+      "name": "Speed Spell - Vision Wind (Anime)",
+      "resolved": true,
+      "turn": 4,
+      "counters": [
+        3,
+        3
+      ],
+      "detail": {
+        "revived": 9365703,
+        "endDestruction": true
+      }
+    },
+    {
+      "code": 513000159,
+      "name": "Speed Spell - Zero Reverse (Anime)",
+      "resolved": true,
+      "turn": 5,
+      "counters": [
+        4,
+        4
+      ],
+      "detail": {
+        "destroyedAndRevivedSameTurn": true,
+        "attack": 0
+      }
+    },
+    {
+      "code": 513000149,
+      "name": "Speed Spell - Deceased Synchron (Anime)",
+      "resolved": true,
+      "turn": 8,
+      "counters": [
+        7,
+        7
+      ],
+      "detail": {
+        "realGraveSynchro": 60800381,
+        "materialsBanished": 2,
+        "endBanished": true
+      }
+    },
+    {
+      "code": 100100525,
+      "name": "Speed Spell - Synchro Panic",
+      "resolved": true,
+      "turn": 10,
+      "counters": [
+        9,
+        9
+      ],
+      "detail": {
+        "properSynchroBeforeReturn": true,
+        "resummoned": true,
+        "attack": 0,
+        "effectsNegated": true,
+        "endBanished": true,
+        "sourceThresholdMismatch": null
+      }
+    }
+  ]
+}
