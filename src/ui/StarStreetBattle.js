@@ -396,4 +396,3 @@ export function streetBattle(scene,eco,reduced,notify){
   }
   return {draw,close,detail(camera,height){active?.detail(camera,height);}};
 }
-

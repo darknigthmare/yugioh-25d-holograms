@@ -1,0 +1,127 @@
+{
+  "verifiedAt": "2027-01-01T06:39:03.282269+00:00",
+  "branch": "codex/duel-v27-20261226",
+  "implementationCommit": "18fa65e",
+  "upstreamSnapshot": "9eb0920",
+  "changedTests": {
+    "files": 66,
+    "groups": [
+      {
+        "group": "block1",
+        "tests": 159,
+        "pass": 159,
+        "fail": 0
+      },
+      {
+        "group": "block2",
+        "tests": 161,
+        "pass": 161,
+        "fail": 0
+      },
+      {
+        "group": "block3",
+        "tests": 105,
+        "pass": 105,
+        "fail": 0
+      },
+      {
+        "group": "block4",
+        "tests": 46,
+        "pass": 46,
+        "fail": 0
+      }
+    ],
+    "passed": 471
+  },
+  "finalRendererTests": {
+    "tests": 19,
+    "pass": 19,
+    "fail": 0
+  },
+  "compiledEquipmentPaths": [
+    {
+      "width": 320,
+      "flat": true,
+      "equipment": 12,
+      "lifeDisplays": 5,
+      "loans": 6,
+      "nativeDuel": true,
+      "suspended": true,
+      "resumed": true
+    },
+    {
+      "width": 390,
+      "flat": false,
+      "equipment": 12,
+      "lifeDisplays": 5,
+      "loans": 6,
+      "nativeDuel": true,
+      "suspended": true,
+      "resumed": true
+    },
+    {
+      "width": 1280,
+      "flat": false,
+      "equipment": 12,
+      "lifeDisplays": 5,
+      "loans": 6,
+      "nativeDuel": true,
+      "suspended": true,
+      "resumed": true
+    }
+  ],
+  "compiledArenaPaths": [
+    {
+      "width": 390,
+      "height": 820,
+      "stations": 3,
+      "touch": true,
+      "keyboard": true,
+      "power": true,
+      "firstPerson": true,
+      "joystick": true,
+      "preserved": true
+    },
+    {
+      "width": 742,
+      "height": 390,
+      "stations": 3,
+      "touch": true,
+      "keyboard": true,
+      "power": true,
+      "firstPerson": true,
+      "joystick": true,
+      "preserved": true
+    },
+    {
+      "width": 1280,
+      "height": 790,
+      "stations": 3,
+      "touch": false,
+      "keyboard": true,
+      "power": true,
+      "firstPerson": true,
+      "joystick": false,
+      "preserved": true
+    }
+  ],
+  "nativeRiding": {
+    "engine": "ocgcore-wasm",
+    "rules": "TCG",
+    "duelsPassed": 6,
+    "turns": 46,
+    "restoredSteps": 274
+  },
+  "audits": {
+    "productionBuild": true,
+    "fieldAssets": true,
+    "catalogueProgress": true,
+    "dependencyVulnerabilities": 0
+  },
+  "limits": [
+    "La fidélité visuelle 1:1 reste à valider.",
+    "Le catalogue ne couvre pas toutes les variantes de chaque personnage.",
+    "Les règles Speed World, Expert et Rush restent à intégrer.",
+    "Les tests graphiques utilisent un rendu logiciel sous Linux."
+  ]
+}
