@@ -4,7 +4,7 @@
   "nativeWinner": 0,
   "nativeReason": 2,
   "turns": 142,
-  "humanResponses": 340,
+  "humanResponses": 337,
   "automaticPasses": 617,
   "firstFourTurns": [
     {
@@ -32,5 +32,7 @@
   "staleRejected": true,
   "restored": true,
   "corruptRejected": true,
+  "incompleteStepRejected": true,
+  "invalidPromptHashesRejected": 6,
   "errors": []
 }

@@ -44,7 +44,7 @@
     "sharedExtraMonsterZones": 2,
     "startingLPPerTeam": 16000,
     "nativeCompletedTurns": 142,
-    "humanResponsesInCompletedAudit": 340,
+    "humanResponsesInCompletedAudit": 337,
     "automaticEmptyPassesInCompletedAudit": 617,
     "compiledWidths": [
       390,
@@ -56,7 +56,12 @@
     "compiledLinkSummonsPerScenario": 2,
     "compiledCompletedAttacksPerScenario": 1,
     "compiledStableSelectionsPerScenario": 10,
-    "currentOfficialFourFieldTagImplemented": false
+    "currentOfficialFourFieldTagImplemented": false,
+    "invalidImportedPromptHashesRejected": 6,
+    "missingImportedPromptRejected": true,
+    "compiledHeldEnterRelayStayedPrivate": true,
+    "compiledRepeatedSpacePrevented": true,
+    "compiledInvalidLocalResumeCases": 5
   },
   "domino": {
     "visitedLocations": 7,
@@ -96,7 +101,7 @@
   },
   "validation": {
     "finalBuildPassed": true,
-    "finalBuildSeconds": 6.05,
+    "finalBuildSeconds": 6.49,
     "releaseTargetedTests": 29,
     "releaseTargetedFailures": 0,
     "additionalArtRegressionTests": 8,
@@ -110,16 +115,19 @@
       "riding-ui-final",
       "riding-combat-final",
       "pegasus-art-compiled",
-      "domino-interior-compiled"
+      "domino-interior-compiled",
+      "tag-relay-final"
     ],
-    "lastBuildOnlyClarifiedNonSpeedSpellDamageWording": true,
     "postPushFullCI": "Reported on exact PR delivery commit",
     "browser": "Chromium with SwiftShader on Linux",
     "physicalGPUAndSafariMeasured": false,
     "warnings": [
       "Runtime WASM URL resolution",
       "Some modules exceed 500 kB"
-    ]
+    ],
+    "postReviewTargetedRegressionTests": 19,
+    "postReviewTargetedRegressionFailures": 0,
+    "fullSuiteInitiallyRevealedFourRegressions": "Image counts, campaign engine dispatch assertion and inspection clearing order; corrected and targeted tests passed"
   },
   "remaining": [
     "Three priority interiors with adequate references",
@@ -150,7 +158,8 @@
     "riding-combat-final": "riding-combat-final-v47-2027-01-01.json",
     "tag-native": "tag-native-v47-2027-01-01.json",
     "tag-ui-final": "tag-ui-final-v47-2027-01-01.json",
-    "tag-ui-source": "tag-ui-source-v47-2027-01-01.json"
+    "tag-ui-source": "tag-ui-source-v47-2027-01-01.json",
+    "tag-relay-final": "tag-relay-v47-2027-01-01.json"
   },
   "originalFictionalCardsAdded": 0,
   "generatedIllustrationsAdded": 0

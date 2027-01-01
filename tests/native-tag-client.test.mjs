@@ -6,7 +6,8 @@ import {readTagSave,TAG_FORMAT,tagSeatName} from '../src/core/native/NativeTagSe
 test('four human seats take native commands, preserve hidden hands and restore a real completed Tag game',async()=>{
   const report=await auditTagClient();
   assert.equal(report.fourParticipants,4);assert.ok(report.attackDeclarations>0);
-  assert.equal(report.errors.length,0);assert.ok(report.restored&&report.corruptRejected);
+  assert.equal(report.errors.length,0);assert.ok(report.restored&&report.corruptRejected&&report.incompleteStepRejected);
+  assert.equal(report.invalidPromptHashesRejected,6);
 });
 test('Tag imports bound the input and keep the format distinct from ordinary Duel saves',()=>{
   assert.throws(()=>readTagSave('x'.repeat(2_000_001)));

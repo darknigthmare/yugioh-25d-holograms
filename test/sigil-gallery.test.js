@@ -17,11 +17,11 @@ const art = filter({source:'front'});
 
 test('unillustrated spells and traps keep their printed data and TCG restrictions', () => {
   assert.equal(catalogue.length,14356-9375);
-  assert.equal(art.length,355);
-  assert.equal(missing.length,4588);
-  assert.equal(filter({family:'trap',source:'missing'}).length,2068);
-  assert.equal(filter({family:'spell',source:'missing'}).length,2520);
-  assert.equal(filter({format:'legal',source:'missing'}).length,4445);
+  assert.equal(art.length,360);
+  assert.equal(missing.length,4583);
+  assert.equal(filter({family:'trap',source:'missing'}).length,2066);
+  assert.equal(filter({family:'spell',source:'missing'}).length,2517);
+  assert.equal(filter({format:'legal',source:'missing'}).length,4440);
   assert.equal(filter({format:'out',source:'missing'}).length,104);
   assert.equal(filter({format:'banned',source:'missing'}).length,39);
   assert.equal(filter({format:'limited',source:'missing'}).length,45);

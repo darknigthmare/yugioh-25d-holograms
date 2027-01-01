@@ -3084,9 +3084,9 @@ async function resolveOpeningFirstPlayer(sessionLabel = 'Duel') {
  * Initializes the game core
  */
 async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume = null) {
-  document.body.classList.remove('riding-duel');
   privateCardInspection.clear();
   publicCardConfirmation.clear();
+  document.body.classList.remove('riding-duel');
   const launchGeneration = ++duelLaunchGeneration;
   let launchMatch = matchLaunch ? matchController : null;
   const currentLaunch = () => {

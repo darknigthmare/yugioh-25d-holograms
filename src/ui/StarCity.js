@@ -959,7 +959,12 @@ export function startCity(root,state,result,actions){
     if(paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(e.target.name==='city-destination')return;
     const key=e.key.toLowerCase();
-    if(view==='tag'){e.stopPropagation();if(key==='escape'){e.preventDefault();if(!e.repeat)back();}return;}
+    if(view==='tag'){
+      e.stopPropagation();
+      if(e.repeat&&(key==='enter'||key===' '))e.preventDefault();
+      if(key==='escape'){e.preventDefault();if(!e.repeat)back();}
+      return;
+    }
     if(view==='soul'&&souls.keypress(key)){e.preventDefault();dirty=true;return;}
     if(view==='battle-city'&&!e.target.closest('input,select,textarea')){
       if(['w','a','s','d','z','q','arrowleft','arrowup','arrowright','arrowdown','shift'].includes(key)){keys.add(key);e.preventDefault();return;}

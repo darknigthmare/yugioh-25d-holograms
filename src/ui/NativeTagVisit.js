@@ -48,7 +48,11 @@ export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=gl
       '<p>Deux équipes, quatre Decks, 16 000 LP par équipe. Le moteur gère les rotations et les actions. Passez l’appareil au duelliste indiqué.</p>'+
       '<p>Variante EDOPro sur deux Terrains partagés. Le Tag officiel actuel utilise quatre Terrains individuels et d’autres fenêtres de réponse.</p>'+
       '<div class="tag-seats">'+Array.from({length:4},(_,i)=>'<label>'+tagSeatName(i)+'<select name="tag-deck-'+i+'">'+tagDecks.map(([id,name],n)=>'<option value="'+id+'"'+(n===i?' selected':'')+'>'+name+'</option>').join('')+'</select></label>').join('')+'</div>'+
-      '<nav>'+button('tag-start','Commencer à quatre','primary')+(load()?button('tag-resume','Reprendre la partie'):'')+button('tag-import','Importer une partie')+'</nav>');
+      '<nav>'+button('tag-start','Commencer à quatre','primary')+(load()!=null?button('tag-resume','Reprendre la partie'):'')+button('tag-import','Importer une partie')+'</nav>');
+  }
+  function unavailable(message){
+    note=message;
+    panel('<h2>Partie indisponible</h2><nav>'+button('tag-lobby','Retour à la préparation')+button('tag-import','Importer')+'</nav>');
   }
   async function start(record=null){
     const ids=Array.from({length:4},(_,i)=>layer.querySelector('[name="tag-deck-'+i+'"]')?.value??tagDecks[i][0]);
@@ -60,7 +64,7 @@ export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=gl
       attempt=await openNativeTagSession(ids,{record});
       if(id!==token){attempt.close();return;}
       session=attempt;busy=false;save();render();
-    }catch(error){attempt?.close();if(id!==token)return;busy=false;note=error.message;panel('<h2>Partie indisponible</h2><p>Le fichier précédent est conservé. Vous pouvez réessayer ou revenir à la ville.</p><nav>'+button('tag-lobby','Retour à la préparation')+button('tag-import','Importer')+'</nav>');}
+    }catch(error){attempt?.close();if(id!==token)return;busy=false;unavailable(error.message+' Le fichier précédent est conservé.');}
   }
   const card=(c,team,location=c?.location,sequence=c?.sequence,otherRefs=[])=>{
     const frame=c?' data-code="'+c.code+'"':'';
@@ -153,7 +157,14 @@ export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=gl
       else if(id==='tag-lobby')enter();
       else if(id==='tag-import')importFile();
       else if(id==='tag-start')void start();
-      else if(id==='tag-resume'){const value=load();if(value)void start(readTagSave(value));}
+      else if(id==='tag-resume'){
+        const value=load();
+        if(value==null)unavailable('La sauvegarde locale n’est plus accessible. Vous pouvez importer une copie.');
+        else{
+          try{void start(readTagSave(value));}
+          catch{unavailable('La sauvegarde locale est illisible ou incompatible. Elle a été conservée sans modification.');}
+        }
+      }
       else if(id==='tag-save')download();
       else if(!busy&&session){
         if(id==='tag-claim'){claimed=session.seat;selected=[];render();}

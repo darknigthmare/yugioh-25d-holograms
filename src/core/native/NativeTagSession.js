@@ -41,6 +41,7 @@ export async function openNativeTagSession(ids,options={}){
     if(saved.format!==TAG_FORMAT||saved.revision!==replayRevision(resources)
       ||!Array.isArray(saved.seed)||saved.seed.length!==4||saved.seed.some(n=>typeof n!=='bigint'||n<0n||n>0xffffffffffffffffn)
       ||!Array.isArray(saved.order)||saved.order.length!==4||!Array.isArray(saved.steps)||saved.steps.length>MAX_DUEL_RESPONSES
+      ||saved.steps.includes(undefined)||saved.steps.some(step=>!step||!Number.isInteger(step.prompt)||step.prompt<0||step.prompt>0xffffffff||!step.response||typeof step.response!=='object'||Array.isArray(step.response))
       ||!Number.isInteger(saved.trace))invalid();
     saved.order.forEach((order,i)=>{
       if(!Array.isArray(order)||!equal([...order].sort((a,b)=>a-b),deckCodes(decks[i].mainDeck).sort((a,b)=>a-b)))invalid();

@@ -51,10 +51,16 @@ export async function auditTagClient(){
     assert.equal(handoffs.size,4);assert.ok(restored&&invalidRejected&&staleRejected);
     const corrupt=readTagSave(saved);corrupt.trace^=1;
     await assert.rejects(openNativeTagSession(null,{...options,record:corrupt}));
+    const invalidHashes=[undefined,null,-1,0x100000000,1.3,'100'];
+    for(const prompt of invalidHashes){
+      const incomplete=readTagSave(saved);
+      if(prompt===undefined)delete incomplete.steps[0].prompt;else incomplete.steps[0].prompt=prompt;
+      await assert.rejects(openNativeTagSession(null,{...options,record:incomplete}));
+    }
     return {engine:'ocgcore-wasm',format:'EDOPro shared-field Tag, not current official four-field Tag',
       nativeWinner:d.winner,nativeReason:d.reason,turns:d.turn,humanResponses:d.record.steps.length,automaticPasses:d.automaticPasses,
       firstFourTurns:seats.slice(0,4),fourParticipants:handoffs.size,swaps:d.swaps.length,attackDeclarations:attacks,
-      privateHandsMasked:true,invalidRejected,staleRejected,restored,corruptRejected:true,errors:d.runtime.errors};
+      privateHandsMasked:true,invalidRejected,staleRejected,restored,corruptRejected:true,incompleteStepRejected:true,invalidPromptHashesRejected:invalidHashes.length,errors:d.runtime.errors};
   }finally{d.close();}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(JSON.stringify(await auditTagClient(),null,2));
