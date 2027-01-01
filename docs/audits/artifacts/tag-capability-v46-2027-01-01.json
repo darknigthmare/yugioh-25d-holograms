@@ -1,0 +1,70 @@
+{
+  "purpose": "Read-only capability probe, not a playable four-seat client",
+  "rows": [
+    {
+      "relay": false,
+      "turns": 9,
+      "swaps": [
+        {
+          "player": 1,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 0,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 1,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 0,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 1,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 0,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 1,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 0,
+          "hand": 6,
+          "deck": 34
+        }
+      ],
+      "errors": [],
+      "decks": [
+        "tribute-investment",
+        "three-dragons",
+        "ritual-balance",
+        "synchronization"
+      ]
+    },
+    {
+      "relay": true,
+      "turns": 9,
+      "swaps": [],
+      "errors": [],
+      "decks": [
+        "tribute-investment",
+        "three-dragons",
+        "ritual-balance",
+        "synchronization"
+      ]
+    }
+  ]
+}

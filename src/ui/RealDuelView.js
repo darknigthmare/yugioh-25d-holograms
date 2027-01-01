@@ -607,7 +607,8 @@ export class RealDuelView {
         if(campaign){
           const {createCampaignCast}=await import('./CampaignCast.js');
           const kind=field.dataset.campaignSite;
-          factory=(scene,role,coast,reduced)=>createCampaignCast(scene,role,coast,reduced,{kind});
+          const characterId=field.dataset.campaignOpponent;
+          factory=(scene,role,coast,reduced)=>createCampaignCast(scene,role,coast,reduced,{kind,characterId});
         }
         else{
           const {createPublicDuelModels}=await import('./PublicDuelModels.js');

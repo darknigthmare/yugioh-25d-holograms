@@ -28,7 +28,7 @@ export function runnerChassis(h){
   }
   const w=Math.min(.39,p.width*.26),front=-half+.11,back=half-.11;
   loft('dark',[[front,.49,.045,.045],[-axle*.61,.66,w*.93,.22],[.1,.5,w,.2],[axle*.71,.51,w*.81,.18],[back,.53,.055,.05]]);
-  loft('shell',[[front,.67,.025,.025],[-axle*.72,.87,w*.78,.15],[-.44,.94,w,.21],[.06,.7,w*.83,.14],[axle*.73,.76,w*.82,.18],[back,.86,.06,.04]]);
+  if(p.kind!=='eagle')loft('shell',[[front,.67,.025,.025],[-axle*.72,.87,w*.78,.15],[-.44,.94,w,.21],[.06,.7,w*.83,.14],[axle*.73,.76,w*.82,.18],[back,.86,.06,.04]]);
   for(const s of [-1,1]){
     tube('alloy',[[s*.14,.38,-axle],[s*.17,.76,-axle*.65],[s*.19,.98,-.49]],.027);
     tube('alloy',[[s*.17,.37,axle],[s*.21,.48,.39],[s*.23,.66,.05]],.026);
@@ -36,14 +36,21 @@ export function runnerChassis(h){
     box('alloy',s*.25,.45,.73,.11,.11,.24);
     box('light',s*.17,.83,front+.27,.075,.05,.024);
   }
-  if(!['chopper','vintage','scooter'].includes(p.kind))loft('glass',[[-.91,1.14,.025,.015],[-.69,1.24,.22,.07],[-.43,1.08,.24,.1]]);
+  if(!['chopper','vintage','scooter','eagle'].includes(p.kind))loft('glass',[[-.91,1.14,.025,.015],[-.69,1.24,.22,.07],[-.43,1.08,.24,.1]]);
 
   if(['bird','blade','rose','hornet','eagle','fissure'].includes(p.kind))for(const s of [-1,1]){
-    const span=p.kind==='bird'?.61:p.kind==='blade'?.73:p.kind==='rose'?.49:p.kind==='eagle'?.59:.5;
+    const span=p.kind==='bird'?.87:p.kind==='blade'?.73:p.kind==='rose'?.49:p.kind==='eagle'?.59:.5;
     const z=p.kind==='bird'?.46:p.kind==='fissure'?.71:-.59;
     const g=new T.Shape();g.moveTo(0,0);g.lineTo(s*span,-.31);g.lineTo(s*span*.85,.35);g.lineTo(s*.1,.58);g.closePath();
-    const shape=new T.ExtrudeGeometry(g,{depth:.027,bevelEnabled:false});shape.rotateX(-Math.PI/2);shape.translate(s*.24,.94,z);add(shape,'shell');
-    tube(p.kind==='hornet'?'trim':'alloy',[[s*.26,.965,z],[s*(.24+span),.965,z+.31],[s*(.24+span*.85),.965,z-.35]],.018);
+    const shape=new T.ExtrudeGeometry(g,{depth:.027,bevelEnabled:false});shape.rotateX(-Math.PI/2);
+    if(p.kind==='bird'){
+      const hinge=new T.Group();hinge.name='Blackbird folded wing';hinge.position.set(s*.24,.94+p.seat-.86,z);hinge.rotation.z=s*Math.PI/2;root.add(hinge);
+      add(shape,'shell',hinge);
+      tube('trim',[[s*.02,.025,0],[s*span,.025,.31],[s*span*.85,.025,-.35]],.018,hinge);
+    }else{
+      shape.translate(s*.24,.94,z);add(shape,'shell');
+      tube(p.kind==='hornet'?'trim':'alloy',[[s*.26,.965,z],[s*(.24+span),.965,z+.31],[s*(.24+span*.85),.965,z-.35]],.018);
+    }
   }
   if(p.kind==='bird'){
     for(const s of [-1,1]){box('dark',s*.3,.72,.92,.19,.2,.39);spike('alloy',s*.3,.72,1.15,.095,.2);}
@@ -54,9 +61,11 @@ export function runnerChassis(h){
       const z=-.82+i*.17;sphere('shell',s*(.28+i*.025),.85,z,.13,.06,.2);
     }
     sphere('trim',0,.94,-.84,.045,.035,.045);
+    if(p.id.startsWith('bloody-kiss'))loft('shell',[[.46,.86,.14,.07],[.88,1.04,.12,.1],[half-.02,1.28,.015,.025]]);
   }else if(p.kind==='eagle'){
     loft('shell',[[-half,.69,.018,.02],[-.96,.79,.19,.12],[-.51,.91,.35,.17],[.36,.74,.34,.18],[half-.08,.7,.04,.03]]);
     for(const s of [-1,1]){tube('alloy',[[s*.12,.91,.12],[s*.47,.65,-.45],[s*.51,.23,-.61]],.036);box('light',s*.53,.33,-.57,.026,.13,.14);}
+    loft('glass',[[-.83,.98,.12,.02],[-.46,1.08,.2,.04]]);
   }else if(['dark','flame'].includes(p.kind)){
     for(const s of [-1,1]){
       const fin=new T.Shape();fin.moveTo(0,0);fin.lineTo(s*.51,.24);fin.lineTo(s*.35,.49);fin.lineTo(s*.14,.33);fin.closePath();

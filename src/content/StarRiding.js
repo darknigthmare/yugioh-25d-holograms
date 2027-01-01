@@ -22,7 +22,7 @@ export function boardRiding(machine='yusei-go'){
     machine:ridingMachines.some(m=>m.id===machine)?machine:ridingMachines[0].id};
 }
 export function ridingStep(p,dt,keys=new Set(),controls={}){
-  if(p.paused)return false;
+  if(p.paused||p.inspection)return false;
   let time=clamp(number(dt),0,.1);
   if(!time)return false;
   const held=(...names)=>names.some(k=>keys.has(k));

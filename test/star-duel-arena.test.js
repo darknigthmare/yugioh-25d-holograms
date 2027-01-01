@@ -7,6 +7,25 @@ import { arenaPlace,arenaStations,arenaEntrance,arenaTarget,arenaStep,arenaWalka
 import { arenaVisit } from '../src/ui/StarDuelArenaVisit.js';
 
 const idle=new Set();
+test('an enlarged projection arena retains human-sized consoles and LP segments',()=>{
+  const scene=new T.Scene(),regular=createDuelArena(scene,true),large=createDuelArena(scene,true,{deviceScale:1/3.2});
+  large.root.scale.setScalar(3.2);regular.prepare();large.prepare();
+  regular.root.updateWorldMatrix(true,true);large.root.updateWorldMatrix(true,true);
+  const read=arena=>{
+    const surface=arena.root.getObjectByName('Arène · plateforme, pupitres et projecteurs');
+    const p=surface.geometry.attributes.position,c=surface.geometry.attributes.color,tint=new T.Color(0x9f3143),box=new T.Box3(),v=new T.Vector3();
+    for(let i=0;i<p.count;i++)if(p.getZ(i)>0&&Math.abs(c.getX(i)-tint.r)+Math.abs(c.getY(i)-tint.g)+Math.abs(c.getZ(i)-tint.b)<1e-5)box.expandByPoint(v.fromBufferAttribute(p,i).applyMatrix4(surface.matrixWorld));
+    assert.ok(!box.isEmpty());return box.getSize(new T.Vector3()).x;
+  };
+  assert.ok(Math.abs(read(regular)-1.79)<1e-5);assert.ok(Math.abs(read(large)-1.79)<1e-5);
+  const a=new T.Matrix4(),b=new T.Matrix4(),x=new T.Vector3(),y=new T.Vector3();
+  for(let i=0;i<84;i++){
+    const own=regular.root.getObjectByName('Arène · points de vie publics'),other=large.root.getObjectByName('Arène · points de vie publics');
+    own.getMatrixAt(i,a);a.premultiply(own.matrixWorld);other.getMatrixAt(i,b);b.premultiply(other.matrixWorld);
+    x.setFromMatrixScale(a);y.setFromMatrixScale(b);assert.ok(x.distanceTo(y)<1e-6);
+  }
+  regular.dispose();large.dispose();
+});
 test('all four stations remain reachable around the playing surface and the cockpit shells',()=>{
   for(const from of arenaStations)for(const to of arenaStations){
     const p={...arenaEntrance(),x:from.x,z:from.z};

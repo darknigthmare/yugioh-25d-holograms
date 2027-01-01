@@ -148,8 +148,8 @@ export const ridingMachines=Object.freeze(rows.map(([id,name,owner,series,family
 export const runnerById=new Map(ridingMachines.map(m=>[m.id,m]));
 export const runnerProfile=id=>runnerById.get(id)||ridingMachines[0];
 export const runnerInventoryExceptions=Object.freeze([
-  {name:'Ren · première machine',source:catalogue,reason:'Identifiée, description de forme insuffisante.'},
-  {name:'Ren · machine du futur',source:catalogue,reason:'Identifiée, description de forme insuffisante.'},
+  {name:'Ren · première machine',source:wiki+'Ren',reason:'Identifiée dans ARC-V, Scale 11 « Turbo Duel! ». Pas de vues géométriques suffisantes pour la modéliser.'},
+  {name:'Ren · machine du futur',source:wiki+'Ren',reason:'Identifiée dans ARC-V, Scale 20 « Your Opponent Is Me! ». Pas de vues géométriques suffisantes pour la modéliser.'},
   {name:'Z-one · fauteuil volant',source:catalogue,reason:'Fauteuil de Duel, distinct d’une moto.'},
   {name:'Skeleton Knight · D-Horse',source:catalogue,reason:'Monture vivante, distincte d’une moto.'},
   {name:'Duel Boards de Leo, Luna et Lester',source:catalogue,reason:'Planches de Duel, distinctes des D-Wheels.'}

@@ -13,6 +13,8 @@ import { stages,otherStages,oceanStage,accountForDuel,eligible,locatorRecord } f
 import { aquarium } from './StarAquarium.js';
 import { replayAscent } from './StarAscent.js';
 import { clockSquare } from './StarClockSquare.js';
+import {soulEncounters} from './SoulCards.js';
+import {battleCityPlaces} from './BattleCityPlaces.js';
 
 // Tournament entries reference unmodified, strict local Decks. The missions
 // and medal prerequisites of the original solo campaign stay independent.
@@ -96,6 +98,15 @@ export const shadowSite=Object.freeze({...venues[7],
   shadow:Object.freeze({key:'shadow-'}),title:'Jeux des Ombres · Duel des sept reliques',
   brief:'Les sept épreuves ont ouvert cette rencontre. Les pouvoirs des reliques restent dans le labyrinthe. Le Duel suit les règles TCG et les informations cachées du moteur restent protégées.',
   after:'Le Duel des sept reliques est terminé. La progression du labyrinthe et celle du tournoi sont conservées.'});
+export const soulSites=soulEncounters.map(s=>Object.freeze({...venues[s.host],id:s.mission,
+  opponent:{...getMission(s.mission),opponentName:s.villainName,opponentPlan:'Rencontre TCG adaptée. Remporter ce Duel libère '+s.friendName+'.'},
+  x:s.x,z:s.z,soul:s,battleCity:Object.freeze({place:s.place,key:s.key}),title:s.title,
+  brief:s.canon+' Ce souvenir du Royaume des Duellistes est rejoué ici avec les règles TCG.',
+  after:s.friendName+' est libéré de son sceau. Les progressions du tournoi sont conservées.'}));
+export const battleCitySites=battleCityPlaces.filter(p=>p.duel).map((p,i)=>Object.freeze({...venues[[0,2,6][i]],
+  x:p.x,z:p.z,battleCity:Object.freeze({place:p.id,key:'domino-'+p.id+'-'}),
+  title:p.title+' · Exhibition TCG',brief:p.text+' Cette exhibition emploie les Decks TCG du jeu.',
+  after:'Exhibition terminée à '+p.title+'. Les étoiles et cartes de localisation sont conservées.'}));
 function locatorSite(locator){
   const host=allVenues[locator.host];
   const spot=locator.index===0?clockSquare:locator.index<5?host:terminal;
@@ -112,8 +123,8 @@ export const aquariumSite=Object.freeze({
   opponent:marine.opponent,terrain:marine.valley,brief:oceanStage.brief,after:oceanStage.after
 });
 export const tournamentVenues=[...locatorSites,...otherStages.map(locatorSite),aquariumSite];
-export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
-for (const v of [...duelSites,...finalSites,...airSites,ridingSite,shadowSite,...tournamentVenues]) {
+export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.soul?.key||venue.battleCity?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
+for (const v of [...duelSites,...finalSites,...airSites,ridingSite,shadowSite,...soulSites,...battleCitySites,...tournamentVenues]) {
   for (const [deck] of allLoadouts) {
     const id=encounterId(v,deck);
     const player = getMission(deck);
@@ -177,7 +188,7 @@ export function dawnAvailable(state){
   return state.champion && outposts.every(v=>beaten(state,v));
 }
 export function venueDecks(state,v) {
-  return v.locator||v.flight||v.riding||v.shadow||v.heat||beaten(state,v)?allLoadouts:loadouts;
+  return v.locator||v.flight||v.riding||v.shadow||v.soul||v.battleCity||v.heat||beaten(state,v)?allLoadouts:loadouts;
 }
 export function souvenirReply(state,v){
   const quest=outposts.find(q=>q.friend===v.index);
@@ -186,7 +197,7 @@ export function souvenirReply(state,v){
     ' On t’attend au prochain Duel. Rejoins '+quest.title+'.');
 }
 export function unlocked(state,v) {
-  if(v.riding||v.shadow)return true;
+  if(v.riding||v.shadow||v.soul||v.battleCity)return true;
   if(v.locator)return eligible(locatorRecord(state),v.locator);
   if(v.flight)return readyToFly(flights(state),v.flight.round);
   if(v.heat){
@@ -203,7 +214,7 @@ export function nextVenue(state) {
 }
 export function validStake(entry,stake,state) {
   if (!entry || entry!==cityEntry(entry.id) || !Number.isInteger(stake)) return false;
-  if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.shadow || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
+  if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.shadow || entry.venue.soul || entry.venue.battleCity || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
   // Decoding an isolated save precedes checking the current standings.
   return stake===1 || stake===2 || (!state && stake===0);
 }
@@ -226,6 +237,8 @@ export function canPlay(state,entry,ticket){
 // the same transitions. It never trusts a submitted total or championship flag.
 function apply(state,entry,stake,winner,replay){
   const i=entry.venue.index;
+  if(entry.venue.soul)return winner==='player'?entry.venue.after:'Le sceau tient encore. Tu peux reprendre ce Duel sans perdre les autres amis libérés.';
+  if(entry.venue.battleCity)return winner==='player'?entry.venue.after:'Exhibition terminée. Une revanche reste disponible sur ce lieu.';
   if(entry.venue.shadow)return (winner==='player'?'Duel des reliques remporté. ':winner==='draw'?'Égalité. ':'Duel des reliques terminé. ')+
     'Les étoiles, les cartes de localisation et les reliques sont conservées.';
   if(entry.venue.riding)return (winner==='player'?'Exhibition à moto remportée. ':winner==='draw'?'Égalité. ':'Exhibition terminée. ')+
@@ -278,7 +291,7 @@ function records(state){
     const entry=cityEntry(row.id);
     if(row.winner==='player'){
       if(entry.venue.heat)lights.add(entry.venue.heat);
-      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding&&!entry.venue.shadow)won.add(entry.venue.index);
+      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding&&!entry.venue.shadow&&!entry.venue.soul&&!entry.venue.battleCity)won.add(entry.venue.index);
     }
     if(row.signature)finishes.add(entry.deck);
   }
@@ -287,13 +300,13 @@ function records(state){
 
 function append(state,row,ledger){
   const {id,stake,resultId,winner,finish}=row||{},entry=cityEntry(id);
-  const {heat,flight,locator,riding,shadow}=entry?.venue||{};
+  const {heat,flight,locator,riding,shadow,soul,battleCity}=entry?.venue||{};
   if(locator&&!eligible(ledger.city,locator))return null;
   if(flight&&!readyToFly(ledger.sky,flight.round))return null;
   if(heat&&(state.passage!==heat.signal||!ledger.won.has(outposts[0].index)||
       heat.leg===2&&!ledger.lights.has(finalFor(heat.signal,1))))return null;
   if(!entry || !validStake(entry,stake,state) || stake>state.stars || !heat&&!flight&&!locator&&!unlocked(state,entry.venue)
-    || (!flight&&!heat&&!locator&&!riding&&!shadow&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
+    || (!flight&&!heat&&!locator&&!riding&&!shadow&&!soul&&!battleCity&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
     || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || ledger.ids.has(resultId)) return null;
   if(row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
@@ -306,7 +319,7 @@ function append(state,row,ledger){
   if(winner==='player'&&!locator){
     if(flight)ledger.sky.add(flight);
     else if(heat)ledger.lights.add(heat);
-    else if(!riding&&!shadow)ledger.won.add(entry.venue.index);
+    else if(!riding&&!shadow&&!soul&&!battleCity)ledger.won.add(entry.venue.index);
   }
   if(row.signature)item.signature=row.signature;
   if(finish!==undefined){

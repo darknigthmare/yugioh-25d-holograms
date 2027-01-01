@@ -107,12 +107,12 @@ async function playRound(inputs,core,options,state,venue,plan){
   const rematch=beaten(state,venue);
   const round=state.history.length;
   const ticket={id,stake:0,round,resultId:(venue.valley?'valley-':'rematch-')+round,revision:circuitRevision(state)};
-  assert.equal(venueDecks(state,venue).length,rematch||venue.heat||venue.flight||venue.locator||venue.riding||venue.shadow?6:3);
+  assert.equal(venueDecks(state,venue).length,rematch||venue.heat||venue.flight||venue.locator||venue.riding||venue.shadow||venue.soul||venue.battleCity?6:3);
   assert.ok(canPlay(state,entry,ticket));
   assert.ok(!canPlay(state,entry,{...ticket,stake:1}));
-  if(!venue.heat?.island){
+  if(!venue.heat?.island&&!venue.battleCity&&!venue.soul){
     state.spot=gate(venue);
-  if(!venue.flight&&!venue.locator&&!venue.riding&&!venue.shadow)state.deck=deck;
+  if(!venue.flight&&!venue.locator&&!venue.riding&&!venue.shadow&&!venue.soul&&!venue.battleCity)state.deck=deck;
   }
   const prior=encodeCircuit(state);
   const original={},replayed={};

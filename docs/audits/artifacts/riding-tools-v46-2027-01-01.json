@@ -1,0 +1,53 @@
+{
+  "unitTestsPassed": 16,
+  "framingPositionsChecked": 1392,
+  "uiViewsChecked": 40,
+  "lessonAnswersChecked": 20,
+  "sizes": [
+    {
+      "width": 390,
+      "height": 820,
+      "lessons": 10,
+      "retry": true,
+      "completionPersists": true,
+      "savesPreserved": true,
+      "keyboardButtons": false,
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 790,
+      "lessons": 10,
+      "retry": true,
+      "completionPersists": true,
+      "savesPreserved": true,
+      "keyboardButtons": true,
+      "errors": []
+    }
+  ],
+  "native": {
+    "rawRecords": 14984,
+    "animeRecords": 0,
+    "scriptFiles": 13702,
+    "cards": [],
+    "modeSpeedDefinition": "DUEL_MODE_SPEED = (DUEL_3_COLUMNS_FIELD | DUEL_NO_MAIN_PHASE_2 | DUEL_TRIGGER_ONLY_IN_LOCATION)",
+    "dataAndScriptsAvailable": false,
+    "nativeRidingExecutionVerified": false,
+    "availableRidingFormat": false,
+    "tcgUnchanged": true,
+    "createdCards": 0,
+    "prerequisites": [
+      "Verified records and scripts for the existing anime cards, without fabricated passcodes.",
+      "A separate Riding format, retaining five columns and implementing the actual Speed World rules.",
+      "Native counters, effect costs, legal responses, public messages and replay/transfer coverage.",
+      "Deck validation for the real Speed Spells and the intended anime ruleset."
+    ]
+  },
+  "inventory": {
+    "present": 87,
+    "identifiedMotorcycleVariants": 89,
+    "coveragePercent": 97.75,
+    "visualFidelityCertified": false
+  },
+  "sourceFrozen": true
+}

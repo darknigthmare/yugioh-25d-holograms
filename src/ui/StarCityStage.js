@@ -3,6 +3,10 @@ import {gazerLesson} from './GazerLesson.js';
 import {setGazerVisibility} from './DuelGazer.js';
 import {createShadowWorld} from './ShadowWorld.js';
 import {readShadowProgress} from '../content/MillenniumTrials.js';
+import {createBattleCityWorld} from './BattleCityWorld.js';
+import {createSoulCardWorld} from './SoulCardWorld.js';
+import {soulEncounter,readSoulCardProgress} from '../content/SoulCards.js';
+import {characterDuelRig} from './CharacterDuelRig.js';
 import { createDuelArena } from './StarDuelArena.js';
 import { arenaPlace,arenaBounds } from '../content/StarDuelArena.js';
 import { ridingScene } from './StarRidingStage.js';
@@ -192,7 +196,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   const school=schoolLights(city,eco,reduced,redrawBench);
   const streetBattle=sparring(city,eco,reduced,redrawBench);
   const streetDuel=streetChallenge(city,eco,reduced,redrawBench);
-  const ring=campaignRing(city,eco,false,redrawBench);
+  const ring=campaignRing(scene,eco,false,redrawBench);
   const station=stream.area(scene,'gare',root=>stationHall(root,eco,reduced,scene));
   const shop=stream.area(scene,'boutique',(root,jobs)=>shopRoom(root,eco,reduced,jobs));
   let hall,boutique;
@@ -265,7 +269,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
   });
   const crowd=crowdBatches(scene,parts,[{actor:hero,tint:new T.Color(0x33518c)},...people],wearable,eco);
   const eye=new T.Vector3(),aim=new T.Vector3(),prior=new T.Vector3();
-  let duelArena,ridingWorld,ridingMachine,shadowWorld,gazerWorld;
+  let duelArena,ridingWorld,ridingMachine,shadowWorld,gazerWorld,projectionArena,battleCityWorld,soulWorld,soulRival;
   try{ridingMachine=window.localStorage.getItem('ygo_riding_machine_v1');}catch{}
   const equipmentPoint=new T.Vector3(),equipmentNormal=new T.Vector3();
   const walk={phase:0,weight:0};
@@ -315,7 +319,23 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     }
     const p=state.spot, actor=hero.root, walking=last&&distance(p,last)>.0001;
     const arenaVisit=view==='arena';
-    const shadow=view==='shadow'||!!focus?.shadow&&['table','versus','combat'].includes(view);
+    const spectacle=view==='combat'&&focus?.take?.immersive===true;
+    const domino=!spectacle&&(view==='battle-city'||view==='soul'||!!focus?.battleCity&&['table','versus','combat'].includes(view));
+    const soulView=view==='soul';
+    const knownRival=focus?.soul&&['versus','combat'].includes(view);
+    if(knownRival&&soulRival?.id!==focus.soul.villainId){soulRival?.dispose();soulRival=characterDuelRig(focus.soul.villainId,{reduced});scene.add(soulRival.root);}
+    if(soulRival)soulRival.root.visible=!!knownRival;
+    if(domino&&!battleCityWorld){
+      battleCityWorld=createBattleCityWorld(scene,{eco,reduced});
+      soulWorld=createSoulCardWorld(battleCityWorld.root,{eco,reduced,onReady:()=>canvas.dispatchEvent(new Event('bench-ready'))});
+    }
+    const dominoCourt=domino&&view!=='battle-city'&&!soulView?(focus.soul?soulWorld.court(focus,focus.soul.id):battleCityWorld.court(focus,focus.battleCity?.place)):null;
+    const shadow=!spectacle&&(view==='shadow'||!!focus?.shadow&&['table','versus','combat'].includes(view));
+    if(spectacle&&!projectionArena){
+      projectionArena=createDuelArena(scene,eco,{reduced,deviceScale:1/3.2});
+      projectionArena.root.position.set(0,512,0);projectionArena.root.scale.setScalar(3.2);
+    }
+    if(projectionArena)projectionArena.root.visible=spectacle;
     const gazer=view==='gazer';
     if(!arenaVisit)duelArena?.restoreActors?.();
     if(shadow&&!shadowWorld)shadowWorld=createShadowWorld(scene,{eco,reduced});
@@ -371,7 +391,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     if(!spar||printed||combat)streetDuel.close();
     if(!combat)ring.close();
     if(bench)benchCamera(camera,eye,aim,focus,viewportWidth,viewportHeight);
-    else if(['workbench','lifts','lift-hit','museum','equipment','arena','gazer','shadow'].includes(lastMode))camera.clearViewOffset();
+    else if(['workbench','lifts','lift-hit','museum','equipment','arena','gazer','shadow','battle-city','soul'].includes(lastMode))camera.clearViewOffset();
     if(printed)streetBattle.draw(focus,eye,aim,camera,viewportWidth,viewportHeight,elapsed);
     const table=view==='table';
     if(table){
@@ -401,7 +421,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       const post=selected&&focus.locator?focus:visiting&&v.index===0&&inClockSquare(p)?locatorSites[0]:
         visiting&&v.index===aquariumSite.index&&inAquarium(p)?aquariumSite:visit||v;
       const dist=distance(post,remote?eye:p);
-      other.root.visible=!arenaVisit&&!shadow&&!gazer&&!riding&&!exhibit&&!showtime&&!aloft&&!interior&&!spar&&!bench&&!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
+      other.root.visible=!arenaVisit&&!shadow&&!domino&&!gazer&&!riding&&!exhibit&&!showtime&&!aloft&&!interior&&!spar&&!bench&&!table&&!flow&&view!=='store'&&(!talk&&!versus&&!focus?.memory||selected)&&!inspect&&
         !(postcard&&focus.shot?.startsWith('field-'))&&
         (selected||dist<52&&(!v.valley||unlocked(state,v)));
       marker.visible=other.root.visible&&!talk&&!versus&&!film&&!postcard&&!boating&&!closing&&!worn&&view!=='rail'&&view!=='valley';
@@ -417,7 +437,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       }
     }
     const turn=reduced?.52:Math.min(1,elapsed/5.6);
-    encounter.draw(versus&&(flyingCourt||focus),versus&&encounterId(focus,focus.loan||state.deck),elapsed,camera.aspect,hero,versus&&people[focus.index].actor,eye,aim);
+    encounter.draw(versus&&(dominoCourt?.site||flyingCourt||focus),versus&&encounterId(focus,focus.loan||state.deck),elapsed,camera.aspect,hero,versus&&(knownRival?soulRival:people[focus.index].actor),eye,aim);
     if(inspect){
       fill.position.set(1.37,65.8,1.9);
       fill.color.setHex(amber);
@@ -521,8 +541,8 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
       {...focus,x:arenaPlace.x,z:arenaPlace.z}:focus,boardCamera,eye,aim,flyingCourt);
     if(spar&&!printed){
       const {flash,point}=combat?
-        ring.draw(flyingCourt||focus,focus.take,view==='lift-hit'&&reduced?1.14:elapsed,eye,aim,camera,
-          focus.attackingHost>=0?people[focus.attackingHost].actor:hero,focus.index<0?hero:people[focus.index].actor):
+        ring.draw(spectacle?{...focus,x:0,z:0,altitude:512+arenaBounds.y*3.2,deckAngle:0}:dominoCourt?.site||flyingCourt||focus,focus.take,view==='lift-hit'&&reduced?1.14:elapsed,eye,aim,camera,
+          focus.attackingHost>=0?people[focus.attackingHost].actor:hero,focus.index<0?hero:knownRival?soulRival:people[focus.index].actor):
         streetDuel.draw(focus,eye,aim,camera,viewportWidth,viewportHeight,elapsed,hero,people[focus.index].actor);
       fill.position.copy(point);
       fill.color.setHex(flash>.09?amber:ice);
@@ -602,8 +622,24 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
         camera.fov=focus.p.first?72:62;camera.updateProjectionMatrix();
       }
     }else if(shadowWorld)shadowWorld.root.visible=false;
+    if(domino){
+      if(!combat&&!versus)actor.visible=false;
+      const captive=soulView?soulEncounter(focus.id):null;
+      const localFocus=view==='battle-city'?focus:{p:{x:captive?.x??dominoCourt?.site.x??0,z:captive?.z??dominoCourt?.site.z??0,first:false},table:true,moving:false};
+      battleCityWorld.draw(localFocus,t,dt);
+      soulWorld.draw(readSoulCardProgress(canvas,state),t);
+      if(view==='battle-city'||soulView){
+        camera.fov=soulView?54:localFocus.p.first?72:62;camera.updateProjectionMatrix();
+        if(soulView)soulWorld.camera(focus.id,eye,aim,camera.aspect,camera);
+        else battleCityWorld.camera(localFocus,eye,aim,camera.aspect,camera);
+      }else if(table&&boardCamera){
+        courtPose(focus,boardCamera,eye,aim,dominoCourt.site);
+        for(const item of soulWorld.seals)if(item.friend)item.friend.group.visible=false;
+      }
+    }else if(battleCityWorld)battleCityWorld.root.visible=false;
     club.update(eye);
-    city.visible=train.visible=!inspect&&!interior&&!riding&&!shadow;
+    city.visible=train.visible=!inspect&&!interior&&!riding&&!shadow&&!spectacle&&!domino;
+    if(spectacle)projectionArena.draw(t,eye,{active:true,visit:true,dt,lp:focus.take.life});
     const night=shadow?1:title?(focus.cut===2?.35:.172):shopping?.084:closing?frame.night:conditions.night;
     const {weather,rain,minute,dawn,overcast}=conditions;
     if(!riding)ridingWorld?.hide();
@@ -621,7 +657,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     airship.light(t,night,sky.sun,eye);
     if(city.visible||concourse)windows(night,rain,sky.sun);
     if(city.visible)office.update(t,eye,night,rain,sky.sun,reduced);
-    key.target.position.set(inspect?0:aim.x,inspect?64:interior||aloft||riding||shadow?aim.y:0,inspect?0:aim.z);
+    key.target.position.set(inspect?0:aim.x,inspect?64:interior||aloft||riding||shadow||spectacle||domino?aim.y:0,inspect?0:aim.z);
     key.position.copy(key.target.position).addScaledVector(sky.sun,52);
     // Let the street lamps take over as the blue hour ends. The rear
     // light and hemisphere also see the sky, including in Eco, where
@@ -708,7 +744,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const now=performance.now();
     distant.draw(camera,t,night,city.visible,overcast);
     mirror?.paint(camera,reflecting,wetStreet);
-    optic=photo?(focus.optic||'natural'):ultra&&(city.visible||shopping||shadow||riding)&&!table?'cinema':'natural';
+    optic=photo?(focus.optic||'natural'):ultra&&(city.visible||shopping||shadow||riding||domino)&&!table?'cinema':'natural';
     storm=shopping?1:overcast;
     depth=null;
     if(optic==='portrait')depth={point:focus.point||{x:.5,y:.5},aperture:.0117,tolerance:.123};
@@ -758,6 +794,7 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     const rect=canvas.getBoundingClientRect();
     pickRay.setFromCamera(new T.Vector2((x-rect.left)*2/rect.width-1,1-(y-rect.top)*2/rect.height),camera);
     if(lastMode==='shadow')return shadowWorld?.pick(pickRay.ray);
+    if(lastMode==='battle-city')return soulWorld?.pick(pickRay.ray)||battleCityWorld?.pick(pickRay.ray);
     if(lastMode==='sea')return buoys.pick(pickRay.ray);
     if(lastMode==='concourse')return hall.pick(pickRay.ray);
     if(lastMode==='shop')return boutique.pick(pickRay.ray);
@@ -855,6 +892,10 @@ export function createCityStage(canvas,state,reduced,mode=preference(window)||re
     duelArena?.dispose();
     ridingWorld?.dispose();
     shadowWorld?.dispose();
+    projectionArena?.dispose();
+    soulWorld?.dispose();
+    soulRival?.dispose();
+    battleCityWorld?.dispose();
     gazerWorld?.dispose();
     radiance?.dispose();
     lens.dispose();

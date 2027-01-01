@@ -135,6 +135,8 @@ import './src/ui/DuelLifeDisplay.css';
 import {applyLifeDisplay,fitLifeDisplayNumber} from './src/ui/DuelLifeDisplay.js';
 import {initDuelPresentationSettings} from './src/ui/DuelPresentationSettings.js';
 import './src/ui/DuelGazer.css';
+import './src/ui/SoulCardVisit.css';
+import './src/ui/BattleCityVisit.css';
 import './src/ui/CampaignBoardReal.css';
 
 let game = null;
@@ -3282,7 +3284,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
 
   const opponentLabel = document.getElementById('opponent-label');
   const characterNames = { kaiba: 'KAIBA', yugi: 'YUGI', joey: 'JOEY', custom: 'DUELLISTE' };
-  synchronizeDuelistAvatarAppearance(opponentDeckId);
+  synchronizeDuelistAvatarAppearance(campaignMission?.venue?.soul?.villainId||opponentDeckId);
   if (opponentLabel) opponentLabel.textContent = `${characterNames[opponentDeckId]} (IA)`;
   if (campaignMission) {
     opponentLabel.textContent = `${campaignMission.opponentName.toUpperCase()} (IA)`;
@@ -3504,16 +3506,16 @@ function updateUI(gameState) {
     campaignStatus.textContent='Club · '+clubMatch.trial.name+' · TCG Advanced';
     campaignStatus.title=clubMatch.trial.goal;
   } else if (campaignMission?.venue) {
-    const {heat,flight,locator,riding,shadow}=campaignMission.venue;
-    const stage=locator?'Tournoi de la ville · '+locator.label:shadow?'Jeux des Ombres · TCG':riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
-    const counter=shadow?'Sept reliques':riding?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
+    const {heat,flight,locator,riding,shadow,soul,battleCity}=campaignMission.venue;
+    const stage=locator?'Tournoi de la ville · '+locator.label:soul?'Âme des cartes · Sauvetage':battleCity?'Domino · Exhibition TCG':shadow?'Jeux des Ombres · TCG':riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
+    const counter=soul?soul.friendName:shadow?'Sept reliques':riding||battleCity?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
     campaignStatus.textContent = stage+' · '+campaignMission.title+' · '+counter
       +(locator?.double?' · 2 en jeu':locator?.index<5?' · 1 en jeu':cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
     const {action,stat,finish}=techniques[campaignMission.deck];
     const done=campaignTracker?.snapshot(gameState)?.[stat]>0;
     const earned=hasFinish(circuit,campaignMission.deck);
     if(!earned)campaignStatus.textContent+=' · '+action+(done?' ✓':' 0/1');
-    campaignStatus.title = (locator?'Localisation · '+counter:'Tournoi · '+circuit.fragments.length+'/6 fragments')+' · '+finish+
+    campaignStatus.title = (soul?'Libérer '+soul.friendName:battleCity||riding?'Exhibition sans mise':shadow?'Sept reliques':locator?'Localisation · '+counter:'Tournoi · '+circuit.fragments.length+'/6 fragments')+' · '+finish+
       (earned?' déjà obtenu':' · Gagnez après une Invocation '+action+'.');
   } else if (campaignMission) {
     const facts = campaignTracker?.snapshot(gameState) || {};
@@ -5960,7 +5962,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
 
   cityReturn.classList.toggle('hidden', !cityTicket&&!clubMatch);
   const place=cityEntry(activeCampaignMissionId)?.venue;
-  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.shadow?'RETOUR AUX OMBRES':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
+  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.soul?'RETOUR AU SOUVENIR':place?.battleCity?'RETOUR À DOMINO':place?.shadow?'RETOUR AUX OMBRES':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
   restartBtn.classList.toggle('hidden', Boolean(cityTicket||clubMatch));
   document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));

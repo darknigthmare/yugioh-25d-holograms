@@ -1,6 +1,7 @@
 import { valleys } from '../content/StarValley.js';
 import { applyLifeDisplay } from './DuelLifeDisplay.js';
 import { allVenues } from '../content/StarCircuit.js';
+import {renderDuelistAvatarPortrait} from './DuelistAvatarPortrait.js';
 
 // One local shot of the venue, no HTML, hand or log. It lives for the
 // current Duel only. A transferred file never supplies pixels or a URL.
@@ -116,8 +117,11 @@ function resetSite(field){
   app?.classList.remove('venue-board');
   if(app?.dataset)delete app.dataset.venueStrike;
   app?.style.removeProperty('--rival-column');
+  app?.style.removeProperty('--campaign-opponent-portrait');
+  if(app?.dataset)delete app.dataset.namedOpponent;
   field.style.removeProperty('--duel-venue');
   delete field.dataset.campaignSite;
+  delete field.dataset.campaignOpponent;
   delete field.dataset.campaignRole;
 }
 
@@ -227,9 +231,16 @@ export async function showVenue(field,mission,context) {
     if(typeof applyLifeDisplay==='function')applyLifeDisplay(app);
     app.style.setProperty('--rival-column',role*100/12+'%');
   }
-  field.dataset.campaignSite=!city?'coast':city.shadow?'shadow':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
+  field.dataset.campaignSite=!city?'coast':city.soul?'soul':city.battleCity?'battle-city':city.shadow?'shadow':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
     city.locator?.double?'aquarium':city.locator?.index===0?'clock':city.valley?'valley':
       city.district===1?'harbour':city.district===2?'garden':'centre';
+  if(city?.soul){
+    field.dataset.campaignOpponent=city.soul.villainId;
+    if(app?.dataset){
+      app.dataset.namedOpponent=city.soul.villainId;
+      app.style.setProperty('--campaign-opponent-portrait',`url("data:image/svg+xml,${encodeURIComponent(renderDuelistAvatarPortrait(city.soul.villainId,{decorative:true}))}")`);
+    }
+  }
   try{
     let blob=shot?.id===mission.id?await shot.blob:null;
     // A restart from the menu, a resumed Duel and an import have no

@@ -1,0 +1,80 @@
+[
+  {
+    "width": 390,
+    "height": 820,
+    "places": [
+      {
+        "place": "kame",
+        "elapsed_wall_s": 10.504
+      },
+      {
+        "place": "school",
+        "elapsed_wall_s": 11.716
+      },
+      {
+        "place": "clock",
+        "elapsed_wall_s": 22.097
+      },
+      {
+        "place": "museum",
+        "elapsed_wall_s": 25.608
+      },
+      {
+        "place": "aquarium",
+        "elapsed_wall_s": 31.253
+      },
+      {
+        "place": "kaibacorp",
+        "elapsed_wall_s": 22.041
+      },
+      {
+        "place": "pier",
+        "elapsed_wall_s": 15.402
+      }
+    ],
+    "cameras": true,
+    "firstPerson": true,
+    "keyboard": true,
+    "joystick": true,
+    "preserved": true
+  },
+  {
+    "width": 1280,
+    "height": 790,
+    "places": [
+      {
+        "place": "kame",
+        "elapsed_wall_s": 64.661
+      },
+      {
+        "place": "school",
+        "elapsed_wall_s": 37.336
+      },
+      {
+        "place": "clock",
+        "elapsed_wall_s": 59.697
+      },
+      {
+        "place": "museum",
+        "elapsed_wall_s": 54.682
+      },
+      {
+        "place": "aquarium",
+        "elapsed_wall_s": 45.804
+      },
+      {
+        "place": "kaibacorp",
+        "elapsed_wall_s": 40.5
+      },
+      {
+        "place": "pier",
+        "elapsed_wall_s": 26.546
+      }
+    ],
+    "cameras": true,
+    "firstPerson": true,
+    "keyboard": true,
+    "joystick": false,
+    "preserved": true
+  }
+]

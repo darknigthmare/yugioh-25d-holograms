@@ -7,7 +7,7 @@ const up=new T.Vector3(0,1,0);
 // Fit the actual pair of projections and duelists within the aisle.
 // The camera stays inside the same encounter clearance, even on a
 // phone, in the two side galleries and on a moving flight deck.
-export function ringLens(ratio,zoom=0){
+export function ringLens(ratio,zoom=0,immersive=false){
   const narrow=ratio<.87;
   const span=lerp(narrow?2.99:3.34,2.38,zoom);
   const width=Math.min(6.39,Math.max(3,span*ratio));
@@ -18,7 +18,8 @@ export function ringLens(ratio,zoom=0){
   const size=Math.min(1.69,.302*width,.5*vertical)*(1+.045*zoom);
   const actor=Math.min(2.73,(.431-.051*zoom)*width);
   const rear=-Math.min(1.35,.206*width);
-  return {range,fov,tilt,actor,rear,size,width,vertical};
+  const scale=immersive?3.2:1;
+  return {range:range*scale,fov,tilt,actor:actor*scale,rear:rear*scale,size:size*scale,width:width*scale,vertical:vertical*scale};
 }
 
 export function campaignRing(scene,eco,island,notify){
@@ -48,8 +49,9 @@ export function campaignRing(scene,eco,island,notify){
     const shake=replay?smoothstep(t,1.035,1.109)*(1-smoothstep(t,1.14,1.51)):0;
     const end=replay?smoothstep(t,1.34,1.91):0;
     const pan=replay?smoothstep(t,.536,1.21):0;
-    const {range,fov,tilt,actor,rear,size,width,vertical}=ringLens(camera.aspect,cue);
-    const height=clamp(.304*vertical,.91,1.29);
+    const scale=take.immersive?3.2:1;
+    const {range,fov,tilt,actor,rear,size,width,vertical}=ringLens(camera.aspect,cue,!!take.immersive);
+    const height=clamp(.304*vertical,.91*scale,1.29*scale);
     const sway=replay?cue*(.24-.49*pan):.068*Math.sin(.63*t);
     const center=cue*width*(.087*pan-.043);
     const side=defender?actor:.269*width;

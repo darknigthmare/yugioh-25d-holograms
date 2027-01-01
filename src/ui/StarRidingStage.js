@@ -8,8 +8,9 @@ import { releaseDistrict } from './CampaignResources.js';
 const up=new T.Vector3(0,1,0);
 const still={phase:0,weight:0};
 const clamp=T.MathUtils.clamp;
+const ridingAltitude=128,inspectionAltitude=384;
 export function ridingScene(scene,{eco=false,reduced=false}={}){
-  const root=new T.Group();root.name='Circuit de Riding Duel';root.position.y=128;root.visible=false;scene.add(root);
+  const root=new T.Group();root.name='Circuit de Riding Duel';root.position.y=ridingAltitude;root.visible=false;scene.add(root);
   const geometry=new Set(),materials=new Set();
   const material=(color,roughness=.65,metalness=0,glow=false)=>{
     const m=glow?new T.MeshBasicMaterial({color,toneMapped:false}):new T.MeshStandardMaterial({color,roughness,metalness});materials.add(m);return m;
@@ -104,6 +105,11 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     o.scale.set(6+i%3*3,12+i%9*2.4,6);o.rotation.set(0,a,0);
   });
   const fill=new T.HemisphereLight(0xbcd8ff,0x293449,.8);root.add(fill);
+  for(const child of root.children)if(!child.isLight&&child!==contacts&&!runners.some(m=>m.root===child))child.userData.ridingDecor=true;
+  const inspectionFloor=new T.Mesh(new T.CircleGeometry(1,eco?48:96).rotateX(-Math.PI/2),concrete);
+  geometry.add(inspectionFloor.geometry);inspectionFloor.visible=false;inspectionFloor.receiveShadow=true;root.add(inspectionFloor);
+  const inspectionTarget=new T.Object3D(),inspectionLight=new T.DirectionalLight(0xffefd7,3);
+  inspectionLight.target=inspectionTarget;inspectionLight.visible=false;root.add(inspectionLight,inspectionTarget);
   const riderEye=new T.Vector3();
   const selected=()=>0;
   function choose(machine){
@@ -125,6 +131,35 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     }
   }
   let disposed=false;
+  let inspectionKey,inspectionBounds;
+  let fogKey;
+  const inspectionFog=new Map();
+  function setInspectionFog(p){
+    const key=p.inspection?p.machine:null;
+    if(key===fogKey)return;
+    for(const [m,fog] of inspectionFog){m.fog=fog;m.needsUpdate=true;}
+    inspectionFog.clear();fogKey=key;
+    if(key)for(const model of runners)model.root.traverse(o=>{
+      for(const m of o.material?(Array.isArray(o.material)?o.material:[o.material]):[]){
+        if(!m.fog||inspectionFog.has(m))continue;
+        inspectionFog.set(m,m.fog);m.fog=false;m.needsUpdate=true;
+      }
+    });
+  }
+  function measureAssembly(){
+    // updateWorldMatrix alone does not refresh SkinnedMesh.bindMatrixInverse.
+    // Measuring before updateMatrixWorld would count the world altitude twice.
+    runners[0].root.updateWorldMatrix(true,false);
+    runners[0].root.updateMatrixWorld(true);
+    const box=new T.Box3(),inverse=runners[0].root.matrixWorld.clone().invert();
+    runners[0].root.traverse(o=>{
+      if(!o.isMesh)return;
+      for(let node=o;node;node=node.parent)if(!node.visible)return;
+      if(o.isSkinnedMesh)o.computeBoundingBox();
+      box.expandByObject(o);
+    });
+    box.applyMatrix4(inverse);return {size:box.getSize(new T.Vector3()),centre:box.getCenter(new T.Vector3())};
+  }
   function ridePose(rider,t,machine){
     const {actor,byName}=rider;actor.update(reduced?0:t,still,false,0,0);
     const hips=byName('Hips')[0];if(hips){hips.position.y=.94;hips.rotation.set(0,0,0);}
@@ -144,7 +179,13 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
   function update(p,t=0,dt=0,night=0){
     if(disposed)return;
     root.visible=true;
+    root.position.y=p.inspection?inspectionAltitude:ridingAltitude;
     choose(p.machine);
+    setInspectionFog(p);
+    p.measurement=runners[0].dimensions;
+    for(const child of root.children)if(child.userData.ridingDecor)child.visible=!p.inspection;
+    inspectionFloor.visible=inspectionLight.visible=!!p.inspection;
+    runners[1].root.visible=!p.inspection;contacts.count=p.inspection?1:2;
     const edge=ridingLaneLimit(p.machine);p.lane=clamp(p.lane,-edge,edge);
     const wide=runners[0].profile.width>2.2;
     for(let i=0;i<runners.length;i++){
@@ -157,8 +198,17 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
       ridePose(riders[i],t,runners[i]);
     }
     contacts.instanceMatrix.needsUpdate=true;
+    if(p.inspection){
+      const m=runners[0],radius=Math.max(2,m.dimensions.length*.7,m.dimensions.width*.7);
+      inspectionFloor.position.copy(m.root.position);inspectionFloor.position.y-=.015;
+      inspectionFloor.scale.set(radius,1,radius);
+      inspectionTarget.position.copy(m.root.position);inspectionTarget.position.y+=1;
+      inspectionLight.position.copy(m.root.position).add(new T.Vector3(3,5,-4));
+    }
     cockpitVisibility(p);
-    fill.intensity=.55+.35*night;
+    if(p.inspection&&inspectionKey!==p.machine){inspectionBounds=measureAssembly();inspectionKey=p.machine;}
+    if(!p.inspection){inspectionKey=null;inspectionBounds=null;}
+    fill.intensity=p.inspection?1.8:.55+.35*night;
     nightUniform.value=night;
   }
   function camera(eye,aim,p,aspect=1){
@@ -167,6 +217,16 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     const first=p.first;
     const profile=runnerProfile(p.machine),distance=Math.max(aspect<.8?5.8:5.1,profile.length*.8+3);
     cockpitVisibility(p);
+    if(p.inspection){
+      const m=runners[0],frame=inspectionBounds||measureAssembly(),d=frame.size,a=[0,Math.PI/2,Math.PI,-Math.PI/4][p.inspectionView||0];
+      const width=Math.abs(Math.cos(a))*d.x+Math.abs(Math.sin(a))*d.z;
+      const depth=Math.abs(Math.sin(a))*d.x+Math.abs(Math.cos(a))*d.z;
+      const framedRadius=Math.max(depth*8,Math.max(width/Math.max(.29,aspect),d.y)*.5/Math.tan(T.MathUtils.degToRad(4))*1.12)*clamp(p.inspectionZoom??1,.65,1.4);
+      const radius=Math.min(90,framedRadius),fov=framedRadius>90?T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(4))*framedRadius/90)):8;
+      aim.copy(frame.centre);m.root.localToWorld(aim);
+      eye.set(Math.sin(a)*radius,0,-Math.cos(a)*radius).applyAxisAngle(up,pose.yaw).add(aim);
+      return {fov,up};
+    }
     if(first){
       const rider=riders[selected(p)],head=rider.byName('head')[0];
       riderEye.set(0,.081,.149);head.localToWorld(riderEye);
@@ -185,12 +245,13 @@ export function ridingScene(scene,{eco=false,reduced=false}={}){
     state.lane=-Math.min(2.25,ridingLaneLimit(machine));state.speed=reduced?0:6;state.duel=true;
     state.rivalLane=runnerProfile(machine).width>2.2?3.9:2.25;
     const p=ridingPoint(state.distance,(state.lane+state.rivalLane)*.5);
-    return {state,site:{...site,x:p.x,z:p.z,altitude:root.position.y+p.y,deckAngle:p.yaw+Math.PI/2}};
+    return {state,site:{...site,x:p.x,z:p.z,altitude:ridingAltitude+p.y,deckAngle:p.yaw+Math.PI/2}};
   }
   return {root,runners,riders,helmets,update,camera,court,
     hide(){root.visible=false;},
     dispose(){
       if(disposed)return;disposed=true;
+      inspectionFog.clear();
       const used=new Set();root.traverse(o=>{if(o.geometry)used.add(o.geometry);});
       releaseDistrict(scene,root);
       for(const value of Object.values(parts))if(value?.isBufferGeometry&&!used.has(value))value.dispose();

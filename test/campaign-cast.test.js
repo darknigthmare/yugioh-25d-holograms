@@ -7,10 +7,23 @@ import { illustratedModel, SUPPORTED_HOLOGRAM_MODEL_IDS, resolveHologramMonsterP
 import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
 import { castCourtDimensions } from '../src/ui/CampaignCourt.js';
 import { resolveRealDuelCameraPose,REAL_DUEL_CAMERA_PRESET_IDS } from '../src/ui/RealDuelCameraPresets.js';
+import {characterDuelRig} from '../src/ui/CharacterDuelRig.js';
 
 const entries = new Map(), signals = new Map();
 const publicZone=(id,owner='player',position='attack')=>({
   publicCardId:id,owner,position,zoneType:'main',zoneIndex:0,object:new T.Group()
+});
+
+test('a rescue encounter uses the existing Pegasus silhouette at human scale above the actual ground',()=>{
+  assert.throws(()=>characterDuelRig('__proto__'),RangeError);
+  const scene=new T.Scene(),layout=castCourtDimensions('soul',3);
+  const cast=createCampaignCast(scene,3,false,true,{kind:'soul',characterId:'pegasus'});
+  const host=scene.getObjectByName('Host'),body=host.children.find(o=>o.userData.avatarId==='pegasus');
+  assert.ok(body);host.updateWorldMatrix(true,true);host.updateMatrixWorld(true);
+  const box=new T.Box3().setFromObject(body),height=(box.max.y-box.min.y)*layout.scale;
+  assert.ok(Math.abs(height-1.9)<1e-5);
+  assert.ok(Math.abs(box.min.y*layout.scale+layout.height-layout.ground)<1e-5);
+  cast.close();assert.equal(scene.children.length,0);
 });
 
 test('the 3D campaign table accepts only a numbered profile with a file in the supplied catalogue',()=>{

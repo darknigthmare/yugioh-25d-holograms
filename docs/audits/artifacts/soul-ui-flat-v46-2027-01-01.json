@@ -1,0 +1,38 @@
+[
+  {
+    "width": 320,
+    "height": 820,
+    "flat": true,
+    "lessons": [
+      {
+        "id": "solomon",
+        "gestures": 8,
+        "native_confirmed": true,
+        "preparation": true,
+        "cancel_to_captive": true,
+        "elapsed_wall_s": 12.97
+      },
+      {
+        "id": "mokuba",
+        "gestures": 9,
+        "native_confirmed": true,
+        "preparation": true,
+        "cancel_to_captive": true,
+        "elapsed_wall_s": 15.392
+      },
+      {
+        "id": "kaiba",
+        "gestures": 9,
+        "native_confirmed": true,
+        "preparation": true,
+        "cancel_to_captive": true,
+        "elapsed_wall_s": 11.687
+      }
+    ],
+    "rescue_fabricated": false,
+    "unfinished_resume": true,
+    "undo": true,
+    "proof_replayed": true,
+    "issues": []
+  }
+]

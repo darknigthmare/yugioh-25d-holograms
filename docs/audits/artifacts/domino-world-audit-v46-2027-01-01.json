@@ -1,0 +1,265 @@
+{
+  "name": "Domino · route facultative V46 (simulation nav, pas chrono humain)",
+  "status": "within_model",
+  "issues": [],
+  "origins": {
+    "kame": {
+      "trips_s": {
+        "school": 16.72,
+        "clock": 37.868,
+        "museum": 44.02,
+        "aquarium": 60.202,
+        "kaibacorp": 89.246,
+        "pier": 112.0
+      },
+      "too_far_s": {},
+      "no_return": [],
+      "unreachable": []
+    }
+  },
+  "isolated": [],
+  "zones": {
+    "domino": {
+      "nodes": 7,
+      "sites": 7,
+      "kinds": {
+        "shop": 1,
+        "school": 1,
+        "square": 1,
+        "museum": 1,
+        "aquarium": 1,
+        "office": 1,
+        "pier": 1
+      }
+    }
+  },
+  "nodes": {
+    "kame": {
+      "nearby_s": {
+        "kame": 0.0,
+        "school": 8.36,
+        "clock": 18.934,
+        "museum": 22.01
+      },
+      "kinds": [
+        "museum",
+        "school",
+        "shop",
+        "square"
+      ],
+      "refuge_s": null
+    },
+    "school": {
+      "nearby_s": {
+        "kame": 8.36,
+        "school": 0.0,
+        "clock": 10.574,
+        "museum": 13.65,
+        "aquarium": 21.741
+      },
+      "kinds": [
+        "aquarium",
+        "museum",
+        "school",
+        "shop",
+        "square"
+      ],
+      "refuge_s": null
+    },
+    "clock": {
+      "nearby_s": {
+        "kame": 18.934,
+        "school": 10.574,
+        "clock": 0.0,
+        "museum": 14.461,
+        "aquarium": 11.167
+      },
+      "kinds": [
+        "aquarium",
+        "museum",
+        "school",
+        "shop",
+        "square"
+      ],
+      "refuge_s": null
+    },
+    "museum": {
+      "nearby_s": {
+        "kame": 22.01,
+        "school": 13.65,
+        "clock": 14.461,
+        "museum": 0.0,
+        "aquarium": 18.204
+      },
+      "kinds": [
+        "aquarium",
+        "museum",
+        "school",
+        "shop",
+        "square"
+      ],
+      "refuge_s": null
+    },
+    "aquarium": {
+      "nearby_s": {
+        "school": 21.741,
+        "clock": 11.167,
+        "museum": 18.204,
+        "aquarium": 0.0,
+        "kaibacorp": 14.522
+      },
+      "kinds": [
+        "aquarium",
+        "museum",
+        "office",
+        "school",
+        "square"
+      ],
+      "refuge_s": null
+    },
+    "kaibacorp": {
+      "nearby_s": {
+        "aquarium": 14.522,
+        "kaibacorp": 0.0,
+        "pier": 11.377
+      },
+      "kinds": [
+        "aquarium",
+        "office",
+        "pier"
+      ],
+      "refuge_s": null
+    },
+    "pier": {
+      "nearby_s": {
+        "kaibacorp": 11.377,
+        "pier": 0.0
+      },
+      "kinds": [
+        "office",
+        "pier"
+      ],
+      "refuge_s": null
+    }
+  },
+  "links": [
+    {
+      "start": "kame",
+      "end": "school",
+      "min_sites": 4,
+      "max_sites": 5,
+      "min_kinds": 4,
+      "covered_s": 8.36,
+      "ranges_s": {}
+    },
+    {
+      "start": "school",
+      "end": "clock",
+      "min_sites": 5,
+      "max_sites": 5,
+      "min_kinds": 5,
+      "covered_s": 10.574,
+      "ranges_s": {}
+    },
+    {
+      "start": "clock",
+      "end": "museum",
+      "min_sites": 4,
+      "max_sites": 5,
+      "min_kinds": 4,
+      "covered_s": 14.461,
+      "ranges_s": {}
+    },
+    {
+      "start": "museum",
+      "end": "aquarium",
+      "min_sites": 4,
+      "max_sites": 5,
+      "min_kinds": 4,
+      "covered_s": 18.204,
+      "ranges_s": {}
+    },
+    {
+      "start": "aquarium",
+      "end": "kaibacorp",
+      "min_sites": 3,
+      "max_sites": 6,
+      "min_kinds": 3,
+      "covered_s": 14.522,
+      "ranges_s": {}
+    },
+    {
+      "start": "kaibacorp",
+      "end": "pier",
+      "min_sites": 2,
+      "max_sites": 3,
+      "min_kinds": 2,
+      "covered_s": 11.377,
+      "ranges_s": {}
+    },
+    {
+      "start": "school",
+      "end": "museum",
+      "min_sites": 4,
+      "max_sites": 5,
+      "min_kinds": 4,
+      "covered_s": 13.65,
+      "ranges_s": {}
+    },
+    {
+      "start": "clock",
+      "end": "aquarium",
+      "min_sites": 5,
+      "max_sites": 6,
+      "min_kinds": 5,
+      "covered_s": 11.167,
+      "ranges_s": {}
+    }
+  ],
+  "coverage_pct": 100.0,
+  "routes": {
+    "seven": {
+      "time_s": 77.498,
+      "first_visits": [
+        {
+          "site": "kame",
+          "at_s": 0.0
+        },
+        {
+          "site": "school",
+          "at_s": 8.36
+        },
+        {
+          "site": "clock",
+          "at_s": 18.934
+        },
+        {
+          "site": "museum",
+          "at_s": 33.395
+        },
+        {
+          "site": "aquarium",
+          "at_s": 51.599
+        },
+        {
+          "site": "kaibacorp",
+          "at_s": 66.121
+        },
+        {
+          "site": "pier",
+          "at_s": 77.498
+        }
+      ],
+      "max_gap_s": 18.204,
+      "fastest_s": 56.0,
+      "fastest_path": [
+        "kame",
+        "school",
+        "clock",
+        "aquarium",
+        "kaibacorp",
+        "pier"
+      ]
+    }
+  }
+}

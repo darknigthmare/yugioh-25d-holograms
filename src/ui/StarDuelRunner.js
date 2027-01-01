@@ -24,6 +24,10 @@ export function duelRunner(machine='yusei-go',{eco=false}={}){
     light:new T.MeshStandardMaterial({color:0x9bd5ed,emissive:0x72d9f4,emissiveIntensity:1.55,roughness:.26}),
     glass:new T.MeshPhysicalMaterial({color:white?0x9265ab:0xe3aa49,metalness:.26,roughness:.2,transparent:true,opacity:.34,side:T.DoubleSide})
   };
+  if(p.family==='yusei')materials.pearl=new T.MeshStandardMaterial({color:0xe8e8dc,metalness:.18,roughness:.33});
+  if(p.id==='blackbird-arcv'){materials.trim.emissive.set(trim);materials.trim.emissiveIntensity=.58;}
+  if(p.kind==='eagle')materials.glass.color.set(0x81b3c2);
+  if(p.id.startsWith('bloody-kiss'))materials.glass.color.set(0xbb6d98);
   const batches=new Map(),parts=[],wheels=[];
   const add=(g,key,parent=root)=>{
     if(parent===root){g.scale(1,1,axialScale);g.translate(0,dy,0);}
@@ -33,7 +37,7 @@ export function duelRunner(machine='yusei-go',{eco=false}={}){
   const box=(key,x,y,z,w,h,d,rx=0)=>{
     const g=new T.BoxGeometry(w,h,d);g.rotateX(rx);g.translate(x,y,z);add(g,key);
   };
-  const tube=(key,points,r=.025)=>add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),eco?8:16,r,eco?5:8,false),key);
+  const tube=(key,points,r=.025,parent=root)=>add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),eco?8:16,r,eco?5:8,false),key,parent);
   function loft(key,stations,n=eco?6:10){
     const positions=[],indices=[];
     for(const [z,y,w,h] of stations)for(let i=0;i<n;i++){
@@ -96,6 +100,11 @@ export function duelRunner(machine='yusei-go',{eco=false}={}){
     const arch=new T.TorusGeometry(.7,.09,eco?6:10,eco?52:104,Math.PI*1.3);
     arch.rotateY(Math.PI/2);arch.scale(1,1,.8);arch.translate(0,1.16,.88);add(arch,'shell');
     for(const s of [-1,1])tube('alloy',[[s*.072,1.14,.2],[s*.072,1.61,.48],[s*.072,1.84,.95],[s*.072,1.55,1.3]],.018);
+    for(const s of [-1,1]){
+      const shape=new T.Shape(),outline=[[-1.29,.35],[-1.24,.58],[-.92,.91],[-.64,.75],[-.71,.56],[-1.03,.47]];
+      outline.forEach(([z,y],i)=>shape[i?'lineTo':'moveTo'](-z/axialScale,y));shape.closePath();
+      const panel=new T.ExtrudeGeometry(shape,{depth:.025,bevelEnabled:false});panel.rotateY(Math.PI/2);panel.translate(s<0?-.2:.175,0,0);add(panel,'pearl');
+    }
   }
   if(p.id==='yusei-wing'||p.id==='fortune-arcv')for(const s of [-1,1]){
     tube('alloy',[[s*.21,.92,.3],[s*.57,1.2,.73],[s*.92,1.37,.93]],.035);
@@ -132,8 +141,11 @@ export function duelRunner(machine='yusei-go',{eco=false}={}){
   const fit={seat:new T.Vector3(0,p.seat+cockpitLift,(.24+controlZ)*axialScale),
     grips:[-1,1].map(s=>new T.Vector3(s*.329,1.066+dy+cockpitLift,(-.331+controlZ)*axialScale)),
     pegs:[-1,1].map(s=>new T.Vector3(s*.28,.36+dy+cockpitLift,(.19+controlZ)*axialScale))};
+  root.updateMatrixWorld(true);
+  const bounds=new T.Box3().setFromObject(root),size=bounds.getSize(new T.Vector3()),centre=bounds.getCenter(new T.Vector3());
+  const dimensions=Object.freeze({width:size.x,height:size.y,length:size.z,centre:centre.toArray()});
   let disposed=false;
-  return {root,cockpit,wheels,materials,profile:p,fit,
+  return {root,cockpit,wheels,materials,profile:p,fit,dimensions,
     animate(distance,lean=0){for(const wheel of wheels)wheel.rotation.x=distance/wheel.userData.radius;root.rotation.z=lean;},
     dispose(){if(disposed)return;disposed=true;const owned=new Set();root.traverse(o=>{if(o.geometry)owned.add(o.geometry);});for(const g of owned)g.dispose();for(const m of Object.values(materials))m.dispose();root.removeFromParent();}
   };

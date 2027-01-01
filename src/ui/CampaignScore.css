@@ -62,6 +62,11 @@
   order:4;
   clip-path:polygon(0 0,87% 0,100% 17%,100% 100%,12% 100%,0 82%);
 }
+.venue-board[data-named-opponent] .header-bar .player-score.opponent::before {
+  background-image:var(--campaign-opponent-portrait),linear-gradient(140deg,#1f3849 46%,var(--side));
+  background-size:230% auto,cover;
+  background-position:center 20%,center;
+}
 .venue-board[data-venue-strike=opponent] .player-score.opponent,
 .venue-board[data-venue-strike=player] .player-score.player,
 .venue-board:has(.attacker-active) .player-score.player {--expression:50%}

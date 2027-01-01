@@ -214,3 +214,12 @@ test('the street and ring cameras have finite, reversible bounds on landscape an
     }
   }
 });
+
+test('large projections expand their arena framing without enlarging the duelists',()=>{
+  for(const [w,h] of dimensions)for(const zoom of [0,.5,1]){
+    const regular=ringLens(w/h,zoom),large=ringLens(w/h,zoom,true);
+    for(const key of ['range','actor','rear','size','width','vertical'])assert.ok(Math.abs(large[key]-regular[key]*3.2)<1e-8);
+    assert.equal(large.fov,regular.fov);
+    assert.ok(large.size>regular.size*3);
+  }
+});

@@ -32,6 +32,7 @@ export function arenaView(doc,sound){
         <button type="button" data-ring="next" aria-label="Cible suivante">›</button>
         <button type="button" data-ring="declare">Déclarer l’attaque</button>
         <button type="button" data-ring="play">Lecture</button>
+        <button type="button" data-ring="scale" aria-pressed="false">Grande projection</button>
         <input aria-label="Instant du combat" type="range" min="0" max="2480" value="0" step="10">
         <output></output>
       </div>
@@ -95,6 +96,7 @@ export function arenaView(doc,sound){
     scene.draw=null;
     notice.textContent='Vue des cartes · 3D indisponible';
     play.hidden=slide.hidden=readout.hidden=true;
+    control('scale').hidden=true;
   }
   function timing(scene){
     slide.value=String(Math.round(scene.t*1000));
@@ -117,7 +119,7 @@ export function arenaView(doc,sound){
       }
     }
     try{
-      scene.draw(take,scene.t,scene.playing?delta:0);
+      scene.draw(scene.immersive?(scene.largeTake??={...take,immersive:true}):take,scene.t,scene.playing?delta:0);
     }catch{fail(scene);return;}
     notice.textContent='';
     print.hidden=true;
@@ -127,7 +129,7 @@ export function arenaView(doc,sound){
     if(current||!available()||choose?.signal.aborted||(!choose&&!take))return;
     const site=venuePerspective(),still=reduced();
     const canvas=doc.createElement('canvas'),controller=new AbortController();
-    const scene=current={choose,take,canvas,controller,focus:doc.activeElement,
+    const scene=current={choose,take,canvas,controller,focus:doc.activeElement,immersive:false,label:site.label,
       t:still&&take?1.08:0,stamp:0,playing:!still,frame:0};
     const {signal}=controller;
     site.signal.addEventListener('abort',close,{signal});
@@ -135,6 +137,8 @@ export function arenaView(doc,sound){
     if(!root.isConnected)doc.body.append(root);
     for(const key of ['prev','next'])control(key).hidden=!choose||choose.count===1;
     control('declare').hidden=get('.ring-count').hidden=!choose;
+    control('scale').hidden=!!choose;
+    control('scale').setAttribute('aria-pressed','false');
     play.hidden=slide.hidden=readout.hidden=!!choose;
     root.dataset.mode=choose?'target':'replay';
     print.hidden=false;
@@ -190,6 +194,7 @@ export function arenaView(doc,sound){
     if(key==='next')step(1);
     if(key==='prev')step(-1);
     if(key==='play')toggle();
+    if(key==='scale'&&!choose){current.immersive=!current.immersive;control('scale').setAttribute('aria-pressed',String(current.immersive));get('h2').textContent=current.immersive?'Arène holographique · Grandes projections':current.label;request(current);}
     if(key==='declare'&&choose){
       close();
       if(!choose.signal.aborted)choose.declare(index);

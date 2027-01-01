@@ -11,9 +11,11 @@ const v=new T.Vector3(),frame=new T.Object3D(),color=new T.Color();
 
 // Every console has a Deck well, five monster trays and five rear trays.
 // The large holographic playing surface uses its own twenty markers.
-function structure(eco,variant='classic'){
+function structure(eco,variant='classic',deviceScale=1){
   const chunks=[];
+  let consoleOrigin=null;
   function part(geometry,x,y,z,sx,sy,sz,tint,angle=0,pitch=0){
+    if(consoleOrigin&&deviceScale!==1){x*=deviceScale;y=consoleOrigin.y+(y-consoleOrigin.y)*deviceScale;z=consoleOrigin.z+(z-consoleOrigin.z)*deviceScale;sx*=deviceScale;sy*=deviceScale;sz*=deviceScale;}
     frame.position.set(x,y,z);frame.rotation.set(pitch,angle,0,'YXZ');frame.scale.set(sx,sy,sz);frame.updateMatrix();
     geometry.applyMatrix4(frame.matrix);color.setHex(tint);
     const data=new Float32Array(geometry.getAttribute('position').count*3);
@@ -48,11 +50,13 @@ function structure(eco,variant='classic'){
   if(variant==='classic'){
     for(const s of sides){
       const z=s*3.73;
+      consoleOrigin={y:Y,z};
       part(new T.CylinderGeometry(1,.7,1,4,1,false,pi/4),0,Y+.43,z,1.19,.86,.49,0x8f2837);
       box(0,Y+.89,z,1.79,.075,.74,0x9f3143);
       box(0,Y+.94,z-.15*s,1.55,.026,.41,0x373a43,0,-s*.2);
       for(let j=0;j<5;j++)box((j-2)*.225,Y+.96,z-.15*s,.183,.008,.29,0xabb0b7,0,-s*.2);
       box(0,Y+.62,z-.361*s,1.4,.285,.027,0x271f2d);
+      consoleOrigin=null;
       for(const d of sides){
         const x=d*4.27,q=s*3.45;
         box(x,Y+.09,q,.57,.18,.52,0x6f2939);
@@ -112,7 +116,7 @@ function markers(root){
   return {mesh,anchors,spells};
 }
 
-function lifeDisplay(root,variant){
+function lifeDisplay(root,variant,deviceScale=1){
   const operators=arenaOperators(variant),count=operators.length;
   const mesh=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({toneMapped:false}),42*count);
   mesh.name='Arène · points de vie publics';mesh.frustumCulled=false;
@@ -137,9 +141,10 @@ function lifeDisplay(root,variant){
             frame.rotation.set(0,a,0);
           }else{
             frame.position.set(-s*((j-2.5)*.129+x),arenaBounds.y+.62+y,s*3.348);
+            if(deviceScale!==1){frame.position.x*=deviceScale;frame.position.y=arenaBounds.y+(frame.position.y-arenaBounds.y)*deviceScale;frame.position.z=s*3.73+(frame.position.z-s*3.73)*deviceScale;}
             frame.rotation.set(0,0,0);
           }
-          frame.scale.set(w,h,.006);frame.updateMatrix();
+          frame.scale.set(w,h,.006);if(variant==='classic')frame.scale.multiplyScalar(deviceScale);frame.updateMatrix();
           mesh.setMatrixAt(index,frame.matrix);
           mesh.setColorAt(index,color.setHex(code&(1<<k)?valid?0xc1ff6b:0x78828a:0x14271c));
         }
@@ -181,7 +186,7 @@ export function arenaWalkingCamera(point,eye,aim,aspect=1.6){
   }
 }
 
-export function createDuelArena(scene,eco=false,{reduced=false,variant='classic'}={}){
+export function createDuelArena(scene,eco=false,{reduced=false,variant='classic',deviceScale=1}={}){
   const root=new T.Group();root.name='Arène · projecteurs et cockpits';
   root.position.set(arenaPlace.x,0,arenaPlace.z);root.visible=false;scene.add(root);
   let built=false,disposed=false,surface,board,scores,beams,cores,activation=0;
@@ -202,10 +207,10 @@ export function createDuelArena(scene,eco=false,{reduced=false,variant='classic'
   function remember(mesh){resources.add(mesh.geometry);resources.add(mesh.material);root.add(mesh);return mesh;}
   function build(){
     built=true;
-    surface=remember(new T.Mesh(structure(eco,currentVariant),eco?new T.MeshLambertMaterial({vertexColors:true}):
+    surface=remember(new T.Mesh(structure(eco,currentVariant,deviceScale),eco?new T.MeshLambertMaterial({vertexColors:true}):
       new T.MeshStandardMaterial({vertexColors:true,metalness:.16,roughness:.48})));
     surface.name='Arène · plateforme, pupitres et projecteurs';surface.castShadow=surface.receiveShadow=true;
-    board=markers(root);scores=lifeDisplay(root,currentVariant);
+    board=markers(root);scores=lifeDisplay(root,currentVariant,deviceScale);
     board.mesh.visible=currentVariant==='classic';
     for(const mesh of [board.mesh,scores.mesh]){resources.add(mesh.geometry);resources.add(mesh.material);}
     if(currentVariant==='double')return;

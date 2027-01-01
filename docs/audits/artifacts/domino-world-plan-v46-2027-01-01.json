@@ -1,0 +1,126 @@
+{
+  "name": "Domino · route facultative V46 (simulation nav, pas chrono humain)",
+  "roles": {
+    "walk": {
+      "reach_s": 25,
+      "min_sites": 1,
+      "max_sites": 7,
+      "min_kinds": 1
+    }
+  },
+  "nodes": {
+    "kame": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "shop"
+    },
+    "school": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "school"
+    },
+    "clock": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "square"
+    },
+    "museum": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "museum"
+    },
+    "aquarium": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "aquarium"
+    },
+    "kaibacorp": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "office"
+    },
+    "pier": {
+      "zone": "domino",
+      "role": "walk",
+      "activity": "pier"
+    }
+  },
+  "links": [
+    {
+      "from": "kame",
+      "to": "school",
+      "s": 8.36,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "school",
+      "to": "clock",
+      "s": 10.574,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "clock",
+      "to": "museum",
+      "s": 14.461,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "museum",
+      "to": "aquarium",
+      "s": 18.204,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "aquarium",
+      "to": "kaibacorp",
+      "s": 14.522,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "kaibacorp",
+      "to": "pier",
+      "s": 11.377,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "school",
+      "to": "museum",
+      "s": 13.65,
+      "role": "walk",
+      "both": true
+    },
+    {
+      "from": "clock",
+      "to": "aquarium",
+      "s": 11.167,
+      "role": "walk",
+      "both": true
+    }
+  ],
+  "origins": {
+    "kame": {
+      "trip_s": 180,
+      "min_trips": 6
+    }
+  },
+  "routes": {
+    "seven": {
+      "path": [
+        "kame",
+        "school",
+        "clock",
+        "museum",
+        "aquarium",
+        "kaibacorp",
+        "pier"
+      ],
+      "max_gap_s": 22
+    }
+  }
+}
