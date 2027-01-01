@@ -1,0 +1,44 @@
+[
+  {
+    "width": 390,
+    "height": 820,
+    "interior": "kame",
+    "stations": 4,
+    "physicalDoorExit": true,
+    "reentry": true,
+    "escape": true,
+    "firstPerson": true,
+    "drag": true,
+    "keyboard": true,
+    "joystick": true,
+    "preserved": true
+  },
+  {
+    "width": 1280,
+    "height": 790,
+    "interior": "kame",
+    "stations": 4,
+    "physicalDoorExit": true,
+    "reentry": true,
+    "escape": true,
+    "firstPerson": true,
+    "drag": true,
+    "keyboard": true,
+    "joystick": false,
+    "preserved": true
+  },
+  {
+    "width": 742,
+    "height": 390,
+    "interior": "kame",
+    "stations": 4,
+    "physicalDoorExit": true,
+    "reentry": true,
+    "escape": true,
+    "firstPerson": true,
+    "drag": true,
+    "keyboard": true,
+    "joystick": true,
+    "preserved": true
+  }
+]

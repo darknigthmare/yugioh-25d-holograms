@@ -4,11 +4,14 @@
  * Native queries can contain either player's secrets, so message visibility is
  * checked before querying or looking up any identity.
  */
+import { createCostReturnTracker } from './NativeCostReturns.js';
+import { MASS_PROFILES, moveProfile, acceptsMoveOrigin } from '../../ui/MassDestructionProfiles.js';
 import { tokenDisplayName } from '../../ui/TokenNames.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { createNativeBattleLifecycle, observeNativeBattleLifecycle, nativeVictoryPresentation } from './NativeBattleLifecycle.js';
 
 const MESSAGE = Object.freeze({
+  WIN: 5, NEW_TURN: 40,
   CONFIRM_DECKTOP: 30, CONFIRM_CARDS: 31, SHUFFLE_DECK: 32, SHUFFLE_HAND: 33,
   SHUFFLE_SET_CARD: 36, DECK_TOP: 38, SHUFFLE_EXTRA: 39, CONFIRM_EXTRATOP: 42,
   MOVE: 50, POS_CHANGE: 53, SET: 54, SWAP: 55, FIELD_DISABLED: 56,
@@ -28,13 +31,14 @@ const FACEDOWN = 10;
 const DESTROY_REASON = 1;
 const BATTLE_REASON = 0x20;
 const EFFECT_REASON = 0x40;
+const RETURN_REASON = 0x20000;
+const SPECIAL_SUMMON_REASON = 0x800;
 const DISCARD_REASON = 0x4000;
 const REDIRECT_REASON = 0x4000000;
 // Public source codes whose simultaneous destruction is shown in a single
 // animation. The list selects presentation only, never eligibility or targets.
 // Include alternate prints carried by CHAINING with their own physical code.
-const MASS_DESTRUCTION_SOURCES = new Set([12580477, 12580478, 53129443, 18144506, 18144507,
-  18144508, 14532163, 14532164, 19613556, 44095762, 53582587]);
+const MASS_DESTRUCTION_SOURCES = new Set(Object.keys(MASS_PROFILES).map(Number));
 const TOKEN_TYPE = 0x4000;
 const RELEASE_REASON = 2;
 const TEMPORARY_REASON = 4;
@@ -126,7 +130,7 @@ export function createNativeVisualContext(options = {}) {
     pendingSummonOrigins: new Map(),
     battleDestroyed: new Set(), lifePoints: [...(options.lifePoints ?? [8000, 8000])],
     activeAttack: null, battleLifecycle: createNativeBattleLifecycle(), confirmSourceLink: null, materialKinds: new Set(), tributeMaterialCount: 0,
-    fusionMaterialCount: 0,
+    fusionMaterialCount: 0, ritualMaterialCount: 0,
     publicSummonSequence: 0, publicSetSequence: 0, nativeTurnCount: 0, publicRollSequence: 0 };
 }
 
@@ -140,9 +144,12 @@ function ensureContext(context) {
   context.battleDestroyed ??= new Set();
   context.lifePoints ??= [8000, 8000];
   context.materialKinds ??= new Set();
+  context.ritualMaterialCount ??= 0;
   context.fusionMaterialCount ??= 0;
   context.tributeMaterialCount ??= 0;
   context.publicSummonSequence ??= 0;
+  context.publicReturnSequence ??= 0;
+  context.observeCostReturn ??= createCostReturnTracker({includeTemporary:true});
   context.publicSetSequence ??= 0;
   context.nativeTurnCount ??= 0;
   context.publicRollSequence ??= 0;
@@ -180,9 +187,19 @@ function exactStats(query) {
 
 function clearMaterialEvidence(context) {
   context.materialKinds.clear();
+  context.ritualMaterialCount = 0;
   context.fusionMaterialCount = 0;
   context.tributeMaterialCount = 0;
   context.pendingSummonOrigins.clear();
+}
+
+// A return from banishment announced during resolution must be confirmed
+// in that group. Other summons can legitimately wait for a negation window.
+function dropUnconfirmedReturns(context, link) {
+  if (!link) return;
+  for (const [key,attempt] of context.pendingSummons) {
+    if (attempt.returnLink===link) context.pendingSummons.delete(key);
+  }
 }
 
 function forgetPublicSlot(loc, context) {
@@ -204,12 +221,126 @@ function forgetMovedLocation(loc, context) {
   forgetPublicSlot(loc, context);
 }
 
+// A public transfer identifies its two hosts only. Initial Xyz materials
+// move to the Extra Deck, while a detached material leaves the overlay.
+function publicTransferHost(ref, loc) {
+  if (ref?.zoneType !== 'overlay' || loc.location !== LOCATION.MZONE || !faceUp(loc.position)
+    || !['main','extra'].includes(ref.hostZoneType) || !Number.isInteger(ref.overlayIndex)
+    || ref.overlayIndex < 0 || ref.overlayIndex > 0xffff) return null;
+  return Object.freeze({ owner:ref.owner, zoneType:ref.hostZoneType, zoneIndex:ref.zoneIndex });
+}
+
+// A host leaving the field breaks the original target relation. Tracking
+// public positions avoids matching by name, code, or a later occupant.
+const sameHost = (a,b) => a.owner === b.owner && a.zoneType === b.zoneType && a.zoneIndex === b.zoneIndex;
+// A successful summon establishes occupancy, even in face-down Defense
+// Position. Keep the public position only. Never identify a hidden arrival
+// from the source pile, a raw MOVE, or an earlier occupant at this address.
+const occupant = position => [1,4].includes(position) ? 'visible' : [2,8].includes(position) ? 'set' : null;
+function markTransferOccupant(context, slot, state, changeOnly = false) {
+  if (!['main','extra'].includes(slot?.zoneType)) return;
+  const matches = lost => lost?.zoneType === slot.zoneType && lost.zoneIndex === slot.zoneIndex
+    && (slot.zoneType === 'extra' || lost.owner === slot.owner);
+  for (const link of context.chains.values()) {
+    if (!link.transferLost || link.negated || link.transferred) continue;
+    if (matches(link.transferLost) && (!changeOnly || link.occupant)) link.occupant = state;
+    if (matches(link.secondLost) && (!changeOnly || link.secondOccupant)) link.secondOccupant = state;
+  }
+}
+
+// Only a face-up banishment with explicit REASON_TEMPORARY is evidence.
+// Invalidate the link if its pile is renumbered. Detached materials use
+// overlay addresses and never remove the host from its pile.
+function takeTemporaryHosts(context, loc) {
+  if (loc?.location !== LOCATION.REMOVED || loc.overlay_sequence != null) return;
+  let hosts;
+  for (const link of context.chains.values()) {
+    if (!link.temporaryHosts) continue;
+    for (const slot of link.temporaryHosts) {
+      if (slot.controller !== loc.controller) continue;
+      if (slot.sequence === loc.sequence && publicLocation(loc)) (hosts ??= []).push(link);
+      if (slot.sequence >= loc.sequence) link.temporaryHosts.delete(slot);
+    }
+  }
+  return hosts;
+}
+
+function recordTransferReturn(context, links) {
+  const current = context.resolvingLink;
+  if (!links || !current || current.negated) return;
+  for (const link of links) (link.returnLinks ??= new Set()).add(current.loc.chain_size);
+}
+
+function trackTransferHost(context, from, to, swap = null, move = null) {
+  const localSwap = swap && from?.zoneType === 'main' && to?.zoneType === 'main'
+    && from.owner === to.owner && !sameHost(from,to);
+  // A swap moves both existing monsters atomically. Read only their old
+  // public positions, and do not assume that either occupant was summoned.
+  markTransferOccupant(context, from, localSwap ? occupant(swap.card2.position) : null);
+  if (swap) markTransferOccupant(context, to, localSwap ? occupant(swap.card1.position) : null);
+  if (!['main','extra'].includes(from?.zoneType)) return;
+  for (const link of context.chains.values()) {
+    const destination = ['main','extra'].includes(to?.zoneType);
+    // The activation belongs to the original player. Its animation follows
+    // the actual monster across successive swaps and control changes. Once
+    // it leaves the field, never highlight a new occupant of its old slot.
+    if (link.anchor) {
+      if (sameHost(link.anchor,from)) link.anchor = destination ? to : null;
+      else if (swap && destination && sameHost(link.anchor,to)) link.anchor = from;
+    }
+    if (!link.transferHosts || link.negated || link.transferred) continue;
+    link.transferHosts = link.transferHosts.map(host => {
+      if (!host) return null;
+      const swapped = swap && destination && sameHost(host,to);
+      if (!swapped && !sameHost(host,from)) return host;
+      if (destination) {
+        const next = swapped ? from : to;
+        // A single control exchange can be encoded as two MOVEs or a SWAP.
+        // Count only the public resolving links, once per link, in order.
+        const current = context.resolvingLink;
+        if (current && !current.negated && current !== link) {
+          if (next.owner !== host.owner) (link.transferControls ??= new Set()).add(current.loc.chain_size);
+          if (localSwap) (link.transferExchanges ??= new Set()).add(current.loc.chain_size);
+        }
+        return next;
+      }
+      const current = context.resolvingLink;
+      if (current && !current.negated && current !== link && to?.zoneType === 'banished'
+        && move?.reason === (TEMPORARY_REASON | EFFECT_REASON) && publicLocation(move.from) && publicLocation(move.to)) {
+        (link.temporaryLinks ??= new Set()).add(current.loc.chain_size);
+        (link.temporaryHosts ??= new Set()).add({controller:move.to.controller,sequence:move.to.sequence});
+      }
+      // An evacuation can return a public target to its owner's hidden
+      // Extra Deck. Keep the resolving link only, never the pile index.
+      if (current && !current.negated && current !== link && to?.zoneType === 'extra-deck'
+        && move?.to?.location === LOCATION.EXTRA && move.to.overlay_sequence == null && publicLocation(move.from)) {
+        (link.extraDeckLinks ??= new Set()).add(current.loc.chain_size);
+      }
+      if (!link.transferLost) link.transferLost = host;
+      else link.secondLost = host;
+      // This zone may be reused, even by a copy of the same card.
+      return null;
+    });
+  }
+}
+
+function transferControlHistory(link) {
+  return {
+    ...(link.temporaryLinks?.size ? {temporaryLinks:Object.freeze([...link.temporaryLinks])} : {}),
+    ...(link.extraDeckLinks?.size ? {extraDeckLinks:Object.freeze([...link.extraDeckLinks])} : {}),
+    ...(link.returnLinks?.size ? {returnLinks:Object.freeze([...link.returnLinks])} : {}),
+    ...(link.transferControls?.size >= (link.transferExchanges?.size || link.temporaryLinks?.size || link.extraDeckLinks?.size ? 1 : 2) ? { controlLinks:Object.freeze([...link.transferControls]) } : {}),
+    ...(link.transferExchanges?.size ? { exchangeLinks:Object.freeze([...link.transferExchanges]) } : {})
+  };
+}
+
 function recordMaterialEvidence(query, context) {
   const reason = query?.reason;
   if (!Number.isInteger(reason) || !(reason & MATERIAL_REASON)) return;
   for (const [kind, flag] of Object.entries(MATERIAL_SUMMON_REASONS)) {
     if (reason & flag) context.materialKinds.add(kind);
   }
+  if (reason & MATERIAL_SUMMON_REASONS.ritual) context.ritualMaterialCount += 1;
   if (reason & MATERIAL_SUMMON_REASONS.fusion) context.fusionMaterialCount += 1;
   if (reason & NORMAL_SUMMON_REASON) context.tributeMaterialCount += 1;
 }
@@ -218,7 +349,7 @@ function specialSummonType(summon, context, completion) {
   // The ABI exposes material REASON_* flags, but not the monster's summon_type.
   // Printed Fusion/Link type alone cannot distinguish a proper Summon from a
   // revival. Require recent native material evidence as well as a matching card.
-  if (!summon.card || summon.revivalFrom) return 'special';
+  if (!summon.card || summon.revivalFrom || summon.banishedOwner) return 'special';
   const procedure = context.getPublicSummonType?.(summon.loc, completion);
   if (procedure === 'pendulum') return 'pendulum';
   if (summon.card?.isToken || context.materialKinds.size !== 1) return 'special';
@@ -358,13 +489,45 @@ function observeMassDestruction(link, from, reason) {
     || !MASS_DESTRUCTION_SOURCES.has(link.loc.code)
     || (reason !== (DESTROY_REASON | EFFECT_REASON)
       && reason !== (DESTROY_REASON | EFFECT_REASON | REDIRECT_REASON))) return false;
+  rememberSlot(link.destroyedSlots ??= new Map(),from);
+  return true;
+}
+
+function observeMassMove(link, from, to, msg) {
+  const pile = from?.zoneType === 'graveyard' || from?.zoneType === 'banished';
+  if (!link?.card || link.negated || link.source.zoneType !== 'spell'
+    || !(pile ? publicLocation(msg.from) : fieldZone(from)) || !acceptsMoveOrigin(link.loc.code,from.zoneType)
+    || !moveProfile(link.loc.code,to?.zoneType)) return false;
+  if (from.zoneType === 'banished') {
+    // All supported returns go to the original owner's pile. A cost or
+    // redirection does not confirm a recovery, even during the same link.
+    const grave = to.zoneType === 'graveyard';
+    if (from.owner !== to.owner || (grave && !publicLocation(msg.to))
+      || msg.reason !== (grave ? EFFECT_REASON | RETURN_REASON : EFFECT_REASON)) return false;
+  } else if (msg.reason !== EFFECT_REASON) return false;
+  // A Set card can disappear from a public slot without exposing its identity.
+  // Do not infer the destination from the effect text or reveal a private index.
+  if (to.zoneType === 'banished' && !publicLocation(msg.to)) return false;
+  if (to.zoneType === 'extra-deck' && ![1,8].includes(msg.to.position)) return false;
+  const groups = link.movedSlots ??= new Map();
+  if (!groups.has(to.zoneType)) groups.set(to.zoneType,new Map());
+  const slots = groups.get(to.zoneType);
+  if (pile) {
+    // Only the number of departures and the public pile survive resolution.
+    const key = from.owner + ':' + from.zoneType;
+    const count = (slots.get(key)?.count ?? 0) + 1;
+    slots.set(key,Object.freeze({ owner:from.owner, zoneType:from.zoneType, count }));
+  } else rememberSlot(slots,from);
+  return true;
+}
+
+function rememberSlot(slots,from) {
   const slot = from.zoneType === 'pendulum' ? Object.freeze({ owner: from.owner, zoneType: 'spell',
     zoneIndex: from.zoneIndex === 0 ? 0 : 4 }) : from;
   // Only public coordinates survive. Even a Set card can leave a visible
   // empty slot, without carrying its identity into the resolved animation.
   const key = [slot.zoneType === 'extra' ? 'shared' : slot.owner, slot.zoneType, slot.zoneIndex].join(':');
-  (link.destroyedSlots ??= new Map()).set(key, slot);
-  return true;
+  slots.set(key,slot);
 }
 
 const HAND_NAMES = [null, 'Ciseaux', 'Pierre', 'Feuille'];
@@ -414,9 +577,24 @@ function publicLifeChange(msg, context) {
  */
 export function translateNativeVisualEvents(message, context = {}) {
   ensureContext(context);
+  const returned=context.observeCostReturn(message ?? {},MESSAGE);
   const events = [];
   const logs = [];
   const add = event => events.push(Object.freeze(event));
+  // One signal per public origin pile, regardless of how many monsters
+  // arrive at once. The payload never contains a card or a pile ordinal.
+  const announceReturn = (sourceSide, slots, summoned, sourceZone = 'banished', graveyardCount = 0) => {
+    const side=sourceSide==='player'?context.playerController:1-context.playerController;
+    const costLinks=returned?.bySide?.[side];
+    const linked=costLinks?.length && (sourceZone==='banished' || graveyardCount)
+      && !context.resolvingLink?.negated && returned.link===context.resolvingLink?.loc.chain_size;
+    add({ type:'native-field-return', resolved:true, sourceSide, sourceZone, summoned,
+      ...(linked ? {linkNumber:returned.link,costLinks} : {}),
+      ...(graveyardCount ? { graveyardCount } : {}),
+      group:++context.publicReturnSequence, slots:Object.freeze(slots), hidden:false, faceDown:false });
+    if (linked) log('Retour du bannissement au Maillon '+returned.link+' après paiement '+
+      (costLinks.length===1?'au Maillon ':'aux Maillons ')+costLinks.join(' et ')+'.',sourceSide);
+  };
   const log = (text, type = 'system') => logs.push(Object.freeze({ message: text, type }));
   const ref = loc => nativeLocationToCardRef(loc, context.playerController);
   const msg = message ?? {};
@@ -432,9 +610,10 @@ export function translateNativeVisualEvents(message, context = {}) {
     context.activeAttack = null;
   }
   switch (msg.type) {
-    case 40: // NEW_TURN is public and supplies the campaign turn boundary.
+    case MESSAGE.NEW_TURN: // Public campaign turn boundary.
       context.nativeTurnCount += 1;
       context.battleDestroyed.clear();
+      context.pendingSummons.clear();
       clearMaterialEvidence(context);
       context.activeAttack = null;
       break;
@@ -442,7 +621,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (battle.phase) add({ type: 'native-phase', ...battle.phase, nativePhaseConfirmed: true });
       if (battle.phase?.phase !== 'battle') context.activeAttack = null;
       break;
-    case 5: { // Never derive a winner from a visual LP total or card name.
+    case MESSAGE.WIN: { // Never derive a winner from a visual LP total or card name.
+      context.pendingSummons.clear();
+      clearMaterialEvidence(context);
       const victory = nativeVictoryPresentation(msg, context.playerController);
       if (victory && battle.victoryConfirmed) add({ type: 'native-victory', ...victory });
       context.activeAttack = null;
@@ -490,7 +671,10 @@ export function translateNativeVisualEvents(message, context = {}) {
       // inaccessible passcode even though it has a public destination.
       const loc = { controller: msg.controller, location: msg.location, sequence: msg.sequence, position: msg.position };
       context.pendingSummons.set(locKey(msg), { loc, destination, card, summonType,
-        ...(nativeRevival ? { revivalFrom: origin.from } : {}) });
+        ...(nativeRevival ? { revivalFrom: origin.from } : {}),
+        ...(msg.type === MESSAGE.SPSUMMONING && card && origin?.banishedOwner && origin.code === Number(msg.code)
+          ? { banishedOwner:origin.banishedOwner, temporaryHosts:origin.temporaryHosts,
+            returnLink:context.resolvingLink } : {}) });
       break;
     }
     case MESSAGE.SUMMONED:
@@ -498,6 +682,20 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.FLIPSUMMONED: {
       const kind = msg.type === MESSAGE.SPSUMMONED ? 'special' : msg.type === MESSAGE.FLIPSUMMONED ? 'flip' : 'normal';
       const pendulumGroups = new Map();
+      const arrivals = new Map();
+      // A single success can mix two public piles, and also the hand.
+      // Include only proven origins, and never merge different confirmations.
+      const revivals = new Map();
+      if (kind === 'special' && !context.resolvingLink?.negated) {
+        for (const summon of context.pendingSummons.values()) {
+          if (summon.summonType !== kind || !summon.card) continue;
+          const side = summon.revivalFrom?.owner || summon.banishedOwner;
+          if (!side) continue;
+          const pile = summon.revivalFrom ? revivals : arrivals;
+          if (!pile.has(side)) pile.set(side, []);
+          pile.get(side).push(summon.destination);
+        }
+      }
       const singleSummon = context.pendingSummons.size === 1;
       for (const [key, summon] of context.pendingSummons) {
         if (summon.summonType !== kind) continue;
@@ -509,15 +707,26 @@ export function translateNativeVisualEvents(message, context = {}) {
           // the native card pointer, hidden instance state or deck identity.
           runtimeInstanceId: `native-public-summon-${++context.publicSummonSequence}`,
           turnSummoned: context.nativeTurnCount, summonType }) : null;
+        if (!context.resolvingLink?.negated) {
+          recordTransferReturn(context,summon.temporaryHosts);
+          markTransferOccupant(context, summon.destination, occupant(summon.loc.position), kind === 'flip');
+        }
         // One SPSUMMONED can finish several Pendulum Summons simultaneously.
         // Group by visible successes only. No material or hand identities.
         if (summonType === 'pendulum' && !pendulumGroups.has(summon.destination.owner)) {
           pendulumGroups.set(summon.destination.owner, context.publicSummonSequence);
         }
+        // A MOVE and SPSUMMONING are only attempts. Include the slot once the
+        // engine confirms the summon and only if it has not since been vacated.
+        const originSide = summon.revivalFrom?.owner || summon.banishedOwner;
+        const grouped = kind === 'special' && (arrivals.has(originSide) || revivals.get(originSide)?.length > 1);
         add({ type: kind === 'flip' ? 'flip-summon' : 'summon', ...refFields(summon.destination),
           card, faceDown: !card, hidden: !card,
           position: pose(summon.loc.position), summonType, tributeCount,
           nativeSummonConfirmed: true,
+          ...(grouped ? { nativeReturnGrouped:true } : {}),
+          ...(summonType === 'ritual' && singleSummon && context.ritualMaterialCount
+            ? { ritualMaterialCount: context.ritualMaterialCount } : {}),
           ...(summonType === 'fusion' && singleSummon && context.fusionMaterialCount
             ? { fusionMaterialCount: context.fusionMaterialCount } : {}),
           ...(summonType === 'pendulum' ? { pendulumGroup: pendulumGroups.get(summon.destination.owner) } : {}),
@@ -526,6 +735,18 @@ export function translateNativeVisualEvents(message, context = {}) {
         log(`${summon.destination.owner === 'player' ? 'Vous invoquez' : "L’adversaire invoque"}${safeName(summon.card)}.`, summon.destination.owner);
         context.pendingSummons.delete(key);
       }
+      for (const [side, slots] of arrivals) {
+        const grave = revivals.get(side);
+        if (!grave) announceReturn(side,slots,true);
+        else {
+          // A single split index describes every trajectory without card data.
+          announceReturn(side,[...grave,...slots],true,'graveyard',grave.length);
+          revivals.delete(side);
+        }
+      }
+      for (const [side, slots] of revivals) {
+        if (slots.length > 1) announceReturn(side,slots,true,'graveyard');
+      }
       clearMaterialEvidence(context);
       break;
     }
@@ -533,6 +754,9 @@ export function translateNativeVisualEvents(message, context = {}) {
       const from = ref(msg.from);
       const to = ref(msg.to);
       if (!from && !to) break;
+      const temporaryHosts = takeTemporaryHosts(context,msg.from);
+      takeTemporaryHosts(context,msg.to);
+      trackTransferHost(context, from, to, null, msg);
       const previous = context.publicCards.get(locKey(msg.from));
       const card = to && publicLocation(msg.to) ? publicCard(msg.card, msg.to, context) : null;
       // Overlay destinations have position=0 and therefore carry no new
@@ -559,9 +783,23 @@ export function translateNativeVisualEvents(message, context = {}) {
       forgetMovedLocation(msg.from, context);
       forgetMovedLocation(msg.to, context);
       context.pendingSummons.delete(locKey(msg.from));
+      if (to && ['main','extra'].includes(to.zoneType)) context.pendingSummons.delete(locKey(msg.to));
       if (card) remember(msg.to, card, context, msg.card);
-      if (card && from?.zoneType === 'graveyard' && ['main', 'extra'].includes(to?.zoneType)) {
+      if (card && from?.zoneType === 'graveyard' && publicLocation(msg.from)
+        && ['main', 'extra'].includes(to?.zoneType) && !context.resolvingLink?.negated
+        && (msg.reason == null || msg.reason === SPECIAL_SUMMON_REASON)) {
         context.pendingSummonOrigins.set(locKey(msg.to), { code: Number(msg.card), from });
+      }
+      const fieldReturn = card && from?.zoneType === 'banished' && publicLocation(msg.from)
+        && ['main','extra'].includes(to?.zoneType) && !context.resolvingLink?.negated;
+      if (fieldReturn && msg.reason === SPECIAL_SUMMON_REASON) {
+        context.pendingSummonOrigins.set(locKey(msg.to), { code:Number(msg.card), banishedOwner:from.owner, temporaryHosts });
+      } else if (fieldReturn && (msg.reason === EFFECT_REASON || returned?.temporary)) {
+        // Returning after a temporary banishment does not start a summon.
+        markTransferOccupant(context,to,occupant(msg.to.position));
+        recordTransferReturn(context,temporaryHosts);
+        announceReturn(from.owner,[to],false);
+        log('Retour du bannissement en Zone Monstre ' + (to.zoneIndex+1) + '.',to.owner);
       }
       const markedForBattle = context.battleDestroyed.delete(locKey(msg.from));
       // Replacement effects can send a marked monster elsewhere without
@@ -579,12 +817,24 @@ export function translateNativeVisualEvents(message, context = {}) {
         && Number.isInteger(host.overlayIndex) && host.overlayIndex >= 0 && host.overlayIndex <= 0xffff
         && Number.isInteger(host.zoneIndex) && host.zoneIndex >= 0 && host.zoneIndex < (host.hostZoneType === 'main' ? 5 : 2)
         && (host === to ? from && from.zoneType !== 'overlay' : to?.zoneType === 'graveyard');
-      add({ type: 'move', ...(to ? refFields(to) : refFields(from)), from, to,
+      const groupedMove = observeMassMove(context.resolvingLink,from,to,msg);
+      add({ type: 'move', ...(groupedMove ? {nativeMassMove:true} : {}), ...(to ? refFields(to) : refFields(from)), from, to,
         card, hidden: !card, faceDown: Boolean(msg.to?.position & FACEDOWN),
         ...(material ? { nativeMaterial: Object.freeze({ change:host === to ? 'attach' : 'detach',
           owner:host.owner, zoneType:host.hostZoneType, zoneIndex:host.zoneIndex }) } : {}),
         ...(nativeDiscard ? { nativeDiscard: true } : {}),
         ...(nativeDestroyed ? { nativeDestroyed: true } : {}) });
+      const link = context.resolvingLink;
+      if (link?.card && !link.negated && msg.reason === (MATERIAL_REASON | MATERIAL_SUMMON_REASONS.xyz)) {
+        const source = publicTransferHost(from, msg.from);
+        const destination = publicTransferHost(to, msg.to);
+        if (source && destination && (source.zoneType !== destination.zoneType
+          || source.zoneIndex !== destination.zoneIndex || (source.zoneType === 'main' && source.owner !== destination.owner))) {
+          link.transferred = true;
+          add({ type:'xyz-transfer', nativeTransfer:true, from:source, to:destination, hidden:false, faceDown:false,
+            ...transferControlHistory(link) });
+        }
+      }
       // The MOVE itself stays opaque. This receipt identifies only the
       // formerly public Token and its use, not the result of a later Summon.
       if (tokenDeparture && !nativeDestroyed) {
@@ -638,6 +888,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       if (card) remember(msg, card, context, msg.code);
       const becameVisible = !faceUp(msg.prev_position) && faceUp(msg.position);
       const becameHidden = !faceUp(msg.position);
+      markTransferOccupant(context, destination, occupant(msg.position), true);
       const changedStance = [1,4].includes(msg.prev_position) && [1,4].includes(msg.position)
         && msg.prev_position !== msg.position && ['main','extra'].includes(destination.zoneType) && card;
       if (faceUp(msg.prev_position) && msg.position === 8 && ['main', 'extra'].includes(destination.zoneType)) {
@@ -711,6 +962,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       const card = publicCard(msg.code, msg, context, { reveal: true });
       remember(msg, card, context, msg.code);
       const link = { source, card, loc: { ...msg }, negated: false };
+      if (['main','extra'].includes(source.zoneType)) link.anchor = source;
       context.chains.set(msg.chain_size, link);
       // Costs can reveal a card after CHAINING and before CHAINED. Resolving
       // links are tracked separately from every other member of this Chain.
@@ -730,26 +982,66 @@ export function translateNativeVisualEvents(message, context = {}) {
     case MESSAGE.CHAIN_DISABLED: {
       const link = context.chains.get(msg.chain_size);
       if (msg.type === MESSAGE.CHAIN_SOLVING) {
+        dropUnconfirmedReturns(context,context.resolvingLink);
         clearMaterialEvidence(context);
         context.resolvingLink = link;
         context.confirmSourceLink = link && !link.negated ? msg.chain_size : null;
       }
       const negated = msg.type === MESSAGE.CHAIN_NEGATED || msg.type === MESSAGE.CHAIN_DISABLED;
       if (link && negated) link.negated = true;
+      if (negated || msg.type === MESSAGE.CHAIN_SOLVED) dropUnconfirmedReturns(context,link);
       if ((negated || msg.type === MESSAGE.CHAIN_SOLVED)
         && context.confirmSourceLink === msg.chain_size) context.confirmSourceLink = null;
-      add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.source) : {}),
+      add({ type: negated ? 'chain-negated' : 'chain-resolve', ...(link ? refFields(link.anchor === undefined ? link.source : link.anchor) : {}),
         ...(link?.card ? { card: link.card } : {}), linkNumber: msg.chain_size,
         stage: msg.type === MESSAGE.CHAIN_SOLVING ? 'solving' : msg.type === MESSAGE.CHAIN_SOLVED ? 'resolved' : 'negated',
         ...(negated ? { negation: msg.type === MESSAGE.CHAIN_NEGATED ? 'activation' : 'effect' } : {}),
         negated: negated || link?.negated === true });
       if (msg.type === MESSAGE.CHAIN_SOLVED) {
+        if (link?.transferLost && link === context.resolvingLink && !link.negated && !link.transferred) {
+          add({ type:'xyz-transfer-interrupted', nativeTransfer:true, resolved:true, linkNumber:msg.chain_size,
+            from:link.transferLost, hidden:false, faceDown:false, ...transferControlHistory(link),
+            ...(link.secondLost ? {secondFrom:link.secondLost} : {}),
+            ...(link.occupant === 'visible' ? {reoccupied:true} : {}),
+            ...(link.occupant === 'set' ? {faceDownOccupant:true} : {}),
+            ...(link.secondOccupant === 'visible' ? {secondReoccupied:true} : {}),
+            ...(link.secondOccupant === 'set' ? {secondFaceDownOccupant:true} : {}) });
+          const reason = link.secondLost ? 'Les deux cibles ont quitté leur Zone Monstre.' : 'Une cible a quitté sa Zone Monstre.';
+          const occupied = [link.occupant,link.secondOccupant].filter(Boolean);
+          const reuse = !occupied.length ? '' : occupied.includes('set')
+            ? occupied.length === 1 ? ' Une zone est réoccupée face cachée.'
+              : occupied.every(x => x === 'set') ? ' Les deux zones sont réoccupées face cachée.'
+                : ' Les deux zones sont réoccupées, dont une face cachée.'
+            : occupied.length === 2 ? ' Les deux zones sont réoccupées.'
+              : ' Une zone est réoccupée.';
+          const extra = link.extraDeckLinks?.size ? ' Retour à l’Extra Deck ' +
+            (link.extraDeckLinks.size===1 ? 'au Maillon ' : 'aux Maillons ') + [...link.extraDeckLinks].join(' et ') + '.' : '';
+          const returned = link.returnLinks?.size ? ' Le retour du bannissement ne rétablit pas la cible.' : '';
+          log('Transfert Xyz sans effet au Maillon ' + msg.chain_size + '. ' + reason + extra + reuse + returned,link.source.owner);
+        }
         if (link?.destroyedSlots?.size && link === context.resolvingLink && !link.negated) {
           const slots = Object.freeze([...link.destroyedSlots.values()]);
           add({ type: 'native-mass-destruction', resolved: true, card: link.card, linkNumber: msg.chain_size,
             sourceSide: link.source.owner, sourceZoneIndex: link.source.zoneIndex, slots });
           log(`${safeName(link.card).trim() || 'Effet'} détruit ${slots.length} carte${slots.length > 1 ? 's' : ''}.`, link.source.owner);
           link.destroyedSlots.clear();
+        }
+        if (link?.movedSlots?.size && link === context.resolvingLink && !link.negated) {
+          for (const [destination, group] of link.movedSlots) {
+            const slots = Object.freeze([...group.values()]);
+            add({ type:'native-mass-move', resolved:true, card:link.card, linkNumber:msg.chain_size,
+              sourceSide:link.source.owner, sourceZoneIndex:link.source.zoneIndex, destination, slots });
+            const action = destination === 'hand' ? 'renvoie en main' : destination === 'deck' ? 'renvoie au Deck'
+              : destination === 'extra-deck' ? 'renvoie à l’Extra Deck'
+              : destination === 'graveyard' ? 'renvoie au Cimetière' : 'bannit';
+            const graves = slots.filter(slot => slot.zoneType === 'graveyard');
+            const origin = slots[0].zoneType === 'banished' ? 'parmi les cartes bannies'
+              : [slots.length > graves.length && 'du Terrain',
+              graves.length && (graves.length > 1 ? 'des Cimetières' : 'du Cimetière')].filter(Boolean).join(' et ');
+            const count = slots.reduce((n,slot) => n + (slot.count ?? 1),0);
+            log(`${safeName(link.card).trim() || 'Effet'} ${action} ${count} carte${count>1?'s':''} ${origin}.`,link.source.owner);
+          }
+          link.movedSlots.clear();
         }
         if (link?.appliedSpellTarget && link === context.resolvingLink && !link.negated && link.card) {
           add({ type: 'native-spell-result', resolved: true, card: link.card, linkNumber: msg.chain_size,
@@ -765,6 +1057,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       break;
     }
     case MESSAGE.CHAIN_END:
+      dropUnconfirmedReturns(context,context.resolvingLink);
       add({ type: 'chain-end' }); context.chains.clear(); context.confirmSourceLink = null;
       context.resolvingLink = null;
       clearMaterialEvidence(context); break;
@@ -854,7 +1147,13 @@ export function translateNativeVisualEvents(message, context = {}) {
         ...(card ? { card, nativeStats: readNativePublicCardStats(msg, context) } : {}) });
       break;
     }
-    case MESSAGE.BECOME_TARGET:
+    case MESSAGE.BECOME_TARGET: {
+      const current = context.chains.get(context.confirmSourceLink);
+      if (!context.resolvingLink && current?.card && [33113958,6812770].includes(current.loc.code)
+        && msg.cards?.length === 2 && msg.cards.every(loc => publicLocation(loc) && loc.location === LOCATION.MZONE)) {
+        const hosts = msg.cards.map(ref);
+        if (hosts.every(host => ['main','extra'].includes(host?.zoneType))) current.transferHosts = hosts;
+      }
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
         const link = context.chains.get(context.confirmSourceLink);
@@ -864,6 +1163,7 @@ export function translateNativeVisualEvents(message, context = {}) {
           ...(link && !context.resolvingLink ? { linkNumber: context.confirmSourceLink } : {}) });
       }
       break;
+    }
     case MESSAGE.EQUIP:
     case MESSAGE.CARD_TARGET:
     case MESSAGE.CANCEL_TARGET: {
@@ -884,6 +1184,8 @@ export function translateNativeVisualEvents(message, context = {}) {
     }
     case MESSAGE.SHUFFLE_SET_CARD:
       for (const { from, to } of msg.cards ?? []) {
+        markTransferOccupant(context, ref(from), null);
+        markTransferOccupant(context, ref(to), null);
         forgetPublicSlot(from, context);
         forgetPublicSlot(to, context);
         add({ type: 'move', from: ref(from), to: ref(to), card: null, hidden: true, faceDown: true });
@@ -891,6 +1193,7 @@ export function translateNativeVisualEvents(message, context = {}) {
       break;
     case MESSAGE.SWAP: {
       const first = ref(msg.card1); const second = ref(msg.card2);
+      trackTransferHost(context, first, second, msg);
       const firstCard = publicLocation(msg.card1) ? publicCard(msg.card1.code, msg.card1, context, { query: false }) : null;
       const secondCard = publicLocation(msg.card2) ? publicCard(msg.card2.code, msg.card2, context, { query: false }) : null;
       if (first && second) add({ type: 'swap', from: first, to: second,
@@ -898,15 +1201,20 @@ export function translateNativeVisualEvents(message, context = {}) {
       forgetPublicSlot(msg.card1, context); forgetPublicSlot(msg.card2, context);
       // SWAP reports pre-swap locations. Keep a revealed physical identity only
       // at its announced destination; a face-down participant stays anonymous.
-      const firstDestination = { ...msg.card2, code: msg.card1.code, position: msg.card1.position };
-      const secondDestination = { ...msg.card1, code: msg.card2.code, position: msg.card2.position };
-      if (firstCard) remember(firstDestination, publicCard(msg.card1.code, firstDestination, context), context, msg.card1.code);
-      if (secondCard) remember(secondDestination, publicCard(msg.card2.code, secondDestination, context), context, msg.card2.code);
+      const rememberSwap = (source, {controller,location,sequence}) => {
+        // Spreading the raw destination would read the other card's code.
+        const loc = {controller,location,sequence,position:source.position};
+        remember(loc, publicCard(source.code, loc, context), context, source.code);
+      };
+      if (firstCard) rememberSwap(msg.card1, msg.card2);
+      if (secondCard) rememberSwap(msg.card2, msg.card1);
       break;
     }
     case MESSAGE.REMOVE_CARDS:
       for (const loc of msg.cards ?? []) {
         const destination = ref(loc);
+        takeTemporaryHosts(context,loc);
+        trackTransferHost(context, destination, null);
         forgetMovedLocation(loc, context); context.pendingSummons.delete(locKey(loc));
         if (destination) add({ type: 'move', from: destination, to: null, card: null, hidden: true });
       }

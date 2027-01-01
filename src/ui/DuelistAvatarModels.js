@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expandModelPart, mergeModelParts } from './ModelScreenLod.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from '../content/DuelistAvatarCatalog.js';
 import { createDuelistGestureController } from './DuelistAvatarGestures.js';
 
@@ -123,7 +123,7 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
     transform.updateMatrix();
     geometry.applyMatrix4(transform.matrix);
     if (geometry.index) {
-      const expanded = geometry.toNonIndexed();
+      const expanded = expandModelPart(geometry);
       geometry.dispose();
       geometry = expanded;
     }
@@ -351,9 +351,9 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
     const elbow = [side * (0.89 * broad), 3.35, side < 0 ? 0.26 : 0.03];
     const wrist = [side * (0.88 * broad), side < 0 ? 3.12 : 2.96, side < 0 ? 0.72 : 0.22];
     sphere(`shoulder-${side}`, animal ? palette.skin : palette.cloth, [shoulderX, 4.04, 0], [0.3, 0.3, 0.3]);
-    rod(`sleeve-${side}`, animal || shortSleeved ? palette.skin : palette.cloth, [shoulderX, 4.05, 0], elbow, 0.23, 0.21);
-    sphere(`elbow-${side}`, animal || shortSleeved ? palette.skin : palette.cloth, elbow, [0.2, 0.2, 0.2]);
-    rod(`forearm-${side}`, animal || shortSleeved || visual.outfitStyle === 'sport' || skirt ? palette.skin : palette.cloth, elbow, wrist, 0.16, 0.18);
+    rod(`sleeve-${side}`, animal || shortSleeved ? palette.skin : id === 'kaiba' ? palette.dark : palette.cloth, [shoulderX, 4.05, 0], elbow, 0.23, 0.21);
+    sphere(`elbow-${side}`, animal || shortSleeved ? palette.skin : id === 'kaiba' ? palette.dark : palette.cloth, elbow, [0.2, 0.2, 0.2]);
+    rod(`forearm-${side}`, animal || shortSleeved || visual.outfitStyle === 'sport' || skirt ? palette.skin : id === 'kaiba' ? palette.dark : palette.cloth, elbow, wrist, 0.16, 0.18);
     sphere(`hand-${side}`, handColor, wrist, [animal ? 0.24 : 0.18, 0.21, 0.13]);
     for (let finger = 0; finger < 4; finger += 1) {
       const x = wrist[0] + (finger - 1.5) * 0.052;
@@ -494,9 +494,12 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
       panel(`kaiba-red-coat-lining-${side}`, '#97363b',
         [[side * 0.22, 3.31], [side * 0.52, 3.29], [side * 0.9, 1.26], [side * 0.49, 1.13]], 0.035, 'cloth', 'matte', -0.174);
       for (let strap = 0; strap < 3; strap += 1) {
-        const y = 3.6 - strap * 0.155;
-        box(`forearm-${side}-kaiba-strap-${strap}`, palette.dark, [side * 0.86 * broad, y, side < 0 ? 0.49 : 0.18], [0.38, 0.095, 0.28]);
-        box(`forearm-${side}-kaiba-buckle-${strap}`, palette.metal, [side * 1.03 * broad, y, side < 0 ? 0.505 : 0.2], [0.079, 0.078, 0.032], undefined, 'body', 'metal');
+        const elbow = new THREE.Vector3(side * .89 * broad, 3.35, side < 0 ? .26 : .03);
+        const wrist = new THREE.Vector3(side * .88 * broad, side < 0 ? 3.12 : 2.96, side < 0 ? .72 : .22);
+        const at = elbow.clone().lerp(wrist, .18 + strap * .29);
+        const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, wrist.clone().sub(elbow).normalize()));
+        box(`forearm-${side}-kaiba-strap-${strap}`, '#30323c', at.toArray(), [0.38, 0.075, 0.31], turn.toArray().slice(0, 3));
+        box(`forearm-${side}-kaiba-buckle-${strap}`, palette.metal, [at.x + side * .17, at.y, at.z + .13], [0.079, 0.078, 0.032], undefined, 'body', 'metal');
       }
     }
     ring('kaiba-card-pendant-chain', '#4d423a', [0, 3.95, 0.21], 0.24, 0.013, [0.3, 0, 0], 'body', 'matte');
@@ -615,10 +618,17 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
     }
     for (let fringe = 0; fringe < 5; fringe += 1) {
       const x = (fringe - 2) * 0.17;
-      wedge(`star-fringe-${fringe}`, isYugi ? palette.gold : isYuma || id === 'yudias' || id === 'playmaker' || id === 'yuga' ? palette.hairAccent : palette.hair,
-        [x * 0.8, 5.48 + (fringe % 2) * 0.11, 0.3],
-        [x * (isYugi ? 1.46 : 1.36), isYugi && (fringe === 0 || fringe === 4) ? 4.61 : 5.05 - (fringe % 2) * 0.12, 0.43],
-        isYugi ? 0.27 : 0.24, isYugi ? 0.18 : 0.13);
+      if (isYugi) {
+        const bangs = [
+          [[-.2,5.42,.3],[-.39,4.62,.29],.19], [[-.04,5.56,.31],[-.23,5.03,.49],.24],
+          [[.08,5.5,.32],[.01,5.13,.53],.23], [[.16,5.49,.31],[.28,5.08,.46],.24],
+          [[.28,5.32,.26],[.4,4.64,.27],.18]
+        ];
+        const [base, tip, width] = bangs[fringe];
+        hairLock(`star-fringe-${fringe}`, palette.gold, base, tip, width, .1, .035,
+          [[base[0] * .6 + tip[0] * .4, (base[1] + tip[1]) / 2, .47]]);
+      } else wedge(`star-fringe-${fringe}`, isYuma || id === 'yudias' || id === 'playmaker' || id === 'yuga' ? palette.hairAccent : palette.hair,
+        [x * .8,5.48+(fringe%2)*.11,.3], [x*1.36,5.05-(fringe%2)*.12,.43], .24,.13);
     }
     if (isYugi) for (const side of [-1, 1]) {
       hairLock(`gold-fringe-ridge-${side}`, '#f4d56d', [side * 0.18, 5.52, 0.405], [side * 0.12, 5.0, 0.51], 0.055, 0.033, 0.025);
@@ -645,8 +655,9 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
       const long = hairStyle === 'short' ? 0.17 + variant * 0.005 : yusei ? 0.82 : jaden ? 0.37 : joey ? 0.2 : 0.54 + variant * 0.006;
       const tint = palette.hair;
       if (id === 'kaiba') {
-        hairLock(`swept-hair-${lock}`, tint, [x, 5.51 - Math.abs(x) * 0.22, -0.03],
-          [x + direction * 0.1, 5.08 - (1 - Math.abs(x)) * 0.17, 0.4 - Math.abs(x) * 0.1], 0.26, 0.19, 0.15);
+        hairLock(`swept-hair-${lock}`, tint, [x+.08,5.51-Math.abs(x)*.22,-.03],
+          [x-.045,4.89+Math.abs(x)*.38,.415-Math.abs(x)*.07], .22,.125,.095,
+          [[x+.04,5.29,.29],[x-.025,5.06,.435]]);
       } else if (joey) {
         hairLock(`swept-hair-${lock}`, tint, [x + 0.12, 5.47 - Math.abs(x) * 0.15, -0.07],
           [x - 0.23, 5.2 + Math.abs(x) * 0.1, 0.24], 0.33, 0.17, 0.09);
@@ -675,7 +686,8 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
     if (id === 'kaiba') for (let lock = 0; lock < 9; lock += 1) {
       const x = (lock - 4) * 0.083;
       hairLock(`kaiba-combed-fringe-${lock}`, lock % 2 ? '#704b30' : palette.hair,
-        [x - 0.04, 5.42, 0.28], [x + 0.03, 4.94 + Math.abs(x) * 0.3, 0.428], 0.086, 0.025, 0.04);
+        [x+.075,5.42,.28], [x-.04,4.9+Math.abs(x)*.38,.437], .062,.018,.02,
+        [[x+.055,5.23,.38],[x-.02,5.04,.446]]);
     }
     if (id === 'kaiba') for (let lock = 0; lock < 7; lock += 1) {
       const x = (lock - 3) * 0.105;
@@ -688,6 +700,14 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
       for (let lock = 0; lock < 3; lock += 1) hairLock(`jaden-rear-flare-${side}-${lock}`, palette.hair,
         [side * 0.12, 5.46 - lock * 0.19, -0.24], [side * (0.71 - lock * 0.06), 5.65 - lock * 0.27, -0.27 - lock * 0.04], 0.43 - lock * 0.05, 0.3, -0.12);
       hairLock(`jaden-nape-tip-${side}`, palette.hair, [side * 0.21, 4.94, -0.35], [side * 0.22, 4.62, -0.24], 0.25, 0.19, -0.1);
+    }
+    if (joey) {
+      hairLock('joey-swept-angular-crown', palette.hair, [-.23,5.25,-.13], [.64,5.35,.035], .46,.38,0,
+        [[-.02,5.4,-.06],[.35,5.43,.035]]);
+      for (const [lock,base,tip,width] of [
+        [0,[-.39,5.25,.04],[-.54,5.66,.08],.3], [1,[-.05,5.46,-.15],[.02,5.64,-.08],.32],
+        [2,[.23,5.44,-.13],[.67,5.43,-.02],.3], [3,[.41,5.22,-.05],[.79,5.17,.02],.28]
+      ]) hairLock('joey-crown-point-'+lock,palette.hair,base,tip,width,.23,.025);
     }
     if (joey) for (const side of [-1, 1]) hairLock(`joey-back-lock-${side}`, palette.hair,
       [side * 0.39, 5.24, -0.28], [side * 0.59, 4.8, -0.1], 0.33, 0.21, -0.08);
@@ -973,7 +993,7 @@ export function createDuelistAvatarModel(avatarIdOrProfile, { owner = 'player', 
   let triangles = 0;
   for (const [key, pieces] of batches) {
     const [stage, material] = key.split(':');
-    const geometry = mergeGeometries(pieces, false);
+    const geometry = mergeModelParts(pieces);
     pieces.forEach(piece => piece.dispose());
     if (!geometry) throw new Error(`Cannot merge duelist geometry: ${key}`);
     geometry.computeBoundingBox();

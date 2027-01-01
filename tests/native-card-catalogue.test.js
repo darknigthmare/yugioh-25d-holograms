@@ -104,7 +104,7 @@ function jpegDimensions(bytes) {
 }
 
 test('two Trap Monster illustrations are exact local source JPEGs with pinned bytes, dimensions and metadata', async () => {
-  assert.equal(Object.keys(NATIVE_CARD_REFERENCE_ART).length, 145);
+  assert.equal(Object.keys(NATIVE_CARD_REFERENCE_ART).length, 228);
   assert.ok(['26905245', '28649820'].every(code => NATIVE_CARD_REFERENCE_ART[code]));
   assert.ok(Object.isFrozen(NATIVE_CARD_REFERENCE_ART));
   const hashes = {

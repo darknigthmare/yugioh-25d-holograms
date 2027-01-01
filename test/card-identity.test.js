@@ -66,7 +66,7 @@ test('the card index resolves only catalogue entries, has no extra game cards an
   assert.deepEqual([ids.size,official,cids.size,tcgOfficial,french,passwords.size,custom,printed,tcgEditions,total,editions.size],
     [14356,14350,14348,13848,14016,14350,125,14240,13849,73585,73497]);
   for (const [k,n] of Object.entries({officialLinks:official,tcgLinks:tcgOfficial,frNames:french,
-    printNumbers:passwords.size,editionCodes:printed,tcgCodes:tcgEditions,art:498,scans:406})) {
+    printNumbers:passwords.size,editionCodes:printed,tcgCodes:tcgEditions,art:578,scans:486})) {
     assert.equal(snapshot.metrics.find(row=>row[0]===k)[2],n);
   }
 });

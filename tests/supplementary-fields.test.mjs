@@ -18,7 +18,7 @@ const extra = supplementaryFields(resources, toolkit);
 const all = [...FIELD_SPELL_COVERAGE, ...extra];
 const search = (query, status = 'all') => filterFieldSpellCoverage({ query, status, engine:'native' }, all);
 
-test('the 344 Field records cover the local catalogue exactly once while retaining 339 illustrations', () => {
+test('the 344 Field records cover the local catalogue exactly once with their 344 illustrations', () => {
   const expected = new Set();
   for (const id of resources.cards.keys()) {
     const card = toolkit.createNativeCardTemplate(resources, id);
@@ -27,7 +27,7 @@ test('the 344 Field records cover the local catalogue exactly once while retaini
   assert.equal(expected.size, 344);
   assert.equal(all.length, expected.size);
   assert.deepEqual(new Set(all.map(card => card.cardId)), expected);
-  assert.equal(all.filter(card => card.sourceArtUrl).length, 339);
+  assert.equal(all.filter(card => card.sourceArtUrl).length, 344);
   assert.equal(search('', 'outside').length, 15);
   assert.equal(search('', 'forbidden').length, 2);
   assert.equal(search('', 'eligible').length, 327);
@@ -35,6 +35,9 @@ test('the 344 Field records cover the local catalogue exactly once while retaini
   assert.equal(search('', 'playable').length, 344);
   assert.equal(search('', 'three-plus').length, 344);
   assert.equal(search('', 'native-effect-tested').length, 344);
+  assert.equal(search('', 'modeled').length, 344);
+  assert.equal(search('', 'source-reconstructed').length, 344);
+  assert.equal(search('', 'pending-model').length, 0);
   assert.equal(search('', 'pending-rules').length, 0);
 });
 
@@ -42,14 +45,18 @@ test('each extra entry uses only the linked text, IDs, title and real edition fr
   assert.equal(extra.length, 5);
   for (const card of extra) {
     const { cardId, identity } = card;
-    assert.equal(card.textOnly, true);
+    assert.equal(card.textOnly, false);
+    assert.equal(card.hasDedicatedGeometry,true);
+    assert.equal(card.hasInspectedGeometry,true);
+    assert.equal(card.hasSourceReconstructedGeometry,true);
+    assert.ok(card.motifs.length>=2);
     assert.equal(card.tcgLimit, null);
     assert.equal(toolkit.createNativeTcgCardTemplate(resources, cardId), null);
     assert.equal(card.effectText, resources.metadata.get(+cardId).description);
     assert.equal(card.reference.official, true);
     assert.equal(new URL(card.reference.url).searchParams.get('cid'), String(identity.cid));
-    assert.equal(card.sourceArtUrl, null);
-    assert.equal(getNativeCardReferenceArt(cardId), null);
+    assert.equal(card.sourceArtUrl, `/environments/field-art/${cardId}.jpg`);
+    assert.equal(getNativeCardReferenceArt(cardId).cardId,cardId);
     assert.equal(getLocalCardImagePath(cardId, 'small'), null);
     assert.equal(hasArtwork(cardId), false);
     assert.match(identity.passcode, /^\d{8}$/);
@@ -72,6 +79,9 @@ test('an offline response can be retried and a stale load cannot reopen a closed
   assert.equal(view.expand.hidden, false);
   assert.match(view.emptyMessage.textContent, /illustré/);
   assert.equal(view.drawn, undefined);
+  const local = {...view, scope:{value:'illustrated'}};
+  await FieldSpellAtlas.prototype.loadSupplement.call(local);
+  assert.equal(local.drawn,true);
   view.loadCatalogue = async () => ({ resources, toolkit });
   const held = FieldSpellAtlas.prototype.loadSupplement.call(view);
   FieldSpellAtlas.prototype.close.call(view);
@@ -79,7 +89,9 @@ test('an offline response can be retried and a stale load cannot reopen a closed
   assert.equal(view.supplement, undefined);
   assert.equal(view.drawn, undefined);
   view.visible = true;
-  await FieldSpellAtlas.prototype.loadSupplement.call(view);
+  const loading = FieldSpellAtlas.prototype.loadSupplement.call(view);
+  view.generation++; // A search changes the current selection.
+  await loading;
   assert.equal(view.drawn, true);
   assert.equal(view.supplement.length, 5);
 });

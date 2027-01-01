@@ -1,0 +1,122 @@
+{
+  "width": 390,
+  "presentationOnly": true,
+  "lifeStyles": [
+    {
+      "id": "tcg",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 97.265625,
+          "height": 35,
+          "fit": "0.8"
+        },
+        {
+          "width": 97.265625,
+          "height": 35,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "dm",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 76.46875,
+          "height": 31,
+          "fit": "0.8"
+        },
+        {
+          "width": 76.46875,
+          "height": 31,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "gx",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 73.453125,
+          "height": 31,
+          "fit": "0.8"
+        },
+        {
+          "width": 73.453125,
+          "height": 31,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "5ds",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 72.46875,
+          "height": 31,
+          "fit": "0.8"
+        },
+        {
+          "width": 72.46875,
+          "height": 31,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "zexal",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 72.46875,
+          "height": 31,
+          "fit": "0.8"
+        },
+        {
+          "width": 72.46875,
+          "height": 31,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "dm-tv",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 100,
+          "height": 77.59375,
+          "fit": "0.8"
+        },
+        {
+          "width": 100,
+          "height": 77.59375,
+          "fit": "0.8"
+        }
+      ]
+    }
+  ],
+  "nativeLPUnchanged": true,
+  "errors": []
+}

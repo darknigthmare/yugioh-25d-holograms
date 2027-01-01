@@ -1,0 +1,25 @@
+#city-modal[data-view=tag] .city-layer{background:#07121df5;overflow:auto;align-items:flex-start}
+#city-modal .tag-panel{width:min(1200px,100%);margin:auto;padding:clamp(10px,2vw,24px);color:#e8f4ff;box-sizing:border-box}
+#city-modal .tag-panel header,#city-modal .tag-panel nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+#city-modal .tag-panel header{justify-content:space-between}#city-modal .tag-panel button{min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+#city-modal .tag-panel input,#city-modal .tag-panel select{min-height:44px;max-width:100%;background:#10273a;color:white;padding:6px;border:1px solid #6b95ad;border-radius:6px}
+#city-modal .tag-seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#city-modal .tag-seats label{display:grid;gap:6px}
+#city-modal .tag-board{display:grid;gap:12px}#city-modal .tag-field{padding:10px;border:1px solid #527b91;border-radius:12px;background:#0d2435}
+#city-modal .tag-field h3{margin:0 0 8px}#city-modal .tag-field h3 small{font-size:.75em;font-weight:400}#city-modal .tag-zones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px 0}
+#city-modal .tag-card{min-height:60px;border:1px solid #4d7e90;border-radius:5px;background:#173c4f;padding:5px;display:flex;flex-direction:column;justify-content:center;gap:4px;overflow-wrap:anywhere;font-size:12px;min-width:0}
+#city-modal .tag-card.facedown{background:repeating-linear-gradient(45deg,#462b1b,#462b1b 5px,#291d21 6px,#291d21 10px)}
+#city-modal .tag-card small{font-size:10px}#city-modal .tag-card button{padding:5px;font-size:11px;width:100%}#city-modal .tag-hand{display:flex;gap:6px;flex-wrap:wrap}#city-modal .tag-hand .tag-card{width:125px;min-height:90px}
+#city-modal .tag-options{display:flex;flex-wrap:wrap;gap:7px}#city-modal .tag-choice{padding:10px;border:1px solid #d5b561;background:#173247;border-radius:10px;position:relative}
+#city-modal .tag-hint{font-size:12px;color:#b1c7d4}#city-modal .tag-panel details{padding:8px 0}#city-modal .tag-panel summary{cursor:pointer;min-height:40px}
+@media(max-width:600px){#city-modal .tag-zones{gap:3px}#city-modal .tag-card{font-size:11px}#city-modal .tag-seats{grid-template-columns:1fr}#city-modal .tag-field{padding:7px}#city-modal .tag-hand .tag-card{width:calc(50% - 6px);box-sizing:border-box}#city-modal .tag-panel nav>button{flex:1 1 125px}}
+
+#city-modal .tag-card img{width:100%;max-height:90px;object-fit:cover;border-radius:3px}
+
+#city-modal .tag-shared{text-align:center;padding:8px 0}#city-modal .tag-shared h3{margin:0 0 8px;font-size:14px}#city-modal .tag-shared-zones{display:grid;grid-template-columns:repeat(2,minmax(0,150px));justify-content:center;gap:clamp(16px,5vw,70px)}#city-modal .tag-shared-zones .tag-card{min-height:85px}#city-modal .tag-field-spell>.tag-card{max-width:145px}#city-modal .tag-field-spell:has(button)>summary{color:#e5cd85}
+#city-modal .tag-card img{aspect-ratio:1}
+#city-modal .tag-field h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#city-modal .tag-field h3 small{display:block}
+.tag-panel .lp-display-wrapper{display:grid;place-items:center;min-width:76px;padding:5px 8px;box-sizing:border-box;font-variant-numeric:tabular-nums;background:#092235;border:1px solid #82adbf}
+.tag-panel .lp-value{font-size:clamp(20px,3vw,30px);white-space:nowrap;line-height:1.15}
+.tag-panel[data-duel-display=dm-tv] .lp-display-wrapper{--tv-width:100px;min-width:0;padding:0;background:#233d7f;border:2px solid #9fa4aa}
+.tag-panel[data-duel-display=dm-tv] .lp-value{font-size:clamp(10px,calc(38cqw * var(--lp-fit,1)),95px);line-height:1}

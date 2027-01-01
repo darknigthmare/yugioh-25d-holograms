@@ -4,6 +4,9 @@ import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs'
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { galleryCatalogue, galleryResults, galleryPage, galleryType } from '../src/ui/MonsterGalleryCatalogue.js';
 import { SEALED_CARD_IDS } from '../src/sealed/Products.js';
+import { PEGASUS_CARD_REFERENCE_ART } from '../src/core/native/PegasusCardReferenceArt.js';
+import {RIDING_CARD_REFERENCE_ART} from '../src/core/native/RidingCardReferenceArt.js';
+import {KINGDOM_CARD_REFERENCE_ART} from '../src/core/native/KingdomCardReferenceArt.js';
 import { galleryPaths, galleryOrigin, artworkFirst } from '../src/ui/GalleryArtwork.js';
 
 test('gallery jumps only to valid pages and translates types without changing the native key', () => {
@@ -64,17 +67,18 @@ test('gallery enumerates canonical monsters, without invented artwork or synthet
   }
   assert.equal(galleryResults(cards, { query: 'demon', race: 'Fiend' }).length, 920);
   const compared = galleryResults(cards, { source: 'front' });
-  assert.equal(compared.length, 51);
-  assert.deepEqual(compared, cards.filter(({ card }) => SEALED_CARD_IDS.includes(Number(card.id))));
+  assert.equal(compared.length, 106);
+  assert.deepEqual(compared, cards.filter(({ card }) => SEALED_CARD_IDS.includes(Number(card.id))
+    || Object.hasOwn(PEGASUS_CARD_REFERENCE_ART, card.id)||Object.hasOwn(RIDING_CARD_REFERENCE_ART,card.id)||Object.hasOwn(KINGDOM_CARD_REFERENCE_ART,card.id)));
   for (const {card} of compared) {
     assert.ok(galleryPaths(card.id).front);
     assert.ok(galleryPaths(card.id).crop);
   }
   const cover = artworkFirst(cards);
   assert.equal(cover.length, cards.length);
-  assert.ok(cover.slice(0,105).every(e => galleryOrigin(e.card.id) !== 'missing'));
-  assert.ok(cover.slice(105).every(e => galleryOrigin(e.card.id) === 'missing'));
-  assert.deepEqual(cover.slice(0,105), galleryResults(cards, {source:'illustrated'}));
+  assert.ok(cover.slice(0,160).every(e => galleryOrigin(e.card.id) !== 'missing'));
+  assert.ok(cover.slice(160).every(e => galleryOrigin(e.card.id) === 'missing'));
+  assert.deepEqual(cover.slice(0,160), galleryResults(cards, {source:'illustrated'}));
   const tcg = galleryResults(cards, { mode: 'tcg' });
   assert.ok(tcg.every(({ card }) => toolkit.createNativeTcgCardTemplate(resources, card)?.tcgCopyLimit > 0));
   const direct = galleryResults(cards, { query: '00102380' });

@@ -54,7 +54,35 @@ export function populateSummonProcedure({ options, profile, group, animated, mes
     return layer;
   }
 
-  if (profile.shape === 'fusion' && amount(detail.strands, 12)) {
+  if (profile.shape === 'ritual' && amount(detail.offerings,12)) {
+    const seal = circle('ritual-gate',1.22,origin,true,brightMaterial);
+    animated.push(t => { seal.position.y = .12+t*1.72; seal.scale.setScalar(.76+.3*pulse(t)); });
+    instances('ritual-offerings',new THREE.OctahedronGeometry(.23),detail.offerings,material,(t,i,a) => {
+      const r = 1.46*(1-t*t);
+      pose.position.set(Math.cos(a+TAU*t)*r,.24+2*t,Math.sin(a+TAU*t)*r);
+      pose.rotation.y = a+TAU*t;
+      pose.scale.y = 2.3*pulse(t);
+    });
+  } else if (profile.shape === 'summon' && amount(detail.tributes,5)) {
+    material.color.set('#ffb240');
+    instances('tribute-pillars',new THREE.CylinderGeometry(.08,.38,1,8),detail.tributes,brightMaterial,(t,i,a) => {
+      const r = 1.15*(1-t*t);
+      const h = 3.3*pulse(t);
+      pose.position.set(r*Math.cos(a),.18+h/2,r*Math.sin(a));
+      pose.scale.y = h;
+    });
+    const crown = circle('tribute-crown',1.19,origin,true,material);
+    animated.push(t => { crown.position.y = .16+2.55*t; crown.scale.setScalar(1.27-.62*t); });
+  } else if (profile.shape === 'summon' && detail.token === true) {
+    instances('token-assembly',new THREE.OctahedronGeometry(.19),6,material,(t,i,a) => {
+      const r = 1.3*(1-t);
+      pose.position.set(r*Math.cos(a+t*TAU),.15+1.5*t,r*Math.sin(a+t*TAU));
+      pose.rotation.y = t*TAU;
+      pose.scale.setScalar(pulse(t));
+    });
+    const halo = circle('token-birth',.87,origin,true,brightMaterial);
+    animated.push(t => { halo.position.y = .15+1.33*t; halo.scale.setScalar(.32+pulse(t)); });
+  } else if (profile.shape === 'fusion' && amount(detail.strands, 12)) {
     material.color.set('#912cfd');
     brightMaterial.color.set('#ff9f28');
     // One incoming trail per observed public Fusion material. The endpoints

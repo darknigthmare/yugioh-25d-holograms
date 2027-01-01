@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
 import { getCardImageUrl } from '../src/cards.js';
+import {getNativeCardReferenceArt} from '../src/core/native/NativeCardReferenceArt.js';
 import { sigilCatalogue, sigilResults, printedId } from '../src/ui/SigilCatalogue.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
 import { activationKinds, activationKind, publicActivation, playActivationNotes, animateBoardActivation } from '../src/ui/SpellTrapEffects.js';
@@ -14,18 +15,23 @@ const catalogue = sigilCatalogue(resources,toolkit);
 const filter = options => sigilResults(catalogue, options);
 const missing = filter({source:'missing'});
 const art = filter({source:'front'});
+test('printed numbers use the real Konami identity rather than a prerelease simulator code',()=>{
+  assert.equal(printedId({id:'101403062'}),'19832229');
+  assert.equal(printedId({id:'101403071'}),'06771402');
+  assert.equal(printedId({id:'999999999'}),'');
+});
 
 test('unillustrated spells and traps keep their printed data and TCG restrictions', () => {
   assert.equal(catalogue.length,14356-9375);
-  assert.equal(art.length,355);
-  assert.equal(missing.length,4588);
-  assert.equal(filter({family:'trap',source:'missing'}).length,2068);
-  assert.equal(filter({family:'spell',source:'missing'}).length,2520);
-  assert.equal(filter({format:'legal',source:'missing'}).length,4445);
-  assert.equal(filter({format:'out',source:'missing'}).length,104);
+  assert.equal(art.length,380);
+  assert.equal(missing.length,4563);
+  assert.equal(filter({family:'trap',source:'missing'}).length,2057);
+  assert.equal(filter({family:'spell',source:'missing'}).length,2506);
+  assert.equal(filter({format:'legal',source:'missing'}).length,4425);
+  assert.equal(filter({format:'out',source:'missing'}).length,99);
   assert.equal(filter({format:'banned',source:'missing'}).length,39);
-  assert.equal(filter({format:'limited',source:'missing'}).length,45);
-  assert.equal(filter({family:'spell',race:'Field',source:'missing'}).length,5);
+  assert.equal(filter({format:'limited',source:'missing'}).length,44);
+  assert.equal(filter({family:'spell',race:'Field',source:'missing'}).length,0);
   assert.equal(filter({family:'trap',race:'Field'}).length,0);
   assert.equal(filter({query:'00000483'})[0].card.id,'483');
   assert.equal(filter({query:'483'})[0].card.id,'483');
@@ -37,7 +43,7 @@ test('unillustrated spells and traps keep their printed data and TCG restriction
     const path = getCardImageUrl(card.id);
     assert.notEqual(path,'/custom-card-back.png');
     assert.ok(existsSync(new URL('../public'+path,import.meta.url)));
-    assert.equal(printedId(card),card.id.padStart(8, "0"));
+    assert.equal(printedId(card),getNativeCardReferenceArt(card.id)?.printedPasscode??card.id.padStart(8,"0"));
   }
 });
 

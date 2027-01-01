@@ -5,6 +5,7 @@ import { cardIdentity, normalizeCardSearch, officialSearch } from './CardIdentit
 import { getInspectionImageUrl } from '../cards.js';
 import bundled from './BundledArtwork.json' with { type: 'json' };
 import { tokenFrenchNameById, tokenPrintedNameById, tokenEffectNameEnById } from './TokenNames.js';
+import { TOKEN_GAME_REFERENCES } from './TokenGameReferences.js';
 
 export const TOKEN_ATLAS_PAGE_SIZE = 24;
 const KIND_LABELS = Object.freeze({ duel: 'Jeton de Duel', decorative: 'Carte Jeton imprimée' });
@@ -73,6 +74,20 @@ export function tokenAtlasPrint(presentationId) {
   const printed = printedCards.get(profile.referenceArtPath);
   if (!printed || !Number.isInteger(printed.imageId)) return null;
   return { path: `/tokens/cards/${printed.imageId}.jpg`, caption: 'Carte Jeton complète', kind: 'card' };
+}
+
+export function tokenAtlasGameReference(presentationId) {
+  const profile = getTokenPresentationProfile(presentationId);
+  return profile?.kind === 'duel' ? TOKEN_GAME_REFERENCES[profile.cardId] ?? null : null;
+}
+
+function gameReferenceMarkup(profile) {
+  const reference = tokenAtlasGameReference(profile.presentationId);
+  if (!reference) return '';
+  return `<details class="token-atlas-game-reference"><summary>Voir le visuel répertorié dans ${escapeHtml(reference.game)}</summary>
+    <figure><img loading="lazy" src="${escapeHtml(reference.assetPath)}" alt="Visuel ${escapeHtml(reference.game)} · ${escapeHtml(profile.name)}">
+    <figcaption>Version de jeu vidéo : peut reprendre la carte génératrice ou une représentation propre au jeu.</figcaption></figure>
+    <a href="${escapeHtml(reference.sourcePage)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Référence du visuel</a></details>`;
 }
 
 // These two print records have no CDB alias. The CDB text and characteristics
@@ -378,6 +393,7 @@ function information(profile) {
     ${tokenFrenchName(profile) ? `<p class="token-atlas-secondary">${escapeHtml([tokenEffectNameEnById(profile.code),profile.name].filter(Boolean).join(' · '))}</p>` : ''}
     ${tokenPrintedNameById(profile.code) ? `<p class="token-atlas-secondary">Nom imprimé · ${escapeHtml(tokenPrintedNameById(profile.code))}</p>` : ''}
     <div id="token-atlas-media">${referenceMarkup(profile, !duel)}</div>
+    ${gameReferenceMarkup(profile)}
     ${subjects.length ? `<p class="token-atlas-subjects">${escapeHtml(subjects.join(' · '))}</p>` : ''}
     ${stats(profile)}
     <p class="token-atlas-kind-description">${description}</p>

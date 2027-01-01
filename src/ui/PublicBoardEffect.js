@@ -2,7 +2,7 @@
 // Reconstruct only the visible address. Never forward a card, hand index,
 // overlay index, pile ordinal, native query, or mutable game reference.
 const fields = Object.freeze({ main: 5, extra: 2, spell: 5, field: 1, pendulum: 2 });
-const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'counter-change', 'discard']);
+const effects = new Set(['target', 'cancel-target', 'equip', 'chain-negated', 'chain-resolve', 'counter-change', 'discard', 'token-use', 'token-departure', 'xyz-transfer']);
 const arrivals = Object.freeze({ graveyard: 'graveyard', banished: 'banish', 'extra-deck': 'extra-return' });
 const deckPile = zone => zone === 'deck' || zone === 'extra-deck';
 const fieldZone = zone => typeof zone === 'string' && Object.hasOwn(fields, zone);
@@ -95,16 +95,40 @@ export function publicPileArrival(event) {
     if (event.publicDiscard !== true || !['player', 'opponent'].includes(event.target)) return null;
     return Object.freeze({ kind: 'discard', anchor: Object.freeze({ owner: event.target, zoneType: 'graveyard' }) });
   }
-  if (event.type !== 'move' || event.hidden !== false || event.faceDown !== false || concealed(event.to)) return null;
+  if (event.type !== 'move' || event.nativeMassMove || event.hidden !== false || event.faceDown !== false || concealed(event.to)) return null;
   const { owner, zoneType } = event.to ?? {};
   if (!['player', 'opponent'].includes(owner) || typeof zoneType !== 'string' || !Object.hasOwn(arrivals, zoneType)) return null;
   const kind = zoneType === 'graveyard' && event.nativeDiscard === true ? 'discard' : arrivals[zoneType];
   return Object.freeze({ kind, anchor: Object.freeze({ owner, zoneType }) });
 }
 
+// Only confirmed departures carry a public Token receipt. Its former
+// address is sufficient even when another monster has taken that slot.
+const tokenUses = new Set(['tribute','cost','release','link','synchro','fusion','ritual']);
+function tokenDeparture(event) {
+  if (event.hidden !== false || event.faceDown !== false || !['main','extra'].includes(event.zoneType)) return null;
+  const anchor = address(event);
+  if (!anchor || anchor.owner !== event.target) return null;
+  const use = event.type === 'token-use' ? event.nativeTokenUse : null;
+  if (event.type === 'token-use' ? !tokenUses.has(use) : event.nativeTokenEffect !== true) return null;
+  const card = event.card;
+  if (!card || concealed(card) || card.isToken !== true || card.isSetFaceDown !== false || card.controllerId !== anchor.owner) return null;
+  return Object.freeze({ kind:'token-' + (use || 'departure'), anchor });
+}
+
 export function publicBoardEffect(event) {
   if (!isBoardEffectEvent(event)) return null;
   const type = event.type;
+  if (type === 'xyz-transfer') {
+    if (event.nativeTransfer !== true || event.hidden !== false || event.faceDown !== false
+      || event.nativeDestroyed) return null;
+    const source = address(event.from), anchor = address(event.to);
+    if (![source, anchor].every(host => ['main','extra'].includes(host?.zoneType))) return null;
+    if (source.zoneType === anchor.zoneType && source.zoneIndex === anchor.zoneIndex
+      && (source.owner === anchor.owner || anchor.zoneType === 'extra')) return null;
+    return Object.freeze({ kind:type, source, anchor });
+  }
+  if (type === 'token-use' || type === 'token-departure') return tokenDeparture(event);
   if (type === 'toggle-position' || (type === 'move' && event.nativeMaterial)) {
     const signal = publicMonsterSignal(event);
     if (!signal || !event.card || concealed(event.card)) return null;
@@ -125,6 +149,14 @@ export function publicBoardEffect(event) {
     const arrival = publicPileArrival(event);
     if (type === 'move' && arrival && (!event.card || concealed(event.card))) return null;
     return arrival;
+  }
+  if (type === 'chain-resolve') {
+    // A solved link confirms resolution only. It does not imply that its
+    // target still exists or that the operation was applied.
+    if (event.stage !== 'resolved' || event.negated !== false || !validLink(event.linkNumber)) return null;
+    const anchor = address(event, true);
+    if (!anchor || !event.card || concealed(event.card)) return null;
+    return Object.freeze({ kind:'resolve', anchor, linkNumber:event.linkNumber });
   }
   if (type === 'chain-negated') {
     const anchor = address(event, true);
@@ -156,7 +188,7 @@ export function publicBoardEffect(event) {
 export function boardEffectKey(effect, chainSequence) {
   if (!effect?.linkNumber) return null;
   const base = `board:${chainSequence}:${effect.linkNumber}`;
-  if (effect.kind !== 'target') return `${base}:negation`;
+  if (effect.kind !== 'target') return `${base}:outcome`;
   const { owner, zoneType, zoneIndex } = effect.anchor;
   return `${base}:target:${zoneType === 'extra' ? 'shared' : owner}:${zoneType}:${zoneIndex ?? ''}`;
 }

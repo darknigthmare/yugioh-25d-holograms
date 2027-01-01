@@ -12,6 +12,7 @@ import {
   FIELD_ENVIRONMENT_GEOMETRY_BUDGET
 } from './FieldEnvironmentGeometry.js';
 import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
+import { SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES } from './FieldEnvironmentSupplementaryReferences.js';
 import {
   FIELD_SPELL_RUNTIME_MANIFEST,
   FIELD_SPELL_RUNTIME_MANIFEST_COUNT
@@ -571,18 +572,30 @@ for (const runtimeEntry of FIELD_SPELL_RUNTIME_MANIFEST) {
 export const FIELD_SPELL_DEDICATED_BACKDROP_URL_BY_CARD_ID = Object.freeze(
   dedicatedBackdropUrlByCardId
 );
+const supplementaryEnvironments=new Map(Object.values(SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES).map(profile=>{
+  const reference=getFieldSpellReferenceArtEntry(profile.cardId),palette=profile.palette;
+  return [profile.cardId,freezeEnvironment({
+    ...FIELD_ENVIRONMENT_REGISTRY[profile.family],associatedCardIds:[profile.cardId],fieldSpellCardId:profile.cardId,
+    displayName:profile.name,referenceArt:reference,backdropUrl:reference.assetPath,fallbackBackdropUrl:reference.assetPath,
+    backdropFit:'contain',backdropFilter:'none',environmentTint:palette.ground,accentColor:palette.accent,
+    lighting:{...FIELD_ENVIRONMENT_REGISTRY[profile.family].lighting,ambient:palette.ground,directional:palette.foam},
+    fog:{...FIELD_ENVIRONMENT_REGISTRY[profile.family].fog,color:palette.wood},
+    surfacePalette:{ground:palette.ground,platform:palette.stone,background:palette.wood,rail:palette.accent}
+  })];
+}));
+const geometryEnvironments=new Map([...environmentByCardId,...supplementaryEnvironments]);
 export const FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE = Object.freeze({
-  count: [...environmentByCardId.values()].filter(
+  count: [...geometryEnvironments.values()].filter(
     environment => environment.geometryProfile.hasDedicatedLandmark
   ).length,
-  cardIds: Object.freeze([...environmentByCardId.entries()]
+  cardIds: Object.freeze([...geometryEnvironments.entries()]
     .filter(([, environment]) => environment.geometryProfile.hasDedicatedLandmark)
     .map(([cardId]) => cardId)
     .sort((left, right) => Number(left) - Number(right))),
-  inspectedReferenceArtCount: [...environmentByCardId.values()].filter(
+  inspectedReferenceArtCount: [...geometryEnvironments.values()].filter(
     environment => environment.geometryProfile.inspectedArt
   ).length,
-  inspectedReferenceCardIds: Object.freeze([...environmentByCardId.entries()]
+  inspectedReferenceCardIds: Object.freeze([...geometryEnvironments.entries()]
     .filter(([, environment]) => environment.geometryProfile.inspectedArt)
     .map(([cardId]) => cardId)
     .sort((left, right) => Number(left) - Number(right))),
@@ -638,7 +651,9 @@ export function getFieldEnvironment(environmentId) {
 }
 
 export function getFieldEnvironmentForCardId(cardId) {
-  return environmentByCardId.get(normalizeCardId(cardId)) || null;
+  const id=normalizeCardId(cardId),known=environmentByCardId.get(id);
+  if(known)return known;
+  return supplementaryEnvironments.get(id)||null;
 }
 
 function getCardFromCandidate(candidate) {
@@ -668,25 +683,16 @@ function readFiniteSequence(candidate, card) {
   return Number.NEGATIVE_INFINITY;
 }
 
+function concealedField(state) {
+  return state?.hidden === true || state?.isHidden === true || state?.private === true
+    || state?.redacted === true || state?.concealed === true
+    || state?.public === false || state?.isPublic === false
+    || state?.isSetFaceDown === true || state?.isFaceDown === true || state?.faceDown === true
+    || ['hidden','private'].includes(String(state?.visibility ?? '').trim().toLowerCase());
+}
+
 function isCandidateFaceUpAndResolved(candidate, card) {
   const states = [candidate, card];
-  if (states.some(state => (
-    state?.hidden === true
-    || state?.redacted === true
-    || state?.concealed === true
-    || state?.public === false
-    || String(state?.visibility ?? '').trim().toLowerCase() === 'hidden'
-    || String(state?.visibility ?? '').trim().toLowerCase() === 'private'
-  ))) {
-    return false;
-  }
-  if (states.some(state => (
-    state?.isSetFaceDown === true
-    || state?.isFaceDown === true
-    || state?.faceDown === true
-  ))) {
-    return false;
-  }
   if (states.some(state => (
     state?.activationPending === true
     || state?.isPendingActivation === true
@@ -786,17 +792,15 @@ function collectActiveCandidates(gameState) {
   const seenStableKeys = new Set();
 
   for (const entry of collectRawCandidates(gameState)) {
+    // Reject a redacted wrapper before touching its card, then validate
+    // resolution and visibility before reading any identity or passcode.
+    if (concealedField(entry.candidate)) continue;
     const card = getCardFromCandidate(entry.candidate);
-    if (!card || seenObjects.has(card)) continue;
-
-    const cardId = normalizeCardId(card.id ?? card.cardId ?? card.passcode);
-    if (
-      !cardId
-      || !isFieldSpellCandidate(entry.candidate, card)
+    if (!card || seenObjects.has(card) || concealedField(card)
       || !isCandidateFaceUpAndResolved(entry.candidate, card)
-    ) {
-      continue;
-    }
+      || !isFieldSpellCandidate(entry.candidate, card)) continue;
+    const cardId = normalizeCardId(card.id ?? card.cardId ?? card.passcode);
+    if (!cardId) continue;
 
     const sequence = readFiniteSequence(entry.candidate, card);
     const uid = String(card.uid ?? card.instanceId ?? '').trim();

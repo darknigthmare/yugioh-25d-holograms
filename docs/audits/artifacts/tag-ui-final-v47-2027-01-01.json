@@ -1,0 +1,110 @@
+[
+  {
+    "width": 390,
+    "flat": false,
+    "participants": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "firstFourTurns": [
+      {
+        "turn": 1,
+        "seat": 0
+      },
+      {
+        "turn": 2,
+        "seat": 2
+      },
+      {
+        "turn": 3,
+        "seat": 1
+      },
+      {
+        "turn": 4,
+        "seat": 3
+      }
+    ],
+    "decisions": 34,
+    "normalSummoners": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "linkTeams": [
+      0,
+      1
+    ],
+    "placements": 6,
+    "extraPlacements": 2,
+    "sharedExtras": 2,
+    "attacks": 1,
+    "attackComplete": true,
+    "keyboard": false,
+    "continuityChecks": 10,
+    "humanResponses": 34,
+    "automaticPasses": 76,
+    "resume": true,
+    "export": true,
+    "imported": true,
+    "curtainPrivate": true,
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "flat": false,
+    "participants": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "firstFourTurns": [
+      {
+        "turn": 1,
+        "seat": 0
+      },
+      {
+        "turn": 2,
+        "seat": 2
+      },
+      {
+        "turn": 3,
+        "seat": 1
+      },
+      {
+        "turn": 4,
+        "seat": 3
+      }
+    ],
+    "decisions": 34,
+    "normalSummoners": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "linkTeams": [
+      0,
+      1
+    ],
+    "placements": 6,
+    "extraPlacements": 2,
+    "sharedExtras": 2,
+    "attacks": 1,
+    "attackComplete": true,
+    "keyboard": true,
+    "continuityChecks": 10,
+    "humanResponses": 34,
+    "automaticPasses": 76,
+    "resume": true,
+    "export": true,
+    "imported": true,
+    "curtainPrivate": true,
+    "circuitPreserved": true,
+    "errors": []
+  }
+]

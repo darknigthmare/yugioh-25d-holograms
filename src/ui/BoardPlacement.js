@@ -75,30 +75,49 @@ export function createPlacementMap(host, targets, choose) {
     // Current elements are supplied at keydown, as a camera change can replace
     // all zones without replacing the panel. Never commit on navigation.
     navigate(event, current) {
-      const { key } = event;
-      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
-          || !['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(key)) return false;
-      const byValue = new Map(current.map(t => [t.value, t.element]));
-      const origin = cells.find(c => event.target === c.button || event.target === byValue.get(c.value));
-      if (!origin) return false;
-      const vertical = key === 'ArrowDown' || key === 'ArrowUp';
-      const direction = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
-      const line = cells.filter(c => c.row === origin.row);
-      let next;
-      if (vertical) {
-        const rowsAhead = cells.filter(c => (c.row - origin.row) * direction > 0);
-        const nearest = (direction > 0 ? rowsAhead[0] : rowsAhead.at(-1))?.row;
-        next = rowsAhead.filter(c => c.row === nearest).sort((a,b) =>
-          Math.abs(a.column - origin.column) - Math.abs(b.column - origin.column))[0];
-      } else {
-        next = key === 'Home' ? line[0] : key === 'End' ? line.at(-1) : line[line.indexOf(origin) + direction];
-      }
-      if (next) {
-        const item = origin.button === event.target ? next.button : byValue.get(next.value);
-        item?.focus({ preventScroll: true });
-        item?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-      }
-      return true;
+      return navigate(event, cells, new Map(current.map(t => [t.value, t.element])));
     }
   };
+}
+
+// Card selections use the same visual order as the placement map, even
+// when the wire order is reversed. Ignore the hand and public piles.
+export function navigateBoardCards(event, targets) {
+  const cells = [];
+  const byValue = new Map();
+  for (const { boardRef, element, value, pile } of targets) {
+    if (!boardRef || pile) continue;
+    const [row, column] = position(boardRef) ?? [];
+    if (row === undefined) continue;
+    cells.push({ row, column, value });
+    byValue.set(value, element);
+  }
+  cells.sort((a, b) => a.row - b.row || a.column - b.column);
+  return navigate(event, cells, byValue);
+}
+
+function navigate(event, cells, byValue) {
+  const { key } = event;
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
+      || !['Home', 'End', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(key)) return false;
+  const origin = cells.find(c => event.target === c.button || event.target === byValue.get(c.value));
+  if (!origin) return false;
+  const vertical = key === 'ArrowDown' || key === 'ArrowUp';
+  const direction = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const line = cells.filter(c => c.row === origin.row);
+  let next;
+  if (vertical) {
+    const rowsAhead = cells.filter(c => (c.row - origin.row) * direction > 0);
+    const nearest = (direction > 0 ? rowsAhead[0] : rowsAhead.at(-1))?.row;
+    next = rowsAhead.filter(c => c.row === nearest).sort((a,b) =>
+      Math.abs(a.column - origin.column) - Math.abs(b.column - origin.column))[0];
+  } else {
+    next = key === 'Home' ? line[0] : key === 'End' ? line.at(-1) : line[line.indexOf(origin) + direction];
+  }
+  if (next) {
+    const item = origin.button && origin.button === event.target ? next.button : byValue.get(next.value);
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  }
+  return true;
 }

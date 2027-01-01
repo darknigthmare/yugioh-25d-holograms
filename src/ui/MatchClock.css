@@ -302,3 +302,43 @@
   .side-preview-actions a { flex:1 1 100%; justify-content:center; }
   .side-tools .side-search { font-size:1rem; }
 }
+
+.side-history, .side-save {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.side-save {
+  justify-content: center;
+  color: #8ff7ef;
+  font: 600 .82rem/1.35 var(--font-ui);
+  margin: 0 0 8px;
+}
+
+.match-save-warning { color: #ffce89; }
+#result-save-alert { margin: 8px 0; }
+#side-save-retry {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #f1be76;
+  border-radius: 6px;
+  background: #322211;
+  font: inherit;
+  color: #ffdd99;
+  cursor: pointer;
+}
+
+.side-history button {
+  flex: 0 1 auto;
+  width: auto;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.side-history button:enabled { color: #8ff7ef; border-color: #4ab6b0; }
+.side-history button:disabled { color: #a1aabe; background: transparent; cursor: default; }
+@media (max-width: 600px) {
+  .side-history button { flex: 1 1 110px; padding-inline: 5px; }
+}

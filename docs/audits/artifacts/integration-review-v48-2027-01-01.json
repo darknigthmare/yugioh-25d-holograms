@@ -1,0 +1,43 @@
+{
+  "atlas": {
+    "width": 1280,
+    "dedicatedModels": 339,
+    "illustrated": 344,
+    "complete": 344,
+    "textOnly": 0,
+    "freeCopies": 3,
+    "sharedAliasBlocked": true,
+    "strictBlocked": true,
+    "checkedCases": 15,
+    "errors": []
+  },
+  "personal": {
+    "width": 390,
+    "files": 5,
+    "projections": 25,
+    "deleted": 2,
+    "rejected": 3,
+    "duplicates": 1,
+    "errors": []
+  },
+  "scope": "Chromium development server WebGL SwiftShader. 1280 desktop supplemental fields. 390 touch Atlas and personal scans. Synthetic disposable buffers.",
+  "gallery": {
+    "width": 1280,
+    "failureBeforeFix": {
+      "registered": 6,
+      "removed": 0
+    },
+    "failureAfterFix": {
+      "registered": 6,
+      "removed": 6
+    },
+    "emptyFilter": {
+      "registered": 12,
+      "removed": 12
+    }
+  },
+  "node": {
+    "pass": 29,
+    "fail": 0
+  }
+}

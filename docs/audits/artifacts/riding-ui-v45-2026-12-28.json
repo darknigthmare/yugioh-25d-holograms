@@ -1,0 +1,26 @@
+[
+  {
+    "width": 390,
+    "height": 820,
+    "options": 87,
+    "choices": 87,
+    "callbacks": 1,
+    "memory": {
+      "geometries": 64,
+      "textures": 2
+    },
+    "errors": 0
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "options": 87,
+    "choices": 7,
+    "callbacks": 1,
+    "memory": {
+      "geometries": 56,
+      "textures": 2
+    },
+    "errors": 0
+  }
+]

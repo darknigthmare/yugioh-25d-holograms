@@ -16,11 +16,63 @@
   <!-- Start Game Modal (Audio Context Activation) -->
   <div id="start-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="start-modal-title" aria-describedby="start-modal-description">
     <div class="modal-content modal-large" tabindex="-1">
-      <h2 id="start-modal-title" class="modal-title" tabindex="-1">DUEL SIMULATOR 2.5D</h2>
-      <p id="start-modal-description" class="modal-text">
-        Bienvenue dans l'arène holographique de KaibaCorp. Choisissez votre Deck de départ ou construisez-le sur mesure avant de commencer le duel.
-      </p>
+      <header class="duel-lobby">
+        <h2 id="start-modal-title" class="modal-title" tabindex="-1">
+          <img width="180" height="60" src="/sealed/marque-fr.webp" alt="Yu-Gi-Oh! Jeu de Cartes à Jouer">
+          <span>Simulateur 2.5D<small>Projet fan non officiel</small></span>
+        </h2>
+        <nav aria-label="Raccourcis de l’accueil">
+          <button type="button" data-home="collection-heading">Collection</button>
+          <button type="button" data-home="free-heading">Duel libre</button>
+        </nav>
+      </header>
+      <p id="start-modal-description" class="sr-only">Choisissez une campagne en 3D ou un Duel libre. Votre progression reste sur cet appareil.</p>
 
+      <section id="duel-resume" hidden aria-labelledby="duel-resume-title">
+        <strong id="duel-resume-title">Duel en cours</strong>
+        <p id="duel-resume-detail"></p>
+        <p id="duel-resume-error" role="status"></p>
+        <nav aria-label="Sauvegarde du Duel">
+          <button type="button" class="btn btn-magenta" id="btn-resume-duel">REPRENDRE LE DUEL</button>
+          <button type="button" class="btn" id="btn-export-duel">EXPORTER LE DUEL</button>
+          <button type="button" class="btn" id="btn-delete-duel">EFFACER LA SAUVEGARDE</button>
+        </nav>
+      </section>
+
+      <section class="campaign-hub" aria-label="Campagnes solo en 3D">
+        <div class="campaign-entry locator-entry">
+          <span class="campaign-rank">Tournoi · 8 Duels</span>
+          <div>
+            <strong>Le tournoi de la ville</strong>
+            <p id="locator-summary">Réunissez six cartes de localisation pour embarquer à bord du dirigeable.</p>
+          </div>
+          <button type="button" class="btn" id="btn-locators">Rejoindre le tournoi</button>
+        </div>
+        <div class="campaign-entry city-entry">
+          <span class="campaign-rank">Exploration · 18 rencontres</span>
+          <div>
+            <strong>La Cité des dix étoiles</strong>
+            <p id="city-summary">Remplissez votre gant d’étoiles et gagnez votre place au Dôme des finales.</p>
+          </div>
+          <button type="button" class="btn" id="btn-city">Entrer en ville</button>
+        </div>
+        <div class="campaign-entry story-entry">
+          <span class="campaign-rank">Aventure · 3 îles</span>
+          <div>
+            <strong>Les feux du détroit</strong>
+            <p id="story-summary">Rallumez les douze lentilles des phares et retrouvez les équipages disparus.</p>
+          </div>
+          <button type="button" class="btn" id="btn-story">Entrer dans l’archipel</button>
+        </div>
+      </section>
+      <div id="duel-transfer">
+        <button type="button" id="btn-import-duel" class="btn">IMPORTER UN DUEL</button>
+        <input type="file" id="duel-transfer-file" hidden accept=".json,application/json">
+        <span>Pour changer d’appareil, importez votre sauvegarde privée. Elle contient les deux Decks et les décisions du Duel.</span>
+        <p id="duel-transfer-status" role="status"></p>
+      </div>
+
+      <div class="lobby-divider"><h3 id="collection-heading" tabindex="-1">Collection et parcours</h3><button type="button" data-home="start-modal-title">Accueil ↑</button></div>
       <div class="campaign-entry sealed-entry">
         <div><strong>BOOSTERS ET COLLECTION</strong><p>Boosters, Decks et coffrets. Tirages simulés, gratuits et illimités.</p></div>
         <button type="button" id="btn-open-sealed" class="btn">OUVRIR LES PACKS</button>
@@ -46,19 +98,46 @@
         <p id="simulator-card-coverage">Projet fan non officiel. Les chiffres portent sur le catalogue embarqué.</p>
         <div id="duel-coverage"></div>
         <p>Le jeu affiche les images disponibles et les données de chaque carte. Un scénario réussi couvre uniquement les effets qu’il exerce. La fidélité visuelle et toutes les interactions TCG ne disposent pas d’un pourcentage global vérifiable.</p>
-        <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. Pas de multijoueur en ligne ni de reprise d’un duel interrompu. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
+        <p>Duels solo contre l’IA, Match avec Side Deck et parcours d’entraînement original. La reprise du Duel est disponible sur cet appareil, hors bac à sable. Le multijoueur en ligne est indisponible. La progression solo, les decks personnalisés et les statistiques sont locaux à ce navigateur.</p>
         <p>Clavier : Tab pour naviguer, Entrée/Espace pour choisir, Échap pour fermer une sélection annulable. La Vue Réelle ne change que la présentation ; toutes les vues partagent le même duel.</p>
         <p>Moteur de duel libre : <a href="/native/sources/README.md" target="_blank" rel="noopener">sources et licences</a>.</p>
       </details>
+      <details class="coverage-disclosure" id="arena-performance">
+        <summary>Fluidité 3D · Tester cet appareil</summary>
+        <p>Le test affiche l’arène sans lancer de Duel. Laissez cette fenêtre visible quelques secondes. Les résultats restent sur votre appareil.</p>
+        <div class="arena-quality">
+          <label>Résolution de la prochaine Vue Réelle
+            <select class="search-input"><option value="standard">Standard · jusqu’à 1,5×</option><option value="adaptive">Adaptatif · selon la fluidité</option><option value="eco">Éco · jusqu’à 1×</option></select>
+          </label>
+          <p>Le mode Adaptatif réduit la résolution 3D si les images ralentissent ou si quatre effets ou réactions se superposent. La qualité remonte par paliers dès que l’animation redevient fluide. Les cartes et le texte gardent leur netteté.</p>
+          <label><input id="arena-atmosphere" type="checkbox" checked> Brume et rayons lumineux sur le plateau 3D</label>
+          <label><input id="arena-surface" type="checkbox" checked> Relief, reflets et halos des attaques</label>
+          <p>Les rayons dépendent du Terrain. Le mode Éco réduit leur précision et coupe les halos. Le test compare les résolutions initiales. Choisissez Adaptatif pour mesurer aussi les changements de qualité en cours de jeu.</p>
+        </div>
+        <fieldset class="arena-bursts">
+          <legend>Scène de test</legend>
+          <label><input id="arena-mixed" type="checkbox"> Six effets de chaîne au lieu de trois effets de Jetons</label>
+          <label><input id="arena-attacks" type="checkbox"> Superposer trois attaques de feu, glace et foudre</label>
+          <label for="arena-speed">Vitesse des attaques</label>
+          <select id="arena-speed" class="search-input" disabled><option value="0.5">Ralenti ×0,5</option><option value="1" selected>Normale ×1</option><option value="2">Rapide ×2</option></select>
+          <label><input id="arena-pulses" type="checkbox"> Occuper les 12 zones, dont 6 en réaction</label>
+        </fieldset>
+        <div id="arena-sample" hidden></div>
+        <progress value="0" max="1" aria-label="Progression du test" hidden></progress>
+        <button type="button" class="btn" id="arena-start">Tester la fluidité</button>
+        <p role="status"></p><ul></ul>
+        <button type="button" class="btn" id="arena-download" hidden>Enregistrer les mesures en JSON</button>
+        <p>Le P95 indique le délai que 95 % des images ne dépassent pas. Une valeur basse indique un affichage plus régulier. La mesure GPU, si disponible, indique la durée du dessin sur cet appareil. En cas de changement de résolution, le délai de l’image suivante inclut l’attente du navigateur. Le test exclut les calculs de l’IA.</p>
+      </details>
       <div class="campaign-entry field-atlas-entry">
-        <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches, dont 339 avec une illustration à comparer et à projeter sur le plateau.</p></div>
+        <div><strong>CATALOGUE DES TERRAINS</strong><p>344 fiches avec une illustration à comparer et à projeter sur le plateau.</p></div>
         <button type="button" id="btn-open-field-atlas" class="btn">EXPLORER LES TERRAINS</button>
       </div>
       <div class="campaign-entry token-atlas-entry">
         <div><strong>ATLAS DES JETONS</strong><p>Consultez les Jetons, leurs éditions imprimées et les cartes qui les créent.</p></div>
         <button type="button" id="btn-open-token-atlas" class="btn">EXPLORER LES JETONS</button>
       </div>
-      <h3 class="free-duel-heading">DUEL LIBRE</h3>
+      <div class="lobby-divider"><h3 class="free-duel-heading" id="free-heading" tabindex="-1">Duel libre</h3><button type="button" data-home="start-modal-title">Accueil ↑</button></div>
       <div class="duel-config-grid">
         <fieldset class="config-group">
           <legend>MODE DE JEU</legend>
@@ -206,6 +285,7 @@
         </div>
       </div>
 
+      <p class="modal-inline-help">Duel libre, TCG, Match et parcours solo enregistrent le dernier choix proposé dans ce navigateur. Les deux Decks et les décisions sont conservés localement jusqu’à la fin du Duel. Sur un appareil partagé, pensez à effacer la sauvegarde.</p>
       <div class="start-action-bar"><button type="button" id="btn-start-duel" class="btn btn-magenta">DÉMARRER LE DUEL LIBRE</button></div>
     </div>
   </div>
@@ -222,7 +302,7 @@
       <div class="field-atlas-header"><h2 id="field-atlas-title" class="modal-title">CATALOGUE DES TERRAINS</h2><button type="button" id="btn-close-field-atlas" class="btn">RETOUR</button></div>
       <p id="field-atlas-summary" class="config-description">Chargement du catalogue…</p>
       <div class="field-atlas-tools">
-        <label>Catalogue<select id="field-atlas-scope" class="search-input"><option value="illustrated">Atlas illustré · 339</option><option value="text">Fiches sans image · 5</option><option value="complete">Tous les Terrains · 344</option></select></label>
+        <label>Catalogue<select id="field-atlas-scope" class="search-input"><option value="illustrated">Atlas 3D illustré · 339</option><option value="text">Fiches sans image · 0</option><option value="complete">Tous les Terrains illustrés · 344</option></select></label>
         <label>Rechercher<input id="field-atlas-search" type="search" class="search-input" placeholder="Nom, numéro ou texte d’effet" autocomplete="off"></label>
         <label>Afficher<select id="field-atlas-filter" class="search-input"><option value="all">Tous les statuts</option><option value="eligible">Autorisés en TCG</option><option value="restricted">Limités ou semi-limités</option><option value="forbidden">Interdits en TCG</option><option value="outside">Hors catalogue TCG</option><option value="three-plus">Au moins trois scénarios testés</option><option value="playable">Effets jouables</option><option value="pending-rules">Effets à intégrer</option></select></label>
       </div>
@@ -235,6 +315,12 @@
           </div>
           <p id="field-atlas-publication"></p>
           <p id="field-atlas-reference" hidden></p>
+          <div id="field-atlas-files" hidden>
+            <input id="field-atlas-file" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button type="button" class="btn" id="field-atlas-import">Importer des images</button>
+            <button type="button" class="btn" id="field-atlas-remove">Retirer mon image</button>
+            <p id="field-atlas-report" role="status"></p>
+          </div>
           <p id="field-atlas-feedback" role="status"></p>
           <div class="field-atlas-mode" role="group" aria-label="Présentation du Terrain">
             <button type="button" data-atlas-mode="study" aria-pressed="true">Carte et illustration</button>
@@ -269,6 +355,9 @@
     </div>
   </div>
 
+  <div id="city-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="La cité des dix étoiles" tabindex="-1"></div>
+  <div id="story-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Les feux du détroit" tabindex="-1"></div>
+
   <div id="campaign-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="campaign-title" data-dismissible="true">
     <div class="modal-content modal-large campaign-content" tabindex="-1">
       <h2 id="campaign-title" class="modal-title" tabindex="-1">PARCOURS SOLO</h2>
@@ -295,9 +384,12 @@
         <span id="result-side-clock" class="match-status hidden" role="timer" aria-live="off"></span>
         <span id="result-side-alert" class="siding-alert hidden" role="status"></span>
       </div>
+      <p id="result-save-alert" class="match-save-warning hidden" role="status">Match non sauvegardé. Gardez cette page ouverte et réessayez dans le Side Deck.</p>
       <div class="modal-actions">
         <button type="button" id="btn-return-config" class="btn btn-cancel">RETOUR À LA CONFIGURATION</button>
         <button type="button" id="btn-restart-duel" class="btn btn-magenta">RECOMMENCER</button>
+        <button type="button" id="btn-result-city" class="btn hidden">RETOUR EN VILLE</button>
+        <button type="button" id="btn-result-story" class="btn hidden">RETOUR À L’ARCHIPEL</button>
         <button type="button" id="btn-result-campaign" class="btn hidden">VOIR LE PARCOURS SOLO</button>
       </div>
     </div>
@@ -318,6 +410,10 @@
         <span id="side-deck-alert" class="siding-alert hidden" role="status"></span>
       </div>
       <p id="side-deck-feedback" class="config-description" role="status" aria-live="polite"></p>
+      <div class="side-save">
+        <span id="side-save-status" role="status" tabindex="-1"></span>
+        <button type="button" id="side-save-retry" hidden>Réessayer la sauvegarde</button>
+      </div>
       <div id="side-deck-editor" class="side-deck-editor"></div>
       <fieldset id="first-player-choice" class="config-group first-player-choice">
         <legend>QUI COMMENCE LE PROCHAIN DUEL ?</legend>
@@ -339,6 +435,8 @@
     <header class="header-bar glass-panel">
       <div class="title-container">
         <h1>KC HOLOGRAPHICS</h1>
+        <button type="button" class="btn" id="btn-field-size" aria-controls="parallax-container"
+          aria-pressed="false">Agrandir</button>
         <span id="match-status" class="match-status hidden" aria-live="polite"></span>
         <span id="match-clock" class="match-status hidden" role="timer" aria-live="off" aria-label="Temps restant du Match Swiss TCG"></span>
         <span id="campaign-duel-status" class="match-status hidden"></span>
@@ -347,7 +445,7 @@
       <div class="scoreboard">
         <!-- Opponent Score -->
         <div class="player-score opponent">
-          <button type="button" id="btn-attack-direct" hidden>ATTAQUE DIRECTE</button>
+          <button type="button" id="btn-attack-direct" aria-label="Attaque directe" hidden>ATTAQUE DIRECTE</button>
           <div class="duelist-identity">
             <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
             <span class="duel-hand-total" id="opponent-hand-total"></span>
@@ -397,6 +495,7 @@
       <p id="lp-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     </header>
 
+    <p id="duel-save-warning" hidden role="alert">Sauvegarde impossible. Gardez cette page ouverte.</p>
     <div id="duel-roll-notice" class="duel-roll-notice" hidden aria-hidden="true"></div>
 
     <!-- Left Sidebar: Logs and search engine -->
@@ -443,7 +542,7 @@
       <div class="stadium-searchlight searchlight-1"></div>
       <div class="stadium-searchlight searchlight-2"></div>
       <p id="mobile-board-help" class="mobile-board-help">
-        Sur petit écran, faites glisser le plateau horizontalement et verticalement pour atteindre toutes les zones.
+        Faites glisser le plateau pour atteindre les autres zones.
       </p>
 
       <div class="duel-board-shadow-box">
@@ -583,8 +682,9 @@
           <li><strong>Choix dans une pile</strong> Touchez la zone éclairée, puis la carte souhaitée. Échap revient aux zones sans valider.</li>
           <li><strong>Chaîne</strong> Les Maillons s’affichent dans l’ordre de résolution. Consultez le résultat dans le Journal de combat.</li>
           <li><strong>Zones condamnées</strong> Les zones barrées redeviennent disponibles quand l’effet prend fin.</li>
-          <li><strong>Extra Deck</strong> Vous pouvez Invoquer un monstre Fusion, Synchro ou Xyz dans une zone principale libre. Les monstres Lien et Pendule face recto venant de l’Extra Deck nécessitent une Zone Monstre Extra ou une zone principale pointée par un monstre Lien.</li>
-          <li><strong>Pendule :</strong> Activez deux Échelles aux extrémités, puis utilisez le bouton dédié quand il apparaît.</li>
+          <li data-modern-rule-help><strong>Extra Deck</strong> Vous pouvez Invoquer un monstre Fusion, Synchro ou Xyz dans une zone principale libre. Les monstres Lien et Pendule face recto venant de l’Extra Deck nécessitent une Zone Monstre Extra ou une zone principale pointée par un monstre Lien.</li>
+          <li data-modern-rule-help><strong>Pendule :</strong> Activez deux Échelles aux extrémités, puis utilisez le bouton dédié quand il apparaît.</li>
+          <li data-riding-rule-help><strong>Riding anime · MR1 :</strong> Cinq Zones Monstre principales. Les Invocations Fusion et Synchro utilisent ces zones. Speed World gère les compteurs ; les Magies autres que les Speed Spells vous font subir 2 000 dommages.</li>
           <li><strong>Match :</strong> Entre les Duels, échangez une carte compatible avec le Side Deck ; le Dueliste autorisé choisit qui commence.</li>
         </ul>
         <p class="legal-note">
@@ -620,7 +720,7 @@
           <button type="button" class="phase-step" id="phase-end" title="Terminer le tour en passant en End Phase" aria-label="EP · Terminer le tour en passant en End Phase" data-phase-label="End Phase" disabled>EP</button>
         </div>
         <div class="command-actions">
-          <button type="button" id="btn-native-actions" class="btn hidden">ACTIONS DES CARTES</button>
+          <button type="button" id="btn-native-actions" class="btn hidden" aria-label="Actions des cartes"><span>ACTIONS<span> DES CARTES</span></span></button>
           <button type="button" id="btn-pendulum-summon" class="btn btn-magenta hidden" aria-describedby="pendulum-status">INVOCATION PENDULE</button>
           <button type="button" id="btn-next-phase" class="btn">PHASE SUIVANTE</button>
           <button type="button" id="btn-end-turn" class="btn btn-cancel">FIN DU TOUR</button>
@@ -678,8 +778,24 @@
     <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" data-dismissible="true">
       <div class="modal-content" tabindex="-1">
         <h2 id="settings-modal-title" class="modal-title">OPTIONS DE PERSONNALISATION</h2>
+        <section id="duel-backup" hidden aria-label="Sauvegarde locale">
+          <strong>Reprise du Duel</strong>
+          <p id="duel-backup-status" role="status"></p>
+          <button type="button" class="btn" id="btn-suspend-duel">SAUVEGARDER ET QUITTER</button>
+        </section>
         <button type="button" id="btn-settings-avatars" class="btn">CHOISIR MON AVATAR</button>
         <button type="button" id="btn-settings-token-atlas" class="btn">EXPLORER LES JETONS</button>
+        <fieldset class="duel-presentation-settings">
+          <legend>AFFICHAGE DU DUEL</legend>
+          <label for="select-life-display">Compteur de points de vie</label>
+          <select id="select-life-display" class="search-input"></select>
+          <div id="life-display-preview" class="life-display-preview" aria-label="Aperçu du compteur avec 2 000 points de vie">
+            <div class="lp-display-wrapper"><span class="lp-value">2000</span></div>
+          </div>
+          <label class="gazer-option"><input id="toggle-duel-gazer" type="checkbox">Duel Gazer · vision AR en Vue Réelle</label>
+          <p class="modal-inline-help">La vision AR affiche les hologrammes et informations publiques. Le choix du compteur conserve les points de vie réels du Duel.</p>
+          <p id="duel-presentation-status" class="modal-inline-help" role="status"></p>
+        </fieldset>
         <div class="settings-form">
           <label for="input-card-back">DOS DE CARTE PERSONNALISÉ (URL) :</label>
           <input type="url" id="input-card-back" class="search-input settings-url-input" placeholder="https://example.com/cardback.png" aria-describedby="card-back-help">

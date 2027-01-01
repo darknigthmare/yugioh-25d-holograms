@@ -1,9 +1,16 @@
+import { castCourtDimensions } from '../content/CampaignCourtLayout.js';
+import { resolutionLimit, resolutionMode } from './ArenaBenchmark.js';
+import { paintPersonalField, personalField } from './PersonalField.js';
 import {
   isSafeFieldEnvironmentBackdropUrl,
   resolveFieldEnvironmentSelection
 } from './FieldEnvironmentRegistry.js';
 import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
 import { RealDuelScene3D } from './RealDuelScene3D.js';
+import { illustratedModel } from './CombatVisualProfiles.js';
+import { campaignScenery } from './CampaignScenery.js';
+import {readDuelGazer,duelGazerEvent} from '../content/DuelGazer.js';
+import {setGazerVisibility,syncGazerHUD} from './DuelGazer.js';
 import { RealDuelDOM3DAdapter } from './RealDuelDOM3DAdapter.js';
 import { createRealDuelBackdropProjection } from './RealDuelBackdropProjection.js';
 import { Vector3 } from 'three';
@@ -12,6 +19,7 @@ import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 import {
   createPublicCombatVisual,
   createPublicFieldHolograms,
+  publicGazerReadout,
   publicMonsterVisualKey
 } from './PublicDuelVisuals.js';
 import {
@@ -186,6 +194,8 @@ export class RealDuelView {
     this.cameraControlsElement = null;
     this.cameraStatusElement = null;
     this.cameraButtons = new Map();
+    this.showCast=true;
+    this._castGeneration=0;
     this._cameraControlCleanups = [];
     this._cameraShortcutAttached = false;
     this.gameState = null;
@@ -198,6 +208,11 @@ export class RealDuelView {
     this.disposed = false;
     this._visibilityListenerAttached = false;
     this._boundVisibilityChange = () => this._syncLayerActivity();
+    this._boundGazerChange=event=>{
+      if(typeof event?.detail?.enabled!=='boolean')return;
+      this._gazerEnabled=event.detail.enabled;this._syncGazer();
+    };
+    if(typeof this.windowRef?.CustomEvent==='function')this.windowRef.addEventListener?.(duelGazerEvent,this._boundGazerChange);
     this._bound3DResize = () => this._resize3D();
     this._resizeListenerAttached = false;
     this._resizeObserver = null;
@@ -341,7 +356,8 @@ export class RealDuelView {
       documentRef: this.documentRef,
       windowRef: this.windowRef,
       hostElement: this.layerElement,
-      pixelRatioLimit: 1.5,
+      pixelRatioLimit: resolutionLimit(this.windowRef),
+      adaptiveResolution: resolutionMode(this.windowRef) === 'adaptive',
       duelistAvatars: this.duelistAvatars
     });
     scene3D.setDuelistAvatars?.(this.duelistAvatars);
@@ -471,6 +487,36 @@ export class RealDuelView {
     controls.appendChild(status);
 
     this.fieldElement.appendChild(controls);
+    // The projected cards remain interactive even if only WebGL is lost.
+    // Keep focus on the pending choice and announce the interruption once.
+    const canvas = this.scene3D?.canvas;
+    if (canvas?.addEventListener) {
+      const notice = this.documentRef.createElement('span');
+      notice.className = 'sr-only';
+      notice.setAttribute('role', 'status');
+      this.fieldElement.appendChild(notice);
+      const lost = () => {
+        this._castGeneration++;
+        this._court?.close();
+        this._court=null;
+        this._clearModelFlags();
+        if(this.castButton)this.castButton.disabled=true;
+        notice.className = 'real-duel-context-notice';
+        notice.textContent = 'Décor 3D interrompu. Le Duel continue.';
+      };
+      const restored = () => {
+        if(this.active)void this._showCampaignCast();
+        notice.className = 'sr-only';
+        notice.textContent = 'Décor 3D rétabli.';
+      };
+      canvas.addEventListener('webglcontextlost', lost);
+      canvas.addEventListener('webglcontextrestored', restored);
+      this._cameraControlCleanups.push(() => {
+        canvas.removeEventListener('webglcontextlost', lost);
+        canvas.removeEventListener('webglcontextrestored', restored);
+        notice.remove();
+      });
+    }
     this.cameraControlsElement = controls;
     this.cameraStatusElement = status;
     if (!this._cameraShortcutAttached && this.documentRef?.addEventListener) {
@@ -496,6 +542,7 @@ export class RealDuelView {
   }
 
   _destroyCameraControls() {
+    this._removeCastButton();
     for (const cleanup of this._cameraControlCleanups.splice(0)) cleanup();
     if (this._cameraShortcutAttached) {
       this.documentRef?.removeEventListener?.('keydown', this._boundCameraShortcut);
@@ -505,6 +552,107 @@ export class RealDuelView {
     this.cameraControlsElement = null;
     this.cameraStatusElement = null;
     this.cameraButtons.clear();
+  }
+
+  _removeCastButton(){
+    this._castGeneration++;
+    this._waitingForFigure=false;
+    this._court?.close();
+    this._court=null;
+    this.castButton?.remove();
+    this.castButton=null;
+  }
+
+  // Loading an arena is optional. Swapping the view or losing WebGL
+  // while a chunk is in flight must not hide a single card projection.
+  async _showCampaignCast(){
+    const toolbar=this.cameraControlsElement,field=this.fieldElement;
+    const role=field?.dataset?.campaignRole;
+    const campaign=!!field?.dataset?.campaignSite;
+    if(!this.active||!toolbar||!field||!this.scene3D?.setCampaignCast||
+       campaign&&!/^(?:[0-9]|10|11)$/.test(role))return;
+    const gen=++this._castGeneration;
+    this._waitingForFigure=false;
+    if(!this.castButton){
+      const b=this.documentRef.createElement('button');
+      b.type='button';
+      b.className='real-duel-camera-button real-duel-cast';
+      if(campaign)b.dataset.campaignModels='';
+      else b.dataset.duelModels='';
+      b.setAttribute('aria-label',campaign?'Afficher les modèles 3D de campagne':'Projeter les monstres et Jetons illustrés en 3D');
+      b.textContent='3D';
+      b.addEventListener('click',()=>{
+        this.showCast=!this.showCast;
+        void this._showCampaignCast();
+      });
+      this.castButton=b;
+      toolbar.appendChild(b);
+    }
+    const b=this.castButton;
+    // Ordinary Duels often start with an empty board. Wait for the first
+    // eligible public monster before downloading any geometry builders.
+    if(!campaign&&this.showCast&&!this._hasPublicFigure){
+      this._waitingForFigure=true;
+      b.disabled=false;
+      b.removeAttribute('aria-busy');
+      b.classList.add('is-active');
+      b.setAttribute('aria-pressed','true');
+      b.title='Projection automatique à la première carte illustrée compatible';
+      return;
+    }
+    b.setAttribute('aria-busy','true');
+    let enabled=false;
+    try{
+      let factory=null;
+      if(this.showCast){
+        if(campaign){
+          const {createCampaignCast}=await import('./CampaignCast.js');
+          const kind=field.dataset.campaignSite;
+          const characterId=field.dataset.campaignOpponent;
+          factory=(scene,role,coast,reduced)=>createCampaignCast(scene,role,coast,reduced,{kind,characterId});
+        }
+        else{
+          const {createPublicDuelModels}=await import('./PublicDuelModels.js');
+          factory=scene=>createPublicDuelModels(scene);
+        }
+      }
+      if(gen!==this._castGeneration||!this.active||this.disposed||b!==this.castButton)return;
+      enabled=this.scene3D.setCampaignCast(factory,campaign?Number(role):null,field.dataset?.campaignSite==='coast',campaign?castCourtDimensions(field.dataset.campaignSite,Number(role)):null);
+      this._syncFieldHolograms();
+      this.scene3D.render?.();
+    }catch{
+      if(gen!==this._castGeneration)return;
+      this.scene3D.setCampaignCast(null);
+      this._clearModelFlags();
+      this.showCast=enabled=false;
+      if(this.cameraStatusElement)this.cameraStatusElement.textContent='Modèles indisponibles. Les cartes restent jouables.';
+    }
+    if(gen!==this._castGeneration)return;
+    b.disabled=false;
+    b.removeAttribute('aria-busy');
+    b.classList.toggle('is-active',enabled);
+    b.setAttribute('aria-pressed',String(enabled));
+    b.title=enabled?'Revenir aux illustrations':'Projeter les modèles disponibles';
+    this._syncGazer();
+    if(campaign)this._syncCourt(enabled);
+  }
+
+  _syncCourt(enabled=this.castButton?.getAttribute('aria-pressed')==='true'){
+    if(!enabled){
+      this._court?.close();
+      this._court=null;
+      return;
+    }
+    if(!this.active||!this.fieldElement?.dataset?.campaignSite||this.layerElement?.dataset.baseScene!=='true')return;
+    this._court??=campaignScenery(this.layerElement);
+    const vp=this._backdropViewport;
+    if(vp)this._court?.paint(this.scene3D.getCamera?.(),vp.width,vp.height,this.scene3D.publicSummary);
+  }
+
+  _clearModelFlags(){
+    for (const zone of this.boardElement?.querySelectorAll?.('.has-real-hologram-model') || []) {
+      zone.classList?.remove?.('has-real-hologram-model');
+    }
   }
 
   _resize3D() {
@@ -539,12 +687,13 @@ export class RealDuelView {
       || this.fieldElement?.clientHeight || 1));
     this._backdropViewport = { width: viewportWidth, height: viewportHeight };
     const camera = this.scene3D.getCamera?.();
+    this._court?.paint(camera,viewportWidth,viewportHeight,this.scene3D.publicSummary);
     const projections = new Map();
     for (const backdropLayer of this.backdropLayers) {
       const fit = backdropLayer.dataset.backdropFit || 'cover';
       if (!projections.has(fit)) {
         projections.set(fit, createRealDuelBackdropProjection(
-          camera, viewportWidth, viewportHeight, fit
+          camera, viewportWidth, viewportHeight, fit, !!this.fieldElement?.dataset?.campaignSite
         ));
       }
       const projection = projections.get(fit);
@@ -613,6 +762,7 @@ export class RealDuelView {
     layer.dataset.active = 'false';
     delete layer.dataset.environmentId;
     delete layer.dataset.environmentFallback;
+    delete layer.dataset.baseScene;
     delete layer.dataset.transitionDuration;
     delete layer.dataset.backdropProjection;
     layer.setAttribute('aria-hidden', 'true');
@@ -680,6 +830,7 @@ export class RealDuelView {
 
   _applyBackdropCrossfade({
     backgroundImage,
+    personalId,
     backdropFilter,
     backdropFit = 'cover',
     visualKey
@@ -696,6 +847,7 @@ export class RealDuelView {
     const nextLayer = this.backdropLayers[nextIndex];
     if (!nextLayer) return false;
 
+    paintPersonalField(nextLayer, personalId);
     nextLayer.style.backgroundImage = backgroundImage;
     // Keep the decoded image local to its fade slot. The other layer may
     // still show a previous illustration or the neutral base during loading.
@@ -819,6 +971,7 @@ export class RealDuelView {
   _requestBackdropTransition({
     backdropUrl,
     backdropCss,
+    personalId,
     fallbackBackdropCss,
     backdropFilter,
     backdropFit = 'cover',
@@ -837,6 +990,7 @@ export class RealDuelView {
     ) {
       return this._applyBackdropCrossfade({
         backgroundImage: finalBackgroundImage,
+        personalId,
         backdropFilter,
         backdropFit,
         visualKey: finalVisualKey
@@ -895,7 +1049,9 @@ export class RealDuelView {
         this._syncFieldHolograms();
       }
       this.active = true;
+      this._syncGazer();
       this._syncLayerActivity();
+      if(this.enable3D)void this._showCampaignCast();
       return layer;
     } catch (error) {
       this.dom3DAdapter?.deactivate?.();
@@ -906,11 +1062,27 @@ export class RealDuelView {
     }
   }
 
+  setGazer(enabled){
+    if(typeof enabled!=='boolean')return false;
+    this._gazerEnabled=enabled;
+    this._syncGazer();
+    if(enabled&&this.active){this.showCast=true;void this._showCampaignCast();}
+    return true;
+  }
+
+  _syncGazer(){
+    const enabled=this._gazerEnabled??readDuelGazer(this.windowRef);
+    syncGazerHUD(this.layerElement,this.active&&enabled,this.active&&enabled?publicGazerReadout(this.gameState):null);
+    if(this.scene3D?.scene)setGazerVisibility(this.scene3D.scene,enabled);
+    return enabled;
+  }
+
   update(gameState) {
     if (this.disposed) return null;
     // Keep the exact live object. The immersive view must not clone or own duel
     // state, including while it is inactive.
     this._acceptGameState(gameState);
+    this._syncGazer();
     if (!this.active) return this.selection;
     if (!this.isMounted) this.mount();
     const selection = this._applyCurrentEnvironment();
@@ -966,6 +1138,10 @@ export class RealDuelView {
       this.gameState, reference => this._publicZonePosition(reference)
     );
     const result = this.scene3D?.updateFieldHolograms?.(descriptors);
+    this._hasPublicFigure=descriptors.some(entry=>illustratedModel(entry.card?.id));
+    if(this._waitingForFigure&&this._hasPublicFigure&&this.active&&!this.castButton?.disabled){
+      void this._showCampaignCast();
+    }
     const keys = new Set(result?.renderedKeys || []);
     for (const zone of this.boardElement?.querySelectorAll?.('.player-m-zone, .opponent-m-zone, .extra-m-zone') || []) {
       const zoneType = zone.classList?.contains?.('extra-m-zone') ? 'extra' : 'main';
@@ -1005,8 +1181,10 @@ export class RealDuelView {
     } else if (['activate', 'activate-monster-effect'].includes(event.type) && event.nativeChain === true
       && Number.isInteger(event.linkNumber) && event.linkNumber >= 1 && event.linkNumber <= 256) {
       publicId = `native-public-chain:${this._animationChainSequence}:${event.linkNumber}`;
-    } else if (event.type === 'native-mass-destruction' && Number.isInteger(event.linkNumber)) {
-      publicId = `native-public-destruction:${this._animationChainSequence}:${event.linkNumber}`;
+    } else if (event.type === 'native-field-return' && Number.isSafeInteger(event.group)) {
+      publicId = 'native-public-return:'+event.group;
+    } else if (['native-mass-destruction','native-mass-move'].includes(event.type) && Number.isInteger(event.linkNumber)) {
+      publicId = `native-public-group:${this._animationChainSequence}:${event.linkNumber}:${event.destination ?? 'destruction'}`;
     }
     if (publicId && this._animationPublicIds.has(publicId)) return false;
     const remember = () => {
@@ -1080,11 +1258,18 @@ export class RealDuelView {
   deactivate() {
     if (this.disposed) return false;
     this.active = false;
+    syncGazerHUD(this.layerElement,false);
+    // A file can be removed or replaced while this view is inactive.
+    for (const layer of this.backdropLayers) {
+      const frame = layer.querySelector?.('.personal-field');
+      if (!frame) continue;
+      frame.remove();
+      this._backdropVisualKey = this._backdropTargetVisualKey = null;
+    }
     // A Chain can finish while another visual mode owns the duel callbacks.
     this._animationChainSequence += 1;
-    for (const zone of this.boardElement?.querySelectorAll?.('.has-real-hologram-model') || []) {
-      zone.classList?.remove?.('has-real-hologram-model');
-    }
+    this._removeCastButton();
+    this._clearModelFlags();
     // Restore the exact board/hand nodes before Classic/Arena styles resume.
     this.dom3DAdapter?.deactivate?.();
     this.scene3D?.deactivate?.();
@@ -1094,6 +1279,7 @@ export class RealDuelView {
 
   dispose() {
     if (this.disposed) return false;
+    this.windowRef?.removeEventListener?.(duelGazerEvent,this._boundGazerChange);
     this.deactivate();
     if (this._visibilityListenerAttached) {
       this.documentRef?.removeEventListener?.(
@@ -1144,12 +1330,15 @@ export class RealDuelView {
     // Paint only a file explicitly indexed for this Field Spell. The two
     // basic environments and pending/failed loads retain their colour tint.
     const reference = getFieldSpellReferenceArtEntry(environment.fieldSpellCardId);
-    const showReference = reference?.assetPath === url;
+    const personalId = personalField(selection.sourceCardId)
+      ? selection.sourceCardId : null;
+    const showReference = !personalId&&reference?.assetPath === url;
     const backdropCss = showReference ? `url("${url}")` : 'none';
     const fallbackBackdropCss = 'none';
     const backdropFilter = 'none';
-    const backdropFit = showReference ? 'contain' : 'cover';
+    const backdropFit = showReference || personalId ? 'contain' : 'cover';
     const backdropVisualKey = [
+      personalId,
       backdropCss,
       fallbackBackdropCss,
       backdropFilter,
@@ -1164,6 +1353,8 @@ export class RealDuelView {
 
     this.layerElement.dataset.environmentId = safeEnvironmentId;
     this.layerElement.dataset.environmentFallback = selection.isFallback ? 'true' : 'false';
+    this.layerElement.dataset.baseScene = selection.sourceCardId==null ? 'true' : 'false';
+    if(this.castButton)this._syncCourt();
     this.layerElement.dataset.referenceArt = showReference
       ? 'true' : 'false';
     this.layerElement.dataset.transitionDuration = String(
@@ -1210,6 +1401,7 @@ export class RealDuelView {
       `${Number(environment.transitionDuration) || 0}ms`
     );
     this._requestBackdropTransition({
+      personalId,
       backdropUrl: environment.backdropUrl,
       backdropCss,
       fallbackBackdropCss,

@@ -1,0 +1,31 @@
+{
+  "rows": [
+    {
+      "id": "solomon",
+      "lesson": "tribute-investment-1",
+      "gestures": 8,
+      "target": "Dragon Blanc aux Yeux Bleus",
+      "zone": 4,
+      "confirmed": true
+    },
+    {
+      "id": "mokuba",
+      "lesson": "ritual-balance-1",
+      "gestures": 9,
+      "target": "Soldat du Lustre Noir",
+      "zone": 4,
+      "confirmed": true
+    },
+    {
+      "id": "kaiba",
+      "lesson": "three-dragons-1",
+      "gestures": 9,
+      "target": "Dragon Ultime aux Yeux Bleus",
+      "zone": 6,
+      "confirmed": true
+    }
+  ],
+  "proofReplays": 3,
+  "nativeInvocations": 6,
+  "rescuedByTraining": 0
+}

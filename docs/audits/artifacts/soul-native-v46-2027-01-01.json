@@ -1,0 +1,102 @@
+{
+  "engine": "ocgcore-wasm",
+  "rounds": 3,
+  "totalTurns": 27,
+  "restoredSteps": 235,
+  "rescued": [
+    "solomon",
+    "mokuba",
+    "kaiba"
+  ],
+  "rows": [
+    {
+      "id": "soul-solomon-tribute-investment",
+      "rematch": false,
+      "seed": 131071,
+      "type": "tribute",
+      "target": 70781052,
+      "first": "opponent",
+      "steps": 286,
+      "replayed": 50,
+      "winner": "player",
+      "reason": "lp_zero",
+      "playerLP": 8000,
+      "opponentLP": 0,
+      "turns": 10,
+      "stars": 2,
+      "activations": 0,
+      "cards": [
+        97590747,
+        23424603,
+        14898066,
+        15025844,
+        70781052,
+        40640057,
+        83764718,
+        32452818,
+        48305365
+      ],
+      "stats": []
+    },
+    {
+      "id": "soul-mokuba-ritual-balance",
+      "rematch": false,
+      "seed": 131071,
+      "type": "ritual",
+      "target": 5405694,
+      "first": "player",
+      "steps": 372,
+      "replayed": 79,
+      "winner": "player",
+      "reason": "lp_zero",
+      "playerLP": 6300,
+      "opponentLP": 0,
+      "turns": 13,
+      "stars": 2,
+      "activations": 0,
+      "cards": [
+        55761792,
+        5405694,
+        14898066,
+        97590747,
+        83764718,
+        48305365,
+        84013237,
+        50913601,
+        91152256,
+        88819587,
+        5053103,
+        49791927
+      ],
+      "stats": []
+    },
+    {
+      "id": "soul-kaiba-three-dragons",
+      "rematch": false,
+      "seed": 131071,
+      "type": "fusion",
+      "target": 23995346,
+      "first": "opponent",
+      "steps": 163,
+      "replayed": 106,
+      "winner": "player",
+      "reason": "lp_zero",
+      "playerLP": 8000,
+      "opponentLP": 0,
+      "turns": 4,
+      "stars": 2,
+      "activations": 0,
+      "cards": [
+        64428736,
+        24094653,
+        23995346,
+        91152256,
+        41392891,
+        83764718,
+        89631139,
+        40640057
+      ],
+      "stats": []
+    }
+  ]
+}

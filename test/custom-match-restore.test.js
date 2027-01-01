@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { STARTER_CARDS, EXTRA_DECK_CARDS } from '../src/cards.js';
 import { DuelGame } from '../src/game.js';
+import { boardSequenceRequest } from '../src/ui/BoardSequenceEditor.js';
 import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { NATIVE_CARDS } from '../src/core/native/NativeCardRegistry.js';
@@ -132,16 +133,18 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     readStoredJson: () => payload,
     writeStoredValue: (key, value) => { writes.set(key, value); return true; },
     clearPersistedMatch: () => { removals.push('active'); writes.delete('active'); },
+    clearDuelSave: noop, persistActiveDuel: noop,
     TCGMatchClock: ControlledMatchClock,
     setInterval: callback => { const id = intervals.size + 1; intervals.set(id, callback); return id; },
     clearInterval: id => intervals.delete(id),
     matchClock: null, matchClockInterval: null, duelLaunchGeneration: 0,
-    matchController: null, pendingMatchLaunch: null, game: null, duelViewController: null,
+    matchController: null, pendingMatchLaunch: null, lastMatchSave: null, staleSideDeck: false,
+    game: null, duelViewController: null,
     duelHUD: { reset: noop, stopEffects: noop },
     privateCardInspection: privateInspection,
     publicCardConfirmation: { clear: noop },
     boardEvents: { reset: noop, handle: noop, withContext: request => request },
-    activeCampaignMissionId: null, campaignTracker: null, getMission: () => null,
+    activeCampaignMissionId: null, clubMatch: null, campaignTracker: null, getMission: () => null,
     selectedDuelSeries: 'single', selectedGameMode: 'strict', selectedAiDifficulty: 'normal',
     currentSelectedDeckId: 'kaiba',
     customDeckMainIds: [], customDeckExtraIds: [], customDeckSideIds: [],
@@ -164,7 +167,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
     previousPendulumAvailable: false,
     actionModal: null, extraModal: null, publicZoneModal: null, settingsModal: null,
     updateUI: noop, handleGameAnimations: noop, handleGameOver: noop,
-    requestUiDecision: noop, requestUiChainOpportunity: () => null,
+    boardSequenceRequest, requestUiDecision: noop, requestUiChainOpportunity: () => null,
     sanitizePublicLogMessage: message => message, addLogEntry: noop, handleLogSpeech: noop,
     positionMobileBoardForPlayer: noop, startBGM: noop, stopBGM: noop, stopHologramHum: noop, setBGMStyle: noop,
     window: { speechSynthesis: { cancel: noop } }
@@ -174,7 +177,7 @@ function uiFixture(payload, { nativeStartGate = null, catalogueGate = null } = {
   assert.ok(presetBegin >= 0 && presetEnd > presetBegin);
   vm.runInContext(mainSource.slice(presetBegin, presetEnd), context);
   for (const name of ['isTemplateExtraDeckCard', 'canonicalCustomDeckIds', 'normalizeCustomDeckIds',
-    'getCustomDeckCards', 'selectDeckChoice', 'persistMatchBetweenDuels',
+    'getCustomDeckCards', 'selectDeckChoice', 'matchPreparationChanged', 'showMatchConflict', 'persistMatchBetweenDuels',
     'updateMatchScoreboard', 'stopMatchClock', 'syncMatchClock', 'syncPendingDecisionControls', 'finishMatchAtTime',
     'restorePersistedMatchBetweenDuels', 'synchronizeDuelistAvatarAppearance', 'initGameInstance']) {
     // Module loading is the UI boundary, analogous to the existing audio and
@@ -197,6 +200,7 @@ function sideFixture(payload) {
     structuredClone,
     sideDeckDraft: null, selectedSideDeckCard: null, firstPlayerChoice: element(),
     sideDeckScore: element(), sideDeckModal: element(), startNextDuelBtn: element(),
+    abandonMatchBtn: element(), clearSideSelectionBtn: element(),
     sideDeckEditor: { querySelector: () => element() },
     nextFirstPlayerInputs: ['player', 'opponent'].map(value => ({ ...element(), value })),
     renderSideDeckEditor() {}, startHologramHum() {},
@@ -900,5 +904,188 @@ test('surrender preserves the Match while loading, then counts during the very f
   assert.equal(ended?.winnerId,'opponent');
   assert.equal(ended.scores.opponent,2);
   assert.equal(context.activeDuelInProgress,false);
+  context.game.dispose();
+});
+
+test('Side history replays the last edit after native startup failure, ignores detached clicks and respects the deadline', async () => {
+  const { payload } = betweenGamesSave({ swiss: true });
+  const { context, writes, clockState } = sideFixture({
+    ...payload, clock: { version: 1, deadlineEpochMs: 1_020_000 }
+  });
+  assert.ok(context.restorePersistedMatchBetweenDuels());
+  context.matchController.chooseFirstPlayer('player', 'player');
+  const editor = renderSideFixture(context);
+  const action = key => editor.querySelector('.side-deck-summary')
+    .children.find(child => child.className === 'side-history').children.find(button => button.dataset.history === key);
+  const original = structuredClone(context.sideDeckDraft);
+  editor.children[1].children[0].children[1].children[0].click();
+  editor.children[2].children[1].children[0].click();
+  const first = structuredClone(context.sideDeckDraft);
+  editor.children[1].children[1].children[1].children[0].click();
+  editor.children[2].children[1].children[1].click();
+  const second = structuredClone(context.sideDeckDraft);
+  assert.notDeepEqual(first, original);
+  assert.notDeepEqual(first, second);
+  const stale = action('undo');
+  stale.click();
+  stale.click();
+  assert.deepEqual(context.sideDeckDraft, first);
+  assert.equal(context.matchController.getSideDeckReview('player').undo, 1);
+  context.loadNativeDuelModule = async () => { throw new Error('test: native startup unavailable'); };
+  await context.startNextDuel();
+  assert.match(context.sideDeckFeedback.textContent, /Réessayez/);
+  action('redo').click();
+  assert.deepEqual(context.sideDeckDraft, second);
+  const restored = MatchController.deserialize(JSON.parse(writes.get('active')).controller);
+  assert.deepEqual(restored.stepSideDeck('player', 'undo'), first);
+  assert.equal(restored.getViewModel().nextDuel.firstPlayerId, 'player');
+  clockState.wall += 20_000;
+  action('undo').click();
+  assert.equal(context.matchController.getViewModel().isDoubleLoss, true);
+  assert.deepEqual(context.sideDeckDraft, second);
+  assert.equal(writes.has('active'), false);
+});
+
+test('quota warning survives selection feedback and retry writes the latest legal Side without restarting a clock', () => {
+  const { payload } = betweenGamesSave({ swiss: true });
+  const { context, writes, nodes, clockState } = sideFixture({
+    ...payload, clock: { version: 1, deadlineEpochMs: 1_120_000 }
+  });
+  assert.ok(context.restorePersistedMatchBetweenDuels());
+  const editor = renderSideFixture(context);
+  const retry = nodes.get('side-save-retry');
+  const status = nodes.get('side-save-status');
+  const backup = writes.get('active');
+  const write = context.writeStoredValue;
+  context.writeStoredValue = () => false;
+  editor.children[1].children[0].children[1].children[0].click();
+  editor.children[2].children[1].children[0].click();
+  assert.equal(retry.hidden, false);
+  assert.equal(writes.get('active'), backup);
+  editor.children[1].children[0].children[1].children[0].click();
+  assert.match(status.textContent, /non sauvegardées/);
+  assert.equal(nodes.get('result-save-alert').classList.contains('hidden'), false);
+  retry.addEventListener = (_, callback) => { retry.click = callback; };
+  status.focus = () => { context.document.activeElement = status; };
+  vm.runInContext(mainSource.match(/document.getElementById\('side-save-retry'\).addEventListener[\s\S]*?\n\}\);/)[0], context);
+  context.writeStoredValue = write;
+  clockState.wall += 5_000;
+  retry.click();
+  assert.equal(retry.hidden, true);
+  assert.equal(context.document.activeElement, status);
+  assert.equal(nodes.get('result-save-alert').classList.contains('hidden'), true);
+  const saved = JSON.parse(writes.get('active'));
+  assert.equal(saved.clock.remainingMs, 115_000);
+  assert.deepEqual(MatchController.deserialize(saved.controller).getSideDeckEditorModel('player').draftDeck,
+    context.sideDeckDraft);
+});
+
+test('compact Duel 3 saves require the verified catalogue and restore both seats with full history', t => {
+  const options = { engineOptions: {
+    resolveCard: id => createNativeTcgCardTemplate(trustedResources, id),
+    ...trustedTcgPolicy,
+    isSupportedCard: (card, section) => isSupportedNativeCatalogueCard(trustedResources, card, section)
+  } };
+  const legacy = JSON.parse(duelThreeSave().controller);
+  delete legacy.controller.sideHistory;
+  const match = MatchController.deserialize(legacy, options);
+  const original = match.getSideDeckEditorModel('player');
+  assert.equal(match.getSideDeckReview('player').undo, 0);
+  match.resetSideDeckDraft('player', 'active');
+  match.stepSideDeck('player', 'undo');
+  const checkpoint = match.serializeCheckpoint();
+  assert.ok(Buffer.byteLength(checkpoint) < Buffer.byteLength(match.serialize()) / 5);
+  t.diagnostic(`Duel 3 controller with history, full ${Buffer.byteLength(match.serialize())} UTF-8 bytes, compact ${Buffer.byteLength(checkpoint)}`);
+  assert.throws(() => MatchController.deserialize(checkpoint), /catalogue/);
+  const data = JSON.parse(checkpoint);
+  for (const decks of [data.engine.state.activeDecks, data.engine.state.registeredDecks, data.controller.stagedDecks]) {
+    for (const deck of Object.values(decks)) for (const card of Object.values(deck).flat()) {
+      assert.deepEqual(Object.keys(card), ['id']);
+    }
+  }
+  const recovered = MatchController.deserialize(checkpoint, options);
+  assert.deepEqual(recovered.getViewModel(), match.getViewModel());
+  assert.deepEqual(recovered.getSideDeckEditorModel('player'), original);
+  assert.deepEqual(recovered.getSideDeckEditorModel('opponent'), match.getSideDeckEditorModel('opponent'));
+  assert.equal(recovered.getSideDeckReview('player').redo, 1);
+  data.controller.stagedDecks.opponent.mainDeck[0].id = 0;
+  assert.throws(() => recovered.restore(data), /Unknown saved card/);
+  assert.equal(recovered.serializeCheckpoint(), checkpoint);
+  assert.deepEqual(recovered.prepareNextDuel().launch, match.prepareNextDuel().launch);
+});
+
+function twoTabSide() {
+  const { controller, payload } = betweenGamesSave({ swiss: true });
+  controller.chooseFirstPlayer('player', 'player');
+  const saved = { ...payload, controller: controller.serialize(), clock: { version: 1, deadlineEpochMs: 1_120_000 } };
+  const fixture = sideFixture(saved);
+  const { context, writes } = fixture;
+  writes.set('active', JSON.stringify(saved));
+  context.localStorage = { getItem: key => writes.get(key) ?? null };
+  context.removeStoredValue = key => writes.delete(key);
+  vm.runInContext(productionFunction('clearPersistedMatch'), context);
+  assert.ok(context.restorePersistedMatchBetweenDuels());
+  fixture.nodes.get('side-save-retry').focus = () => { context.focus = fixture.nodes.get('side-save-retry'); };
+  return fixture;
+}
+
+test('clock refresh in another tab is harmless, while a changed choice survives stale pagehide, launch and expiry', async () => {
+  const { context, writes, nodes, clockState } = twoTabSide();
+  const remote = JSON.parse(writes.get('active'));
+  remote.savedAt += 5_000;
+  remote.clock.remainingMs -= 5_000;
+  writes.set('active', JSON.stringify(remote));
+  clockState.wall += 5_000;
+  assert.ok(context.persistMatchBetweenDuels());
+  assert.ok(!context.staleSideDeck);
+  const other = MatchController.deserialize(remote.controller);
+  other.chooseFirstPlayer('player', 'opponent');
+  const updated = JSON.stringify({ ...remote, controller: other.serialize() });
+  writes.set('active', updated);
+  assert.equal(context.persistMatchBetweenDuels(), false);
+  assert.equal(context.focus, nodes.get('side-save-retry'));
+  assert.equal(context.startNextDuelBtn.disabled, true);
+  assert.equal(context.sideDeckEditor.inert, true);
+  await context.startNextDuel();
+  assert.equal(context.game, null);
+  clockState.wall += 120_000;
+  assert.equal(context.finishMatchAtTime(), false);
+  assert.equal(context.matchController.getViewModel().status, 'between_games');
+  context.clearPersistedMatch();
+  assert.equal(writes.get('active'), updated);
+  assert.equal(context.sideDeckEditor.inert, false);
+  assert.equal(context.staleSideDeck, false);
+});
+
+test('a consumed Side cannot be resurrected during a delayed import of the next native Duel', async () => {
+  const { context, writes } = twoTabSide();
+  const load = context.loadNativeDuelModule;
+  context.loadNativeDuelModule = async () => {
+    writes.delete('active');
+    return load();
+  };
+  await context.startNextDuel();
+  assert.equal(context.game, null);
+  assert.equal(context.activeDuelInProgress, false);
+  assert.equal(context.activeDialog, context.sideDeckModal);
+  assert.equal(context.staleSideDeck, true);
+  assert.equal(context.startNextDuelBtn.disabled, true);
+  assert.equal(context.persistMatchBetweenDuels(), false);
+  assert.equal(writes.has('active'), false);
+});
+
+test('a browser storage exception keeps the launch and the quota warning available in the local tab', async () => {
+  const { context, nodes, writes } = twoTabSide();
+  const previous = writes.get('active');
+  context.localStorage.getItem = () => { throw new Error('Storage unavailable'); };
+  context.writeStoredValue = context.removeStoredValue = () => false;
+  assert.equal(context.persistMatchBetweenDuels(), false);
+  assert.equal(context.staleSideDeck, false);
+  assert.equal(nodes.get('side-save-retry').hidden, false);
+  assert.equal(context.startNextDuelBtn.disabled, false);
+  await context.startNextDuel();
+  assert.equal(context.activeDuelInProgress, true);
+  assert.equal(context.matchController.getViewModel().gameNumber, 2);
+  assert.equal(writes.get('active'), previous);
   context.game.dispose();
 });

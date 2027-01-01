@@ -11,6 +11,9 @@ import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 
 const inputs = await loadNativeAuditInputs();
 const procedures = [
+  ['tribute', 89631139, [97590747,76812113], 'tribute-pillars', { tributes:2 }],
+  ['ritual', 5405694, [89631139], 'ritual-offerings', { offerings:1 }],
+  ['special', 73915051, [], 'token-assembly', { token:true }],
   ['fusion', 23995346, [89631139, 89631139, 89631139], 'fusion-material-ribbons', { strands: 3 }],
   ['synchro', 44508094, [63977008, 70095154], 'synchro-level-stars', { level: 8 }],
   ['xyz', 84013237, [97590747, 76812113], 'xyz-rank-corona', { rank: 4 }],
@@ -43,7 +46,20 @@ async function exercise(method, code, materials) {
     const add = (id, location, sequence = 0) => game.runtime.addCard({ controller: game.playerController,
       code: id, location, sequence, position: location === L.MZONE ? 1 : 8 });
     const hand = id => game.playerHand.find(c => c.id === id).uid;
-    if (method === 'pendulum') {
+    if (method === 'special') {
+      add(73915051,L.HAND);
+      assert.equal(await game.start(),true);
+      assert.equal(await game.playSpellTrap(hand(73915051),0),true);
+    } else if (method === 'tribute') {
+      materials.forEach((id,i)=>add(id,L.MZONE,i));
+      add(code,L.HAND);
+      assert.equal(await game.start(),true);
+      assert.equal(await game.summonMonster(hand(code),3),true);
+    } else if (method === 'ritual') {
+      for (const id of [55761792,code,...materials]) add(id,L.HAND);
+      assert.equal(await game.start(),true);
+      assert.equal(await game.playSpellTrap(hand(55761792),0),true);
+    } else if (method === 'pendulum') {
       for (const id of [code, 20409757, ...materials, 5318639, 94415058]) add(id, L.HAND);
       assert.equal(await game.start(), true);
       assert.equal(await game.activatePendulumScale(hand(code), 0), true);
@@ -61,7 +77,7 @@ async function exercise(method, code, materials) {
       else assert.equal(await game.summonExtraDeck(game.playerExtraDeck[0].uid), true);
     }
     assert.deepEqual(game.runtime.errors, []);
-    assert.equal(messages.filter(m => m.type === 63).length, 1);
+    assert.equal(messages.filter(m => m.type === (method === 'tribute' ? 61 : 63)).length, 1);
     assert.equal(messages.some(m => m.type === 1), false);
     return events.filter(e => e.type === 'summon');
   } finally { game.dispose(); }
@@ -70,7 +86,7 @@ async function exercise(method, code, materials) {
 for (const [method, code, materials, motif, detail] of procedures) {
   test('native ' + method + ' ' + code + ' projects only its confirmed data and releases the animated geometry', async () => {
     const events = await exercise(method, code, materials);
-    assert.equal(events.length, method === 'pendulum' ? 2 : 1);
+    assert.equal(events.length, method === 'pendulum' ? 2 : method === 'special' ? 4 : 1);
     for (const event of events) {
       assert.equal(event.summonType, method);
       const visual = createPublicCombatVisual(event, {}, () => [0, .62, 0]);
@@ -96,6 +112,7 @@ for (const [method, code, materials, motif, detail] of procedures) {
         disposed.add(obj);
       });
       effect.update(.34);
+      if (method === 'tribute' || method === 'ritual') assert.equal(layer.count,materials.length);
       if (method === 'fusion') assert.equal(layer.count, 3);
       if (method === 'synchro') assert.equal(layer.count, 8);
       if (method === 'xyz') assert.equal(layer.count, 4, 'Rank, not the two materials');

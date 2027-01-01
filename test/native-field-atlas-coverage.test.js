@@ -61,8 +61,12 @@ function viewStub(engine) {
       querySelector() { return node(`${selector}/option`); } });
     return nodes.get(selector);
   };
+  node('#field-atlas-source').parentElement = node('figure');
   return { engine, visible: false, generation: 0, preview: null,
+    detail: { querySelectorAll: () => [], classList:{toggle(){}} },
     dialog: { querySelector: node, querySelectorAll: () => [] },
+    files:node('#field-atlas-files'), report:node('#field-atlas-report'),
+    remove:node('#field-atlas-remove'), upload:node('#field-atlas-import'),
     filter: node('filter'), render() {}, nodes };
 }
 
@@ -77,6 +81,7 @@ test('atlas text explains 339 native available cards and 339 scenario-tested fie
   view.visible = false;
   const newField = FIELD_SPELL_COVERAGE.find(card => card.cardId === '12845564');
   await FieldSpellAtlas.prototype.select.call(view, newField);
+  assert.equal(view.files.hidden, true, 'the 339 supplied images cannot be replaced');
   assert.match(view.nodes.get('#field-atlas-rule-status').textContent, /initialisation vérifiée/);
   assert.match(view.nodes.get('#field-atlas-rule-status').textContent, /Effet vérifié en scénario/);
   // Retain the weaker-evidence label contract for a future new catalogue entry.

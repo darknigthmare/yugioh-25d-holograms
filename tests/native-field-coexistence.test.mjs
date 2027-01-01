@@ -64,10 +64,10 @@ for (const code of [885016,101403071]) {
   }
 }
 
-test('the illustrated and text-only Field sets are audited once per native card', () => {
+test('all illustrated Field sets are audited once per native card', () => {
   assert.equal(fields.length,344);
   assert.equal(new Set(fields.map(f => f.cardId)).size,344);
-  assert.equal(fields.filter(f => f.textOnly).length,5);
+  assert.equal(fields.filter(f => f.textOnly).length,0);
 });
 
 // The full matrix is available via node scripts/audit-field-coexistence.mjs.

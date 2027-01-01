@@ -2,6 +2,8 @@ import { MatchEngine } from '../core/MatchEngine.js';
 import { CURRENT_TCG_BANLIST_ID } from '../core/tcg/TcgAdvancedFormat.js';
 
 const CONTROLLER_SERIALIZATION_VERSION = 2;
+const MAX_SIDE_STEPS = 32;
+const SECTIONS = ['mainDeck', 'extraDeck', 'sideDeck'];
 const MAX_SERIALIZED_LENGTH = 4_000_000;
 const UNSAFE_OBJECT_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
@@ -24,6 +26,7 @@ export class MatchController {
     this._duelDecisions = [];
     this._pendingFirstPlayerDecision = null;
     this._stagedDecks = {};
+    this._sideHistory = {};
   }
 
   /**
@@ -48,6 +51,7 @@ export class MatchController {
     }];
     this._pendingFirstPlayerDecision = null;
     this._stagedDecks = {};
+    this._sideHistory = {};
 
     return this.getViewModel();
   }
@@ -90,6 +94,7 @@ export class MatchController {
 
     const state = this.engine.recordGameResult(winnerId);
     this._stagedDecks = {};
+    this._sideHistory = {};
 
     if (state.status === 'between_games') {
       const normalizedWinner = winnerId === 'draw' ? null : winnerId;
@@ -115,6 +120,7 @@ export class MatchController {
     this.engine.endMatchAtTime();
     this._pendingFirstPlayerDecision = null;
     this._stagedDecks = {};
+    this._sideHistory = {};
     return this.getViewModel();
   }
 
@@ -194,7 +200,7 @@ export class MatchController {
       };
     }
 
-    this._stagedDecks[playerId] = cloneSideDraft(sidedDeck);
+    this._setDraft(playerId, cloneSideDraft(sidedDeck), state);
     return {
       valid: true,
       issues: [],
@@ -212,8 +218,44 @@ export class MatchController {
       throw new Error('Side Deck drafts can only be changed between Duels.');
     }
     this._assertPlayerId(playerId, state.playerIds, 'playerId');
-    delete this._stagedDecks[playerId];
+    this._setDraft(playerId, null, state);
     return this.getViewModel();
+  }
+
+  _setDraft(playerId, draft, state) {
+    const active = state.activeDecks[playerId];
+    if (!active) return;
+    const previous = this._stagedDecks[playerId];
+    // Revalidating the displayed draft before launch must preserve redo,
+    // including when the import fails and we roll back to the checkpoint.
+    if (!sameLayout(previous || active, draft || active)) {
+      const history = this._sideHistory[playerId] ??= { undo: [], redo: [] };
+      history.undo.push(previous ? layout(previous) : null);
+      if (history.undo.length > MAX_SIDE_STEPS) history.undo.shift();
+      history.redo = [];
+    }
+    if (draft) this._stagedDecks[playerId] = draft;
+    else delete this._stagedDecks[playerId];
+  }
+
+  /** Replay only this seat's private layout. Neither a score, a starting
+   * decision nor a card definition can be restored by a Side edit. */
+  stepSideDeck(playerId, direction) {
+    const editor = this.getSideDeckEditorModel(playerId);
+    if (!editor.enabled || !['undo', 'redo'].includes(direction)) return null;
+    const history = this._sideHistory[playerId];
+    const stack = history?.[direction];
+    if (!stack?.length) return null;
+    const saved = stack.at(-1);
+    const draft = saved === null ? null : rebuildLayout(saved, editor.registeredDeck);
+    const state = this.engine.getMatchState();
+    if (draft && !this.engine.validateSideDeckSwap(editor.registeredDeck, draft,
+      state.formatId, state.banlistId).valid) return null;
+    stack.pop();
+    history[direction === 'undo' ? 'redo' : 'undo'].push(editor.hasStagedChanges ? layout(editor.draftDeck) : null);
+    if (draft) this._stagedDecks[playerId] = draft;
+    else delete this._stagedDecks[playerId];
+    return this.getSideDeckEditorModel(playerId).draftDeck;
   }
 
   /**
@@ -261,6 +303,7 @@ export class MatchController {
     });
     this._pendingFirstPlayerDecision = null;
     this._stagedDecks = {};
+    this._sideHistory = {};
 
     return {
       valid: true,
@@ -345,6 +388,8 @@ export class MatchController {
     const registered = compare(editor.registeredDeck);
     const previousDuelWasSided = compare(editor.registeredDeck, editor.activeDeck).count > 0;
     return {
+      undo: this._sideHistory[playerId]?.undo.length ?? 0,
+      redo: this._sideHistory[playerId]?.redo.length ?? 0,
       active: compare(editor.activeDeck),
       registered,
       previousDuelWasSided,
@@ -498,6 +543,22 @@ export class MatchController {
     return JSON.stringify(this.toJSON());
   }
 
+  // Browser saves already require the verified catalogue on restore. Avoid
+  // storing hundreds of duplicate descriptions, URLs and card definitions.
+  // The generic (catalogue-free) serializer stays self-contained.
+  serializeCheckpoint() {
+    if (!this._resolveCard) return this.serialize();
+    const save = this.toJSON();
+    save.catalogueRequired = true;
+    const state = save.engine.state;
+    for (const decks of [state.registeredDecks, state.activeDecks, save.controller.stagedDecks]) {
+      for (const deck of Object.values(decks)) {
+        for (const section of SECTIONS) deck[section] = deck[section].map(({ id }) => ({ id }));
+      }
+    }
+    return JSON.stringify(save);
+  }
+
   serializeState() {
     return this.serialize();
   }
@@ -510,7 +571,8 @@ export class MatchController {
         playerLabels: clonePlain(this._playerLabels),
         duelDecisions: clonePlain(this._duelDecisions),
         pendingFirstPlayerDecision: clonePlain(this._pendingFirstPlayerDecision),
-        stagedDecks: clonePlain(this._stagedDecks)
+        stagedDecks: clonePlain(this._stagedDecks),
+        sideHistory: clonePlain(this._sideHistory)
       }
     };
   }
@@ -543,6 +605,9 @@ export class MatchController {
 
     // A save can alter both copies of a card identically. Rebuild all card
     // definitions before comparing pools, applying restrictions or rendering.
+    if (payload.catalogueRequired && !this._resolveCard) {
+      throw new TypeError('This Match checkpoint requires the card catalogue.');
+    }
     if (this._resolveCard) {
       const state = payload.engine?.state;
       if (!state) throw new TypeError('Serialized match state is missing.');
@@ -578,6 +643,7 @@ export class MatchController {
     this._duelDecisions = controllerState.duelDecisions;
     this._pendingFirstPlayerDecision = controllerState.pendingFirstPlayerDecision;
     this._stagedDecks = controllerState.stagedDecks;
+    this._sideHistory = controllerState.sideHistory;
     return this.getViewModel();
   }
 
@@ -728,11 +794,26 @@ export class MatchController {
       stagedDecks[playerId] = cloneSideDraft(deck);
     }
 
+    // A damaged or absent optional history never costs a legal Match.
+    const sideHistory = {};
+    if (state.status === 'between_games') {
+      for (const id of state.playerIds) {
+        const history = raw.sideHistory?.[id];
+        const registered = state.registeredDecks[id];
+        if (!registered || !Array.isArray(history?.undo) || !Array.isArray(history.redo)
+          || history.undo.length + history.redo.length > MAX_SIDE_STEPS) continue;
+        if ([...history.undo, ...history.redo].every(entry =>
+          entry === null || rebuildLayout(entry, registered, engine))) {
+          sideHistory[id] = { undo: history.undo, redo: history.redo };
+        }
+      }
+    }
     return {
       playerLabels,
       duelDecisions,
       pendingFirstPlayerDecision,
-      stagedDecks
+      stagedDecks,
+      sideHistory
     };
   }
 
@@ -775,18 +856,47 @@ export class MatchController {
   }
 }
 
+// Fixed section sizes allow a layout to be stored as just one ordered
+// list of codes. Consume every physical copy at most once.
+const cardCode = card => String(card.id).trim().replace(/^0+(?=\d+$)/, '');
+const layout = deck => SECTIONS.flatMap(section => deck[section].map(cardCode));
+const sameLayout = (a, b) => SECTIONS.every(section =>
+  a[section].every((card, i) => cardCode(card) === cardCode(b[section][i])));
+
+function rebuildLayout(ids, registered, engine) {
+  const pool = SECTIONS.flatMap(section => registered[section]);
+  if (!Array.isArray(ids) || ids.length !== pool.length) return null;
+  const copies = new Map();
+  for (const card of pool) {
+    const code = cardCode(card);
+    if (!copies.has(code)) copies.set(code, []);
+    copies.get(code).push(card);
+  }
+  let index = 0;
+  const result = {};
+  for (const section of SECTIONS) {
+    result[section] = [];
+    for (let i = 0; i < registered[section].length; i++) {
+      const card = copies.get(ids[index++])?.pop();
+      if (!card || (engine && section !== 'sideDeck'
+        && engine.belongsInExtraDeck(card) !== (section === 'extraDeck'))) return null;
+      result[section].push(card);
+    }
+  }
+  return result;
+}
+
 // Match exact registered passcodes, including repeated copies. Shuffling a
 // section or rotating cards through a single Side slot creates no extra swaps.
 function unmatchedCards(cards, other) {
-  const key = card => String(card.id).trim().replace(/^0+(?=\d+$)/, '');
   const counts = new Map();
   for (const card of other) {
-    const id = key(card);
+    const id = cardCode(card);
     counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   const remainder = [];
   for (const card of cards) {
-    const id = key(card);
+    const id = cardCode(card);
     if (counts.get(id)) counts.set(id, counts.get(id) - 1);
     else remainder.push({ id, name: card.name || id });
   }

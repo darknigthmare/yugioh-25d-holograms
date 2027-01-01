@@ -1,0 +1,109 @@
+/* This button appears only when a venue is available. The declaration
+   remains the ordinary board button, including for direct attacks. */
+.battle-aim .battle-aim-street,.duel-recap-list .duel-recap-play{
+  font:750 .72rem/1.2 var(--font-ui);padding:5px 11px;color:#99f2ff;
+  background:#102f47;border:1px solid #60c7e4;min-height:44px
+}
+.battle-aim .battle-aim-street{order:-1}
+.duel-recap-list .duel-recap-play{margin-top:8px}
+@media(max-width:600px){
+  .battle-aim .battle-aim-street{padding:4px;font-size:.66rem}
+}
+@media(max-width:450px){
+  .battle-aim:has(.battle-aim-street:not([hidden])):not([hidden]){
+    display:grid;grid-template-columns:repeat(4,1fr) 44px;grid-template-rows:auto auto;
+    gap:2px 6px;padding:4px
+  }
+  .battle-aim:has(.battle-aim-street:not([hidden])) .battle-aim-summary{grid-row:1;grid-column:1/-1}
+  .battle-aim:has(.battle-aim-street:not([hidden])) .battle-aim-target{position:static}
+  .battle-aim:has(.battle-aim-street:not([hidden])) .battle-aim-attack{padding:0 2px}
+  .battle-aim:has(.battle-aim-next[hidden]) .battle-aim-attack{grid-column:2/5}
+}
+.ring-view{
+  --ink:#06172a;--rim:#87d9ef6b;--blue:#85edff;--gold:#ffdf91;
+  position:fixed;inset:0;box-sizing:border-box;margin:0;
+  max-width:none;max-height:none;width:100%;height:100%;
+  border:none;overflow:hidden;padding:0;color:white;background:var(--ink);
+  font:500 14px/1.3 Inter,system-ui,sans-serif;overscroll-behavior:contain
+}
+.ring-view[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.ring-view::backdrop{background:#010718}
+.ring-view>header,.ring-view>footer{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px max(3vw,env(safe-area-inset-right),env(safe-area-inset-left));
+  background:linear-gradient(112deg,#061629,#173853);border-bottom:1px solid var(--rim)
+}
+.ring-view>header{padding-top:max(12px,env(safe-area-inset-top))}
+.ring-view>header>div{min-width:0;border-left:3px solid var(--gold);padding-left:12px}
+.ring-view>header small,.ring-count{font:750 11px/1.18 Inter,system-ui;letter-spacing:1px;color:var(--gold);text-transform:uppercase}
+.ring-view h2{margin:2px 0 0;font:800 clamp(18px,2.4vw,27px)/1.14 Inter,system-ui;
+  letter-spacing:-.02em;color:white;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.ring-view button{
+  font:740 14px/1.2 Inter,system-ui,sans-serif;min-height:44px;min-width:44px;
+  padding:7px 13px;border:1px solid var(--rim);border-radius:4px;background:#0e2741;
+  color:#e7f8ff;cursor:pointer;touch-action:manipulation
+}
+.ring-view button:hover{background:#234869}
+.ring-view button:focus-visible,.ring-view input:focus-visible{outline:2px solid white;outline-offset:2px}
+.ring-window{background:radial-gradient(ellipse at 50% 80%,#20628b,#0b243c 46%,#040c1b);position:relative;overflow:hidden}
+.ring-window canvas,.ring-print{display:block;width:100%;height:100%;position:absolute;inset:0}
+.ring-print:not([hidden]){display:flex;align-items:center;justify-content:center;gap:5%}
+.ring-print i{font:bold italic 22px/1 Inter;color:var(--gold)}
+.ring-print>div{
+  width:min(30vw,29vh);aspect-ratio:59/86;max-height:86%;
+  display:grid;place-items:center;overflow:hidden;border:1px solid var(--rim);border-radius:6px;
+  background:#091a31;box-shadow:0 14px 32px #0007;text-align:center
+}
+.ring-print .ring-back{background:repeating-radial-gradient(ellipse,#060a18,#481e09 4%,#e0a451 6%,#53250a 10%);
+  text-shadow:0 1px 3px #000;font-weight:800}
+.ring-print .ring-lp{font:800 clamp(22px,6vw,48px)/1 Inter;color:var(--gold)}
+.ring-print img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;min-height:0}
+.ring-window small:not(:empty){position:absolute;bottom:2%;left:50%;transform:translateX(-50%);
+  display:block;white-space:nowrap;font-size:12px;background:#081427ee;padding:7px 12px;border-radius:4px}
+.ring-view>footer{
+  background:linear-gradient(112deg,#0d253f,#061629);border-top:1px solid var(--rim);
+  padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;justify-items:center;
+  grid-template-columns:100%;gap:8px
+}
+.ring-feed{display:grid;grid-template-columns:1fr minmax(170px,auto) 1fr;width:min(910px,100%);align-items:center;gap:13px;
+  font-variant-numeric:tabular-nums}
+.ring-feed strong{color:var(--blue);text-align:left;text-wrap:balance;overflow-wrap:anywhere;line-height:1.22}
+.ring-feed strong:last-child{color:#ffb39e;text-align:right}
+.ring-feed span{display:block;text-align:center;font-weight:700;line-height:1.24}
+.ring-view[data-mode=replay] .ring-feed span{font-size:12px;color:#d9e7f0;max-width:410px}
+.ring-bar{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%}
+.ring-view [data-ring=prev],.ring-view [data-ring=next]{color:var(--blue);font:600 24px/1 system-ui}
+.ring-view button:is([data-ring=declare],[data-ring=play]){
+  background:linear-gradient(100deg,#ffebb2,#ffbe64);border-color:#ffedae;
+  color:#102139;box-shadow:inset 0 -3px #713a0e44
+}
+.ring-view button:is([data-ring=declare],[data-ring=play]):hover{background:#ffeeca}
+.ring-view input{accent-color:var(--gold);width:min(500px,48vw);min-width:40px;height:40px;margin:0}
+.ring-view output{min-width:49px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ring-view [hidden]{display:none!important}
+@media(max-width:680px),(max-height:520px){
+  .ring-view>header,.ring-view>footer{
+    padding:6px max(9px,env(safe-area-inset-right),env(safe-area-inset-left));gap:5px
+  }
+  .ring-view>header{padding-top:max(6px,env(safe-area-inset-top))}
+  .ring-view>footer{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  .ring-view h2{font-size:16px}
+  .ring-view button{font-size:13px;padding:5px 9px}
+  .ring-feed,.ring-view[data-mode=replay] .ring-feed span{font-size:12px;gap:3px}
+  .ring-bar{gap:5px}
+  .ring-view>header small,.ring-count{letter-spacing:.1px;font-size:10px}
+  .ring-view [data-ring=declare]{font-size:12px}
+}
+@media(max-width:560px){
+  .ring-feed{grid-template-columns:1fr 1fr;gap:6px}
+  .ring-feed span{grid-row:2;grid-column:1/-1}
+  .ring-view[data-mode=replay] .ring-feed span{max-height:4lh;overflow:auto;max-width:100%}
+  .ring-view [data-ring=declare]{max-width:128px}
+}
+@media(max-height:401px) and (min-width:560px){
+  .ring-view>footer{display:flex;gap:12px}
+  .ring-feed{grid-template-columns:1fr 1fr;flex:1}
+  .ring-feed span{grid-row:2;grid-column:1/-1}
+  .ring-view[data-mode=replay] .ring-feed span{font-size:10px;max-height:3lh;overflow:auto}
+  .ring-view input{width:26vw}
+}

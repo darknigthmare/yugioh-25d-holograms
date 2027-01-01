@@ -1,0 +1,76 @@
+[
+  {
+    "width": 320,
+    "version": 1,
+    "flat": true,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "lp": [
+        4000,
+        4000
+      ],
+      "counters": {
+        "version": 1,
+        "format": "riding-anime-1",
+        "player": {
+          "controller": 0,
+          "code": 511600373,
+          "present": true,
+          "count": 0
+        },
+        "opponent": {
+          "controller": 1,
+          "code": 511600373,
+          "present": true,
+          "count": 0
+        }
+      },
+      "worlds": [
+        511600373,
+        511600373
+      ],
+      "errors": []
+    },
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 320,
+    "version": 2,
+    "flat": true,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "lp": [
+        4000,
+        4000
+      ],
+      "counters": {
+        "version": 2,
+        "format": "riding-anime-2",
+        "player": {
+          "controller": 0,
+          "code": 511600374,
+          "present": true,
+          "count": 0
+        },
+        "opponent": {
+          "controller": 1,
+          "code": 511600374,
+          "present": true,
+          "count": 0
+        }
+      },
+      "worlds": [
+        511600374,
+        511600374
+      ],
+      "errors": []
+    },
+    "circuitPreserved": true,
+    "errors": []
+  }
+]

@@ -1,0 +1,195 @@
+{
+  "build": {
+    "server": "http://127.0.0.1:5327/",
+    "buildFolder": "/workspace/v48-qa/release",
+    "indexSha256": "eb1cbf1a50510cc0bedb3301e5d629e59d2195d8813fe1f68c21788897d4638b",
+    "observedUtc": "2027-01-01T12:23:38.401986+00:00",
+    "scope": "First common V48 compilation, before separate Riding suspension-format fix"
+  },
+  "sourceHooks": false,
+  "parallelBrowsers": false,
+  "functionalPublicRoomPasses": [
+    {
+      "width": 390,
+      "height": 820,
+      "rooms": [
+        {
+          "id": "museum",
+          "stations": 5,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "kaibacorp",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "aquarium",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        }
+      ],
+      "preserved": true,
+      "passed": true,
+      "errors": []
+    },
+    {
+      "width": 742,
+      "height": 390,
+      "rooms": [
+        {
+          "id": "museum",
+          "stations": 5,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "kaibacorp",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "aquarium",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        }
+      ],
+      "preserved": true,
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "ridingInspector": [
+    {
+      "width": 390,
+      "height": 820,
+      "views": [
+        {
+          "machine": "yusei-go",
+          "angle": 0,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 1,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 2,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 3,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 0,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 1,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 2,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 3,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "visualIssue": {
+    "id": "kc-console-low-view",
+    "observedInFirstCompiledPass": true,
+    "description": "Inspection eye below the elevated platform; blue front wall filled the view and console was cropped",
+    "changedFile": "src/content/BattleCityInteriors.js",
+    "correction": "Only KC desk camera raised/receded, target moved to console",
+    "sourceRecheck": {
+      "width": 742,
+      "height": 390,
+      "rooms": [
+        {
+          "id": "kaibacorp",
+          "stations": 1,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        }
+      ],
+      "preserved": true,
+      "passed": true,
+      "errors": []
+    },
+    "unitTests": {
+      "passed": 12,
+      "failed": 0
+    },
+    "finalCompiledCorrectionCheck": {
+      "passed": true,
+      "proof": "domino-compiled-final-v48-2027-01-01.json"
+    }
+  },
+  "limits": [
+    "Room controls checked through real UI on the first common V48 compilation",
+    "Generic existing pilots, no character appearance certification",
+    "Source KC camera correction separately checked after first compilation",
+    "Riding suspension-format issue belongs to the separate common rebuild"
+  ],
+  "ishizuMuseumHeight": {
+    "publishedMetres": 1.67,
+    "observedProfile": {
+      "url": "https://yugipedia.com/wiki/Ishizu_Ishtar",
+      "permanentUrl": "https://yugipedia.com/index.php?title=Ishizu_Ishtar&oldid=6007679",
+      "revision": 6007679,
+      "revisionTimestamp": "2026-10-05T17:30:15Z",
+      "consultedUtc": "2027-01-01T12:29:39.133045+00:00",
+      "profileLines": [
+        "| height                 = 167 cm"
+      ],
+      "numberOccurrences": [
+        "| height                 = 167 cm"
+      ],
+      "valueMetres": 1.67,
+      "primarySourceCitedBesideHeight": false,
+      "otherWiki": "https://yugioh.fandom.com/wiki/Ishizu_Ishtar returned HTTP 402",
+      "method": "Text only; no image requests or captures"
+    },
+    "scope": "Museum instance only; shared model unchanged",
+    "primaryOfficialHeightVerified": false,
+    "unit": {
+      "passed": 12,
+      "heightToleranceMetres": 0.001,
+      "feetWorldY": 768.05,
+      "log": "/workspace/v48-qa/domino/ishizu-height-unit.log"
+    }
+  },
+  "finalBuildProof": "domino-compiled-final-v48-2027-01-01.json"
+}

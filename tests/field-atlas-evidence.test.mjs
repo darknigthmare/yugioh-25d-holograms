@@ -31,7 +31,7 @@ test('each field has three distinct effect sequences and replacement checks stay
   for (const key of ['fieldCatalogue','fieldEffects','fieldSet','fieldMultiple']) {
     assert.deepEqual(metrics.get(key), [total,total],key);
   }
-  assert.deepEqual(metrics.get('fieldImages'), [list.length,total]);
+  assert.deepEqual(metrics.get('fieldImages'), [total,total]);
   assert.equal(metrics.get('scenarios')[0] + metrics.get('fieldBranches')[0], atlas.summary.scenarios);
   assert.deepEqual(metrics.get('fieldTriple'), [339,339]);
   assert.deepEqual(metrics.get('productGuide'), [1349,1349]);

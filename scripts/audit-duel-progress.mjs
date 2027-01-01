@@ -6,7 +6,7 @@ import { auditFieldCoexistence } from './audit-field-coexistence.mjs';
 import { inspectSupplementaryFields } from './audit-supplementary-fields.mjs';
 import { supplementaryFields } from '../src/ui/FieldSpellAtlas.js';
 import { TOKEN_MONSTER_PROFILES } from '../src/ui/TokenMonsterProfiles.js';
-import { tokenAtlasCreators, tokenAtlasGenerators, tokenFrenchName, tokenCreatorEffect } from '../src/ui/TokenModelAtlas.js';
+import { tokenAtlasCreators, tokenAtlasGenerators, tokenFrenchName, tokenCreatorEffect, tokenAtlasGameReference } from '../src/ui/TokenModelAtlas.js';
 import { cardIdentity, loadJapaneseNames, isFrenchEdition, identityResults } from '../src/ui/CardIdentity.js';
 import bundled from '../src/ui/BundledArtwork.json' with { type: 'json' };
 import { readFile, writeFile } from 'node:fs/promises';
@@ -28,7 +28,9 @@ import { SUMMON_ARPEGGIOS } from '../src/ui/SummonSounds.js';
 import { DUELIST_AVATARS } from '../src/content/DuelistAvatarCatalog.js';
 import { TOKEN_MONSTER_MODEL_PROFILES } from '../src/ui/TokenMonsterModelProfiles.js';
 import { ATTACK_SOUND_IDS } from '../src/ui/AttackSounds.js';
-import { resolveCombatVisualProfile } from '../src/ui/CombatVisualProfiles.js';
+import { resolveCombatVisualProfile, illustratedModel } from '../src/ui/CombatVisualProfiles.js';
+import { nativeRidingPrintedCards } from '../src/content/NativeRidingDecks.js';
+import { ridingMachines, runnerInventoryExceptions } from '../src/content/StarRidingCatalogue.js';
 import { DUEL_SOUND_IDS } from '../src/ui/DuelSoundCues.js';
 import { createBoardEffect3D } from '../src/ui/BoardEffect3D.js';
 import { DUEL_BOARD_EFFECTS } from '../src/ui/DuelHUD.js';
@@ -62,11 +64,19 @@ const tokenImages = tokens.filter(({id}) => {
   assert.ok(local(face.path));
   return true;
 });
+const tokensWithoutOwnArt=TOKEN_MONSTER_PROFILES.filter(profile=>!tokenFace(profile.code));
+const tokenGameReferences=tokensWithoutOwnArt.filter(profile=>{
+  const entry=tokenAtlasGameReference(profile.presentationId);
+  if(!entry)return false;
+  assert.ok(local(entry.assetPath));
+  return true;
+});
+const ridingMonsters=Object.values(nativeRidingPrintedCards).filter(card=>card.card_type==='monster');
 const avatars = new Set(DUELIST_AVATARS.map(avatar => avatar.id).filter(Boolean));
 const fields = getFieldSpellCoverageSummary();
 const vfx = DUEL_BOARD_EFFECTS.filter(kind => {
   const fx = createBoardEffect3D({ kind, anchor: [0, 0, 0],
-    source: ['equip', 'cancel-target', 'swap', 'control', 'relocate'].includes(kind) ? [1, 0, 1] : undefined,
+    source: ['equip', 'cancel-target', 'swap', 'control', 'relocate', 'xyz-transfer'].includes(kind) ? [1, 0, 1] : undefined,
     amount: kind.startsWith('counter-') ? 1 : undefined });
   if (!fx) return false;
   try { fx.update(.5); return fx.group.children.length > 0; }
@@ -147,7 +157,8 @@ const data = {
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
     ['fieldCatalogue', 'Fiches consultables dans l’Atlas des Terrains', fields.total + extra.filter(c => c.effectText && c.reference).length, allFields.length],
     ['fieldEffects', 'Terrains avec trois scénarios distincts vérifiés', evidence.triple + Object.values(more.catalogue).filter(n => n >= 3).length, allFields.length],
-    ['fieldImages', 'Terrains du catalogue avec image incluse', fields.sourceArt, allFields.length],
+    ['fieldImages', 'Terrains du catalogue avec image incluse', fields.sourceArt+extra.filter(c=>c.hasSourceArt).length, allFields.length],
+    ['fieldDedicatedGeometry', 'Terrains avec géométrie dédiée, fidélité visuelle à valider', fields.dedicatedGeometry+extra.filter(c=>c.hasDedicatedGeometry).length, allFields.length],
     ['fields', 'Cartes et illustrations dans l’Atlas illustré', fields.sourceArt, fields.total],
     ['rules', 'Effet vérifié dans l’Atlas illustré', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],
@@ -165,6 +176,9 @@ const data = {
     ['tokenFrenchTcg', 'Jetons marqués TCG nommés dans les effets français', tcgTokens.filter(tokenFrenchName).length, tcgTokens.length],
     ['tokenCreators', 'Jetons reliés aux fiches de leurs cartes génératrices', tokenCreators.length, TOKEN_MONSTER_PROFILES.length],
     ['tokenArt', 'Jetons avec leur propre illustration fournie', tokenImages.length, tokens.length],
+    ['tokenGameReferences', 'Jetons sans illustration propre avec une référence optionnelle de jeu vidéo', tokenGameReferences.length, tokensWithoutOwnArt.length],
+    ['ridingModels', 'Monstres du pool Riding avec modèle individuel et illustration', ridingMonsters.filter(card=>illustratedModel(card.id)).length, ridingMonsters.length],
+    ['ridingMachines', 'Motos présentes dans le catalogue borné, dimensions souvent estimées', ridingMachines.length, ridingMachines.length+runnerInventoryExceptions.filter(row=>row.source==='https://yugipedia.com/wiki/Ren').length],
     ['avatars', 'Profils de duellistes disponibles à la sélection ou au déblocage', avatars.size, DUELIST_AVATARS.length],
     ['officialLinks', 'Entrées avec fiche Konami identifiée', cards.filter(c => cardIdentity(c.id)?.cid).length, cards.length],
     ['tcgLinks', 'Entrées TCG avec fiche Konami identifiée', tcg.filter(c => cardIdentity(c.id)?.cid).length, tcg.length],

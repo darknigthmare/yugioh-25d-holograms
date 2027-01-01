@@ -19,7 +19,45 @@ const native = (...messages) => {
 const ids = events => events.map(resolveDuelSoundCue).filter(Boolean).map(cue => cue.id);
 
 function examples() {
+  const tokens = [0x1a,0x82,0x402,0x40,0x10000008,0x80008,0x40048,0x10004a].flatMap(reason => {
+    const context = createNativeVisualContext({getCardMetadata:()=>({id:'15341822',isToken:true})});
+    const send = m => translateNativeVisualEvents(m,context).events;
+    send({type:62,...main,code:15341822});
+    send({type:63});
+    return send({...move(0,reason),to:{controller:0,location:0,position:0,sequence:0}});
+  });
   return [
+    ...tokens,
+    ...native({...move(4,64),from:{...main,location:32}}),
+    ...native(...[16,32].flatMap((location,sequence)=>[
+      {...move(4,2048),from:{...main,location},to:{...main,sequence}},
+      {...main,sequence,type:62,code:123}
+    ]),{type:63}),
+    ...[2,3].flatMap(n => native(...Array.from({length:n},(_,sequence)=>[
+      {...move(4,2048),from:{...main,location:16},to:{...main,sequence}},
+      {...main,sequence,type:62,code:123}
+    ]).flat(),{type:63})),
+    ...[1,2].flatMap(n => native(...Array.from({length:n},(_,sequence)=>[
+      {...move(4,2048),from:{...main,location:32},to:{...main,sequence}},
+      {...main,sequence,type:62,code:123}
+    ]).flat(),{type:63})),
+    ...[48976825,6343408,1154611,24707869,68663748,23701465,76766706,64014615,64014615].flatMap((code,i) =>
+      native({...chain,code},{type:72,chain_size:1},{...move(i<5?16:i<7?2:i===7?1:64,i<5?0x20040:64),
+        from:{...main,location:32}},{type:73,chain_size:1})),
+    ...[90928333,96947648,81191584,99995595,29826127,36280194,16255442,78910579].flatMap(code =>
+      native({...chain,code},{type:72,chain_size:1},{...move(2,64),from:{...main,location:16}},{type:73,chain_size:1})),
+    ...[32441317,95286165,5650082,94192409].flatMap(code =>
+      native({...chain,code},{type:72,chain_size:1},move(code===94192409?2:64,64),{type:73,chain_size:1})),
+    ...native(chain, {type:72,chain_size:1}, { ...move(4,0x200008),
+      from:{ ...main,overlay_sequence:1 },to:{ ...other,overlay_sequence:2 } },{type:73,chain_size:1}),
+    ...[42703248,64697431,5650082,81665333,20522190,18895832,63193536,15155568].flatMap((code,i) =>
+      native({...chain,code},{type:72,chain_size:1},move(i<4 ? 2 : 32,64),{type:73,chain_size:1})),
+    ...[5758500,95472621,81172176,47475363,48216773,67169062,98954106,46652477,51790181,21840375].flatMap((code,i) =>
+      native({...chain,code},{type:72,chain_size:1},{...move(i<3 ? 32 : 1,64),
+        from:{...main,location:[3,4].includes(i)?4:16}},{type:73,chain_size:1})),
+    ...[12580477,53129443,18144506,14532163,19613556,44095762,53582587,
+      17655904,2314238,49702428,75190122,69162969,38411870,1224927,18591904].flatMap(code =>
+      native({...chain,code},{type:72,chain_size:1},move(16,65),{type:73,chain_size:1})),
     ...native(chain, { type: 72, chain_size: 1 }, { type: 73, chain_size: 1 }),
     ...native({ type: 75, chain_size: 1 }, { type: 76, chain_size: 1 }),
     ...native(declare, { type: 112 }), ...native(declare, { type: 13, description: 30 }, { type: 10 }),
@@ -42,7 +80,7 @@ function examples() {
 
 test('all original cues are reachable from projected native protocol events', () => {
   assert.deepEqual(new Set(ids(examples())), new Set(DUEL_SOUND_IDS));
-  assert.equal(DUEL_SOUND_IDS.length, 40);
+  assert.equal(DUEL_SOUND_IDS.length, 109);
 });
 
 test('stance changes sound once on a public turn, Xyz changes pan to the host without reading private fields', () => {
@@ -411,4 +449,39 @@ test('a device without Web Audio does not prevent muted settings or duel actions
   assert.equal(audio.playDuelCue(examples().at(-1)), null);
   assert.deepEqual(audio.setAudioMix({ sfx: .32, music: .34 }), { sfx: .32, music: .34 });
   assert.equal(contexts.length, 0);
+});
+
+test('effect fracture and battle impact differ, use the same mixer and coalesce mass destruction', async t => {
+  const {audio, contexts, hide} = await audioMock(t);
+  audio.playExplosion(0, false);
+  const ctx = contexts[0];
+  audio.playExplosion(-1, false);
+  assert.equal(ctx.oscillators.length, 1);
+  ctx.currentTime += .1;
+  audio.playExplosion(1, true);
+  assert.equal(ctx.oscillators.length, 2);
+  assert.deepEqual(ctx.oscillators.map(o=>o.frequency.value),[1870,214]);
+  assert.ok(ctx.oscillators.every(o=>o.stopAt-o.startAt <= .61));
+  ctx.currentTime += .1;
+  hide(true);
+  audio.playExplosion();
+  hide(false);
+  audio.setAudioMix({sfx:0});
+  audio.playExplosion();
+  assert.equal(ctx.oscillators.length, 2);
+});
+
+test('a double return plays one wave per banished pile on the same audio tick', async t => {
+  const { audio, contexts } = await audioMock(t);
+  for (const [sourceSide, group] of [['player',1], ['opponent',2]]) {
+    const event = { type:'native-field-return', group, sourceSide, hidden:false, faceDown:false,
+      resolved:true, summoned:true, slots:Array.from({ length:5 }, (_,zoneIndex) => ({
+        owner:sourceSide, zoneType:'main', zoneIndex
+      })) };
+    assert.equal(audio.playDuelCue(event), 'mass-field-wave');
+    assert.equal(audio.playDuelCue({ ...event }), null);
+    assert.equal(audio.playDuelCue({ ...event, hidden:true }), null);
+    assert.equal(contexts[0].oscillators.length, 4 * group);
+  }
+  assert.ok(contexts[0].oscillators[4].startAt > contexts[0].oscillators[0].startAt);
 });

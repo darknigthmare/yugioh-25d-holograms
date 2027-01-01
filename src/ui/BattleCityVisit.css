@@ -1,0 +1,43 @@
+#city-modal[data-view=battle-city] .city-layer{pointer-events:none;background:none;display:block;padding:0;overflow:hidden}
+#city-modal .bc-visit{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;color:#e8edf0;padding:14px;gap:8px}
+#city-modal .bc-visit header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#city-modal .bc-visit header>div,#city-modal .bc-guide,#city-modal .bc-visit footer{pointer-events:auto;background:rgba(13,27,42,.92);border:1px solid #6b8a9d;border-radius:8px;padding:12px}
+#city-modal .bc-visit h2{font-size:20px;margin:3px 0}
+#city-modal .bc-visit h3{margin:0 0 6px;font-size:17px}
+#city-modal .bc-visit p{margin:5px 0;font-size:13px;line-height:1.4}
+#city-modal .bc-visit button{pointer-events:auto;min-height:44px;min-width:0;padding:8px 11px;font-size:13px;white-space:normal}
+#city-modal .bc-visit nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#city-modal .bc-visit nav button{flex:1 1 43%}
+#city-modal .bc-guide{align-self:flex-end;width:min(430px,100%);margin-bottom:auto}
+#city-modal .bc-guide summary{cursor:pointer;min-height:28px}
+#city-modal .bc-guide p,#city-modal .bc-detail{color:#a7bac7}
+#city-modal .bc-visit footer{align-self:flex-end;width:min(470px,100%)}
+#city-modal .bc-history summary{cursor:pointer;font-size:12px;color:#c7d4da;min-height:24px}
+#city-modal .bc-visit footer>small{display:block;color:#a7bac7;font-size:11px;margin-top:8px}
+#city-modal .bc-visit [data-bc-status]{color:#eacb85;font-size:12px}
+#city-modal .bc-stick{position:absolute;left:18px;bottom:40px;pointer-events:auto}
+@media(max-width:600px){
+ #city-modal .bc-visit{padding:7px;gap:6px}
+ #city-modal .bc-visit header>div{padding:8px}
+ #city-modal .bc-visit h2{font-size:16px}
+ #city-modal .bc-visit header small{font-size:10px}
+ #city-modal .bc-guide{width:230px;padding:7px;font-size:12px}
+ #city-modal .bc-guide summary{min-height:22px}
+ #city-modal .bc-visit footer{width:min(270px,calc(100% - 88px));padding:8px}
+ #city-modal .bc-visit footer p{font-size:11px}
+ #city-modal .bc-visit .bc-detail,#city-modal .bc-visit footer>small{display:none}
+ #city-modal .bc-visit h3{font-size:13px}
+ #city-modal .bc-visit nav{gap:4px;margin-top:5px}
+ #city-modal .bc-visit button{font-size:11px;min-height:42px;padding:5px 7px}
+ #city-modal .bc-visit footer>nav button{flex:1 1 26%}
+ #city-modal .bc-stick{left:12px;bottom:28px}
+}
+@media(max-height:500px) and (min-width:601px){
+ #city-modal .bc-visit footer{width:300px;padding:8px}
+ #city-modal .bc-visit .bc-detail,#city-modal .bc-visit footer>small{display:none}
+ #city-modal .bc-visit footer p{font-size:11px}
+ #city-modal .bc-visit h3{font-size:13px}
+ #city-modal .bc-guide{width:270px;padding:6px}
+ #city-modal .bc-visit button{min-height:38px;font-size:11px}
+ #city-modal .bc-visit h2{font-size:16px}
+}

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 import * as toolkit from '../src/core/native/NativeCardCatalogue.js';
-import { artworkCatalogue, sourceOf, missingCsv, importArtwork, inspectArtwork,
-  imageType, artworkFileId, officialSearch } from '../src/ui/ArtworkStorage.js';
+import { artworkCatalogue, sourceOf, missingCsv, missingFrench, frenchReviewCsv, importArtwork, inspectArtwork,
+  imageType, artworkFileId, officialSearch, deckArtwork, exportArtworkPreferences, parseArtworkPreferences } from '../src/ui/ArtworkStorage.js';
 import { registerArtwork, artworkOrigin, mountArtwork } from '../src/ui/LocalArtwork.js';
 import { createCardPrint } from '../src/ui/CardPrint.js';
 import bundled from '../src/ui/BundledArtwork.json' with { type:'json' };
@@ -14,8 +14,18 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   const items = Array.from(map.values());
   const included = items.filter(item => sourceOf(item) !== 'missing');
   assert.equal(items.length,14356);
-  assert.equal(included.length,498);
-  assert.equal(included.filter(row => row.limit !== null).length,483);
+  assert.equal(included.length,578);
+  const review = items.filter(missingFrench);
+  assert.equal(review.length,122);
+  assert.equal(review.filter(item=>item.limit != null).length,8);
+  assert.equal(review.filter(item=>item.identity.cid).length,116);
+  const lines = frenchReviewCsv(items).trimEnd().split('\r\n');
+  assert.equal(lines.length,123);
+  assert.ok(lines.slice(1).every(row=>row.includes('request_locale=fr')));
+  assert.ok(lines.find(row=>row.startsWith('"68811206";')).includes('ope=1&keyword=Tyler'));
+  assert.ok(!lines.some(row=>row.startsWith('"483";')));
+  assert.equal(frenchReviewCsv(included).trimEnd().split('\r\n').length,1+included.filter(missingFrench).length);
+  assert.equal(included.filter(row => row.limit !== null).length,558);
   assert.equal(items.filter(row => row.limit > 0).length,13693);
   assert.equal(sourceOf(map.get(43422537)),'front');
   assert.equal(sourceOf(map.get(483)),'missing');
@@ -23,7 +33,22 @@ test('library and TCG coverage use the canonical card catalogue with no aliases,
   assert.equal(sourceOf(map.get(36996508)),'bundled');
   assert.equal(map.get(3129527).limit,null);
   assert.deepEqual(included.map(r=>r.id).filter(n => n===36996508),[36996508]);
-  assert.equal(items.filter(row => row.front).length,406);
+  assert.equal(items.filter(row => row.front).length,486);
+});
+
+test('five atlas scans keep their edition choices and take precedence over newly supplied fronts',t=>{
+  const editions = new Map([[24056179,'VJMP-JP291'],[101403056,'IMPH-JP056'],[101403059,'IMPH-JP059'],
+    [101403062,'IMPH-JP062'],[101403071,'IMPH-JP071']]);
+  assert.deepEqual(parseArtworkPreferences(exportArtworkPreferences(editions)),editions);
+  assert.throws(()=>parseArtworkPreferences(exportArtworkPreferences(new Map([[1295111,'IMPH-JP062']]))));
+  assert.throws(()=>parseArtworkPreferences(exportArtworkPreferences(new Map([[89631139,null]]))));
+  const ids = [...editions.keys(),19832229];
+  assert.equal(deckArtwork(ids).front,5);
+  registerArtwork(Array.from(editions,([id,edition])=>({id,edition,kind:'scan'})));
+  t.after(()=>registerArtwork([]));
+  assert.deepEqual(deckArtwork(ids),{total:5,front:0,personal:5,bundled:0,missing:0,unknown:0});
+  for(const id of editions.keys())assert.equal(sourceOf({id,front:true}),'personal');
+  assert.equal(sourceOf({id:1295111,front:true}),'front');
 });
 
 test('a numbered JPG, PNG or WebP accepts zero padding, rejects unknown paths, URLs, other types and zero', () => {

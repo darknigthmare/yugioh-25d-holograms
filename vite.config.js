@@ -6,8 +6,11 @@ import { resolve } from 'node:path';
 // the game data, fonts, supplied branding and the reference image collections.
 const releasePaths = [
   'native', 'fonts', 'artwork', 'cards', 'environments/field-art', 'sealed/marque-fr.webp',
+  'audio/sfx/banish-absorption.wav',
+  'places/battle-city',
+  'places/runners',
   ...['cards', 'commemorative', 'duel-cards', 'duel-cropped', 'duel-small', 'generators',
-    'reference', 'reviewed', 'small', 'README.md'].map(name => 'tokens/' + name)
+    'reference', 'reviewed', 'game-references', 'small', 'README.md'].map(name => 'tokens/' + name)
 ];
 
 export default defineConfig({

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { NativeDuelGame, NATIVE_TCG_DUEL_FLAGS, shuffleNativeMainDeck } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
+import { nativeRaceName, nativeAttributeName, nativeCardTypeLabel } from '../src/core/native/NativeCardCharacteristics.js';
 import { CardState } from '../src/core/CardState.js';
 import { FieldState } from '../src/core/FieldState.js';
 import { hasResolvedFieldSpellActivation } from '../src/core/FieldSpellRules.js';
@@ -78,6 +79,99 @@ test('native façade never reapplies a card-specific JavaScript counter ATK bonu
     assert.equal(card.getAtk(), exact.attack);
     assert.deepEqual(card.counters, exact.counters || {});
     assert.ok(Object.isFrozen(card.counters));
+  } finally { game.dispose(); }
+});
+
+test('immutable pile snapshots never follow a hidden shuffle or survive a new Duel on the same instance', async () => {
+  const { game, C, resources } = await fixture();
+  try {
+    const card = game.playerDeck[0], other = game.opponentDeck[0];
+    const printed = game._getMetadata(card.nativeCode);
+    const strings = resources.metadata.get(card.nativeCode).strings;
+    assert.equal(card.id, other.id);
+    assert.notEqual(card.uid, other.uid);
+    assert.equal(printed, game._getMetadata(card.nativeCode));
+    assert.notEqual(printed.strings, strings);
+    assert.deepEqual(printed.strings, strings);
+    assert.ok(Object.isFrozen(printed) && Object.isFrozen(printed.strings));
+    assert.throws(() => { printed.strings[0] = ''; }, TypeError);
+    game._synchronize();
+    assert.equal(game.playerDeck[0], card);
+    assert.equal(game.opponentDeck[0], other);
+
+    // The top card has the same code, zone, position and query after a
+    // one-card shuffle. The old identity must still cease to resolve.
+    game._processMessages([{ type:C.OcgMessageType.SHUFFLE_DECK, player:game.playerController }]);
+    game._synchronize();
+    const shuffled = game.playerDeck[0];
+    assert.notEqual(shuffled.uid, card.uid);
+    assert.deepEqual(shuffled.nativeQuery, card.nativeQuery);
+    assert.equal(game.opponentDeck[0], other);
+    game.reset();
+    assert.equal(game._resolveCard(card.nativeRef), null);
+    assert.equal(game._visualContext, null);
+    const deck = [{ id:card.id }];
+    assert.ok(await game.initDecks(deck, deck, [], [], { startingPlayer:'opponent' }));
+    assert.notEqual(game._getMetadata(card.nativeCode), printed);
+    assert.notEqual(game.opponentDeck[0].uid, shuffled.uid);
+    assert.equal(game._resolveCard(shuffled.nativeRef), game.opponentDeck[0]);
+    assert.equal(game.opponentDeck[0].controllerId, 'opponent');
+    assert.equal(game.playerDeck[0].controllerId, 'player');
+    assert.equal(game.opponentDeck[0].image_url, card.image_url);
+    assert.ok(await game.start(), game.nativeError);
+  } finally { game.dispose(); }
+});
+
+test('every native query field invalidates a reused slot, including aliases, flags and nested records', async () => {
+  const { game, C } = await fixture();
+  try {
+    const card = game.playerDeck[0];
+    const { controller, location, sequence } = card.nativeRef;
+    const project = change => game._projectCard({ ...structuredClone(card.nativeQuery), ...change },
+      controller, location, sequence);
+    assert.equal(project({}), card);
+    for (const [field,value] of Object.entries(card.nativeQuery)) {
+      if (typeof value !== 'number' && typeof value !== 'boolean' && typeof value !== 'bigint') continue;
+      if (field === 'code') continue;
+      const next = typeof value === 'boolean' ? !value : typeof value === 'bigint' ? value + 1n : value + 1;
+      const changed = project({ [field]:next });
+      assert.notEqual(changed, card, field);
+      assert.equal(changed.uid, card.uid);
+      assert.equal(changed.nativeQuery[field], next);
+    }
+    const copied = project({ alias:89631139 });
+    assert.equal(copied.getName(), game._getMetadata(89631139).name_en);
+    assert.equal(copied.printedName, card.printedName);
+    assert.equal(copied.image_url, card.image_url);
+    const changes = [
+      { counters:{1:2} }, { link:{ rating:2, marker:5 } },
+      { targetCards:[card.nativeRef] }, { reasonCard:card.nativeRef }, { equipCard:card.nativeRef }
+    ];
+    for (const delta of changes) {
+      const changed = project(delta);
+      const field = Object.keys(delta)[0];
+      assert.notEqual(changed, card, field);
+      assert.deepEqual(changed.nativeQuery[field], delta[field]);
+      assert.ok(Object.isFrozen(changed.nativeQuery[field]));
+      assert.ok(Object.isFrozen(changed));
+    }
+    assert.equal(project({}), card);
+    assert.equal(card.nativeRef.location, C.OcgLocation.DECK);
+  } finally { game.dispose(); }
+});
+
+test('native label tables preserve high bits, composite mask order and type qualifiers', async () => {
+  const { game, C:{ OcgRace:R, OcgAttribute:A, OcgType:T } } = await fixture();
+  try {
+    assert.equal(nativeRaceName(R.GALAXY | R.BEASTWARRIOR | R.WINGEDBEAST), 'Winged Beast / Beast-Warrior / Galaxy');
+    assert.equal(nativeRaceName(String(R.DIVINE)), 'Divine-Beast');
+    assert.equal(nativeAttributeName(A.LIGHT | A.WATER), 'Water / Light');
+    assert.equal(nativeCardTypeLabel(T.MONSTER | T.XYZ | T.PENDULUM | T.EFFECT), 'Xyz Pendulum Effect Monster');
+    assert.equal(nativeCardTypeLabel(T.MONSTER | T.TRAPMONSTER | T.NORMAL), 'Trap Normal Monster');
+    for (const invalid of [undefined,null,0,1n<<60n,'?']) {
+      assert.equal(nativeAttributeName(invalid), '');
+      assert.equal(nativeRaceName(invalid), '');
+    }
   } finally { game.dispose(); }
 });
 

@@ -1,0 +1,101 @@
+#city-modal .shop-hud .station-guide small {
+  color:#fff9dd;
+  background:#101524ce;
+  padding:6px 10px;
+  border-radius:3px;
+  letter-spacing:.6px;
+  width:fit-content;
+  max-width:min(100%,36em);
+  margin-left:auto;
+  box-sizing:border-box;
+}
+#city-modal .shop-hud h2 {text-wrap:balance}
+#city-modal .shop-directory {width:min(970px,100%)}
+.shop-directory [role=group],.shop-items {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:17px;
+}
+.shop-directory [role=group] {
+  border-block:1px solid #71809478;
+  padding-block:8px;
+  margin-bottom:8px;
+}
+#city-modal .shop-directory [aria-pressed=true] {
+  background:#ffe5a7;
+  border-color:#ffedc5;
+  color:#1e1c28;
+}
+#city-modal .shop-items {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(243px,100%),1fr))}
+#city-modal .shop-items button {
+  text-align:left;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  gap:4px 11px;
+  align-content:center;
+  padding:10px;
+  overflow-wrap:anywhere;
+  background:linear-gradient(133deg,#23374d,#11192a);
+}
+#city-modal .shop-items button:is(:hover,:focus-visible) {background:#294663}
+#city-modal .shop-items img {grid-row:span 3;align-self:center;border:1px solid #fff3}
+#city-modal .shop-cover {display:block;margin-bottom:12px;border:1px solid #fff4}
+#city-modal .shop-items span {color:#bce4fc;font-size:13px;font-weight:450}
+#city-modal .shop-items small {font-size:10px;letter-spacing:1px}
+#city-modal .shop-items b {font-weight:730;font-size:16px}
+#city-modal:is([data-view=shop-item],[data-view=shop-desk]) .city-layer {
+  align-items:flex-end;
+  padding:0;
+  background:linear-gradient(0deg,#070e1c 12%,#0b1325eb 43%,transparent 60%);
+}
+#city-modal:is([data-view=shop-item],[data-view=shop-desk]) .city-caption {
+  width:100%;
+  max-height:54%;
+  padding:3vh 4vw max(3vh,env(safe-area-inset-bottom));
+  background:linear-gradient(#0b1528e8,#060e1cee);
+  border-top:2px solid #facc7d;
+}
+#city-modal .city-caption p.shop-free {color:#c6d9eb;font-size:13px}
+#city-modal .city-caption [role=status]:empty {display:none}
+@media(min-aspect-ratio:23/20) {
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) .city-layer {
+    align-items:center;
+    justify-content:end;
+    background:linear-gradient(90deg,transparent 37%,#080f20de 58%,#070d1d 97%);
+  }
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) .city-caption {
+    width:47.5%;
+    max-height:100%;
+    padding:4vh 4vw 4vh 2.3vw;
+    background:none;
+    border:0;
+  }
+}
+#city-modal[data-flat=true]:is([data-view=shop-item],[data-view=shop-desk]) .city-layer{
+  align-items:center;
+  justify-content:center;
+  background:#09162a;
+  padding:15px;
+}
+#city-modal[data-flat=true]:is([data-view=shop-item],[data-view=shop-desk]) .city-caption {
+  width:min(725px,100%);
+  max-height:100%;
+  background:#101d31;
+  border-top:2px solid #facc7d;
+}
+@media (max-width:660px),(max-height:490px) {
+  #city-modal .shop-directory :is(nav,[role=group]) button,
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) button {
+    font-size:12px;
+    padding:6px 9px;
+  }
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) h2 {font-size:20px}
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) p {font-size:14px;margin:6px 0}
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) small {font-size:10px;letter-spacing:.8px}
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) nav {gap:5px;margin-top:8px}
+  #city-modal .shop-hud .station-guide {max-width:69%}
+}
+@media (max-height:400px) {
+  #city-modal:is([data-view=shop-item],[data-view=shop-desk]) p.shop-free {font-size:11px}
+}

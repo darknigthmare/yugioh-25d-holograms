@@ -1,16 +1,19 @@
 import { keepNativeHandTrap, reserveNativeResponse } from './NativeDisruptionStrategy.js';
-import { chooseBattleCommand, chooseBattleTarget, continueNativeAttack, nativeAttackDefenses } from './NativeBattleStrategy.js';
+import { preserveMultipleAttacks, chooseBattleCommand, chooseBattleTarget, continueNativeAttack, nativeAttackDefenses } from './NativeBattleStrategy.js';
 import { CardState } from '../CardState.js';
 import { FieldState } from '../FieldState.js';
 import { MatchEngine } from '../MatchEngine.js';
 import { validateCustomDeck } from '../../ui/DeckBuilderRules.js';
 import { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
+import { MAX_DUEL_RESPONSES, deckCodes, encodeReplay, orderedReplayMain, replayChecksum,
+  replayRevision, verifyReplay } from './NativeDuelReplay.js';
+import { createChainCheckpointTracker, sameChainTransition, decisionCheckpoint, matchesDecision, validDecisionCheckpoint } from './NativeDecisionCheckpoint.js';
 import { createNativeDuelRuntime } from './NativeDuelRuntime.js';
 import { createNativeCardPresentationTemplate, isSupportedNativeCatalogueCard,
   getNativeCardCopyIdentity, isPublicNativeDeclaration } from './NativeCardCatalogue.js';
 import { resolveNativeDuelPrompt, validateNativeDuelResponse } from './NativeDuelDecisions.js';
 import { createFieldTargetTracker, fieldProtectionState } from './NativeFieldProtection.js';
-import { createNativeVisualContext, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
+import { createNativeVisualContext, nativeLocationToCardRef, translateNativeVisualEvents } from './NativeDuelVisualEvents.js';
 import { nativeCardKind, nativeCardTypeLabel, nativeRaceName, nativeAttributeName } from './NativeCardCharacteristics.js';
 import { nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
 import { createNativePublicRevealPolicy } from './NativePublicRevealPolicy.js';
@@ -27,6 +30,28 @@ const freezeNested = value => {
   for (const entry of Object.values(value)) freezeNested(entry);
   return Object.freeze(value);
 };
+// Copy the printed data before freezing it. In particular, the CDB's string
+// tables and the local templates are shared with other Duels and the editor.
+function printedSnapshot(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return frozen(value.map(printedSnapshot));
+  const copy = { ...value };
+  for (const key of Object.keys(copy)) copy[key] = printedSnapshot(copy[key]);
+  return frozen(copy);
+}
+// Native queries contain numbers, BigInts, flags, nested references and
+// arrays. Compare all fields, including any added by a later core version.
+function sameQuery(a, b) {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== b.length)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key) || !sameQuery(a[key], b[key])) return false;
+  }
+  return true;
+}
 export { NATIVE_TCG_DUEL_FLAGS } from './NativeTCGRuleProfile.js';
 
 function secureShuffleWords() {
@@ -132,6 +157,9 @@ export class NativeDuelGame {
     this._duelGeneration += 1;
     this._pumpPromise = null;
     this._metadata = new Map();
+    this._printedMetadata = new Map();
+    this._cardsByRef = new Map();
+    this._visualContext = null;
     this._slotIds = new Map();
     this._nextCardId = 0;
     this._annotations = new Map();
@@ -142,10 +170,12 @@ export class NativeDuelGame {
     this._statusFlags = new Map();
     this._resolvingLink = null;
     this._chainStatus = 'idle';
+    this._chainCheckpoint = createChainCheckpointTracker();
     this._intent = null;
     this._summonProcedure = null;
     this._prompt = null;
     this._promptSerial = 0;
+    this._record = this._replay = null;
     this.pendingNativeDecision = null;
     this._aiActionCount = 0;
     this._aiAttacker = null;
@@ -201,7 +231,34 @@ export class NativeDuelGame {
     const { OcgResponseType: R, SelectIdleCMDAction: I } = runtime.constants;
     const reposition = response.type === R.SELECT_IDLECMD && response.action === I.SELECT_POS_CHANGE
       ? this._prompt?.pos_changes?.[response.index] : null;
+    const confirmed = this._record && !this._replay && this._decisionCheckpoint(true);
+    // Overlay Eater chooses an opposing material before requesting its
+    // destination. Remember only the public host of the accepted answer,
+    // including while replaying. No material index or card identity survives.
+    const link = this._visualContext?.resolvingLink;
+    const hint = runtime.selectionHint;
+    const material = link?.loc.code === 81816475 && link.card && !link.negated
+      && response.type === R.SELECT_CARD && response.indicies?.length === 1
+      && hint?.player === this.playerController && Number(hint.id) === 81816475 * 2 ** 20 + 2
+      ? this._prompt.selects?.[response.indicies[0]] : null;
     runtime.respond(response);
+    if (material?.location === 4 && material.controller !== this.playerController
+      && Number.isInteger(material.overlay_sequence) && material.overlay_sequence >= 0) {
+      const host = nativeLocationToCardRef({controller:material.controller, location:4,
+        sequence:material.sequence}, this.playerController);
+      if (host) link.transferOrigin = host;
+    }
+    if (this._record) {
+      if (this._record.steps.length === MAX_DUEL_RESPONSES) {
+        this._record = null;
+        this.callbacks.onCheckpoint?.(null);
+      } else {
+        this._record.steps.push([this._record.trace, structuredClone(response)]);
+        // The native response is now queued. Preserve it even if the page
+        // closes before the next advance (including costs and targets).
+        if (confirmed) this._checkpoint(confirmed);
+      }
+    }
     // POS_CHANGE also fires for effects and combat reveals. Only the accepted
     // manual command uses the regular change of battle position for this turn.
     if (reposition) {
@@ -280,13 +337,18 @@ export class NativeDuelGame {
           if (trusted) this._metadata.set(code, trusted);
         }
       }
+      const replay = duelOptions.replay;
+      if (replay) {
+        verifyReplay(replay, resources, this.startingPlayerId, mainDecks, extras);
+        if (!validDecisionCheckpoint(replay)) throw new Error('Choix enregistré incompatible.');
+      }
       const teams = duelOptions.teams || this.options.teams || [];
       const runtime = await (this.options.createRuntime || createNativeDuelRuntime)({
         ...this.options.runtimeOptions, cards: resources.cards, scripts: resources.scripts,
         canonicalCodeToSource: resources.canonicalCodeToSource,
         sourceCodeToCanonical: resources.sourceCodeToCanonical,
         flags: duelOptions.flags ?? this.options.flags ?? NATIVE_TCG_DUEL_FLAGS,
-        seed: duelOptions.seed ?? this.options.seed,
+        seed: replay?.seed ?? duelOptions.seed ?? this.options.seed,
         team1: teams[0] || this.options.team1,
         team2: teams[1] || this.options.team2
       });
@@ -294,10 +356,18 @@ export class NativeDuelGame {
       this.runtime = runtime;
       const { OcgLocation: L, OcgPosition: P } = runtime.constants;
       const injections = [];
+      if (replay || this.callbacks.onCheckpoint) {
+        this._replay = replay;
+        this._record = { revision: replayRevision(resources), seed: runtime.seed,
+          startingPlayer: this.startingPlayerId, main: mainDecks.map(deckCodes), extra: extras.map(deckCodes),
+          shuffled: [], steps: [], trace: undefined };
+      }
       const initialShuffleRandomUint32 = this.options.initialShuffleRandomUint32 || secureShuffleWords();
       for (let index = 0; index < 2; index += 1) {
         const controller = this.controllerForSide(SIDES[index]);
-        const shuffledMainDeck = shuffleNativeMainDeck(mainDecks[index], initialShuffleRandomUint32);
+        const shuffledMainDeck = replay ? orderedReplayMain(mainDecks[index], replay.shuffled[index])
+          : shuffleNativeMainDeck(mainDecks[index], initialShuffleRandomUint32);
+        if (this._record) this._record.shuffled.push(deckCodes(shuffledMainDeck));
         for (const [deck, location] of [[shuffledMainDeck, L.DECK], [extras[index] || [], L.EXTRA]]) {
           for (const card of deck) injections.push({
             code: Number(card.id ?? card.code), controller, team: controller,
@@ -343,9 +413,11 @@ export class NativeDuelGame {
     try {
       await runtime.start();
       if (!this.isDuelGenerationCurrent(generation) || runtime !== this.runtime || runtime.closed) return false;
-      this.callbacks.onDuelStarted?.();
-      if (!this.isDuelGenerationCurrent(generation)) return false;
-      this.log('Le duel commence !', 'duel-start');
+      if (!this._replay) {
+        this.callbacks.onDuelStarted?.();
+        if (!this.isDuelGenerationCurrent(generation)) return false;
+        this.log('Le duel commence !', 'duel-start');
+      }
       return await this._pump();
     } catch (error) {
       if (this.isDuelGenerationCurrent(generation)) this._fail(error);
@@ -361,23 +433,30 @@ export class NativeDuelGame {
   }
   _fail(error) {
     this.nativeError = error;
+    if (this._replay) { this.runtime?.close(); return; }
     this.isResolvingAction = this.isResolvingEffect = false;
     this.log(`Le moteur natif est arrêté : ${error.message}`, 'danger');
     this.stateChanged();
   }
   _canonicalCode(code) { return lookup(this.resources?.sourceCodeToCanonical, code) ?? Number(code); }
   _getMetadata(code) {
+    const cached = this._printedMetadata.get(code);
+    if (cached) return cached;
     const canonical = this._canonicalCode(code);
     const database = lookup(this.resources?.metadata, canonical) || lookup(this.resources?.metadata, code) || {};
     const data = lookup(this.resources?.cards, code) || {};
     const template = createNativeCardPresentationTemplate(this.resources, canonical) || {};
     const referenceArt = getNativeCardReferenceArt(canonical);
-    return { ...template, ...database, card_type: nativeCardKind(data.type) || 'monster',
+    const metadata = printedSnapshot({ ...template, ...database, card_type: nativeCardKind(data.type) || 'monster',
       type: this.runtime ? this._printedType(data.type || 0) : '',
       race: this.runtime ? nativeRaceName(data.race) : '',
       ...this._metadata.get(canonical), id: canonical,
       ...(referenceArt ? { image_url: referenceArt.full.assetPath,
-        image_url_cropped: referenceArt.cropped.assetPath } : {}) };
+        image_url_cropped: referenceArt.cropped.assetPath } : {}) });
+    // Key by the physical source code. A copied name uses a separate lookup
+    // and must never replace the printed card's own illustration or text.
+    if (this.runtime) this._printedMetadata.set(code, metadata);
+    return metadata;
   }
   _queryFlags() {
     return Object.values(this.runtime.constants.OcgQueryFlags).reduce((mask, flag) => mask | flag, 0);
@@ -465,9 +544,21 @@ export class NativeDuelGame {
     }
   }
 
-  _projectCard(query, controller, location, sequence) {
+  _projectCard(query, controller, location, sequence, key = slotKey({ controller, location, sequence })) {
     if (!query || !query.code) return null;
     const { OcgType: T, OcgLocation: L, OcgPosition: P } = this.runtime.constants;
+    const identity = this._identityFor(this._slotIds.get(key), Number(query.code));
+    this._slotIds.set(key, identity);
+    // Only reuse an immutable pile snapshot in the same slot. A shuffle
+    // retires the identity even for identical copies. Field annotations,
+    // activations and material stacks always follow the full path below.
+    if (location !== L.MZONE && location !== L.SZONE && !identity.materials?.length && !this._annotations.has(key)) {
+      const previous = this._cardsByRef.get(key);
+      if (previous?.uid === identity.uid && !previous.xyzMaterials.length && sameQuery(query, previous.nativeQuery)) {
+        identity.faceUpExtra = previous.isFaceUpInExtraDeck;
+        return previous;
+      }
+    }
     const id = this._canonicalCode(query.code);
     const data = lookup(this.resources?.cards, id) || lookup(this.resources?.cards, query.code) || {};
     const metadata = this._getMetadata(query.code);
@@ -481,9 +572,6 @@ export class NativeDuelGame {
     const position = query.position ?? P.FACEDOWN_DEFENSE;
     const faceDown = Boolean(position & (P.FACEDOWN_ATTACK | P.FACEDOWN_DEFENSE));
     const nativeRef = frozen({ controller, location, sequence, code: Number(query.code) });
-    const key = slotKey(nativeRef);
-    const identity = this._identityFor(this._slotIds.get(key), Number(query.code));
-    this._slotIds.set(key, identity);
     const card = new NativeCardProjection({
       ...metadata, uid: identity.uid, id,
       name: currentName.name || printedName, name_en: currentName.name_en || currentName.name || printedNameEn,
@@ -584,16 +672,19 @@ export class NativeDuelGame {
     if (!this.runtime || this.runtime.closed) return;
     const { OcgLocation: L } = this.runtime.constants;
     const nativeField = this.runtime.queryField();
+    const flags = this._queryFlags();
     const field = new FieldState();
     const cardsByRef = new Map();
     for (const side of SIDES) {
       const controller = this.controllerForSide(side);
       const zones = {};
       for (const location of [L.DECK, L.HAND, L.MZONE, L.SZONE, L.GRAVE, L.REMOVED, L.EXTRA]) {
-        zones[location] = this.runtime.queryLocation({ controller, location, flags: this._queryFlags() })
+        zones[location] = this.runtime.queryLocation({ controller, location, flags })
           .map((query, sequence) => {
-            const card = this._projectCard(query, controller, location, sequence);
-            if (card) cardsByRef.set(slotKey(card.nativeRef), card);
+            if (!query?.code) return null;
+            const key = slotKey({ controller, location, sequence });
+            const card = this._projectCard(query, controller, location, sequence, key);
+            cardsByRef.set(key, card);
             return card;
           });
       }
@@ -861,6 +952,10 @@ export class NativeDuelGame {
       if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
       const batch = await runtime.advance();
       if (!this.isDuelGenerationCurrent(generation) || runtime.closed || this._duelEnded) return false;
+      if (this._record) {
+        if (batch.messages.some(message => message.type === M.RETRY)) throw new Error('Réponse refusée par le moteur.');
+        this._record.trace = replayChecksum(encodeReplay(batch.messages), this._record.trace);
+      }
       this._processMessages(batch.messages || []);
       this._visualContext.nativePublicExodiaConfirmations = collectNativeExodiaPublicConfirmations(batch.messages || []);
       if (batch.prompt && batch.prompt !== this._prompt) this._promptSerial += 1;
@@ -870,11 +965,78 @@ export class NativeDuelGame {
       const command = batch.prompt && [M.SELECT_IDLECMD, M.SELECT_BATTLECMD].includes(batch.prompt.type);
       const playerCommand = command && this.sideForPlayer(batch.prompt.player) === 'player';
       if (playerCommand) { this._intent = null; this._summonProcedure = null; }
-      this.isResolvingAction = Boolean(batch.prompt) && !playerCommand;
+      this.isResolvingAction = !playerCommand;
       this.isResolvingEffect = this.chain.chainStatus === 'resolving';
+      const priority = batch.prompt?.type === M.SELECT_CHAIN && this.chain.chainStatus === 'building'
+        ? this.chain.links.length : 0;
+      const transitions = new Map();
+      if (this._record) {
+        for (const [offset,message] of batch.messages.entries()) {
+          const point = this._chainCheckpoint(message, M, offset, this.playerController);
+          if (point) transitions.set(offset,point);
+        }
+      }
+      let firstLive = 0;
+      if (this._replay?.transition && this._record.steps.length === this._replay.steps.length
+        && this._record.trace === this._replay.trace) {
+        // The core advances atomically to the next offer. Verify the complete
+        // batch before publishing its replayed prefix. Only the remaining
+        // messages can produce live sounds, animations or further saves.
+        const point = this._replay.transition;
+        if (batch.status === S.END || this._duelEnded || !sameChainTransition(point,transitions.get(point.offset))) {
+          throw new Error('Le déroulement de la Chaîne a changé.');
+        }
+        firstLive = point.offset + 1;
+        const prefix = batch.messages.slice(0,firstLive)
+          .map(message => translateNativeVisualEvents(message, this._visualContext));
+        this.callbacks.onReplayBatch?.(this,prefix);
+        if (!this._finishReplay(generation)) return false;
+      } else if (this._replay) {
+        // Rebuild private views and battle context silently. Never emit a
+        // second animation, speech, decision, victory or statistics update.
+        const translated = batch.messages.map(message => translateNativeVisualEvents(message, this._visualContext));
+        this.callbacks.onReplayBatch?.(this, translated);
+        if (batch.status === S.END || this._duelEnded) throw new Error('Duel terminé pendant la reprise.');
+        if (!batch.prompt) continue;
+        const index = this._record.steps.length;
+        const next = this._replay.steps[index];
+        if (index < this._replay.steps.length) {
+          if (!Array.isArray(next) || next[0] !== this._record.trace || !this._validateResponse(batch.prompt, next[1])) {
+            throw new Error('Les décisions enregistrées divergent du moteur.');
+          }
+          const response = next[1];
+          if (command) this._restoreCommandContext(batch.prompt, response);
+          const accepted = index + 1 === this._replay.steps.length && this._replay.confirmed !== undefined;
+          if (accepted && (this._replay.priority !== undefined || this._record.trace !== this._replay.trace
+            || !matchesDecision(this._replay, this._decisionCheckpoint(true)))) {
+            throw new Error('La confirmation ne correspond pas au choix enregistré.');
+          }
+          if (!this._respondIfCurrent(response, generation, runtime)) return false;
+          this._prompt = this.pendingNativeDecision = null;
+          if (accepted && !this._finishReplay(generation)) return false;
+          if (index % 32 === 31) await new Promise(resolve => setTimeout(resolve, 0));
+          continue;
+        }
+        const isPriority = this._replay.priority !== undefined;
+        if (this._replay.transition || this._record.trace !== this._replay.trace || this._replay.confirmed !== undefined
+          || (this._replay.pending !== undefined && !matchesDecision(this._replay, this._decisionCheckpoint(false)))
+          || (isPriority ? !priority || priority !== this._replay.priority : batch.prompt.player !== this.playerController)) {
+          throw new Error('La décision en attente a changé.');
+        }
+        firstLive = batch.messages.length;
+        if (!this._finishReplay(generation)) return false;
+      }
+      // Do not unlock a following command until this batch's intermediate
+      // saves are complete. A listener might otherwise submit the next turn.
+      const publishing = firstLive < batch.messages.length && transitions.size > 0;
+      if (playerCommand) {
+        if (publishing) this.isResolvingAction = true;
+        else this._checkpoint();
+      }
       this.stateChanged();
       if (generation !== this._duelGeneration || runtime.closed) return false;
-      for (const message of batch.messages || []) {
+      for (let offset=firstLive; offset<batch.messages.length; offset++) {
+        const message = batch.messages[offset];
         const translated = translateNativeVisualEvents(message, this._visualContext);
         for (const event of translated.events || []) {
           this.callbacks.onAnimation(event);
@@ -884,6 +1046,21 @@ export class NativeDuelGame {
           this.log(entry.message, entry.type);
           if (generation !== this._duelGeneration || runtime.closed) return false;
         }
+        const point = transitions.get(offset);
+        if (point && !this._duelEnded && batch.status !== S.END) {
+          this._checkpoint({transition:point});
+          if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
+        }
+      }
+      // A priority checkpoint consumes the whole batch on replay. Publish
+      // targets before saving, even if this batch has no Chain transition.
+      if ((publishing || priority) && !this._duelEnded && batch.status !== S.END) {
+        if (playerCommand) {
+          this.isResolvingAction = false;
+          this._checkpoint();
+          this.stateChanged();
+        } else if (priority) this._checkpoint({priority});
+        if (!this.isDuelGenerationCurrent(generation) || runtime.closed) return false;
       }
       if (this._duelEnded || batch.status === S.END) {
         if (!this._duelEnded) throw new Error('Native duel ended without a WIN message');
@@ -899,7 +1076,16 @@ export class NativeDuelGame {
       if (command) this._aiAttacker = null;
       const preferred = side === 'player' ? this._preferredResponse(batch.prompt) : this._aiAttackTarget(batch.prompt);
       const response = preferred || (command ? this._chooseAICommand(batch.prompt) : await resolveNativeDuelPrompt({
-        prompt: batch.prompt, runtime, side, metadata: this.resources.metadata,
+        prompt: batch.prompt, runtime, side, metadata: this.resources.metadata, aiDifficulty: this.aiDifficulty,
+        transferOrigin: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
+          ? this._visualContext?.resolvingLink?.transferOrigin : undefined,
+        transferExchanges: side === 'player' && batch.prompt.type === M.SELECT_CARD
+          ? this._visualContext?.resolvingLink?.transferExchanges?.size : undefined,
+        transferControls: side === 'player' && batch.prompt.type === M.SELECT_CARD
+          ? this._visualContext?.resolvingLink?.transferControls?.size : undefined,
+        transferHosts: side === 'player' && batch.prompt.type === M.SELECT_CARD && !this._visualContext?.resolvingLink?.negated
+          && !this._visualContext?.resolvingLink?.transferLost
+          ? this._visualContext?.resolvingLink?.transferHosts : undefined,
         fieldProtection: side === 'opponent' && batch.prompt.type === M.SELECT_EFFECTYN
           ? fieldProtectionState(this.opponentFieldSpell, this._statusFlag('DESTROY_CONFIRMED'),
             this._fieldTargets.targets(this._resolvingLink))
@@ -911,8 +1097,13 @@ export class NativeDuelGame {
         resolveCard: reference => this._resolveCard(reference),
         isPublicCard: reference => this._isPublicCard(reference),
         sideForPlayer: player => this.sideForPlayer(player),
-        onDecision: request => this.callbacks.onDecision({ ...request, rulesMode: this.rulesMode,
-          turn: this.currentTurn, phase: this.currentPhase }),
+        onDecision: request => {
+          if (!priority && side === 'player' && this.isDuelGenerationCurrent(generation)) {
+            this._checkpoint(this._decisionCheckpoint(false));
+          }
+          return this.callbacks.onDecision({ ...request, rulesMode: this.rulesMode,
+            turn: this.currentTurn, phase: this.currentPhase });
+        },
         generation, isCurrent: () => this.isDuelGenerationCurrent(generation)
       }));
       if (generation !== this._duelGeneration || runtime.closed || this._duelEnded) return false;
@@ -930,6 +1121,51 @@ export class NativeDuelGame {
       if (side === 'opponent') await new Promise(resolve => setTimeout(resolve, this.options.aiDelay ?? 20));
     }
     return false;
+  }
+
+  _decisionCheckpoint(confirmed) {
+    return decisionCheckpoint(this._prompt, this.playerController, this.chain, this._resolvingLink,
+      this.runtime.selectionHint, confirmed);
+  }
+
+  get pendingSelectionRecord() {
+    if (!this._record || this._replay || this._prompt !== this.runtime?.pendingPrompt) return null;
+    const pending = this._decisionCheckpoint(false);
+    return pending ? { ...this._record, ...pending } : null;
+  }
+
+  _finishReplay(generation) {
+    this._replay = null;
+    this.callbacks.onDuelStarted?.();
+    if (!this.isDuelGenerationCurrent(generation)) return false;
+    this.log('Duel repris sur cet appareil.', 'system');
+    return true;
+  }
+
+  _checkpoint(boundary) {
+    if (this._record && this.callbacks.onCheckpoint) {
+      // Do not append later answers to a checkpoint retained by the caller.
+      this.callbacks.onCheckpoint({ ...this._record, steps:this._record.steps.slice(), ...boundary });
+    }
+  }
+
+  _restoreCommandContext(prompt, response) {
+    const { OcgMessageType: M, SelectIdleCMDAction: I, SelectBattleCMDAction: B } = this.runtime.constants;
+    const ai = prompt.player !== this.playerController;
+    if (ai) this._aiAttacker = null;
+    if (prompt.type === M.SELECT_IDLECMD) {
+      if (ai) this._aiActionCount++;
+      this._summonProcedure = response.action === I.SELECT_SPECIAL_SUMMON
+        && this._resolveCard(prompt.special_summons[response.index])?.isPendulumScale ? 'pendulum' : null;
+    } else if (ai && response.action === B.SELECT_BATTLE) {
+      this._rememberAttacker(prompt,response.index);
+    }
+  }
+
+  _rememberAttacker(prompt, index) {
+    const offered = prompt.attacks.map(ref => this._resolveCard(ref)?.uid);
+    this._aiAttacker = { uid: offered[index], offered,
+      direct: this.getMonsterEntries('player').length > 0 && prompt.attacks[index].can_direct === true };
   }
 
   _validateResponse(prompt, response) {
@@ -1036,6 +1272,15 @@ export class NativeDuelGame {
     return response && this._validateResponse(prompt, response) ? response : null;
   }
 
+  _aiBattleBoard() {
+    const rows = [...this.playerSpells, ...this.opponentSpells, this.playerFieldSpell, this.opponentFieldSpell]
+      .filter(card => card && !card.isSetFaceDown);
+    const monsters = SIDES.flatMap(side => this.getMonsterEntries(side, { faceUpOnly: true }))
+      .map(entry => entry.card);
+    const ranks = monsters.reduce((sum, card) => sum + card.rank, 0);
+    return { rows, ranks, monsters };
+  }
+
   // Project only public battle stats for attack responses. The core can
   // open a chain on declaration before asking about the defending traps.
   _aiAttackDeclaration() {
@@ -1043,16 +1288,24 @@ export class NativeDuelGame {
     if (!pair || this._nativeBattleLifecycle.damageStepActive || this._nativeBattleLifecycle.replayCount) return null;
     const attacker = this._resolveCard(pair.attacker);
     if (!attacker || attacker.isSetFaceDown) return null;
-    if (attacker.controllerId === 'opponent') return { defending: false };
     const target = this._resolveCard(pair.target);
+    const attacking = attacker.controllerId === 'opponent';
+    const board = this._aiBattleBoard();
+    const duel = target && !target.isSetFaceDown && target.controllerId !== attacker.controllerId
+      ? { own: attacking ? attacker : target, other: attacking ? target : attacker,
+        attacking, opposingLP: this.playerLP, board } : null;
+    if (attacking) return { defending: false, duel,
+      protectedByWaboku: this.runtime.turnEffects?.waboku(this.playerController) };
     const visible = target && !target.isSetFaceDown && target.controllerId === 'opponent';
     const offensive = this.getMonsterEntries('player', { faceUpOnly: true })
       .filter(({ card }) => card.position === 'attack');
     const slot = card => ({ controller: card.nativeRef.controller, sequence: card.nativeRef.sequence });
     return {
-      ...nativeAttackDefenses(attacker, [...this.playerSpells, ...this.opponentSpells],
+      duel,
+      ...nativeAttackDefenses(attacker, board.rows,
         this._statusFlag('EFFECT_ENABLED'), this.runtime.options.cardReader),
       attackerSlot: slot(attacker), defenderSlot: visible ? slot(target) : null,
+      protectedByWaboku: this.runtime.turnEffects?.waboku(this.controllerForSide('opponent')),
       defending: true, direct: !pair.target, atk: attacker.currentAtk, opposingLP: this.playerLP,
       inAttackPosition: attacker.position === 'attack',
       canSet: !attacker.isLinkMonster && !attacker.isToken,
@@ -1072,8 +1325,9 @@ export class NativeDuelGame {
     if (!attacker || attacker.isSetFaceDown || (pair.target && (!target || target.isSetFaceDown))) return null;
     const attacking = attacker.controllerId === 'opponent';
     if (target ? target.controllerId === attacker.controllerId : !attacking) return null;
+    if (this.runtime.turnEffects?.waboku(attacking ? this.playerController : 1 - this.playerController)) return null;
     return { own: attacking ? attacker : target, other: attacking ? target : attacker,
-      attacking, opposingLP: this.playerLP };
+      attacking, opposingLP: this.playerLP, board: this._aiBattleBoard() };
   }
 
   _aiAttackTarget(prompt) {
@@ -1087,7 +1341,8 @@ export class NativeDuelGame {
       if (![30, 30n].includes(prompt.description) || !this._nativeBattleLifecycle.replayOffered
         || this._resolveCard(this._battlePair?.attacker)?.uid !== attacker.uid) return null;
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
-      const yes = continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty);
+      const yes = continueNativeAttack(attacker, defenders, this._aiAttacker.direct, this.aiDifficulty,
+        this.runtime.turnEffects?.waboku(this.playerController), this._aiBattleBoard());
       return { type: R.SELECT_YESNO, yes };
     }
     // Costs and choices made for another player's attack are independent.
@@ -1095,7 +1350,11 @@ export class NativeDuelGame {
     if (hint?.player !== prompt.player || ![549, 549n].includes(hint.id) || prompt.min !== 1 || prompt.max !== 1
       || !prompt.selects.every(ref => ref.controller === this.playerController
         && ref.location === L.MZONE && ref.overlay_sequence == null)) return null;
-    const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP);
+    const board = this._aiBattleBoard();
+    board.followers = board.monsters.filter(card => card.controllerId === 'opponent'
+      && card.uid !== attacker.uid && card.position === 'attack' && this._aiAttacker.offered.includes(card.uid));
+    const index = chooseBattleTarget(prompt, attacker, ref => this._resolveCard(ref), this.aiDifficulty, this.playerLP,
+      this.runtime.turnEffects?.waboku(this.playerController), board);
     return index == null ? null : { type: R.SELECT_CARD, indicies: [index] };
   }
 
@@ -1109,10 +1368,10 @@ export class NativeDuelGame {
       .sort((a, b) => b.value - a.value)[0]?.index;
     if (prompt.type === M.SELECT_BATTLECMD) {
       const defenders = this.getMonsterEntries('player').map(entry => entry.card);
-      const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP);
+      const index = chooseBattleCommand(prompt, ref => this._resolveCard(ref), defenders, this.aiDifficulty, this.playerLP,
+        this.runtime.turnEffects?.waboku(this.playerController), this._aiBattleBoard());
       if (index != null) {
-        const ref = prompt.attacks[index];
-        this._aiAttacker = { uid: this._resolveCard(ref)?.uid, direct: defenders.length > 0 && ref.can_direct === true };
+        this._rememberAttacker(prompt,index);
         return pick(R.SELECT_BATTLECMD, B.SELECT_BATTLE, index);
       }
       if (prompt.to_m2) return pick(R.SELECT_BATTLECMD, B.TO_M2);
@@ -1131,7 +1390,9 @@ export class NativeDuelGame {
         }
         const opposingBackRow = Boolean(this.playerFieldSpell || this.playerSpells.some(Boolean));
         const activation = prompt.activates.findIndex(ref =>
-          !reserveNativeResponse(ref, opposingBackRow, this.runtime.options?.cardReader));
+          !reserveNativeResponse(ref, opposingBackRow, this.runtime.options?.cardReader)
+          && !(prompt.to_bp && this.aiDifficulty !== 'easy' && ref.location === 4
+            && preserveMultipleAttacks(ref,this._resolveCard(ref),this.getMonsterEntries('player').map(e => e.card))));
         if (activation >= 0) return pick(R.SELECT_IDLECMD, I.SELECT_ACTIVATE, activation);
         const set = best(prompt.monster_sets, true);
         if (set != null) return pick(R.SELECT_IDLECMD, I.SELECT_MONSTER_SET, set);

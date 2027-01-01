@@ -1,7 +1,7 @@
 import { SOLO_CHAPTERS, SOLO_MISSIONS, getMission, getMissionStatus, validateCampaignProgress, recordMissionResult } from '../content/SoloCampaign.js';
 import { escapeHtml } from '../security.js';
 
-const SAVE_KEY = 'ygo_solo_campaign_v1';
+export const SOLO_SAVE_KEY = 'ygo_solo_campaign_v1';
 const MEDALS = ['À découvrir', 'Bronze', 'Argent', 'Or'];
 
 /** Local, transparent progression: no account, ranking or anti-cheat claim. */
@@ -15,7 +15,7 @@ export class SoloCampaignController {
     this.message = '';
     this.storageBlocked = false;
     let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch {
+    try { raw = localStorage.getItem(SOLO_SAVE_KEY); } catch {
       this.message = 'Stockage indisponible : progression en mémoire seulement. Exportez-la avant de fermer la page.';
     }
     const checked = validateCampaignProgress(raw);
@@ -43,6 +43,14 @@ export class SoloCampaignController {
 
   renderSummary() {
     const states = SOLO_MISSIONS.map(mission => getMissionStatus(this.progress, mission.id));
+    const story = document.getElementById('story-summary');
+    if (story) {
+      const completed = states.filter(state => state.completed).length;
+      const next = SOLO_MISSIONS[states.findIndex(state => !state.completed && state.unlocked)];
+      story.textContent = !completed
+        ? 'Rallumez les douze lentilles des phares et retrouvez les équipages disparus.'
+        : completed + '/' + states.length + ' lentilles allumées · ' + (next ? next.title : 'Rejoignez le feu central.');
+    }
     document.getElementById('campaign-summary').textContent =
       `${states.filter(state => state.completed).length}/${SOLO_MISSIONS.length} défis remportés · ${states.reduce((sum, state) => sum + state.medals, 0)}/${SOLO_MISSIONS.length * 3} médailles`;
   }
@@ -97,7 +105,7 @@ export class SoloCampaignController {
   persist() {
     if (this.storageBlocked) return false;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(this.progress));
+      localStorage.setItem(SOLO_SAVE_KEY, JSON.stringify(this.progress));
       this.message = 'Progression enregistrée dans ce navigateur. Exportez une copie pour la conserver ailleurs.';
       return true;
     } catch {

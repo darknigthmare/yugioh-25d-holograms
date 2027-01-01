@@ -34,10 +34,10 @@ comparison. The C API remains 11.0; public ABI headers are unchanged.
 
 The root application's source also
 contains the local wrapper patches, original wrapper TypeScript and this
-application's adapters. The [complete application source](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-fidelity-2026-10-01),
-[native adapters and editable patches](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-fidelity-2026-10-01/src/core/native),
-and [version history](https://github.com/darknigthmare/yugioh-25d-holograms/commits/codex/duel-fidelity-2026-10-01) are publicly accessible.
-The deployed preview's commit is recorded by Vercel and in its pull request.
+application's adapters. The [complete application source](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-v27-20261226),
+[native adapters and editable patches](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-v27-20261226/src/core/native),
+and [version history](https://github.com/darknigthmare/yugioh-25d-holograms/commits/codex/duel-v27-20261226) are publicly accessible.
+The downloadable build identifies its exact source revision in LIRE-MOI.txt.
 See [native subsystem notices](../NOTICE.md) for the integration license.
 
 The deployed WASM SHA-256 is

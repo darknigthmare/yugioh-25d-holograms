@@ -1,7 +1,7 @@
-import { attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
-import { fieldProtectionChoice, sanctuaryReplacementTarget } from './NativeFieldProtection.js';
-import { nativeRemovalProtection } from './NativeRemovalProtection.js';
-import { scriptCode, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
+import { calculationResponse, damageProtectionIndex, optionalXyzBattleEffect, primeDetachTarget, attackDefenseTarget, nativeAttackResponse, useNativeAttackTrigger, useNativeBattleBoost } from './NativeBattleStrategy.js';
+import { fieldProtectionChoice, sanctuaryReplacementTarget, sanctuaryRestrictions } from './NativeFieldProtection.js';
+import { liveDrawSource, nativeDrawCount, nativeRemovalProtection } from './NativeRemovalProtection.js';
+import { scriptCode, minorDraw, counterActivationIndex, shouldChainDisruption, disruptionTargets, setSpellTrap,
   offersRemovalTrigger, useRemovalTrigger, valuableHandResponse, isShaddollRecovery, recoveryTarget } from './NativeDisruptionStrategy.js';
 import { nativeCandidateContext, nativeCandidateLabel, nativeCandidateName, nativeCandidateSource,
   nativeEffectStringReference } from '../../ui/NativeDuelPresentationModel.js';
@@ -44,6 +44,7 @@ const RACE_LABELS = ['Guerrier', 'Magicien', 'Elfe', 'Démon', 'Zombie', 'Machin
   'Bête Divine', 'Dieu Créateur', 'Wyrm', 'Cyberse', 'Illusion', 'Cyborg',
   'Chevalier Magique', 'Grand Dragon', 'Oméga Psychique', 'Guerrier Céleste', 'Galaxie'];
 
+export { kindOf as nativeDecisionKind };
 function kindOf(prompt, constants) {
   const messages = constants?.OcgMessageType ?? MESSAGE;
   return NATIVE_DECISION_PROMPT_KINDS.find(kind => messages[kind] === prompt?.type) ?? null;
@@ -127,6 +128,8 @@ function cardCandidate(ref, index, prompt, options, known = mayLabelReference(re
   return { uid: String(index), name, label: nativeCandidateLabel(name, effectText, ref, prompt.player),
     ...(known && ([1, 16, 32, 64].includes(ref.location)
       || (ref.location === 4 && integer(ref.overlay_sequence))) ? { artId: String(ref.code) } : {}),
+    ...(ref.location === 4 && integer(ref.overlay_sequence, 0, 0xffffffff)
+      ? { materialNumber: ref.overlay_sequence + 1 } : {}),
     source: nativeCandidateSource(ref), boardRef: nativeBoardReference(ref, {
       choosingPlayer: prompt.player, side: options.side, sideForPlayer: options.sideForPlayer
     }) };
@@ -537,6 +540,73 @@ export function validateNativeDuelResponse(prompt, response, options = {}) {
   }
 }
 
+const transferHost = host => ['player','opponent'].includes(host?.owner) && !host.hidden && !host.private && !host.faceDown
+  && !host.isHidden && !host.isSetFaceDown
+  && ['main','extra'].includes(host.zoneType) && integer(host.zoneIndex,0,host.zoneType === 'main' ? 4 : 1);
+const transferSlot = ({owner,zoneType,zoneIndex}) => Object.freeze({owner,zoneType,zoneIndex});
+const transferLabel = host => (host.owner === 'opponent' ? 'Adv. ' : '')
+  + (host.zoneType === 'main' ? 'M' : 'Extra ') + (host.zoneIndex + 1);
+const routeLabel = (from,to) => transferLabel(from)+' → '+transferLabel(to);
+
+function previewTransfer(request, routes) {
+  request.xyzRoutes = Object.freeze(routes.map(({from,to}) => Object.freeze({
+    from:transferSlot(from), to:transferSlot(to), label:routeLabel(from,to)
+  })));
+  request.selectionSummary = values => {
+    const index = request.candidates.findIndex(c => c.uid === values[0]);
+    return index < 0 ? '' : request.xyzRoutes[index].label + '.';
+  };
+}
+
+// Overlay Eater selects its destination at resolution. An empty field does
+// not imply a failed target. The core can simply omit both selections.
+function describeTransferDestination(request, origin, hint) {
+  if (!transferHost(origin) || origin.owner !== 'opponent' || request.side !== 'player'
+    || ![81816475 * 2 ** 20 + 1,81816475n * 2n ** 20n + 1n].includes(hint) || request.minimum !== 1 || request.maximum !== 1) return;
+  const routes = [];
+  for (const {boardRef:ref} of request.candidates) {
+    if (ref?.side !== 'player' || ref.material || !['monster','extra-monster'].includes(ref.zoneType)) return;
+    const to = Object.freeze({ owner:ref.side, zoneType:ref.zoneType === 'monster' ? 'main' : 'extra', zoneIndex:ref.zoneIndex });
+    if (!transferHost(to) || (origin.zoneType === 'extra' && to.zoneType === 'extra' && origin.zoneIndex === to.zoneIndex)) return;
+    routes.push({from:origin,to});
+  }
+  if (!routes.length) return;
+  request.title = 'PILE D’ARRIVÉE';
+  request.description = 'Choisissez quel monstre recevra le Matériel de ' + transferLabel(origin) + '.';
+  request.confirmLabel = 'TRANSFÉRER';
+  previewTransfer(request,routes);
+}
+
+// Only two public Xyz targets announced for this resolving link can
+// establish a route. Generic attachment and detachment prompts stay generic.
+function describeTransfer(request, hosts, hint, controls, exchanges) {
+  const material = [578,578n].includes(hint);
+  if (!material && ![532,532n].includes(hint)) return;
+  if (request.minimum !== 1 || request.maximum !== 1 || request.side !== 'player'
+    || hosts?.length !== 2 || !hosts.every(transferHost)) return;
+  const [a,b] = hosts;
+  if (a.zoneType === b.zoneType && a.zoneIndex === b.zoneIndex && (a.owner === b.owner || a.zoneType === 'extra')) return;
+  const sources = request.candidates.map(({ boardRef:ref }) => hosts.find(host =>
+    host.owner === ref?.side && host.zoneIndex === ref.zoneIndex && !!ref.material === material
+      && ref.zoneType === (host.zoneType === 'main' ? 'monster' : 'extra-monster')));
+  if (!sources.length || sources.includes(undefined)) return;
+  const swaps = integer(exchanges,2,255) ? 'Zones échangées sur ' + exchanges + ' Maillons. '
+    : exchanges === 1 ? 'Zones échangées. ' : '';
+  const update = (integer(controls,2,255) ? 'Contrôle modifié sur ' + controls + ' Maillons. '
+    : swaps && controls === 1 ? 'Contrôle modifié. ' : '') + swaps;
+  if (!material) {
+    previewTransfer(request,sources.map(from => ({from,to:from === a ? b : a})));
+    request.title = 'PILE DE DÉPART';
+    request.description = update + 'Choisissez le monstre qui cède un Matériel Xyz à l’autre cible.';
+    return;
+  }
+  if (!sources.every(source => source === sources[0])) return;
+  request.xyzRoute = routeLabel(sources[0],sources[0] === a ? b : a);
+  request.title = 'TRANSFERT XYZ · ' + request.xyzRoute;
+  request.description = update + 'Choisissez le Matériel à transférer puis confirmez.';
+  request.confirmLabel = 'TRANSFÉRER';
+}
+
 /** One-shot descriptors are compatible with requestUiDecision's choices/multi UI. */
 export function translateNativePrompt(prompt, inputOptions = {}) {
   const kind = kindOf(prompt, inputOptions.constants);
@@ -625,6 +695,8 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         return candidate;
       };
       request.candidates = refs.map(weightedCandidate);
+      if (kind === 'SELECT_CARD' && options.transferOrigin) describeTransferDestination(request, options.transferOrigin, options.selectionHint);
+      if (kind === 'SELECT_CARD' && options.transferHosts) describeTransfer(request, options.transferHosts, options.selectionHint, options.transferControls, options.transferExchanges);
       if (must.length) {
         request.includedCandidates = must.map(weightedCandidate);
         const included = must.length === 1 ? 'Une carte obligatoire est déjà incluse.'
@@ -634,7 +706,9 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
       if (kind === 'SELECT_SUM' || kind === 'SELECT_TRIBUTE') {
         request.canAddToSelection = paymentExtensionCheck(prompt, kind);
         const target = kind === 'SELECT_SUM' ? prompt.amount : prompt.min;
-        const requirement = kind === 'SELECT_SUM' && !prompt.select_max ? 'exactement' : 'au moins';
+        request.paymentTarget = target;
+        request.paymentExact = kind === 'SELECT_SUM' && !prompt.select_max;
+        const requirement = request.paymentExact ? 'exactement' : 'au moins';
         request.description = `${request.description} La valeur totale doit atteindre ${requirement} ${target}.`;
         if (kind === 'SELECT_SUM' && prompt.select_max) {
           request.description += ' Évitez les cartes superflues.';
@@ -681,13 +755,22 @@ export function translateNativePrompt(prompt, inputOptions = {}) {
         request.description += count === 1 ? ' Une carte sélectionnée.' : ` ${count} cartes sélectionnées.`;
         if (prompt.can_finish) request.description += ' Vous pouvez confirmer.';
       }
-      const materials = !hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint));
+      // Arktos XII offers a sequence swap, not a Summon. The second
+      // choice must be one of the slots still offered by the native core.
+      const exchange = Number(options.selectionHint) === 50687050 * 2 ** 20 + 5
+        && prompt.min === 2 && prompt.max === 2
+        && [...prompt.select_cards, ...prompt.unselect_cards].every(c => c.location === 4
+          && integer(c.sequence,0,4) && c.overlay_sequence == null);
+      const materials = !exchange && (!hint || [511, 512, 513, 519, 533].includes(Number(options.selectionHint)));
+      if (exchange) request.description = count
+        ? 'Choisissez le second monstre du même camp pour échanger leurs zones.'
+        : 'Choisissez deux monstres du même camp pour échanger leurs zones.';
       choices([...(prompt.select_cards ?? []), ...(prompt.unselect_cards ?? [])], (ref, index) => {
         const candidate = cardCandidate(ref, index, prompt, options);
         const selected = index >= prompt.select_cards.length;
         return { ...candidateChoice(candidate, index, `${selected ? 'RETIRER' : 'AJOUTER'} — ${candidate.label}`),
           selected, name: candidate.name };
-      }, materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
+      }, exchange ? 'ÉCHANGER LES ZONES' : materials ? 'CHOISIR LES MATÉRIELS' : 'CHOISIR LES CARTES');
       if (prompt.can_finish || prompt.can_cancel) {
         const confirm = materials ? 'CONFIRMER LES MATÉRIELS' : 'CONFIRMER LA SÉLECTION';
         request.choices.push({ value: null, label: prompt.can_finish ? confirm : 'ANNULER' });
@@ -898,6 +981,7 @@ const GRAVE_TRIGGERS = new Map([
   [30328508, 1], [51023024, 1],             // Shaddoll Squamata, Reeshaddoll Wendi
   [20758643, 1], [57143342, 1],             // Graff and Cir
   [61901281, 0], [99234526, 0],             // Collapserpent and Wyverburster
+  [44455560, 1],                            // Fire King Courtier Ulcanix
   [50720316, 1]                             // Elemental HERO Shadow Mist
 ]);
 const VEILER = 97268402, IMPERMANENCE = 10045474;
@@ -919,6 +1003,7 @@ function chooseDiscardIndices(prompt, cardReader) {
     const value = DISCARD_SUMMONS.has(code) ? 0
       : DANGER_TRIGGERS.has(code) && !duplicate ? 1
       : duplicate ? 2
+      : code === 14558127 ? 5
       : valuableHandResponse(code) ? 4 : 3;
     return { index, value };
   });
@@ -960,6 +1045,81 @@ function negationTarget(prompt, { chain, selectionHint, cardReader }) {
   return index < 0 ? null : [index];
 }
 
+// Timing is supplied by the trigger-order prompt, never inferred from
+// the turn or card text. Reserve draws already committed by an earlier
+// mandatory or optional link so we do not empty the Deck mid-chain.
+const battleDraws = new Map([
+  [3370104,[16,0n]], // Cyber Phoenix
+  [41386308,[16,1n]], // Mathematician
+  [601193,[16,1n]], // Virgil
+  [22093873,[4,0n]], // Masked HERO Divine Wind
+  [69461394,[4,0n]], // Ally of Justice Field Marshal
+  [69394324,[4,1n]], // Destiny HERO - Dominance
+  [43413875,[4,2n]] // Flower Cardian Zebra Grass with Moon
+]);
+const pendingDraws = new Set([17626381,1945387,1102515,7736719,60161788,62437709,...battleDraws.keys()]);
+
+// These public GY effects recover their own card instead of the normal
+// draw. Wait for the core's actual offer. In particular, they cannot
+// rescue an already empty Deck, so never discount a future draw for them.
+const TIGER=66499018, ASTRAL=45950291, SKULL_FLAME=99899504;
+const replaceDraw = new Map([
+  [91819979,0n], [56856951,0n], // Magical Blast, Meteor Flare
+  [36623431,0n], [50418970,2n], // Iron Core of Koa'ki Meiru, Spirit Burner
+  [ASTRAL,0n], [TIGER,0n] // Astral Force, Flame Tiger (summons itself)
+]);
+// These effects consume the draw only at resolution. If negated, the
+// native Draw Phase continues normally. Never reserve a second recovery.
+const replaceOnField = new Map([
+  [88851326,1n], [27979109,0n] // Legacy of the Duelist, Gearbreed
+]);
+function offersDraw(ref,player,cardReader) {
+  if (ref.controller!==player || ![4,8,16].includes(ref.location)
+    || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return false;
+  const code=scriptCode(ref.code,cardReader);
+  if (ref.location===8) return replaceOnField.has(code);
+  return battleDraws.get(code)?.[0]===ref.location || (ref.location===16 && replaceDraw.has(code))
+    || (ref.location===4 && code===SKULL_FLAME);
+}
+function drawReplacement(ref,player,{pendingDraw,drawReserve=0,ownDeckSize,cardReader,chain,liveDraw},single=false) {
+  if (pendingDraw==null || ref.controller!==player || ![4,8,16].includes(ref.location)
+    || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)) return null;
+  const code=scriptCode(ref.code,cardReader);
+  const field=ref.location!==16;
+  const index=ref.location===4 ? (code===SKULL_FLAME ? 1n : undefined)
+    : (field ? replaceOnField : replaceDraw).get(code);
+  if (index===undefined || ref.description!==(single ? 221n : (BigInt(code)<<20n)+index)) return null;
+  if (field && liveDraw && !liveDraw(ref)) return false;
+  // More than one retrieval can resolve if the player would draw two.
+  // Do not assume what a different replacement already on Chain permits.
+  return pendingDraw>0 && ownDeckSize>0 && ownDeckSize<=pendingDraw+drawReserve && (chain?.length ?? 0)<(field?1:pendingDraw)
+    && (!chain || chain.every(link=>{
+      if (link.triggering_controller!==player || link.controller!==player || link.location!==16
+        || ![1,4,5].includes(link.position) || link.overlay_sequence!=null) return false;
+      const source=scriptCode(link.code,cardReader);
+      // Astral Force forbids Special Summons except by its own effect.
+      // Both orders leave Flame Tiger unable to return.
+      if ((source===ASTRAL && code===TIGER) || (source===TIGER && code===ASTRAL)) return false;
+      const effect=replaceDraw.get(source);
+      return effect!==undefined && link.description===(BigInt(source)<<20n)+effect;
+    }));
+}
+
+export function battleDrawChoice(ref,player,{chain,ownDeckSize,cardReader,nextDraw=0,drawReserve=0},single=false) {
+  if (ref.controller!==player || ref.overlay_sequence!=null || ![1,4,5].includes(ref.position)
+    || ![4,16].includes(ref.location)) return null;
+  const code=scriptCode(ref.code,cardReader);
+  const effect=battleDraws.get(code);
+  if (!effect || ref.location!==effect[0]
+    || ref.description!==(single ? 221n : (BigInt(code)<<20n)+effect[1])) return null;
+  const reserved = (chain ?? []).filter(link=>link.triggering_controller===player
+    && [4,8,16].includes(link.location) && [1,4,5].includes(link.position)
+    && pendingDraws.has(scriptCode(link.code,cardReader))).length;
+  // Reserve the next regular draw as well. A legal optional draw can
+  // otherwise leave no way to survive the next Draw Phase.
+  return ownDeckSize > reserved + nextDraw + drawReserve;
+}
+
 function optionalChainIndex(prompt, options) {
   const { chain, cardReader } = options;
   if (!Array.isArray(chain)) return null;
@@ -967,14 +1127,36 @@ function optionalChainIndex(prompt, options) {
   const timing = integer(prompt.hint_timing_other, 0, 0xffffffff) ? prompt.hint_timing_other : 0;
   const ownTiming = integer(prompt.hint_timing, 0, 0xffffffff) ? prompt.hint_timing : 0;
   const triggers = nativeTriggerOrder(prompt);
+  if (triggers && options.pendingDraw>0) {
+    // Graveyard replacements consume the draw even when subsequently
+    // negated. Secure them before a Continuous Spell that pays on resolution.
+    // Prefer a free body, then a recovery with no Special Summon lock.
+    let best=null,rank=0;
+    for (const [i,ref] of prompt.selects.entries()) {
+      if (ref.location!==16 || ref.client_mode!==0 || !drawReplacement(ref,prompt.player,options)) continue;
+      const code=scriptCode(ref.code,cardReader);
+      const value=code===TIGER ? 3 : code===ASTRAL ? 1 : 2;
+      if (value>rank) { best=i; rank=value; }
+    }
+    if (best!==null) return best;
+  }
+  if (!triggers && options.battle) {
+    const response = calculationResponse(prompt,options);
+    if (response!==null) return response;
+  }
   const index = prompt.selects.findIndex(ref => {
     if (ref.controller !== prompt.player || ref.client_mode !== 0 || ref.overlay_sequence != null) return false;
     // SelectEffectYesNo handles one optional trigger. When several occur
     // together the core instead asks repeatedly via SelectChain. A pass here
     // would also lose subsequent opportunities from this event.
     const code = scriptCode(ref.code, cardReader);
-    if (triggers) return graveTrigger(ref, code);
-    if (opposingLink && shouldChainDisruption(ref, prompt.player, options)) return true;
+    if (!chain.length && optionalXyzBattleEffect(ref, prompt.player, options)) return true;
+    if (triggers) return drawReplacement(ref,prompt.player,options) ?? battleDrawChoice(ref,prompt.player,options) ?? (graveTrigger(ref, code)
+      || (code === 90681088 && ref.description === (BigInt(code) << 20n) + (ref.location === 4 ? 1n : 0n)
+        && [2, 4].includes(ref.location))); // Ponix, summon from hand or search on summon
+    // A second Crow may cover a distinct earlier link, even when our
+    // first Crow is on top. Direct negations still require an opposing link.
+    if ((opposingLink || code === 24508238) && shouldChainDisruption(ref, prompt.player, options)) return true;
     if (ref.location === 16 && !chain.length && ((ownTiming | timing) & 0x20)) {
       return END_PHASE_TRIGGERS.has(code) && ref.description === (BigInt(code) << 20n) + 1n;
     }
@@ -987,13 +1169,25 @@ function optionalChainIndex(prompt, options) {
       if (!chain.length && ((timing | ownTiming) & 0x2000)
         && useNativeBattleBoost(code, ref.description, options.battle)) return true;
       if (!integer(code, 1) || ref.description !== (BigInt(code) << 20n)) return false;
-      if (opposingLink) return HAND_NEGATES.has(code);
+      if (opposingLink) return HAND_NEGATES.has(code)
+        && !(code===14558127 && minorDraw(chain,prompt.player,cardReader));
       // Kuriboh's script checks positive incoming damage at damage calculation.
       return !chain.length && (timing & 0x4000) !== 0 && code === 40640057;
     }
     return false;
   });
-  if (index >= 0) return index;
+  if (index >= 0) {
+    // When a single opposing Spell or Trap can be answered in two
+    // different ways, use the narrow counter first. Ash remains usable
+    // on a later monster effect this turn. Never guess a future card.
+    const response = prompt.selects[index];
+    if (!triggers && opposingLink && response.location===2
+      && scriptCode(response.code,cardReader)===14558127 && prompt.selects.length>1) {
+      const narrow = counterActivationIndex(prompt,{...options,preserveAsh:true});
+      if (narrow!==null) return narrow;
+    }
+    return index;
+  }
   // Let the actual trigger group open with Deck effects before adding
   // GY recovery links. Closing this window would decline the entire group.
   if (triggers) {
@@ -1005,7 +1199,7 @@ function optionalChainIndex(prompt, options) {
       && useRemovalTrigger(ref, prompt.player, options));
     if (removal >= 0) return removal;
   }
-  const defense = nativeAttackResponse(prompt, options, triggers);
+  const defense = damageProtectionIndex(prompt, options) ?? nativeAttackResponse(prompt, options, triggers);
   if (defense !== null || triggers) return defense;
   if (opposingLink) return counterActivationIndex(prompt, options);
   // A "would be Summoned" window precedes the success timing flags. Require
@@ -1025,6 +1219,23 @@ function randomHand() {
   return 1 + byte % 3;
 }
 
+// For a single release, compare only our own exposed monsters actually
+// offered as payment. Cost selection precedes CHAINING, so do not infer
+// the paying card from the previous Chain Link.
+function releaseIndex(cards,player,options) {
+  if (![500,500n].includes(options.selectionHint) || !cards.length || cards.some(ref =>
+    ref.controller!==player || ref.location!==4 || ![1,4].includes(ref.position)
+    || ref.overlay_sequence!=null)) return null;
+  let best = null;
+  for (const [index,ref] of cards.entries()) {
+    const live = options.resolveCard?.(ref);
+    const atk = live?.currentAtk ?? options.cardReader?.(ref.code)?.attack;
+    if (!Number.isFinite(atk)) return null;
+    if (!best || atk<best.atk) best = {index,atk};
+  }
+  return best.index;
+}
+
 /** Legal fallback using only offered choices and the public chain. */
 export function chooseNativeAIResponse(prompt, options = {}) {
   const translated = translateNativePrompt(prompt, { ...options, side: 'opponent', resolveCard: undefined });
@@ -1035,7 +1246,10 @@ export function chooseNativeAIResponse(prompt, options = {}) {
   switch (kind) {
     case 'SELECT_EFFECTYN':
       response = { type, yes: fieldProtectionChoice(prompt, options.fieldProtection)
+        ?? drawReplacement(prompt,prompt.player,options,true)
+        ?? battleDrawChoice(prompt,prompt.player,options,true)
         ?? useRemovalTrigger(prompt, prompt.player, options, true)
+        ?? optionalXyzBattleEffect(prompt, prompt.player, options, true)
         ?? useNativeAttackTrigger(prompt, options) };
       break;
     case 'SELECT_YESNO': response = { type, yes: true }; break;
@@ -1044,9 +1258,11 @@ export function chooseNativeAIResponse(prompt, options = {}) {
     case 'SELECT_CHAIN': response = { type, index: prompt.forced ? 0 : optionalChainIndex(prompt, options) }; break;
     case 'SELECT_CARD': {
       const discard = translated.request.discard ? chooseDiscardIndices(prompt, options.cardReader) : null;
-      response = { type, indicies: discard ?? sanctuaryReplacementTarget(prompt, options)
+      const release = prompt.min===1 && prompt.max===1 ? releaseIndex(prompt.selects,prompt.player,options) : null;
+      response = { type, indicies: release!==null ? [release] : discard ?? sanctuaryReplacementTarget(prompt, options)
         ?? negationTarget(prompt, options) ?? disruptionTargets(prompt, options)
         ?? recoveryTarget(prompt, options)
+        ?? primeDetachTarget(prompt, options)
         ?? attackDefenseTarget(prompt, options)
         ?? Array.from({ length: prompt.min }, (_, index) => index) };
       break;
@@ -1056,8 +1272,13 @@ export function chooseNativeAIResponse(prompt, options = {}) {
       response = indicies ? { type, indicies } : kind === 'SELECT_TRIBUTE' && prompt.can_cancel ? { type, indicies: null } : null;
       break;
     }
-    case 'SELECT_UNSELECT_CARD': response = { type, index: prompt.can_finish ? null : prompt.select_cards.length ? 0
-      : prompt.can_cancel ? null : prompt.unselect_cards.length ? 0 : null }; break;
+    case 'SELECT_UNSELECT_CARD': {
+      const release = !prompt.can_finish && prompt.max===1
+        ? releaseIndex(prompt.select_cards,prompt.player,options) : null;
+      response = { type, index: prompt.can_finish ? null : prompt.select_cards.length ? release ?? 0
+        : prompt.can_cancel ? null : prompt.unselect_cards.length ? 0 : null };
+      break;
+    }
     case 'SELECT_POSITION': response = { type, position: [...POSITION_LABELS.keys()].find(value => (prompt.positions & value) !== 0) }; break;
     case 'SELECT_PLACE': case 'SELECT_DISFIELD': response = { type, places: nativeSelectablePlaces(prompt).slice(0, prompt.count) }; break;
     case 'SELECT_COUNTER': {
@@ -1125,19 +1346,51 @@ export async function resolveNativeDuelPrompt({ prompt, runtime, side, metadata,
     }
     if (!current()) return null;
     if (declaration) return translated.toResponse(firstCode);
-    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 575, 575n].includes(options.selectionHint);
+    const target = kind === 'SELECT_CARD' && [502, 502n, 503, 503n, 506, 506n, 514, 514n, 519, 519n, 575, 575n].includes(options.selectionHint);
     const single = kind === 'SELECT_EFFECTYN';
     const group = kind === 'SELECT_CHAIN' && !prompt.forced && nativeTriggerOrder(prompt);
+    const singleDraw = single && offersDraw(prompt,prompt.player,options.cardReader);
+    const groupDraw = group && prompt.selects.some(ref=>offersDraw(ref,prompt.player,options.cardReader));
     const removal = (single || group) && offersRemovalTrigger(prompt, options.cardReader, single);
-    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal)
+    const sanctuary = kind === 'SELECT_CARD' && options.sanctuaryPlayer === prompt.player
+      && [521, 521n].includes(options.selectionHint);
+    if (((kind === 'SELECT_CHAIN' && !prompt.forced && prompt.selects.length) || target || removal || sanctuary || singleDraw)
       && runtime?.pendingPrompt === prompt) {
       const field = runtime.queryField?.();
       options.chain = field?.chain;
       options.opposingZones = field?.players?.[1 - prompt.player];
+      options.ownZones = field?.players?.[prompt.player];
+      if (sanctuary) options.sanctuaryRestrictions = sanctuaryRestrictions(runtime, field, prompt.player);
       if (removal) {
         options.removalProtection = nativeRemovalProtection(runtime, 1 - prompt.player, options.opposingZones, options.cardReader);
       }
       options.lifePoints = field?.players?.[prompt.player]?.lp;
+      options.ownDeckSize = field?.players?.[prompt.player]?.deck_size;
+      const team = prompt.player ? runtime.options?.team2 : runtime.options?.team1;
+      const base = team?.drawCountPerTurn ?? 1;
+      const regular = singleDraw || groupDraw ? nativeDrawCount(runtime,prompt.player,options.ownZones,base) : base;
+      options.nextDraw = runtime.turnEffects?.nextDraw?.(prompt.player,regular) ?? regular;
+      options.pendingDraw = runtime.turnEffects?.pendingDraw?.(prompt.player,regular);
+      if (singleDraw || groupDraw) {
+        // Recompute the three-turn horizon on each actual offer. A public
+        // continuous effect may have been destroyed or disabled since the
+        // last draw. A pending draw occupies the first turn and still caps
+        // the number of replacements available right now.
+        if (options.aiDifficulty==='hard') {
+          const future = offset => runtime.turnEffects?.nextDraw?.(prompt.player,regular,offset) ?? regular;
+          options.drawReserve = future(1) + (options.pendingDraw!=null ? options.nextDraw : future(2));
+        }
+        options.liveDraw = ref => liveDrawSource(runtime,prompt.player,options.ownZones,ref);
+      }
+      // Inspect a single card only in the choosing AI's own hand and
+      // only with a real choice involving Magic Jammer. Do not copy
+      // identities into the prompt, the history or external policies.
+      const flags = runtime.constants?.OcgQueryFlags?.CODE;
+      if (flags && kind==='SELECT_CHAIN' && options.ownZones?.hand_size===1 && prompt.selects.length>1
+        && prompt.selects.some(ref=>ref.controller===prompt.player && setSpellTrap(ref) && ref.code===77414722)) {
+        const last = runtime.queryCard?.({controller:prompt.player,location:2,sequence:0,flags});
+        options.lastHandResponse = valuableHandResponse(scriptCode(last?.code,options.cardReader));
+      }
       options.graveTargets = runtime.graveTargets;
       options.summoningPlayer = runtime.summonAttempt?.announced ? runtime.summonAttempt.player : null;
     }

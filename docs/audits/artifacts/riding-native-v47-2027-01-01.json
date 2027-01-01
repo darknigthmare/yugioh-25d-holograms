@@ -1,0 +1,125 @@
+{
+  "assets": {
+    "cards": 23,
+    "scripts": 23,
+    "speedSpells": 21,
+    "normalizations": 31,
+    "initializedSpeedSpells": 21
+  },
+  "rules": [
+    {
+      "version": 1,
+      "firstTurnCounters": 0,
+      "cap": 12,
+      "perDamageEvent": true,
+      "ordinarySpellPenalty": 2000,
+      "damageEvents": 6
+    },
+    {
+      "version": 1,
+      "speedSpell": 513000145,
+      "drawn": 2,
+      "discarded": 1,
+      "penalty": 0
+    },
+    {
+      "version": 2,
+      "firstTurnCounters": 0,
+      "cap": 12,
+      "perDamageEvent": true,
+      "ordinarySpellPenalty": 2000,
+      "damageEvents": 6
+    },
+    {
+      "version": 2,
+      "speedSpell": 513000145,
+      "drawn": 2,
+      "discarded": 1,
+      "penalty": 0
+    },
+    {
+      "version": 2,
+      "cost": 4,
+      "remaining": 8,
+      "resolved": true
+    },
+    {
+      "version": 2,
+      "cost": 7,
+      "remaining": 5,
+      "resolved": true
+    },
+    {
+      "version": 2,
+      "cost": 10,
+      "remaining": 2,
+      "resolved": true
+    }
+  ],
+  "replays": [
+    {
+      "version": 1,
+      "steps": 49,
+      "playerLP": 2400,
+      "opponentLP": 4000,
+      "counters": {
+        "version": 1,
+        "format": "riding-anime-1",
+        "player": {
+          "controller": 0,
+          "code": 511600373,
+          "present": true,
+          "count": 1
+        },
+        "opponent": {
+          "controller": 1,
+          "code": 511600373,
+          "present": true,
+          "count": 2
+        }
+      },
+      "restored": true,
+      "crossVersionRejected": true,
+      "finished": true,
+      "result": {
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      }
+    },
+    {
+      "version": 2,
+      "steps": 49,
+      "playerLP": 2400,
+      "opponentLP": 4000,
+      "counters": {
+        "version": 2,
+        "format": "riding-anime-2",
+        "player": {
+          "controller": 0,
+          "code": 511600374,
+          "present": true,
+          "count": 2
+        },
+        "opponent": {
+          "controller": 1,
+          "code": 511600374,
+          "present": true,
+          "count": 2
+        }
+      },
+      "restored": true,
+      "crossVersionRejected": true,
+      "finished": true,
+      "result": {
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      }
+    }
+  ]
+}

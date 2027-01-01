@@ -1,0 +1,56 @@
+#city-modal[data-view=museum] .city-layer {
+  background:linear-gradient(90deg,transparent 58%,#070e1b40 67%,#150e19ce);
+  justify-content:flex-end;
+  padding:clamp(10px,2.1svh,32px);
+}
+.museum-label {
+  box-sizing:border-box;
+  width:35%;
+  max-width:540px;
+  max-height:100%;
+  overflow:auto;
+  padding:clamp(15px,2vw,34px);
+  background:linear-gradient(146deg,#211f2cf5,#11192bf9);
+  border:1px solid #e8bc83a1;
+  border-top:3px solid #efcd87;
+  border-radius:4px;
+  box-shadow:0 12px 48px #0e0a1e99;
+  scrollbar-color:#f6cb81 #151726;
+}
+#city-modal .museum-label small {letter-spacing:.13em}
+#city-modal .museum-label h2 {margin-top:11px;font-size:clamp(22px,2.21vw,34px)}
+#city-modal .museum-label p {font-size:clamp(14px,1.18vw,17px);color:#e6edf7;line-height:1.55}
+.museum-label nav+nav {
+  margin-top:17px;
+  padding-top:14px;
+  border-top:1px solid #d5bc8a45;
+}
+#city-modal .museum-label nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#city-modal .museum-label button {padding:8px;font-size:clamp(12px,1vw,15px)}
+#city-modal .museum-label [aria-pressed=true] {border-color:#e9c482;color:#ffdd91;background:#4b3324}
+#city-modal[data-flat=true][data-view=museum] .city-layer {justify-content:center}
+#city-modal[data-flat=true] .museum-label {width:min(590px,100%)}
+@media (max-aspect-ratio: 849/1000){
+  #city-modal[data-view=museum] .city-layer {
+    align-items:flex-end;
+    justify-content:center;
+    padding:8px;
+    background:linear-gradient(180deg,transparent 50%,#150e19b8 85%);
+  }
+  .museum-label {width:100%;max-width:none;max-height:40svh;padding:12px}
+  #city-modal .museum-label h2 {margin-top:1px;font-size:22px}
+  #city-modal .museum-label p {margin:8px 0;font-size:13px;line-height:1.4}
+  .museum-label nav+nav {margin-top:8px;padding-top:0;border:0}
+  #city-modal .museum-label nav:first-of-type {grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #city-modal .museum-label button {padding:4px}
+  #city-modal[data-flat=true][data-view=museum] .city-layer {align-items:center}
+  #city-modal[data-flat=true] .museum-label {max-height:100%}
+}
+@media (max-height:540px) and (min-aspect-ratio: 85/100){
+  .museum-label {width:39%;padding:11px}
+  #city-modal .museum-label p {line-height:1.25;font-size:13px;margin:6px 0 9px}
+  #city-modal .museum-label h2 {font-size:18px;margin-block:4px}
+  #city-modal .museum-label small {font-size:10px}
+  #city-modal .museum-label button {padding:4px;min-height:36px}
+  .museum-label nav+nav {margin-top:6px;padding-top:0;border:0}
+}

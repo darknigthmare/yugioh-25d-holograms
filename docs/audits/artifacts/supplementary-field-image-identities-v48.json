@@ -1,0 +1,45 @@
+{
+  "entries": [
+    {
+      "nativeId": "24056179",
+      "printedPasscode": "24056179",
+      "imageId": 24056179,
+      "cid": 23409,
+      "providerName": "Capsule Monster Chess",
+      "officialSource": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23409&request_locale=ja"
+    },
+    {
+      "nativeId": "101403056",
+      "printedPasscode": "10177359",
+      "imageId": 10177359,
+      "cid": 23867,
+      "providerName": "Reindsurm Carnation",
+      "officialSource": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23867&request_locale=ja"
+    },
+    {
+      "nativeId": "101403059",
+      "printedPasscode": "19954877",
+      "imageId": 19954877,
+      "cid": 23870,
+      "providerName": "Deep Forest of the Winter Raven",
+      "officialSource": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23870&request_locale=ja"
+    },
+    {
+      "nativeId": "101403071",
+      "printedPasscode": "06771402",
+      "imageId": 6771402,
+      "cid": 23882,
+      "providerName": "Autumn",
+      "officialSource": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23882&request_locale=ja"
+    },
+    {
+      "nativeId": "101403062",
+      "printedPasscode": "19832229",
+      "imageId": 19832229,
+      "cid": 23873,
+      "providerName": "Salamangreat Shrine",
+      "officialSource": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23873&request_locale=ja"
+    }
+  ],
+  "providerMetadataError": "Capsule Monster Chess is classified as a Normal Spell by the image API. Konami confirms Field Spell. Image metadata never overrides the native type or script."
+}

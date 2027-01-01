@@ -1,0 +1,129 @@
+/* A short masthead, a wrist readout and one active objective. Keep the
+   middle of the street clear in both views. */
+#city-modal .city-hud{
+  --side:max(2.15vw,env(safe-area-inset-left),env(safe-area-inset-right),12px);
+  --top:max(14px,env(safe-area-inset-top));
+  --floor:max(2.2vh,env(safe-area-inset-bottom),12px);
+  --ink:#061529;
+  --glass:linear-gradient(112deg,#06162bf5,#102643e5);
+  --ice:#8beefa;
+  --gold:#ffe098;
+  --edge:#9bcfe667;
+  --plate:linear-gradient(118deg,#142c43cf,#0b172aee 62%,#122b45ea);
+  background:linear-gradient(180deg,#040b23a8,transparent 23% 81%,#07142fa8);
+  pointer-events:none;user-select:none
+}
+.city-hud>*{position:absolute}
+#city-modal .city-hud button,.city-stick{pointer-events:auto}
+#city-modal .city-hud button{border:1px solid var(--edge);background:var(--glass);color:white;
+  line-height:1.25;font-weight:650;font-size:14px;min-height:44px;border-radius:4px;
+  padding:7px 12px;box-shadow:0 3px 11px #06112942}
+#city-modal .city-hud header{
+  inset:var(--top) var(--side) auto;display:flex;justify-content:space-between;align-items:center;gap:8px
+}
+#city-modal .city-hud header>div{min-width:0;line-height:1;padding:2px 0 2px 13px;
+  border-inline-start:4px solid var(--gold);text-shadow:0 2px 7px var(--ink),0 0 3px var(--ink)}
+#city-modal .city-hud header small{font-size:10px;letter-spacing:2.1px;font-weight:800;color:#ffe4a3}
+#city-modal .city-hud header h2{
+  margin:4px 0 0;font:800 clamp(18px,2.25vw,30px)/1.16 Inter,system-ui,sans-serif;
+  letter-spacing:-.03em;color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#city-modal .city-hud header nav{flex-wrap:nowrap;gap:5px}
+#city-modal .city-hud header button{display:flex;align-items:center;justify-content:center;gap:8px}
+#city-modal .city-hud header svg{width:20px;height:20px;color:var(--ice)}
+#city-modal .city-hud header .view-switch{min-width:44px;padding:8px}
+#city-modal .city-hud header .view-switch[aria-pressed=true]{background:var(--ice);color:var(--ink)}
+#city-modal .city-hud header .view-switch[aria-pressed=true] svg{color:var(--ink)}
+#city-modal .city-hud .city-stars{
+  top:calc(var(--top) + 60px);left:var(--side);min-height:42px;width:298px;
+  display:flex;align-items:center;gap:6px;justify-content:space-between;padding:6px 11px;
+  background:var(--plate);text-align:left;font-size:12px;border-color:#ffc8746b;white-space:nowrap
+}
+.city-stars span{white-space:nowrap;line-height:1}
+.city-stars i{font:normal 15px/1 system-ui;color:#5f7790}
+.city-stars i.full{color:var(--gold);text-shadow:0 0 8px #f4bb6577}
+#city-modal .city-hud .city-target{
+  top:calc(var(--top) + 108px);left:var(--side);width:298px;display:flex;align-items:center;
+  text-align:left;gap:9px;padding:5px 8px;min-height:52px;font-weight:600;
+  border-inline-start:3px solid var(--ice);background:var(--plate)
+}
+.city-hud .city-target img{height:39px;width:27px}
+.city-hud .city-bearing{width:34px;height:34px}
+#city-modal .city-hud .city-radar{
+  bottom:var(--floor);right:var(--side);width:clamp(115px,12.7vw,156px);aspect-ratio:1;padding:0;
+  border-radius:50%;overflow:hidden;background:radial-gradient(circle,#193752d9,#051225ed);
+  border:1px solid #8cccedd4;box-shadow:inset 0 0 0 3px #142c41,inset 0 0 0 4px #9accd05c,0 6px 17px #02091582
+}
+.city-hud .city-radar svg{width:92%;margin:4% auto auto}
+.city-hud .city-radar::before{content:'N';position:absolute;inset:5px 0 auto;color:var(--gold);font:800 10px/1 Inter,system-ui}
+.city-hud footer{display:grid;bottom:var(--floor);left:50%;transform:translateX(-50%);gap:10px;
+  justify-items:center;max-width:62%;font-size:12px;color:#fffbf2}
+.city-hud footer span{white-space:nowrap;color:white;text-shadow:0 1px 5px #020718}
+.city-hud kbd{font:700 11px/1 Inter,system-ui;padding:2px 4px;box-shadow:0 1px #8cd8e4;
+  color:#e4fcff;background:#061b30ca;border-radius:3px;margin:0 3px}
+#city-modal .city-hud footer .primary{
+  background:linear-gradient(110deg,#ffedb9,#ffc06a);color:#102139;
+  border:1px solid #fff4d0;min-width:180px;padding:9px 18px;font-size:15px;
+  box-shadow:inset 0 -3px #a0713a55,0 3px 12px #040d2990
+}
+.city-stick{display:none;left:var(--side);bottom:var(--floor);border-radius:50%;border:1px solid #a6e8f4c9;
+  width:98px;height:98px;background:radial-gradient(circle,#08182b66,#05132799 67%,#9aced069 68% 69%,#05132773 70%)}
+.city-stick i{display:block;width:40%;height:40%;margin:30%;border-radius:50%;
+  border:1px solid #d5faff91;background:#bbecffbc;box-shadow:0 1px 12px #05162688}
+#city-modal .city-hud .city-invitation{
+  left:0;top:0;width:184px;height:48px;display:grid;grid-template-columns:100%;place-items:center;gap:0;
+  padding:4px 7px 5px;font-size:12px;border-color:var(--accent);border-bottom-width:2px;
+  background:linear-gradient(110deg,#0d1d30e5,#030e22dd);text-align:center;--accent:var(--gold)
+}
+#city-modal .city-hud .city-invitation[data-tone=street]{--accent:#ffabce}
+#city-modal .city-hud .city-invitation[data-tone=locked]{--accent:#c5d0e7}
+.city-invitation::after{content:'';position:absolute;bottom:-8px;border:6px solid transparent;
+  border-block-end:none;border-block-start-color:var(--accent)}
+.city-invitation[data-side=right]::after{left:-10px;bottom:55%;transform:rotate(90deg)}
+.city-invitation[data-side=left]::after{right:-10px;bottom:55%;transform:rotate(-90deg)}
+.city-invitation span,.city-invitation b{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.city-invitation b{font-weight:750;color:var(--accent)}
+#city-modal .city-hud button:is(:hover,:focus-visible){background:#21435f;border-color:#ffe6a4}
+#city-modal .city-hud footer .primary:is(:hover,:focus-visible){background:#fff1b7}
+@media(min-width:861px) and (hover:hover) and (pointer:fine){
+  .city-hud [data-city=action]::before,.city-invitation b::before{content:'E';display:inline-block;
+    margin-right:8px;border-radius:3px;border:1px solid #533a1a7d;font-size:11px;padding:2px 5px}
+  .city-invitation b::before{content:'R';font-size:10px;padding-block:0;border-color:currentColor}
+}
+@media(pointer:coarse),(max-width:860px),(max-height:500px){
+  .city-hud footer span{display:none}
+  .city-hud .city-stick{display:block}
+  #city-modal .city-hud .city-radar{width:98px}
+  #city-modal .city-hud header button{width:44px;height:44px;padding:7px}
+  #city-modal .city-hud header svg{width:21px;height:21px}
+  #city-modal .city-hud header button span{display:none}
+}
+@media(max-width:680px),(max-height:500px){
+  #city-modal .city-hud{
+    --side:max(2.3vw,env(safe-area-inset-left),env(safe-area-inset-right),8px);
+    --top:max(7px,env(safe-area-inset-top))
+  }
+  #city-modal .city-hud header>div{padding-inline-start:7px;border-width:3px}
+  #city-modal .city-hud header small{display:none}
+  #city-modal .city-hud header h2{font-size:clamp(14px,4.4vw,20px);margin:0;white-space:normal;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.11}
+  #city-modal .city-hud header nav{gap:3px}
+  #city-modal .city-hud .city-target,#city-modal .city-hud .city-stars{
+    top:calc(var(--top) + 50px);height:44px;min-height:44px;padding:4px 7px;gap:5px;
+  }
+  #city-modal .city-hud .city-target{width:calc(100% - var(--side)*2 - 99px);max-width:246px;font-size:12px}
+  #city-modal .city-hud .city-stars{left:auto;right:var(--side);width:94px;justify-content:center;gap:4px}
+  #city-modal .city-hud .city-stars b{white-space:nowrap;font-size:11px;line-height:1.26}
+  #city-modal .city-hud .city-stars{flex-direction:column;gap:1px}
+  #city-modal .city-hud .city-stars span,.city-hud .city-target img{display:none}
+  .city-hud .city-bearing{width:28px;height:28px}
+  #city-modal .city-hud .city-target small{font-size:9px;letter-spacing:1px}
+  #city-modal .city-hud .city-invitation{width:146px;min-height:43px;height:43px;font-size:11px;grid-template-columns:100%}
+  #city-modal .city-hud .city-radar,.city-hud .city-stick{width:80px;height:80px}
+  .city-hud footer{width:calc(100% - var(--side)*2 - 174px);bottom:calc(var(--floor) + 13px)}
+  #city-modal .city-hud footer .primary{font-size:13px;width:100%;max-width:246px;min-width:0;min-height:51px;padding:5px 8px}
+}
+@media(max-width:400px){
+  #city-modal .city-hud .city-invitation{font-size:10.5px}
+  #city-modal .city-hud .city-target small{letter-spacing:.6px}
+}

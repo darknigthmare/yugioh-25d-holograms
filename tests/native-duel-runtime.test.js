@@ -102,6 +102,9 @@ test('native card injection maps canonical passcodes to unmodified upstream prer
   assert.equal(calls.cards[0].team, 1);
   assert.throws(() => runtime.addCard({ code: 999, controller: 0, location: 1 }), /Missing native card/);
   assert.throws(() => runtime.addCard({ code: 123, controller: 9, location: 1 }), /controller/);
+  for (const duelist of [-1, 0x100, 1.5, '1']) {
+    assert.throws(() => runtime.addCard({ code: 123, controller: 0, location: 1, duelist }), /duelist.*unsigned byte/);
+  }
   runtime.start();
   assert.throws(() => runtime.addCard({ code: 123, controller: 0, location: 1 }), /before starting/);
   runtime.close();

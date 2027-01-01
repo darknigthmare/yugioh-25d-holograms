@@ -1444,3 +1444,682 @@ test('a map button uses the new zone after a redraw and falls back without answe
   assert.deepEqual(f.results, []);
   assert.equal(f.host.querySelector('.board-placement'), null);
 });
+
+test('a single choice can move between camps, then be cleared, without exposing a face or submitting early', () => {
+  const f = fixture();
+  const here = f.zone(1), there = f.zone(3, 'opponent');
+  const prompt = translateNativePrompt({ type: 15, player: 0, min: 1, max: 1, can_cancel: false,
+    selects: [{ controller: 1, location: 4, sequence: 3, code: 0 }, { controller: 0, location: 4, sequence: 1, code: 0 }]
+  }, { resolveCard: () => assert.fail('Concealed identity') });
+  assert.ok(f.controller.show(prompt.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  here.click();
+  there.click();
+  assert.equal(here.getAttribute('aria-pressed'), 'false');
+  assert.equal(there.getAttribute('aria-pressed'), 'true');
+  assert.match(f.host.querySelector('.board-decision-status').textContent, /autre carte/);
+  there.click();
+  assert.equal(confirm.disabled, true);
+  there.click();
+  here.click();
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(prompt.toResponse(f.results[0]), { type: 5, indicies: [1] });
+});
+
+test('a new single material uses the new payment alone and an invalid one preserves the old choice', () => {
+  for (const type of [20, 23]) {
+    const f = fixture();
+    const [a, b, invalid] = [0, 1, 2].map(n => f.zone(n));
+    const prompt = translateNativePrompt({ type, player: 0, min: type === 20 ? 2 : 1, max: 1,
+      amount: 2, select_max: 0, selects: [2, 2, 1].map((amount, sequence) =>
+        ({ controller: 0, location: 4, sequence, amount, release_param: amount, code: 0 })) });
+    assert.ok(f.controller.show(prompt.request));
+    a.click();
+    assert.equal(b.getAttribute('aria-disabled'), 'false');
+    f.controller.refresh();
+    assert.equal(invalid.getAttribute('aria-disabled'), 'true');
+    b.click();
+    invalid.click();
+    assert.equal(a.getAttribute('aria-pressed'), 'false');
+    assert.equal(b.getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(f.results, []);
+    f.host.querySelector('.board-decision-confirm').click();
+    assert.deepEqual(prompt.toResponse(f.results[0]), { type: type === 20 ? 12 : 14, indicies: [1] });
+  }
+});
+
+test('arrow navigation follows the facing player and skips absent cards without changing a selection', () => {
+  const f = fixture();
+  const p = f.zone(1), left = f.zone(4, 'opponent'), right = f.zone(0, 'opponent');
+  const prompt = translateNativePrompt({ type: 15, player: 0, min: 1, max: 1, can_cancel: false,
+    selects: [right, p, left].map(el => ({ controller: +(el !== p), location: 4, sequence: +el.dataset.index, code: 0 })) });
+  assert.ok(f.controller.show(prompt.request));
+  p.click();
+  const move = (from, key, to) => {
+    assert.equal(f.document.dispatch('keydown', from, { key }).prevented, true);
+    assert.equal(f.document.activeElement, to);
+  };
+  move(p, 'ArrowUp', left);
+  move(left, 'ArrowRight', right);
+  move(right, 'Home', left);
+  move(left, 'End', right);
+  move(right, 'ArrowDown', p);
+  assert.equal(f.document.dispatch('keydown', p, { key: 'ArrowUp', altKey: true }).prevented, false);
+  assert.equal(p.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(f.results, []);
+});
+
+function projectedFixture() {
+  const f = fixture();
+  const field = f.make('main', f.document.body, { id: 'parallax-container' });
+  field.rect = { left: 0, top: 0, right: 480, bottom: 400 };
+  field.clientWidth = 480;
+  field.clientHeight = 400;
+  f.host.rect = { left: 0, top: 420, right: 400, bottom: 500, width: 400, height: 80 };
+  const callbacks = new Set();
+  Object.assign(f.document.defaultView, {
+    innerWidth: 480, innerHeight: 500,
+    requestAnimationFrame(fn) { callbacks.add(fn); return fn; },
+    cancelAnimationFrame(fn) { callbacks.delete(fn); }
+  });
+  const create = f.document.createElement;
+  f.document.createElement = tag => {
+    const node = create(tag);
+    node.style = {};
+    node.offsetWidth = tag === 'button' ? 106 : 28;
+    node.offsetHeight = tag === 'button' ? 44 : 22;
+    node.remove = () => {
+      if (!node.parentElement) return;
+      node.parentElement.children = node.parentElement.children.filter(el => el !== node);
+      node.parentElement = null;
+    };
+    return node;
+  };
+  return { ...f, callbacks };
+}
+
+test('projected costs use offered values and only the live confirmation can submit after substitution', () => {
+  const f = projectedFixture();
+  const { callbacks } = f;
+  const a = f.zone(0), b = f.zone(1);
+  a.rect = { left: 80, top: 120, right: 155, bottom: 225, width: 75, height: 105 };
+  b.rect = { left: 180, top: 120, right: 255, bottom: 225, width: 75, height: 105 };
+  const d = translateNativePrompt({ type: 23, player: 0, amount: 4, min: 1, max: 1, select_max: 0,
+    selects: [4, (4 << 16) | 2].map((amount, sequence) => ({ controller: 0, location: 4, sequence, amount, code: 0 }))
+  }, { resolveCard: () => assert.fail('Hidden card') });
+  assert.ok(f.controller.show(d.request));
+  const direct = () => f.document.querySelector('.board-direct-confirm');
+  assert.deepEqual(f.document.querySelectorAll('.board-zone-marker').map(m => m.textContent), ['4', '2 / 4']);
+  assert.equal(direct(), null);
+  a.click();
+  const stale = direct();
+  b.click();
+  stale.click();
+  assert.deepEqual(f.results, []);
+  assert.equal(callbacks.size, 1);
+  assert.equal(direct().getAttribute('aria-label'), 'Confirmer · M2');
+  direct().click();
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [1] });
+  assert.equal(callbacks.size, 0);
+  assert.equal(f.document.querySelector('.board-selection-guide'), null);
+});
+
+test('a completed payment can replace one rank after a camera redraw without losing a required or double-valued material', () => {
+  const f = fixture();
+  const field = f.make('div', f.document.body, { id: 'parallax-container', 'data-duel-view': 'flat' });
+  const create = () => [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const [a, b, copy, partial] = create();
+  const decision = translateNativePrompt({ type: 23, player: 0, amount: 10, select_max: 0, min: 2, max: 3,
+    selects_must: [{ controller: 1, location: 4, sequence: 0, code: 0, amount: 1 }],
+    selects: [4, 5, (4 << 16) | 2, 3, 1].map((amount, sequence) =>
+      ({ controller: 0, location: 4, sequence, amount, code: 0 })) },
+  { resolveCard() { assert.fail('A payment cannot use the identity of a hidden card'); } });
+  assert.ok(f.controller.show(decision.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  a.click();
+  assert.equal(b.getAttribute('data-payment-ready'), 'true');
+  assert.match(b.getAttribute('aria-label'), /complète le coût/);
+  assert.equal(copy.getAttribute('data-payment-ready'), 'false');
+  assert.equal(partial.getAttribute('aria-disabled'), 'false');
+  b.click();
+  assert.equal(confirm.disabled, false);
+  const old = f.host.querySelector('.board-pick-swap');
+  old.click();
+  assert.equal(confirm.disabled, true);
+  assert.equal(copy.getAttribute('data-payment-ready'), 'true');
+  // 3 + 5 + the required 1 can be extended but does not pay immediately.
+  assert.equal(partial.getAttribute('aria-disabled'), 'true');
+  partial.click(); b.click(); confirm.click();
+  assert.equal(a.getAttribute('data-decision-order'), '1');
+  f.board.replaceChildren();
+  const [first, second, fresh] = create();
+  field.dataset.duelView = 'tilted';
+  assert.ok(f.controller.refresh());
+  old.click();
+  assert.equal(a.getAttribute('data-payment-ready'), null);
+  assert.equal(first.getAttribute('data-decision-order'), '1');
+  assert.equal(fresh.getAttribute('data-payment-ready'), 'true');
+  assert.equal(f.host.querySelector('.board-pick-swap').getAttribute('aria-pressed'), 'true');
+  fresh.click();
+  assert.equal(first.getAttribute('aria-pressed'), 'false');
+  assert.equal(fresh.getAttribute('data-decision-order'), '1');
+  assert.equal(second.getAttribute('data-decision-order'), '2');
+  assert.equal(confirm.disabled, false);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 14, indicies: [2, 1] });
+  assert.ok(decision.validate(decision.toResponse(f.results[0])));
+  assert.equal(fresh.getAttribute('data-payment-ready'), null);
+});
+
+test('replacement supports partial tributes, keyboard and touch cancellation, and ignores secondary dialogs', () => {
+  const f = fixture();
+  const [one, two, last, copy] = [0, 1, 2, 3].map(n => f.zone(n));
+  const decision = translateNativePrompt({ type: 20, player: 0, min: 3, max: 2, can_cancel: true,
+    selects: [1, 2, 1, 1].map((release_param, sequence) =>
+      ({ controller: 0, location: 4, sequence, release_param, code: 0 })) });
+  const key = (node, key) => f.document.dispatch('keydown', node, { key });
+  const edit = () => f.host.querySelector('.board-pick-swap');
+  const confirm = () => f.host.querySelector('.board-decision-confirm');
+  assert.ok(f.controller.show(decision.request));
+  one.click();
+  key(one, 'r');
+  assert.equal(edit().getAttribute('aria-pressed'), 'true');
+  assert.equal(last.getAttribute('aria-disabled'), 'false');
+  assert.equal(last.getAttribute('data-payment-ready'), 'false');
+  key(last, 'Enter');
+  assert.equal(two.getAttribute('data-payment-ready'), 'true');
+  two.click();
+  const dialog = f.make('div', f.document.body, { role: 'dialog', 'aria-modal': 'true' });
+  for (const cancel of [() => key(last, 'Escape'), () => edit().click(), () => last.click(),
+    () => f.host.querySelector('.board-selection-undo').click(), () => f.host.querySelector('.board-decision-cancel').click()]) {
+    edit().click();
+    assert.equal(copy.getAttribute('data-payment-ready'), 'true');
+    assert.equal(two.getAttribute('aria-disabled'), 'true');
+    key(dialog, 'Escape');
+    assert.equal(confirm().disabled, true);
+    cancel();
+    assert.equal(two.getAttribute('aria-disabled'), 'false');
+    assert.equal(confirm().disabled, false);
+    assert.equal(last.getAttribute('data-decision-order'), '1');
+    assert.equal(two.getAttribute('data-decision-order'), '2');
+  }
+  assert.deepEqual(f.results, []);
+  confirm().click();
+  assert.deepEqual(decision.toResponse(f.results[0]), { type: 12, indicies: [2, 1] });
+});
+
+test('ordinary multiple picks can change between field and pile without leaking a stale disabled state', () => {
+  const f = fixture(), a = f.zone(1), b = f.zone(2), pile = makePile(f, 'graveyard');
+  const request = { side: 'player', nativeKind: 'SELECT_CARD', required: true, multiple: true,
+    minimum: 2, maximum: 3, validSelections: [['a', 'b'], ['c', 'b'], ['d', 'a', 'b']],
+    candidates: [{ uid: 'a', label: 'M2', boardRef: boardRef(1) }, { uid: 'b', label: 'M3', boardRef: boardRef(2) },
+      { uid: 'c', label: 'Cimetière', boardRef: pileRef('graveyard') },
+      { uid: 'd', label: 'Cimetière', boardRef: pileRef('graveyard') }] };
+  let saved;
+  f.controller.onFallback = (_, choices) => { saved = choices; };
+  assert.ok(f.controller.show(request, ['a', 'b']));
+  const swap = () => f.host.querySelector('.board-pick-swap').click();
+  swap();
+  pile.click();
+  const [c, d] = f.host.querySelectorAll('.board-pile-option');
+  assert.equal(d.disabled, true);
+  d.click(); c.click();
+  assert.equal(d.disabled, false);
+  assert.equal(c.getAttribute('data-decision-order'), '1');
+  assert.equal(b.getAttribute('aria-disabled'), 'false');
+  assert.equal(a.getAttribute('aria-pressed'), 'false');
+  swap();
+  f.host.querySelector('.board-decision-fallback').click();
+  assert.deepEqual(saved, ['c', 'b']);
+  assert.ok(f.controller.show(request, saved));
+  assert.equal(f.host.querySelector('.board-pick-swap').getAttribute('aria-pressed'), 'false');
+  assert.deepEqual(f.results, []);
+  f.host.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results, [['c', 'b']]);
+});
+
+test('three materials show a real total and undo successive changes in place after redraw, including rank zero', () => {
+  const f = fixture();
+  const zones = () => [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const [a, b, c, otherA, otherB] = zones();
+  const d = translateNativePrompt({ type: 23, player: 0, amount: 10, select_max: 0, min: 3, max: 3,
+    selects: [2, 4, 4, 1 | (2 << 16), 3 | (4 << 16)].map((amount, sequence) =>
+      ({ controller: 0, location: 4, sequence, amount, code: 0 })) },
+  { resolveCard() { assert.fail('A payment cannot use the identity of a hidden card'); } });
+  assert.ok(f.controller.show(d.request));
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const undo = f.host.querySelector('.board-selection-undo');
+  const swap = index => f.host.querySelectorAll('.board-pick-swap')[index].click();
+  const status = () => f.host.querySelector('.board-decision-status').textContent;
+  const amounts = () => f.host.querySelectorAll('.board-pick').map(el => el.getAttribute('data-payment-example'));
+  a.click(); b.click();
+  assert.ok(confirm.disabled);
+  assert.deepEqual(amounts(), [null, null]);
+  c.click();
+  assert.match(status(), /2 \+ 4 \+ 4 = 10/);
+  assert.ok(f.host.querySelector('.board-picks-compact'));
+  swap(1);
+  assert.deepEqual(amounts(), [null, null, null]);
+  assert.ok(confirm.disabled);
+  otherB.click();
+  assert.match(status(), /Exemple · 2 \+ 4 \+ 4 = 10/);
+  assert.deepEqual(amounts(), ['2', '4', '4']);
+  swap(0);
+  otherA.click();
+  assert.match(undo.textContent, /RÉTABLIR LE CHOIX 1/);
+  f.board.replaceChildren();
+  const fresh = zones();
+  const ranks = () => fresh.map(el => el.getAttribute('data-decision-order'));
+  assert.ok(f.controller.refresh());
+  assert.deepEqual(ranks(), [null, null, '3', '1', '2']);
+  swap(1);
+  undo.click(); // Only cancel the uncommitted replacement.
+  assert.deepEqual(ranks(), [null, null, '3', '1', '2']);
+  undo.click();
+  assert.deepEqual(ranks(), ['1', null, '3', null, '2']);
+  undo.click();
+  assert.deepEqual(ranks(), ['1', '2', '3', null, null]);
+  assert.match(undo.textContent, /RETIRER LE CHOIX 3/);
+  assert.deepEqual(f.results, []);
+  confirm.click();
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [0, 1, 2] });
+});
+
+test('a later removal, a new prompt or list fallback cannot undo an edit from another selection', () => {
+  const f = fixture();
+  const [a, b, c, copy] = [0,1,2,3].map(n => f.zone(n));
+  const d = translateNativePrompt({ type: 15, player: 0, min: 3, max: 3,
+    selects: [0,1,2,3].map(sequence => ({ controller: 0, location: 4, sequence, code: 0 })) });
+  const button = name => f.host.querySelector('.board-' + name);
+  assert.ok(f.controller.show(d.request));
+  a.click(); b.click(); c.click();
+  button('pick-swap').click(); copy.click();
+  const stale = button('selection-undo');
+  c.click();
+  assert.match(stale.textContent, /RETIRER LE CHOIX 2/);
+  c.click();
+  button('pick-swap').click(); a.click();
+  let selected;
+  f.controller.onFallback = (_, choices) => { selected = choices; };
+  button('decision-fallback').click();
+  assert.deepEqual(selected, ['0','1','2']);
+  assert.ok(f.controller.show(d.request, selected));
+  stale.click();
+  assert.match(button('selection-undo').textContent, /RETIRER LE CHOIX 3/);
+  button('decision-confirm').click();
+  assert.deepEqual(f.results, [selected]);
+});
+
+test('selection snapshots track only actual removals, additions, replacements and undo on eligible requests', () => {
+  for (const type of [15, 20, 23]) {
+    const f = fixture();
+    const [a, b, c, d, copy] = [0, 1, 2, 3, 4].map(n => f.zone(n));
+    const snapshots = [];
+    f.controller.onSelectionChange = selected => {
+      snapshots.push([...selected]);
+      selected.length = 0; // A caller cannot change the active or next selection.
+    };
+    assert.equal(f.controller.selectedValues(), null);
+    const decision = translateNativePrompt({ type, player: 0, min: 4, max: 4, amount: 4, select_max: 0,
+      selects: [0, 1, 2, 3, 4].map(sequence => ({ controller: 0, location: 4, sequence, amount: 1, release_param: 1, code: 0 })) });
+    assert.ok(f.controller.show(decision.request, ['2', '0']));
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0']);
+    f.controller.selectedValues().pop();
+    f.controller.refresh();
+    assert.deepEqual(snapshots, []);
+    b.click(); d.click();
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0', '1', '3']);
+    const swap = () => f.host.querySelector('.board-pick-swap').click();
+    swap();
+    assert.deepEqual(f.controller.selectedValues(), ['2', '0', '1', '3']);
+    f.controller.refresh();
+    swap();
+    assert.equal(snapshots.length, 2);
+    swap(); copy.click();
+    f.host.querySelector('.board-selection-undo').click();
+    a.click(); b.click(); c.click(); d.click();
+    assert.deepEqual(snapshots, [
+      ['2', '0', '1'], ['2', '0', '1', '3'], ['4', '0', '1', '3'], ['2', '0', '1', '3'],
+      ['2', '1', '3'], ['2', '3'], ['3'], []
+    ]);
+    f.controller.clear();
+    assert.equal(f.controller.selectedValues(), null);
+    assert.ok(f.controller.show(nativeChain()));
+    assert.equal(f.controller.selectedValues(), null);
+    assert.equal(snapshots.length, 8);
+    assert.deepEqual(f.results, []);
+  }
+});
+
+test('five variable materials cycle through complete examples without changing ranks, notifying persistence or answering', () => {
+  const f = fixture();
+  const picks = [0, 1, 2, 3, 4].map(n => f.zone(n));
+  const d = translateNativePrompt({ type: 23, player: 0, min: 5, max: 5, amount: 7, select_max: 0,
+    selects: picks.map((_, sequence) => ({ controller: 0, location: 4, sequence, amount: (2 << 16) | 1, code: 0 })) });
+  const snapshots = [];
+  f.controller.onSelectionChange = values => snapshots.push(values);
+  assert.ok(f.controller.show(d.request));
+  const next = f.host.querySelector('.board-payment-next');
+  const confirm = f.host.querySelector('.board-decision-confirm');
+  const ranks = ['3','2','1','4','0'];
+  for (const index of ranks) {
+    assert.equal(next.hidden, true);
+    picks[index].click();
+  }
+  assert.ok(f.host.querySelector('.board-picks-grid'));
+  const examples = new Set();
+  for (let n = 0; n < 10; n++) {
+    assert.equal(next.hidden, false);
+    assert.equal(confirm.disabled, false);
+    assert.deepEqual(f.controller.selectedValues(), ranks);
+    const amounts = f.host.querySelectorAll('.board-pick').map(el => el.getAttribute('data-payment-example'));
+    assert.equal(amounts.reduce((sum, amount) => sum + Number(amount), 0), 7);
+    examples.add(amounts.join());
+    assert.match(next.textContent, new RegExp((n + 1) + '/10'));
+    next.click();
+    f.controller.refresh();
+  }
+  assert.equal(examples.size, 10);
+  assert.equal(snapshots.length, 5);
+  assert.deepEqual(f.results, []);
+  assert.match(next.textContent, /1\/10/);
+  next.click();
+  picks[0].click();
+  assert.ok(next.hidden);
+  assert.ok(confirm.disabled);
+  picks[0].click();
+  assert.match(next.textContent, /1\/10/);
+  confirm.click();
+  next.click();
+  assert.deepEqual(f.results, [ranks]);
+  assert.deepEqual(d.toResponse(f.results[0]), { type: 14, indicies: [3, 2, 1, 4, 0] });
+});
+
+function materialFixture(selects, maximum = 1, options = {}) {
+  const f = projectedFixture();
+  const zone = f.zone(2, selects[0].controller === 1 ? 'opponent' : 'player');
+  zone.rect = { left: 120, top: 180, right: 195, bottom: 285, width: 75, height: 105 };
+  const decision = translateNativePrompt({ type: 15, player: 0, min: maximum, max: maximum,
+    can_cancel: false, selects }, options);
+  assert.ok(f.controller.show(decision.request));
+  return { ...f, decision, zone, cards: () => f.document.querySelectorAll('.board-xyz-material'),
+    direct: () => f.document.querySelector('.board-xyz-confirm') };
+}
+
+const materialAt = overlay_sequence => ({ controller: 0, code: 97590747, location: 4, sequence: 2, overlay_sequence });
+
+test('the Xyz tray follows physical order, keeps nonconsecutive duplicates and confirms only a live wire choice', () => {
+  const f = materialFixture([materialAt(4), materialAt(0), materialAt(2)]);
+  assert.equal(f.cards().length, 0);
+  f.zone.click();
+  const cards = f.cards();
+  assert.deepEqual(cards.map(card => card.dataset.number), ['1','3','5']);
+  assert.equal(f.direct().disabled, true);
+  cards[0].click();
+  assert.deepEqual(f.controller.selectedValues(), ['1']);
+  assert.equal(f.direct().disabled, false);
+  cards[1].click();
+  assert.deepEqual(f.controller.selectedValues(), ['2']);
+  assert.equal(cards[0].getAttribute('aria-pressed'), 'false');
+  assert.equal(cards[1].getAttribute('aria-pressed'), 'true');
+  assert.equal(f.host.querySelector('.board-pick').children[1].textContent, 'M3 · Xyz 3 ×');
+  f.controller.refresh();
+  assert.equal(f.callbacks.size, 1);
+  assert.equal(f.cards()[1].getAttribute('aria-pressed'), 'true');
+  const stale = f.direct();
+  f.document.dispatch('keydown', cards[1], { key: 'Escape' });
+  assert.equal(f.cards().length, 0);
+  assert.equal(f.callbacks.size, 0);
+  f.zone.click();
+  stale.click();
+  cards[2].click();
+  assert.deepEqual(f.results, []);
+  assert.deepEqual(f.controller.selectedValues(), ['2']);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [2] });
+  assert.equal(f.callbacks.size, 0);
+  assert.equal(f.cards().length, 0);
+});
+
+test('the Xyz tray rejects incomplete costs, preserves pick order and mirrors replacement and undo', () => {
+  const f = materialFixture([materialAt(2), materialAt(1), materialAt(0)], 2);
+  f.zone.click();
+  const [a, b, c] = f.cards();
+  c.click();
+  f.direct().click();
+  assert.equal(f.direct().disabled, true);
+  a.click();
+  f.host.querySelector('.board-pick-swap').click();
+  assert.equal(a.disabled, true);
+  assert.equal(b.disabled, false);
+  assert.equal(f.direct().disabled, true);
+  b.click();
+  assert.deepEqual(f.controller.selectedValues(), ['1','2']);
+  assert.equal(b.dataset.pick, '✓ 1');
+  assert.equal(a.dataset.pick, '✓ 2');
+  f.host.querySelector('.board-selection-undo').click();
+  assert.equal(c.dataset.pick, '✓ 1');
+  assert.deepEqual(f.results, []);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [0,2] });
+});
+
+test('a masked Xyz choice reveals only its offered ordinal and inert trays cannot answer', () => {
+  const f = materialFixture([{ controller: 1, location: 4, sequence: 2, position: 8, overlay_sequence: 4,
+    get code() { throw Error('private identity'); }
+  }], 1, { resolveCard: () => assert.fail('hidden card'), isPublicCard: () => assert.fail('host consulted') });
+  f.controller.cardImage = () => assert.fail('unknown material');
+  f.zone.click();
+  const [choice] = f.cards();
+  assert.equal(choice.dataset.number, '5');
+  const fallback = f.host.querySelector('.board-xyz-options').children[0];
+  assert.equal(fallback.children[0].textContent,'5. Carte face verso');
+  assert.equal(fallback.getAttribute('aria-label'),choice.getAttribute('aria-label'));
+  assert.match(choice.getAttribute('aria-label'), /Carte face verso.*Matériel Xyz adverse.*Carte 5/);
+  assert.equal(choice.querySelector('img'), null);
+  f.host.setAttribute('inert', '');
+  choice.click();
+  assert.deepEqual(f.controller.selectedValues(), []);
+  f.host.removeAttribute('inert');
+  choice.click();
+  f.document.body.classList.add('modal-open');
+  f.direct().click();
+  assert.deepEqual(f.results, []);
+  f.document.body.classList.remove('modal-open');
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), { type: 5, indicies: [0] });
+});
+
+test('a host mixed with its own Xyz materials stays in the complete picker', () => {
+  const f = materialFixture([materialAt(0), { controller: 0, code: 12014404, location: 4, sequence: 2 }]);
+  f.zone.click();
+  assert.equal(f.cards().length, 0);
+  assert.equal(f.host.querySelectorAll('.board-pile-option').length, 2);
+  assert.deepEqual(f.results, []);
+  f.controller.clear();
+});
+
+test('Xyz route is available only for one source in an announced pair, and never reads the material identity', () => {
+  const a = {owner:'opponent',zoneType:'main',zoneIndex:2};
+  const b = {owner:'player',zoneType:'extra',zoneIndex:1};
+  const concealed = {controller:1,location:4,sequence:2,overlay_sequence:3,position:8,
+    get code(){ assert.fail('hidden card read'); }};
+  const f = materialFixture([concealed],1,{transferHosts:[b,a],selectionHint:578n});
+  f.zone.click();
+  assert.equal(f.decision.request.xyzRoute,'Adv. M3 → Extra 2');
+  assert.match(f.direct().textContent,/Transférer\nAdv. M3 → Extra 2/);
+  assert.match(f.direct().getAttribute('aria-label'), /Adv. M3 vers Extra 2/);
+  assert.equal(f.direct().disabled,true);
+  f.cards()[0].click();
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]), {type:5,indicies:[0]});
+  for (const [transferHosts,selectionHint,selects] of [
+    [[a,b],532,[concealed]], [[a,a],578,[concealed]], [[a,b],578,[materialAt(1)]],
+    [[a,b],578,[concealed, { ...materialAt(1), sequence:6 }]], [[a],578,[concealed]], [[a,b],501,[concealed]]
+  ]) {
+    const { request } = translateNativePrompt({type:15,player:0,min:1,max:1,can_cancel:false,selects},
+      {transferHosts,selectionHint});
+    assert.equal(request.xyzRoute,undefined);
+  }
+});
+
+test('cross-field preview reverses with the donor and an offscreen receiver stays a passive marker', () => {
+  const f = projectedFixture();
+  const own = f.zone(0), opposing = f.zone(0,'opponent');
+  own.rect = {left:-220,top:220,right:-152,bottom:321,width:68,height:101};
+  opposing.rect = {left:220,top:119,right:288,bottom:220,width:68,height:101};
+  const hosts = ['player','opponent'].map(owner => ({owner,zoneType:'main',zoneIndex:0}));
+  const prompt = {type:15,player:0,min:1,max:1,can_cancel:false,selects:[0,1].map(controller =>
+    ({controller,location:4,sequence:0,position:1,code:0}))};
+  const decision = translateNativePrompt(prompt,{transferHosts:hosts,selectionHint:532});
+  assert.ok(f.controller.show(decision.request));
+  own.click();
+  const stale = f.document.querySelector('.board-direct-confirm');
+  assert.match(stale.getAttribute('aria-label'), /M1 → Adv. M1/);
+  opposing.click();
+  stale.click();
+  assert.deepEqual(f.results,[]);
+  const markers = f.document.querySelectorAll('.board-transfer-marker');
+  assert.deepEqual(markers.map(m => m.textContent),['Départ','Arrivée']);
+  assert.deepEqual(markers.map(m => m.dataset.bearing),['','←']);
+  assert.match(f.document.querySelector('.board-direct-confirm').getAttribute('aria-label'),/Adv. M1 → M1/);
+  f.document.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results,[['1']]);
+  assert.equal(f.document.querySelectorAll('.board-transfer-marker').length,0);
+  const target = translateNativePrompt({...prompt,selects:[prompt.selects[0]]},{
+    transferOrigin:hosts[1],selectionHint:81816475 * 2 ** 20 + 1});
+  assert.equal(target.request.title,'PILE D’ARRIVÉE');
+  assert.ok(f.controller.show(target.request));
+  own.click();
+  assert.equal(opposing.classList.contains('board-decision-target'),false);
+  assert.match(f.document.querySelector('.board-direct-confirm').getAttribute('aria-label'), /Transférer · Adv. M1 → M1/);
+  f.document.querySelector('.board-decision-confirm').click();
+  assert.deepEqual(f.results,[['1'],['0']]);
+  assert.equal(f.callbacks.size,0);
+  const field = f.document.getElementById('parallax-container');
+  field.classList.add('board-pan-mode');
+  field.scrollLeft = field.scrollTop = 0;
+  opposing.rect = {left:590,top:520,right:650,bottom:620,width:60,height:100};
+  assert.ok(f.controller.show(decision.request,['1']));
+  assert.deepEqual([field.scrollLeft,field.scrollTop],[380,402]);
+  assert.deepEqual(f.controller.selectedValues(),['1']);
+  field.scrollLeft = 0;
+  assert.ok(f.controller.refresh());
+  assert.equal(field.scrollLeft,0);
+  f.controller.clear();
+  assert.equal(f.callbacks.size,0);
+});
+
+test('an Overlay Eater destination preview cannot copy private, malformed or unoffered route data', () => {
+  const hint = 81816475 * 2 ** 20 + 1;
+  const target = {controller:0,location:4,sequence:1,position:1,code:0};
+  const source = {owner:'opponent',zoneType:'extra',zoneIndex:0};
+  const secret = () => assert.fail('material identity or concealed host was read');
+  const request = (transferOrigin, ref = target, selectionHint = hint) => translateNativePrompt({
+    type:15,player:0,min:1,max:1,can_cancel:false,selects:[ref]
+  },{transferOrigin,selectionHint}).request;
+  const valid = request({...source, get card(){return secret();}, get code(){return secret();}});
+  assert.deepEqual(valid.xyzRoutes[0].from,source);
+  assert.ok(Object.isFrozen(valid.xyzRoutes[0].from));
+  assert.equal(valid.selectionSummary(['0']),'Adv. Extra 1 → M2.');
+  assert.equal(valid.selectionSummary(['7']),'');
+  for (const patch of [{owner:'player'}, {hidden:true}, {isHidden:true}, {faceDown:true}, {private:true},
+    {zoneType:'hand',get zoneIndex(){return secret();}}, {zoneIndex:2}]) {
+    const origin = Object.defineProperties({...source},Object.getOwnPropertyDescriptors(patch));
+    assert.equal(request(origin).xyzRoutes,undefined);
+  }
+  assert.equal(request(source,{...target,sequence:5}).xyzRoutes,undefined);
+  assert.equal(request(source,{...target,controller:1}).xyzRoutes,undefined);
+  assert.equal(request(source,target,hint+1).xyzRoutes,undefined);
+});
+
+test('resuming a material reopens its offered stack and focuses the selected copy without answering', () => {
+  const hosts = [{owner:'player',zoneType:'main',zoneIndex:2},{owner:'opponent',zoneType:'main',zoneIndex:2}];
+  const f = materialFixture([materialAt(4),materialAt(1)],1,{transferHosts:hosts,selectionHint:578});
+  const request = f.decision.request;
+  assert.ok(request.xyzRoute);
+  assert.ok(f.controller.show(request,['9']));
+  assert.equal(f.cards().length,0);
+  assert.ok(f.controller.show(request,['0']));
+  assert.deepEqual(f.cards().map(c=>c.dataset.number),['2','5']);
+  assert.equal(f.cards()[1].getAttribute('aria-pressed'),'true');
+  assert.equal(f.document.activeElement,f.cards()[1]);
+  assert.deepEqual(f.results,[]);
+  f.direct().click();
+  assert.deepEqual(f.decision.toResponse(f.results[0]),{type:5,indicies:[0]});
+});
+
+test('Arktos only offers same-field slots from the core without resolving a concealed opponent', () => {
+  const f=projectedFixture();
+  const a=f.zone(0,'opponent'), b=f.zone(3,'opponent');
+  const slot = sequence=>({controller:1,location:4,sequence,position:8,get code(){assert.fail('concealed');}});
+  const options={selectionHint:50687050n*2n**20n+5n,resolveCard(){assert.fail('private');}};
+  const prompt={type:26,player:0,min:2,max:2,can_finish:false,can_cancel:false,select_cards:[slot(0),slot(3)],unselect_cards:[]};
+  const decision=translateNativePrompt(prompt,options);
+  assert.equal(decision.request.title,'ÉCHANGER LES ZONES');
+  assert.ok(f.controller.show(decision.request));
+  assert.match(a.getAttribute('aria-label'),/Carte face verso/);
+  assert.match(b.getAttribute('aria-label'),/Carte face verso/);
+  b.click();
+  assert.deepEqual(f.results,[1]);
+  const next=translateNativePrompt({...prompt,select_cards:[slot(0)],unselect_cards:[slot(3)]},options);
+  assert.match(next.request.description,/second monstre/);
+  assert.ok(f.controller.show(next.request));
+  a.click();
+  assert.deepEqual(f.results,[1,0]);
+  assert.notEqual(translateNativePrompt({...prompt,max:3},options).request.title,decision.request.title);
+});
+
+test('a resumed Xyz stack brings a phone board back into view without touching unrelated scroll areas', () => {
+  const hosts=[{owner:'player',zoneType:'main',zoneIndex:2},{owner:'opponent',zoneType:'main',zoneIndex:2}];
+  const f=materialFixture([materialAt(1),materialAt(0)],1,{transferHosts:hosts,selectionHint:578});
+  const field=f.document.getElementById('parallax-container');
+  field.classList.add('board-pan-mode');
+  field.scrollLeft=field.scrollTop=0;
+  let restores=0;
+  field.rect={left:0,top:-410,right:480,bottom:-10};
+  field.scrollIntoView=({block})=>{
+    restores++;
+    assert.equal(block,'start');
+    field.rect={left:0,top:0,right:480,bottom:400};
+  };
+  assert.ok(f.controller.show(f.decision.request,['1']));
+  assert.equal(restores,1);
+  assert.ok(f.controller.refresh());
+  assert.equal(restores,1);
+  assert.deepEqual(f.results,[]);
+});
+
+test('Xyz transfer markers stay above a short phone dock and track its moving edge', () => {
+  const f = projectedFixture();
+  const field = f.document.getElementById('parallax-container');
+  field.rect = {left:0,top:158,right:320,bottom:458};
+  field.clientWidth = 320;
+  field.clientHeight = 300;
+  Object.assign(f.document.defaultView,{innerWidth:320,innerHeight:568});
+  f.host.rect = {left:8,top:344,right:312,bottom:560,width:304,height:216};
+  const donor = f.zone(1), recipient = f.zone(0);
+  donor.rect = {left:0,top:285,right:80,bottom:401,width:80,height:116};
+  recipient.rect = {left:0,top:156,right:80,bottom:268,width:80,height:112};
+  const hosts = [0,1].map(zoneIndex => ({owner:'player',zoneType:'main',zoneIndex}));
+  const prompt = {type:15,player:0,min:1,max:1,can_cancel:false,selects:[0,1].map(sequence =>
+    ({controller:0,location:4,sequence,position:1,code:0}))};
+  const decision = translateNativePrompt(prompt,{transferHosts:hosts,selectionHint:532});
+  assert.ok(f.controller.show(decision.request));
+  donor.click();
+  const [start,end] = f.document.querySelectorAll('.board-transfer-marker');
+  assert.equal(start.hidden,false);
+  assert.equal(end.hidden,false);
+  assert.equal(start.style.transform,'translate3d(26px,314px,0)');
+  assert.equal(start.dataset.bearing,'↓');
+  assert.equal(end.dataset.bearing,'');
+  f.host.rect.top = 400;
+  f.host.rect.height = 160;
+  for (const tick of [...f.callbacks]) tick();
+  assert.equal(start.style.transform,'translate3d(26px,332px,0)');
+  assert.equal(start.dataset.bearing,'');
+  assert.deepEqual(f.results,[]);
+  f.controller.clear();
+});

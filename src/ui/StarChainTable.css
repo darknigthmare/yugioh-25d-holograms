@@ -1,0 +1,116 @@
+/* A compact two-sided teaching mat. Only active zones use a slot. */
+#city-modal .chain-play{--sea:#68efe0;--flame:#ffa996;--height:clamp(56px,8.9vh,94px)}
+#city-modal .chain-play .bench-scroll{overflow-anchor:none}
+#city-modal .chain-play .bench-status{position:static;margin:8px 0}
+#city-modal .chain-play .bench-status small{display:block;color:inherit;letter-spacing:1.35px}
+#city-modal .chain-play .bench-status p{margin:0;color:#e3f3ff}
+#city-modal .chain-play .bench-status .chain-note:not(:empty){margin-top:5px;color:#ffdd9e}
+#city-modal .chain-note span{display:block;color:#ccdef3;line-height:1.4;margin-top:3px;white-space:pre-line}
+#city-modal .chain-play .bench-status nav{margin:0}
+#city-modal .chain-play .bench-status button{flex:1}
+.chain-board{
+  position:relative;overflow:hidden;border:1px solid #6b9cad66;border-radius:8px;
+  background:radial-gradient(ellipse at 50% 5%,#522e484d,transparent 65%),
+    radial-gradient(ellipse at 50% 98%,#105a6d7f,transparent 65%),#0a1a2e
+}
+.chain-board [data-owner="1"]{--accent:var(--flame)}
+.chain-board [data-owner="0"]{--accent:var(--sea)}
+.chain-half{display:flex;align-items:center;min-height:36px;padding:8px 11px;gap:14px}
+.chain-half+.chain-half{border-top:1px solid #68a2bd4d}
+#city-modal .chain-half header{
+  align-self:center;display:grid;min-width:72px;color:var(--accent);font-size:12px;
+  font-weight:600;line-height:1.5;text-shadow:none
+}
+.chain-half header b{font-variant-numeric:tabular-nums;color:#f1f8ff;font-size:13px;white-space:nowrap}
+.chain-cards,.chain-pile>div{display:flex;align-items:stretch;justify-content:center;flex-wrap:wrap;gap:6px}
+.chain-cards{flex:1;gap:10px 18px}
+.chain-pile{display:flex;flex-direction:column;align-items:center;justify-content:start;max-width:100%}
+#city-modal .chain-pile small{font-size:10px;letter-spacing:1.2px;margin-bottom:4px;color:#b8d5ea}
+#city-modal .chain-slot{
+  display:grid;width:calc(var(--height)*.88);min-width:54px;padding:4px;line-height:1.2;font-size:11px;gap:3px;
+  grid-template-rows:auto auto 1fr;justify-items:center;position:relative;
+  border-color:#819db85c;background:#0b152a99;color:#d4e6f4;text-shadow:none
+}
+#city-modal .chain-slot img,#city-modal .chain-slot i{
+  height:var(--height);max-width:100%;display:block;border-radius:2px;box-shadow:0 3px 8px #0306129e;object-fit:contain
+}
+.chain-slot i{aspect-ratio:268/391;background:repeating-radial-gradient(ellipse at 50% 50%,#723a1f 6%,#120c1c 12%,#140d1b 19%,#40201f 24%)}
+#city-modal .chain-slot span{font-size:11px;line-height:1.16;font-weight:600;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+#city-modal .chain-slot b{font-size:10px;color:#aac0d4}
+#city-modal .chain-play .offered{background:#12475494;box-shadow:inset 0 0 18px #65ffdb1c,0 0 9px #65ffdb24}
+#city-modal .chain-play .offered b{color:#83ffec;font-size:11px}
+#city-modal .chain-play .offered:hover{background:#235e68}
+.chain-track{
+  border-block:1px solid #8cc4dc45;padding:5px 7px 7px;
+  background:linear-gradient(90deg,#091222aa,#082234aa,#091222aa)
+}
+#city-modal .chain-track small{display:block;text-align:center;letter-spacing:1.7px;font-size:10px}
+.chain-track ol{list-style:none;padding:0;display:flex;gap:6px;justify-content:center;margin:5px 0 0}
+.chain-track li{
+  flex:1;max-width:150px;min-width:0;display:grid;text-align:center;
+  border-radius:5px;color:#fff4d8;background:#203653;border-top:2px solid var(--accent);
+  overflow-wrap:anywhere;line-height:1.16
+}
+#city-modal .chain-track button{
+  width:100%;min-width:0;background:transparent;color:inherit;position:relative;
+  display:grid;grid-template-rows:auto 1fr auto;gap:2px;padding:4px;
+  border:0;border-radius:4px;text-align:center;line-height:1.16;font-weight:500;
+  overflow-wrap:anywhere;text-shadow:none
+}
+#city-modal .chain-track button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--accent)}
+#city-modal .chain-track button:hover{background:#ffffff17}
+.chain-track li strong{
+  position:absolute;top:3px;left:3px;border-radius:50%;width:17px;height:17px;line-height:17px;
+  background:var(--accent);color:#061427;text-shadow:none;font-size:11px
+}
+.chain-track li span{color:var(--accent);font-size:11px;padding-left:14px}
+.chain-track li b{font-size:12px}
+.chain-track li em{color:#b4cde4;font-size:10px;font-style:normal}
+.chain-track li.denied{background:#532639;border-color:#ffc0b7}
+.chain-track li.denied em{color:#ffdcce}
+.chain-track li.solving{background:#45526b;outline:1px solid #ffdc97}
+.chain-track li.resolved em{color:#9df8d3}
+#city-modal .chain-play .drill-info{margin-top:9px}
+.chain-play .drill-info ol{padding:0 0 0 6px;list-style:none;font-size:14px}
+.chain-library{display:grid;gap:6px;margin-top:8px}
+#city-modal .chain-library button{display:flex;align-items:center;text-align:left;gap:10px;font-size:13px;font-weight:450;line-height:1.42}
+.chain-library img{width:39px;height:auto}
+.chain-library b{display:block;color:#ffdd9e}
+@media (max-width:839px) and (min-height:521px),(max-aspect-ratio:1/1){
+  #city-modal .chain-play[data-flat=false]{max-height:76%}
+}
+@media(max-width:670px),(max-height:640px){
+  #city-modal .chain-play{--height:clamp(48px,7.3vh,64px)}
+  #city-modal .chain-play .bench-status{display:flex;align-items:center;gap:8px;padding:6px 7px}
+  #city-modal .chain-play .bench-status small{font-size:10px;letter-spacing:1px}
+  #city-modal .chain-play .bench-status button{padding-inline:7px;font-size:13px}
+  .chain-track ol{gap:4px}
+  #city-modal .chain-track button{padding:3px 2px}
+  .chain-track li span{font-size:10px}
+  .chain-track li b,.chain-track li em{font-size:10px}
+  .chain-track li strong{font-size:10px;line-height:13px;width:13px;height:13px}
+  .chain-half{padding:6px;gap:5px}
+  #city-modal .chain-half header{min-width:48px;font-size:10px}
+  .chain-half header b{font-size:11px}
+  #city-modal .chain-slot{padding:3px 2px;min-width:54px;gap:2px}
+  #city-modal .chain-slot b,#city-modal .chain-slot span{font-size:10px}
+  #city-modal .chain-pile small{font-size:9px;letter-spacing:.5px}
+  .chain-cards,.chain-pile>div{gap:4px}
+  .chain-cards{gap:5px 8px}
+}
+@media(max-width:480px){
+  #city-modal .chain-half:has(.chain-cards:not(:empty)){display:block}
+  #city-modal .chain-half header{display:flex;gap:6px;justify-content:space-between}
+  #city-modal .chain-half{min-height:0}
+  #city-modal .chain-play .bench-actions button{font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #city-modal .chain-track li.added{animation:chain-add .25s ease-out both}
+  #city-modal .chain-track li.resolved,#city-modal .chain-track li.denied{animation:chain-resolve .48s ease-out}
+  #city-modal .chain-track li.added:nth-child(2),#city-modal .chain-track li:not(.added):nth-last-child(2){animation-delay:.09s}
+  #city-modal .chain-track li.added:nth-child(3),#city-modal .chain-track li:not(.added):nth-last-child(3){animation-delay:.18s}
+  #city-modal .chain-track li.added:nth-child(4),#city-modal .chain-track li:not(.added):nth-last-child(4){animation-delay:.27s}
+  #city-modal .chain-track li.added:nth-child(5),#city-modal .chain-track li:not(.added):nth-last-child(5){animation-delay:.36s}
+}
+@keyframes chain-add{from{transform:translateY(-5px);filter:brightness(1.6)}}
+@keyframes chain-resolve{30%{filter:brightness(1.6)}}

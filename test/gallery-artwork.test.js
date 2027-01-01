@@ -21,9 +21,9 @@ test('illustrated monsters distinguish actual fronts, illustrations and personal
   const additions = monsterList('bundled');
   const all = monsterList('illustrated');
   const missing = monsterList('missing');
-  assert.equal(initial.length, 51);
+  assert.equal(initial.length, 106);
   assert.equal(additions.length, 54);
-  assert.equal(all.length, 105);
+  assert.equal(all.length, 160);
   assert.deepEqual(ids(all), ids([...initial, ...additions]));
   assert.equal(missing.length + all.length, monsters.length);
   assert.deepEqual(ids([...all, ...missing]), ids(monsters));
@@ -43,10 +43,12 @@ test('spells and traps distinguish images from catalogue-only entries', () => {
   const illustrations = sigilList('illustrated');
   const additions = sigilList('bundled');
   const missing = sigilList('missing');
-  assert.equal(originals.length, 355);
-  assert.equal(illustrations.length, 393);
+  assert.equal(originals.length, 380);
+  assert.equal(illustrations.length, 418);
+  assert.equal(sigilResults(sigils, { family: 'spell', source: 'illustrated' }).length, 388);
+  assert.equal(sigilResults(sigils, { family: 'trap', source: 'illustrated' }).length, 30);
   assert.equal(additions.length, 38);
-  assert.equal(missing.length, 4588);
+  assert.equal(missing.length, 4563);
   assert.deepEqual(ids(illustrations), ids([...originals, ...additions]));
   assert.deepEqual(ids([...illustrations, ...missing]), ids(sigils));
   assert.deepEqual(sigilList('proxy'), []);
@@ -59,10 +61,11 @@ test('spells and traps distinguish images from catalogue-only entries', () => {
   assert.deepEqual(ids([...additions, ...monsterList('bundled')]), new Set(Object.keys(bundled)));
 });
 
-test('all 498 local illustrations are present and each source is tied to its exact public ID', () => {
+test('all 578 local illustrations are present and each source is tied to its exact public ID', () => {
   assert.deepEqual(galleryPaths('43422537'),{ front: '/cards/small/43422537.jpg', crop: null });
   const all = [...monsterList('illustrated'), ...sigilList('illustrated')];
-  assert.equal(all.length,498);
+  assert.equal(all.length,578);
+  assert.equal(ids(all).size,578);
   for (const {card} of all) {
     const {front,crop} = galleryPaths(card.id);
     assert.ok(front || crop);
@@ -81,16 +84,16 @@ test('adding and removing personal imports refreshes the existing catalogues wit
     assert.equal(galleryPaths('102380').front, null);
     assert.deepEqual([...ids(monsterList('personal'))], ['102380']);
     assert.deepEqual([...ids(sigilList('personal'))], ['483']);
-    assert.equal(monsterList('illustrated').length, 106);
-    assert.equal(monsterList('missing').length, monsters.length - 106);
-    assert.equal(sigilList('illustrated').length, 394);
-    assert.equal(sigilList('missing').length, 4587);
+    assert.equal(monsterList('illustrated').length, 161);
+    assert.equal(monsterList('missing').length, monsters.length - 161);
+    assert.equal(sigilList('illustrated').length, 419);
+    assert.equal(sigilList('missing').length, 4562);
   } finally {
     registerArtwork([], null);
   }
   assert.equal(galleryOrigin('00102380'), 'missing');
   assert.deepEqual(sigilList('personal'), []);
-  assert.equal(sigilList('missing').length, 4588);
+  assert.equal(sigilList('missing').length, 4563);
 });
 
 test('French and English aliases select the same real cards without changing filters or templates', () => {

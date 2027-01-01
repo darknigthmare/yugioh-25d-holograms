@@ -1,0 +1,61 @@
+{
+  "build": {
+    "server": "http://127.0.0.1:5327/",
+    "buildFolder": "/workspace/v48-qa/release",
+    "indexSha256": "2f9c4aa20aeb8bf944855e2c6b4e6e52e1a1a39e7d1cc41052fb830ebb88e371",
+    "observedUtc": "2027-01-01T12:32:37.838607+00:00",
+    "compiledMarkers": [
+      {
+        "file": "StarCityStage-l4jQ-Jqz.js",
+        "sha256": "6fb99fed6813639b987c1376ea99808da0013a4c8b1743630bab479b2a0a0c6b",
+        "museumHeightExpressions": [
+          "1.67/(e.max.y-e.min.y)"
+        ],
+        "kcCameraPresent": true
+      }
+    ],
+    "method": "Static production-file verification; no browser source imports or DEV hooks"
+  },
+  "realPublicUI": {
+    "width": 742,
+    "height": 390,
+    "rooms": [
+      {
+        "id": "museum",
+        "stations": 1,
+        "firstPerson": true,
+        "drag": true,
+        "doorReturn": true,
+        "reentryEscape": true
+      },
+      {
+        "id": "kaibacorp",
+        "stations": 1,
+        "firstPerson": true,
+        "drag": true,
+        "doorReturn": true,
+        "reentryEscape": true
+      }
+    ],
+    "preserved": true,
+    "passed": true,
+    "errors": []
+  },
+  "requestedStations": [
+    "museum:ishizu",
+    "kaibacorp:console"
+  ],
+  "visualInspection": {
+    "ishizuMuseum": "present, no Duel Disk, published-height value confirmed in compiled production file; physical height measured by unit test rather than inferred from pixels",
+    "kcConsole": "complete yellow desk and controls visible above blue approach, no wall blocking frame"
+  },
+  "browserClosed": true,
+  "sourceHooks": false,
+  "sourceFilesImportedByBrowser": false,
+  "format": "742 x 390",
+  "scope": "Short final production smoke after KC camera, published Ishizu height and separate Riding suspension-format fixes",
+  "limits": [
+    "Not a repetition of every room or Runner view; those passed on the first compilation",
+    "Ishizu 167 cm is a secondary-profile value without adjacent primary citation"
+  ]
+}

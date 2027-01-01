@@ -4,6 +4,8 @@ import { POPULAR_GOD_MODEL_PROFILES } from './HologramPopularGodModels.js';
 import { SOLAR_MOTIFS } from './HologramSolarMotifs.js';
 import { WILDLIFE_PROFILES } from './HologramWildlifeProfiles.js';
 import { POPULAR_STAPLE_PROFILES } from './HologramPopularStapleModels.js';
+import { PEGASUS_MODEL_PROFILES } from './HologramPegasusModels.js';
+import { RIDING_MODEL_PROFILES } from './HologramRidingModels.js';
 import { getTokenMonsterModelProfile, TOKEN_MONSTER_MODEL_PROFILES } from './TokenMonsterModelProfiles.js';
 import { applyReviewedTokenVisualReference } from './ReviewedTokenVisualReferences.js';
 
@@ -57,12 +59,23 @@ const CARD_PROFILES = Object.freeze({
   ...WILDLIFE_PROFILES,
   ...SOLAR_MOTIFS,
   ...POPULAR_GOD_MODEL_PROFILES,
-  ...POPULAR_STAPLE_PROFILES
+  ...POPULAR_STAPLE_PROFILES,
+  ...PEGASUS_MODEL_PROFILES,
+  ...RIDING_MODEL_PROFILES
 });
 
 export const SUPPORTED_HOLOGRAM_MODEL_IDS = Object.freeze([
   ...Object.keys(CARD_PROFILES), ...Object.keys(TOKEN_MONSTER_MODEL_PROFILES)
 ]);
+
+// Some catalogue entries are generic silhouettes. Only project a card
+// whose individual profile points to a reference already in this game.
+export function illustratedModel(code){
+  if(!(typeof code==='number'||typeof code==='string')||!/^\d{1,10}$/.test(code))return false;
+  const id=String(Number(code));
+  if(!Object.hasOwn(CARD_PROFILES,id)&&!Object.hasOwn(TOKEN_MONSTER_MODEL_PROFILES,id))return false;
+  return /^\/(?:cards|tokens)\//.test(resolveHologramMonsterProfile({id}).referenceArt);
+}
 export const SUPPORTED_PROCEDURAL_MODEL_FAMILIES = Object.freeze([
   'dragon', 'magician', 'faith', 'warrior', 'machine', 'rock', 'kuriboh',
   'sangan', 'fiend', 'clock', 'insect', 'aquatic', 'avian', 'beast', 'token', 'spirit', 'orb'
@@ -74,7 +87,9 @@ export function resolveHologramMonsterProfile(card = {}) {
   const baseToken = getTokenMonsterModelProfile(card.id);
   const token = baseToken && applyReviewedTokenVisualReference(baseToken);
   if (token) {
-    const mechanical = ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron', 'clock'].includes(token.tokenAnatomy);
+    // The needle variant shares a builder with seeds, but has metal shafts.
+    const mechanical = token.tokenVisual?.variant === 'needle'
+      || ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron', 'clock'].includes(token.tokenAnatomy);
     const glossy = ['slime', 'ice'].includes(token.tokenAnatomy);
     const attack = ['aircraft', 'gadget', 'gear', 'tank', 'network', 'cyber-orb', 'cyber-polyhedron'].includes(token.tokenAnatomy)
       ? 'cyber-beam' : token.tokenAnatomy === 'warrior' ? 'blade'
@@ -219,11 +234,64 @@ export function resolveCombatVisualProfile({ kind = 'attack', card = {}, profile
     else id = /trap/i.test(card.type || card.card_type || '') ? 'trap-rune' : 'spell-rune';
   }
   const profiles = {
+    'soul-release': { color:'#38c6ff', secondary:'#fcffe9', duration:1260, shape:'soul-wisps' },
+    'big-burn': { color:'#ff5125', secondary:'#ffe557', duration:1040, shape:'soul-burst' },
+    'fiend-comedian': { color:'#bd49ff', secondary:'#99f9cf', duration:1120, shape:'soul-wisps' },
+    'drowning-mirror': { color:'#348fff', secondary:'#a7ffff', duration:1240, shape:'return-whirlpool' },
+    'escape-device': { color:'#ff387b', secondary:'#ffecd1', duration:990, shape:'return-deck' },
+    'mass-production': { color:'#ffad57', secondary:'#fffbad', duration:1080, shape:'recover-gear' },
+    'salvage': { color:'#32bbff', secondary:'#8effef', duration:1080, shape:'recover-ripple' },
+    'recurring-nightmare': { color:'#aa6aff', secondary:'#fd8ad7', duration:1080, shape:'recover-ripple' },
+    'recycling-batteries': { color:'#f8e731', secondary:'#b5fff6', duration:1080, shape:'recover-gear' },
+    'forces-darkness': { color:'#e95d8c', secondary:'#dab2ff', duration:1080, shape:'recover-gear' },
+    'backup-soldier': { color:'#71c458', secondary:'#fff5ad', duration:1080, shape:'recover-gear' },
+    'beckoning-light': { color:'#ffe2b7', secondary:'#fffffa', duration:1080, shape:'recover-ripple' },
+    'aquamirror-cycle': { color:'#54e6cc', secondary:'#f5fbff', duration:1080, shape:'recover-ripple' },
+    'de-synchro': { color:'#c4fcff', secondary:'#9dfa93', duration:1080, shape:'extra-stack' },
+    'de-fusion': { color:'#df7fff', secondary:'#72eaff', duration:1080, shape:'extra-stack' },
+    'compulsory-evacuation': { color:'#ff789b', secondary:'#fff2e3', duration:1080, shape:'return-wind' },
+    'extra-recall': { color:'#b79aff', secondary:'#ffe5a2', duration:1080, shape:'extra-stack' },
+    'burial-return': { color:'#b088ff', secondary:'#81ffe0', duration:1180, shape:'return-grave' },
+    'miracle-dig': { color:'#ffb05d', secondary:'#fffad4', duration:1180, shape:'return-grave' },
+    'leanchoilia': { color:'#78bed4', secondary:'#ffd2a2', duration:1180, shape:'return-grave' },
+    'bright-future': { color:'#2de4d1', secondary:'#fffebc', duration:1180, shape:'return-grave' },
+    'fortunes-future': { color:'#f1aaff', secondary:'#b5e7ff', duration:1180, shape:'return-grave' },
+    'primal-seed': { color:'#c1fc6f', secondary:'#ffe78c', duration:1180, shape:'release-hand' },
+    'chaos-seed': { color:'#cc8bfa', secondary:'#fff09d', duration:1180, shape:'release-hand' },
+    'acquisitiveness': { color:'#3cdee6', secondary:'#ffff9a', duration:1180, shape:'release-deck' },
+    'mixed-return': { color:'#ffffff', secondary:'#eeffff', duration:1380, shape:'mixed-return' },
+    'revival-pair': { color:'#56ffac', secondary:'#fff1ab', duration:1260, shape:'rise-pair' },
+    'revival-wave': { color:'#64efd9', secondary:'#faffae', duration:1480, shape:'rise-wave' },
+    'field-release': { color:'#9c75ff', secondary:'#fff1c1', duration:1040, shape:'arrival-solo' },
+    'field-wave': { color:'#4fdfff', secondary:'#e4adff', duration:1310, shape:'arrival-wave' },
+    'field-reentry': { color:'#fec071', secondary:'#92ffe7', duration:870, shape:'arrival-reentry' },
+    'release-extra': { color:'#ffc47b', secondary:'#cf9fff', duration:1180, shape:'release-extra' },
+    'pot-avarice': { color:'#25c454', secondary:'#ffe887', duration:1190, shape:'return-deck' },
+    'jar-avarice': { color:'#bb65fa', secondary:'#e2fd76', duration:1090, shape:'return-deck' },
+    'transmigration': { color:'#fc6aa3', secondary:'#ffefac', duration:1070, shape:'return-whirlpool' },
+    'benevolence': { color:'#19dbd7', secondary:'#fff1bc', duration:1040, shape:'return-deck' },
+    'hidden-spellbook': { color:'#7393ff', secondary:'#ffebb6', duration:980, shape:'return-whirlpool' },
+    'trunade': { color:'#47dfff', secondary:'#edfaff', duration:1060, shape:'return-wind' },
+    'hey-trunade': { color:'#64ffc7', secondary:'#ffffbc', duration:920, shape:'return-wind' },
+    'storming-mirror': { color:'#a997ff', secondary:'#c4ffff', duration:1160, shape:'return-mirror' },
+    'retreat': { color:'#febe47', secondary:'#ffffe0', duration:1020, shape:'return-mirror' },
+    'dark-mirror': { color:'#9751fa', secondary:'#fcafff', duration:1140, shape:'banish-rift' },
+    'system-down': { color:'#15cbea', secondary:'#ffe95a', duration:900, shape:'banish-grid' },
+    'over-capacity': { color:'#ff456c', secondary:'#fff3ae', duration:940, shape:'banish-grid' },
+    'sword-flash': { color:'#4b81ff', secondary:'#f0faff', duration:1020, shape:'banish-rift' },
     'dragon-burst': { color: '#9ceaff', secondary: '#ffffff', duration: 920, shape: 'beam' },
     'dragon-flame': { color: '#ff6633', secondary: '#ffe68d', duration: 900, shape: 'flame' },
     'dark-magic': { color: '#ae55ff', secondary: '#f287e7', duration: 950, shape: 'orb' },
     'time-magic': { color: '#ffdd72', secondary: '#64e5ff', duration: 1000, shape: 'rune' },
     lightning: { color: '#edcfff', secondary: '#ffffff', duration: 780, shape: 'lightning' },
+    'burst-stream': { color: '#4daaff', secondary: '#ffffff', duration: 1010, shape: 'burst-stream' },
+    'dark-magic-attack': { color: '#994ef3', secondary: '#d8ffbb', duration: 1180, shape: 'dark-magic' },
+    'burning-attack': { color: '#ff59a6', secondary: '#ffdb68', duration: 1040, shape: 'burning-attack' },
+    'burning-magic': { color: '#a864ff', secondary: '#ff86d9', duration: 1210, shape: 'burning-magic' },
+    'lightning-vortex': { color: '#309cff', secondary: '#fcffa7', duration: 1080, shape: 'lightning-vortex' },
+    'needle-ceiling': { color: '#7fa7cd', secondary: '#fcffff', duration: 850, shape: 'needle-ceiling' },
+    catastrophe: { color:'#be613e', secondary:'#ffc574', duration:1030, shape:'catastrophe' },
+    'final-destiny': { color:'#ff642a', secondary:'#fff3ac', duration:1260, shape:'final-destiny' },
     raigeki: { color: '#9272ff', secondary: '#fff7b5', duration: 970, shape: 'forked-bolts' },
     'lightning-storm': { color: '#449fff', secondary: '#efffff', duration: 1080, shape: 'storm-bolts' },
     'dark-hole': { color: '#8135ce', secondary: '#72f1ff', duration: 1200, shape: 'gravity-wells' },

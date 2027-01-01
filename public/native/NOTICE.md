@@ -9,14 +9,14 @@ attributions remain applicable to their respective components.
 The complete application source, including the native integration and editable
 wrapper patches, is publicly available in the project repository:
 
-- [Application and integration source](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-fidelity-2026-10-01)
-- [Native adapters and wrapper patches](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-fidelity-2026-10-01/src/core/native)
-- [Version history](https://github.com/darknigthmare/yugioh-25d-holograms/commits/codex/duel-fidelity-2026-10-01)
+- [Application and integration source](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-v27-20261226)
+- [Native adapters and wrapper patches](https://github.com/darknigthmare/yugioh-25d-holograms/tree/codex/duel-v27-20261226/src/core/native)
+- [Version history](https://github.com/darknigthmare/yugioh-25d-holograms/commits/codex/duel-v27-20261226)
 - [Pinned native corresponding sources and build instructions](sources/README.md)
 
 The embedded EDOPro engine and Project Ignis CardScripts are AGPL-3.0-or-later.
 The JavaScript wrapper and Lua interpreter have their original MIT notices.
-See [wrapper NOTICE](https://github.com/darknigthmare/yugioh-25d-holograms/blob/codex/duel-fidelity-2026-10-01/src/core/native/vendor/ocgcore/NOTICE.md),
+See [wrapper NOTICE](https://github.com/darknigthmare/yugioh-25d-holograms/blob/codex/duel-v27-20261226/src/core/native/vendor/ocgcore/NOTICE.md),
 [engine notices](licenses/ocgcore-LICENSE.txt),
 [wrapper MIT notice](licenses/ocgcore-wrapper-MIT.txt), and
 [CardScripts copying notice](COPYING.CardScripts.txt).

@@ -3,6 +3,7 @@
  * callers render its messages and explicitly answer its selection prompts.
  * Assets/readers are injected so initialization never fetches during a duel.
  */
+import { createNativeTurnEffects } from './NativeTurnEffects.js';
 import { createRemovalProtectionTracker } from './NativeRemovalProtection.js';
 import { sanctuaryReplacementPlayer } from './NativeFieldProtection.js';
 import { loadNativeCoreWasm } from './NativeCoreAssets.js';
@@ -115,6 +116,9 @@ export class NativeDuelRuntime {
     this.sanctuaryPlayer = null;
     this.graveTargets = [];
     this.removalProtection = createRemovalProtectionTracker();
+    this.turnEffects = createNativeTurnEffects({
+      firstTurnDraw: Boolean((options.flags ?? 0n) & (constants.OcgDuelMode?.FIRST_TURN_DRAW ?? 0n))
+    });
     this.summonAttempt = null;
     this.errors = [];
   }
@@ -125,6 +129,7 @@ export class NativeDuelRuntime {
       || seed.every(value => value === 0n)) {
       throw new TypeError('seed must contain four BigInts and may not be all zero');
     }
+    this.seed = Object.freeze([...seed]);
     this.handle = this.core.createDuel({
       flags: this.options.flags ?? NATIVE_TCG_DUEL_FLAGS,
       seed,
@@ -166,9 +171,19 @@ export class NativeDuelRuntime {
     if (![0, 1].includes(controller) || ![0, 1].includes(card.team ?? controller)) {
       throw new TypeError('Native card team/controller must be 0 or 1');
     }
+    const duelist = card.duelist ?? 0;
+    if (!Number.isInteger(duelist) || duelist < 0 || duelist > 0xff) {
+      throw new TypeError('Native card duelist must be an unsigned byte');
+    }
+    // Secondary duelists only have alternate Deck/Extra Deck lists in this
+    // core. Other locations are silently ignored by OCG_DuelNewCard.
+    if (duelist > 0 && (controller !== (card.team ?? controller)
+      || ![this.constants.OcgLocation.DECK, this.constants.OcgLocation.EXTRA].includes(card.location))) {
+      throw new TypeError('Secondary native duelists support only their team Deck and Extra Deck');
+    }
     this.core.duelNewCard(this.handle, {
-      duelist: 0, sequence: 0, position: this.constants.OcgPosition.FACEDOWN_DEFENSE,
-      ...card, code, controller, team: card.team ?? controller
+      sequence: 0, position: this.constants.OcgPosition.FACEDOWN_DEFENSE,
+      ...card, code, controller, team: card.team ?? controller, duelist
     });
     return this;
   }
@@ -210,6 +225,7 @@ export class NativeDuelRuntime {
         const M = this.constants.OcgMessageType;
         if (message.type !== M?.HINT && message.type !== M?.SELECT_CARD) this.sanctuaryPlayer = null;
         this.removalProtection.observe(message, M);
+        this.turnEffects.observe(message, M);
         // Both timing hints are zero during summon negation. The controller
         // in SPSUMMONING is the destination (e.g. a Kaiju), not necessarily
         // the summoner. Remember only the command player and procedure.
@@ -231,6 +247,18 @@ export class NativeDuelRuntime {
               this.graveTargets.at(-1).push({ controller, location, sequence });
             }
           }
+        } else if (message.type === M?.MOVE && message.from?.location === this.constants.OcgLocation.GRAVE
+          && this.graveTargets.length) {
+          // A cost paid while building the chain can remove an earlier
+          // target. The remaining public GY slots compact immediately.
+          const { controller, sequence } = message.from;
+          this.graveTargets = this.graveTargets.map(targets => targets.flatMap(target => {
+            if (target.controller !== controller || target.sequence < sequence) return [target];
+            if (target.sequence === sequence) return [];
+            return [{ ...target, sequence: target.sequence - 1 }];
+          }));
+        } else if (message.type === M?.SWAP_GRAVE_DECK && this.graveTargets.length) {
+          this.graveTargets = this.graveTargets.map(targets => targets.filter(ref => ref.controller !== message.player));
         } else if (message.type === M?.CHAIN_SOLVING || message.type === M?.CHAIN_END
           || message.type === M?.NEW_TURN) this.graveTargets = [];
         if (message.type === this.constants.OcgMessageType?.NEW_TURN
@@ -247,6 +275,7 @@ export class NativeDuelRuntime {
         this.sanctuaryPlayer = null;
         this.graveTargets = [];
         this.removalProtection.reset();
+        this.turnEffects.reset();
         this.summonAttempt = null;
         this.ended = true;
         return { status, prompt: null, messages };
@@ -318,6 +347,7 @@ export class NativeDuelRuntime {
     this.selectionHint = null;
     this.graveTargets = [];
     this.removalProtection.reset();
+    this.turnEffects.reset();
     this.summonAttempt = null;
     this.closed = true;
   }

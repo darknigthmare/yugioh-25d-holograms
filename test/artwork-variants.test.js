@@ -50,13 +50,15 @@ test('the library packages 47 verified alternate illustrations for 18 existing c
     const source = sources.find(row => String(row.code) === cardId);
     const card = pinnedJson('api/' + cardId + '.json', source.sha256).data.find(c => String(c.id) === cardId);
     assert.ok(entries.length > 0);
-    for (const { id, url } of entries) {
+    for (const { id, url, reference } of entries) {
       assert.match(id, /^[1-9]\d+$/);
       assert.notEqual(id, cardId);
       assert.equal(getNativeCardCopyIdentity(resources, id), cardId);
       assert.ok(!images.has(id), 'Repeated illustration ' + id);
       images.add(id);
       const record = records.find(r => String(r.code) === cardId && String(r.artId) === id);
+      assert.deepEqual(reference, {cardId, artworkId:id, sourceUrl:record.url,
+        sha256:record.sha256, repositoryPath:record.local});
       assert.equal(card.name, record.name);
       assert.ok(card.card_images.some(img => String(img.id) === id && img.image_url_cropped === record.url));
       if (id === '36996508') {

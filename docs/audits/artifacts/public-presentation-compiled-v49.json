@@ -1,0 +1,575 @@
+{
+  "tokens": [
+    {
+      "width": 390,
+      "properArt": 143,
+      "missingArt": 97,
+      "noCanvas": true,
+      "generatorPreserved": true,
+      "rows": [
+        {
+          "code": "1799465",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/MoultToken-MADU-EN-VG-artwork.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "7e0e05915caad7d6d574149afda7a2d14524509c98aa783f0c07ccfadbcbb1d4"
+        },
+        {
+          "code": "26364382",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/HomunculusToken-MADU-EN-VG-artwork.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "503aa23a938acdcf36ac3be52d8014c55dc19c915c29d28ed0f8158eee024f89"
+        },
+        {
+          "code": "92907249",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/CenturIonToken-DULI-EN-VG-CA.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "d4c6c6dd18c4d8773553aa717f44381f7d38bb7e39e91e687b34e954138c4855"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "properArt": 143,
+      "missingArt": 97,
+      "noCanvas": true,
+      "generatorPreserved": true,
+      "rows": [
+        {
+          "code": "1799465",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/MoultToken-MADU-EN-VG-artwork.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "45454c12e3409d131c4c2e306a7829e4b68b3732ef285fed63db1da0fddb0d71"
+        },
+        {
+          "code": "26364382",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/HomunculusToken-MADU-EN-VG-artwork.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "019f440fca5d668ce60d794fa9241d08794ba67c33f06846258f3ed9c4d0c515"
+        },
+        {
+          "code": "92907249",
+          "optionalDetails": true,
+          "image": "/tokens/game-references/CenturIonToken-DULI-EN-VG-CA.png",
+          "decoded": true,
+          "noPrimaryArt": true,
+          "noOverflow": true,
+          "captureSha256": "e9e7df2d16d237782f8eb0190bbb1144815c31eb4119374d0bf08b2737f2d211"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "gallery": [
+    {
+      "width": 390,
+      "exports": [
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/assets/14558128-CL0k7GUJ.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14558128.jpg",
+            "sha256": "aecf25861cc60c1fd065d1977a085e87b1b22766058e689e9794bbb58bf6bd90",
+            "artworkId": "14558128",
+            "repositoryPath": "docs/audits/artifacts/multireference-monsters-2026-10-13/references/14558128.jpg",
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Variante 1"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/cards/reference/14558127.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards/14558127.jpg",
+            "sha256": "6aec2aa4b7a504f35671fe283d8ccebff26d74d0d455eb7e828267bd7ed14e7c",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Carte complète"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/cards/cropped/14558127.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14558127.jpg",
+            "sha256": "4559bb6409b939a0640ce0b080ee7131851000a51448bb79af616d1bc44e1b3a",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Illustration"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/assets/89631140-BTrOq36Y.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/89631140.jpg",
+            "sha256": "83b7facf6f5bd92998aef64e046d8deab9e9e7c1692aec5b7769a33d12d28352",
+            "artworkId": "89631140",
+            "repositoryPath": "docs/audits/artifacts/multireference-monsters-2026-10-13/references/89631140.jpg",
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Variante 1"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/cards/small/89631139.jpg",
+            "sourceUrl": null,
+            "sha256": "e20ca9203007e9cef217e28f9f17f9cebfd8a925524c5b61796e026b00d3154e",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": "bf000516d670293ff0163559e96237f1a558e0f5",
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Carte complète"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/cards/cropped/89631139.jpg",
+            "sourceUrl": null,
+            "sha256": "09f5b2399875b2e6523f6825d5d19375c81e398ba2487d1bd5e7d8254a691671",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": "bf000516d670293ff0163559e96237f1a558e0f5",
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Illustration"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "exports": [
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/assets/14558128-CL0k7GUJ.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14558128.jpg",
+            "sha256": "aecf25861cc60c1fd065d1977a085e87b1b22766058e689e9794bbb58bf6bd90",
+            "artworkId": "14558128",
+            "repositoryPath": "docs/audits/artifacts/multireference-monsters-2026-10-13/references/14558128.jpg",
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Variante 1"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/cards/reference/14558127.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards/14558127.jpg",
+            "sha256": "6aec2aa4b7a504f35671fe283d8ccebff26d74d0d455eb7e828267bd7ed14e7c",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Carte complète"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "14558127",
+          "name": "Ash Blossom & Joyous Spring",
+          "reference": {
+            "path": "/cards/cropped/14558127.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14558127.jpg",
+            "sha256": "4559bb6409b939a0640ce0b080ee7131851000a51448bb79af616d1bc44e1b3a",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.2792526803190927,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.2792526803190927,
+              "pitch": 0.19198621771937624,
+              "roll": -0.3665191429188092,
+              "magnification": 1.4,
+              "x": 0.06,
+              "y": 0.09
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 42504,
+            "triangles": 14168
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Illustration"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/assets/89631140-BTrOq36Y.jpg",
+            "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/89631140.jpg",
+            "sha256": "83b7facf6f5bd92998aef64e046d8deab9e9e7c1692aec5b7769a33d12d28352",
+            "artworkId": "89631140",
+            "repositoryPath": "docs/audits/artifacts/multireference-monsters-2026-10-13/references/89631140.jpg",
+            "repositoryBaseline": null,
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Variante 1"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/cards/small/89631139.jpg",
+            "sourceUrl": null,
+            "sha256": "e20ca9203007e9cef217e28f9f17f9cebfd8a925524c5b61796e026b00d3154e",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": "bf000516d670293ff0163559e96237f1a558e0f5",
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Carte complète"
+        },
+        {
+          "format": "ygo-visual-comparison-v1",
+          "cardId": "89631139",
+          "name": "Blue-Eyes White Dragon",
+          "reference": {
+            "path": "/cards/cropped/89631139.jpg",
+            "sourceUrl": null,
+            "sha256": "09f5b2399875b2e6523f6825d5d19375c81e398ba2487d1bd5e7d8254a691671",
+            "artworkId": null,
+            "repositoryPath": null,
+            "repositoryBaseline": "bf000516d670293ff0163559e96237f1a558e0f5",
+            "sourceBytesEdited": false
+          },
+          "camera": {
+            "yaw": -0.7330382858376184,
+            "elevation": 0,
+            "referencePreset": {
+              "yaw": -0.7330382858376184,
+              "pitch": 0.13962634015954636,
+              "roll": 0.08726646259971647,
+              "magnification": 1.32,
+              "x": -0.068,
+              "y": 0.071
+            }
+          },
+          "geometry": {
+            "meshes": 4,
+            "uniqueGeometries": 4,
+            "vertices": 59814,
+            "triangles": 19938
+          },
+          "certifiedFidelity1to1": false,
+          "review": "Comparaison visuelle à effectuer ; les vues cachées ne sont pas attestées par une illustration de face.",
+          "selectedLabel": "Illustration"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "ren": [
+    {
+      "width": 390,
+      "options": 88,
+      "machine": "ren-first",
+      "persistedOnReentry": true,
+      "referenceDecoded": true,
+      "views": [
+        {
+          "angle": 0,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "4f69c872cf177cbc4dcb9e11750c749cf3aa13478a67071146bee6ceba17cc26"
+        },
+        {
+          "angle": 1,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "ac3b9d3bddb70de0a7d76b1395cfec063ba671ddf2b48c5b3699d743f83fc05c"
+        },
+        {
+          "angle": 2,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "2be1fa537379717ae225ec300e74b6eeca15da6502fdadaeb380ef35800fe314"
+        },
+        {
+          "angle": 3,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "a0edaa2eac047cda92e8333861fc361dedc97ab77c43aa635c477e142ba2df67"
+        }
+      ],
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "options": 88,
+      "machine": "ren-first",
+      "persistedOnReentry": true,
+      "referenceDecoded": true,
+      "views": [
+        {
+          "angle": 0,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "66bbc74b3bd52beedc93b4c61df8029b2c0273ee06cef462df134fac0f4d2866"
+        },
+        {
+          "angle": 1,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "7872e042268cdc97ab28cfaf083defe0c454720e4ba364b1f5b08ff3aaa96e0f"
+        },
+        {
+          "angle": 2,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "420f187952ce80d3ff6e78e9dcfbb8a76544fe2822b871620ee9e08a3575c58d"
+        },
+        {
+          "angle": 3,
+          "dimensions": "L 3,50 m · l 1,27 m · h 1,31 m",
+          "captureSha256": "d5172faa7d563f5eafdbdbe47135f97d8eb758e4cc896c884f858ddea2ebcf80"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "passed": true
+}

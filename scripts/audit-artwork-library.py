@@ -36,7 +36,7 @@ def check(page, url, width, output):
 
     open_library()
     check_layout()
-    assert page.inner_text('#al-ratio').startswith('498'), page.inner_text('#al-ratio')
+    assert page.inner_text('#al-ratio').startswith('519'), page.inner_text('#al-ratio')
     page.screenshot(path=output / f'bibliotheque-{width}.png')
     page.select_option('#al-filter','variants')
     assert page.inner_text('#al-results').endswith('18')
@@ -81,10 +81,21 @@ def check(page, url, width, output):
     page.fill('#al-search','PID 99999999')
     assert page.is_visible('#al-empty')
     page.fill('#al-search','')
-    for label, amount in [('announced',19),('frEditions',13949),('ja',14326),('missingJa',30),('missingFr',122),('noNumber',6)]:
+    for label, amount in [('announced',19),('frEditions',13949),('ja',14326),('missingJa',30),('missingFr',122),('missingFrTcg',8),('missingFrOutside',114),('missingFrNoCid',6),('noNumber',6)]:
         page.select_option('#al-scope',label)
         n = ''.join(page.inner_text('#al-results').split())
         assert n.endswith('sur'+str(amount)), (label,n)
+        if label.startswith('missingFr'):
+            assert 'request_locale=fr' in page.get_attribute('#al-review','href')
+            with page.expect_download() as downloaded:
+                click('#al-export-fr')
+            names = list(csv.reader(io.StringIO(downloaded.value.path().read_text(encoding='utf-8-sig')), delimiter=';'))
+            assert len(names) == amount + 1 and len({row[0] for row in names[1:]}) == amount
+            assert all('request_locale=fr' in row[-1] for row in names[1:])
+            if label == 'missingFrTcg':
+                assert all(row[3] == 'TCG' for row in names[1:])
+        else:
+            assert not page.is_visible('#al-export-fr')
     page.select_option('#al-scope','all')
     page.fill('#al-search', 'IMPH-FR001')
     assert 'Helpoemer, Choriste' in page.inner_text('#al-name')
@@ -168,13 +179,13 @@ def check(page, url, width, output):
     page.wait_for_selector('#al-preview .card-print > .local-artwork > img')
     text = page.inner_text('#al-info')
     assert '1 ajout' in text and '3 déjà' in text and '2 numéro' in text and '1 image' in text, text
-    assert '499' in page.inner_text('#al-ratio')
+    assert '520' in page.inner_text('#al-ratio')
     assert page.eval_on_selector('#al-preview img', 'i=>i.naturalWidth') == 250
     check_layout()
     with page.expect_download() as download:
         click('#al-export')
     rows = list(csv.reader(io.StringIO(download.value.path().read_text(encoding='utf-8-sig')),delimiter=';'))
-    assert len(rows) == 13858 and not any(r[0] == '483' for r in rows)
+    assert len(rows) == 13837 and not any(r[0] == '483' for r in rows)
     page.keyboard.press('Escape')
     page.wait_for_selector('#artwork-modal.hidden',state='attached')
     page.wait_for_function("() => document.activeElement.id === 'btn-open-artwork'")
@@ -187,7 +198,7 @@ def check(page, url, width, output):
     page.once('dialog',lambda dialog:dialog.accept())
     click('#al-remove')
     page.wait_for_selector('#al-empty')
-    assert page.inner_text('#al-ratio').startswith('498')
+    assert page.inner_text('#al-ratio').startswith('519')
     page.select_option('#al-filter','all')
     page.fill('#al-search','483')
     assert page.inner_text('#al-origin') == 'Illustration absente'
@@ -215,7 +226,7 @@ def check(page, url, width, output):
     page.fill('#builder-card-search','cid 21465')
     page.wait_for_selector('#library-cards-list [data-card-id="74733322"]')
     check_layout()
-    return dict(width=width, initial=498, saved=499, afterRemoval=498, missingCsv=len(rows)-1,
+    return dict(width=width, initial=519, saved=520, afterRemoval=519, missingCsv=len(rows)-1,
                 localOnly=True, persisted=True, importedDeck=True, errors=errors)
 
 

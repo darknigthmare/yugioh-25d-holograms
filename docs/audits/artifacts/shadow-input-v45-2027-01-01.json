@@ -1,0 +1,53 @@
+{
+  "keyboard_entry": {
+    "x": -12.040000000000001,
+    "keys": [
+      "a"
+    ],
+    "stick": false,
+    "sameStick": true,
+    "shows": 1,
+    "title": "La salle des cinq pointes",
+    "captured": false
+  },
+  "keyboard_continued": {
+    "x": -12.360000000000001,
+    "keys": [
+      "a"
+    ],
+    "stick": false,
+    "sameStick": true,
+    "shows": 1,
+    "title": "La salle des cinq pointes",
+    "captured": false
+  },
+  "keyboard_exit": {
+    "x": -11.78,
+    "keys": [
+      "d"
+    ],
+    "stick": false,
+    "sameStick": true,
+    "shows": 1,
+    "title": "Le vestibule",
+    "captured": false
+  },
+  "joystick_entry": {
+    "x": -12.040000000000001,
+    "keys": [],
+    "stick": true,
+    "sameStick": true,
+    "shows": 2,
+    "title": "La salle des cinq pointes",
+    "captured": true
+  },
+  "joystick_continued": {
+    "x": -12.360000000000001,
+    "keys": [],
+    "stick": true,
+    "sameStick": true,
+    "shows": 2,
+    "title": "La salle des cinq pointes",
+    "captured": true
+  }
+}

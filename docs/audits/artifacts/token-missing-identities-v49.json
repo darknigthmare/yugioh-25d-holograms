@@ -1,0 +1,1320 @@
+[
+  {
+    "code": 1799465,
+    "name": "Moult Token",
+    "race": "Insect",
+    "attribute": "EARTH",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      1799464
+    ]
+  },
+  {
+    "code": 2625940,
+    "name": "Spool Token",
+    "race": "Cyberse",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      2625939
+    ]
+  },
+  {
+    "code": 3129134,
+    "name": "Delta Token",
+    "race": "Zombie",
+    "attribute": "DARK",
+    "level": 5,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      3129133
+    ]
+  },
+  {
+    "code": 3129528,
+    "name": "Scapegoat Token",
+    "race": "Beast",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      3129527
+    ]
+  },
+  {
+    "code": 3285552,
+    "name": "Adventurer Token",
+    "race": "Fairy",
+    "attribute": "EARTH",
+    "level": 4,
+    "atk": 2000,
+    "def": 2000,
+    "generatorCodes": [
+      3285551,
+      34690953
+    ]
+  },
+  {
+    "code": 4417408,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 7610395,
+    "name": "Familiar of the Evil Eye Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 400,
+    "def": 400,
+    "generatorCodes": [
+      7610394
+    ]
+  },
+  {
+    "code": 8025951,
+    "name": "Gadget Box Token",
+    "race": "Machine",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      8025950
+    ]
+  },
+  {
+    "code": 11738490,
+    "name": "@Ignister Token",
+    "race": "Cyberse",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      11738489,
+      32056070
+    ]
+  },
+  {
+    "code": 13935002,
+    "name": "Lunalight Token",
+    "race": "Beast-Warrior",
+    "attribute": "DARK",
+    "level": 4,
+    "atk": 2000,
+    "def": 2000,
+    "generatorCodes": [
+      13935001
+    ]
+  },
+  {
+    "code": 14957441,
+    "name": "Otoshidamashi Token",
+    "race": "Beast",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": -2,
+    "def": -2,
+    "generatorCodes": [
+      14957440
+    ]
+  },
+  {
+    "code": 15590356,
+    "name": "Fire Token",
+    "race": "Cyberse",
+    "attribute": "FIRE",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      15590355
+    ]
+  },
+  {
+    "code": 16943771,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 18494512,
+    "name": "Icejade Token",
+    "race": "Aqua",
+    "attribute": "WATER",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      18494511
+    ]
+  },
+  {
+    "code": 18905770,
+    "name": "Wyvern Token",
+    "race": "Dragon",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 400,
+    "def": 400,
+    "generatorCodes": [
+      18905769
+    ]
+  },
+  {
+    "code": 19280590,
+    "name": "Tellus Wing Token",
+    "race": "Fairy",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      19280589
+    ]
+  },
+  {
+    "code": 20001444,
+    "name": "Swordsoul Token",
+    "race": "Wyrm",
+    "attribute": "WATER",
+    "level": 4,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      14821890,
+      20001443,
+      56495147,
+      78836195,
+      93490856,
+      99137266
+    ]
+  },
+  {
+    "code": 20368764,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      20368763
+    ]
+  },
+  {
+    "code": 21830680,
+    "name": "Clock Token",
+    "race": "Cyberse",
+    "attribute": "WIND",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      21830679
+    ]
+  },
+  {
+    "code": 22110648,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      22110647
+    ]
+  },
+  {
+    "code": 22712878,
+    "name": "Paralyzing Token",
+    "race": "Thunder",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      22712877
+    ]
+  },
+  {
+    "code": 22953212,
+    "name": "Bellcat Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 4,
+    "atk": 2000,
+    "def": 2000,
+    "generatorCodes": [
+      22953211
+    ]
+  },
+  {
+    "code": 23116809,
+    "name": "Fireball Token",
+    "race": "Pyro",
+    "attribute": "FIRE",
+    "level": 1,
+    "atk": 100,
+    "def": 100,
+    "generatorCodes": [
+      23116808,
+      98596596
+    ]
+  },
+  {
+    "code": 25419324,
+    "name": "Dinomorphia Token",
+    "race": "Dinosaur",
+    "attribute": "DARK",
+    "level": 10,
+    "atk": 0,
+    "def": 3000,
+    "generatorCodes": [
+      25419323
+    ]
+  },
+  {
+    "code": 26326542,
+    "name": "Shiranui Token",
+    "race": "Zombie",
+    "attribute": "FIRE",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      26326541
+    ]
+  },
+  {
+    "code": 26364382,
+    "name": "Homunculus Token",
+    "race": "Fairy",
+    "attribute": "LIGHT",
+    "level": 2,
+    "atk": 800,
+    "def": 800,
+    "generatorCodes": [
+      26364381
+    ]
+  },
+  {
+    "code": 27882994,
+    "name": "Vilepawn Salmon Token",
+    "race": "Fish",
+    "attribute": "WATER",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      27882993
+    ]
+  },
+  {
+    "code": 30327675,
+    "name": "Dark Beast Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 2,
+    "atk": 1000,
+    "def": 500,
+    "generatorCodes": [
+      30327674
+    ]
+  },
+  {
+    "code": 30327676,
+    "name": "Light Beast Token",
+    "race": "Fairy",
+    "attribute": "LIGHT",
+    "level": 2,
+    "atk": 500,
+    "def": 1000,
+    "generatorCodes": [
+      30327674
+    ]
+  },
+  {
+    "code": 30650148,
+    "name": "Vendread Token",
+    "race": "Zombie",
+    "attribute": "DARK",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      30650147
+    ]
+  },
+  {
+    "code": 30765616,
+    "name": "Hundred Apples Token",
+    "race": "Wyrm",
+    "attribute": "LIGHT",
+    "level": 2,
+    "atk": 100,
+    "def": 100,
+    "generatorCodes": [
+      30765615
+    ]
+  },
+  {
+    "code": 30811117,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 31480216,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 31533705,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 31600514,
+    "name": "Baby Mantis Token",
+    "race": "Insect",
+    "attribute": "WIND",
+    "level": 1,
+    "atk": 500,
+    "def": 500,
+    "generatorCodes": [
+      31600513
+    ]
+  },
+  {
+    "code": 32335698,
+    "name": "Haunted Token",
+    "race": "Zombie",
+    "attribute": "DARK",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      32335697
+    ]
+  },
+  {
+    "code": 32446631,
+    "name": "Manipulator Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": -2,
+    "def": -2,
+    "generatorCodes": [
+      32446630
+    ]
+  },
+  {
+    "code": 33676147,
+    "name": "Escapegoat Token",
+    "race": "Beast",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      33676146
+    ]
+  },
+  {
+    "code": 34479659,
+    "name": "Alligator Token",
+    "race": "Reptile",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 2000,
+    "def": 0,
+    "generatorCodes": [
+      34479658
+    ]
+  },
+  {
+    "code": 34767866,
+    "name": "Cynet Token",
+    "race": "Cyberse",
+    "attribute": "LIGHT",
+    "level": 4,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      34767865
+    ]
+  },
+  {
+    "code": 35167376,
+    "name": "Surprise Token",
+    "race": "Spellcaster",
+    "attribute": "DARK",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      35167375
+    ]
+  },
+  {
+    "code": 35263181,
+    "name": "Snack Token",
+    "race": "Plant",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 800,
+    "def": 800,
+    "generatorCodes": [
+      35263180
+    ]
+  },
+  {
+    "code": 35552986,
+    "name": "Fiendsmith Token",
+    "race": "Fiend",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      35552985
+    ]
+  },
+  {
+    "code": 35834120,
+    "name": "Lamp Token",
+    "race": "Fish",
+    "attribute": "FIRE",
+    "level": 2,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      35834119
+    ]
+  },
+  {
+    "code": 36629636,
+    "name": "White Fluff Token",
+    "race": "Plant",
+    "attribute": "WIND",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      36629635
+    ]
+  },
+  {
+    "code": 37654624,
+    "name": "Mech Beast Token",
+    "race": "Machine",
+    "attribute": "EARTH",
+    "level": 6,
+    "atk": 2000,
+    "def": 2000,
+    "generatorCodes": [
+      37654623
+    ]
+  },
+  {
+    "code": 38030233,
+    "name": "Tenyi Spirit Token",
+    "race": "Wyrm",
+    "attribute": "LIGHT",
+    "level": 4,
+    "atk": -2,
+    "def": 0,
+    "generatorCodes": [
+      38030232
+    ]
+  },
+  {
+    "code": 40551411,
+    "name": "Nouvelles Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 50,
+    "def": 50,
+    "generatorCodes": [
+      40551410
+    ]
+  },
+  {
+    "code": 41329459,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 41458362,
+    "name": "Glimmer Token",
+    "race": "Rock",
+    "attribute": "LIGHT",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      41458361
+    ]
+  },
+  {
+    "code": 42427231,
+    "name": "Machine Token",
+    "race": "Machine",
+    "attribute": "FIRE",
+    "level": 1,
+    "atk": 200,
+    "def": 200,
+    "generatorCodes": [
+      42427230
+    ]
+  },
+  {
+    "code": 44026394,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 44092305,
+    "name": "Parasomnia Token",
+    "race": null,
+    "attribute": null,
+    "level": 1,
+    "atk": -2,
+    "def": 0,
+    "generatorCodes": [
+      44092304
+    ]
+  },
+  {
+    "code": 44097051,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      44097050
+    ]
+  },
+  {
+    "code": 48068379,
+    "name": "Link Token",
+    "race": "Cyberse",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      48068378,
+      85243784
+    ]
+  },
+  {
+    "code": 48228391,
+    "name": "Pyrite Token",
+    "race": "Warrior",
+    "attribute": "FIRE",
+    "level": 4,
+    "atk": 0,
+    "def": 2000,
+    "generatorCodes": [
+      48228390
+    ]
+  },
+  {
+    "code": 51611042,
+    "name": "Epigonos Token",
+    "race": null,
+    "attribute": null,
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      51611041
+    ]
+  },
+  {
+    "code": 52768391,
+    "name": "Dark Creator Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 10,
+    "atk": 3000,
+    "def": 1000,
+    "generatorCodes": [
+      52768390
+    ]
+  },
+  {
+    "code": 52782440,
+    "name": "Diagram Token",
+    "race": "Machine",
+    "attribute": "EARTH",
+    "level": 10,
+    "atk": 3000,
+    "def": 3000,
+    "generatorCodes": [
+      52782439
+    ]
+  },
+  {
+    "code": 53545927,
+    "name": "Support Token",
+    "race": "Beast",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      53545926
+    ]
+  },
+  {
+    "code": 53770667,
+    "name": "Armament Reincarnation Token",
+    "race": "Warrior",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 500,
+    "def": 500,
+    "generatorCodes": [
+      53770666
+    ]
+  },
+  {
+    "code": 54577950,
+    "name": "Arc Token",
+    "race": "Machine",
+    "attribute": "LIGHT",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      54577949
+    ]
+  },
+  {
+    "code": 58809686,
+    "name": "Elfnote Seraphim Token",
+    "race": "Plant",
+    "attribute": "FIRE",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      58809685
+    ]
+  },
+  {
+    "code": 59900656,
+    "name": "Nytro Token",
+    "race": "Pyro",
+    "attribute": "FIRE",
+    "level": 8,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      59900655
+    ]
+  },
+  {
+    "code": 60203671,
+    "name": "Gold Pride Token",
+    "race": "Machine",
+    "attribute": "DARK",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      60203670
+    ]
+  },
+  {
+    "code": 63184228,
+    "name": "Stardust Token",
+    "race": "Dragon",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      63184227
+    ]
+  },
+  {
+    "code": 64213018,
+    "name": "Beetrooper Token",
+    "race": "Insect",
+    "attribute": "EARTH",
+    "level": 3,
+    "atk": 1000,
+    "def": 1000,
+    "generatorCodes": [
+      40633084,
+      64213017,
+      87240371
+    ]
+  },
+  {
+    "code": 64583601,
+    "name": "Dragon Token",
+    "race": "Dragon",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      64583600
+    ]
+  },
+  {
+    "code": 65500516,
+    "name": "Squid Ink Token",
+    "race": "Aqua",
+    "attribute": "WATER",
+    "level": 2,
+    "atk": -2,
+    "def": 0,
+    "generatorCodes": [
+      65500515
+    ]
+  },
+  {
+    "code": 66200211,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 67489920,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 67922703,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      67922702
+    ]
+  },
+  {
+    "code": 69550260,
+    "name": "Speedroid Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      69550259
+    ]
+  },
+  {
+    "code": 69811711,
+    "name": "World Legacy Token",
+    "race": "Machine",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": []
+  },
+  {
+    "code": 70465811,
+    "name": "Phantom Glimmer Token",
+    "race": "Winged Beast",
+    "attribute": "DARK",
+    "level": 2,
+    "atk": 700,
+    "def": 700,
+    "generatorCodes": [
+      70465810
+    ]
+  },
+  {
+    "code": 70875956,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 70950699,
+    "name": "Stag Token",
+    "race": "Cyberse",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      70950698
+    ]
+  },
+  {
+    "code": 71771005,
+    "name": "Sacrificial Offering Token",
+    "race": "Fiend",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 300,
+    "def": 300,
+    "generatorCodes": [
+      71771004
+    ]
+  },
+  {
+    "code": 71939276,
+    "name": "Doppelganger Token",
+    "race": null,
+    "attribute": null,
+    "level": 5,
+    "atk": -2,
+    "def": 0,
+    "generatorCodes": [
+      71939275
+    ]
+  },
+  {
+    "code": 72291079,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  },
+  {
+    "code": 74627017,
+    "name": "T.G. Token",
+    "race": "Machine",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      74627016
+    ]
+  },
+  {
+    "code": 74659583,
+    "name": "Runick Token",
+    "race": "Fairy",
+    "attribute": "LIGHT",
+    "level": 4,
+    "atk": 1500,
+    "def": 1500,
+    "generatorCodes": [
+      74659582
+    ]
+  },
+  {
+    "code": 76589547,
+    "name": "Overflow Token",
+    "race": "Dragon",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      76589546
+    ]
+  },
+  {
+    "code": 77435269,
+    "name": "Iron Rubble Token",
+    "race": "Machine",
+    "attribute": "EARTH",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      77435268
+    ]
+  },
+  {
+    "code": 81767889,
+    "name": "Iceblade Token",
+    "race": "Dragon",
+    "attribute": "DARK",
+    "level": 8,
+    "atk": 2500,
+    "def": 2000,
+    "generatorCodes": [
+      81767888
+    ]
+  },
+  {
+    "code": 82255873,
+    "name": "Ancient Warriors Token",
+    "race": "Beast-Warrior",
+    "attribute": "WIND",
+    "level": 1,
+    "atk": 500,
+    "def": 500,
+    "generatorCodes": [
+      82255872
+    ]
+  },
+  {
+    "code": 84031360,
+    "name": "Darklord Token",
+    "race": "Fairy",
+    "attribute": "DARK",
+    "level": 6,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      84031359
+    ]
+  },
+  {
+    "code": 85243785,
+    "name": "Link Token",
+    "race": "Cyberse",
+    "attribute": "LIGHT",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      48068378,
+      85243784
+    ]
+  },
+  {
+    "code": 85969518,
+    "name": "Plunder Patroll Token",
+    "race": "Fiend",
+    "attribute": null,
+    "level": 4,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      85969517
+    ]
+  },
+  {
+    "code": 88477150,
+    "name": "Ice Pillar Token",
+    "race": "Aqua",
+    "attribute": "WATER",
+    "level": 4,
+    "atk": 1900,
+    "def": 1200,
+    "generatorCodes": [
+      88477149
+    ]
+  },
+  {
+    "code": 88923964,
+    "name": "Noble Knight Token",
+    "race": "Warrior",
+    "attribute": "LIGHT",
+    "level": 4,
+    "atk": 1000,
+    "def": 1000,
+    "generatorCodes": [
+      88923963
+    ]
+  },
+  {
+    "code": 89027419,
+    "name": "Imposter Token",
+    "race": "Psychic",
+    "attribute": "EARTH",
+    "level": 0,
+    "atk": 800,
+    "def": 800,
+    "generatorCodes": [
+      89027418
+    ]
+  },
+  {
+    "code": 92907249,
+    "name": "Centur-Ion Token",
+    "race": "Pyro",
+    "attribute": "DARK",
+    "level": 0,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      92907248
+    ]
+  },
+  {
+    "code": 94384775,
+    "name": "Shinsen Token",
+    "race": "Aqua",
+    "attribute": "WATER",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      94384774
+    ]
+  },
+  {
+    "code": 94384776,
+    "name": "Ebisu Token",
+    "race": "Fairy",
+    "attribute": "WATER",
+    "level": 7,
+    "atk": -2,
+    "def": -2,
+    "generatorCodes": [
+      94384774
+    ]
+  },
+  {
+    "code": 94703022,
+    "name": "Congester Token",
+    "race": "Cyberse",
+    "attribute": "DARK",
+    "level": 1,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      94703021
+    ]
+  },
+  {
+    "code": 94973029,
+    "name": "Mecha Phantom Beast Token",
+    "race": "Machine",
+    "attribute": "WIND",
+    "level": 3,
+    "atk": 0,
+    "def": 0,
+    "generatorCodes": [
+      904185,
+      4417407,
+      16943770,
+      30811116,
+      31480215,
+      31533704,
+      41329458,
+      44026393,
+      66200210,
+      67489919,
+      70875955,
+      72291078,
+      94973028
+    ]
+  }
+]

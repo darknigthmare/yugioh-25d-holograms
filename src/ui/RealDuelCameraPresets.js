@@ -1,3 +1,4 @@
+import { castCourtDimensions } from '../content/CampaignCourtLayout.js';
 export const REAL_DUEL_CAMERA_PRESET_IDS = Object.freeze([
   'player',
   'diagonal-left',
@@ -123,13 +124,74 @@ export function normalizeRealDuelCameraPreset(presetId, fallback = 'player') {
   return REAL_DUEL_CAMERA_PRESET_IDS.includes(fallback) ? fallback : 'player';
 }
 
-export function resolveRealDuelCameraPose(presetId, viewportWidth = 1280) {
+// Physical bounds of the 16 x 20 table, foreground hand, opposing LP
+// display and the two campaign platforms. The diagonal views use the
+// same envelope on either side, including the taller duelist gestures.
+const consoleArea = [
+  [5.3, .9, 12.97], [5.3, 1.9, 9.7], [5.45, 3.6, 2.1],
+  [8, .62, -10], [8, .62, 10]
+];
+const table = [
+  ...consoleArea,
+  [8.2, .62, -10], [8.2, .62, 10],
+  [1.6, 4.95, -12.5], [11.05, 6, -4.4], [11.05, 6, 2.4]
+];
+
+function frameCampaign(pose, preset, width, height, suppliedLayout) {
+  const consoleView = preset === 'console';
+  const layout=suppliedLayout||castCourtDimensions();
+  const end=layout.end??14.8;
+  const head=(layout.ground-layout.height+2.12)/layout.scale;
+  const bounds=[...(consoleView ? consoleArea : table),[.42/layout.scale,head,-end]];
+  if(preset==='overview'||preset.startsWith('diagonal'))bounds.push([.42/layout.scale,head,end]);
+  const portrait = preset === 'player' ? Math.min(1, Math.max(0, 4 * (height / width - 1))) : 0;
+  const [x, y, z] = consoleView ? [0, 13.8, 22.5] : [
+    pose.position[0],
+    pose.position[1] + (20 - pose.position[1]) * portrait,
+    pose.position[2] + (20 - pose.position[2]) * portrait
+  ];
+  const focus = consoleView ? pose.target[2] : 2;
+  const distance = Math.hypot(x, z - focus);
+  const sin = Math.abs(x) / distance;
+  const cos = (z - focus) / distance;
+
+  // Solve the vertical angle between the highest and lowest sight lines
+  // with 60px for the toolbar and 10px below the hand. Adjust the pitch
+  // before fitting the width, so the two renderers use one perspective.
+  const points = [];
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const [halfWidth, level, depth] of bounds) {
+    for (const side of [-halfWidth, halfWidth]) {
+      const dx = Math.abs(x) - side;
+      const forward = dx * sin + (z - depth) * cos;
+      const angle = Math.atan2(y - level, forward);
+      points.push([Math.abs(dx * cos - (z - depth) * sin), forward, y - level]);
+      top = Math.min(top, angle);
+      bottom = Math.max(bottom, angle);
+    }
+  }
+  const pitch = (top + bottom - Math.asin(50 * Math.sin(bottom - top) / (height - 70))) / 2;
+  const halfHeight = Math.tan(bottom - pitch) * height / (height - 20);
+  const halfWidth = Math.max(...points.map(([lateral, forward, drop]) =>
+    lateral / (forward * Math.cos(pitch) + drop * Math.sin(pitch))));
+  const tangent = Math.max(halfHeight, halfWidth * height / (width - 12));
+  return {
+    position: [x, y, z],
+    target: [0, y - distance * Math.tan(pitch), focus],
+    fov: Math.atan(tangent * (preset === 'overview' ? 1.09 : 1)) * 360 / Math.PI
+  };
+}
+
+export function resolveRealDuelCameraPose(presetId, viewportWidth = 1280, boardHeight, layout) {
   const normalizedPreset = normalizeRealDuelCameraPreset(presetId);
   const width = Number(viewportWidth);
   const breakpoint = Number.isFinite(width) && width <= 600
     ? 'mobile'
     : (Number.isFinite(width) && width <= 1050 ? 'tablet' : 'desktop');
-  const pose = CAMERA_POSES[breakpoint][normalizedPreset];
+  const initial = CAMERA_POSES[breakpoint][normalizedPreset];
+  const pose = Number.isFinite(boardHeight) && boardHeight >= 160 && Number.isFinite(width) && width >= 160
+    ? frameCampaign(initial, normalizedPreset, width, boardHeight,layout) : initial;
 
   return Object.freeze({
     presetId: normalizedPreset,

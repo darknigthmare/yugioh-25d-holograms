@@ -90,7 +90,7 @@ function monsterDetails(gem, card, family, span) {
   }
 }
 
-export function createCardPrint(card, imageUrl, documentRef = globalThis.document) {
+export function createCardPrint(card, imageUrl, documentRef = globalThis.document, artworkKey) {
   if (imageUrl && !/(?:^|\/)(?:native-unknown|custom-card-back)\.png(?:[?#].*)?$/i.test(imageUrl)) return null;
   if (!card || card.hidden || card.private || card.isHidden || card.location === 'deck') return null;
   // The native core can mark even the local player's hand or Extra Deck
@@ -149,8 +149,8 @@ export function createCardPrint(card, imageUrl, documentRef = globalThis.documen
     if (!printed.passcode) gem.dataset.internal = 'true';
   }
   if (family !== 'token' && hasArtwork(card.id)) {
-    const scan = isPersonalScan(card.id);
-    mountArtwork(scan ? face : gem, card.id, { crop: false });
+    const scan = isPersonalScan(card.id, artworkKey);
+    mountArtwork(scan ? face : gem, card.id, { crop: false, key:artworkKey });
   }
   return face;
 }

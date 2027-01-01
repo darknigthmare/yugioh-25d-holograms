@@ -26,12 +26,15 @@ BOOK, RUSH, LANCE = '14087893', '70046172', '27243130'
 TOKUSANO, SKULL, TOMATO, BLUE = '50357013', '70781052', '83011277', '89631139'
 PYRON, FOOLISH, REBORN = '20438745', '81439173', '83764718'
 TOON, GOBLIN, DICE, CUP = '15259703', '45311864', '74137509', '37812118'
+TIGER = '83986578'
 DESTRUCTION, SNAKE, JACKALOPE, MOTHMAN = '72892473', '99745551', '43694650', '52350806'
 OPENING = {
     'hud': [JINN, TOON, GOBLIN, DICE, CUP],
     'zones': [GROUND, JINN, MST, '48305365', '48976825'],
     'chain': [JINN, BOOK, RUSH, LANCE, '48976825'],
     'simultaneous': [DESTRUCTION, SNAKE, JACKALOPE, JINN, BLUE],
+    'triple': [DESTRUCTION, SNAKE, JACKALOPE, TIGER, BLUE],
+    'payment': [TOKUSANO, SKULL, TOMATO, BLUE, TOON],
     'cost': [TOKUSANO, SKULL, TOMATO, BLUE, '48976825'],
     'trigger': ['76812113', '81439173', '83764718', '75500286', '48976825'],
     'gemini': [JINN, FOOLISH, REBORN, '75500286', '48976825'],
@@ -44,7 +47,7 @@ def fixture(scenario):
         deck['main'][index] = code
     if scenario == 'trigger':
         deck['main'][28] = '18940725'
-    elif scenario == 'simultaneous':
+    elif scenario in ('simultaneous','triple'):
         deck['main'][28] = MOTHMAN
     elif scenario == 'gemini':
         deck['main'][28] = PYRON
@@ -52,6 +55,8 @@ def fixture(scenario):
 
 
 def run(page, url, out, view, scenario):
+    from board_resume_check import capture_transition, resume_transition
+    transitions = view.get('transitionsRequested')
     deck = fixture(scenario)
     touch = view['touch']
     view.update(stages=[], pageErrors=[], nativeFailures=[], trace=[])
@@ -67,6 +72,14 @@ def run(page, url, out, view, scenario):
     def click(selector):
         board.click(page, selector, touch)
 
+    def confirm(selector, number, kind):
+        if view.get('resumeRequested'):
+            from board_resume_check import capture_confirmation, resume_confirmation
+            capture_confirmation(page, number)
+        click(selector)
+        if view.get('resumeRequested'):
+            resume_confirmation(page, click, view, kind)
+
     def settle():
         board.settle(page, view['trace'], touch)
 
@@ -77,6 +90,61 @@ def run(page, url, out, view, scenario):
 
     def count(pile):
         return int(page.locator(f'#player-{pile}-count').inner_text())
+
+    def resume(kind, side):
+        # Keep the draft and the same latest confirmed response, even when
+        # filters change in the middle of an unconfirmed zone selection.
+        def checkpoint():
+            return page.evaluate("""() => {
+              const raw = localStorage.getItem('ygo_active_duel_v1');
+              const {selection,filters,record} = JSON.parse(raw.slice(raw.indexOf(':')+1));
+              return {selection,filters,trace:record.trace,answers:record.steps.length};
+            }""")
+
+        button = f'#duel-recap [data-filter="{kind}"]'
+        rows = page.locator('#duel-recap .duel-recap-list li')
+        zones = page.locator('.duel-zone-record li')
+        results = page.locator('#duel-record li')
+        click('#btn-duel-recap')
+        full = rows.all_text_contents()
+        all_zones, all_results = zones.all_text_contents(), results.all_text_contents()
+        draft = checkpoint().get('selection')
+        click(button)
+        page.locator('.duel-recap-side').select_option(side)
+        page.locator('.duel-recap-turn').select_option('1')
+        filtered = rows.all_text_contents()
+        before = checkpoint()
+        assert before['filters'] == {'kind':kind, 'side':side, 'turn':1}
+        assert before.get('selection') == draft
+        if scenario == 'zones':
+            assert draft['kind'] == 'SELECT_DISFIELD' and len(draft['values']) == 1
+        else:
+            assert len(all_results) == 5 and len(filtered) >= 1
+        page.reload(wait_until='domcontentloaded')
+        click('#btn-resume-duel')
+        page.locator('#start-modal').wait_for(state='hidden')
+        if draft:
+            board.wait_dock(page)
+        else:
+            settle()
+        assert checkpoint() == before
+        assert zones.all_text_contents() == all_zones and results.all_text_contents() == all_results
+        assert not page.locator('#duel-roll-notice').is_visible()
+        assert page.locator('#board-fx-announcer').text_content() == ''
+        click('#btn-duel-recap')
+        assert page.locator(button).get_attribute('aria-pressed') == 'true'
+        assert page.locator('.duel-recap-side').input_value() == side
+        assert page.locator('.duel-recap-turn').input_value() == '1'
+        assert rows.all_text_contents() == filtered
+        capture('resumed-filter')
+        click('.duel-recap-clear')
+        assert rows.all_text_contents() == full
+        assert checkpoint()['filters'] == {'kind':'all', 'side':'', 'turn':None}
+        assert checkpoint().get('selection') == draft
+        click('.duel-recap-close')
+        view['resume'] = dict(filters=before['filters'], entries=len(full), filtered=len(filtered),
+                              results=len(all_results), zones=len(all_zones), answers=before['answers'],
+                              selection=draft and draft['kind'])
 
     if scenario == 'hud':
         click('.coverage-disclosure summary')
@@ -191,6 +259,8 @@ def run(page, url, out, view, scenario):
         click('#duel-record summary')
         view['outcomes'] = life.all_text_contents()
         capture('ledger')
+        if view.get('resumeRequested'):
+            resume('result','player')
         page.reload(wait_until='domcontentloaded')
         for channel, value in saved.items():
             assert page.locator('#mix-' + channel).input_value() == str(int(value * 100))
@@ -250,6 +320,48 @@ def run(page, url, out, view, scenario):
         capture('resolved')
         return
 
+    if scenario == 'payment':
+        if transitions:
+            capture_transition(page,1,'payment',1,1)
+        play(TOON)
+        if transitions:
+            resume_transition(page,click,view,(1,'paid',1,1))
+            resume_transition(page,click,view)
+        settle()
+        assert page.locator('#player-lp').text_content()=='7000'
+        assert count('gy')==0 and count('deck')==35
+        capture('lp')
+        play(TOKUSANO)
+        dock()
+        click(held(SKULL))
+        assert page.locator('.board-decision-confirm').is_disabled()
+        if transitions:
+            from board_resume_check import reload_prompt
+            selection=page.evaluate('''() => {
+              const text=localStorage.getItem('ygo_active_duel_v1');
+              return JSON.parse(text.slice(text.indexOf(':')+1)).selection.values;
+            }''')
+            assert len(selection)==1
+            reload_prompt(page,click,view,'SELECT_SUM',selection)
+            assert page.locator(held(SKULL)).get_attribute('aria-pressed') == 'true'
+        click(held(TOMATO))
+        assert page.locator('.board-decision-confirm').is_enabled()
+        capture('payment')
+        if transitions:
+            capture_transition(page,2,'payment',1,1)
+        click('.board-decision-confirm')
+        if transitions:
+            resume_transition(page,click,view,(2,'payment',1,2))
+            resume_transition(page,click,view,(2,'paid',1,2))
+            resume_transition(page,click,view)
+        settle()
+        assert page.locator('#player-lp').text_content()=='7000'
+        assert page.locator('#duel-record li[data-outcome="cost"]').count()==1
+        assert count('gy')==3 and count('deck')==33 and hand()[BLUE]>=1
+        view['paid']={'lp':7000,'graveyard':count('gy'),'deck':count('deck')}
+        capture('resolved')
+        return
+
     if scenario == 'cost':
         shuffle = page.locator('#btn-shuffle-hand')
         assert shuffle.is_visible()
@@ -287,6 +399,11 @@ def run(page, url, out, view, scenario):
         away = page.locator('.board-placement-row').first.locator('.board-placement-slot')
         assert away.all_text_contents() == ['5', '4', '3', '2', '1']
         click(own + '.board-decision-target')
+        if view.get('resumeRequested'):
+            resume('chain','player')
+            assert page.locator(own + '.board-decision-selected').count() == 1
+            assert page.locator('.board-placement-slot[aria-pressed="true"]').count() == 1
+            capture('resumed-zone')
         assert page.locator('.board-decision-confirm').is_disabled()
         click('.board-placement-slot[aria-label="Adversaire — Zone Monstre 5"]')
         assert page.locator(other + '.board-decision-selected').count() == 1
@@ -323,10 +440,18 @@ def run(page, url, out, view, scenario):
         assert page.locator(own + ' .card-entity').count() == 1
         return
 
-    if scenario == 'simultaneous':
+    if scenario in ('simultaneous','triple'):
+        triple = scenario == 'triple'
+        if triple:
+            play(TIGER,creature=True)
+            settle()
         # Two different optional triggers offered together after a single
         # discard. The remaining trigger may be declined independently.
+        if transitions:
+            capture_transition(page,1,'end',0)
         play(DESTRUCTION)
+        if transitions:
+            resume_transition(page,click,view)
         board.wait_dock(page, 'EFFETS DÉCLENCHEURS OPTIONNELS')
         pile = '#player-graveyard-zone'
         decline = page.locator('.board-trigger-decline')
@@ -339,22 +464,46 @@ def run(page, url, out, view, scenario):
         page.keyboard.press('Escape')
         assert decline.is_visible() and not page.locator('.board-pile-option').count()
         click(pile)
+        if transitions:
+            capture_transition(page,2,'start',1)
         click('.board-pile-option[aria-label*="Tsuchinoko"]')
+        if transitions:
+            resume_transition(page,click,view)
         page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
         assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
+        if view.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,view,'SELECT_CHAIN')
+            page.locator('.board-trigger-decline:has-text("CET EFFET")').wait_for()
+            assert page.locator(pile).get_attribute('data-board-response') == 'EFFET'
         capture('remaining')
-        click('.board-trigger-decline')
+        if transitions:
+            capture_transition(page,2,'solving',1)
+        confirm('.board-trigger-decline',16,'SELECT_CHAIN')
+        if transitions:
+            resume_transition(page,click,view)
         board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA ZONE':
             click('.player-m-zone.board-decision-target')
             click('.board-decision-confirm')
             board.wait_dock(page)
         if board.dock_title(page) == 'CHOISIR LA POSITION':
-            click('.board-decision-option:has-text("DÉFENSE FACE RECTO")')
+            if transitions:
+                capture_transition(page,2,'resolved',1)
+            confirm('.board-decision-option:has-text("DÉFENSE FACE RECTO")',19,'SELECT_POSITION')
+        if transitions:
+            resume_transition(page,click,view,(2,'end',0))
+            if triple:
+                for point in [(3,'start',1),(3,'solving',1),(3,'resolved',1),(3,'end',0)]:
+                    resume_transition(page,click,view,point)
+            resume_transition(page,click,view)
         settle()
-        assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == 1
+        assert page.locator(f'.player-m-zone .card-entity[data-id="{SNAKE}"]').count() == (0 if triple else 1)
         assert not page.locator('[data-board-response]').count()
-        assert sum(hand().values()) == 4 and count('gy') == 4
+        assert sum(hand().values()) == (3 if triple else 4) and count('gy') == 4
+        if triple:
+            assert page.locator(f'.player-m-zone .card-entity[data-id="{TIGER}"]').count()==1
+            view['resolved']={'hand':sum(hand().values()),'graveyard':count('gy'),'deck':count('deck')}
         capture('resolved')
         return
 
@@ -366,7 +515,7 @@ def run(page, url, out, view, scenario):
 
         def target():
             click('.player-m-zone.board-decision-target')
-            click('.board-decision-confirm')
+            confirm('.board-decision-confirm',15,'SELECT_CARD')
 
         target()
         dock()
@@ -378,7 +527,7 @@ def run(page, url, out, view, scenario):
         assert not page.locator('.board-trigger-decline').count()
         assert page.locator('.chain-guide [data-link="1"] .chain-guide-beam').count() == 1
         capture('chain1')
-        click(held(RUSH) + '.board-decision-target')
+        confirm(held(RUSH) + '.board-decision-target',16,'SELECT_CHAIN')
         dock()
         if board.dock_title(page) == 'CHOISIR LA ZONE':
             click('.player-s-zone.board-decision-target')
@@ -405,6 +554,11 @@ def run(page, url, out, view, scenario):
               })
             }''', timeout=6500)
         guides()
+        if view.get('resumeRequested'):
+            from board_resume_check import reload_prompt
+            reload_prompt(page,click,view,'SELECT_CHAIN')
+            assert page.locator('.duel-chain-current .duel-link-index').all_text_contents() == ['2','1']
+            assert page.locator('.player-m-zone[data-chain-target="2·1"]').count() == 1
         capture('chain2')
         view['projectedLinks'] = 2
         view['guideViews'] = []
@@ -422,7 +576,12 @@ def run(page, url, out, view, scenario):
             view['guideViews'].append(mode)
             if mode != 'compact':
                 capture('chain-' + mode)
-        click('.board-priority-pass:has-text("PASSER LA PRIORITÉ")')
+        if transitions:
+            capture_transition(page,1,'solving',2)
+        confirm('.board-priority-pass:has-text("PASSER LA PRIORITÉ")',16,'SELECT_CHAIN')
+        if transitions:
+            for point in [(1,'resolved',2),(1,'solving',1),(1,'resolved',1),(1,'end',0),None]:
+                resume_transition(page,click,view,point)
         settle()
         click('#duel-chain-history summary')
         capture('history')
@@ -476,9 +635,15 @@ def main():
     parser.add_argument('--dist', type=Path, default=ROOT / 'dist')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--width', type=int, action='append')
+    parser.add_argument('--resume', action='store_true', help='Reload with a journal filter or a pending Chain response')
+    parser.add_argument('--transitions', action='store_true', help='Reload successively while the Chain resolves')
     parser.add_argument('scenario', choices=OPENING)
     args = parser.parse_args()
     scenario = args.scenario
+    if args.transitions and (args.resume or scenario not in ('chain','simultaneous','triple','payment')):
+        parser.error('--transitions requires chain, simultaneous, triple or payment without --resume')
+    if args.resume and scenario not in ('hud','zones','chain','simultaneous'):
+        parser.error('--resume requires hud, zones, simultaneous or chain')
     args.output = args.output or ROOT.parent / f'board-{scenario}-audit'
     args.output.mkdir(parents=True, exist_ok=True)
     ui.AuditServer.headers_to_add = ui.production_headers()
@@ -492,6 +657,10 @@ def main():
             for width in args.width or ([1440, 390, 320] if scenario == 'hud' else [1440, 390]):
                 height, touch = (844, True) if width < 500 else (1000, False)
                 view = {'width': width, 'height': height, 'touch': touch}
+                if args.transitions:
+                    view['transitionsRequested'] = True
+                if args.resume:
+                    view['resumeRequested'] = True
                 report['viewports'].append(view)
                 context = browser.new_context(viewport={'width': width, 'height': height},
                                               has_touch=touch, reduced_motion='reduce')

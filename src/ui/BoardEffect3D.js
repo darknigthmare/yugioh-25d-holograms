@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
 const profiles = Object.freeze({
+  resolve: ['#38edbd', '#e3fff7', 840],
   'negate-activation': ['#ff305c', '#ffd2bb', 1020],
   'negate-effect': ['#c563ff', '#ffecff', 1000],
   target: ['#ffad19', '#fff8ac', 840],
@@ -12,6 +13,7 @@ const profiles = Object.freeze({
   graveyard: ['#679bff', '#bcf8ff', 1060],
   discard: ['#ffad52', '#fff6ac', 830],
   'extra-return': ['#47f5be', '#f5ffcb', 940],
+  'xyz-transfer': ['#ffda67', '#e3b4ff', 1060],
   relocate: ['#51ccff', '#bdefff', 860],
   control: ['#ffad49', '#fff3b4', 1060],
   swap: ['#dd6eff', '#ffdefc', 990],
@@ -19,6 +21,14 @@ const profiles = Object.freeze({
   reveal: ['#4cf6bf', '#fff8a4', 1080],
   'stance-attack': ['#ff795b', '#fff7a6', 910],
   'stance-defense': ['#59c5ff', '#dbffff', 910],
+  'token-tribute': ['#ffb235', '#fff6a2', 920],
+  'token-cost': ['#ff6847', '#ffe8c8', 760],
+  'token-release': ['#4cde98', '#ecffb7', 850],
+  'token-departure': ['#9bafcb', '#fcfeff', 840],
+  'token-link': ['#199bff', '#85ffff', 940],
+  'token-synchro': ['#2affa7', '#f4ffff', 980],
+  'token-fusion': ['#b956ff', '#ffccec', 1030],
+  'token-ritual': ['#7583fc', '#afeaff', 1070],
   'xyz-attach': ['#ffd15a', '#fff6cf', 1040],
   'xyz-detach': ['#b481ff', '#ffd2ff', 1040],
   banish: ['#7754ff', '#ff9fff', 1050]
@@ -29,10 +39,10 @@ const point = value => Array.isArray(value) && value.length === 3 && value.every
 // A finite accent at a confirmed public address. The footprint follows the
 // board plane. The glyph is camera-facing, above the CSS3D card and its label.
 // Both share the scene's combat clock, pause handling and cancellation path.
-export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion } = {}) {
+export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotion, batches } = {}) {
   if (reducedMotion || typeof kind !== 'string' || !Object.hasOwn(profiles, kind)
     || !point(anchor) || (source !== undefined && !point(source))) return null;
-  const transfer = ['relocate', 'control', 'swap'].includes(kind);
+  const transfer = ['relocate', 'control', 'swap', 'xyz-transfer'].includes(kind);
   const connection = transfer || kind === 'equip' || kind === 'cancel-target';
   if (connection && !source || (source && !connection && kind !== 'target')) return null;
   if (transfer && kind !== 'control' && source.every((x,i) => x === anchor[i])) return null;
@@ -218,6 +228,36 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
       axis.rotation.y = Math.PI/2*(attack ? 1-lift : lift);
       detail.scale.setScalar(.38+.23*lift);
       glyph.position.y += (attack ? 1 : -1)*.48*(lift-.76);
+    });
+  } else if (kind.startsWith('token-')) {
+    const use = kind.slice(6);
+    const core = mesh('token-prism', new THREE.OctahedronGeometry(.42), primary);
+    const orbit = rim('token-orbit',.53,.056,bright,glyph,TAU*.84);
+    const material = ['fusion','synchro','ritual','link'].includes(use);
+    const dissolve = use === 'departure';
+    const payment = use === 'cost';
+    const count = { fusion:2, synchro:6, ritual:3, link:4, tribute:5, release:7, cost:2, departure:8 }[use];
+    animated.push(t => {
+      const p = phase(t,.13,.86);
+      core.rotation.set(.27+t*2,t*TAU,.21);
+      core.scale.setScalar(1-.97*phase(t,.39,.88));
+      orbit.rotation.z = t * TAU * (payment ? -1 : 1);
+      orbit.scale.setScalar(dissolve ? .7+p : 1-.8*p);
+      if (!material) glyph.position.y += (payment ? -.45 : dissolve ? 0 : .69)*p;
+    });
+    repeat('token-'+use, new THREE.OctahedronGeometry(.16), bright, glyph, count, (part,i,t) => {
+      const p = phase(t,.04,.89);
+      let angle = TAU*i/count;
+      if (use === 'fusion') angle += TAU*1.52*p;
+      if (use === 'link') angle += TAU/8;
+      if (use === 'ritual') angle += Math.PI/2;
+      const r = material ? 1.21-.99*p : .27+.77*p;
+      part.rotation.z = angle;
+      part.scale.set(use === 'link' ? 1.75 : 1, use === 'ritual' ? 1.88 : .7, 1);
+      if (use === 'synchro') part.position.set(Math.cos(angle)*r,.34*Math.sin(angle)*r,0);
+      else if (payment) part.position.set((i-.5)*r,-p*.46,0);
+      else if (material || dissolve) part.position.set(Math.cos(angle)*r, Math.sin(angle)*r,0);
+      else part.position.set((i-(count-1)/2)*.24,.13+p*(1.13-Math.abs(i-(count-1)/2)*.26),0);
     });
   } else if (kind.startsWith('xyz-')) {
     // One orbital accent designates one event, never a count, a material
@@ -427,6 +467,18 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         obj.rotation.set(.28,a,.14);
         obj.scale.set(.88,1.4,.88);
       });
+    } else if (kind === 'resolve') {
+      // Draw the two strokes from their shared corner, in camera space.
+      const short = bar('resolve-down', -Math.PI/4, .39, .125, bright);
+      const long = bar('resolve-up', Math.PI/4, .8, .125, bright);
+      animated.push(t => {
+        const a = short.scale.x = phase(t,.05,.22);
+        const b = long.scale.x = phase(t,.2,.44);
+        short.position.set(-.12-.138*(2-a),-.25+.138*(2-a),0);
+        long.position.set(-.12+.283*b,-.25+.283*b,0);
+      });
+      const wave = rim('resolve-pulse',.78,.045,bright);
+      animated.push(t => wave.scale.setScalar(.91+.6*phase(t,.41,.88)));
     } else if (kind === 'equip') {
       for (const side of sides) {
         const link = mesh('equip-link', new THREE.TorusGeometry(.253,.065,6,24), side>0 ? bright : primary);
@@ -448,7 +500,10 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
         // visible behind one stroke rather than replaying an attack shield.
         for (const side of sides) {
           const orbit = rim('broken-circuit',.422,.069,primary,glyph,2.34);
-          orbit.rotation.z = 1.185 + (side>0 ? Math.PI : 0);
+          animated.push(t => {
+            orbit.rotation.z = 1.185 + (side>0 ? Math.PI : 0) + side*.8*(1-phase(t,.02,.38));
+            orbit.position.x = side*.07*phase(t,.38,.7);
+          });
         }
         bar('disabled-effect', Math.PI/4,1.35,.132,bright);
       }
@@ -461,6 +516,13 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     }
   }
 
+  const releases = [];
+  if (batches) group.traverse(object => {
+    if (!object.isMesh) return;
+    const name = kind.startsWith('token-') && object.name === kind ? 'token-particles' : object.name;
+    const release = batches.bind(object,name);
+    if (release) releases.push(release);
+  });
   let disposed = false;
   function update(progress, camera) {
     if (disposed || !Number.isFinite(progress) || progress >= 1) return false;
@@ -479,6 +541,7 @@ export function createBoardEffect3D({ kind, anchor, source, amount, reducedMotio
     if (disposed) return false;
     disposed = true;
     group.removeFromParent();
+    releases.forEach(release => release());
     instances.forEach(obj => obj.dispose());
     geometries.forEach(geometry => geometry.dispose());
     materials.forEach(material => material.dispose());

@@ -1,0 +1,18 @@
+{
+  "machine": "ren-first",
+  "sourcePage": "https://yugipedia.com/wiki/Ren",
+  "sourceUrl": "https://img.yugipedia.com/b/b9/Ren_rescues_Sora.png",
+  "assetPath": "/places/runners/Ren_rescues_Sora.png",
+  "sha256": "3773880b44a5331a9eefa3f08b7e0176de7c0d3d7c120fafa1612eb57daa3df9",
+  "bytes": 1359820,
+  "dimensions": [
+    1228,
+    866
+  ],
+  "sourceBytesEdited": false,
+  "nativeColoursKnown": false,
+  "dimensionsEstimated": true,
+  "spatialFidelity1to1Certified": false,
+  "identityBasis": "Ren rescues Sora before challenging Yugo in Scale 11, according to the linked character chronology.",
+  "remaining": "The Scale 20 title spread shows only a partial future machine; it is not substituted with this first machine."
+}

@@ -1,0 +1,76 @@
+[
+  {
+    "width": 390,
+    "cards": [
+      {
+        "cardId": "53183600",
+        "vertices": 51564,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      },
+      {
+        "cardId": "28546905",
+        "vertices": 46086,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      },
+      {
+        "cardId": "70902743",
+        "vertices": 73416,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      }
+    ],
+    "studioFailure": {
+      "added": 6,
+      "removed": 6,
+      "times": 1
+    },
+    "emptyFilterDisposed": true,
+    "gameplayStorageUnchanged": true,
+    "errors": []
+  },
+  {
+    "width": 1280,
+    "cards": [
+      {
+        "cardId": "53183600",
+        "vertices": 51564,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      },
+      {
+        "cardId": "28546905",
+        "vertices": 46086,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      },
+      {
+        "cardId": "70902743",
+        "vertices": 73416,
+        "sourceExportCorrect": true,
+        "fullFrontExportCorrect": true,
+        "rotated": true,
+        "closed": true
+      }
+    ],
+    "studioFailure": {
+      "added": 6,
+      "removed": 6,
+      "times": 1
+    },
+    "emptyFilterDisposed": true,
+    "gameplayStorageUnchanged": true,
+    "errors": []
+  }
+]

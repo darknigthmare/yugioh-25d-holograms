@@ -39,20 +39,26 @@ function studio(document) {
 export class MonsterGalleryPreview extends TokenModelAtlasPreview {
   constructor(host, card) {
     super(host, { presentationId: card });
-    this.background = studio(this.document);
-    this.scene.background = this.background;
-    // A single shadow map for the actual mesh, shared across camera angles.
-    this.key = this.scene.children.find(light => light.isDirectionalLight);
-    this.key.castShadow = true;
-    this.key.shadow.mapSize.set(1024, 1024);
-    this.key.shadow.normalBias = .012;
-    this.key.shadow.bias = -.0002;
-    this.key.shadow.intensity = .65;
-    this.key.shadow.radius = 2;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMappingExposure = 1.09;
-    this.renderer.domElement.removeAttribute('data-token-atlas-canvas');
-    this.render();
+    try {
+      this.background = studio(this.document);
+      this.scene.background = this.background;
+      // A single shadow map for the actual mesh, shared across camera angles.
+      this.key = this.scene.children.find(light => light.isDirectionalLight);
+      this.key.castShadow = true;
+      this.key.shadow.mapSize.set(1024, 1024);
+      this.key.shadow.normalBias = .012;
+      this.key.shadow.bias = -.0002;
+      this.key.shadow.intensity = .65;
+      this.key.shadow.radius = 2;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.toneMappingExposure = 1.09;
+      this.renderer.domElement.removeAttribute('data-token-atlas-canvas');
+      this.render();
+    } catch (error) {
+      // The base preview already owns a renderer, listeners and observers.
+      this.dispose();
+      throw error;
+    }
   }
 
   setAvatar(card) {

@@ -1,0 +1,22 @@
+[
+  {
+    "width": 742,
+    "height": 390,
+    "places": [
+      {
+        "place": "kame",
+        "elapsed_wall_s": 4.18
+      },
+      {
+        "place": "kaibacorp",
+        "elapsed_wall_s": 32.24
+      }
+    ],
+    "cameras": true,
+    "firstPerson": true,
+    "keyboard": true,
+    "joystick": true,
+    "preserved": true,
+    "memoryRoute": true
+  }
+]

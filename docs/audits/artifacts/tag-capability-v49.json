@@ -1,0 +1,167 @@
+{
+  "purpose": "Native capability and pinned-source probe; not an official four-field client",
+  "officialFourFieldTag": false,
+  "sourceBoundaries": [
+    {
+      "kind": "core",
+      "revision": "38d04c9feb1a26617407091380634c87262fe3f8",
+      "file": "field.h",
+      "sha256": "8804ff8c3de3c37002caf90c9ca78919cbac6a73c7efe46434935e8505872117",
+      "evidence": [
+        {
+          "line": 400,
+          "text": "std::array<player_info,2> player;"
+        },
+        {
+          "line": 100,
+          "text": "std::vector<card_vector> extra_lists_main;"
+        }
+      ]
+    },
+    {
+      "kind": "core",
+      "revision": "38d04c9feb1a26617407091380634c87262fe3f8",
+      "file": "ocgapi.cpp",
+      "sha256": "df86a7de6a8b18ca1746ded40f86e560a2635816c3c35f2d3c2cd614a30f9f12",
+      "evidence": [
+        {
+          "line": 85,
+          "text": "if(info.team > 1 || !(info.loc & (LOCATION_DECK | LOCATION_EXTRA)))"
+        },
+        {
+          "line": 256,
+          "text": "for(int playerid = 0; playerid < 2; ++playerid) {"
+        },
+        {
+          "line": 72,
+          "text": "pcard->owner = info.team;"
+        }
+      ]
+    },
+    {
+      "kind": "core",
+      "revision": "38d04c9feb1a26617407091380634c87262fe3f8",
+      "file": "field.cpp",
+      "sha256": "d5b5b3eb0ebd05a8dad16ecd34c38511323f06262f66cefce5a165a8c84399f8",
+      "evidence": [
+        {
+          "line": 1138,
+          "text": "std::swap(player[playerid].list_main, player[playerid].extra_lists_main[player[playerid].tag_index]);"
+        },
+        {
+          "line": 1148,
+          "text": "std::swap(player[playerid].list_hand, player[playerid].extra_lists_hand[player[playerid].tag_index]);"
+        },
+        {
+          "line": 1158,
+          "text": "std::swap(player[playerid].list_extra, player[playerid].extra_lists_extra[player[playerid].tag_index]);"
+        }
+      ]
+    },
+    {
+      "kind": "core",
+      "revision": "38d04c9feb1a26617407091380634c87262fe3f8",
+      "file": "processor.cpp",
+      "sha256": "b795f687a62ca1cb80fb1876725e06b860e32632a0749b268136f9c75b2355e2",
+      "evidence": [
+        {
+          "line": 3336,
+          "text": "if(!is_flag(DUEL_RELAY) && infos.turn_id != 1)"
+        }
+      ]
+    },
+    {
+      "kind": "wrapper",
+      "revision": "768af363e79bd5c646e9b59f4e74aaeac0625784",
+      "file": "src/queries.ts",
+      "sha256": "44f102cb6d44d894a00bbe68b53f32b8cbb5350badf5122c218139a3fbf1f4de",
+      "evidence": [
+        {
+          "line": 123,
+          "text": "export function readField(reader: BufferReader): OcgFieldState {"
+        },
+        {
+          "line": 127,
+          "text": "{ length: 2 },"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "relay": false,
+      "turns": 9,
+      "swaps": [
+        {
+          "player": 1,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 0,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 1,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 0,
+          "hand": 5,
+          "deck": 35
+        },
+        {
+          "player": 1,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 0,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 1,
+          "hand": 6,
+          "deck": 34
+        },
+        {
+          "player": 0,
+          "hand": 6,
+          "deck": 34
+        }
+      ],
+      "errors": [],
+      "decks": [
+        "tribute-investment",
+        "three-dragons",
+        "ritual-balance",
+        "synchronization"
+      ],
+      "fieldControllers": 2,
+      "promptPlayers": [
+        0,
+        1
+      ]
+    },
+    {
+      "relay": true,
+      "turns": 9,
+      "swaps": [],
+      "errors": [],
+      "decks": [
+        "tribute-investment",
+        "three-dragons",
+        "ritual-balance",
+        "synchronization"
+      ],
+      "fieldControllers": 2,
+      "promptPlayers": [
+        0,
+        1
+      ]
+    }
+  ]
+}

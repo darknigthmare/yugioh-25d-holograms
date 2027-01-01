@@ -2,6 +2,7 @@ import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js'
 import { activationKinds, playActivationNotes } from './ui/SpellTrapEffects.js';
 import { synthesizeAttack } from './ui/AttackSounds.js';
 import { synthesizeSummon } from './ui/SummonSounds.js';
+import {prepareRecordedDuelSfx,playRecordedDuelSfx} from './ui/RecordedDuelSfx.js';
 
 let audioCtx = null;
 let humNode = null;
@@ -172,17 +173,30 @@ export function getPackSoundOutput(cue) {
   return ctx ? bus(ctx, 'sfx') : null;
 }
 
+// Exploration shares the device, noise sample and effects gain. A fresh
+// connection on each short sound avoids retaining a muted or suspended bus.
+export function getSceneryOutput() {
+  const ctx=effectContext('scenery');
+  if(!ctx||ctx.state==='suspended')return null;
+  return {ctx,out:bus(ctx,'sfx'),noise:getNoiseBuffer(ctx)};
+}
+
 /** Returns the motif scheduled, or null for a silent/unsupported event. */
 export function playDuelCue(event) {
   try {
     const cue = resolveDuelSoundCue(event);
     if (!cue) return null;
     const priority = ['win', 'loss', 'tie', 'activation-negated', 'effect-negated', 'attack-negated'].includes(cue.id);
-    const ctx = effectContext(cue.id + ':' + cue.pitch, priority);
+    // A simultaneous return can start from both banished piles. Keep
+    // both stereo cues while coalescing repeats from the same origin.
+    const origin = event.type === 'native-field-return' ? ':' + event.sourceSide : '';
+    const ctx = effectContext(cue.id + ':' + cue.pitch + origin, priority);
     if (!ctx) return null;
     // Separate short motifs emitted in the same synchronous native batch.
     const delay = Math.min(recentCues.size - 1, 5) * .027;
-    synthesizeDuelSound(ctx, pannedOutput(ctx, cue.pan), cue, ctx.currentTime + delay);
+    void prepareRecordedDuelSfx(ctx);
+    const output=pannedOutput(ctx,cue.pan);
+    if(!playRecordedDuelSfx(ctx,output,cue))synthesizeDuelSound(ctx,output,cue,ctx.currentTime+delay);
     return cue.id;
   } catch { return null; }
 }
@@ -200,6 +214,75 @@ export function playActivation(kind, pan = 0) {
     const ctx = effectContext('activate:' + kind);
     if (ctx) playActivationNotes(ctx, pannedOutput(ctx, pan), kind);
   } catch { /* An unavailable audio device must not interrupt play. */ }
+}
+
+// Short non-musical impacts on the shared effects bus. No extra context
+// or looping sound remains active when exploration hands over to a duel.
+const harbourNoise = {
+  // Low and high cutoffs, duration, attack, level, stereo spread.
+  surf: [570, 2900, 1.24, .32, .114, -.52],
+  spout: [1140, 5300, .72, .071, .125, -.41],
+  wake: [145, 1300, .94, .16, .19, -.57],
+  spray: [4730, 1750, .38, .016, .068, .18],
+  tail: [1460, 212, .37, .007, .129, .53],
+  plunge: [128, 3230, 1.52, .064, .213, .5],
+  wind: [230, 890, 1.4, .45, .087, .4],
+  rain: [3600, 4780, 1.48, .41, .061, .12],
+  bloom: [1320, 103, 1.19, .035, .24, -.25]
+};
+export function playHarbourSound(kind) {
+  if (!['step', 'bridge', 'bell'].includes(kind) && !Object.hasOwn(harbourNoise,kind)) return;
+  try {
+    const ctx = effectContext('harbour:' + kind);
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const out = bus(ctx, 'sfx');
+    if (Object.hasOwn(harbourNoise,kind)) {
+      const [from,to,duration,attack,level,spread]=harbourNoise[kind];
+      const noise=ctx.createBufferSource(), tone=ctx.createBiquadFilter(), env=ctx.createGain();
+      noise.buffer=getNoiseBuffer(ctx);
+      tone.type=kind==='bloom'?'lowpass':'bandpass';
+      tone.Q.setValueAtTime(.72,t);
+      tone.frequency.setValueAtTime(from,t);
+      tone.frequency.exponentialRampToValueAtTime(to,t+duration*.71);
+      env.gain.setValueAtTime(.0001,t);
+      env.gain.linearRampToValueAtTime(level,t+attack);
+      if(kind==='rain'){
+        env.gain.setValueAtTime(level,t+1.04);
+        env.gain.linearRampToValueAtTime(.0001,t+duration);
+      }else env.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      noise.connect(tone);
+      tone.connect(env);
+      env.connect(pannedOutput(ctx,spread,-spread));
+      noise.start(t);
+      noise.stop(t+duration);
+    } else if (kind === 'bell') {
+      for (const [frequency, decay] of [[349, 1.65], [715, 1.13], [1149, .63], [1982, .28]]) {
+        const oscillator = ctx.createOscillator(), envelope = ctx.createGain();
+        oscillator.frequency.setValueAtTime(frequency, t);
+        envelope.gain.setValueAtTime(.055, t);
+        envelope.gain.exponentialRampToValueAtTime(.0001, t + decay);
+        oscillator.connect(envelope);
+        envelope.connect(out);
+        oscillator.start(t);
+        oscillator.stop(t + decay);
+      }
+    } else {
+      const noise = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), env = ctx.createGain();
+      const bridge = kind === 'bridge';
+      noise.buffer = getNoiseBuffer(ctx);
+      tone.type = 'lowpass';
+      tone.frequency.setValueAtTime(bridge ? 440 : 1050, t);
+      tone.Q.setValueAtTime(bridge ? 5 : 1, t);
+      env.gain.setValueAtTime(.14, t);
+      env.gain.exponentialRampToValueAtTime(.0001, t + .12);
+      noise.connect(tone);
+      tone.connect(env);
+      env.connect(out);
+      noise.start(t);
+      noise.stop(t + .12);
+    }
+  } catch { /* Optional, like the duel effects. */ }
 }
 
 export function playClick(pan = 0) {
@@ -346,11 +429,11 @@ function attackSound(ctx, pan, destPan, motif) {
   osc.stop(now + 0.45);
 }
 
-export function playExplosion(pan = 0) {
-  playEffect(explosionSound, pan);
+export function playExplosion(pan = 0, battle = false) {
+  playEffect(explosionSound, pan, battle);
 }
 
-function explosionSound(ctx, pan) {
+function explosionSound(ctx, pan, battle) {
   const now = ctx.currentTime;
 
   const noiseSource = ctx.createBufferSource();
@@ -358,7 +441,7 @@ function explosionSound(ctx, pan) {
 
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(1000, now);
+  filter.frequency.setValueAtTime(battle ? 620 : 1650, now);
   filter.frequency.exponentialRampToValueAtTime(100, now + 0.8);
 
   const gain = ctx.createGain();
@@ -373,8 +456,8 @@ function explosionSound(ctx, pan) {
   const metallicGain = ctx.createGain();
 
   metallicOsc.type = 'triangle';
-  metallicOsc.frequency.setValueAtTime(2000, now);
-  metallicOsc.frequency.linearRampToValueAtTime(100, now + 0.6);
+  metallicOsc.frequency.setValueAtTime(battle ? 214 : 1870, now);
+  metallicOsc.frequency.exponentialRampToValueAtTime(battle ? 46 : 192, now + (battle ? .34 : .21));
 
   metallicGain.gain.setValueAtTime(0.08, now);
   metallicGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
@@ -382,6 +465,19 @@ function explosionSound(ctx, pan) {
   metallicOsc.connect(metallicGain);
   metallicGain.connect(pannedOutput(ctx, pan));
 
+  // A short second fracture shares the filtered noise buffer. Battle
+  // impacts keep the single low transient instead.
+  if (!battle) {
+    const crack = ctx.createBufferSource();
+    crack.buffer = noiseSource.buffer;
+    const snap = ctx.createGain();
+    snap.gain.setValueAtTime(.047, now+.073);
+    snap.gain.exponentialRampToValueAtTime(.0001, now+.14);
+    crack.connect(snap);
+    snap.connect(pannedOutput(ctx, pan));
+    crack.start(now+.073);
+    crack.stop(now+.15);
+  }
   noiseSource.start(now);
   metallicOsc.start(now);
 

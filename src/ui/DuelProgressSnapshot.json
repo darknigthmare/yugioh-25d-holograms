@@ -6,7 +6,7 @@
     "tcg": 13849,
     "tcgDeckEligible": 13693
   },
-  "soundSignatures": 40,
+  "soundSignatures": 109,
   "metrics": [
     [
       "sealed",
@@ -83,7 +83,13 @@
     [
       "fieldImages",
       "Terrains du catalogue avec image incluse",
-      339,
+      344,
+      344
+    ],
+    [
+      "fieldDedicatedGeometry",
+      "Terrains avec géométrie dédiée, fidélité visuelle à valider",
+      344,
       344
     ],
     [
@@ -143,13 +149,13 @@
     [
       "monsterArt",
       "Monstres avec image incluse",
-      105,
+      160,
       9375
     ],
     [
       "tcgMonsterArt",
       "Monstres autorisés en Deck TCG avec image incluse",
-      100,
+      155,
       8869
     ],
     [
@@ -187,6 +193,24 @@
       "Jetons avec leur propre illustration fournie",
       143,
       240
+    ],
+    [
+      "tokenGameReferences",
+      "Jetons sans illustration propre avec une référence optionnelle de jeu vidéo",
+      74,
+      97
+    ],
+    [
+      "ridingModels",
+      "Monstres du pool Riding avec modèle individuel et illustration",
+      26,
+      26
+    ],
+    [
+      "ridingMachines",
+      "Motos présentes dans le catalogue borné, dimensions souvent estimées",
+      88,
+      89
     ],
     [
       "avatars",
@@ -281,31 +305,31 @@
     [
       "art",
       "Cartes avec illustration ou face complète incluse",
-      498,
+      578,
       14356
     ],
     [
       "scans",
       "Cartes avec face complète incluse",
-      406,
+      486,
       14356
     ],
     [
       "tcgArt",
       "Cartes du catalogue TCG avec illustration incluse",
-      483,
+      558,
       13849
     ],
     [
       "spellArt",
       "Magies avec image incluse",
-      374,
+      388,
       2894
     ],
     [
       "trapArt",
       "Pièges avec image incluse",
-      19,
+      30,
       2087
     ],
     [
@@ -317,8 +341,8 @@
     [
       "vfx",
       "Effets de zone du HUD aussi construits en 3D",
-      20,
-      20
+      30,
+      30
     ]
   ]
 }

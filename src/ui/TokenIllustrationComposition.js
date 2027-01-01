@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { HOLOGRAM_JOINTS } from './HologramPoseAnimation.js';
 import { createTokenIllustrationEffects } from './TokenIllustrationEffects.js';
+import { drakeTools, getArmoredDrakeHeadFrame } from './HologramDrakes.js';
 
 // These are layouts of four inspected printed illustrations, not native cards.
 // x points right, y points up and z points towards the illustration camera.
@@ -38,32 +39,6 @@ function disposeMonster(model) {
   model.clear();
 }
 
-/** The Atlas owns this instance. Duel instances keep their projection base. */
-export function removeAtlasTokenIllustrationPedestal(model) {
-  model.traverse(mesh => {
-    const original = mesh.geometry;
-    const joints = original?.getAttribute('hologramJoint');
-    if (!joints) return;
-    const keep = [];
-    for (let i = 0; i < joints.count; i += 3) if (joints.getX(i) !== HOLOGRAM_JOINTS.BASE) keep.push(i, i + 1, i + 2);
-    if (keep.length === joints.count) return;
-    const geometry = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(original.attributes)) {
-      const values = new attribute.array.constructor(keep.length * attribute.itemSize);
-      keep.forEach((from, to) => {
-        for (let component = 0; component < attribute.itemSize; component++) values[to * attribute.itemSize + component] = attribute.array[from * attribute.itemSize + component];
-      });
-      geometry.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize, attribute.normalized));
-    }
-    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-    mesh.geometry = geometry;
-    original.dispose();
-  });
-  model.userData.partNames = model.userData.partNames.filter(name => !name.startsWith('projection-'));
-  model.userData.triangleCount = model.children.reduce((count, mesh) => count + (mesh.geometry?.attributes.position.count || 0) / 3, 0);
-  return model;
-}
-
 /** Bake the illustrated staff/arm pose once; no frame-time vertex uploads. */
 function poseIllustratedMonster(model, magician) {
   const pivot = new THREE.Vector3(.43, 2.41, 0);
@@ -76,7 +51,7 @@ function poseIllustratedMonster(model, magician) {
   const staffColors = ['#178866', '#7ddf9b', '#b1e7b6', '#c5e767'].map(color => new THREE.Color(color));
   const point = new THREE.Vector3();
   const neckPivot = new THREE.Vector3(0, 2.55, .02);
-  const headRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(model.userData.profile.id === 'red-eyes' ? .23 : 1.226, -.10, 0));
+  const headRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(model.userData.profile.id === 'red-eyes' ? .23 : .44, -.10, 0));
   const neckRotation = new THREE.Quaternion();
   function bendDragonHead(value, normalOnly = false, blend = 1) {
     neckRotation.identity().slerp(headRotation, blend);
@@ -87,23 +62,9 @@ function poseIllustratedMonster(model, magician) {
   }
   model.traverse(mesh => {
     if (!mesh.geometry) return;
-    const original = mesh.geometry;
-    const joints = original.getAttribute('hologramJoint');
-    // The duel pedestal is not present on these prints. Remove its triangles,
-    // rather than retaining a glowing platform behind the portrait crop.
-    const keep = [];
-    for (let i = 0; i < joints.count; i += 3) if (joints.getX(i) !== HOLOGRAM_JOINTS.BASE) keep.push(i, i + 1, i + 2);
-    const geometry = new THREE.BufferGeometry();
-    for (const [name, attribute] of Object.entries(original.attributes)) {
-      const array = new attribute.array.constructor(keep.length * attribute.itemSize);
-      keep.forEach((source, destination) => {
-        for (let component = 0; component < attribute.itemSize; component++) array[destination * attribute.itemSize + component] = attribute.array[source * attribute.itemSize + component];
-      });
-      geometry.setAttribute(name, new THREE.BufferAttribute(array, attribute.itemSize, attribute.normalized));
-    }
+    const { geometry } = mesh;
+    const { position: positions, normal: normals, hologramJoint: posedJoints } = geometry.attributes;
     if (magician) {
-      const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
-      const posedJoints = geometry.getAttribute('hologramJoint');
       const colors = geometry.getAttribute('color');
       for (let i = 0; i < positions.count; i++) {
         if (posedJoints.getX(i) !== HOLOGRAM_JOINTS.STAFF) continue;
@@ -116,8 +77,6 @@ function poseIllustratedMonster(model, magician) {
         normals.setXYZ(i, point.x, point.y, point.z);
       }
     } else {
-      const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
-      const posedJoints = geometry.getAttribute('hologramJoint');
       for (let i = 0; i < positions.count; i++) {
         if (![HOLOGRAM_JOINTS.BODY, HOLOGRAM_JOINTS.JAW].includes(posedJoints.getX(i))) continue;
         const blend = THREE.MathUtils.smoothstep(positions.getY(i), 2.35, 2.9);
@@ -129,14 +88,12 @@ function poseIllustratedMonster(model, magician) {
       }
     }
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-    mesh.geometry = geometry;
-    original.dispose();
   });
-  model.userData.partNames = model.userData.partNames.filter(name => !name.startsWith('projection-'));
-  model.userData.triangleCount = model.children.reduce((count, mesh) => count + (mesh.geometry?.attributes.position.count || 0) / 3, 0);
   model.userData.illustrationPose = magician ? 'diagonal-staff-behind-duelist' : 'three-quarter-descending-dragon';
-  const head = magician ? new THREE.Vector3(0, 2.91, .07) : bendDragonHead(new THREE.Vector3(0, 3.16, .38));
-  const mouth = magician ? null : bendDragonHead(new THREE.Vector3(0, 2.975, model.userData.profile.id === 'blue-eyes' ? 1.05 : 1.16));
+  const skullFrame = !magician && getArmoredDrakeHeadFrame(model.userData.profile);
+  const actualEyes = skullFrame && drakeTools({}).cranialFrame(...skullFrame.origin,skullFrame.yaw,skullFrame.pitch,skullFrame.scale).point(...skullFrame.eyes);
+  const head = magician ? new THREE.Vector3(0, 2.91, .07) : bendDragonHead(new THREE.Vector3(...actualEyes));
+  const mouth = magician ? null : bendDragonHead(model.userData.emitters[0].clone());
   const staffCrown = magician ? new THREE.Vector3(.91, 3.35, .595).sub(staffGrip).applyMatrix4(staffTurn).add(posedGrip) : null;
   model.userData.illustrationLandmarks = freeze({ head: head.toArray(), mouth: mouth?.toArray() || null,
     staffGrip: magician ? posedGrip.toArray() : null, staffCrown: staffCrown?.toArray() || null });
@@ -177,9 +134,20 @@ export function createTokenIllustrationComposition(profile, { createDuelistIllus
     subjects.push(Object.freeze({ name: definition.subjects[0], role: 'duelist', group: actor.group }));
     if (definition.monster) {
       const layout = definition.monster;
-      monster = createHologramMonsterModel({ id: layout.code, name: layout.name });
+      // Skip the pedestal before merging. Rebuilding the posed buffers later
+      // would discard the topology of regular patches used for small previews.
+      monster = createHologramMonsterModel({ id: layout.code, name: layout.name }, { projection: false });
       poseIllustratedMonster(monster, layout.code === '46986414');
       locate(monster, monster.userData.illustrationLandmarks.head, layout.head, layout.scale, layout.rotation);
+      if (layout.code !== '46986414') {
+        // The printed dragon is behind the duelist. Keep its long foreclaws
+        // behind the foreground shirt/cards without changing the source XY.
+        const bounds = new THREE.Box3().setFromObject(monster, true);
+        const rearPlane = definition.actorHead[2] - .5;
+        monster.position.z -= Math.max(0, bounds.max.z - rearPlane);
+        monster.userData.illustrationRearPlane = rearPlane;
+        monster.updateMatrixWorld(true);
+      }
       monster.userData.illustrationSubject = layout.name;
       group.add(monster);
       subjects.push(Object.freeze({ name: layout.name, role: 'monster', code: layout.code, group: monster }));

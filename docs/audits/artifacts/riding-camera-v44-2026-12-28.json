@@ -1,0 +1,170 @@
+[
+  {
+    "width": 390,
+    "height": 820,
+    "machine": "yusei-go",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 820,
+      "calls": 58,
+      "triangles": 19015,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    }
+  },
+  {
+    "width": 390,
+    "height": 820,
+    "machine": "yusei-go",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 820,
+      "calls": 50,
+      "triangles": 15813,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    }
+  },
+  {
+    "width": 390,
+    "height": 820,
+    "machine": "wheel-of-fortune",
+    "first": false,
+    "metrics": {
+      "width": 390,
+      "height": 820,
+      "calls": 58,
+      "triangles": 19015,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    }
+  },
+  {
+    "width": 390,
+    "height": 820,
+    "machine": "wheel-of-fortune",
+    "first": true,
+    "metrics": {
+      "width": 390,
+      "height": 820,
+      "calls": 51,
+      "triangles": 16046,
+      "reflection": null,
+      "geometries": 54,
+      "textures": 4,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    }
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "machine": "yusei-go",
+    "first": false,
+    "metrics": {
+      "width": 1280,
+      "height": 720,
+      "calls": 83,
+      "triangles": 74606,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    }
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "machine": "yusei-go",
+    "first": true,
+    "metrics": {
+      "width": 1280,
+      "height": 720,
+      "calls": 74,
+      "triangles": 58568,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    }
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "machine": "wheel-of-fortune",
+    "first": false,
+    "metrics": {
+      "width": 1280,
+      "height": 720,
+      "calls": 83,
+      "triangles": 74606,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    }
+  },
+  {
+    "width": 1280,
+    "height": 720,
+    "machine": "wheel-of-fortune",
+    "first": true,
+    "metrics": {
+      "width": 1280,
+      "height": 720,
+      "calls": 72,
+      "triangles": 54306,
+      "reflection": {
+        "calls": 0,
+        "triangles": 0,
+        "width": 0,
+        "height": 0,
+        "shadows": false
+      },
+      "geometries": 54,
+      "textures": 7,
+      "mode": "standard",
+      "detail": 0,
+      "shadows": true
+    }
+  }
+]

@@ -1,0 +1,151 @@
+{
+  "cards": 4,
+  "constructions": 8,
+  "finitePoseUpdates": 160,
+  "sourceFiles": {
+    "src/ui/HologramRidingPriorityModels.js": "3f68b0023dba884136107dbca2a8c89e5465344105cb67206103ab00137d5de5",
+    "src/ui/HologramRidingPoolModels.js": "7f2aed0be283f60d65de2fe27f3e89938bb841f130e80e2000ca847bcde71987",
+    "src/ui/HologramRidingPoolMachines.js": "cbb25b826e39f3beaf142814e364affbf7a6b7d7a3f14191ab18c1a1115866b0",
+    "src/ui/HologramRidingPoolDragons.js": "c73391954a0a9bbaf7b399e9b7943d9707d4165267c7d8364e6ff8f7a9b183df",
+    "src/ui/MonsterGalleryReferences.js": "80fe47362264a9a7d83a4db414e94a0f56095a0bf77481461a4c2f672de434aa"
+  },
+  "records": [
+    {
+      "cardId": "2322421",
+      "defense": false,
+      "highTriangles": 23698,
+      "lowTriangles": 7732,
+      "meshCount": 4,
+      "bounds": [
+        -1.0131506085395812,
+        0,
+        -0.2939999908208847,
+        0.9618237495422363,
+        2.608240437507629,
+        0.9274977803230285
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "2322421",
+      "defense": true,
+      "highTriangles": 24266,
+      "lowTriangles": 8160,
+      "meshCount": 5,
+      "bounds": [
+        -1.0131506085395812,
+        -0.02799999937415123,
+        -0.2939999908208847,
+        0.9618237495422363,
+        2.608240437507629,
+        0.9274977803230285
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "18013090",
+      "defense": false,
+      "highTriangles": 18788,
+      "lowTriangles": 6332,
+      "meshCount": 4,
+      "bounds": [
+        -1.0974874019622802,
+        0,
+        -0.34786016047000884,
+        0.9300759434700011,
+        2.7466848611831662,
+        0.8080513715744018
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "18013090",
+      "defense": true,
+      "highTriangles": 19356,
+      "lowTriangles": 6760,
+      "meshCount": 5,
+      "bounds": [
+        -1.0974874019622802,
+        -0.02799999937415123,
+        -0.34786016047000884,
+        0.9300759434700011,
+        2.7466848611831662,
+        0.8080513715744018
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "46195773",
+      "defense": false,
+      "highTriangles": 13814,
+      "lowTriangles": 4228,
+      "meshCount": 4,
+      "bounds": [
+        -0.8811505913734435,
+        0,
+        -0.3391096889972687,
+        0.9964115738868713,
+        2.5456740856170654,
+        1.020098865032196
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "46195773",
+      "defense": true,
+      "highTriangles": 14382,
+      "lowTriangles": 4656,
+      "meshCount": 5,
+      "bounds": [
+        -0.8811505913734435,
+        -0.02799999937415123,
+        -0.3391096889972687,
+        0.9964115738868713,
+        2.5456740856170654,
+        1.020098865032196
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "14943837",
+      "defense": false,
+      "highTriangles": 25514,
+      "lowTriangles": 13028,
+      "meshCount": 4,
+      "bounds": [
+        -1.0817887783050537,
+        0.22218832969665525,
+        -0.39793659448623653,
+        1.0817887783050537,
+        2.5904391288757322,
+        0.9966325402259826
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    },
+    {
+      "cardId": "14943837",
+      "defense": true,
+      "highTriangles": 26082,
+      "lowTriangles": 13456,
+      "meshCount": 5,
+      "bounds": [
+        -1.0817887783050537,
+        -0.02799999937415123,
+        -0.39793659448623653,
+        1.0817887783050537,
+        2.5904391288757322,
+        0.9966325402259826
+      ],
+      "finitePoseUpdates": 20,
+      "unchangedLodVertexBuffers": true
+    }
+  ],
+  "certifiedFidelity1to1": false
+}

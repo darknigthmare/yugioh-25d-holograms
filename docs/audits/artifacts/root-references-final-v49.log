@@ -1,0 +1,14 @@
+✔ the bounded inventory distinguishes canonical vehicles, shared liveries and estimated dimensions (13.69955ms)
+✔ every runner constructs valid geometry in both qualities and Yusei Go matches published length and wheelbase (9862.5362ms)
+✔ Ren first machine uses its own monochrome shell and keeps undocumented future geometry absent (24.071366ms)
+✔ all chassis keep the human hands on controls, clear eye lines and fit in the road after a live switch (5781.589325ms)
+✔ large vehicles retain their own road margins and changing chassis never creates a campaign result (180.181605ms)
+✔ video-game references preserve archived bytes and exact native identities without replacing Token faces (324.055556ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17420.996822

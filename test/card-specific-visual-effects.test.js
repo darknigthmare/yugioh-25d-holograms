@@ -14,6 +14,20 @@ const attacks = [
 const effectFor = (id, extra = {}) => createCombatVisualEffect({ kind: 'attack', card: { id },
   source: [-4, 2, 0], target: [4, 2, 0], ...extra });
 
+test('Toon attacks and both illustrated archers use their own public card identity and a real arrow flight',()=>{
+  for(const [id,shape] of [['53183600','blue-eyes-stream'],['91842653','skull-forks'],['65458948','archery-arrow'],['65570596','archery-arrow']]){
+    const effect=effectFor(id);assert.equal(effect.profile.shape,shape);
+    assert.equal(effect.profile.referenceArt,`/cards/cropped/${id}.jpg`);
+    effect.update(.12);
+    const arrow=effect.group.getObjectByName('archery-arrow-head');
+    if(arrow){
+      const early=arrow.position.clone();effect.update(.48);assert.ok(arrow.position.x>early.x);
+      effect.update(.7);assert.equal(arrow.visible,false);assert.equal(effect.group.getObjectByName('archery-arrow-impact').visible,true);
+    }
+    effect.dispose();
+  }
+});
+
 test('known attacks have different silhouettes and real travel from their public source to target', () => {
   const shapes = new Set();
   for (const [id, shape, motif] of attacks) {

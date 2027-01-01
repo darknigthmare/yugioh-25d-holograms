@@ -1,0 +1,51 @@
+{
+  "url": "http://127.0.0.1:5295/",
+  "width": 390,
+  "height": 820,
+  "proofFixture": "/workspace/v46-qa/soul-proofs.json",
+  "winsFixture": "/workspace/v46-qa/soul-circuit.json",
+  "qaUse": "read-only getGame/checkpoint; no finishDuel or outcome changes",
+  "driverNote": "3D uses walk before map and archived intro:false may replay prologue; QA navigation adapted without changing fixtures",
+  "archivedProofReplayed": true,
+  "mission": "soul-solomon-toon-v47-tribute-investment",
+  "opponent": "MAXIMILLION PEGASUS (IA)",
+  "runtime": {
+    "engine": "ocgcore-wasm",
+    "errors": [],
+    "prompt": true,
+    "life": [
+      8000,
+      7000
+    ]
+  },
+  "launchedNewToonEncounter": true,
+  "nativeSurrender": true,
+  "sameCaptiveAfterReturn": "solomon",
+  "unreleasedAfterDefeat": true,
+  "rematchAvailable": true,
+  "defeatRecord": {
+    "id": "soul-solomon-toon-v47-tribute-investment",
+    "stake": 0,
+    "resultId": "980652e4-c93a-4c28-baf8-ea8879f6fcfe",
+    "winner": "opponent"
+  },
+  "preservedBookmark": true,
+  "postImportView": "film",
+  "importedNativeWins": 3,
+  "legacyWinIds": [
+    "soul-solomon-tribute-investment",
+    "soul-mokuba-ritual-balance",
+    "soul-kaiba-three-dragons"
+  ],
+  "rescued": [
+    "solomon",
+    "mokuba",
+    "kaiba"
+  ],
+  "legacyMigrationRestored3of3": true,
+  "rescueFlagsNotForged": true,
+  "passed": true,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "failedRequests": []
+}

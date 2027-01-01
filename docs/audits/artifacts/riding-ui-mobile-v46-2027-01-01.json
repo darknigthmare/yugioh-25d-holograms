@@ -1,0 +1,114 @@
+[
+  {
+    "width": 390,
+    "height": 820,
+    "views": [
+      {
+        "machine": "yusei-go",
+        "angle": 0,
+        "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+      },
+      {
+        "machine": "yusei-go",
+        "angle": 1,
+        "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+      },
+      {
+        "machine": "yusei-go",
+        "angle": 2,
+        "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+      },
+      {
+        "machine": "yusei-go",
+        "angle": 3,
+        "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+      },
+      {
+        "machine": "blackbird",
+        "angle": 0,
+        "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+      },
+      {
+        "machine": "blackbird",
+        "angle": 1,
+        "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+      },
+      {
+        "machine": "blackbird",
+        "angle": 2,
+        "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+      },
+      {
+        "machine": "blackbird",
+        "angle": 3,
+        "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+      },
+      {
+        "machine": "delta-eagle",
+        "angle": 0,
+        "dimensions": "L 3,29 m · l 1,73 m · h 1,56 m"
+      },
+      {
+        "machine": "delta-eagle",
+        "angle": 1,
+        "dimensions": "L 3,29 m · l 1,73 m · h 1,56 m"
+      },
+      {
+        "machine": "delta-eagle",
+        "angle": 2,
+        "dimensions": "L 3,29 m · l 1,73 m · h 1,56 m"
+      },
+      {
+        "machine": "delta-eagle",
+        "angle": 3,
+        "dimensions": "L 3,29 m · l 1,73 m · h 1,56 m"
+      },
+      {
+        "machine": "trinidart-ouroboros",
+        "angle": 0,
+        "dimensions": "L 8,11 m · l 4,26 m · h 2,36 m"
+      },
+      {
+        "machine": "trinidart-ouroboros",
+        "angle": 1,
+        "dimensions": "L 8,11 m · l 4,26 m · h 2,36 m"
+      },
+      {
+        "machine": "trinidart-ouroboros",
+        "angle": 2,
+        "dimensions": "L 8,11 m · l 4,26 m · h 2,36 m"
+      },
+      {
+        "machine": "trinidart-ouroboros",
+        "angle": 3,
+        "dimensions": "L 8,11 m · l 4,26 m · h 2,36 m"
+      },
+      {
+        "machine": "bloody-kiss",
+        "angle": 0,
+        "dimensions": "L 2,39 m · l 1,54 m · h 1,24 m"
+      },
+      {
+        "machine": "bloody-kiss",
+        "angle": 1,
+        "dimensions": "L 2,39 m · l 1,54 m · h 1,24 m"
+      },
+      {
+        "machine": "bloody-kiss",
+        "angle": 2,
+        "dimensions": "L 2,39 m · l 1,54 m · h 1,24 m"
+      },
+      {
+        "machine": "bloody-kiss",
+        "angle": 3,
+        "dimensions": "L 2,39 m · l 1,54 m · h 1,24 m"
+      }
+    ],
+    "lessons": 10,
+    "retry": true,
+    "completionPersists": true,
+    "savesPreserved": true,
+    "keyboardButtons": false,
+    "errors": []
+  }
+]

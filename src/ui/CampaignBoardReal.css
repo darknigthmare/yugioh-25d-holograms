@@ -1,0 +1,359 @@
+/* Campaign matches share the duel camera. Keep the score, phase controls
+   and playable hand clear of the board on compact displays. */
+.app-container.venue-board.real-duel-view-active {
+  --campaign-camera-button: 43px;
+}
+
+/* One row of camera buttons, including the optional cast switch. The
+   adapter measures the full scene, so this strip is included in framing. */
+.venue-board.real-duel-view-active .real-duel-camera-controls {
+  top:4px;
+  left:50%;
+  transform:translateX(-50%);
+  width:min(calc(100% - 8px),548px);
+  max-width:none;
+  padding:3px;
+  gap:3px;
+  border-radius:5px;
+  background:#07172af2;
+  box-shadow:0 3px 14px #01061970;
+}
+.venue-board.real-duel-view-active .real-duel-camera-title {
+  color:var(--flag);
+  font:750 11px/1 var(--board-type);
+}
+.venue-board.real-duel-view-active .real-duel-camera-button {
+  flex:1 1 0;
+  min-height:44px;
+  min-width:0;
+  padding:2px 0;
+  white-space:nowrap;
+  font:750 clamp(9px,2.52vw,12px)/1 var(--board-type);
+  letter-spacing:0;
+  border-radius:4px;
+  color:#d5e5f4;
+}
+.venue-board.real-duel-view-active .real-duel-cast {
+  flex:0 0 var(--campaign-camera-button);
+  border-left-color:var(--flag);
+  color:var(--flag);
+  font-size:12px;
+}
+.venue-board.real-duel-view-active .real-duel-camera-button[aria-pressed=true] {
+  background:#154b5b;
+  color:white;
+}
+.venue-board.real-duel-view-active .real-duel-cast[aria-pressed=true] {
+  background:#403322;
+  border-color:var(--flag);
+  box-shadow:inset 0 -3px var(--flag);
+}
+.venue-board.real-duel-view-active .real-duel-context-notice {top:60px}
+
+/* Center short hands. Long hands must still scroll to the first card. */
+.venue-board.real-duel-view-active .real-duel-css3d-root #player-hand {
+  justify-content:flex-start;
+  justify-content:safe center;
+  padding-inline:10px;
+}
+/* Coplanar wrappers compete with their own children for CSS3D pointer
+   hits on oblique views. Only the original zones and piles need hits. */
+.venue-board.real-duel-view-active .real-duel-css3d-root #duel-board,
+.venue-board.real-duel-view-active .real-mode :is(.board-half,.zones-row) {
+  pointer-events:none !important;
+}
+.venue-board.real-duel-view-active .real-mode :is(.card-zone,.deck-zone,.graveyard-zone,.banished-zone,.extra-deck-zone) {
+  pointer-events:auto;
+}
+.venue-board.real-duel-view-active .real-duel-css3d-root #player-hand:not(:has(.hand-card-wrapper:nth-child(6))) {
+  height:310px;
+  clip-path:inset(45px 0 0);
+}
+.venue-board.real-duel-view-active .real-duel-css3d-root #player-hand:not(:has(.hand-card-wrapper:nth-child(6))) .hand-card-wrapper {
+  flex-basis:170px;
+  width:170px;
+  height:245px;
+}
+.venue-board.real-duel-view-active .real-duel-css3d-root #player-hand .hand-card-wrapper:hover {
+  margin-right:0;
+  transform:translateY(-2px);
+  filter:drop-shadow(0 0 7px var(--flag));
+}
+/* The native effect selector belongs to the printed card. Its original
+   negative offset is outside the scrolling console and clips on touch. */
+.venue-board.real-duel-view-active #player-hand .hand-card-actions {
+  inset:4px 5px auto;
+  min-width:0;
+  transform:none;
+  padding:0;
+  font:750 22px/1 var(--board-type);
+}
+.app-container.venue-board.real-duel-view-active #action-modal.board-action-prompt {
+  height:auto;
+  padding:7px;
+  border-radius:5px;
+}
+.venue-board.real-duel-view-active #action-modal.board-action-prompt .modal-title {
+  font:750 12px/1.2 var(--board-type);
+  overflow-wrap:anywhere;
+}
+.venue-board.real-duel-view-active #action-modal.board-action-prompt .modal-content {border-radius:0}
+.venue-board.real-duel-view-active #action-modal.board-action-prompt .modal-actions {gap:4px}
+.venue-board.real-duel-view-active #action-modal.board-action-prompt .btn {
+  font:750 11px/1.2 var(--board-type);
+  flex:1 1 43%;
+  padding:3px;
+}
+.venue-board.real-duel-view-active #action-modal.board-action-prompt #btn-action-cancel {margin-top:4px;width:100%}
+@media (max-width:1050px) {
+  .app-container.venue-board.real-duel-view-active {
+    --score-h:129px;
+    --actions-h:84px;
+    grid-template-rows:auto clamp(240px,calc(100dvh - var(--score-h) - var(--actions-h)),790px) auto auto auto;
+  }
+  .app-container.venue-board.real-duel-view-active #parallax-container {
+    height:100%;
+    min-height:0;
+  }
+  .venue-board.real-duel-view-active .real-mode .card-zone:not(:focus-within,:hover) .holo-stat-atkdef {
+    display:grid;
+    gap:0;
+  }
+  .venue-board.real-duel-view-active .real-mode .card-zone:not(:focus-within,:hover) .holo-value {
+    font:850 29px/1 var(--board-type);
+  }
+  .venue-board.real-duel-view-active .real-mode .card-zone:not(:focus-within,:hover) .wide-value {font-size:23px}
+  .venue-board.real-duel-view-active .real-mode .card-zone:not(:focus-within,:hover) .holo-stats {
+    transform:translateX(-50%) translateZ(55px) rotateX(17deg);
+  }
+  .venue-board.real-duel-view-active .real-mode .card-zone:is(:focus-within,:hover) .holo-stats {
+    transform:translateX(-50%) translateY(-196px) rotateX(27deg) translateY(-100%) scale(2.25);
+  }
+  .app-container.venue-board.real-duel-view-active .battle-aim:not([hidden]) {
+    grid-area:3/1;
+    margin:3px 0;
+    border-radius:5px;
+  }
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) .bottom-bar {grid-row:4}
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) .sidebar-left {grid-row:5}
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) .sidebar-right {grid-row:6}
+}
+@media (max-width:600px) {
+  .app-container.venue-board.real-duel-view-active {
+    --score-h:155px;
+    --actions-h:110px;
+  }
+  .venue-board.real-duel-view-active #campaign-duel-status {max-width:none}
+  .venue-board.real-duel-view-active .header-bar .player-label {font-size:clamp(10px,2.65vw,12px)}
+  .venue-board.real-duel-view-active .header-bar .lp-value {font-size:clamp(21px,5.6vw,25px)}
+  .venue-board.real-duel-view-active #btn-attack-direct:not([hidden])::before {
+    font-size:clamp(9px,2.4vw,10px);
+    padding:1px;
+    line-height:1;
+  }
+  .venue-board.real-duel-view-active .phase-indicator-box {
+    grid-template-columns:repeat(3,minmax(0,.72fr)) repeat(3,minmax(0,1fr));
+  }
+}
+@media (max-width:479px), (max-width:1050px) and (min-height:601px) {
+  .app-container.venue-board.real-duel-view-active:has(#action-modal:not(.hidden)) {--actions-h:127px}
+  .venue-board.real-duel-view-active #action-modal.board-action-prompt .modal-content {
+    display:grid;
+    grid-template-columns:1fr 1fr .73fr;
+    gap:4px;
+  }
+  .venue-board.real-duel-view-active #action-modal.board-action-prompt :is(.modal-title,.modal-text) {
+    grid-column:1/-1;
+    margin:0;
+  }
+  .venue-board.real-duel-view-active #action-modal.board-action-prompt .modal-actions {display:contents}
+  .venue-board.real-duel-view-active #action-modal.board-action-prompt #btn-action-cancel {margin:0}
+  /* A prompt with hand choices must leave those cards and their targets
+     visible. Resize the stage so the camera frames the actual free area. */
+  .app-container.venue-board.real-duel-view-active:has(#board-decision-prompt:not(.hidden)) {
+    --actions-h:clamp(140px,30dvh,224px);
+  }
+  .app-container.venue-board.real-duel-view-active .sidebar-left #board-decision-prompt {
+    top:auto;
+    bottom:max(4px,env(safe-area-inset-bottom,0px));
+    max-height:calc(var(--actions-h) - 6px);
+    border-radius:5px;
+    padding:6px;
+  }
+}
+@media (min-width:1051px) {
+  .app-container.venue-board.real-duel-view-active #action-modal.board-action-prompt {
+    position:relative;
+    grid-area:2/3;
+    align-self:start;
+    width:auto;
+    margin:10px 6px;
+    inset:auto;
+    transform:none;
+    max-height:calc(100% - 20px);
+  }
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) {
+    grid-template-rows:80px minmax(0,1fr) auto auto;
+  }
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) :is(.field-container,.sidebar-left) {grid-row:2/5}
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) .bottom-bar {grid-row:4}
+  .app-container.venue-board.real-duel-view-active .battle-aim:not([hidden]) {grid-area:3/3}
+}
+
+/* On short landscape displays, dock the existing controls next to the
+   field. The journal and inspector still follow it in the document. */
+@media (min-width:480px) and (max-width:1050px) and (max-height:600px) {
+  .app-container.venue-board.real-duel-view-active {
+    --score-h:clamp(58px,15dvh,66px);
+    --menu-h:100px;
+    --rail:clamp(180px,27vw,238px);
+    grid-template-columns:minmax(0,1fr) var(--rail);
+    grid-template-rows:var(--score-h) var(--menu-h) minmax(calc(100dvh - var(--score-h) - var(--menu-h)),auto) auto auto auto;
+  }
+  .app-container.venue-board.real-duel-view-active :is(.header-bar,.bottom-bar) {display:contents}
+  .app-container.venue-board.real-duel-view-active #parallax-container {grid-area:2/1/4/2}
+  .app-container.venue-board.real-duel-view-active .sidebar-left #board-decision-prompt,
+  .app-container.venue-board.real-duel-view-active #action-modal.board-action-prompt {
+    inset:calc(var(--score-h) + 3px) 4px auto auto;
+    width:calc(var(--rail) - 8px);
+    max-height:calc(100dvh - var(--score-h) - 7px);
+    padding:6px;
+    border-radius:5px;
+    background:#081728;
+  }
+  .venue-board.real-duel-view-active .board-decision-heading {overflow-wrap:anywhere}
+  .venue-board.real-duel-view-active :is(.board-decision-actions,.board-decision-description) {gap:4px}
+  .venue-board.real-duel-view-active .board-decision-actions .btn {padding:3px;flex-grow:1}
+  .venue-board.real-duel-view-active #action-modal.board-action-prompt .btn {flex-basis:100%}
+  .venue-board.real-duel-view-active .real-duel-camera-title {display:none}
+  .venue-board.real-duel-view-active .real-duel-camera-button {font-size:clamp(9px,1.63vw,12px)}
+  .venue-board.real-duel-view-active .title-container {
+    grid-area:1/2;
+    align-self:center;
+    padding:3px 6px;
+    min-width:0;
+  }
+  .venue-board.real-duel-view-active #campaign-duel-status {
+    font-size:clamp(10px,1.43vw,12px);
+    line-height:1.2;
+    margin:0;
+  }
+  .app-container.venue-board.real-duel-view-active .header-bar .header-controls {
+    grid-area:2/2;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:4px;
+    padding:4px;
+  }
+  .app-container.venue-board.real-duel-view-active .header-controls .btn {
+    min-width:0;
+    padding:3px;
+    font-size:clamp(10px,1.43vw,12px);
+    letter-spacing:0;
+  }
+  .app-container.venue-board.real-duel-view-active .scoreboard {
+    grid-area:1/1;
+    z-index:15;
+    padding:2px 6px;
+    gap:6px;
+    background:linear-gradient(112deg,#18334d,#061223);
+    border-bottom:1px solid var(--deck-trim);
+  }
+  .app-container.venue-board.real-duel-view-active .player-score {
+    --portrait:clamp(34px,6.6vw,51px);
+    flex:1;
+    display:grid;
+    grid-template-columns:var(--portrait) minmax(0,1fr);
+    gap:1px 5px;
+    min-width:0;
+    padding:0;
+  }
+  .app-container.venue-board.real-duel-view-active .player-score.player {grid-template-columns:minmax(0,1fr) var(--portrait)}
+  .venue-board.real-duel-view-active .player-score::before {grid-column:1;grid-row:1/3}
+  .venue-board.real-duel-view-active .player-score.player::before {grid-column:2}
+  .app-container.venue-board.real-duel-view-active .duelist-identity {
+    grid-row:1;
+    text-align:center;
+    max-width:none;
+    gap:0;
+  }
+  .venue-board.real-duel-view-active .player-score :is(.player-label,.duel-hand-total) {
+    font-size:clamp(10px,1.35vw,11px);
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+  }
+  .app-container.venue-board.real-duel-view-active .lp-display-wrapper {grid-row:2;width:100%}
+  .venue-board.real-duel-view-active .header-bar .lp-value {font-size:21px}
+  .venue-board.real-duel-view-active .duel-life-track {height:4px;margin-top:1px}
+  .venue-board.real-duel-view-active .duel-turn {padding-inline:1px;min-width:52px;font-size:10px}
+  .venue-board.real-duel-view-active .duel-turn strong {font-size:11px}
+  .venue-board.real-duel-view-active .duel-life-change {top:auto;bottom:100%;font-size:11px}
+  .venue-board.real-duel-view-active #btn-attack-direct:not([hidden]) {
+    padding:1px 0 0 calc(var(--portrait) + 3px);
+    align-items:flex-start;
+  }
+  .venue-board.real-duel-view-active #btn-attack-direct:not([hidden])::before {
+    content:"ATTAQUE DIRECTE";
+    font-size:9px;
+    padding:2px 1px;
+    white-space:normal;
+  }
+  .app-container.venue-board.real-duel-view-active .command-panel {
+    grid-area:3/2;
+    grid-template-columns:minmax(0,1fr);
+    align-self:stretch;
+    align-content:center;
+    gap:4px;
+    min-width:0;
+    padding:4px;
+    background:#091a2c;
+  }
+  .app-container.venue-board.real-duel-view-active .command-panel .phase-indicator-box {
+    grid-template-columns:repeat(3,minmax(0,.64fr)) repeat(3,minmax(0,1fr));
+    gap:1px;
+    padding:2px;
+  }
+  .venue-board.real-duel-view-active .command-panel .phase-step {min-height:34px}
+  .app-container.venue-board.real-duel-view-active .command-actions {gap:4px}
+  .app-container.venue-board.real-duel-view-active .command-actions .btn {
+    flex-basis:40%;
+    font-size:clamp(10px,1.4vw,12px);
+    padding:3px;
+    letter-spacing:0;
+  }
+  .app-container.venue-board.real-duel-view-active .battle-aim:not([hidden]) {grid-area:3/2}
+  .app-container.venue-board.real-duel-view-active:has(.battle-aim:not([hidden])) .command-panel {
+    grid-area:4/1/auto/-1;
+    grid-template-columns:1fr 1fr 1.65fr;
+  }
+  .app-container.venue-board.real-duel-view-active .sidebar-left {grid-column:1/-1;grid-row:5}
+  .app-container.venue-board.real-duel-view-active .sidebar-right {grid-column:1/-1;grid-row:6}
+}
+@media (min-width:1051px), (min-width:480px) and (max-height:600px) {
+  .app-container.venue-board.real-duel-view-active .battle-aim:not([hidden]) {
+    align-self:center;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    width:calc(100% - 12px);
+    gap:4px;
+    margin:0 0 5px;
+    padding:4px;
+    border-radius:5px;
+  }
+  .venue-board.real-duel-view-active .battle-aim-summary {grid-row:1;grid-column:1/-1}
+  .venue-board.real-duel-view-active .battle-aim-target {font-size:11px}
+  .venue-board.real-duel-view-active .battle-aim-stats {font-size:13px}
+  .venue-board.real-duel-view-active .battle-aim button {min-width:0;padding:1px;font-size:11px}
+  .venue-board.real-duel-view-active .battle-aim :is(.battle-aim-next,.battle-aim-prev,.battle-aim-cancel) {font-size:20px}
+  .venue-board.real-duel-view-active .battle-aim-attack {grid-column:1/3}
+  .venue-board.real-duel-view-active .battle-aim:has(.battle-aim-next[hidden]) .battle-aim-street {grid-column:1/-1}
+}
+@media (min-width:480px) and (max-width:1050px) and (max-height:355px) {
+  .app-container.venue-board.real-duel-view-active .command-actions .btn {
+    flex:1 1 25%;
+    padding:1px;
+    font-size:9px;
+  }
+  .venue-board.real-duel-view-active #btn-native-actions span span {display:none}
+}

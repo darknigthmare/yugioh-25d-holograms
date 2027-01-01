@@ -1,4 +1,6 @@
+import { createModelScreenLod } from './ModelScreenLod.js';
 import * as THREE from 'three';
+import { skyLight } from './SkyRadiance.js';
 import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from '../content/DuelistAvatarCatalog.js';
 import { normalizeAvatarPreviewAngle, getAvatarPreviewDragRotation, getAvatarPreviewKeyAction } from './DuelistAvatarPreviewLifecycle.js';
@@ -45,6 +47,8 @@ export class DuelistAvatarPreview3D {
       this.scene.add(new THREE.HemisphereLight('#eef2ff', '#262c38', 1.45));
       const key = new THREE.DirectionalLight('#ffffff', 2.9);
       key.position.set(-4, 8, 8);
+      this.radiance=skyLight(this.scene,{gain:.76,canvas:this.renderer.domElement});
+      this.radiance?.update(key.position,0,false,true);
       key.castShadow = true;
       key.shadow.mapSize.set(512, 512);
       key.shadow.camera.left = -6;
@@ -178,6 +182,7 @@ export class DuelistAvatarPreview3D {
     if (this.disposed) return false;
     const avatar = getDuelistAvatar(typeof id === 'string' ? id : id?.id) || getDuelistAvatar(DEFAULT_DUELIST_AVATAR_ID);
     if (avatar.id === this.avatarId && this.model) return true;
+    this.lod?.dispose();
     this.model?.dispose();
     this.model = null;
     this.avatarId = avatar.id;
@@ -190,6 +195,7 @@ export class DuelistAvatarPreview3D {
     const extentX = Math.max(Math.abs(bounds.min.x), Math.abs(bounds.max.x));
     const extentZ = Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z));
     this.radius = Math.max(1, Math.hypot(extentX, size.y / 2, extentZ));
+    this.lod = createModelScreenLod(this.model.group, this.target, this.radius);
     this.floor.position.y = bounds.min.y - .08;
     this.ring.position.y = bounds.min.y + .006;
     this.ring.material.color.set(avatar.visual.accentColor);
@@ -240,12 +246,14 @@ export class DuelistAvatarPreview3D {
     this.model.group.rotation.y = this.angle;
     this.model.group.updateMatrixWorld(true);
     this.host.dataset.duelistAvatarAngle = String(Math.round(this.angle * 180 / Math.PI));
+    this.lod?.update(this.camera, this.renderer.domElement.height);
     this.renderer.render(this.scene, this.camera);
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.radiance?.dispose();
     this._stopFrames();
     this.resizeObserver?.disconnect();
     this.intersectionObserver?.disconnect();
@@ -256,6 +264,7 @@ export class DuelistAvatarPreview3D {
       try { this.host.releasePointerCapture?.(this.pointer.id); } catch { /* Already released by the browser. */ }
       this.pointer = null;
     }
+    this.lod?.dispose();
     this.model?.dispose();
     this.model = null;
     for (const mesh of [this.floor, this.ring]) { mesh?.geometry.dispose(); mesh?.material.dispose(); }

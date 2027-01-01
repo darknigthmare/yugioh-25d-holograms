@@ -7,6 +7,9 @@ const compoundRaces = Object.freeze({
   HIGHDRAGON: 'High Dragon', OMEGAPSYCHIC: 'Omega Psychic', CELESTIALWARRIOR: 'Celestial Warrior'
 });
 const title = name => name.toLowerCase().replace(/(^|_)([a-z])/g, (_, separator, letter) => `${separator ? '-' : ''}${letter.toUpperCase()}`);
+const monsterLabels = ['FUSION', 'RITUAL', 'SYNCHRO', 'XYZ', 'PENDULUM', 'LINK', 'TUNER', 'TOKEN',
+  'TRAPMONSTER', 'FLIP', 'SPIRIT', 'UNION', 'GEMINI', 'TOON', 'EFFECT', 'NORMAL']
+  .map(name => [OcgType[name], name === 'TRAPMONSTER' ? 'Trap' : title(name)]);
 
 export function nativeCardKind(type) {
   return type & OcgType.MONSTER ? 'monster' : type & OcgType.SPELL ? 'spell' : type & OcgType.TRAP ? 'trap' : null;
@@ -17,22 +20,29 @@ export function nativeCardTypeLabel(type) {
   if (kind === 'spell') return 'Spell Card';
   if (kind === 'trap') return 'Trap Card';
   if (kind !== 'monster') return '';
-  return `${['FUSION', 'RITUAL', 'SYNCHRO', 'XYZ', 'PENDULUM', 'LINK', 'TUNER', 'TOKEN', 'TRAPMONSTER', 'FLIP', 'SPIRIT', 'UNION', 'GEMINI', 'TOON', 'EFFECT', 'NORMAL']
-    .filter(name => type & OcgType[name]).map(name => name === 'TRAPMONSTER' ? 'Trap' : title(name)).join(' ')} Monster`.trim();
+  let label = '';
+  for (const [bit, name] of monsterLabels) if (type & bit) label += name + ' ';
+  return label + 'Monster';
 }
 
-function maskName(value, names, format) {
-  if (value == null) return '';
-  let mask;
-  try { mask = BigInt(value); } catch { return ''; }
-  const entries = Object.entries(names).filter(([, code]) => typeof code === 'number' || typeof code === 'bigint');
-  const exact = entries.find(([, code]) => BigInt(code) === mask);
-  if (exact) return format(exact[0]);
-  return entries.filter(([, code]) => {
+// Build the two finite dictionaries once. Keep the native bit width and the
+// original enum order when an effect gives a card several characteristics.
+function maskName(names, format) {
+  const exact = new Map([[0n, '']]), bits = [];
+  for (const [name, code] of Object.entries(names)) {
+    if (typeof code !== 'number' && typeof code !== 'bigint') continue;
     const bit = BigInt(code);
-    return bit > 0n && (bit & (bit - 1n)) === 0n && (mask & bit) !== 0n;
-  }).map(([name]) => format(name)).join(' / ');
+    const label = format(name);
+    exact.set(bit, label);
+    if (bit > 0n && (bit & (bit - 1n)) === 0n) bits.push([bit, label]);
+  }
+  return value => {
+    if (value == null) return '';
+    let mask;
+    try { mask = BigInt(value); } catch { return ''; }
+    return exact.get(mask) ?? bits.filter(([bit]) => mask & bit).map(([, label]) => label).join(' / ');
+  };
 }
 
-export const nativeRaceName = value => maskName(value, OcgRace, name => compoundRaces[name] || title(name));
-export const nativeAttributeName = value => maskName(value, OcgAttribute, title);
+export const nativeRaceName = maskName(OcgRace, name => compoundRaces[name] || title(name));
+export const nativeAttributeName = maskName(OcgAttribute, title);

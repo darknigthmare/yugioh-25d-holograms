@@ -1,0 +1,36 @@
+{
+  "width": 1280,
+  "heldEnterRepeats": 3,
+  "relayStayedPrivate": true,
+  "repeatedSpacePrevented": true,
+  "deliberateClaimWorks": true,
+  "heldSpaceEndsOnce": true,
+  "invalidResume": [
+    {
+      "case": "invalid-json",
+      "visibleError": true,
+      "originalPreserved": true
+    },
+    {
+      "case": "wrong-format",
+      "visibleError": true,
+      "originalPreserved": true
+    },
+    {
+      "case": "empty",
+      "visibleError": true,
+      "originalPreserved": true
+    },
+    {
+      "case": "removed-after-lobby",
+      "visibleError": true,
+      "originalPreserved": true
+    },
+    {
+      "case": "storage-read-denied",
+      "visibleError": true,
+      "originalPreserved": true
+    }
+  ],
+  "errors": []
+}

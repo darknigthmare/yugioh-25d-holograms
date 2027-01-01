@@ -1,0 +1,165 @@
+{
+  "version": 46,
+  "date": "2027-01-01",
+  "baselineCommit": "894fd6b2157d62402bcccf3a1e157c9205c6ed0b",
+  "scope": "Soul rescues, optional Domino route, confirmed-combat projection and Riding tools",
+  "certifiedVisualFidelity1to1": false,
+  "newPlayableCards": 0,
+  "soul": {
+    "canonicalCaptives": 3,
+    "nativeTrainingCombinations": 3,
+    "nativeRescuesWon": 3,
+    "nativeTurns": 27,
+    "nativeRestoredSteps": 235,
+    "narrativeSealsOutsideDeck": true,
+    "trainingNeverFreesFriend": true,
+    "compiledSurrenderRematchAndImport": true,
+    "compiledNativeAttackAndLargeReplay": true,
+    "largeProjectionScale": 3.2,
+    "humanAndConsoleScalePreserved": true
+  },
+  "domino": {
+    "places": 7,
+    "pairwisePaths": 49,
+    "visuallyConsultedReferences": 6,
+    "nativeExhibitionSites": 3,
+    "collisionControllerRouteMeters": 375.662,
+    "walkSpeedMetersPerSecond": 4.08,
+    "guidedSpeedMetersPerSecond": 4.77,
+    "durationIsCalculatedNotHumanTiming": true,
+    "ldmRevision": "027a64122f07f68fec7fc7a672990c8b4e0202de",
+    "ldmStatus": "within_model",
+    "geographyCompressedAndAdapted": true,
+    "kaibaCorpVisualProvisional": true,
+    "differentPlacePaths": 42,
+    "samePlacePositions": 7
+  },
+  "riding": {
+    "availableModels": 87,
+    "identifiedVariants": 89,
+    "inventoryPercent": 97.75,
+    "inspectionAnglesPerModel": 4,
+    "geometricFramesChecked": 1392,
+    "appViewsChecked": 40,
+    "didacticLessons": 10,
+    "nativeSpeedWorldAvailable": false,
+    "modeSpeedIsThreeColumnSpeedDuel": true
+  },
+  "tag": {
+    "capabilityProbeOnly": true,
+    "decks": 4,
+    "turns": 9,
+    "teamSwapMessagesWithoutRelay": 8,
+    "playableFourSeatClient": false
+  },
+  "unchangedGlobalAssets": {
+    "localFieldImages": {
+      "present": 339,
+      "total": 344,
+      "percent": 98.55
+    },
+    "localCardFacesOrIllustrations": {
+      "present": 498,
+      "total": 14356,
+      "percent": 3.47
+    },
+    "tokenOwnIllustrations": {
+      "present": 143,
+      "total": 240,
+      "percent": 59.58
+    }
+  },
+  "validation": {
+    "build": {
+      "passed": true,
+      "seconds": 7.09,
+      "warnings": [
+        "Runtime WASM URL resolution",
+        "Some chunks exceed 500 kB"
+      ]
+    },
+    "fieldAssetsPassed": true,
+    "localTestRunsOverlapDoNotSum": [
+      {
+        "name": "Targeted final units",
+        "pass": 31,
+        "fail": 0
+      },
+      {
+        "name": "Arena physical scale",
+        "pass": 8,
+        "fail": 0
+      },
+      {
+        "name": "Public rendering regressions",
+        "pass": 37,
+        "fail": 0
+      },
+      {
+        "name": "Campaign header",
+        "pass": 12,
+        "fail": 0
+      },
+      {
+        "name": "Pegasus final matrix bounds",
+        "pass": 1,
+        "fail": 0
+      },
+      {
+        "name": "Latest Riding and Soul regressions",
+        "pass": 7,
+        "fail": 0
+      }
+    ],
+    "compiledAppChecks": [
+      "soul-return",
+      "soul-render"
+    ],
+    "developmentAppChecks": [
+      "soul-ui-flat",
+      "soul-ui-3d",
+      "domino-ui",
+      "domino-memory",
+      "riding-ui-mobile",
+      "riding-ui-desktop"
+    ],
+    "browser": "Chromium with SwiftShader on Linux",
+    "physicalGpuAndSafariMeasured": false,
+    "postPushCI": "See the exact delivery commit checks on draft PR #15",
+    "npmAudit": {
+      "vulnerabilities": 0,
+      "passed": true
+    }
+  },
+  "referenceConsultation": {
+    "newMotorcycleImageCaptureRejectedByAutomaticReview": true,
+    "reason": "Capture considered an asset copy under consultation-only access",
+    "retryOrBypass": false,
+    "newExternalImagesImported": 0
+  },
+  "remaining": [
+    "Verified Toon Decks for Pegasus",
+    "Real native Riding format and verified anime card data/scripts",
+    "Four-seat Tag client",
+    "Domino interiors and aquarium spectacle",
+    "KaibaCorp visual references and final model",
+    "Two Ren motorcycle models",
+    "Measured multiview comparisons before claiming visual 1:1 fidelity"
+  ],
+  "artifacts": {
+    "soul-native": "soul-native-v46-2027-01-01.json",
+    "soul-hearts": "soul-hearts-v46-2027-01-01.json",
+    "soul-return": "soul-return-v46-2027-01-01.json",
+    "soul-render": "soul-render-v46-2027-01-01.json",
+    "soul-ui-flat": "soul-ui-flat-v46-2027-01-01.json",
+    "soul-ui-3d": "soul-ui-3d-v46-2027-01-01.json",
+    "domino-ui": "domino-ui-v46-2027-01-01.json",
+    "domino-memory": "domino-memory-v46-2027-01-01.json",
+    "domino-world-audit": "domino-world-audit-v46-2027-01-01.json",
+    "domino-world-plan": "domino-world-plan-v46-2027-01-01.json",
+    "riding-tools": "riding-tools-v46-2027-01-01.json",
+    "riding-ui-mobile": "riding-ui-mobile-v46-2027-01-01.json",
+    "riding-ui-desktop": "riding-ui-desktop-v46-2027-01-01.json",
+    "tag-capability": "tag-capability-v46-2027-01-01.json"
+  }
+}

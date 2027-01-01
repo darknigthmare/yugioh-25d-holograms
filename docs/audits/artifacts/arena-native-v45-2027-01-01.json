@@ -1,0 +1,52 @@
+[
+  {
+    "tag": "centre-390x820",
+    "site": "centre",
+    "fixture": 0,
+    "camera": [
+      "player",
+      "diagonal-left",
+      "diagonal-right",
+      "console",
+      "overview"
+    ],
+    "recovery": true,
+    "backdrop": {
+      "pixels": 216450,
+      "passthrough": true,
+      "width": 390,
+      "height": 555,
+      "buffer": 0.7027027027027027
+    },
+    "models": 2,
+    "hitChecks": [
+      {
+        "camera": "player",
+        "zones": 32,
+        "cards": 4
+      },
+      {
+        "camera": "diagonal-left",
+        "zones": 32,
+        "cards": 4
+      },
+      {
+        "camera": "diagonal-right",
+        "zones": 32,
+        "cards": 4
+      },
+      {
+        "camera": "console",
+        "zones": 32,
+        "cards": 4
+      },
+      {
+        "camera": "overview",
+        "zones": 32,
+        "cards": 4
+      }
+    ],
+    "submitted": 1,
+    "impact": true
+  }
+]

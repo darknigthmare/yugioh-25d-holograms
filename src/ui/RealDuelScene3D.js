@@ -1,11 +1,18 @@
 import * as THREE from 'three';
+import { lightArenaSurfaces } from './ArenaAtmosphere.js';
+import { createArenaBloom, markEmitters } from './ArenaBloom.js';
+import { detailPlatform } from './ArenaSurface.js';
+import { skyLight } from './SkyRadiance.js';
+import { consoleEdge,lifeDisplay,tableTrim } from './ArenaInlay.js';
+import { adaptiveBuffer, AdaptiveQuality, atmosphereEnabled, surfaceEnabled, resolutionMode } from './ArenaBenchmark.js';
 import {
   normalizeRealDuelCameraPreset,
   resolveRealDuelCameraPose
 } from './RealDuelCameraPresets.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
+import { BoardEffectBatches } from './BoardEffectBatches.js';
 import { createBoardEffect3D } from './BoardEffect3D.js';
-import { createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
+import { bindZonePoseInstances, createHologramPoseAnimation, installHologramPoseRig } from './HologramPoseAnimation.js';
 import { createDuelistGestureController } from './DuelistAvatarGestures.js';
 import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 
@@ -278,6 +285,7 @@ function disposeObject3D(root) {
   const materials = new Set();
   const textures = new Set();
   root?.traverse?.(object => {
+    if (object.isInstancedMesh) object.dispose();
     if (object.geometry) geometries.add(object.geometry);
     for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
       if (material) materials.add(material);
@@ -285,6 +293,40 @@ function disposeObject3D(root) {
   });
   geometries.forEach(geometry => geometry.dispose?.());
   materials.forEach(material => disposeMaterial(material, textures));
+}
+
+// Only the platform, rails and consoles cast shadows. Projecting their
+// corners onto y = -.64 fits x [-7.99,8.93], z [-16.98,13.74]. Preserve
+// the original triangles (and shadow interpolation) but skip expensive
+// shadow comparisons outside their projected footprint, with a PCF margin.
+function clipArenaGround(ground) {
+  const size = new THREE.Vector2(), point = new THREE.Vector3(), old = new THREE.Vector4();
+  let clipped = false;
+  ground.onBeforeRender = (renderer, scene, camera) => {
+    if (renderer.getRenderTarget() || renderer.getScissorTest()) return;
+    renderer.getSize(size);
+    let left = size.x, bottom = size.y, right = 0, top = 0;
+    for (const x of [-8.5, 9.5]) for (const z of [-17.5, 14.25]) {
+      point.set(x, ground.position.y, z).project(camera);
+      if (point.z > 1 || point.z < -1) return;
+      const sx = (point.x + 1) * size.x * .5, sy = (point.y + 1) * size.y * .5;
+      left = Math.min(left, Math.max(0, Math.floor(sx)-2));
+      right = Math.max(right, Math.min(size.x, Math.ceil(sx)+2));
+      bottom = Math.min(bottom, Math.max(0, Math.floor(sy)-2));
+      top = Math.max(top, Math.min(size.y, Math.ceil(sy)+2));
+    }
+    if ((right-left)*(top-bottom) >= .95 * size.x * size.y || right <= left || top <= bottom) return;
+    renderer.getScissor(old);
+    renderer.setScissor(left,bottom,right-left,top-bottom);
+    renderer.setScissorTest(true);
+    clipped = true;
+  };
+  ground.onAfterRender = renderer => {
+    if (!clipped) return;
+    renderer.setScissorTest(false);
+    renderer.setScissor(old);
+    clipped = false;
+  };
 }
 
 // Card faces, upright illustrations and statistics belong to the shared
@@ -300,7 +342,7 @@ function createZonePulse(defense) {
     new Float32Array(geometry.getAttribute('position').count), 1
   ));
   const material = new THREE.MeshBasicMaterial({
-    color: defense ? '#82e3ff' : '#f4db95', transparent: true, opacity: .8,
+    color: defense ? '#82e3ff' : '#f4db95', transparent: true, opacity: .8, forceSinglePass: true,
     depthWrite: false, side: THREE.DoubleSide
   });
   const ring = new THREE.Mesh(geometry, material);
@@ -362,6 +404,14 @@ export class RealDuelScene3D {
     this.hostElement = options.hostElement || null;
     this.rendererFactory = options.rendererFactory
       || (rendererOptions => new THREE.WebGLRenderer(rendererOptions));
+    this.atmosphere = options.atmosphere ?? atmosphereEnabled(this.windowRef);
+    this.eco = options.eco ?? (resolutionMode(this.windowRef) === 'eco');
+    this.surface = options.surface ?? surfaceEnabled(this.windowRef);
+    this.adaptiveResolution = options.adaptiveResolution === true;
+    this._busyBuffer = false;
+    this._quality = new AdaptiveQuality();
+    this._bufferLevel = 0;
+    this._emitterMaterials = new Set();
     this.pixelRatioLimit = Math.max(1, Number(options.pixelRatioLimit) || 1.75);
     this.root = null;
     this.canvas = null;
@@ -414,6 +464,10 @@ export class RealDuelScene3D {
       }
     };
     this._fieldHolograms = new Map();
+    this._pulseBatches = [];
+    this._pulseAxis = new THREE.Vector3();
+    this._pulseView = new THREE.Matrix4();
+    this._pulseOrigin = new THREE.Vector3();
     this._combatEffects = [];
     this._monsterPoses = new Map();
     this._effectsPausedAt = null;
@@ -424,6 +478,31 @@ export class RealDuelScene3D {
       else if (this.active) this.start();
     };
     this._boundResize = () => this.resize();
+    this._graphicsLost = false;
+    this._boundShadowLoss = () => {
+      this._graphicsLost = true;
+      this.pause();
+      this.setCampaignCast(null);
+      // Detach Three's GPU buffer listeners while they still belong to
+      // this context. Keep the CPU data, materials and animation rigs.
+      this._releaseArenaShadows();
+      this._platformMaterial?.normalMap?.dispose();
+      this._bloom?.dispose();
+      this._bloom = null;
+      const buffers = new Set();
+      this.scene?.traverse(object => {
+        if (object.isInstancedMesh) object.dispose();
+        if (object.geometry) buffers.add(object.geometry);
+      });
+      buffers.forEach(geometry => geometry.dispose());
+    };
+    this._boundShadowRestore = () => {
+      // WebGLRenderer replaces its internal shadow manager on restoration.
+      if (this.disposed || !this._directionalLight) return;
+      this._graphicsLost = false;
+      this._configureArenaShadows(this._width, true);
+      if (this.active && !this.documentRef?.hidden) this.start();
+    };
   }
 
   getCamera() {
@@ -442,7 +521,8 @@ export class RealDuelScene3D {
   setCameraPreset(presetId, options = {}) {
     if (this.disposed) return false;
     const nextPreset = normalizeRealDuelCameraPreset(presetId);
-    const pose = resolveRealDuelCameraPose(nextPreset, this._width);
+    const pose = resolveRealDuelCameraPose(nextPreset, this._width,
+      this.root?.closest?.('.venue-board') ? this._height : undefined,this._campaignLayout);
     const reducedMotion = this.windowRef?.matchMedia?.(
       '(prefers-reduced-motion: reduce)'
     )?.matches === true;
@@ -643,6 +723,7 @@ export class RealDuelScene3D {
   }
 
   _stopFrameLoop() {
+    this._quality.reset();
     this.running = false;
     if (this._frameHandle !== null) {
       const cancel = this.windowRef?.cancelAnimationFrame
@@ -745,9 +826,9 @@ export class RealDuelScene3D {
       this._createRenderer();
       this._createScene();
       this._attachListeners();
-      this.resize();
+      // Set the camera and backing store before the first lit frame.
+      this.resize(undefined, undefined, { render:false });
       this.updateEnvironment(this.environment);
-      this.render();
     } catch (error) {
       this.webglAvailable = false;
       this._destroyRenderer();
@@ -768,6 +849,7 @@ export class RealDuelScene3D {
     if (!renderer?.domElement) {
       throw new Error('The WebGL renderer did not provide a canvas.');
     }
+    this._graphicsLost = false;
     this.renderer = renderer;
     this.canvas = renderer.domElement;
     this.canvas.className = 'real-duel-scene-3d-canvas';
@@ -784,8 +866,8 @@ export class RealDuelScene3D {
     renderer.setPixelRatio?.(
       Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit)
     );
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.canvas.addEventListener?.('webglcontextlost', this._boundShadowLoss);
+    this.canvas.addEventListener?.('webglcontextrestored', this._boundShadowRestore);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
@@ -794,23 +876,55 @@ export class RealDuelScene3D {
     return renderer;
   }
 
+  _releaseArenaShadows() {
+    const shadow = this._directionalLight?.shadow;
+    if (!shadow) return;
+    shadow.dispose();
+    // Three reallocates on the next shadow pass only for a null map.
+    shadow.map = null;
+    shadow.mapPass = null;
+  }
+
+  _configureArenaShadows(width, force = false) {
+    const shadow = this._directionalLight?.shadow;
+    if (!shadow) return;
+    const size = width <= 600 ? 512 : 1024;
+    if (!force && shadow.mapSize.x === size) return;
+    if (shadow.map || shadow.mapPass) this._releaseArenaShadows();
+    shadow.mapSize.set(size, size);
+    // The projected platform and consoles occupy [-12.2,12.6] on both
+    // axes, at depths 12.8–34.1. Leave a margin for the ground shadow.
+    Object.assign(shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 8, far: 44 });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.00025;
+    shadow.normalBias = 0.6 * (28 / size);
+    // Only the static arena casts. Camera moves, emissive signals and
+    // the public event rings never change this light-space depth map.
+    shadow.autoUpdate = false;
+    shadow.needsUpdate = true;
+    if (this.renderer?.shadowMap) {
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+    if (this.root?.dataset) this.root.dataset.shadowMapSize = String(size);
+  }
+
   _createScene() {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
     this._applyCameraPose(
-      resolveRealDuelCameraPose(this.cameraPreset, this._width)
+      resolveRealDuelCameraPose(this.cameraPreset, this._width,
+        this.root?.closest?.('.venue-board') ? this._height : undefined,this._campaignLayout)
     );
 
     this._hemiLight = new THREE.HemisphereLight('#cce7db', '#18221f', 1);
     this.scene.add(this._hemiLight);
     this._directionalLight = new THREE.DirectionalLight('#fff4dc', 2.2);
     this._directionalLight.position.set(-7, 18, 14);
+    this._radiance = skyLight(this.scene,{eco:this.eco||!this.surface,gain:.81,canvas:this.canvas});
+    this._radiance?.update(this._directionalLight.position,0,false,true);
     this._directionalLight.castShadow = true;
-    this._directionalLight.shadow.mapSize.set(1024, 1024);
-    this._directionalLight.shadow.camera.left = -22;
-    this._directionalLight.shadow.camera.right = 22;
-    this._directionalLight.shadow.camera.top = 28;
-    this._directionalLight.shadow.camera.bottom = -15;
+    this._configureArenaShadows(this._width, true);
     this.scene.add(this._directionalLight);
 
     const groundGeometry = new THREE.CircleGeometry(48, 48);
@@ -822,7 +936,8 @@ export class RealDuelScene3D {
     });
     const ground = new THREE.Mesh(groundGeometry, this._groundMaterial);
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.64;
+    ground.position.y = -.64;
+    clipArenaGround(ground);
     ground.receiveShadow = true;
     this.scene.add(ground);
 
@@ -852,46 +967,33 @@ export class RealDuelScene3D {
       roughness: 0.25
     });
     this._accentMaterials.push(railMaterial);
-    for (const x of [-8.18, 8.18]) {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.34, 20.45),
-        railMaterial
-      );
-      rail.position.set(x, 0.75, 0);
-      rail.castShadow = true;
-      arena.add(rail);
-    }
-    for (const z of [-10.18, 10.18]) {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(16.6, 0.34, 0.28),
-        railMaterial
-      );
-      rail.position.set(0, 0.75, z);
-      rail.castShadow = true;
-      arena.add(rail);
-    }
-
+    // The four rails and seven seams never move independently. Batch
+    // by material, keeping the original dimensions, opacity and shadow flags.
+    const box = new THREE.BoxGeometry(1,1,1);
+    const batch = (name, material, pieces) => {
+      const mesh = new THREE.InstancedMesh(box, material, pieces.length);
+      mesh.name = name;
+      const matrix = new THREE.Matrix4();
+      pieces.forEach(([x,y,z,w,h,d],i) =>
+        mesh.setMatrixAt(i, matrix.makeScale(w,h,d).setPosition(x,y,z)));
+      arena.add(mesh);
+      return mesh;
+    };
+    batch('arena-rails', railMaterial, [
+      ...[-8.18,8.18].map(x => [x,.75,0,.28,.34,20.45]),
+      ...[-10.18,10.18].map(z => [0,.75,z,16.6,.34,.28])
+    ]).castShadow = true;
     const seamMaterial = new THREE.MeshBasicMaterial({
       color: '#151c21',
       transparent: true,
       opacity: 0.7
     });
-    for (let z = -7.5; z <= 7.5; z += 5) {
-      const seam = new THREE.Mesh(
-        new THREE.BoxGeometry(15.7, 0.018, 0.04),
-        seamMaterial
-      );
-      seam.position.set(0, RealDuelScene3D.ARENA_TOP_Y, z);
-      arena.add(seam);
-    }
-    for (const x of [-5.25, 0, 5.25]) {
-      const seam = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, 0.018, 19.7),
-        seamMaterial
-      );
-      seam.position.set(x, RealDuelScene3D.ARENA_TOP_Y, 0);
-      arena.add(seam);
-    }
+    const y = RealDuelScene3D.ARENA_TOP_Y;
+    this._seams = batch('arena-seams', seamMaterial, [
+      ...[-7.5,-2.5,2.5,7.5].map(z => [0,y,z,15.7,.018,.04]),
+      ...[-5.25,0,5.25].map(x => [x,y,0,.04,.018,19.7])
+    ]);
+    tableTrim(arena,this.eco);
     this.scene.add(arena);
 
     this.scene.add(this._createConsole({
@@ -903,6 +1005,11 @@ export class RealDuelScene3D {
       withPlaymat: true
     }));
     this.scene.add(this._createOpponentConsole());
+    if (this.atmosphere) this._updateAtmosphere = lightArenaSurfaces(this.scene, this._directionalLight);
+    if (this.surface) {
+      this._relief = detailPlatform(this._platformMaterial, railMaterial);
+      this._relief(this.environment.arenaMaterial);
+    }
     this.setDuelistAvatars(this._duelistAvatarIds);
   }
 
@@ -938,6 +1045,7 @@ export class RealDuelScene3D {
 
     if (withPlaymat) {
       this._addPlayerConsolePlaymat(group);
+      consoleEdge(group,this.eco);
     } else {
       const panelMaterial = new THREE.MeshStandardMaterial({
         color: '#17272e',
@@ -1029,6 +1137,7 @@ export class RealDuelScene3D {
     publicDisplay.rotation.x = -0.08;
     console.add(publicDisplay);
 
+    this._lifeDisplay=lifeDisplay(console,this.eco);
     console.userData.visibility = 'public-only';
     return console;
   }
@@ -1108,7 +1217,15 @@ export class RealDuelScene3D {
       color(this.environment.fog?.color, palette.background),
       Math.min(0.065, Math.max(0.002, Number(this.environment.fog?.density) * 0.09 || 0.012))
     );
-    this._groundMaterial?.color?.set('#0b0f0d');
+    this._updateAtmosphere?.(this.environment.id, this.scene.fog, this.shaftSamples);
+    // Balance the bounce and contact shadow on the WebGL surfaces only.
+    // The CSS artwork remains untouched behind a transparent receiver.
+    const raw = Number(this.environment.lighting?.intensity);
+    const intensity = Number.isFinite(raw) ? THREE.MathUtils.clamp(raw, 0.35, 1.25) : 0.8;
+    if (this._groundMaterial) {
+      this._groundMaterial.color.set('#0b0f0d');
+      this._groundMaterial.opacity = 0.16 + 0.20 * intensity;
+    }
     this._applyEnvironmentSurfaceMaterials(palette, accent, tint);
     for (const material of this._accentMaterials) {
       material.color.copy(accent);
@@ -1117,17 +1234,13 @@ export class RealDuelScene3D {
     this._hemiLight?.color?.set(this.environment.lighting?.ambient);
     this._hemiLight?.groundColor?.set(palette.ground);
     if (this._hemiLight) {
-      this._hemiLight.intensity = Math.max(
-        0.35,
-        Number(this.environment.lighting?.intensity) || 0.8
-      );
+      this._hemiLight.intensity = Math.max(0.65, intensity);
     }
     this._directionalLight?.color?.set(this.environment.lighting?.directional);
     if (this._directionalLight) {
-      this._directionalLight.intensity = 1.5 + (
-        Number(this.environment.lighting?.intensity) || 0.8
-      );
+      this._directionalLight.intensity = 1.5 + intensity;
     }
+    this._radiance?.studio(this._directionalLight,this._hemiLight,accent,this.scene.fog.color);
     if (this.root) {
       this.root.dataset.environmentId = this.environment.id;
       this.root.dataset.arenaMaterial = this.environment.arenaMaterial
@@ -1163,6 +1276,7 @@ export class RealDuelScene3D {
       this._platformMaterial.roughness = profile.platformRoughness;
       this._platformMaterial.userData.environmentId = environmentId;
       this._platformMaterial.userData.arenaMaterial = arenaMaterial;
+      this._relief?.(arenaMaterial);
       this._platformMaterial.needsUpdate = true;
     }
 
@@ -1195,6 +1309,8 @@ export class RealDuelScene3D {
     // Retain only the caller-provided public aggregate. The scene currently
     // uses no private card data and intentionally does not inspect hands.
     this.publicSummary = publicSummary || null;
+    const changed=this._lifeDisplay?.(this.publicSummary?.opponentLP,this.publicSummary?.currentTurn==='opponent');
+    if(changed&&this.active&&this.documentRef?.hidden!==true)this.render();
     if (this.publicSummary?.duelEnded) {
       this.clearCombatEffects();
       this.pause();
@@ -1203,8 +1319,33 @@ export class RealDuelScene3D {
   }
 
   /** Caller supplies public, face-up field descriptors. Hidden cards are never read. */
+  // The encounter owns these optional figures. A plain game or a
+  // device without WebGL retains its upright card projections.
+  setCampaignCast(factory,role,coast,layout=null){
+    const changed=JSON.stringify(this._campaignLayout)!==JSON.stringify(layout);
+    this._campaignLayout=layout;
+    if(changed&&this.active&&this.camera&&this.root?.closest?.('.venue-board'))this.setCameraPreset(this.cameraPreset,{immediate:true});
+    if(this._cast)for(const pose of this._monsterPoses.values()){
+      pose.figure?.dispose();
+      pose.figure=null;
+    }
+    this._cast?.close();
+    this._cast=null;
+    if(this.root?.dataset){
+      delete this.root.dataset.campaignFigures;
+      delete this.root.dataset.duelFigures;
+    }
+    this._figureCounter=role==null?'duelFigures':'campaignFigures';
+    if(!factory||this.disposed||!this.active||!this.scene||this._graphicsLost)return false;
+    this._cast=factory(this.scene,role,coast,this._reducedMotion);
+    return true;
+  }
+
   updateFieldHolograms(descriptors = []) {
     if (this.disposed || !this.scene?.add) return { renderedKeys: [] };
+    // A chain can publish several decisions with the same public zones.
+    // The animation clock handles pose changes independently of this sync.
+    let changed = false;
     const retained = new Set();
     for (const descriptor of Array.isArray(descriptors) ? descriptors.slice(0, 12) : []) {
       if (!descriptor || descriptor.faceUp !== true || descriptor.hidden || descriptor.private
@@ -1225,6 +1366,7 @@ export class RealDuelScene3D {
       const signature = JSON.stringify([publicCardId, defense]);
       let entry = this._fieldHolograms.get(key);
       if (entry?.signature !== signature) {
+        changed = true;
         if (entry) {
           this._cancelMonsterPose(entry.object);
           entry.object.removeFromParent();
@@ -1232,11 +1374,14 @@ export class RealDuelScene3D {
         }
         const object = createZonePulse(defense);
         this.scene.add(object);
-        entry = { object, signature, owner, zoneType, zoneIndex };
+        entry = { key, object, signature, owner, zoneType, zoneIndex };
         this._fieldHolograms.set(key, entry);
       }
       const position = this._validatedWorldPosition(descriptor.worldPosition)
         || [(zoneIndex - (zoneType === 'extra' ? 0.5 : 2)) * (zoneType === 'extra' ? 4.5 : 2.25), RealDuelScene3D.ARENA_TOP_Y + 0.08, zoneType === 'extra' ? 0 : owner === 'player' ? 3.4 : -3.4];
+      if (!changed && (entry.owner !== owner || entry.zoneType !== zoneType || entry.zoneIndex !== zoneIndex
+        || entry.object.position.x !== position[0] || entry.object.position.y !== position[1]
+        || entry.object.position.z !== position[2])) changed = true;
       entry.owner = owner;
       entry.zoneType = zoneType;
       entry.zoneIndex = zoneIndex;
@@ -1252,11 +1397,119 @@ export class RealDuelScene3D {
       entry.object.removeFromParent();
       disposeObject3D(entry.object);
       this._fieldHolograms.delete(key);
+      changed = true;
     }
-    this._publishFieldEffectAnchors();
-    this.render();
-    // No WebGL mesh may suppress the DOM reference or its stat plate.
-    return { renderedKeys: [] };
+    const keys=this._cast&&!this._graphicsLost?this._cast.sync(this._fieldHolograms):[];
+    if(this._cast&&this.root?.dataset)this.root.dataset[this._figureCounter]=String(keys.length);
+    if (changed) {
+      this._batchZonePulses();
+      this._publishFieldEffectAnchors();
+      this.render();
+    } else if (this.root?.dataset && !this.root.dataset.fieldEffectAnchors) {
+      this._publishFieldEffectAnchors();
+    }
+    // Hide only the upright sprite for a successfully constructed model.
+    // The card, stats and all interaction stay in the shared DOM.
+    return { renderedKeys: keys };
+  }
+
+  // The marker and the translucent board lines overlap. Three sorts a whole
+  // InstancedMesh by one centre, so split the markers at the depth of the lines
+  // and recheck the split as the camera moves. No card data enters a batch.
+  _batchZonePulses() {
+    const entries = this._fieldHolograms;
+    if (entries.size < 2) {
+      this._pulseBatches.forEach(batch => {
+        batch.removeFromParent();
+        disposeObject3D(batch);
+      });
+      this._pulseBatches.length = 0;
+      for (const { object } of entries.values()) object.children[0].visible = true;
+      return;
+    }
+    for (const { object } of entries.values()) {
+      object.children[0].visible = false;
+      object.updateMatrix();
+    }
+    this._updateZoneMotions(true);
+  }
+
+  _makePulseBatch(ring) {
+    const geometry = ring.geometry.clone();
+    geometry.deleteAttribute('hologramJoint');
+    for (const [name, size] of [['zoneMotion', 4], ['zoneTilt', 1], ['zoneViewOrigin', 3]]) {
+      const attribute = new THREE.InstancedBufferAttribute(new Float32Array(12 * size), size);
+      geometry.setAttribute(name, attribute.setUsage(THREE.DynamicDrawUsage));
+    }
+    const material = ring.material.clone();
+    material.color.set(0xffffff);
+    bindZonePoseInstances(material);
+    const batch = new THREE.InstancedMesh(geometry, material, 12);
+    batch.name = 'public-zone-pulses';
+    batch.count = 0;
+    batch.frustumCulled = false;
+    this.scene.add(batch);
+    return batch;
+  }
+
+  _updateZoneMotions(force = false) {
+    if (this._fieldHolograms.size < 2) return;
+    // Keep view translations at the same precision as Three's individual
+    // modelViewMatrix uniforms. Rounding world positions first shifts subpixels.
+    this.camera?.updateMatrixWorld?.();
+    const view = this.camera?.matrixWorldInverse;
+    const moved = view && !this._pulseView.equals(view);
+    if (moved) this._pulseView.copy(view);
+    const axis = this._pulseAxis.set(0, 0, -1);
+    if (this.camera?.quaternion) axis.applyQuaternion(this.camera.quaternion);
+    if (this._seams && !this._seams.boundingSphere) this._seams.computeBoundingSphere();
+    const depth = this._seams?.boundingSphere.center.dot(axis) ?? 0;
+    for (const entry of this._fieldHolograms.values()) {
+      const layer = entry.object.position.dot(axis) + .05 * axis.y > depth ? 1 : 0;
+      if (layer !== entry.layer) force = true;
+      entry.layer = layer;
+    }
+    if (force) this._pulseBatches.forEach(batch => { batch.count = 0; });
+    for (const entry of this._fieldHolograms.values()) {
+      const { object, layer } = entry;
+      const ring = object.children[0];
+      const batch = this._pulseBatches[layer] ??= this._makePulseBatch(ring);
+      if (force) {
+        entry.instance = batch.count++;
+        batch.setMatrixAt(entry.instance, object.matrix);
+        batch.setColorAt(entry.instance, ring.material.color);
+      }
+      const i = entry.instance;
+      if (force || moved) {
+        const origin = this._pulseOrigin.copy(object.position).applyMatrix4(this._pulseView);
+        batch.geometry.attributes.zoneViewOrigin.setXYZ(i, origin.x, origin.y, origin.z);
+      }
+      const { zoneMotion, zoneTilt } = batch.geometry.attributes;
+      const { life, pose } = object.userData.poseRig;
+      const { x, y, z, w } = life.value;
+      if (force || zoneTilt.getX(i) !== Math.fround(pose.value.z)
+        || zoneMotion.getX(i) !== Math.fround(x) || zoneMotion.getY(i) !== Math.fround(y)
+        || zoneMotion.getZ(i) !== Math.fround(z) || zoneMotion.getW(i) !== Math.fround(w)) {
+        zoneTilt.setX(i, pose.value.z);
+        zoneMotion.setXYZW(i, x, y, z, w);
+        batch.userData.motionChanged = true;
+      }
+    }
+    this._pulseBatches.forEach(batch => {
+      if (force) {
+        batch.visible = batch.count > 0;
+        if (!batch.visible) return;
+        batch.computeBoundingSphere();
+        batch.instanceMatrix.needsUpdate = true;
+        batch.instanceColor.needsUpdate = true;
+      }
+      if (force || moved) batch.geometry.attributes.zoneViewOrigin.needsUpdate = true;
+      if (batch.userData.motionChanged) {
+        const { zoneMotion, zoneTilt } = batch.geometry.attributes;
+        zoneMotion.needsUpdate = zoneTilt.needsUpdate = true;
+        batch.userData.motionChanged = false;
+      }
+    });
   }
 
   /** Public effect coordinates only. Do not claim a model was constructed. */
@@ -1305,9 +1558,12 @@ export class RealDuelScene3D {
   _destructionEndpoint(slot) {
     const world = this._validatedWorldPosition(slot);
     if (world) return world;
-    if (!['player', 'opponent'].includes(slot?.owner) || !Number.isInteger(slot.zoneIndex)) return null;
+    if (!['player', 'opponent'].includes(slot?.owner)) return null;
     const sign = slot.owner === 'player' ? 1 : -1;
     const y = RealDuelScene3D.ARENA_TOP_Y;
+    if (slot.zoneType === 'banished' && slot.zoneIndex === undefined) return [6.8 * sign, y, 1.24 * sign];
+    if (slot.zoneType === 'graveyard' && slot.zoneIndex === undefined) return [6.8 * sign, y, 3.4 * sign];
+    if (!Number.isInteger(slot.zoneIndex)) return null;
     if (slot.zoneType === 'field' && slot.zoneIndex === 0) return [-6.8 * sign, y, 3.4 * sign];
     if (slot.zoneType === 'extra' && [0, 1].includes(slot.zoneIndex)) return [(slot.zoneIndex - .5) * 4.5, y, 0];
     if (!['main', 'spell'].includes(slot.zoneType) || slot.zoneIndex < 0 || slot.zoneIndex > 4) return null;
@@ -1330,7 +1586,7 @@ export class RealDuelScene3D {
     const slot = anchor.join(':');
     const family = ['target', 'cancel-target', 'equip'].includes(kind) ? 'relation'
       : ['counter-add', 'counter-remove'].includes(kind) ? 'counter'
-      : ['control', 'relocate', 'swap'].includes(kind) ? 'movement'
+      : ['control', 'relocate', 'swap', 'xyz-transfer'].includes(kind) ? 'movement'
       : ['stance-attack', 'stance-defense'].includes(kind) ? 'stance'
       : ['xyz-attach', 'xyz-detach'].includes(kind) ? 'material'
       : ['shuffle', 'reveal'].includes(kind) ? 'deck'
@@ -1340,13 +1596,14 @@ export class RealDuelScene3D {
       retire = this._combatEffects.findIndex(other => other.boardKind);
       if (retire < 0) return false;
     }
-    const effect = createBoardEffect3D({ kind, anchor, source, amount });
+    this._boardBatches ??= new BoardEffectBatches(this.scene);
+    const effect = createBoardEffect3D({ kind, anchor, source, amount, batches:this._boardBatches });
     if (!effect) return false;
     if (retire >= 0) this._retireCombatEffect(this._combatEffects.splice(retire, 1)[0]);
     this._resumeCombatEffectClock();
     effect.boardSlot = slot;
     effect.boardFamily = family;
-    effect.startedAt = this._now();
+    effect.startedAt = this._effectsPausedAt ?? this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     this.start();
@@ -1381,13 +1638,19 @@ export class RealDuelScene3D {
     const source = destructionSlots || event.nativeSummonConfirmed === true ? this._destructionEndpoint(event.source)
       : this._resolveCombatEndpoint(event.source, owner, aimAtMonster);
     if (!source) return false;
+    let banishedSource;
+    if (event.profile === 'mixed-return') {
+      banishedSource = this._destructionEndpoint(event.banishedSource);
+      if (!banishedSource || !destructionSlots || !Number.isInteger(event.graveyardCount)
+        || event.graveyardCount < 1 || event.graveyardCount >= destructionSlots.length) return false;
+    }
     const target = event.target ? this._resolveCombatEndpoint(event.target, owner, aimAtMonster) : source;
     this._resumeCombatEffectClock();
     if (this._combatEffects.length >= 6) {
       const marker = this._combatEffects.findIndex(effect => effect.boardKind);
       this._retireCombatEffect(this._combatEffects.splice(Math.max(0, marker), 1)[0]);
     }
-    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots });
+    const effect = createCombatVisualEffect({ ...event, source, target, destructionSlots, banishedSource });
     if (event.kind === 'attack') effect.attackSourceRef = this._combatSourceReference(event.sourceRef || event.source);
     if (event.kind === 'attack' && this._isPublicAttackId(duelistReaction?.attackId)) effect.publicAttackId = duelistReaction.attackId;
     // Multiple Pendulum placements are delivered individually from a single
@@ -1400,7 +1663,7 @@ export class RealDuelScene3D {
       effect.pendulumGroup = event.summonDetail.group;
       effect.pendulumOwner = owner;
     }
-    effect.startedAt = sibling ? sibling.startedAt : this._now();
+    effect.startedAt = sibling ? sibling.startedAt : this._effectsPausedAt ?? this._now();
     this._combatEffects.push(effect);
     this.scene.add(effect.group);
     const sourceRef = event.sourceRef || event.source;
@@ -1412,9 +1675,14 @@ export class RealDuelScene3D {
     const poseKind = ['attack', 'summon', 'recoil', 'casting'].includes(event.poseKind)
       ? event.poseKind : defaultPoseKind;
     const poseRef = event.poseTarget === 'target' ? targetRef : sourceRef;
-    this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
+    if (Array.isArray(event.returnSlots) && event.returnSlots.length === destructionSlots?.length) {
+      // Ten simultaneous arrivals use one effect per origin pile. Share its
+      // clock so the normal six-effect budget never drops a destination.
+      for (const slot of event.returnSlots) this._startMonsterPose(slot, poseKind, effect.startedAt, effect.duration, effect);
+    } else this._startMonsterPose(poseRef, poseKind, effect.startedAt, effect.duration, effect);
     if (event.kind === 'attack' && !charging) {
-      this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * 0.55, 360, effect);
+      const impact = effect.impactTime ?? effect.profile.impactTime ?? .55;
+      this._startMonsterPose(targetRef, 'recoil', effect.startedAt + effect.duration * impact, 360, effect);
     }
     if (duelistReaction && !sibling && typeof event === 'object' && !this._duelistGestureEvents.has(event)) {
       const expected = event.kind === 'attack' ? 'attack' : event.kind === 'summon' ? 'summon'
@@ -1489,6 +1757,7 @@ export class RealDuelScene3D {
   _cancelMonsterPose(object) {
     const pose = this._monsterPoses.get(object);
     if (!pose) return false;
+    pose.figure?.dispose();
     pose.animation.dispose();
     this._monsterPoses.delete(object);
     return true;
@@ -1505,7 +1774,10 @@ export class RealDuelScene3D {
     if (!entry) return false;
     this._cancelMonsterPose(entry.object);
     const animation = createHologramPoseAnimation(entry.object, { kind, duration });
-    this._monsterPoses.set(entry.object, { animation, startedAt, combatEffect });
+    const model=this._cast?.model(entry.key);
+    if (model && kind === 'attack') combatEffect?.bindEmitters?.(model);
+    const figure=model?createHologramPoseAnimation(model,{kind,duration}):null;
+    this._monsterPoses.set(entry.object, { animation, figure, startedAt, combatEffect });
     return true;
   }
 
@@ -1513,9 +1785,10 @@ export class RealDuelScene3D {
     if (!this._monsterPoses.size) return false;
     for (const [object, pose] of this._monsterPoses) {
       if (now < pose.startedAt) continue;
-      if (pose.animation.update((now - pose.startedAt) / pose.animation.duration)) continue;
-      pose.animation.dispose();
-      this._monsterPoses.delete(object);
+      const progress=(now-pose.startedAt)/pose.animation.duration;
+      pose.figure?.update(progress);
+      if (pose.animation.update(progress)) continue;
+      this._cancelMonsterPose(object);
     }
     return true;
   }
@@ -1531,7 +1804,7 @@ export class RealDuelScene3D {
   }
 
   _resumeCombatEffectClock() {
-    if (this._effectsPausedAt === null) return;
+    if (this._graphicsLost || this._effectsPausedAt === null) return;
     const pausedDuration = Math.max(0, this._now() - this._effectsPausedAt);
     this._combatEffects.forEach(effect => { effect.startedAt += pausedDuration; });
     this._monsterPoses.forEach(pose => { pose.startedAt += pausedDuration; });
@@ -1543,15 +1816,14 @@ export class RealDuelScene3D {
     const clearedGestures = this._clearDuelistGestures();
     this._combatEffects.forEach(effect => effect.dispose());
     this._combatEffects = [];
-    this._monsterPoses.forEach(pose => pose.animation.dispose());
-    this._monsterPoses.clear();
+    for(const object of this._monsterPoses.keys())this._cancelMonsterPose(object);
     this._effectsPausedAt = null;
     if (!this._requiresAnimationFrame()) this._stopFrameLoop();
     if ((hadEffects || clearedGestures) && this.active && this.documentRef?.hidden !== true) this.render();
     return true;
   }
 
-  resize(width, height) {
+  resize(width, height, { render = true } = {}) {
     if (!this.renderer || !this.camera || !this.root) return false;
     const bounds = this.root.getBoundingClientRect?.();
     const nextWidth = Math.max(
@@ -1565,21 +1837,24 @@ export class RealDuelScene3D {
     if (nextWidth === this._width && nextHeight === this._height) return true;
     this._width = nextWidth;
     this._height = nextHeight;
+    this._configureArenaShadows(nextWidth);
     this._cameraTransition = null;
     this.root?.removeAttribute?.('data-camera-transitioning');
     if (!this._requiresAnimationFrame()) this._stopFrameLoop();
     this._applyCameraPose(
-      resolveRealDuelCameraPose(this.cameraPreset, nextWidth)
+      resolveRealDuelCameraPose(this.cameraPreset, nextWidth,
+        this.root?.closest?.('.venue-board') ? nextHeight : undefined,this._campaignLayout)
     );
     this.camera.aspect = nextWidth / nextHeight;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(nextWidth, nextHeight, false);
-    this.render();
+    if (!this._resizeAdaptiveBuffer(true)) this.renderer.setSize(nextWidth, nextHeight, false);
+    if (render) this.render();
     this._notifyCameraUpdate();
     return true;
   }
 
   start() {
+    if (this._graphicsLost) return false;
     if (
       this.disposed
       || !this.active
@@ -1615,6 +1890,7 @@ export class RealDuelScene3D {
   deactivate() {
     if (this.disposed) return false;
     this.active = false;
+    this.setCampaignCast(null);
     this.clearCombatEffects();
     this.pause();
     if (this.root) this.root.hidden = true;
@@ -1650,10 +1926,14 @@ export class RealDuelScene3D {
     }
     const now = Number.isFinite(timestamp) ? timestamp : this._now();
     const cameraChanged = this._updateCameraTransition(now);
-    const combatChanged = this._updateCombatEffects(now);
     const poseChanged = this._updateMonsterPoses(now);
+    // Effects sample the posed emitters from this frame.
+    const combatChanged = this._updateCombatEffects(now);
     const avatarChanged = this._updateDuelistAvatars(now);
-    if (cameraChanged || combatChanged || poseChanged || avatarChanged || this._animatedVisualsActive) this.render();
+    if (cameraChanged || combatChanged || poseChanged || avatarChanged || this._animatedVisualsActive) {
+      if (this._requiresAnimationFrame()) this.renderAnimation(now);
+      else this.render(); // Finish in full detail, without keeping a recovery loop alive.
+    }
     if (cameraChanged) this._notifyCameraUpdate();
     if (this._requiresAnimationFrame()) {
       this._scheduleFrame();
@@ -1662,21 +1942,85 @@ export class RealDuelScene3D {
     }
   }
 
-  render() {
-    if (!this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
+  get bloomEnabled() {
+    return this.surface && !this.eco && this._bufferLevel < 2;
+  }
+
+  get shaftSamples() {
+    if (this.eco || this._busyBuffer || this._bufferLevel >= 2) return 2;
+    return this._width <= 600 || this._bufferLevel === 1 ? 3 : 5;
+  }
+
+  _resizeAdaptiveBuffer(resized = false, animationLoad) {
+    if (!this.adaptiveResolution || !this.renderer.setDrawingBufferSize || !this._width || !this._height) {
+      this._bufferLevel = 0;
+      this._busyBuffer = false;
       return false;
     }
+    const dpr = Math.min(Number(this.windowRef?.devicePixelRatio) || 1, this.pixelRatioLimit);
+    // A grouped revival occupies only one effect, but can animate five
+    // zones. Do not double-count the zones belonging to separate effects.
+    const load = animationLoad ?? Math.max(this._combatEffects.length, this._monsterPoses.size);
+    if (resized || animationLoad === undefined && !this._requiresAnimationFrame()) this._quality.reset();
+    const { busy, ratio, level } = adaptiveBuffer(this._width, this._height, dpr, load, this._busyBuffer, this._quality.level);
+    this._bufferLevel = level;
+    this._busyBuffer = busy;
+    if (resized || this.renderer.getPixelRatio() !== ratio) {
+      this.renderer.setDrawingBufferSize(this._width, this._height, ratio);
+    }
+    return true;
+  }
+
+  renderAnimation(now, load = Math.max(this._combatEffects.length, this._monsterPoses.size)) {
+    if (!this.adaptiveResolution) return this.render();
+    const begin = this._now();
+    if (!this.render(load)) return false;
+    const renderMs = this._now() - begin;
+    this._quality.sample(now, renderMs);
+    this.frameRenderMs = renderMs;
+    return true;
+  }
+
+  render(animationLoad) {
+    if (this._graphicsLost || !this.renderer || !this.scene || !this.camera || !this.webglAvailable) {
+      return false;
+    }
+    this._resizeAdaptiveBuffer(false, animationLoad);
+    this._updateAtmosphere?.(null, null, this.shaftSamples);
+    this._boardBatches?.update();
+    this._updateZoneMotions();
+    this._cast?.draw(this.camera,this.canvas?.height||this._height,this.publicSummary,
+      this._duelistAnimationElapsed,this._duelistAvatars,this._fieldHolograms);
     this.renderer.render(this.scene, this.camera);
+    this._emitterMaterials.clear();
+    if (this.bloomEnabled && this.renderer.isWebGLRenderer
+        && markEmitters(this.scene, this._emitterMaterials)) {
+      this._bloom ??= createArenaBloom();
+      this._bloom.render(this.renderer, this.scene, this.camera, this._emitterMaterials);
+    }
     return true;
   }
 
   _destroyRenderer() {
     this.pause();
+    this._radiance?.dispose();
+    this._radiance=null;
+    this.setCampaignCast(null);
     this.clearCombatEffects();
     this._duelistAvatars.forEach(avatar => avatar.dispose());
     this._duelistAvatars.clear();
     this._duelistGestures.clear();
     this._duelistGestureEvents = new WeakSet();
+    this.canvas?.removeEventListener?.('webglcontextlost', this._boundShadowLoss);
+    this.canvas?.removeEventListener?.('webglcontextrestored', this._boundShadowRestore);
+    this._releaseArenaShadows();
+    this._bloom?.dispose();
+    this._emitterMaterials.clear();
+    this._bloom = null;
+    this._lifeDisplay = null;
+    this._relief = null;
+    this._updateAtmosphere = null;
+    this._boardBatches = null;
     disposeObject3D(this.scene);
     this.scene?.clear?.();
     this.renderer?.renderLists?.dispose?.();
@@ -1689,6 +2033,8 @@ export class RealDuelScene3D {
     this.camera = null;
     this._cameraTransition = null;
     this._animatedVisualsActive = false;
+    this._pulseBatches.length = 0;
+    this._seams = null;
     this._fieldHolograms.clear();
     this._publishFieldEffectAnchors();
     this._cameraUpdateCallback = null;

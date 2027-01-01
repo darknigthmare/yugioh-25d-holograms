@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { impactElement, isStormShape, addElementalParticles } from './ElementalParticles.js';
+import { addWaterSpray } from './WaterSpray.js';
+import { addEnergySparks } from './HologramParticles.js';
+import { signatureLight } from './HologramEmissions.js';
+import { breathOrigins, convergingBreath } from './HologramEmitters.js';
 import { populateFieldActivation } from './FieldActivationEffects.js';
 import { populateMassDestruction } from './MassDestructionEffects.js';
 import { populateSummonProcedure } from './SummonProcedureEffects.js';
@@ -11,7 +16,12 @@ export function createCombatVisualEffect(options = {}) {
   // resources. The scene already suppresses reduced motion; direct callers do
   // so too, rather than creating a hidden transient render loop.
   if (options.hidden === true || options.faceDown === true || options.private === true || options.reducedMotion === true
-    || options.card?.isSetFaceDown === true || (options.destructionSlots
+    || options.card?.isSetFaceDown === true
+    || (options.profile === 'mixed-return' && (!Array.isArray(options.banishedSource)
+      || options.banishedSource.length !== 3 || !options.banishedSource.every(Number.isFinite)
+      || !Number.isInteger(options.graveyardCount) || options.graveyardCount < 1
+      || !(options.graveyardCount < options.destructionSlots?.length)))
+    || (options.destructionSlots
       && (!Array.isArray(options.destructionSlots) || !options.destructionSlots.length || options.destructionSlots.length > 24
         || options.destructionSlots.some(p => !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite))))) {
     const group = new THREE.Group();
@@ -60,9 +70,37 @@ export function createCombatVisualEffect(options = {}) {
     if (horizontal) value.rotation.x = Math.PI / 2;
     return value;
   }
+  // Repeated facets keep fixed relative transforms. The trajectory and
+  // expansion affect the whole group, so no frame needs matrix uploads.
+  function repeat(name, geometry, paint, count, place) {
+    const swarm = new THREE.InstancedMesh(geometry, paint, count);
+    swarm.name = name;
+    swarm.position.copy(travel);
+    const pose = new THREE.Object3D();
+    for (let i = 0; i < count; i++) {
+      place(pose, i, 2 * Math.PI * i / count);
+      pose.updateMatrix();
+      swarm.setMatrixAt(i, pose.matrix);
+    }
+    group.add(swarm);
+    return swarm;
+  }
   const zero = new THREE.Vector3();
+  const element = impactElement(options, profile);
+  const waterStrike = profile.id === 'water' && !slots;
+  const breakOnImpact = waterStrike || Boolean(element);
+  const isOrb = profile.shape === 'orb' || profile.shape === 'flame';
+  const attack = !slots && !charging && (options.kind || 'attack') === 'attack';
+  const impactTime = profile.impactTime ?? (isOrb && !breakOnImpact ? .68 : profile.shape === 'beam' ? .48 : .56);
+  const signature = attack || charging || profile.impactTime || profile.shape === 'faith'
+    ? signatureLight(animated, travel) : null;
+  const light = signature?.illuminate;
+  const breath = attack && !options.profile && (profile.id === 'dragon-burst' || profile.shape === 'red-eyes-plume')
+    ? breathOrigins(options.card, group, signature, animated) : null;
   if (slots) {
-    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated });
+    const banishedOffset = profile.shape === 'mixed-return' ? new THREE.Vector3(...options.banishedSource).sub(source) : null;
+    populateMassDestruction(profile.shape, slots, { group, material, brightMaterial, dimMaterial, animated, element,
+      banishedOffset, graveyardCount:options.graveyardCount });
   } else if (charging) {
     // A finite pulse gathers at the source. No projectile or remote burst
     // can reach the target, however long the response window remains open.
@@ -70,6 +108,7 @@ export function createCombatVisualEffect(options = {}) {
     if (!axis.lengthSq()) axis.set(0, 1, 0);
     const aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
     const core = mesh('charge-core', new THREE.IcosahedronGeometry(.22, 1), brightMaterial);
+    light?.(core, 'orb', profile.color, profile.secondary, 1.2, 1, 1);
     core.position.copy(axis).multiplyScalar(.38);
     animated.push(progress => {
       core.scale.setScalar(.22 + Math.sin(progress * Math.PI) * .9);
@@ -77,6 +116,7 @@ export function createCombatVisualEffect(options = {}) {
     });
     for (const direction of [-1, 1]) {
       const arc = circle(`charge-arc-${direction}`, .63, zero, false, material, Math.PI * 1.5);
+      light?.(arc, 'coil', profile.color, profile.secondary, 1, 1, 1);
       animated.push(progress => {
         arc.quaternion.copy(aim);
         arc.rotateZ(direction * (progress * Math.PI * 1.6 + Math.PI / 2));
@@ -87,20 +127,22 @@ export function createCombatVisualEffect(options = {}) {
     }
   } else {
     const hitRing = circle('impact-wave', 0.6, travel, true, brightMaterial);
+    light?.(hitRing, 'coil', profile.color, profile.secondary, profile.impactTime ? .42 : .53, 1, 1);
     animated.push(progress => {
-      const hit = THREE.MathUtils.clamp((progress - 0.56) / 0.44, 0, 1);
-      hitRing.visible = progress >= 0.56;
+      const hit = THREE.MathUtils.clamp((progress - impactTime) / (1 - impactTime), 0, 1);
+      hitRing.visible = progress >= impactTime;
       hitRing.scale.setScalar(0.3 + hit * 2.7);
     });
   }
   const rune = circle('source-rune', 0.64, zero, true, dimMaterial);
+  light?.(rune, 'coil', profile.color, profile.secondary, 1.4, 1, 1);
   animated.push(progress => {
     rune.scale.setScalar(0.55 + Math.sin(progress * Math.PI) * 0.7);
     rune.rotation.z = progress * Math.PI;
   });
 
   const specialized = populateSummonProcedure({ options, profile, group, animated, mesh, circle, material, brightMaterial, dimMaterial })
-    || populateCardSpecificVisualEffect({ options, profile, group, travel, distance,
+    || populateCardSpecificVisualEffect({ options, profile, group, travel, distance, signature, breath,
     material, brightMaterial, dimMaterial, animated, mesh, circle })
     || populateFieldActivation(profile, { material, brightMaterial, dimMaterial, animated, mesh, circle });
   if (specialized) {
@@ -115,14 +157,7 @@ export function createCombatVisualEffect(options = {}) {
         ripple.position.y = Math.sin(progress * Math.PI + i) * .12 + i * .04;
       });
     }
-    for (let i = 0; i < 3; i += 1) {
-      const droplet = mesh(`field-water-rising-drop-${i}`, new THREE.SphereGeometry(.12, 8, 6), brightMaterial);
-      animated.push(progress => {
-        const angle = i * Math.PI * 2 / 3 + progress * 2;
-        droplet.position.set(Math.cos(angle) * .8, Math.sin(progress * Math.PI) * (1.2 + i * .25), Math.sin(angle) * .8);
-        droplet.scale.set(.6, 1.2, .6);
-      });
-    }
+    addWaterSpray({ group, animated, material: brightMaterial, origins: [zero], count: 12, height: 1.9 });
   } else if (profile.shape === 'field-growth') {
     const leafGeometry = new THREE.BufferGeometry();
     leafGeometry.setAttribute('position', new THREE.Float32BufferAttribute([
@@ -186,66 +221,130 @@ export function createCombatVisualEffect(options = {}) {
       });
     }
   } else if (profile.shape === 'beam') {
-    const beam = mesh('beam-envelope', new THREE.CylinderGeometry(0.13, 0.28, 1, 12), material);
-    const core = mesh('beam-core', new THREE.CylinderGeometry(0.042, 0.085, 1, 8), brightMaterial);
     const direction = travel.clone().normalize();
     if (travel.lengthSq() < 0.0001) direction.set(0, 1, 0);
-    for (const value of [beam, core]) value.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
-    animated.push(progress => {
-      const reach = Math.min(1, progress / 0.48);
-      for (const value of [beam, core]) {
-        value.position.copy(travel).multiplyScalar(reach / 2);
-        value.scale.set(1 + Math.sin(progress * 10) * 0.1, distance * reach, 1);
-        value.visible = progress < 0.82;
-      }
-    });
+    const cold = element === 'ice' ? '#1673f4' : profile.id === 'cyber-beam' ? '#003fc3' : '#007cc8';
+    if (breath?.positions.length === 3) {
+      convergingBreath({ group, travel, animated, light, breath, material, brightMaterial, impactTime });
+    } else {
+      const beam = mesh('beam-envelope', new THREE.CylinderGeometry(0.13, 0.28, 1, 12), material);
+      const core = mesh('beam-core', new THREE.CylinderGeometry(0.042, 0.085, 1, 8), brightMaterial);
+      light?.(beam, 'stream', cold, profile.color, .93, 1, .82);
+      light?.(core, 'stream', profile.color, profile.secondary, 1.47, 1, .82);
+      for (const value of [beam, core]) value.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+      animated.push(progress => {
+        const reach = Math.min(1, progress / impactTime);
+        for (const value of [beam, core]) {
+          value.position.copy(travel).multiplyScalar(reach / 2);
+          value.scale.set(1 + Math.sin(progress * 10) * 0.1, distance * reach, 1);
+          value.visible = progress < 0.82;
+        }
+      });
+    }
     for (let i = 0; i < 3; i += 1) {
       const shock = circle(`beam-wave-${i}`, 0.24 + i * 0.07, zero, false, dimMaterial);
+      light?.(shock, 'coil', cold, profile.secondary, 2.19, 1, 1);
       shock.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
       animated.push(progress => {
-        shock.position.copy(travel).multiplyScalar((progress * 1.5 + i * 0.2) % 1);
+        const delay = i * .12;
+        const phase = (progress - delay) / impactTime;
+        shock.position.copy(travel).multiplyScalar(THREE.MathUtils.clamp(phase, 0, 1));
+        shock.visible = phase > 0 && phase < 1;
         shock.scale.setScalar(0.7 + progress);
       });
     }
-  } else if (profile.shape === 'orb' || profile.shape === 'flame') {
+  } else if (isOrb) {
     const orb = mesh('projectile', new THREE.IcosahedronGeometry(profile.shape === 'flame' ? 0.27 : 0.2, 2), brightMaterial);
     const corona = mesh('projectile-corona', new THREE.IcosahedronGeometry(0.35, 1), dimMaterial);
-    const trails = [];
-    for (let i = 0; i < 5; i += 1) trails.push(mesh(`projectile-trail-${i}`, new THREE.IcosahedronGeometry(0.16, 0), material));
+    light?.(orb, 'orb', profile.color, profile.secondary, 1.32, 1, .83);
+    light?.(corona, 'orb', profile.color, profile.secondary, 1.39, 1, .83);
+    if (waterStrike) addWaterSpray({ group, animated, material: brightMaterial, origins: [travel], travel,
+      count: 18, height: 1.38, start: impactTime });
+    const trails = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16), material, 5);
+    trails.name = 'projectile-trails';
+    light?.(trails, 'orb', profile.color, profile.secondary, .78, 1, .79);
+    trails.frustumCulled = false;
+    trails.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(trails);
+    const trail = new THREE.Matrix4();
+    const point = new THREE.Vector3();
     animated.push(progress => {
-      const reach = Math.min(1, progress / 0.68);
+      const flight = progress / impactTime;
+      const reach = Math.min(1, flight);
       orb.position.copy(travel).multiplyScalar(reach);
       corona.position.copy(orb.position);
       corona.rotation.set(progress * 3, progress * 5, 0);
       corona.scale.setScalar(1 + Math.sin(progress * 17) * 0.15);
       orb.visible = corona.visible = progress < 0.83;
-      trails.forEach((value, index) => {
-        value.position.copy(travel).multiplyScalar(Math.max(0, reach - (index + 1) * 0.06));
-        value.scale.setScalar(1 - index * 0.14);
-        value.visible = progress < 0.78;
-      });
-    });
-  } else if (profile.shape === 'lightning') {
-    const lightningMaterial = new THREE.LineBasicMaterial({ color: profile.secondary, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, toneMapped: false });
-    for (let branch = 0; branch < 3; branch += 1) {
-      const points = [];
-      for (let i = 0; i <= 12; i += 1) {
-        const progress = i / 12;
-        const envelope = Math.sin(progress * Math.PI);
-        points.push(travel.clone().multiplyScalar(progress).add(new THREE.Vector3(
-          Math.sin(i * 2.37 + branch) * 0.45 * envelope,
-          Math.cos(i * 3.91 + branch) * 0.55 * envelope,
-          Math.sin(i * 1.73 + branch) * 0.32 * envelope
-        )));
+      if (breakOnImpact) {
+        // Let the tail catch up as the core breaks up on contact.
+        const remaining = 1 - THREE.MathUtils.smoothstep(progress, impactTime, impactTime + .13);
+        orb.scale.setScalar(remaining);
+        corona.scale.multiplyScalar(remaining);
+        orb.visible = corona.visible = remaining > 0;
       }
-      const bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lightningMaterial);
-      bolt.name = `lightning-branch-${branch}`;
-      group.add(bolt);
-      animated.push(progress => { bolt.visible = progress < 0.67 && Math.floor(progress * 18 + branch) % 3 !== 0; });
+      trails.visible = breakOnImpact ? flight < 1.3 : progress < .78;
+      if (!trails.visible) return;
+      for (let index = 0; index < trails.count; index++) {
+        const phase = (breakOnImpact ? flight : reach) - (index + 1) * .06;
+        point.copy(travel).multiplyScalar(THREE.MathUtils.clamp(phase, 0, 1));
+        const scale = (1 - index * .14) * (1 - THREE.MathUtils.smoothstep(phase, .94, 1));
+        trails.setMatrixAt(index, trail.makeScale(scale, scale, scale).setPosition(point));
+      }
+      trails.instanceMatrix.needsUpdate = true;
+    });
+  } else if (!slots && (profile.shape === 'lightning' || (element === 'lightning'
+    && (profile.shape === 'impact' || isStormShape(profile.shape))))) {
+    // Interleave three branches by distance, so one draw range advances all
+    // of them up to the impact ring. A single fade replaces the old strobe.
+    const lightningMaterial = new THREE.LineBasicMaterial({ color: profile.secondary, transparent: true,
+      depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const points = [], indices = [], colours = [];
+    const hue = new THREE.Color(profile.color).multiplyScalar(.48);
+    const accent = new THREE.Color(profile.secondary);
+    const c = new THREE.Color();
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
+      const envelope = Math.sin(t * Math.PI);
+      for (let branch = 0; branch < 3; branch++) {
+        const index = points.length;
+        const offset = new THREE.Vector3(
+          Math.sin(i * 2.37 + branch) * .45,
+          Math.cos(i * 3.91 + branch) * .55,
+          Math.sin(i * 1.73 + branch) * .32
+        );
+        if (signature) {
+          // Keep the zigzag perpendicular to the shot. Lateral forks
+          // cannot get ahead of the visible tip, even over one zone.
+          offset.addScaledVector(signature.direction, -offset.dot(signature.direction));
+          c.copy(hue).lerp(accent, branch === 1 ? .91 : .06 + .39 * Math.sin(i * .83 + branch) ** 2);
+          colours.push(c.r, c.g, c.b);
+        }
+        points.push(travel.clone().multiplyScalar(t).addScaledVector(offset, envelope));
+        if (i) indices.push(index - 3, index);
+      }
     }
+    const geometry = new THREE.BufferGeometry().setFromPoints(points);
+    geometry.setIndex(indices);
+    if (signature) {
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
+      lightningMaterial.color.set(0xffffff);
+      lightningMaterial.vertexColors = true;
+    }
+    const bolt = new THREE.LineSegments(geometry, lightningMaterial);
+    bolt.name = 'lightning-branches';
+    group.add(bolt);
+    animated.push(progress => {
+      const reach = THREE.MathUtils.smoothstep(progress, 0, impactTime);
+      geometry.setDrawRange(0, 6 * Math.floor(12 * reach));
+      bolt.visible = geometry.drawRange.count > 0 && progress < .84;
+      lightningMaterial.opacity = brightMaterial.opacity * (1 - THREE.MathUtils.smoothstep(progress, .64, .84));
+    });
   } else if (profile.shape === 'slash') {
     for (let i = 0; i < 3; i += 1) {
       const slash = circle(`blade-slash-${i}`, 0.82 + i * 0.11, travel, false, i % 2 ? brightMaterial : material, Math.PI * 1.08);
+      light?.(slash, 'coil', '#37688e', profile.secondary, i === 1 ? 1.53 : 1.22, 1, 1);
+      if (light && i === 1) slash.userData.bloom = true;
       slash.rotation.set(0.3, 0.4, -Math.PI / 3 + i * 0.12);
       animated.push(progress => {
         slash.visible = progress > 0.25 + i * 0.06;
@@ -342,18 +441,36 @@ export function createCombatVisualEffect(options = {}) {
     animated.push(progress => { reveal.rotation.y = Math.PI * (1 - progress); reveal.scale.setScalar(.55 + Math.sin(progress * Math.PI) * .3); });
   } else if (profile.shape === 'rune' || profile.shape === 'summon') {
     const center = travel;
+    const clock = attack && profile.id === 'time-magic';
     for (let i = 0; i < 3; i += 1) {
       const seal = circle(`ritual-circle-${i}`, 0.55 + i * 0.22, center, profile.id !== 'time-magic', i % 2 ? brightMaterial : material);
+      if (clock) {
+        light(seal, 'coil', i === 1 ? '#1787c1' : '#dc630d', i === 1 ? profile.secondary : profile.color, 1.38, 1, 1);
+        if (i === 1) seal.userData.bloom = true;
+      }
       animated.push(progress => {
         seal.rotation.z = progress * Math.PI * (i % 2 ? -1 : 1);
         seal.scale.setScalar(0.3 + Math.sin(progress * Math.PI) * 0.9);
         if (profile.shape === 'summon') seal.position.y = center.y + progress * (i + 1) * 0.9;
       });
     }
-    for (let i = 0; i < 8; i += 1) {
-      const angle = i * Math.PI / 4;
-      const sigil = mesh(`ritual-glyph-${i}`, new THREE.OctahedronGeometry(0.08), brightMaterial);
-      sigil.position.copy(center).add(new THREE.Vector3(Math.cos(angle) * 0.82, 0, Math.sin(angle) * 0.82));
+    if (clock) {
+      const dial = repeat('ritual-glyphs', new THREE.OctahedronGeometry(.08), brightMaterial, 8, (pose, i, a) => {
+        pose.position.set(Math.cos(a) * .82, Math.sin(a) * .82, 0);
+        pose.rotation.z = a - Math.PI / 2;
+        pose.scale.y = i % 2 ? 1.41 : 2.15;
+      });
+      light(dial, 'orb', '#db7515', '#ffed91', 1.5, 1, 1);
+      animated.push(progress => {
+        dial.scale.setScalar(.3 + Math.sin(progress * Math.PI) * .9);
+        dial.rotation.z = -THREE.MathUtils.smoothstep(progress, 0, impactTime) * Math.PI;
+      });
+    } else {
+      for (let i = 0; i < 8; i += 1) {
+        const angle = i * Math.PI / 4;
+        const sigil = mesh(`ritual-glyph-${i}`, new THREE.OctahedronGeometry(0.08), brightMaterial);
+        sigil.position.copy(center).add(new THREE.Vector3(Math.cos(angle) * 0.82, 0, Math.sin(angle) * 0.82));
+      }
     }
     if (profile.shape === 'summon') {
       const pillar = mesh('summon-column', new THREE.CylinderGeometry(0.55, 0.95, 3.2, 16, 1, true), dimMaterial);
@@ -526,9 +643,14 @@ export function createCombatVisualEffect(options = {}) {
     for (const side of [-1, 1]) {
       const pincer = circle(`pincer-strike-${side}`, 0.7, travel, false, brightMaterial, Math.PI * 0.82);
       const fang = mesh(`pincer-fang-${side}`, new THREE.ConeGeometry(0.09, 0.54, 7), material);
+      light?.(pincer, 'coil', '#709521', profile.secondary, 1.33, 1, 1);
+      light?.(fang, 'orb', '#408f50', profile.color, 1.3, 1, .82);
+      if (light) fang.userData.bloom = true;
       fang.rotation.z = side * Math.PI / 2;
       animated.push(progress => {
-        const close = Math.sin(Math.min(1, progress * 1.6) * Math.PI);
+        const close = attack
+          ? THREE.MathUtils.smoothstep(progress, .08, impactTime) * (1 - THREE.MathUtils.smoothstep(progress, impactTime, .87))
+          : Math.sin(Math.min(1, progress * 1.6) * Math.PI);
         pincer.position.x = travel.x + side * (0.64 - close * 0.44);
         pincer.rotation.z = side > 0 ? Math.PI / 2 : -Math.PI / 2;
         pincer.scale.setScalar(0.75 + close * 0.3);
@@ -543,23 +665,34 @@ export function createCombatVisualEffect(options = {}) {
     book.position.copy(travel);
     group.add(book);
     for (const side of [-1, 1]) {
-      const page = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.49, 0.035), brightMaterial);
+      const leaf = new THREE.BoxGeometry(.37, .49, .043, 8);
+      const p = leaf.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const distance = .5 + side * p.getX(i) / .37;
+        p.setZ(i, p.getZ(i) + .088 * distance + .073 * Math.sin(distance * 3.2));
+      }
+      leaf.computeVertexNormals();
+      const page = new THREE.Mesh(leaf, brightMaterial);
       page.name = `faith-book-page-${side}`;
-      page.position.set(side * 0.18, 0, 0);
-      page.rotation.y = side * 0.27;
+      page.position.set(side * .185, 0, 0);
+      light(page, 'page', '#711540', profile.secondary, 1.24, side, 1);
+      page.material.blending = THREE.NormalBlending;
       book.add(page);
     }
     const blessing = circle('faith-blessing-halo', 0.77, travel, true, material);
-    for (let i = 0; i < 3; i += 1) {
-      const ray = mesh(`faith-ray-${i}`, new THREE.CylinderGeometry(0.025, 0.04, 1.25, 6), dimMaterial);
-      ray.position.copy(travel);
-      ray.position.x += (i - 1) * 0.43;
-      ray.position.y += 0.65;
-    }
+    const rays = repeat('faith-rays', new THREE.CylinderGeometry(.025, .04, 1.25, 6), dimMaterial, 3,
+      (pose, i) => pose.position.set((i - 1) * .48, .65, -.31));
+    light(blessing, 'coil', '#aa3384', profile.color, 1.31, 1, 1);
+    light(rays, 'stream', '#bd7044', profile.secondary, 4.4, 1, 1);
+    blessing.userData.bloom = true;
     animated.push(progress => {
-      book.position.y = travel.y + Math.sin(progress * Math.PI) * 0.68;
+      const lift = .38 + .62 * Math.sin(progress * Math.PI);
+      book.position.y = travel.y + lift * (attack ? 1.89 : 1.26);
+      book.scale.setScalar(1.33);
       book.rotation.y = Math.sin(progress * Math.PI) * 0.25;
+      book.rotation.x = -.35 - .25 * progress;
       blessing.scale.setScalar(0.7 + progress);
+      rays.scale.y = lift * (attack ? 1.86 : 1.36);
     });
   } else if (profile.shape === 'search') {
     const lens = circle('sangan-search-lens', 0.43, travel, false, brightMaterial);
@@ -597,14 +730,19 @@ export function createCombatVisualEffect(options = {}) {
       halo.scale.setScalar(1.15 - progress * 0.75);
       halo.rotation.y = progress * 2;
     });
-  } else if (profile.shape === 'impact') {
-    for (let i = 0; i < 8; i += 1) {
-      const ray = mesh(`impact-ray-${i}`, new THREE.ConeGeometry(0.045, 0.55, 5), brightMaterial);
-      const angle = i * Math.PI / 4;
-      ray.position.copy(travel).add(new THREE.Vector3(Math.cos(angle) * 0.55, Math.sin(angle) * 0.55, 0));
-      ray.rotation.z = angle - Math.PI / 2;
-      animated.push(progress => { ray.visible = progress > 0.4; ray.scale.y = Math.sin(progress * Math.PI); });
-    }
+  } else if (profile.shape === 'impact' && !element) {
+    const rays = repeat('impact-rays', new THREE.ConeGeometry(.045, .55, 5), brightMaterial, 8, (pose, i, a) => {
+      pose.position.set(Math.cos(a) * .55, Math.sin(a) * .55, 0);
+      pose.rotation.z = a - Math.PI / 2;
+      pose.scale.y = i % 2 ? 1 : 1.56;
+    });
+    light?.(rays, 'orb', '#ff5b16', profile.secondary, 1.48, 1, 1);
+    if (light) rays.userData.bloom = true;
+    const start = attack ? impactTime : .4;
+    animated.push(progress => {
+      rays.visible = progress >= start;
+      rays.scale.setScalar(.48 + 1.38 * Math.sqrt(Math.max(0, (progress - start) / (1 - start))));
+    });
   }
 
   // A tiny instanced seven-segment label adds the actual rule value without
@@ -651,30 +789,17 @@ export function createCombatVisualEffect(options = {}) {
     });
   }
 
-  const sparkCount = slots ? slots.length * 14 : profile.shape === 'shatter' ? 44 : 24;
-  const sparkPositions = new Float32Array(sparkCount * 3);
-  const sparkGeometry = new THREE.BufferGeometry();
-  sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
-  const sparkMaterial = new THREE.PointsMaterial({ color: profile.secondary, size: profile.shape === 'shatter' ? 0.12 : 0.07, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-  const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
-  sparks.name = 'energy-sparks';
-  sparks.frustumCulled = false;
-  group.add(sparks);
-  animated.push(progress => {
-    const burst = charging ? 1 - progress : Math.max(0, (progress - 0.48) / 0.52);
-    sparks.visible = burst > 0;
-    for (let i = 0; i < sparkCount; i += 1) {
-      const sparkOrigin = slots ? slots[Math.floor(i / 14)] : charging ? zero : travel;
-      const angle = i * 2.399963;
-      const elevation = slots ? (i % 14 + .5) / 14 : 1 - (i + 0.5) / sparkCount * 2;
-      const radius = Math.sqrt(1 - elevation * elevation) * burst * (0.8 + i % 5 * 0.12);
-      sparkPositions[i * 3] = sparkOrigin.x + Math.cos(angle) * radius;
-      sparkPositions[i * 3 + 1] = sparkOrigin.y + elevation * burst * 1.4 - burst * burst * 0.5;
-      sparkPositions[i * 3 + 2] = sparkOrigin.z + Math.sin(angle) * radius;
+  if (element) {
+    if (!slots) {
+      const field = profile.shape.startsWith('field-');
+      const origin = field ? new THREE.Vector3(0, element === 'fire' ? .48 : .25, 0) : travel;
+      addElementalParticles({ group, animated, material: brightMaterial, element,
+        origins: [origin], travel: field ? null : travel, start: field ? .12 : impactTime });
     }
-    sparkGeometry.attributes.position.needsUpdate = true;
-    sparkMaterial.opacity = 0.85 * (charging ? Math.sin(progress * Math.PI) : 1 - burst);
-  });
+  } else {
+    addEnergySparks({ group, animated, profile, slots, origin: charging ? zero : travel, charging,
+      start: attack ? impactTime : .48 });
+  }
   let disposed = false;
   function update(progress) {
     if (disposed) return false;
@@ -689,8 +814,9 @@ export function createCombatVisualEffect(options = {}) {
   function dispose() {
     if (disposed) return false;
     disposed = true;
+    breath?.close();
     const geometries = new Set();
-    const usedMaterials = new Set([material, brightMaterial, dimMaterial, sparkMaterial]);
+    const usedMaterials = new Set([material, brightMaterial, dimMaterial]);
     group.traverse(object => {
       if (object.geometry) geometries.add(object.geometry);
       if (object.material) usedMaterials.add(object.material);
@@ -705,5 +831,6 @@ export function createCombatVisualEffect(options = {}) {
     return true;
   }
   update(0);
-  return { group, profile, duration: profile.duration, update, dispose };
+  return { group, profile, duration: profile.duration, impactTime: attack ? impactTime : undefined,
+    bindEmitters: breath?.bind, update, dispose };
 }

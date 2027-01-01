@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { expandModelPart, mergeModelParts } from './ModelScreenLod.js';
 import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
 import { HOLOGRAM_JOINTS, installHologramPoseRig, resolveHologramPartJoint } from './HologramPoseAnimation.js';
 import { buildReferenceMonsterAnatomy } from './HologramReferenceAnatomy.js';
@@ -8,10 +8,157 @@ import { buildSmallCreature } from './HologramSmallCreatures.js';
 import { buildSolarMotif } from './HologramSolarMotifs.js';
 import { buildPopularGodMonsterAnatomy } from './HologramPopularGodModels.js';
 import { buildPopularStapleAnatomy } from './HologramPopularStapleModels.js';
+import { buildPegasusMonsterAnatomy } from './HologramPegasusModels.js';
+import { buildRidingMonsterAnatomy } from './HologramRidingModels.js';
+import {sculptor} from './HologramSculpt.js';
 import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
 
+// Body is a merged batch. Only opt in where it represents soft tissue or
+// foliage, never on a whole family that also contains armour or machines.
+const SOFT_BODIES = new Set([
+  'bell-jelly', 'sail-fish', 'reef-serpent', 'slime-toad', 'frilled-lizard',
+  'tufted-lynx', 'lantern-bloom', 'blue-armored-rodent', 'pond', 'tentacles', 'fish', 'surf', 'coils',
+  'mammal', 'kittens', 'hounds', 'flower', 'garden', 'grove8-corolla', 'grove8-harvest'
+]);
+const SOFT_TOKENS = new Set(['slime', 'flower', 'ivy', 'maize', 'seed', 'worm']);
+
+// Keep both hands on the same hilt and turn the fitted shoulder plates
+// with the upper arm. One rotation about X serves either side of the rig.
+function anatomicalJoint(anatomy, name) {
+  switch (anatomy) {
+    case 'slime-toad':
+      if (/^slime-toad-(?:lower-lip|lip-shadow|chin-cleft)/.test(name)) return HOLOGRAM_JOINTS.JAW;
+      break;
+    case 'mystical-elf-prayer':
+      if (name.startsWith('prayer-')) return HOLOGRAM_JOINTS.STAFF;
+      break;
+    case 'asymmetric-jester':
+      if (name.startsWith('clown-casting-')) return HOLOGRAM_JOINTS.STAFF;
+      break;
+    case 'blue-armored-rodent':
+      if (/^beaver-sword-(?:arm|hand|fist)/.test(name)) return HOLOGRAM_JOINTS.WEAPON;
+      break;
+    case 'red-armored-bull':
+      if (/^(?:ox-gripping-|axe-)/.test(name)) return HOLOGRAM_JOINTS.WEAPON;
+      break;
+    case 'green-armored-celtic-elf':
+      if (/^(?:pauldron|celtic-raised-shoulder-flange)--1/.test(name)) return HOLOGRAM_JOINTS.WEAPON;
+      break;
+    case 'crescent':
+      if (name.startsWith('sode-')) return HOLOGRAM_JOINTS.WEAPON;
+      break;
+    case 'gold':
+      if (/^(?:raider-pauldron|raider-cuff|raider-shoulder-rivet|kerchief-shadow)--1/.test(name)) return HOLOGRAM_JOINTS.WEAPON;
+      break;
+  }
+  return resolveHologramPartJoint(name);
+}
+
+// Several linear albedos can belong to the same surface. Mark whole primitives
+// before batching so gradients stay smooth and no triangle straddles the mask.
+const SOFT_PARTS = new Map([
+  ['celtic-guardian', name => /face|cheek|neck|ear|nose|hand-|lip/.test(name)],
+  ['nature-crescent', name => /face|cheek|neck|ear|nose|hand-|lip/.test(name)],
+  ['nature-gold', name => /face|cheek|neck|ear|nose|hand-|lip|muscle|thigh|torso/.test(name)],
+  ['nature-gator', name => !/tail-fin|tooth|claw|spur/.test(name)],
+  ['nature-plated-gecko', name => !name.startsWith('dragon-tail-band-')],
+  ['nature-imp', name => !/claw-.*-digit|spur|horn/.test(name)],
+  ['baby-dragon', name => !/claw|horn|spur/.test(name)],
+  ['battle-ox', name => name.startsWith('ox-') && !/visor|gold-trim|hoof/.test(name)],
+  ['mystical-elf', name => /^(prayer-|elf-(bare|blue|brow|collarbone|long-blue|lower-lip|nasal|neck|raised|serene|small-blue))/.test(name)],
+  ['la-jinn', name => name.includes('genie') && !name.includes('mist-tail')],
+  ['hippo', (name, profile) => !/balloon|eye-white/.test(name)
+    && (!name.includes('round-body') || profile.tokenVisual.variant.endsWith('-dancer'))],
+  ['fluff-angry', name => !name.includes('eye-white')],
+  ['fluff-smile', name => !name.includes('eye-white')]
+]);
+
+const DIRECT_DIFFUSE = 'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+const SOFT_DIFFUSE = /* glsl */`
+  // Single-pass subsurface approximation. Bright albedo channels scatter
+  // farther. The wrapped cosine integrates to pi, like the Lambert lobe.
+  vec3 scatterAlbedo = saturate( material.diffuseColor );
+  vec3 spread = 0.08 + 0.36 * scatterAlbedo;
+  float cosine = dot( geometryNormal, directLight.direction );
+  vec3 wrapped = max( vec3( cosine ) + spread, vec3( 0.0 ) ) / ( ( 1.0 + spread ) * ( 1.0 + spread ) );
+  vec3 diffusion = mix( vec3( dotNL ), wrapped, 0.42 );
+  // Approximate a shorter light path at the silhouette without a thickness map.
+  float edge = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
+  diffusion = mix( diffusion, vec3( max( -cosine, 0.0 ) ), 0.23 * edge * edge * scatterAlbedo );
+  reflectedLight.directDiffuse += directLight.color * diffusion * BRDF_Lambert( material.diffuseColor );
+`;
+
+function bindSubsurface(material, skin, masked) {
+  const lighting = THREE.ShaderChunk.lights_physical_pars_fragment;
+  if (!lighting?.includes(DIRECT_DIFFUSE)) return;
+  const pose = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    pose(shader, renderer);
+    const physical = '#include <lights_physical_pars_fragment>';
+    if (!shader.fragmentShader?.includes(physical)) return;
+    let response = SOFT_DIFFUSE;
+    if (masked) {
+      if (!shader.vertexShader.includes('#include <begin_vertex>')) return;
+      shader.vertexShader = 'attribute float hologramSoft;\nvarying float vHologramSoft;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHologramSoft = hologramSoft;');
+      shader.fragmentShader = 'varying float vHologramSoft;\n' + shader.fragmentShader;
+      response = `if ( vHologramSoft > 0.5 ) { ${SOFT_DIFFUSE} } else { ${DIRECT_DIFFUSE} }`;
+    } else if (skin) {
+      // Skin and clothes share a batch. Only the exact authored swatch is skin.
+      const metal = '#include <metalnessmap_fragment>';
+      if (!shader.fragmentShader.includes(metal) || !material.vertexColors) return;
+      shader.uniforms.uSkinAlbedo = { value: new THREE.Color(skin) };
+      shader.fragmentShader = shader.fragmentShader
+        .replace(physical, 'uniform vec3 uSkinAlbedo;\nbool isSkin;\n' + physical)
+        .replace(metal, `${metal}
+          isSkin = all( lessThan( abs( vColor.rgb - uSkinAlbedo ), vec3( 0.0001 ) ) );
+          if ( isSkin ) { metalnessFactor = 0.02; roughnessFactor = 0.62; }
+        `);
+      response = `if ( isSkin ) { ${SOFT_DIFFUSE} } else { ${DIRECT_DIFFUSE} }`;
+    }
+    // Keep Three's shadow attenuation, GGX reflection and all indirect light.
+    shader.fragmentShader = shader.fragmentShader.replace(physical, lighting.replace(DIRECT_DIFFUSE, response));
+  };
+  material.customProgramCacheKey = () => key + (masked ? '-subsurface-parts-v1' : skin ? '-subsurface-skin-v1' : '-subsurface-v1');
+}
+
+// A public bolt contributes one direct light to the existing PBR pass.
+// The same BRDF handles metal, cloth and scattering skin. Eyes, projections
+// and the depth/shadow programs keep their original response.
+function bindContactLight(material, illumination) {
+  const previous = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer);
+    const lighting = '#include <lights_fragment_begin>';
+    if (!shader.fragmentShader?.includes(lighting)) return;
+    shader.uniforms.contactPoint = illumination.point;
+    shader.uniforms.contactTint = illumination.tint;
+    shader.uniforms.contactScale = illumination.inverseRadius;
+    shader.uniforms.contactEnergy = illumination;
+    shader.fragmentShader = /* glsl */`
+      uniform vec3 contactPoint, contactTint;
+      uniform float contactEnergy, contactScale;
+    ` + shader.fragmentShader.replace(lighting, /* glsl */`
+      ${lighting}
+      if (contactEnergy > .001) {
+        vec3 delta = ((viewMatrix * vec4(contactPoint, 1.)).xyz - geometryPosition) * contactScale;
+        float distance2 = max(.0001, dot(delta, delta));
+        float decay = 1. / (1. + 2.88 * distance2);
+        directLight.color = contactTint * (contactEnergy * decay);
+        directLight.direction = delta * inversesqrt(distance2);
+        directLight.visible = true;
+        RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir,
+          geometryClearcoatNormal, material, reflectedLight);
+      }
+    `);
+  };
+  material.customProgramCacheKey = () => key + '-combat-light-v1';
+}
+
 /** Texture-free articulated silhouettes, merged by material to bound draw calls. */
-export function createHologramMonsterModel(card = {}, { defense = false, projection = true } = {}) {
+export function createHologramMonsterModel(card = {}, { defense = false, projection = true, facing = 0, illumination } = {}) {
   const profile = resolveHologramMonsterProfile(card);
   const root = new THREE.Group();
   root.name = `hologram-${profile.id}`;
@@ -33,28 +180,116 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     glow: new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, toneMapped: false })
   };
   const palette = { body: profile.body, accent: profile.accent, dark: profile.hair || '#263447', eye: profile.eye, glow: profile.accent };
+  // Fitted plates, cloth and flesh share the normal rig and batches. Keep
+  // reflections on the metal and avoid casting its hue onto the wearer's face.
+  if (['celtic-guardian', 'nature-crescent', 'nature-gold', 'nature-obsidian'].includes(profile.id)) {
+    materials.body.setValues({ metalness: .025, roughness: .68, emissive: 0x7f4438, emissiveIntensity: .03 });
+    materials.accent.setValues({ metalness: .38, roughness: .31, emissiveIntensity: .02 });
+    materials.dark.setValues({ metalness: .02, roughness: .85, emissiveIntensity: .005 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'mystical-elf' || profile.id === 'la-jinn') {
+    materials.body.setValues({ metalness: .035, roughness: .62, emissiveIntensity: .012 });
+    materials.accent.setValues({ metalness: .235, roughness: .32, emissiveIntensity: .024 });
+    materials.dark.setValues({ metalness: .025, roughness: .63, emissiveIntensity: .003 });
+  }
+  if (profile.id === 'summoned-skull') {
+    materials.body.setValues({ metalness: .19, roughness: .37, emissiveIntensity: .002 });
+    materials.dark.setValues({ metalness: .11, roughness: .59, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'battle-ox') {
+    materials.body.setValues({ metalness: .035, roughness: .55, emissiveIntensity: .012 });
+    materials.accent.setValues({ metalness: .39, roughness: .286, emissiveIntensity: .012 });
+    materials.dark.setValues({ metalness: .091, roughness: .71, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'stone-soldier') {
+    materials.body.setValues({ metalness: .035, roughness: .91, emissiveIntensity: .004 });
+    materials.dark.setValues({ metalness: .017, roughness: .92, emissiveIntensity: .002 });
+  }
+  if (profile.anatomy === 'blue-armored-rodent') {
+    materials.body.setValues({ metalness: .022, roughness: .82, emissiveIntensity: .011 });
+    materials.accent.setValues({ metalness: .351, roughness: .303, emissiveIntensity: .008 });
+    materials.dark.setValues({ metalness: .174, roughness: .523, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'dark-magician') {
+    materials.body.setValues({ metalness: .372, roughness: .279, emissiveIntensity: .007 });
+    materials.accent.setValues({ metalness: .344, roughness: .245, emissiveIntensity: .026 });
+    materials.dark.setValues({ metalness: .121, roughness: .583, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'saggi-dark-clown') {
+    materials.body.setValues({ metalness: .026, roughness: .638, emissiveIntensity: .012 });
+    materials.accent.setValues({ metalness: .219, roughness: .349, emissiveIntensity: .018 });
+    materials.dark.setValues({ metalness: .153, roughness: .364, emissiveIntensity: .006 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'nature-gator') {
+    materials.body.setValues({ metalness: .035, roughness: .521, emissiveIntensity: .011 });
+    materials.accent.setValues({ metalness: .331, roughness: .281, emissiveIntensity: .013 });
+    materials.dark.setValues({ metalness: .143, roughness: .469, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'baby-dragon') {
+    materials.body.setValues({ metalness: .024, roughness: .714, emissiveIntensity: .017 });
+    materials.accent.setValues({ metalness: .169, roughness: .34, emissiveIntensity: .011 });
+    materials.dark.setValues({ metalness: .021, roughness: .611, emissiveIntensity: .005 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'nature-imp') {
+    materials.body.setValues({ metalness: .024, roughness: .454, emissiveIntensity: .011 });
+    materials.accent.setValues({ metalness: .157, roughness: .221, emissiveIntensity: .016 });
+    materials.dark.setValues({ metalness: .027, roughness: .841, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.anatomy === 'slime-toad') {
+    materials.body.setValues({ metalness: .013, roughness: .369, emissiveIntensity: .011 });
+    materials.accent.setValues({ metalness: .022, roughness: .274, emissiveIntensity: .026 });
+    materials.dark.setValues({ metalness: .014, roughness: .744, emissiveIntensity: .002 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'nature-plated-gecko') {
+    materials.body.setValues({ metalness: .035, roughness: .545, emissiveIntensity: .003 });
+    materials.accent.setValues({ metalness: .453, roughness: .248, emissiveIntensity: .016 });
+    materials.dark.setValues({ metalness: .17, roughness: .52, emissiveIntensity: .004 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if (profile.id === 'nature-tide-jaws') {
+    materials.body.setValues({ metalness: .36, roughness: .315, emissiveIntensity: .011 });
+    materials.accent.setValues({ metalness: .41, roughness: .238, emissiveIntensity: .024 });
+    materials.dark.setValues({ metalness: .137, roughness: .581, emissiveIntensity: .003 });
+    materials.eye.side = THREE.DoubleSide;
+  }
+  if(['blue-eyes','red-eyes','blue-eyes-ultimate'].includes(profile.id)){
+    const dark=profile.id==='red-eyes';
+    materials.body.setValues({metalness:dark?.42:.43,roughness:.3,emissiveIntensity:.009});
+    materials.accent.setValues({metalness:.31,roughness:.29,emissiveIntensity:.025});
+    materials.dark.setValues({metalness:.13,roughness:.57,emissiveIntensity:.009});
+  }
   const batches = new Map(Object.keys(materials).map(key => [key, []]));
+  const softPart = !profile.digital && (SOFT_PARTS.get(profile.id) || SOFT_PARTS.get(profile.tokenAnatomy)
+    || SOFT_PARTS.get(profile.tokenVisual?.variant));
   function registerGeometry(name, geometry, material, tint) {
     if (!projection && name.startsWith('projection-')) {
       geometry.dispose();
       return;
     }
-    const joint = new Float32Array(geometry.attributes.position.count);
-    // The clasped hands must move together; the source rodent holds its blade
-    // on the opposite side to the generic warrior. Rotation is around X, so
-    // the existing rig pivot remains valid for either shoulder at y=2.37.
-    const anatomicalJoint = profile.anatomy === 'mystical-elf-prayer' && /^prayer-/.test(name)
-      ? HOLOGRAM_JOINTS.STAFF
-      : profile.anatomy === 'blue-armored-rodent' && /^beaver-sword-(?:arm|hand|fist)/.test(name)
-        ? HOLOGRAM_JOINTS.WEAPON
-        : profile.anatomy === 'red-armored-bull' && /^(?:ox-gripping-|axe-)/.test(name)
-          ? HOLOGRAM_JOINTS.WEAPON
-          : profile.anatomy === 'asymmetric-jester' && /^clown-casting-/.test(name)
-            ? HOLOGRAM_JOINTS.STAFF : resolveHologramPartJoint(name);
-    joint.fill(anatomicalJoint);
+    // These meshes use vertex colours only. Drop texture coordinates before
+    // expanding indexed triangles and store one byte per joint.
+    geometry.deleteAttribute('uv');
+    const joint = new Uint8Array(geometry.attributes.position.count);
+    joint.fill(anatomicalJoint(profile.anatomy, name));
     geometry.setAttribute('hologramJoint', new THREE.BufferAttribute(joint, 1));
+    if (material === 'body' && softPart) {
+      const mask = new Uint8Array(joint.length);
+      if (softPart(name, profile)) mask.fill(1);
+      geometry.setAttribute('hologramSoft', new THREE.BufferAttribute(mask, 1));
+    }
     if (!geometry.attributes.color) {
-      const vertexColor = new THREE.Color(tint || palette[material]);
+      // Three converts the authored sRGB albedo to linear RGB exactly once.
+      const vertexColor = new THREE.Color(tint ?? palette[material]);
       const colors = new Float32Array(geometry.attributes.position.count * 3);
       for (let i = 0; i < colors.length; i += 3) {
         colors[i] = vertexColor.r; colors[i + 1] = vertexColor.g; colors[i + 2] = vertexColor.b;
@@ -134,16 +369,17 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
       sphere('junk-rounded-black-torso','dark',[0,1.94,0],[.48,.56,.31],1,dark);
       part('junk-riveted-orange-chest',new THREE.CylinderGeometry(.441,.493,.871,24),'body',[0,2.025,0],[1,1,.821],undefined,orange);
       ring('junk-chrome-belt','accent',[0,1.554,0],.459,undefined,.046,pale);
-      part('junk-open-hat-interior',new THREE.CircleGeometry(.318,24),'dark',[.015,3.554,-.08],undefined,[-Math.PI/2,0,0],'#b35322');
+      part('junk-open-hat-interior',new THREE.CircleGeometry(.412,24),'dark',[.015,3.554,-.08],undefined,[-Math.PI/2,0,0],'#b35322');
       rod('junk-angled-key','accent',[-.278,1.897,.314],[-.51,1.632,.551],.085,.04,'#ffc35c');
       sphere('junk-white-face-mask','accent',[0,2.77,.164],[.35,.292,.283],2,pale);
-      part('junk-tall-orange-cylinder-hat',new THREE.CylinderGeometry(.35,.36,.66,24,1,false),'body',[0,3.213,-.08],undefined,[0,0,-.045],orange);
-      part('junk-recessed-hat-rim',new THREE.TorusGeometry(.335,.037,6,24),'accent',[0,3.535,-.08],undefined,[Math.PI/2,0,-.045],'#f0bc64');
+      part('junk-tall-orange-cylinder-hat',new THREE.CylinderGeometry(.45,.34,.66,24,1,false),'body',[0,3.213,-.08],undefined,[0,0,-.045],orange);
+      part('junk-recessed-hat-rim',new THREE.TorusGeometry(.432,.027,6,24),'accent',[0,3.535,-.08],undefined,[Math.PI/2,0,-.045],'#f0bc64');
       sphere('junk-hat-small-dent','body',[.203,3.339,.209],[.052,.077,.016],1,'#ed9952');
       box('junk-eyes-black-slit','dark',[0,2.789,.419],[.545,.151,.072],undefined,dark);
       sphere('junk-scarf-padded-neck-ring','accent',[0,2.59,.03],[.393,.132,.328],2,pale);
-      membrane('junk-left-streaming-scarf','accent',[[-.17,2.64],[-.52,2.95],[-1.05,3.17],[-1.01,3.55],[-1.234,3.22],[-1.16,2.9],[-1.34,2.66],[-.77,2.74],[-.4,2.51]],pale);
-      membrane('junk-right-streaming-scarf','accent',[[.17,2.64],[.54,2.91],[.78,3.3],[1.28,3.54],[1.173,3.228],[1.297,3.01],[1.11,2.827],[.92,2.98],[.83,2.72],[.48,2.53]],pale);
+      for(const side of [-1,1])sculptor({part}).surface(side<0?'junk-left-streaming-scarf':'junk-right-streaming-scarf','accent',pale,16,2,(u,v)=>[
+        side*(.24+.88*u+.1*Math.sin(u*Math.PI*2)),2.62+.85*u+.19*Math.sin(u*Math.PI*3)+(v-.5)*(.17+.22*u),
+        -.11+.2*Math.sin(u*Math.PI*2)+(v-.5)*.11,.8+.18*v]);
       for(const side of[-1,1]) {
         sphere(`junk-tired-eye-${side}`,'eye',[side*.122,2.792,.463],[.103,.065,.028],1,'#eddfbc');
         rod(`junk-dark-drooping-eyelid-${side}`,'dark',[side*.033,2.822,.493],[side*.218,2.856,.477],.018,.014,dark);
@@ -211,12 +447,22 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     if (rock) for (let i = 0; i < 4; i += 1) box(`stone-joint-${i}`, 'dark', [0, 1.68 + i * 0.2, 0.34], [0.61, 0.026, 0.023], [0, 0, i % 2 ? 0.12 : -0.08]);
   }
 
-  const helpers = { part, sphere, box, cone, ring, rod, membrane };
+  const helpers = { part, sphere, box, cone, ring, rod, membrane,
+    projected: projection,
+    // The street provides the opponent's side. Zero keeps each authored
+    // head turn for the gallery, the catalogue and the board.
+    facing: facing === 1 || facing === -1 ? facing : 0,
+    emitter(point){
+      (root.userData.emitters??=[]).push(new THREE.Vector3(...point));
+    }
+  };
   const refined = buildSmallCreature(profile, helpers)
     || buildSolarMotif(profile, helpers)
     || buildTokenMonsterAnatomy(profile, helpers)
     || buildPopularGodMonsterAnatomy(profile, helpers)
     || buildPopularStapleAnatomy(profile, helpers)
+    || buildPegasusMonsterAnatomy(profile, helpers)
+    || buildRidingMonsterAnatomy(profile, helpers)
     || buildReferenceMonsterAnatomy(profile, helpers);
   if (refined) {
     root.userData.visualBasis = profile.referenceArt ? 'card-reference' : 'card-motif';
@@ -489,10 +735,10 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
       continue;
     }
     // ShapeGeometry is indexed; IcosahedronGeometry is not. Normalize before merge.
-    const normalized = geometries.map(geometry => geometry.index ? geometry.toNonIndexed() : geometry);
-    const geometry = mergeGeometries(normalized, false);
+    const normalized = geometries.map(geometry => geometry.index ? expandModelPart(geometry) : geometry);
+    const geometry = mergeModelParts(normalized);
     geometries.forEach(original => original.dispose());
-    normalized.forEach(original => { if (!geometries.includes(original)) original.dispose(); });
+    normalized.forEach((expanded,i) => { if (expanded !== geometries[i]) expanded.dispose(); });
     const mesh = new THREE.Mesh(geometry, materials[key]);
     mesh.name = `${profile.id}-${key}`;
     mesh.castShadow = key !== 'glow' && key !== 'eye';
@@ -500,9 +746,22 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     root.add(mesh);
   }
   root.scale.setScalar(profile.family === 'kuriboh' ? 0.77 : 0.7);
+  // Reflect the bent snout as a whole for the left duellist. Mirroring
+  // indices here would invalidate the shared sweep patterns at low LOD.
+  if (profile.id === 'nature-tide-jaws' && facing === 1) root.scale.x *= -1;
   root.userData.meshCount = root.children.length;
   root.userData.triangleCount = root.children.reduce((count, mesh) => count + mesh.geometry.attributes.position.count / 3, 0);
   root.userData.fidelity = 'procedural-interpretation';
   installHologramPoseRig(root, profile);
+  const soft = SOFT_BODIES.has(profile.wildlifeGroup || profile.anatomy || profile.id)
+    || SOFT_TOKENS.has(profile.tokenAnatomy);
+  if (!profile.digital && batches.get('body').length && (profile.skin || softPart || (soft && materials.body.metalness < .15))) {
+    bindSubsurface(materials.body, profile.skin, softPart);
+  }
+  if (illumination) {
+    for (const { material } of root.children) {
+      if (material.isMeshStandardMaterial) bindContactLight(material, illumination);
+    }
+  }
   return root;
 }

@@ -1,0 +1,192 @@
+{
+  "auditDate": "2027-01-01",
+  "baseCommit": "5d63ee4",
+  "scope": "Five supplementary Field Spell geometries and two explicitly authorized source artworks in Battle City",
+  "sourceBytesPreserved": true,
+  "images": [
+    {
+      "id": "tablet",
+      "assetPath": "/places/battle-city/Tablet-of-Lost-Memories.jpg",
+      "sourceUrl": "https://img.yugipedia.com/0/09/Tablet-of-Lost-Memories.jpg",
+      "width": 640,
+      "height": 1099,
+      "bytes": 207476,
+      "sha256": "69806b7ba3bd5136973b282424d8dfa4392a99af32b44c94bdda222f3b651262",
+      "retrievedOn": "2027-01-01",
+      "authorization": "User explicitly authorized acquisition and publication of this exact image URL",
+      "transformation": "None; entire source on a planar surface with full UVs, native aspect, no mirror, no added lettering or color filter"
+    },
+    {
+      "id": "oceanWorld",
+      "assetPath": "/places/battle-city/Oceanworldsign.png",
+      "sourceUrl": "https://img.yugipedia.com/6/61/Oceanworldsign.png",
+      "width": 708,
+      "height": 531,
+      "bytes": 666812,
+      "sha256": "079c4ca68aa95681d978f82e74bfb2afd81fec24ad148e4235fc6dc3a6c5bb03",
+      "retrievedOn": "2027-01-01",
+      "authorization": "User explicitly authorized acquisition and publication of this exact image URL",
+      "transformation": "None; entire source on a planar surface with full UVs, native aspect, no mirror, no added lettering or color filter"
+    }
+  ],
+  "fields": [
+    {
+      "cardId": "24056179",
+      "name": "Capsule Monster Chess",
+      "printedPasscode": "24056179",
+      "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/24056179.jpg",
+      "sourceSha256": "a79643da51a2cccfbef10e5408f8a76aa66f75a9744044936eb5ece3d0099954",
+      "family": "arena-stadium",
+      "landmark": "capsule-stepped-chess-mountains",
+      "primitiveCount": 48,
+      "drawCalls": 5,
+      "materialCount": 4,
+      "triangles": 2056,
+      "fidelity": "reference-informed-geometry",
+      "capturePath": "/workspace/v49-qa/fields/24056179.png",
+      "captureSha256": "7339db7361cbf5e90918ea3788e45fa1705d8aa01cc76d83dc0259f67d18fb8c"
+    },
+    {
+      "cardId": "101403056",
+      "name": "Reindsurm Carnation",
+      "printedPasscode": "10177359",
+      "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/10177359.jpg",
+      "sourceSha256": "ca742a83b0e694b093d7dc71978d32e3bbaa18a550ce55854f60de37ba2f63a7",
+      "family": "forest",
+      "landmark": "reindsurm-rib-vault-and-egg-nest",
+      "primitiveCount": 93,
+      "drawCalls": 9,
+      "materialCount": 5,
+      "triangles": 20096,
+      "fidelity": "reference-informed-geometry",
+      "capturePath": "/workspace/v49-qa/fields/101403056.png",
+      "captureSha256": "96dbc17869279ce227edddf8ce5c14e59a0f3bbafa15f0af8aa3ddb0f8eff7e5"
+    },
+    {
+      "cardId": "101403059",
+      "name": "Deep Forest of the Winter Raven",
+      "printedPasscode": "19954877",
+      "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/19954877.jpg",
+      "sourceSha256": "36e3fdaec9404fbae560695bb65f856f4982648b2e49736150c92a1892c7cf0a",
+      "family": "forest",
+      "landmark": "winter-raven-curled-root-oculus",
+      "primitiveCount": 36,
+      "drawCalls": 4,
+      "materialCount": 4,
+      "triangles": 16656,
+      "fidelity": "reference-informed-geometry",
+      "capturePath": "/workspace/v49-qa/fields/101403059.png",
+      "captureSha256": "77ea1ef6151101d6dbc3200b7fa4bb9c8bcc96bf020a509877abadbabc994a50"
+    },
+    {
+      "cardId": "101403062",
+      "name": "Salamangreat Shrine",
+      "printedPasscode": "19832229",
+      "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/19832229.jpg",
+      "sourceSha256": "f8738ba3cb3d5fa5e0f49d2046eecfd9a15d961e5e23692264512863c94bb38b",
+      "family": "temple-sanctuary",
+      "landmark": "salamangreat-flame-hall-and-rings",
+      "primitiveCount": 112,
+      "drawCalls": 8,
+      "materialCount": 6,
+      "triangles": 11760,
+      "fidelity": "reference-informed-geometry",
+      "capturePath": "/workspace/v49-qa/fields/101403062.png",
+      "captureSha256": "3a0f9a423bdb59136a61769b369807312748aa3d75a63ba83bc4083397383fd0"
+    },
+    {
+      "cardId": "101403071",
+      "name": "Autumn",
+      "printedPasscode": "06771402",
+      "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/6771402.jpg",
+      "sourceSha256": "39b2beca44a49a531afe7a585e7e26a9945d1326123badac91d65adebbe090ed",
+      "family": "forest",
+      "landmark": "autumn-maples-pagoda-and-reeds",
+      "primitiveCount": 135,
+      "drawCalls": 8,
+      "materialCount": 4,
+      "triangles": 19198,
+      "fidelity": "reference-informed-geometry",
+      "capturePath": "/workspace/v49-qa/fields/101403071.png",
+      "captureSha256": "dc8d736de2b7e5cb5f1c9cd509117ba09d8c8356f73dce3a4663febf433e358b"
+    }
+  ],
+  "coverage": {
+    "historicalFieldSnapshot": 339,
+    "allLocalFieldCatalogue": 344,
+    "localIllustrations": 344,
+    "dedicatedGeometry": 344,
+    "individuallyInspectedGeometry": 344
+  },
+  "validation": {
+    "unit": {
+      "passed": 55,
+      "failed": 0,
+      "logPath": "/workspace/v49-qa/fields/unit.log"
+    },
+    "supplementaryNative": {
+      "passed": 21,
+      "failed": 0,
+      "logPath": "/workspace/v49-qa/fields/supplementary.log",
+      "containsExistingScenarios": true
+    },
+    "fieldAssetAudit": {
+      "passed": true,
+      "logPath": "/workspace/v49-qa/fields/assets.log"
+    },
+    "webgl": {
+      "renderer": "Chromium / SwiftShader",
+      "fields": 5,
+      "places": [
+        {
+          "id": "museum",
+          "loaded": true,
+          "sourceSha256": "69806b7ba3bd5136973b282424d8dfa4392a99af32b44c94bdda222f3b651262",
+          "position": [
+            0,
+            771.3,
+            -6.57
+          ],
+          "capturePath": "/workspace/v49-qa/fields/museum.png",
+          "captureSha256": "250a160f0d06d8b9a3130d4f1c75c866dc065c1902c9c3fce8658417a4d79d04"
+        },
+        {
+          "id": "aquarium",
+          "loaded": true,
+          "sourceSha256": "079c4ca68aa95681d978f82e74bfb2afd81fec24ad148e4235fc6dc3a6c5bb03",
+          "position": [
+            51.5,
+            259.6,
+            -69.735
+          ],
+          "capturePath": "/workspace/v49-qa/fields/aquarium.png",
+          "captureSha256": "a0ed408c8733a460078e347db968912ed195fac06a6e448913f43da595d3a21a"
+        }
+      ],
+      "errors": [],
+      "passed": true
+    }
+  },
+  "limitations": [
+    "Peripheral scenery preserves a clear duel corridor; source composition is spatially adapted.",
+    "Painted creatures, numbers, written glyphs and Autumn calligraphy remain in the original JPG backdrop.",
+    "Tablet artwork remains a complete planar image rather than fabricated sculpted relief; unobserved stone thickness and facade sign support are estimates.",
+    "Captures use Chromium SwiftShader; no physical GPU or Safari certification.",
+    "No complete production build was run by this workstream because free disk space is constrained."
+  ],
+  "implementationSha256": {
+    "src/ui/BattleCitySourceArtwork.js": "944415d344e1dd61e5be6f26dc09d52ac2ea377417c228782834eb8f918ab979",
+    "src/ui/BattleCityDocumentedRoom.js": "d9cb36ea0de0777e3003148eb306afb2a53d623390cc4600b9ff26ffbf3654eb",
+    "src/ui/BattleCityWorld.js": "ff5f1e406052250e67b6f63b83547eef123354c722d113967659e507c7105c3e",
+    "src/content/BattleCityInteriors.js": "5868f3ee2ecca7bebe456edb326061583df39ddaa5dfa9d24c3773b991189c96",
+    "src/ui/FieldEnvironmentSupplementaryReferences.js": "fbcd5717a394e69d17fabaf6bd9cf889b8283ca52c8de201c1fc4ce1ce34701c",
+    "src/ui/FieldEnvironmentGeometry.js": "4efe885e4385d9215b8e088defc2c9d0e1727d489f096ad66e305572db11dcfe",
+    "src/ui/FieldEnvironmentRegistry.js": "00d491b90c1dd686fb46de3e2497d31c4d69360a8a515577acccd9e4a563c56c",
+    "src/ui/FieldSpellAtlas.js": "2dcb4b8980de1d5770bd9b171365b6eabd64864b31a7ed96a4ac4069012d0b68",
+    "scripts/audit-field-reference-art.mjs": "7a1965dff8f28ae71aaf620f9ca4425dc7593a0834371393fc68992d72db173b",
+    "test/battle-city-source-artwork-v49.test.js": "f29a678368e896b5cd5eac6351c04c527176ffb692477bc2bd0e19b9629b3b65",
+    "test/field-supplementary-references-v49.test.js": "53adc6005f9376e118e5b40e08139dfa31beb7eeace4a1fd8fcf1adc84657e77",
+    "test/field-environment-geometry.test.js": "4056605e04a8b942590378a24f04eecdb242ac9d819dfb037a9972a3c81d4d86",
+    "tests/supplementary-fields.test.mjs": "7d097360bb9b1215642b328677072dd470d270fc4524252e46cf00ce46f3b91e"
+  }
+}

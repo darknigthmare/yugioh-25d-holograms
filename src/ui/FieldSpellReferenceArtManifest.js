@@ -1,5 +1,6 @@
 import { FIELD_SPELL_ENVIRONMENT_CATALOG } from './FieldSpellEnvironmentCatalog.js';
 import { FIELD_SPELL_REFERENCE_ART_PALETTES } from './FieldSpellReferenceArtPalettes.js';
+import {SUPPLEMENTARY_FIELD_REFERENCE_ART} from '../core/native/SupplementaryFieldReferenceArt.js';
 
 export const FIELD_SPELL_REFERENCE_ART_METADATA = Object.freeze({
   retrievedOn: '2026-10-07',
@@ -33,6 +34,11 @@ export const FIELD_SPELL_REFERENCE_ART_MANIFEST = Object.freeze(
 const referenceByCardId = new Map(
   FIELD_SPELL_REFERENCE_ART_MANIFEST.map(entry => [entry.cardId, entry])
 );
+for(const entry of Object.values(SUPPLEMENTARY_FIELD_REFERENCE_ART))referenceByCardId.set(entry.cardId,Object.freeze({
+  cardId:entry.cardId,assetPath:`/environments/field-art/${entry.cardId}.jpg`,sourceUrl:entry.cropped.sourceUrl,
+  kind:'card-illustration',backgroundFit:'contain',printedPasscode:entry.printedPasscode??entry.cardId,
+  palette:Object.freeze({shadow:'#101624',dominant:'#273647',secondary:'#46576a',light:'#e6edf2',signatureAccent:'#a8c6db'})
+}));
 
 export function getFieldSpellReferenceArtEntry(value) {
   const normalized = String(value ?? '').trim();

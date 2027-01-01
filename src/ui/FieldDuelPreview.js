@@ -1,3 +1,4 @@
+import { paintPersonalField } from './PersonalField.js';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { REAL_DUEL_DOM_3D_LAYOUT } from './RealDuelDOM3DAdapter.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
@@ -90,12 +91,13 @@ export class FieldDuelPreview {
   setEnvironment(environment) {
     this.clearEffect();
     this.cardId = environment.fieldSpellCardId;
-    const url = 'url("' + environment.backdropUrl + '")';
+    paintPersonalField(this.layer, this.cardId);
+    const url = !environment.backdropUrl ? 'none' : 'url("' + environment.backdropUrl + '")';
     this.layer.style.backgroundImage = url;
     this.layer.style.setProperty('--real-painting-edges', url);
     this.layer.dataset.backdropFit = environment.backdropFit;
     this.layer.style.backgroundSize = environment.backdropFit;
-    this.container.style.setProperty('--atlas-shadow', environment.surfacePalette.background);
+    this.container.style.setProperty('--atlas-shadow', environment.surfacePalette?.background || environment.fog?.color || '#101624');
     this.container.style.setProperty('--atlas-tint', environment.environmentTint);
     this.scene.updateEnvironment(environment);
     this.project();

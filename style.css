@@ -574,6 +574,8 @@ body.modal-open {
 .inspector-image-wrapper {
   width: 100%;
   max-width: 180px;
+  flex:none;
+  align-self:center;
   aspect-ratio: 1 / 1.45;
   background: rgba(0, 0, 0, 0.5);
   border: 1px dashed var(--panel-border);
@@ -589,7 +591,7 @@ body.modal-open {
 .inspector-image-wrapper img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .inspector-no-card {
@@ -601,6 +603,8 @@ body.modal-open {
 
 .inspector-details {
   width: 100%;
+  min-height:0;
+  scrollbar-gutter:stable;
   margin-top: 15px;
   flex: 1;
   overflow-y: auto;
@@ -1820,6 +1824,28 @@ button.phase-step:enabled:is(:hover, :focus-visible) {
   box-shadow: 0 5px 20px #09091eaa;
   flex-shrink: 0;
 }
+#arena-performance { overflow-wrap:anywhere; }
+#arena-performance .arena-quality, #arena-performance .arena-bursts {
+  margin: 12px 0;
+  padding: 10px 14px;
+  min-width: 0;
+  border: 1px solid #274659;
+  border-radius: 12px;
+  background: #101629;
+}
+#arena-performance .arena-bursts legend { padding: 0 6px; color: #8eedeb; font-weight: 700; }
+#arena-performance label { display: block; padding: 5px 0; cursor: pointer; }
+#arena-performance label:has(input:disabled) { color: #9ba9c1; cursor: default; }
+#arena-performance input[type=checkbox] { width: 17px; height: 17px; margin: 0 6px 3px 0; vertical-align: middle; accent-color: #55ebdc; }
+#arena-performance .arena-quality p { margin: 0 0 6px; color: #bdcadd; font-size: .9em; }
+#arena-performance .arena-bursts:has(#arena-speed:disabled) :is(label[for=arena-speed],#arena-speed) { display:none; }
+#arena-performance .arena-bursts #arena-speed { margin-top: 0; }
+#arena-performance ul:empty { display: none; }
+#arena-performance select, #arena-performance progress { width:100%; margin:.5rem 0; }
+#arena-performance progress { accent-color:#55ebdc; }
+#arena-performance .btn { max-width:100%; white-space:normal; }
+#arena-performance ul { padding-left:1.2rem; color:#aaeee6; font-variant-numeric:tabular-nums; }
+#arena-sample { position:relative; height:clamp(210px,40svh,440px); border-radius:12px; overflow:hidden; background:#0a1828; }
 .coverage-disclosure { text-align: left; margin: 16px 0 24px; line-height: 1.6; }
 .coverage-disclosure summary, .campaign-mission summary { cursor: pointer; padding: 8px 0; }
 .free-duel-heading { text-align: left; margin: 12px 0; font-size: 1rem; }
@@ -4399,8 +4425,24 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   scrollbar-width: thin;
 }
 
-.real-duel-camera-controls[hidden] {
+.real-duel-camera-controls[hidden],
+.real-duel-camera-controls[hidden] + .real-duel-context-notice {
   display: none;
+}
+
+.real-duel-context-notice {
+  position: absolute;
+  z-index: 14;
+  top: 72px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  padding: 6px 10px;
+  border: 1px solid #e8ba6a;
+  border-radius: 6px;
+  background: #17120a;
+  color: #ffe3af;
+  font-size: .8rem;
+  pointer-events: none;
 }
 
 .real-duel-camera-title {
@@ -4617,9 +4659,51 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   display: none;
 }
 
+/* Leave the entire camera viewport to the live board, including its
+   bottom-right Spell/Trap Zone and the right edge of a long hand. */
+@media (min-width:1051px) {
+  .app-container.real-duel-view-active {
+    grid-template-rows:80px minmax(0,1fr) auto;
+  }
+  .app-container.real-duel-view-active .sidebar-right {
+    grid-row:2;
+    min-height:0;
+    margin-bottom:6px;
+    padding:9px;
+    gap:10px;
+    overflow-y:auto;
+  }
+  .app-container.real-duel-view-active .inspector-panel { padding:5px; min-height:206px; }
+  .app-container.real-duel-view-active .inspector-image-wrapper {
+    max-width:clamp(91px,16.3dvh,170px);
+  }
+  .app-container.real-duel-view-active .inspector-details { margin-top:9px; gap:6px; }
+  .app-container.real-duel-view-active .inspector-title { overflow-wrap:anywhere; }
+  .app-container.real-duel-view-active .inspector-desc { flex:none; }
+  .app-container.real-duel-view-active .tutorial-panel {
+    flex:0 0 clamp(80px,13dvh,155px);
+    padding:11px;
+  }
+  .app-container.real-duel-view-active .bottom-bar {
+    grid-column:3;
+    padding:0 8px 12px;
+    justify-content:center;
+  }
+  .app-container.real-duel-view-active .command-panel {
+    width:100%;
+    min-width:0;
+    max-height:44dvh;
+    overflow:auto;
+    justify-content:start;
+    border:1px solid #296673;
+  }
+  .app-container.real-duel-view-active .command-actions {gap:4px;}
+  .app-container.real-duel-view-active .command-actions .btn { flex-basis:68px; }
+}
+
 @media (max-width: 1050px) {
   .app-container.real-duel-view-active {
-    grid-template-rows: auto 620px 0 auto auto;
+    grid-template-rows: auto 620px auto auto auto;
   }
 
   .app-container.real-duel-view-active .field-container {
@@ -4628,23 +4712,42 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
   }
 
   .app-container.real-duel-view-active .bottom-bar {
-    position: absolute;
+    position: relative;
     z-index: 12;
-    top: calc(var(--real-header-height, 110px) + 472px);
-    right: 0;
-    width: min(240px, 42vw);
-    height: 138px;
+    grid-column:1;
+    grid-row:3;
+    width:100%;
+    height:auto;
+    margin:0;
+    padding:0;
+    transform:none;
   }
+  .app-container.real-duel-view-active .command-panel {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(185px,1fr) minmax(184px,1fr);
+    width:100%;
+    max-height:none;
+    border-radius:0;
+    padding:6px;
+    border-top:1px solid #387779;
+    background:#091327;
+  }
+  .app-container.real-duel-view-active .command-panel .phase-indicator-box {
+    align-self:stretch;
+    align-items:center;
+    padding-inline:4px;
+  }
+  .app-container.real-duel-view-active .command-panel .pendulum-status { grid-column:1/-1; }
 }
 
 @media (max-width: 600px) {
   .app-container.real-duel-view-active {
-    grid-template-rows: auto 560px 0 auto auto;
+    grid-template-rows: auto clamp(436px,61dvh,560px) auto auto auto;
   }
 
   .app-container.real-duel-view-active .field-container {
     grid-row: 2;
-    height: 560px;
+    height: 100%;
     overflow: hidden;
     padding: 0;
     touch-action: manipulation;
@@ -4682,20 +4785,31 @@ body.duel-ended .app-container.real-duel-view-active .bottom-bar::after {
     font-size: 0.6rem;
   }
 
-  .app-container.real-duel-view-active .bottom-bar {
-    top: auto;
-    right: 4px;
-    bottom: auto;
-    width: min(200px, 54vw);
-    height: auto;
-    padding: 0 4px 5px;
-    transform: translateY(-48px);
-  }
-
   .app-container.real-duel-view-active .command-panel {
-    width: 100%;
-    max-height: 134px;
-    overflow-y: auto;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);
+  }
+  .app-container.real-duel-view-active .command-actions { grid-column:1/-1; }
+  .app-container.real-duel-view-active .command-actions .btn { flex-basis:66px; }
+  .app-container.real-duel-view-active .command-panel #btn-shuffle-hand {
+    padding-inline:6px;
+    min-width:44px;
+    font-size:0;
+    gap:0;
+  }
+  .app-container.real-duel-view-active .duel-recap-button {
+    padding-inline:4px;
+    font-size:.62rem;
+    column-gap:1px;
+    grid-template-columns:minmax(0,1fr) 11px;
+  }
+  .app-container.real-duel-view-active .duel-recap-button strong {font-size:.64rem;}
+  .app-container.real-duel-view-active .command-panel .phase-step {
+    padding-inline:0;
+    min-width:0;
+    font-size:.62rem;
+    align-content:center;
+    height:100%;
+    min-height:34px;
   }
 }
 
@@ -5116,7 +5230,7 @@ body:has(.board-hand-choice) #player-hand .board-decision-selected::after {
   body.board-decision-active .mobile-board-help { visibility: hidden; }
   .board-discard-open .board-decision-description { display: none; }
   body:has(.board-hand-choice) #player-hand .card-entity { scroll-margin-block-start: 38dvh; }
-  .board-picking .board-decision-confirm { flex: 1; }
+  .board-picking .board-decision-confirm { flex: 1 1 96px; min-width: min(100%, 112px); }
   .board-picking .board-decision-actions .board-selection-undo:enabled {
     min-width: 44px;
     font-size: 0;
@@ -6228,3 +6342,310 @@ ol.ydk-list {padding-left:24px}
   #duel-recap .duel-recap-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #duel-recap .duel-recap-tabs button { padding-inline: 3px; }
 }
+
+/* The camera projects the slot, the player reads and confirms it upright. */
+body.modal-open .board-selection-guide { display:none; }
+.board-selection-guide {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 9;
+}
+.board-zone-marker, .board-direct-confirm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid #65f8ff;
+  color: #b7fcff;
+  background: #051321ee;
+  box-shadow: 0 2px 6px #000b;
+  white-space: nowrap;
+  font: 700 13px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.board-zone-marker {
+  min-width: 24px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  text-align: center;
+}
+.board-zone-marker[data-selected="true"] { color: #142031; background: #ffda72; border-color: #fff3bb; }
+.board-zone-marker[data-unavailable="true"] { color: #abb9c5; border-color: #808a96; text-decoration: line-through; }
+.board-direct-confirm {
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: #081b24;
+  background: #69eee8;
+  border-color: #c5fffa;
+  border-radius: 9px;
+}
+.board-transfer-marker { font-size: 11px; min-width: 62px; }
+/* Draw all eight bearings without relying on glyph availability. */
+.board-transfer-marker[data-bearing]:not([data-bearing=""])::after {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 10px;
+  height: 10px;
+  margin-inline-start: 3px;
+  background: currentColor;
+  clip-path: polygon(0 40%, 57% 40%, 38% 20%, 52% 6%, 96% 50%, 52% 94%, 38% 80%, 57% 60%, 0 60%);
+  transform: rotate(var(--bearing, 0deg));
+}
+.board-transfer-marker[data-bearing="↘"] { --bearing: 45deg; }
+.board-transfer-marker[data-bearing="↓"] { --bearing: 90deg; }
+.board-transfer-marker[data-bearing="↙"] { --bearing: 135deg; }
+.board-transfer-marker[data-bearing="←"] { --bearing: 180deg; }
+.board-transfer-marker[data-bearing="↖"] { --bearing: 225deg; }
+.board-transfer-marker[data-bearing="↑"] { --bearing: 270deg; }
+.board-transfer-marker[data-bearing="↗"] { --bearing: 315deg; }
+.board-transfer-marker[data-endpoint="from"] { color: #141d28; background: #ffda72; border-color: #fff3bb; }
+.board-transfer-marker[data-endpoint="to"] { color: #03151c; background: #6ef6dc; border-color: #d7fff8; }
+.board-direct-confirm:hover, .board-direct-confirm:focus-visible { background: #fff1b1; outline: 2px solid #ffdc92; }
+/* Keep measurements available while a marker is outside the visible field. */
+.board-selection-guide > [hidden] { display: block !important; visibility: hidden; pointer-events: none; }
+
+/* Personal Field files stay inside the same camera plane as the Atlas. */
+.personal-field { position:absolute; inset:0; pointer-events:none; }
+.personal-field > .local-artwork[data-crop] { width:100cqmin; height:100cqmin; margin:auto; }
+.atlas-import { display:block; position:relative; width:100%; aspect-ratio:1; background:#060b10; border-radius:9px; overflow:hidden; }
+.field-atlas-comparison img[hidden] { display:none; }
+.field-atlas-detail.atlas-art-only[data-mode="study"] .field-atlas-comparison { grid-template-columns:minmax(0,1fr); }
+.field-atlas-detail.atlas-art-only[data-mode="study"][data-focus="card"] figure:first-child { display:block; }
+
+/* A replacement edits one rank and keeps all other picks in place. */
+.board-pick-row {
+  display: flex;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 0 max(47%, 148px);
+}
+@media (min-width: 1051px) {
+  .board-pick-row { flex: none; }
+}
+.board-pick-row .board-pick { flex: 1 1 0; }
+.board-pick-row .board-pick-swap {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid #65dce9;
+  border-radius: 6px;
+  background: #102539;
+  color: #b7fcff;
+  font: 700 1.25rem/1 system-ui, sans-serif;
+  letter-spacing: normal;
+  transform: none;
+}
+.board-pick-row .board-pick-swap:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: #ffda72;
+  color: #142031;
+  border-color: #fff3bb;
+}
+.board-decision-target[data-payment-ready="true"] { outline-color: #79ffc4 !important; }
+.board-zone-marker[data-payment-ready="true"],
+#player-hand .board-decision-target[data-payment-ready="true"][data-payment-value]::before,
+.board-decision-actions .board-pile-option[data-payment-ready="true"] {
+  background: #083931;
+  color: #b5ffdc;
+  border-color: #79ffc4;
+}
+.board-zone-marker[data-payment-ready="true"]::before,
+.board-pile-option[data-payment-ready="true"]::before { content: '✓ '; }
+#player-hand .board-decision-target[data-payment-ready="true"][data-payment-value]::before {
+  content: '✓ ' attr(data-payment-value);
+}
+
+/* Three rank pairs fit side by side at 320px. Longer selections scroll in
+   whole pairs. Full names remain on desktop, in tooltips and spoken labels. */
+@media (max-width: 1050px) {
+  .board-picks-compact:not([hidden]) {
+    gap: 4px;
+    padding-inline: 0;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .board-picks-compact > :is(.board-pick-row, .board-pick) {
+    gap: 2px;
+    flex: 1 0 90px;
+    scroll-snap-align: start;
+  }
+  .board-picks-compact .board-pick {
+    justify-content: center;
+    flex-direction: column;
+    gap: 1px;
+    text-align: center;
+    padding: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    font: 700 .74rem/1.2 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    text-transform: none;
+  }
+  .board-picks-compact .board-pick > span { display: none; }
+  .board-picks-compact .board-pick::before { content: attr(data-pick-rank) ' ×'; }
+  .board-picks-compact .board-pick::after {
+    content: attr(data-pick-slot);
+    color: #ffdd90;
+    font-size: .68rem;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .board-picks-compact .board-pick:disabled { opacity: .8; }
+  .board-picks-compact .board-pick-row:has([aria-pressed="true"]) .board-pick { border-color: #ffda72; }
+  .app-container .sidebar-left .board-decision-prompt:has(.board-picks-compact) {
+    max-height: min(41dvh, 300px);
+    padding-inline: 9px;
+  }
+}
+
+.board-payment-next {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 8px;
+  color: #b7fcff;
+  background: #102539;
+  border-color: #65dce9;
+  font: 650 .79rem/1.3 var(--font-ui);
+  letter-spacing: normal;
+}
+.board-payment-next[hidden] { display: none; }
+@media (max-width: 1050px) {
+  .board-picks.board-picks-grid:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    align-items: stretch;
+    gap: 4px;
+    overflow: visible;
+  }
+  .app-container .sidebar-left .board-decision-prompt:has(.board-picks-grid) {
+    max-height: min(46dvh, 360px);
+  }
+  .board-decision-prompt:has(.board-picks-grid) .board-decision-description { margin-bottom: 0; }
+}
+@media (min-width: 1051px) {
+  .board-picks.board-picks-grid:not([hidden]) { max-height: min(30dvh, 320px); }
+  .board-picks-grid .board-pick { min-width: 44px; }
+}
+
+/* The Xyz tray follows the projected host but stays legible at every tilt. */
+.board-selection-guide > .board-xyz-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  max-width: min(calc(100vw - 28px), 540px);
+  gap: 7px;
+  border: 1px solid #6cdaee;
+  border-radius: 12px;
+  background: linear-gradient(155deg, #123349, #050e22 68%);
+  box-shadow: 0 3px 14px #000b;
+  pointer-events: auto;
+  font: 650 12px/1.2 var(--font-ui);
+}
+.board-selection-guide > .board-xyz-stack[hidden] { display: flex !important; pointer-events: none; }
+.board-xyz-materials {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-color: #48788b #081425;
+  overscroll-behavior: contain;
+}
+.board-xyz-stack button {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 6px;
+  border: 1px solid #45788a;
+  color: #e8f7ff;
+  background: #102539;
+  cursor: pointer;
+  font: inherit;
+  touch-action: manipulation;
+}
+.board-xyz-stack button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.board-xyz-material {
+  flex: 0 0 82px;
+  padding: 4px 2px;
+}
+.board-xyz-material img { width: 35px; height: 51px; object-fit: contain; }
+.board-xyz-material span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-xyz-material::before {
+  content: attr(data-number);
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 5px;
+  min-width: 19px;
+  padding: 2px;
+  font-variant-numeric: tabular-nums;
+  background: #0c1932;
+  color: #8afaff;
+}
+.board-xyz-material:not(:has(img:not([hidden]))) { padding-top: 21px; }
+.board-xyz-material:not(:has(img:not([hidden]))) span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.18;
+}
+.board-picks .board-xyz-pick span:first-child { display: block; overflow: visible; }
+@media (max-width: 1050px) {
+  .board-pile-cards.board-xyz-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    max-height: 138px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-snap-type: none;
+  }
+  .board-decision-actions .board-xyz-options .board-pile-option {
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    gap: 4px;
+    padding: 4px;
+  }
+  .board-xyz-options .board-pile-option img { width: 28px; height: 41px; }
+  .board-xyz-options .board-pile-option[aria-pressed="true"]::after { display: none; }
+  .board-picks .board-xyz-pick { flex: 1 0 100%; max-width: 100%; }
+}
+/* Leave the projected material tray and its host visible together on
+   short phones. The duplicate dock stays scrollable for keyboard users. */
+@media (max-width: 500px) and (max-height: 690px) {
+  .app-container .sidebar-left #board-decision-prompt.board-pile-open:has(.board-xyz-options) {
+    max-height: clamp(165px, calc(100dvh - 359px), 49dvh);
+    scroll-padding-block: 6px;
+  }
+  #board-decision-prompt.board-pile-open:has(.board-xyz-options) .duel-chain-current:has(.duel-link:only-child) {
+    margin-block: 2px;
+  }
+}
+.board-xyz-material[aria-pressed="true"] { border-color: #ffda72; color: #ffda72; background: #302614; }
+.board-xyz-material[aria-pressed="true"]::after {
+  content: attr(data-pick);
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #ffda72;
+  color: #101623;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+.board-xyz-stack .board-xyz-confirm { flex: none; padding: 6px; color: #102332; background: #66ece6; }
+.board-xyz-stack .board-xyz-route { white-space: pre-line; max-width: 102px; line-height: 1.6; background: #ffda72; }
+.board-xyz-stack button:disabled { opacity: .53; cursor: default; }

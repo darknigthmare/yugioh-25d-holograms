@@ -6,6 +6,7 @@ import { artworkFirst, galleryOrigin, galleryThumbnail, GalleryViewer, sourceOpt
 import { artworkVariants } from './ArtworkVariants.js';
 import { galleryPage, galleryResults, galleryType } from './MonsterGalleryCatalogue.js';
 import { resolveCombatVisualProfile } from './CombatVisualProfiles.js';
+import {MonsterModelComparison} from './MonsterModelComparison.js';
 
 export { galleryCatalogue } from './MonsterGalleryCatalogue.js';
 
@@ -60,11 +61,17 @@ export class MonsterGallery {
           <div class="gallery-reference"><span id="mg-credit"></span>
             <a id="mg-official" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a>
           </div>
-          <div class="mg-stage" id="mg-stage">
+          <button id="mg-compare" aria-expanded="false" aria-controls="mg-model-panel">Comparer en 3D</button>
+          <div id="mg-inspection"><div class="mg-stage" id="mg-stage">
             <button id="mg-back" aria-label="Monstre précédent">‹</button>
             <div id="mg-host">${viewerMarkup('mg')}</div>
             <button id="mg-forward" aria-label="Monstre suivant">›</button>
-          </div>
+          </div><section id="mg-model-panel" hidden aria-label="Comparaison du modèle du Duel">
+            <div id="mg-model-host" tabindex="0" aria-label="Rotation du modèle avec les flèches"></div>
+            <nav class="mg-model-controls"><button id="mg-model-left" aria-label="Tourner le modèle à gauche">↶</button><button id="mg-model-center">Recentrer</button><button id="mg-model-right" aria-label="Tourner le modèle à droite">↷</button></nav>
+            <label><input id="mg-model-reference" type="checkbox"> Vue de l’illustration</label>
+            <p id="mg-model-status" role="status"></p><button id="mg-model-export">Exporter le relevé visuel</button>
+          </section></div>
           <div class="mg-stats"><span id="mg-type"></span><strong id="mg-atk"></strong><strong id="mg-def"></strong></div>
           <div id="mg-controls"><button id="mg-summon">Son d’invocation</button><button id="mg-attack">Son d’attaque</button></div>
           <details id="mg-text"><summary>Texte de la carte</summary><p id="mg-description"></p></details>
@@ -80,6 +87,7 @@ export class MonsterGallery {
     $('back').onclick = () => this.navigate(-1);
     $('forward').onclick = () => this.navigate(1);
     this.viewer = new GalleryViewer($);
+    this.comparison=new MonsterModelComparison(root,$);
     for (const key of ['race', 'attribute']) {
       const display = name => key === 'attribute' ? attributes[name] || name : galleryType(name);
       const values = [...new Set(catalogue.map(({ card }) => card[key]))].filter(Boolean);
@@ -122,7 +130,7 @@ export class MonsterGallery {
     };
     root.addEventListener('keydown', event => {
       if (event.altKey || event.metaKey || event.ctrlKey || !this.selection
-        || event.target.closest('input,select,.gallery-source')) return;
+        || event.target.closest('input,select,.gallery-source,#mg-model-host,.mg-model-controls')) return;
       const delta = {ArrowLeft:-1, ArrowRight:1, PageUp:-size, PageDown:size}[event.key];
       if (!delta) return;
       event.preventDefault();
@@ -207,6 +215,7 @@ export class MonsterGallery {
     $('view').hidden = !items.length;
     $('reset').hidden = !!items.length;
     if (!items.length) {
+      this.comparison.select(null);
       delete $('host').dataset.monster;
       this.viewer.clear();
       $('official').removeAttribute('href');
@@ -235,6 +244,7 @@ export class MonsterGallery {
     const $ = this.$;
     const { card, limit } = item;
     this.selection = {card, limit};
+    this.comparison.select(card,artworkVariants[card.id]);
     $('host').dataset.monster = card.id;
     this.viewer.show(item, artworkVariants[card.id]);
     this.lastId = card.id;
@@ -266,6 +276,7 @@ export class MonsterGallery {
   }
 
   close() {
+    this.comparison.select(null);
     clearTimeout(this.searchDelay);
     this.selection = null;
     delete this.$('host').dataset.monster;

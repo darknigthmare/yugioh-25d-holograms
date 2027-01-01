@@ -1,0 +1,30 @@
+[
+  {
+    "width": 390,
+    "version": 1,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "correctionRevision": "native-riding-panic7-v1",
+    "circuitPreserved": true,
+    "errors": []
+  },
+  {
+    "width": 390,
+    "version": 2,
+    "flat": false,
+    "launched": true,
+    "resumed": true,
+    "nativeSurrender": true,
+    "worldData": {
+      "checkpoint": true
+    },
+    "correctionRevision": "native-riding-panic7-v1",
+    "circuitPreserved": true,
+    "errors": []
+  }
+]
