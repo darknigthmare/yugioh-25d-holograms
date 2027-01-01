@@ -304,6 +304,12 @@
     "total": 9375,
     "percent": 0.736
   },
+  "visualReferenceHashCoverage": {
+    "principalFrontsAndCrops": { "done": 138, "total": 138 },
+    "selectableVariants": { "done": 0, "total": 44 },
+    "monstersWithSelectableVariants": 18,
+    "unavailableVariantHashesExportedAsNull": true
+  },
   "pegasusAnatomies": {
     "done": 16,
     "total": 16
