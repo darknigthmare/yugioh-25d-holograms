@@ -12,14 +12,25 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   assert.equal(cards.length, 14356);
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length);
   assert.equal(new Set(cards.map(c => c.fichierAttendu)).size, cards.length);
-  assert.equal(cards.filter(c => c.illustration === 'Carte complète').length, 427);
+  assert.equal(cards.filter(c => c.illustration === 'Carte complète').length, 486);
   assert.equal(cards.filter(c => c.illustration === 'Illustration recadrée').length, 92);
   const missing = cards.filter(c => c.illustration === 'Manquante');
   assert.deepEqual(['Monstre', 'Magie', 'Piège'].map(kind => missing.filter(c => c.categorie === kind).length),
-    [9254, 2517, 2066]);
+    [9215, 2506, 2057]);
   assert.deepEqual([null, 0, 1, 2, 3].map(n => cards.filter(c => c.limiteTcg === n).length),
     [507, 156, 93, 7, 13593]);
   const card = id => cards.find(c => c.id === String(id));
+  // The simulator IDs index local files, even for newly published prints
+  // with different passcodes or a permanent copy identity shared in play.
+  for (const [id, passcode, cid] of [[24056179, '24056179', 23409], [101403056, '10177359', 23867],
+    [101403059, '19954877', 23870], [101403062, '19832229', 23873], [101403071, '06771402', 23882]]) {
+    const row = card(id);
+    assert.equal(row.passcode, passcode);
+    assert.equal(row.cid, cid);
+    assert.equal(row.cheminLocal, '/cards/small/' + id + '.jpg');
+    assert.equal(row.limiteTcg, null);
+  }
+  assert.notEqual(card(101403062).cheminLocal, card(1295111).cheminLocal);
   assert.equal(card(483).passcode, '00000483');
   assert.equal(card(483).fichierAttendu, '483.jpg');
   assert.equal(card(100200292).passcode, '68798161');
@@ -42,7 +53,7 @@ test('artwork inventory keeps distinct catalogue IDs, exact artwork and the date
   const folder = await mkdtemp(join(tmpdir(), 'artwork-inventory-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const output = join(folder, 'export');
-  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 519, manquantes: 13837 });
+  assert.deepEqual(await exportArtworkInventory(output, cards), { total: 14356, fournies: 578, manquantes: 13778 });
   assert.deepEqual(await readdir(output).then(files => files.sort()),
     ['cartes.csv', 'cartes.json', 'manquantes.csv', 'manquantes.json']);
   for (const [filename, rows] of [['cartes', cards], ['manquantes', missing]]) {
