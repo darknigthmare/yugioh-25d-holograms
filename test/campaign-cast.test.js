@@ -28,9 +28,9 @@ test('a rescue encounter uses the existing Pegasus silhouette at human scale abo
 
 test('the 3D campaign table accepts only a numbered profile with a file in the supplied catalogue',()=>{
   const models=SUPPORTED_HOLOGRAM_MODEL_IDS.filter(illustratedModel);
-  assert.equal(new Set(models).size,214);
+  assert.equal(new Set(models).size,236);
   assert.equal(models.filter(id=>Object.hasOwn(TOKEN_MONSTER_MODEL_PROFILES,id)).length,143);
-  assert.equal(models.filter(id=>!Object.hasOwn(TOKEN_MONSTER_MODEL_PROFILES,id)).length,71);
+  assert.equal(models.filter(id=>!Object.hasOwn(TOKEN_MONSTER_MODEL_PROFILES,id)).length,93);
   for(const id of models){
     const ref=resolveHologramMonsterProfile({id}).referenceArt;
     assert.ok(existsSync('public'+ref),ref);
@@ -41,7 +41,7 @@ test('the 3D campaign table accepts only a numbered profile with a file in the s
   assert.equal(illustratedModel('089631139'),true);
 });
 
-test('214 referenced subjects, in both positions, fit on their own anchor and share a bounded draw budget',()=>{
+test('236 referenced subjects, in both positions, fit on their own anchor and share a bounded draw budget',()=>{
   const scene=new T.Scene(),cast=createCampaignCast(scene,0,false,true);
   const supported=SUPPORTED_HOLOGRAM_MODEL_IDS.filter(illustratedModel);
   const camera=new T.PerspectiveCamera(54,1,.1,120);
@@ -70,7 +70,7 @@ test('214 referenced subjects, in both positions, fit on their own anchor and sh
         checked++;
       }
     }
-    assert.equal(checked,428);
+    assert.equal(checked,472);
   }finally{cast.close();}
   assert.deepEqual(scene.children,[]);
 });

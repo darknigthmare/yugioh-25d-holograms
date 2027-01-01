@@ -28,6 +28,10 @@ export function duelRunner(machine='yusei-go',{eco=false}={}){
   if(p.id==='blackbird-arcv'){materials.trim.emissive.set(trim);materials.trim.emissiveIntensity=.58;}
   if(p.kind==='eagle')materials.glass.color.set(0x81b3c2);
   if(p.id.startsWith('bloody-kiss'))materials.glass.color.set(0xbb6d98);
+  if(p.monochrome){
+    for(const [key,grey] of Object.entries({dark:0x171717,alloy:0xbcbcbc,tyre:0x111111,trim:0x888888,light:0xdddddd,glass:0xbcbcbc}))materials[key].color.set(grey);
+    materials.light.emissive.set(0xaaaaaa);
+  }
   const batches=new Map(),parts=[],wheels=[];
   const add=(g,key,parent=root)=>{
     if(parent===root){g.scale(1,1,axialScale);g.translate(0,dy,0);}

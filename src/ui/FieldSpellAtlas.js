@@ -50,10 +50,14 @@ export function supplementaryFields(resources, toolkit) {
     const identity = cardIdentity(card.id);
     const checks = Object.values(supplementaryChecks[card.id] ?? {});
     const art=getNativeCardReferenceArt(card.id),referenceArt=getFieldSpellReferenceArtEntry(card.id);
+    const geometry=getFieldEnvironmentForCardId(card.id)?.geometryProfile;
     return {
       cardId: card.id, identity, reference: cardReference(card),
       name: identity?.fr || identity?.en || card.name, localizedName: card.name,
       effectText: card.desc, textOnly: !referenceArt, sourceArtUrl: referenceArt?.assetPath??null, scan:art?.full.assetPath??null,hasSourceArt: !!referenceArt,
+      hasDedicatedGeometry:!!geometry?.hasDedicatedLandmark,hasInspectedGeometry:!!geometry?.inspectedArt,
+      hasSourceReconstructedGeometry:!!geometry?.hasDedicatedLandmark&&!!geometry?.inspectedArt,
+      motifs:geometry?.inspectedArt?.motifs??Object.freeze([]),
       checks, scenarioCount: checks.length, nativeEffectTested: checks.length > 0,
       nativeGameplayAvailable: toolkit.isSupportedNativeCatalogueCard(resources, card, 'main'),
       tcgLimit: toolkit.createNativeTcgCardTemplate(resources, card.id)?.tcgCopyLimit ?? null

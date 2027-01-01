@@ -9,7 +9,7 @@ export function canCompareMonster(card){
     &&illustratedModel(card.id)&&!!galleryPaths(card.id).crop;
 }
 
-export function monsterComparisonEvidence(card,preview,displayedPath=galleryPaths(card?.id).crop){
+export function monsterComparisonEvidence(card,preview,displayedPath=galleryPaths(card?.id).crop,variant=null){
   if(!canCompareMonster(card)||!preview?.model||preview.disposed)throw new Error('Comparaison indisponible.');
   const geometries=new Set();let vertices=0,triangles=0,meshes=0;
   preview.model.traverse(mesh=>{
@@ -23,8 +23,12 @@ export function monsterComparisonEvidence(card,preview,displayedPath=galleryPath
   const record=getNativeCardReferenceArt(card.id);
   const art=Object.values(record??{}).find(value=>value?.assetPath===displayedPath);
   const legacy=LOCAL_VISUAL_REFERENCE_HASHES[displayedPath];
+  const alternate=variant?.url===displayedPath&&variant.reference?.cardId===String(Number(card.id))
+    ?variant.reference:null;
   return {format:'ygo-visual-comparison-v1',cardId:String(Number(card.id)),name:card.name_en||card.name,
-    reference:{path:displayedPath,sourceUrl:art?.sourceUrl??null,sha256:art?.sha256??legacy?.sha256??null,
+    reference:{path:displayedPath,sourceUrl:art?.sourceUrl??alternate?.sourceUrl??null,
+      sha256:art?.sha256??legacy?.sha256??alternate?.sha256??null,
+      artworkId:alternate?.artworkId??null,repositoryPath:alternate?.repositoryPath??null,
       repositoryBaseline:legacy?.baselineCommit??null,sourceBytesEdited:false},
     camera:{yaw:preview.angle,elevation:preview.elevation??0,referencePreset:preview.comparing?referenceView(card.id):null},
     geometry:{meshes,uniqueGeometries:geometries.size,vertices,triangles},
@@ -44,14 +48,15 @@ export class MonsterModelComparison{
         const doc=root.ownerDocument,win=doc.defaultView;
         const path=this.$('source').querySelector('img')?.getAttribute('src');
         if(!path)throw new Error('Reference image unavailable');
-        const blob=new win.Blob([JSON.stringify(monsterComparisonEvidence(this.card,this.preview,path),null,2)],{type:'application/json'});
+        const variant=this.variants.find(entry=>entry.url===path);
+        const blob=new win.Blob([JSON.stringify(monsterComparisonEvidence(this.card,this.preview,path,variant),null,2)],{type:'application/json'});
         const url=win.URL.createObjectURL(blob),a=doc.createElement('a');
         a.href=url;a.download='comparaison-'+this.card.id+'.json';a.click();win.setTimeout(()=>win.URL.revokeObjectURL(url),1000);
       }catch{this.$('model-status').textContent='Export indisponible. Rouvrez la comparaison.';}
     };
   }
-  select(card){
-    this.close();this.card=card;
+  select(card,variants=[]){
+    this.close();this.card=card;this.variants=variants??[];
     this.$('compare').disabled=!canCompareMonster(card);
     this.$('compare').title=canCompareMonster(card)?'Comparer le modèle du Duel avec son illustration':'Modèle individuel et illustration nécessaires';
   }

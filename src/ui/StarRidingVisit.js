@@ -47,7 +47,7 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
       <header><div><small>${current.series} · Circuit d’entraînement</small><h2>${current.name}</h2>
         <label class="ride-machine-picker"><span>Machine</span><select data-ride-machine aria-label="Choisir une D-Wheel">${[...new Set(ridingMachines.map(m=>m.series))].map(series=>
           `<optgroup label="${series}">${ridingMachines.filter(m=>m.series===series).map(m=>`<option value="${m.id}" ${m.id===state.machine?'selected':''}>${m.name} · ${m.owner}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
-        <nav>${button('ride-inspect',inspection?'Retour au circuit':'Examiner la moto')}${button('ride-bike','Changer de D-Wheel')}${button('ride-view',state.first?'Vue extérieure':'Vue pilote')}${button('ride-exit','Ville')}</nav></header>
+        <nav>${button('ride-inspect',inspection?'Retour au circuit':'Examiner la moto')}${button('ride-bike','Changer de D-Wheel')}${button('ride-view',inspection?(state.first?'Afficher le pilote':'Masquer le pilote'):(state.first?'Vue extérieure':'Vue pilote'))}${button('ride-exit','Ville')}</nav></header>
       <footer>
         ${inspection?`<div class="ride-inspection-readout"><strong>${inspectionViews[state.inspectionView||0]}</strong><span data-ride-dimensions>Lecture des mesures…</span>
           <small>Mesures du maillage, sans le pilote. Focale longue, perspective conservée.</small></div>
@@ -65,6 +65,7 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
         <details class="ride-rules"><summary>Règles du Duel</summary>
           <p>${ridingMachines.length} machines et variantes officielles sont répertoriées. La conduite est un entraînement libre. Elle ne modifie ni les étoiles ni les cartes de localisation.</p>
           <p>${current.note} ${current.dimensionsEstimated?'Dimensions estimées pour cette reconstitution.':'Dimensions publiées de Yusei Go utilisées comme référence d’échelle.'} La fidélité visuelle reste à valider.</p>
+          ${current.visualReference?`<figure class="ride-source-reference"><img loading="lazy" src="${current.visualReference.assetPath}" alt="Ren sauve Sora sur sa première machine, vue du manga"><figcaption>Vue source conservée en entier. Couleurs non documentées ; arrière et dimensions estimés. <a href="${current.visualReference.sourcePage}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Référence</a></figcaption></figure>`:''}
           <p>L’exhibition emploie les règles TCG. Les deux modes anime utilisent cinq colonnes, les procédures MR1 et 4 000 LP par défaut. Les compteurs commencent au deuxième tour. Les 21 Magies de Vitesse disponibles sont des cartes anime existantes.</p>
           <nav>${button('ride-native-1','Riding · Speed World')}${button('ride-native-2','Riding · Speed World 2')}${button('ride-duel','Exhibition TCG')}${button('ride-speed-lab','Atelier de compteurs Speed World')}</nav>
         </details>
@@ -114,7 +115,7 @@ export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true
     else if(id==='ride-pause'){state.paused=!state.paused;reset();refresh();}
     else if(id==='ride-cruise'){state.cruise=!state.cruise;state.paused=false;refresh();}
     else if(id==='ride-speed-lab'){dispose();state.paused=true;lab.open(state);}
-    else if(id==='ride-view'){state.inspection=false;state.first=!state.first;open();}
+    else if(id==='ride-view'){state.first=!state.first;open();}
     else if(id==='ride-inspect'){state.inspection=!state.inspection;state.first=false;state.paused=true;open();}
     else if(state.inspection&&/^ride-angle-[0-3]$/.test(id)){state.inspectionView=Number(id.slice(11));open();}
     else if(state.inspection&&id==='ride-inspect-reset'){state.inspectionView=0;state.inspectionZoom=1;open();}

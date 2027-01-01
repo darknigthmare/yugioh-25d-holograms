@@ -232,9 +232,9 @@ test('each new sculpture has its own canonical key, vertex layout and public com
       seen.set(key, id);
     } finally { dispose(model); }
   }
-  assert.equal(Object.keys(reviewedReplacements).length, 18);
+  assert.equal(Object.keys(reviewedReplacements).length, 40);
   assert.ok(Object.keys(reviewedReplacements).every(id => Object.hasOwn(WILDLIFE_PROFILES, id)));
-  assert.equal(references, 35);
+  assert.equal(references, 57);
 });
 
 test('every monster in sealed products renders with individual geometry', () => {

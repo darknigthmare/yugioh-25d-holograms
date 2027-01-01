@@ -99,6 +99,8 @@ test('jaw openings, hooked contours and feather orientation survive projection',
     assert.equal(resolveHologramPartJoint(name), HOLOGRAM_JOINTS.JAW);
   }
   const star = inspect('44508094');
+  assert.ok(star('stardust-pointed-foot--1').center.y>star('stardust-pointed-foot-1').center.y+.4,'the illustrated nearer hindleg folds upward');
+  assert.ok(star('stardust-tapered-tail-4').end.y>star('stardust-tapered-tail-1').start.y+.9,'the tail curls upward behind the right wing');
   const lan = inspect('77637979');
   for (const s of [-1,1]) {
     const wing = 'wing-' + s + '-stardust';

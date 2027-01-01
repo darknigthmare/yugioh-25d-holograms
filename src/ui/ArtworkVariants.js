@@ -18,6 +18,7 @@ import art46986417 from '../../docs/audits/artifacts/multireference-monsters-202
 import art46986418 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986418.jpg?url';
 import art46986419 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986419.jpg?url';
 import bundled from './BundledArtwork.json' with { type: 'json' };
+import referenceManifest from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/card-reference-manifest.json' with { type: 'json' };
 import art46986420 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986420.jpg?url';
 import art46986421 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/46986421.jpg?url';
 import art38033122 from '../../docs/audits/artifacts/multireference-monsters-2026-10-13/references/38033122.jpg?url';
@@ -134,3 +135,14 @@ export const artworkVariants = {
     { id: '10000012', url: art10000012 },
   ],
 };
+
+// Match the emitted Vite URL to the exact archived composition of this card.
+for (const [cardId, variants] of Object.entries(artworkVariants)) {
+  for (const variant of variants) {
+    const archived = referenceManifest.find(row => !row.canonical
+      && String(row.code) === cardId && String(row.artId) === variant.id);
+    if (!archived) throw new Error('Missing artwork provenance: ' + variant.id);
+    variant.reference = Object.freeze({cardId, artworkId:variant.id,
+      sourceUrl:archived.url, sha256:archived.sha256, repositoryPath:archived.local});
+  }
+}

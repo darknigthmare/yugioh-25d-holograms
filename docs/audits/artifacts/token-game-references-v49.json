@@ -1,0 +1,1263 @@
+{
+  "format": "token-game-references-v1",
+  "entries": [
+    {
+      "name": "Moult Token",
+      "nativeCodes": [
+        1799465
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Moult_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/fc/MoultToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/MoultToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/MoultToken-MADU-EN-VG-artwork.png",
+      "bytes": 420851,
+      "sha256": "1881c652080c25587f8421c419280afcb4d8b5be6a395d7ceebbaf206e4a0d67",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Spool Token",
+      "nativeCodes": [
+        2625940
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Spool_Token",
+      "sourceUrl": "https://ms.yugipedia.com//6/63/SpoolToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SpoolToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SpoolToken-MADU-EN-VG-artwork.png",
+      "bytes": 360423,
+      "sha256": "46709a99fdcbcc5d3fe1caac6362efdc1ca16831b24200fce6ad06158f0953c0",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Delta Token",
+      "nativeCodes": [
+        3129134
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Delta_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/f5/DeltaToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DeltaToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DeltaToken-MADU-EN-VG-artwork.png",
+      "bytes": 529402,
+      "sha256": "d5babc1b8178e070b0a1068dacdf8f9e6c4a41056a851ec9046f774b1a39f16e",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Adventurer Token",
+      "nativeCodes": [
+        3285552
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Adventurer_Token",
+      "sourceUrl": "https://ms.yugipedia.com//4/4d/AdventurerToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/AdventurerToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/AdventurerToken-DULI-EN-VG-CA.png",
+      "bytes": 180857,
+      "sha256": "819a2c9107c3d74785c6a69f19f79ae5e38ad1a64cd9a13e9f0aa82ad429867a",
+      "dimensions": [
+        384,
+        384
+      ]
+    },
+    {
+      "name": "Familiar of the Evil Eye Token",
+      "nativeCodes": [
+        7610395
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Familiar_of_the_Evil_Eye_Token",
+      "sourceUrl": "https://ms.yugipedia.com//d/d8/FamiliaroftheEvilEyeToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/FamiliaroftheEvilEyeToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/FamiliaroftheEvilEyeToken-MADU-EN-VG-artwork.png",
+      "bytes": 493152,
+      "sha256": "87fc8c73e26d5fbdf51cb09b8d0ed5688ccbeab18f59aa33eb2b7b6a793bc4dd",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Gadget Box Token",
+      "nativeCodes": [
+        8025951
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Gadget_Box_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/ff/GadgetBoxToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/GadgetBoxToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/GadgetBoxToken-MADU-EN-VG-artwork.png",
+      "bytes": 496543,
+      "sha256": "c16c9ef213797540122cf8e5c41daf569735c1e01a866cfeb497238300e37b6a",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "@Ignister Token",
+      "nativeCodes": [
+        11738490
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/%40Ignister_Token",
+      "sourceUrl": "https://ms.yugipedia.com//0/04/IgnisterToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/IgnisterToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/IgnisterToken-MADU-EN-VG-artwork.png",
+      "bytes": 530124,
+      "sha256": "98912caf12a1cfacbe09bb094f04b59805bf877d433f6c0e7a95045225969a36",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Lunalight Token",
+      "nativeCodes": [
+        13935002
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Lunalight_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/2b/LunalightToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/LunalightToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/LunalightToken-DULI-EN-VG-CA.png",
+      "bytes": 237988,
+      "sha256": "c68ab2d68be5bbd149caa1e47fde096e94cebc720047799ea962fcb758339bb5",
+      "dimensions": [
+        424,
+        424
+      ]
+    },
+    {
+      "name": "Otoshidamashi Token",
+      "nativeCodes": [
+        14957441
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Otoshidamashi_Token",
+      "sourceUrl": "https://ms.yugipedia.com//7/70/OtoshidamashiToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/OtoshidamashiToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/OtoshidamashiToken-MADU-EN-VG-artwork.png",
+      "bytes": 284934,
+      "sha256": "a816317ebd6f767553f2b00fa9ff3e3c929dad1dc1093c78fe4f411a95aeeaf3",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Fire Token",
+      "nativeCodes": [
+        15590356
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Fire_Token",
+      "sourceUrl": "https://ms.yugipedia.com//5/55/FireToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/FireToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/FireToken-DULI-EN-VG-CA.png",
+      "bytes": 341380,
+      "sha256": "d2f17d343275603cf14f062a758a14cfe45797a4fa63097cf38f9573027f4a05",
+      "dimensions": [
+        384,
+        384
+      ]
+    },
+    {
+      "name": "Icejade Token",
+      "nativeCodes": [
+        18494512
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Icejade_Token",
+      "sourceUrl": "https://ms.yugipedia.com//1/1f/IcejadeToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/IcejadeToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/IcejadeToken-MADU-EN-VG-artwork.png",
+      "bytes": 566088,
+      "sha256": "209432384b5e179f053f75cd6f0eff01b3f8e0dd2768fab34b2368af52970dd3",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Tellus Wing Token",
+      "nativeCodes": [
+        19280590
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Tellus_Wing_Token",
+      "sourceUrl": "https://ms.yugipedia.com//c/c6/TellusWingToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/TellusWingToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/TellusWingToken-MADU-EN-VG-artwork.png",
+      "bytes": 347302,
+      "sha256": "15b81ad7fc94cc173db4f7c6d16d6cc72bc046e14a9e50b2e699329ea4487fa7",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Swordsoul Token",
+      "nativeCodes": [
+        20001444
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Swordsoul_Token",
+      "sourceUrl": "https://ms.yugipedia.com//0/0e/SwordsoulToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SwordsoulToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/SwordsoulToken-DULI-EN-VG-CA.png",
+      "bytes": 250275,
+      "sha256": "a8c367864cb6e8534b299c73b46d9e760d17b6e5261e71c6e839dc1b0d39480a",
+      "dimensions": [
+        385,
+        385
+      ]
+    },
+    {
+      "name": "Clock Token",
+      "nativeCodes": [
+        21830680
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Clock_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/31/ClockToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ClockToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ClockToken-MADU-EN-VG-artwork.png",
+      "bytes": 481938,
+      "sha256": "22ddaa90ad2ded2f212ae5253568dd408442797e71c06100e29c8c36cc876fe8",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Paralyzing Token",
+      "nativeCodes": [
+        22712878
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Paralyzing_Token",
+      "sourceUrl": "https://ms.yugipedia.com//7/7c/ParalyzingToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ParalyzingToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ParalyzingToken-MADU-EN-VG-artwork.png",
+      "bytes": 567916,
+      "sha256": "03914643a4c58646fdde12a951aa9f8a4c5269906df7bed044308b5809de1f9b",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Bellcat Token",
+      "nativeCodes": [
+        22953212
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Bellcat_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/3a/BellcatToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/BellcatToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/BellcatToken-MADU-EN-VG-artwork.png",
+      "bytes": 310042,
+      "sha256": "0b4a2414901ace80fbbdd58d5e93538590095511c44e7a6cb8aee1f77834721e",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Fireball Token",
+      "nativeCodes": [
+        23116809
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Fireball_Token",
+      "sourceUrl": "https://ms.yugipedia.com//0/06/FireballToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/FireballToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/FireballToken-MADU-EN-VG-artwork.png",
+      "bytes": 234517,
+      "sha256": "7692d4e8ec39de2363af5c4d7d132e106b368d88f268d334bab2fd94e5f05897",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Dinomorphia Token",
+      "nativeCodes": [
+        25419324
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Dinomorphia_Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/a3/DinomorphiaToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DinomorphiaToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DinomorphiaToken-MADU-EN-VG-artwork.png",
+      "bytes": 482366,
+      "sha256": "d47fc7f1f0f0322ed4710cb3883ee036cc188aa1d53b0c8677046198d7539bcd",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Shiranui Token",
+      "nativeCodes": [
+        26326542
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Shiranui_Token",
+      "sourceUrl": "https://ms.yugipedia.com//4/47/ShiranuiToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ShiranuiToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ShiranuiToken-MADU-EN-VG-artwork.png",
+      "bytes": 481339,
+      "sha256": "23850a36a8e7cf5d6ae47dbe5c88a0491677911f638f10a2c230ee9b2bee7e31",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Vilepawn Salmon Token",
+      "nativeCodes": [
+        27882994
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Vilepawn_Salmon_Token",
+      "sourceUrl": "https://ms.yugipedia.com//d/d3/VilepawnSalmonToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/VilepawnSalmonToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/VilepawnSalmonToken-DULI-EN-VG-CA.png",
+      "bytes": 274574,
+      "sha256": "1a52576a2507bc88b421ee86e1234935203a560619108c1fc5336a17595d6c0c",
+      "dimensions": [
+        384,
+        384
+      ]
+    },
+    {
+      "name": "Dark Beast Token",
+      "nativeCodes": [
+        30327675
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Dark_Beast_Token",
+      "sourceUrl": "https://ms.yugipedia.com//9/90/DarkBeastToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DarkBeastToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DarkBeastToken-MADU-EN-VG-artwork.png",
+      "bytes": 492812,
+      "sha256": "312a41bf128cf8671253b632f85a94461e1cb796e45b7bf7240a651ab17ad528",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Light Beast Token",
+      "nativeCodes": [
+        30327676
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Light_Beast_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/3f/LightBeastToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/LightBeastToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/LightBeastToken-MADU-EN-VG-artwork.png",
+      "bytes": 492812,
+      "sha256": "312a41bf128cf8671253b632f85a94461e1cb796e45b7bf7240a651ab17ad528",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Vendread Token",
+      "nativeCodes": [
+        30650148
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Vendread_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/24/VendreadToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/VendreadToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/VendreadToken-MADU-EN-VG-artwork.png",
+      "bytes": 395058,
+      "sha256": "a2fd59f52d9002ef8279e780b535377c40708f5c3ca4f879d185c7b0ac50e821",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Hundred Apples Token",
+      "nativeCodes": [
+        30765616
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Hundred_Apples_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/22/HundredApplesToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/HundredApplesToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/HundredApplesToken-MADU-EN-VG-artwork.png",
+      "bytes": 519205,
+      "sha256": "02e31f82de9a32abb41c3daa7025d7f1ad3bf8a37d7f84722ef4e6cb5b346371",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Baby Mantis Token",
+      "nativeCodes": [
+        31600514
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Baby_Mantis_Token",
+      "sourceUrl": "https://ms.yugipedia.com//e/ee/BabyMantisToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/BabyMantisToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/BabyMantisToken-MADU-EN-VG-artwork.png",
+      "bytes": 529300,
+      "sha256": "7488d3cac976ac42e95643168d8395870d997ecab59b716a098c4354eaca4e33",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Haunted Token",
+      "nativeCodes": [
+        32335698
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Haunted_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/fe/HauntedToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/HauntedToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/HauntedToken-DULI-EN-VG-CA.png",
+      "bytes": 241477,
+      "sha256": "93c7733ac4d6af3fda9deee261150880994ac025d1e66195b360e946bea5c5ed",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Manipulator Token",
+      "nativeCodes": [
+        32446631
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Manipulator_Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/a0/ManipulatorToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ManipulatorToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ManipulatorToken-MADU-EN-VG-artwork.png",
+      "bytes": 397365,
+      "sha256": "51a9e7ebdd48a77f65642e3de2c3f9e15d8407fe89993e710c818763e47777e9",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Escapegoat Token",
+      "nativeCodes": [
+        33676147
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Escapegoat_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/f2/EscapegoatToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/EscapegoatToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/EscapegoatToken-MADU-EN-VG-artwork.png",
+      "bytes": 401327,
+      "sha256": "be6efab3f445f4c6fbbfb5e0629fd5b84cdbb8ec0bbbbe44c020b056d9b7e682",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Alligator Token",
+      "nativeCodes": [
+        34479659
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Alligator_Token",
+      "sourceUrl": "https://ms.yugipedia.com//4/4f/AlligatorToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/AlligatorToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/AlligatorToken-MADU-EN-VG-artwork.png",
+      "bytes": 327201,
+      "sha256": "11cf109895c64588efdf1370fd52c32226d03858e37947d17a74105249ee4571",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Cynet Token",
+      "nativeCodes": [
+        34767866
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Cynet_Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/a0/CynetToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/CynetToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/CynetToken-MADU-EN-VG-artwork.png",
+      "bytes": 430953,
+      "sha256": "608078752dc11067e1316bb2a2bada35e2283d11b6f9019dc1433efb69ead8e3",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Surprise Token",
+      "nativeCodes": [
+        35167376
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Surprise_Token",
+      "sourceUrl": "https://ms.yugipedia.com//c/cd/SurpriseToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SurpriseToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SurpriseToken-MADU-EN-VG-artwork.png",
+      "bytes": 460316,
+      "sha256": "0a83bf1f95c2639c143b99d10d5e78faa53f827fa7c78f73c2f1450b78455f7a",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Snack Token",
+      "nativeCodes": [
+        35263181
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Snack_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/27/SnackToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SnackToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SnackToken-MADU-EN-VG-artwork.png",
+      "bytes": 661306,
+      "sha256": "3450d612027cfe3b791851a99d3254bf85f190669b2372b58686babbaab8c22c",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Fiendsmith Token",
+      "nativeCodes": [
+        35552986
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Fiendsmith_Token",
+      "sourceUrl": "https://ms.yugipedia.com//1/18/FiendsmithToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/FiendsmithToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/FiendsmithToken-MADU-EN-VG-artwork.png",
+      "bytes": 591807,
+      "sha256": "6f5b5f19dbb990ebdab5d3360d1567d6d16b52e07cddc70cb4ac68fcee9a11fc",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Lamp Token",
+      "nativeCodes": [
+        35834120
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Lamp_Token",
+      "sourceUrl": "https://ms.yugipedia.com//7/75/LampToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/LampToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/LampToken-MADU-EN-VG-artwork.png",
+      "bytes": 574839,
+      "sha256": "4ebd72f200f258413b06cb13bd4107bcca33ebe19e1b20bf8b6ac9bfb19aafdd",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "White Fluff Token",
+      "nativeCodes": [
+        36629636
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/White_Fluff_Token",
+      "sourceUrl": "https://ms.yugipedia.com//c/ce/WhiteFluffToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/WhiteFluffToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/WhiteFluffToken-MADU-EN-VG-artwork.png",
+      "bytes": 578063,
+      "sha256": "e7558586b78cd46b84d6299162dd8468848d9e49d5b735bb82ca8f31e9416ae3",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Tenyi Spirit Token",
+      "nativeCodes": [
+        38030233
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Tenyi_Spirit_Token",
+      "sourceUrl": "https://ms.yugipedia.com//6/6d/TenyiSpiritToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/TenyiSpiritToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/TenyiSpiritToken-MADU-EN-VG-artwork.png",
+      "bytes": 453275,
+      "sha256": "44d3adbd9d32bad93a23c887aecc1ea2a831f2793bfa44ed38b2205755716a0c",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Nouvelles Token",
+      "nativeCodes": [
+        40551411
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Nouvelles_Token",
+      "sourceUrl": "https://ms.yugipedia.com//5/50/NouvellesToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/NouvellesToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/NouvellesToken-DULI-EN-VG-CA.png",
+      "bytes": 173518,
+      "sha256": "17211a7c20ba7ebf551f83712c5283781d83be1c060a6da0edf5c40b3b98f80e",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Machine Token",
+      "nativeCodes": [
+        42427231
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Machine_Token",
+      "sourceUrl": "https://ms.yugipedia.com//c/c9/MachineToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/MachineToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/MachineToken-MADU-EN-VG-artwork.png",
+      "bytes": 567916,
+      "sha256": "ab91ec78d97dc5adf6b96d37a2164ad8149c09c51dd0773508467ff89c9e0049",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Parasomnia Token",
+      "nativeCodes": [
+        44092305
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Parasomnia_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/2c/ParasomniaToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ParasomniaToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ParasomniaToken-MADU-EN-VG-artwork.png",
+      "bytes": 484045,
+      "sha256": "3b1191421bd34df668223a88a93dc7f957ff94a473fcdd6588e3ee293e2fcf64",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Link Token",
+      "nativeCodes": [
+        48068379,
+        85243785
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Link_Token",
+      "sourceUrl": "https://ms.yugipedia.com//6/6d/LinkToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/LinkToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/LinkToken-DULI-EN-VG-CA.png",
+      "bytes": 283030,
+      "sha256": "df8ba73762ba4a40eb73309f58e56975c9ad5a309434e05232763523fa6f4372",
+      "dimensions": [
+        385,
+        385
+      ]
+    },
+    {
+      "name": "Pyrite Token",
+      "nativeCodes": [
+        48228391
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Pyrite_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/3d/PyriteToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/PyriteToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/PyriteToken-MADU-EN-VG-artwork.png",
+      "bytes": 675604,
+      "sha256": "059a2bcb93f042da56f29312f0a9a9ec23e9a801f00e2249169e0a302339ba61",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Epigonos Token",
+      "nativeCodes": [
+        51611042
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Epigonos_Token",
+      "sourceUrl": "https://ms.yugipedia.com//d/d7/EpigonosToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/EpigonosToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/EpigonosToken-MADU-EN-VG-artwork.png",
+      "bytes": 425106,
+      "sha256": "32220c7a78e83ca8f0f690486fc2c7d3f5a3f8ba9381f95240a3ac8fc23fb930",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Diagram Token",
+      "nativeCodes": [
+        52782440
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Diagram_Token",
+      "sourceUrl": "https://ms.yugipedia.com//4/4e/DiagramToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DiagramToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DiagramToken-MADU-EN-VG-artwork.png",
+      "bytes": 570458,
+      "sha256": "80f3be0af0f7adcaa64511e50a482f40b366f93cec7f19fe61c415b53c59e08f",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Support Token",
+      "nativeCodes": [
+        53545927
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Support_Token",
+      "sourceUrl": "https://ms.yugipedia.com//d/db/SupportToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SupportToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SupportToken-MADU-EN-VG-artwork.png",
+      "bytes": 492093,
+      "sha256": "32f3d6feb30c6fa5c40d9074a329d905ad0dd0516acce3c047b4d0fac52c0e66",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Armament Reincarnation Token",
+      "nativeCodes": [
+        53770667
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Armament_Reincarnation_Token",
+      "sourceUrl": "https://ms.yugipedia.com//b/bb/ArmamentReincarnationToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ArmamentReincarnationToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ArmamentReincarnationToken-MADU-EN-VG-artwork.png",
+      "bytes": 562414,
+      "sha256": "60e0b6879b2ae8cb388cdb555691c0377b52bd8610ac83104cd12c054fa919da",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Elfnote Seraphim Token",
+      "nativeCodes": [
+        58809686
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Elfnote_Seraphim_Token",
+      "sourceUrl": "https://ms.yugipedia.com//c/cd/ElfnoteSeraphimToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/ElfnoteSeraphimToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/ElfnoteSeraphimToken-MADU-EN-VG-artwork.png",
+      "bytes": 603863,
+      "sha256": "189e0016503ca4198e08f631e949bf34bf651931e893f0dacb5ea360b69dedce",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Nytro Token",
+      "nativeCodes": [
+        59900656
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Nytro_Token",
+      "sourceUrl": "https://ms.yugipedia.com//1/1c/NytroToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/NytroToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/NytroToken-MADU-EN-VG-artwork.png",
+      "bytes": 551419,
+      "sha256": "d2bc94a5a684a2dc422a53f02bfa98be3b4a31dd823007239030db389d7c8db6",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Gold Pride Token",
+      "nativeCodes": [
+        60203671
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Gold_Pride_Token",
+      "sourceUrl": "https://ms.yugipedia.com//7/76/GoldPrideToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/GoldPrideToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/GoldPrideToken-MADU-EN-VG-artwork.png",
+      "bytes": 558721,
+      "sha256": "07282e8b29558a95e3cc8fe9496af3f08acfcdb6e177df2b76710856f15ff44a",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Stardust Token",
+      "nativeCodes": [
+        63184228
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Stardust_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/3f/StardustToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/StardustToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/StardustToken-DULI-EN-VG-CA.png",
+      "bytes": 180093,
+      "sha256": "63be04f9f6537dc4afa685fc22dea5834c8477aaf573c1e00099713254acc601",
+      "dimensions": [
+        384,
+        384
+      ]
+    },
+    {
+      "name": "Beetrooper Token",
+      "nativeCodes": [
+        64213018
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Beetrooper_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/24/BeetrooperToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/BeetrooperToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/BeetrooperToken-DULI-EN-VG-CA.png",
+      "bytes": 243290,
+      "sha256": "4957e9bc39e80adb3e7d9aef525bdfa2c98592b6b857509a06cdf938649424b3",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Dragon Token",
+      "nativeCodes": [
+        64583601
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Dragon_Token",
+      "sourceUrl": "https://ms.yugipedia.com//1/16/DragonToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DragonToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DragonToken-MADU-EN-VG-artwork.png",
+      "bytes": 472599,
+      "sha256": "f2997252d4d9198be2a863c6a7a72a3b10e45563486b7248cd9c3b3d49570a1f",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Squid Ink Token",
+      "nativeCodes": [
+        65500516
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Squid_Ink_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/f0/SquidInkToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SquidInkToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SquidInkToken-MADU-EN-VG-artwork.png",
+      "bytes": 346410,
+      "sha256": "2cc1a3c0efc56ea7cb7cccdf30e281da1c1caf27042e8f21b0c19a39dfb16f70",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Speedroid Token",
+      "nativeCodes": [
+        69550260
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Speedroid_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/f4/SpeedroidToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SpeedroidToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SpeedroidToken-MADU-EN-VG-artwork.png",
+      "bytes": 380884,
+      "sha256": "6ae95e9abb131331de34a8e63c155df7c932051582c3ff443265cc7f91b88b98",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Phantom Glimmer Token",
+      "nativeCodes": [
+        70465811
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Phantom_Glimmer_Token",
+      "sourceUrl": "https://ms.yugipedia.com//2/27/PhantomGlimmerToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/PhantomGlimmerToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/PhantomGlimmerToken-DULI-EN-VG-CA.png",
+      "bytes": 222490,
+      "sha256": "e106b14150530953be69380b0112e0af792dd1122e36fb140ff29ebebebbce45",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Stag Token",
+      "nativeCodes": [
+        70950699
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Stag_Token",
+      "sourceUrl": "https://ms.yugipedia.com//0/00/StagToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/StagToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/StagToken-DULI-EN-VG-CA.png",
+      "bytes": 216998,
+      "sha256": "04c4d5c7eefc892b617176ad8b3360388500b52a056d54eea30a8e1e6d8dbc1a",
+      "dimensions": [
+        424,
+        424
+      ]
+    },
+    {
+      "name": "Sacrificial Offering Token",
+      "nativeCodes": [
+        71771005
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Sacrificial_Offering_Token",
+      "sourceUrl": "https://ms.yugipedia.com//3/31/SacrificialOfferingToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/SacrificialOfferingToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/SacrificialOfferingToken-MADU-EN-VG-artwork.png",
+      "bytes": 501972,
+      "sha256": "324e44997a7b7a66749622f7e9a4561527240b556d54cfba5d975c427d2fd122",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Doppelganger Token",
+      "nativeCodes": [
+        71939276
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Doppelganger_Token",
+      "sourceUrl": "https://ms.yugipedia.com//d/dd/DoppelgangerToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DoppelgangerToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DoppelgangerToken-MADU-EN-VG-artwork.png",
+      "bytes": 532147,
+      "sha256": "93ede80000754af9838600b83120ebc79f92f01ec9b6c79624654179c3c147d1",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "T.G. Token",
+      "nativeCodes": [
+        74627017
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/T.G._Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/a5/TGToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/TGToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/TGToken-MADU-EN-VG-artwork.png",
+      "bytes": 455695,
+      "sha256": "f5a3797a59e313b209e16a350730490a01bc6a036361c42a2a73b9e174e0232c",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Runick Token",
+      "nativeCodes": [
+        74659583
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Runick_Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/ae/RunickToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/RunickToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/RunickToken-MADU-EN-VG-artwork.png",
+      "bytes": 575346,
+      "sha256": "4b8888c848f008beaad02af4553fd9b3bb0dde551b3e6415b0231d721096a665",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Overflow Token",
+      "nativeCodes": [
+        76589547
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Overflow_Token",
+      "sourceUrl": "https://ms.yugipedia.com//b/b2/OverflowToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/OverflowToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/OverflowToken-DULI-EN-VG-CA.png",
+      "bytes": 262652,
+      "sha256": "85335c5d7d6df37b02f183026a31c75073585c20db8921f16a78b2fc4885bd64",
+      "dimensions": [
+        426,
+        426
+      ]
+    },
+    {
+      "name": "Iceblade Token",
+      "nativeCodes": [
+        81767889
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Iceblade_Token",
+      "sourceUrl": "https://ms.yugipedia.com//6/61/IcebladeToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/IcebladeToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/IcebladeToken-DULI-EN-VG-CA.png",
+      "bytes": 206758,
+      "sha256": "69270ab3f537784a6332651a5442cb335e26168706bc74b70822f8b2e10077ff",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Ancient Warriors Token",
+      "nativeCodes": [
+        82255873
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Ancient_Warriors_Token",
+      "sourceUrl": "https://ms.yugipedia.com//6/6e/AncientWarriorsToken-DULI-EN-VG-CA.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/AncientWarriorsToken-DULI-EN-VG-CA.png",
+      "assetPath": "/tokens/game-references/AncientWarriorsToken-DULI-EN-VG-CA.png",
+      "bytes": 342638,
+      "sha256": "26e015866fb113bc89a5203bb29c936813f2ae6249a32ad8f440b02baeec6e88",
+      "dimensions": [
+        383,
+        383
+      ]
+    },
+    {
+      "name": "Darklord Token",
+      "nativeCodes": [
+        84031360
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Darklord_Token",
+      "sourceUrl": "https://ms.yugipedia.com//a/af/DarklordToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/DarklordToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/DarklordToken-MADU-EN-VG-artwork.png",
+      "bytes": 584559,
+      "sha256": "e1e5fad23af78d3bff99554870897144097b2d1fb673578e94913a38e5da67ff",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Plunder Patroll Token",
+      "nativeCodes": [
+        85969518
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Plunder_Patroll_Token",
+      "sourceUrl": "https://ms.yugipedia.com//f/f9/PlunderPatrollToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": "docs/audits/artifacts/multireference-tokens-2026-10-13/references/missing-direct/PlunderPatrollToken-MADU-EN-VG-artwork.png",
+      "assetPath": "/tokens/game-references/PlunderPatrollToken-MADU-EN-VG-artwork.png",
+      "bytes": 368056,
+      "sha256": "c16b6f961a49e0038f83481c6f60d134e5e838495d07f941c85fffd53e5168a1",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Centur-Ion Token",
+      "nativeCodes": [
+        92907249
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Centur-Ion_Token",
+      "sourcePageSha256": "a254fa6059f4085169bbda6d4f490fc5fb26c15af701391953f2d8b1d90cdfe3",
+      "sourceUrl": "https://img.yugipedia.com/1/1b/CenturIonToken-DULI-EN-VG-CA.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/CenturIonToken-DULI-EN-VG-CA.png",
+      "bytes": 196192,
+      "sha256": "438f0da3794df953b6b00365da6beced0863ac7f435e897c7c868fe8ea476940",
+      "dimensions": [
+        385,
+        385
+      ]
+    },
+    {
+      "name": "Homunculus Token",
+      "nativeCodes": [
+        26364382
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Homunculus_Token",
+      "sourcePageSha256": "6526d108d80bb8ded7db4911ed42de5629d76914ca76d6ab8897451bf7d44449",
+      "sourceUrl": "https://img.yugipedia.com/b/b2/HomunculusToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/HomunculusToken-MADU-EN-VG-artwork.png",
+      "bytes": 491227,
+      "sha256": "89aa89b3293004992ee164a50289de0dc6641f71eadabf501fa99df0e5518316",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Mech Beast Token",
+      "nativeCodes": [
+        37654624
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Mech_Beast_Token",
+      "sourcePageSha256": "37c17daf9c63b17473183cf92537378e2917583c6b7c7462c4578198fd9e6c4a",
+      "sourceUrl": "https://img.yugipedia.com/8/8e/MechBeastToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/MechBeastToken-MADU-EN-VG-artwork.png",
+      "bytes": 534785,
+      "sha256": "2de9a459216051979c5e19701a29de56fdb86f4d7f28240b061459ef016c8cbe",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Dark Creator Token",
+      "nativeCodes": [
+        52768391
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Dark_Creator_Token",
+      "sourcePageSha256": "587efa27e618cb8e3d0941e7bef3226985d4e46071d82ef68fcafa09e3f9b1ae",
+      "sourceUrl": "https://img.yugipedia.com/c/c0/LordofDarknessToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/LordofDarknessToken-MADU-EN-VG-artwork.png",
+      "bytes": 496227,
+      "sha256": "d5e5f75e88c57b6e2f4824d6436a5e17b13052769c4cf268e8f17ac3435548f2",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Iron Rubble Token",
+      "nativeCodes": [
+        77435269
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Iron_Rubble_Token",
+      "sourcePageSha256": "c8c8c399a8d12a5a1179c9221136c1900419602d8332277c661f0b1ba90ae15d",
+      "sourceUrl": "https://img.yugipedia.com/3/37/IronRubbleToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/IronRubbleToken-MADU-EN-VG-artwork.png",
+      "bytes": 482659,
+      "sha256": "d67d07fc1ff7568b0065c43bc442ccd973c9300d18f34213ca17c79d0a4d8443",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Ice Pillar Token",
+      "nativeCodes": [
+        88477150
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Ice_Pillar_Token",
+      "sourcePageSha256": "aeb7ac24c0245015c78aa885e1e436e44d6eb8b483c26c0f34106606b12f306b",
+      "sourceUrl": "https://img.yugipedia.com/2/22/IcePillarToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/IcePillarToken-MADU-EN-VG-artwork.png",
+      "bytes": 584876,
+      "sha256": "2d8bd219fc77aa2457d032aaf9c6b9cb3fbe1a0c6c690b8d1482ce8468f5c03d",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Noble Knight Token",
+      "nativeCodes": [
+        88923964
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Noble_Knight_Token",
+      "sourcePageSha256": "3ff8baf94fda51b1dcc507f38a7a392eb823755604f46ed105a7d28e7305c0b4",
+      "sourceUrl": "https://img.yugipedia.com/c/cd/NobleKnightToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/NobleKnightToken-MADU-EN-VG-artwork.png",
+      "bytes": 381064,
+      "sha256": "4179c9a58e5edbc963fe3d8d3cf0274dcb58802a2677513292a80303a4851cc7",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Imposter Token",
+      "nativeCodes": [
+        89027419
+      ],
+      "game": "Master Duel",
+      "sourcePage": "https://yugipedia.com/wiki/Imposter_Token",
+      "sourcePageSha256": "ecf14839cd3ab633b5d81c6666c9c03636709fe0d2fc9a897ad73893f12c5fcd",
+      "sourceUrl": "https://img.yugipedia.com/5/51/ImposterToken-MADU-EN-VG-artwork.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/ImposterToken-MADU-EN-VG-artwork.png",
+      "bytes": 448989,
+      "sha256": "4b19b4e0beca97d9af64f89e2e3ad9bb90820d32bd8747739b1ed45e080bcec7",
+      "dimensions": [
+        512,
+        512
+      ]
+    },
+    {
+      "name": "Congester Token",
+      "nativeCodes": [
+        94703022
+      ],
+      "game": "Duel Links",
+      "sourcePage": "https://yugipedia.com/wiki/Congester_Token",
+      "sourcePageSha256": "9fbf5666c301a0dd733e3b66809dbfcd59b0e6dbd7220e755404c09951fe28fc",
+      "sourceUrl": "https://img.yugipedia.com/3/30/CongesterToken-DULI-EN-VG-CA.png",
+      "sourceArchive": null,
+      "assetPath": "/tokens/game-references/CongesterToken-DULI-EN-VG-CA.png",
+      "bytes": 163172,
+      "sha256": "f45f8bca8f28ca9aeb77deba645b173f6f78dda7bfcb989dddca475f928a5958",
+      "dimensions": [
+        383,
+        383
+      ]
+    }
+  ],
+  "nativeIdentities": 74,
+  "nativeCardsChanged": false,
+  "usedAsNativeTokenFace": false,
+  "sourceBytesEdited": false,
+  "scope": "Optional video-game references catalogued by Yugipedia. They can reuse creator art or game-specific representations; they do not prove a distinct printed Token illustration or a canonical 3D anatomy.",
+  "sourceFiles": 73,
+  "uniqueSourceContents": 72
+}

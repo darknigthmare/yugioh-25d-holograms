@@ -7,7 +7,7 @@ import {createHologramMonsterModel} from '../src/ui/HologramMonsterModels.js';
 import {illustratedModel,resolveHologramMonsterProfile} from '../src/ui/CombatVisualProfiles.js';
 import {HOLOGRAM_JOINTS,createHologramPoseAnimation} from '../src/ui/HologramPoseAnimation.js';
 
-test('Junk Warrior and Red Dragon Archfiend project individual identities backed by exact local art',()=>{
+test('Riding monsters project individual identities backed by exact local art',()=>{
  for(const [id,p]of Object.entries(RIDING_MODEL_PROFILES)){
   assert.equal(illustratedModel(id),true);assert.equal(resolveHologramMonsterProfile({id}).id,p.id);
   assert.ok(existsSync(new URL('../public'+p.referenceArt,import.meta.url)));assert.match(p.referenceLimit,/hidden surfaces interpreted/);
@@ -23,7 +23,7 @@ test('Riding armour, scarf, ram horns and claws use bounded smooth geometry and 
   try{
    const names=model.userData.partNames;
    if(id==='60800381')for(const name of ['junk-warrior-gold-goggle-faceplate','junk-warrior-pink-goggle-lens-1','junk-warrior-flowing-white-scarf-tail--1','junk-warrior-polished-arm-piston--1-1','junk-warrior-articulated-steel-palm--1','junk-warrior-wide-steel-skate-1'])assert.ok(names.includes(name),name);
-   else for(const name of ['rda-huge-curving-ram-horn--1','rda-long-forward-neck','rda-arrowhead-tail-tip','rda-long-ivory-hand-talon-1-3','wing-1-rda-continuous-curved-crimson-membrane'])assert.ok(names.includes(name),name);
+   else if(id==='70902743')for(const name of ['rda-huge-curving-ram-horn--1','rda-long-forward-neck','rda-arrowhead-tail-tip','rda-long-ivory-hand-talon-1-3','wing-1-rda-continuous-curved-crimson-membrane'])assert.ok(names.includes(name),name);
    const bounds=new Box3().setFromObject(model);assert.ok(bounds.min.y>=(defense?-.08:0)&&bounds.min.x>=-1.125&&bounds.max.x<=1.125&&bounds.min.z>=-1.125&&bounds.max.z<=1.125,id);
    assert.ok(model.userData.meshCount<=5&&model.userData.triangleCount<30000);assert.equal(model.userData.visualBasis,'card-reference');
    const joints=new Set();

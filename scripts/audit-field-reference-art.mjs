@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { FIELD_SPELL_REFERENCE_ART_SNAPSHOT as snapshot } from '../src/ui/FieldSpellReferenceArtSnapshot.js';
 import { FIELD_SPELL_REFERENCE_ART_MANIFEST, getFieldSpellReferenceArtEntry } from '../src/ui/FieldSpellReferenceArtManifest.js';
 import { EXPECTED_FIELD_SPELL_ENVIRONMENT_COUNT } from '../src/ui/FieldSpellEnvironmentCatalog.js';
-import { getFieldEnvironmentForCardId } from '../src/ui/FieldEnvironmentRegistry.js';
+import { getFieldEnvironmentForCardId, FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE } from '../src/ui/FieldEnvironmentRegistry.js';
 import { SUPPLEMENTARY_FIELD_REFERENCE_ART } from '../src/core/native/SupplementaryFieldReferenceArt.js';
 import { cardIdentity } from '../src/ui/CardIdentity.js';
 
@@ -39,7 +39,8 @@ assert.deepEqual(new Set(FIELD_SPELL_REFERENCE_ART_MANIFEST.map(entry => entry.c
 
 // Five OCG Fields use a copy of the archived crop for projection. Their
 // simulator IDs identify local files, their printed passcodes identify the
-// provider images, and none adds a dedicated 3D environment.
+// provider images. V49 adds independently inspected peripheral geometry without
+// changing the historical catalogue or the source-image snapshot.
 const artifact = name => readFile(new URL('../docs/audits/artifacts/' + name, import.meta.url));
 const supplement = JSON.parse(await artifact('supplementary-field-card-art-v48.json'));
 const identities = JSON.parse(await artifact('supplementary-field-image-identities-v48.json')).entries;
@@ -79,7 +80,12 @@ for (const [id, archived] of archivedById) {
   assert.equal(reference.assetPath, archived.assetPath);
   assert.equal(reference.sourceUrl, archived.sourceUrl);
   if (!supplemental) assert.deepEqual(reference.palette, archived.palette);
-  assert.equal(environment.geometryProfile.hasDedicatedLandmark, !supplemental);
+  assert.equal(environment.geometryProfile.hasDedicatedLandmark, true);
+  assert.ok(environment.geometryProfile.inspectedArt);
+  if (supplemental) {
+    assert.equal(environment.geometryProfile.inspectedArt.sourceUrl, reference.sourceUrl);
+    assert.equal(environment.geometryProfile.inspectedArt.sha256, archived.sha256);
+  }
   assert.equal(environment.fieldSpellCardId, id);
   assert.equal(environment.backdropUrl, reference.assetPath);
   assert.equal(environment.backdropFit, 'contain');
@@ -99,5 +105,7 @@ for (const [id, archived] of archivedById) {
   totalBytes += buffer.length;
 }
 console.log(`Field reference art: ${hashes.size}/${archivedById.size} unchanged JPEG illustrations, ${(totalBytes / 1e6).toFixed(2)} MB.`);
-console.log(`${EXPECTED_FIELD_SPELL_ENVIRONMENT_COUNT} dedicated 3D environments and ${identities.length} supplementary projections.`);
+assert.equal(FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE.count, archivedById.size);
+assert.equal(FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE.inspectedReferenceArtCount, archivedById.size);
+console.log(`${FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE.count} dedicated source-informed 3D environments; historical snapshot ${EXPECTED_FIELD_SPELL_ENVIRONMENT_COUNT} plus ${identities.length} supplementary OCG Fields.`);
 console.log('All source illustrations select their own local file, preserve aspect ratio and use no color filter.');

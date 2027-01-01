@@ -2,12 +2,13 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {battleInteriors,battleInteriorAltitude as altitude,battleInteriorWalkable} from '../content/BattleCityInteriors.js';
 import {createDuelistAvatarModel} from './DuelistAvatarModels.js';
+import {createBattleCitySourceArtwork} from './BattleCitySourceArtwork.js';
 
 // Documented public spaces. Unobserved dimensions are estimated for navigation;
-// blocked external artwork is never replaced with an invented tablet or poster.
+// source artwork is preserved; unobserved surfaces retain plain material.
 export function createBattleCityDocumentedRoom(parent,id,{eco=false,reduced=false,baseAltitude=256}={}){
  const room=battleInteriors[id],root=new T.Group();root.name=room.title;root.position.y=altitude-baseAltitude;root.visible=false;parent.add(root);
- const geometries=new Set(),materials=new Set(),batches=new Map(),instanceMeshes=[],objects=[];
+ const geometries=new Set(),materials=new Set(),textures=new Set(),batches=new Map(),instanceMeshes=[],objects=[];
  const keep=(value,set)=>{set.add(value);return value;};
  const cube=keep(new T.BoxGeometry(1,1,1),geometries),rounded=keep(new RoundedBoxGeometry(1,1,1,eco?1:2,.035),geometries);
  const cylinder=keep(new T.CylinderGeometry(.5,.5,1,eco?12:24),geometries),sphere=keep(new T.SphereGeometry(.5,eco?10:20,eco?7:14),geometries);
@@ -38,12 +39,14 @@ export function createBattleCityDocumentedRoom(parent,id,{eco=false,reduced=fals
  }
  if(id==='museum'){
   roomShell(0x415b55,0x8caca0);
-  // The actual relief artwork remains unavailable. Preserve the observed slab
-  // outline, scale and mounting without fabricating faces or hieroglyphs.
+  // The unchanged relief image keeps its native aspect on the front face.
+  // Thickness and the unobserved back remain estimated plain stone.
   part(0,.27,-6.8,7,.44,2.6,0x58694f,'round');
   const outline=new T.Shape();outline.moveTo(-2.2,0);outline.lineTo(2.2,0);outline.lineTo(2.2,5.6);outline.quadraticCurveTo(1.45,6.35,0,6.45);outline.quadraticCurveTo(-1.45,6.35,-2.2,5.6);outline.closePath();
   const g=keep(new T.ExtrudeGeometry(outline,{depth:.38,bevelEnabled:true,bevelSize:.055,bevelThickness:.045,bevelSegments:eco?1:3,steps:1,curveSegments:eco?10:24}),geometries);
-  const stone=keep(new T.MeshStandardMaterial({color:0x9a8d59,roughness:.91,metalness:0}),materials),slab=new T.Mesh(g,stone);slab.name='Musée · volume de la tablette · relief original non disponible';slab.position.set(0,.5,-7);slab.castShadow=!eco;slab.receiveShadow=true;root.add(slab);objects.push(slab);
+  const stone=keep(new T.MeshStandardMaterial({color:0x9a8d59,roughness:.91,metalness:0}),materials),slab=new T.Mesh(g,stone);slab.name='Musée · volume de la tablette';slab.position.set(0,.5,-7);slab.castShadow=!eco;slab.receiveShadow=true;root.add(slab);objects.push(slab);
+  const relief=createBattleCitySourceArtwork('tablet',3.26);relief.position.set(0,3.3,-6.57);
+  keep(relief.geometry,geometries);keep(relief.material,materials);keep(relief.material.map,textures);root.add(relief);objects.push(relief);
   for(const x of [-3.1,3.1]){
    part(x,.72,-5.7,.075,1.3,.075,0x839184,'column',0,1);part(x,.1,-5.7,.43,.12,.43,0x62766b,'column',0,1);
    part(x,5.8,-7.7,.3,.28,.7,0x324640,'round');
@@ -151,6 +154,6 @@ export function createBattleCityDocumentedRoom(parent,id,{eco=false,reduced=fals
   if(!ray.intersectPlane(floor,hit)||!battleInteriorWalkable(id,hit))return null;
   return {battleCity:true,interior:true,point:{x:hit.x,z:hit.z}};
  }
- function dispose(){if(closed)return;closed=true;host?.dispose();for(const mesh of instanceMeshes)mesh.dispose();for(const geometry of geometries)geometry.dispose();for(const material of materials)material.dispose();key.shadow.map?.dispose();root.removeFromParent();root.clear();}
+ function dispose(){if(closed)return;closed=true;host?.dispose();for(const mesh of instanceMeshes)mesh.dispose();for(const geometry of geometries)geometry.dispose();for(const material of materials)material.dispose();for(const texture of textures)texture.dispose();key.shadow.map?.dispose();root.removeFromParent();root.clear();}
  return {root,draw,camera,pick,dispose,products:0};
 }

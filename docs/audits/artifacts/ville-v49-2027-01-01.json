@@ -1,0 +1,372 @@
+{
+  "format": "ville-v49",
+  "baseSha": "5d63ee425cc92cc3020fb2cd2aca56f19967fbe1",
+  "catalogue": {
+    "native": 14356,
+    "tcg": 13849,
+    "tcgDeckEligible": 13693
+  },
+  "metrics": {
+    "sealed": {
+      "done": 50,
+      "total": 50,
+      "percent": 100.0
+    },
+    "finishes": {
+      "done": 20,
+      "total": 20,
+      "percent": 100.0
+    },
+    "prints": {
+      "done": 394,
+      "total": 394,
+      "percent": 100.0
+    },
+    "verified": {
+      "done": 394,
+      "total": 394,
+      "percent": 100.0
+    },
+    "associations": {
+      "done": 1057,
+      "total": 1057,
+      "percent": 100.0
+    },
+    "documented": {
+      "done": 50,
+      "total": 50,
+      "percent": 100.0
+    },
+    "samples": {
+      "done": 20,
+      "total": 20,
+      "percent": 100.0
+    },
+    "productGuide": {
+      "done": 1349,
+      "total": 1349,
+      "percent": 100.0
+    },
+    "sealedMonsters": {
+      "done": 51,
+      "total": 51,
+      "percent": 100.0
+    },
+    "banlist": {
+      "done": 256,
+      "total": 256,
+      "percent": 100.0
+    },
+    "fieldCatalogue": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldEffects": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldImages": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldDedicatedGeometry": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fields": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "rules": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "scenarios": {
+      "done": 406,
+      "total": 406,
+      "percent": 100.0
+    },
+    "fieldBranches": {
+      "done": 622,
+      "total": 622,
+      "percent": 100.0
+    },
+    "fieldMultiple": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldTriple": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "fieldCoexistence": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldSet": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "summonSounds": {
+      "done": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "monsterArt": {
+      "done": 160,
+      "total": 9375,
+      "percent": 1.7067
+    },
+    "tcgMonsterArt": {
+      "done": 155,
+      "total": 8869,
+      "percent": 1.7477
+    },
+    "attackSounds": {
+      "done": 31,
+      "total": 31,
+      "percent": 100.0
+    },
+    "tokenCreatorsSearch": {
+      "done": 429,
+      "total": 429,
+      "percent": 100.0
+    },
+    "tokenFrench": {
+      "done": 239,
+      "total": 240,
+      "percent": 99.5833
+    },
+    "tokenFrenchTcg": {
+      "done": 235,
+      "total": 235,
+      "percent": 100.0
+    },
+    "tokenCreators": {
+      "done": 240,
+      "total": 240,
+      "percent": 100.0
+    },
+    "tokenArt": {
+      "done": 143,
+      "total": 240,
+      "percent": 59.5833
+    },
+    "tokenGameReferences": {
+      "done": 74,
+      "total": 97,
+      "percent": 76.2887
+    },
+    "ridingModels": {
+      "done": 26,
+      "total": 26,
+      "percent": 100.0
+    },
+    "ridingMachines": {
+      "done": 88,
+      "total": 89,
+      "percent": 98.8764
+    },
+    "avatars": {
+      "done": 192,
+      "total": 192,
+      "percent": 100.0
+    },
+    "officialLinks": {
+      "done": 14350,
+      "total": 14356,
+      "percent": 99.9582
+    },
+    "tcgLinks": {
+      "done": 13848,
+      "total": 13849,
+      "percent": 99.9928
+    },
+    "frNames": {
+      "done": 14016,
+      "total": 14356,
+      "percent": 97.6317
+    },
+    "frSearch": {
+      "done": 14215,
+      "total": 14356,
+      "percent": 99.0178
+    },
+    "frEditionNames": {
+      "done": 13949,
+      "total": 13949,
+      "percent": 100.0
+    },
+    "frAnnouncedSearch": {
+      "done": 14234,
+      "total": 14356,
+      "percent": 99.1502
+    },
+    "jpEditionNames": {
+      "done": 290,
+      "total": 290,
+      "percent": 100.0
+    },
+    "jaSearch": {
+      "done": 14326,
+      "total": 14356,
+      "percent": 99.791
+    },
+    "printSearch": {
+      "done": 73585,
+      "total": 73585,
+      "percent": 100.0
+    },
+    "historicalSearch": {
+      "done": 116,
+      "total": 116,
+      "percent": 100.0
+    },
+    "printCoverage": {
+      "done": 14356,
+      "total": 14356,
+      "percent": 100.0
+    },
+    "printNumbers": {
+      "done": 14350,
+      "total": 14356,
+      "percent": 99.9582
+    },
+    "editionCodes": {
+      "done": 14240,
+      "total": 14356,
+      "percent": 99.192
+    },
+    "tcgCodes": {
+      "done": 13849,
+      "total": 13849,
+      "percent": 100.0
+    },
+    "art": {
+      "done": 578,
+      "total": 14356,
+      "percent": 4.0262
+    },
+    "scans": {
+      "done": 486,
+      "total": 14356,
+      "percent": 3.3853
+    },
+    "tcgArt": {
+      "done": 558,
+      "total": 13849,
+      "percent": 4.0292
+    },
+    "spellArt": {
+      "done": 388,
+      "total": 2894,
+      "percent": 13.407
+    },
+    "trapArt": {
+      "done": 30,
+      "total": 2087,
+      "percent": 1.4375
+    },
+    "activations": {
+      "done": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "vfx": {
+      "done": 30,
+      "total": 30,
+      "percent": 100.0
+    }
+  },
+  "newIndividualRidingModels": 22,
+  "ridingSourceLinkedModels": {
+    "done": 26,
+    "total": 26
+  },
+  "priorityModelsRefinedAgain": [
+    "2322421",
+    "18013090",
+    "46195773",
+    "14943837"
+  ],
+  "individuallyComparableMonsters": {
+    "done": 91,
+    "total": 9375,
+    "percent": 0.9707
+  },
+  "nativeTokenOwnArt": {
+    "done": 143,
+    "total": 240
+  },
+  "optionalVideoGameTokenReferences": {
+    "nativeIdentities": 74,
+    "sourceFiles": 73,
+    "uniqueSourceContents": 72,
+    "baselineMissingOwnArt": 97,
+    "usedAsNativeTokenFace": false
+  },
+  "motos": {
+    "done": 88,
+    "total": 89,
+    "missing": "Ren future machine"
+  },
+  "interiors": {
+    "done": 3,
+    "total": 4,
+    "missing": "Aquarium interior"
+  },
+  "officialFourFieldTagImplemented": false,
+  "nativeTagControllers": 2,
+  "unchangedSourceBytes": true,
+  "spatialFidelity1to1Certified": false,
+  "physicalGPUAndSafariMeasured": false,
+  "validation": {
+    "localBuildPassed": true,
+    "buildSeconds": 7.8,
+    "indexSha256": "2b48418e4c297bf211e8bbeb35f000ea14175b73e7f912ef8244a22d86a92e98",
+    "compiledSourceFilesMatched": 467,
+    "compiledPublicUIWidths": [
+      390,
+      1280
+    ],
+    "compiledTokenSamples": 6,
+    "compiledAlternateAndPrimaryExports": 12,
+    "compiledRenInspectionViews": 8,
+    "compiledRidingPriorityGalleryPaths": 8,
+    "rootTargetedTests": 41,
+    "rootFinalReferenceTests": 6,
+    "overlappingTargetedSuitesMustNotBeSummed": true,
+    "fullGitHubCI": "Reported on exact PR delivery commit"
+  },
+  "proofs": {
+    "public-presentation-compiled-v49.json": "public-presentation-compiled-v49.json",
+    "riding-gallery-compiled-v49.json": "riding-gallery-compiled-v49.json",
+    "compiled-resources-v49.json": "compiled-resources-v49.json",
+    "root-unit-v49.log": "root-unit-v49.log",
+    "root-references-final-v49.log": "root-references-final-v49.log",
+    "ren-inspection-v49.json": "ren-inspection-v49.json",
+    "ren-profile-v49.jpg": "ren-profile-v49.jpg",
+    "ren-three-quarter-v49.jpg": "ren-three-quarter-v49.jpg",
+    "fields": "fields-places-v49-2027-01-01.json",
+    "models": "model-wave-v49/geometry.json",
+    "modelsInitialRenders": "model-wave-v49/measurements.json",
+    "modelsPriorityFinal": "model-wave-v49/priority-final/measurements.json",
+    "tag": "tag-native-v49.json",
+    "nativeRules": "native-rules-v49.json",
+    "tagCapability": "tag-capability-v49.json",
+    "tagOfficialSources": "tag-official-sources-v49.json",
+    "tokenSources": "token-game-references-v49.json",
+    "tokenReview": "token-source-review-v49.json",
+    "renSource": "ren-first-reference-v49.json"
+  }
+}

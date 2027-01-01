@@ -87,6 +87,12 @@
       344
     ],
     [
+      "fieldDedicatedGeometry",
+      "Terrains avec géométrie dédiée, fidélité visuelle à valider",
+      344,
+      344
+    ],
+    [
       "fields",
       "Cartes et illustrations dans l’Atlas illustré",
       339,
@@ -187,6 +193,24 @@
       "Jetons avec leur propre illustration fournie",
       143,
       240
+    ],
+    [
+      "tokenGameReferences",
+      "Jetons sans illustration propre avec une référence optionnelle de jeu vidéo",
+      74,
+      97
+    ],
+    [
+      "ridingModels",
+      "Monstres du pool Riding avec modèle individuel et illustration",
+      26,
+      26
+    ],
+    [
+      "ridingMachines",
+      "Motos présentes dans le catalogue borné, dimensions souvent estimées",
+      88,
+      89
     ],
     [
       "avatars",

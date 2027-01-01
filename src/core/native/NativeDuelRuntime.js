@@ -171,9 +171,19 @@ export class NativeDuelRuntime {
     if (![0, 1].includes(controller) || ![0, 1].includes(card.team ?? controller)) {
       throw new TypeError('Native card team/controller must be 0 or 1');
     }
+    const duelist = card.duelist ?? 0;
+    if (!Number.isInteger(duelist) || duelist < 0 || duelist > 0xff) {
+      throw new TypeError('Native card duelist must be an unsigned byte');
+    }
+    // Secondary duelists only have alternate Deck/Extra Deck lists in this
+    // core. Other locations are silently ignored by OCG_DuelNewCard.
+    if (duelist > 0 && (controller !== (card.team ?? controller)
+      || ![this.constants.OcgLocation.DECK, this.constants.OcgLocation.EXTRA].includes(card.location))) {
+      throw new TypeError('Secondary native duelists support only their team Deck and Extra Deck');
+    }
     this.core.duelNewCard(this.handle, {
-      duelist: 0, sequence: 0, position: this.constants.OcgPosition.FACEDOWN_DEFENSE,
-      ...card, code, controller, team: card.team ?? controller
+      sequence: 0, position: this.constants.OcgPosition.FACEDOWN_DEFENSE,
+      ...card, code, controller, team: card.team ?? controller, duelist
     });
     return this;
   }

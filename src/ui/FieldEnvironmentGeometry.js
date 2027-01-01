@@ -23,6 +23,7 @@ import { ENGINEERING_CARD_LANDMARKS, ENGINEERING_INSPECTED_ART_PROFILES, createE
 import { COMMUNITY_CARD_LANDMARKS, COMMUNITY_INSPECTED_ART_PROFILES, createCommunityReferenceGeometry } from './FieldEnvironmentCommunityReferences.js';
 import { RITUAL_CARD_LANDMARKS, RITUAL_INSPECTED_ART_PROFILES, createRitualReferenceGeometry } from './FieldEnvironmentRitualReferences.js';
 import { FRONTIER_CARD_LANDMARKS, FRONTIER_INSPECTED_ART_PROFILES, createFrontierReferenceGeometry } from './FieldEnvironmentFrontierReferences.js';
+import { SUPPLEMENTARY_CARD_LANDMARKS, SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES, createSupplementaryReferenceGeometry } from './FieldEnvironmentSupplementaryReferences.js';
 
 export const FIELD_ENVIRONMENT_GEOMETRY_FAMILIES = Object.freeze([
   'clearing', 'cave', 'generic', 'yami', 'umi', 'forest', 'mountain',
@@ -124,7 +125,8 @@ export const FIELD_ENVIRONMENT_CARD_LANDMARKS = Object.freeze({
   ...ENGINEERING_CARD_LANDMARKS,
   ...COMMUNITY_CARD_LANDMARKS,
   ...RITUAL_CARD_LANDMARKS,
-  ...FRONTIER_CARD_LANDMARKS
+  ...FRONTIER_CARD_LANDMARKS,
+  ...SUPPLEMENTARY_CARD_LANDMARKS
 });
 
 // Individually inspected, original cropped illustrations. These palettes and
@@ -165,7 +167,8 @@ export const FIELD_ENVIRONMENT_INSPECTED_ART_PROFILES = Object.freeze({ ...Objec
   ...TECHNOLOGY_INSPECTED_ART_PROFILES, ...MYSTICAL_INSPECTED_ART_PROFILES, ...URBAN_INSPECTED_ART_PROFILES,
   ...AQUATIC_INSPECTED_ART_PROFILES, ...DARK_INSPECTED_ART_PROFILES, ...WILD_INSPECTED_ART_PROFILES,
   ...STAGE_INSPECTED_ART_PROFILES, ...ARCANE_INSPECTED_ART_PROFILES, ...ENGINEERING_INSPECTED_ART_PROFILES,
-  ...COMMUNITY_INSPECTED_ART_PROFILES, ...RITUAL_INSPECTED_ART_PROFILES, ...FRONTIER_INSPECTED_ART_PROFILES });
+  ...COMMUNITY_INSPECTED_ART_PROFILES, ...RITUAL_INSPECTED_ART_PROFILES, ...FRONTIER_INSPECTED_ART_PROFILES,
+  ...SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES });
 
 function canonicalCardId(value) {
   const id = String(value ?? '').trim();
@@ -491,7 +494,8 @@ export function createFieldEnvironmentGeometry(THREE, environment = {}) {
     || createEngineeringReferenceGeometry(referenceContext)
     || createCommunityReferenceGeometry(referenceContext)
     || createRitualReferenceGeometry(referenceContext)
-    || createFrontierReferenceGeometry(referenceContext);
+    || createFrontierReferenceGeometry(referenceContext)
+    || createSupplementaryReferenceGeometry(referenceContext);
 
   if (!hasReferenceGeometry && !profile.inspectedArt) switch (profile.family) {
     case 'clearing':

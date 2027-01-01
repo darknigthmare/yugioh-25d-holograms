@@ -116,13 +116,22 @@ class NativeTagSession{
   advance(){
     const d=this.runtime,{OcgMessageType:M,OcgProcessResult:S}=d.constants;
     this.prompt=null;this.commands=[];this.translated=null;
+    let pendingTurnTeam=null;
+    const logTurn=()=>{
+      if(pendingTurnTeam===null)return;
+      this.publicEvents.push('Tour '+this.turn+' · '+tagSeatName(pendingTurnTeam*2+this.active[pendingTurnTeam]));
+      pendingTurnTeam=null;
+    };
     for(let n=0;n<128;n++){
       const batch=d.advance();
       this.record.trace=replayChecksum(encodeReplay(batch.messages),this.record.trace);
       for(const m of batch.messages){
         if(m.type===M.RETRY)throw new Error('Réponse Tag refusée par le moteur.');
         if(m.type===M.TAG_SWAP){this.active[m.player]^=1;this.swaps.push({team:m.player,seat:m.player*2+this.active[m.player]});}
-        if(m.type===M.NEW_TURN){this.turn++;this.turnTeam=m.player;this.publicEvents.push('Tour '+this.turn+' · '+tagSeatName(m.player*2+this.active[m.player]));}
+        // NEW_TURN precedes TAG_SWAP. Name the participant only after the
+        // following message confirms the active Deck, including budget yields.
+        logTurn();
+        if(m.type===M.NEW_TURN){this.turn++;this.turnTeam=m.player;pendingTurnTeam=m.player;}
         if(m.type===M.NEW_PHASE)this.phase=m.phase;
         if(m.type===M.WIN){this.winner=m.player===0||m.player===1?m.player:'draw';this.reason=m.reason;}
         const line=tagPublicEvent(m,M);
@@ -130,8 +139,9 @@ class NativeTagSession{
         if(this.publicEvents.length>12)this.publicEvents.shift();
       }
       if(d.errors.length)throw new Error('Erreur Lua du format Tag.');
-      if(batch.status===S.END)return;
+      if(batch.status===S.END){logTurn();return;}
       if(batch.prompt){
+        logTurn();
         // An empty optional window has exactly one legal answer. Rebuild
         // that answer from the same native prompt rather than saving a click.
         const p=batch.prompt;

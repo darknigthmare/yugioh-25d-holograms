@@ -10,6 +10,7 @@ import { buildPopularGodMonsterAnatomy } from './HologramPopularGodModels.js';
 import { buildPopularStapleAnatomy } from './HologramPopularStapleModels.js';
 import { buildPegasusMonsterAnatomy } from './HologramPegasusModels.js';
 import { buildRidingMonsterAnatomy } from './HologramRidingModels.js';
+import {sculptor} from './HologramSculpt.js';
 import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
 
 // Body is a merged batch. Only opt in where it represents soft tissue or
@@ -368,16 +369,17 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
       sphere('junk-rounded-black-torso','dark',[0,1.94,0],[.48,.56,.31],1,dark);
       part('junk-riveted-orange-chest',new THREE.CylinderGeometry(.441,.493,.871,24),'body',[0,2.025,0],[1,1,.821],undefined,orange);
       ring('junk-chrome-belt','accent',[0,1.554,0],.459,undefined,.046,pale);
-      part('junk-open-hat-interior',new THREE.CircleGeometry(.318,24),'dark',[.015,3.554,-.08],undefined,[-Math.PI/2,0,0],'#b35322');
+      part('junk-open-hat-interior',new THREE.CircleGeometry(.412,24),'dark',[.015,3.554,-.08],undefined,[-Math.PI/2,0,0],'#b35322');
       rod('junk-angled-key','accent',[-.278,1.897,.314],[-.51,1.632,.551],.085,.04,'#ffc35c');
       sphere('junk-white-face-mask','accent',[0,2.77,.164],[.35,.292,.283],2,pale);
-      part('junk-tall-orange-cylinder-hat',new THREE.CylinderGeometry(.35,.36,.66,24,1,false),'body',[0,3.213,-.08],undefined,[0,0,-.045],orange);
-      part('junk-recessed-hat-rim',new THREE.TorusGeometry(.335,.037,6,24),'accent',[0,3.535,-.08],undefined,[Math.PI/2,0,-.045],'#f0bc64');
+      part('junk-tall-orange-cylinder-hat',new THREE.CylinderGeometry(.45,.34,.66,24,1,false),'body',[0,3.213,-.08],undefined,[0,0,-.045],orange);
+      part('junk-recessed-hat-rim',new THREE.TorusGeometry(.432,.027,6,24),'accent',[0,3.535,-.08],undefined,[Math.PI/2,0,-.045],'#f0bc64');
       sphere('junk-hat-small-dent','body',[.203,3.339,.209],[.052,.077,.016],1,'#ed9952');
       box('junk-eyes-black-slit','dark',[0,2.789,.419],[.545,.151,.072],undefined,dark);
       sphere('junk-scarf-padded-neck-ring','accent',[0,2.59,.03],[.393,.132,.328],2,pale);
-      membrane('junk-left-streaming-scarf','accent',[[-.17,2.64],[-.52,2.95],[-1.05,3.17],[-1.01,3.55],[-1.234,3.22],[-1.16,2.9],[-1.34,2.66],[-.77,2.74],[-.4,2.51]],pale);
-      membrane('junk-right-streaming-scarf','accent',[[.17,2.64],[.54,2.91],[.78,3.3],[1.28,3.54],[1.173,3.228],[1.297,3.01],[1.11,2.827],[.92,2.98],[.83,2.72],[.48,2.53]],pale);
+      for(const side of [-1,1])sculptor({part}).surface(side<0?'junk-left-streaming-scarf':'junk-right-streaming-scarf','accent',pale,16,2,(u,v)=>[
+        side*(.24+.88*u+.1*Math.sin(u*Math.PI*2)),2.62+.85*u+.19*Math.sin(u*Math.PI*3)+(v-.5)*(.17+.22*u),
+        -.11+.2*Math.sin(u*Math.PI*2)+(v-.5)*.11,.8+.18*v]);
       for(const side of[-1,1]) {
         sphere(`junk-tired-eye-${side}`,'eye',[side*.122,2.792,.463],[.103,.065,.028],1,'#eddfbc');
         rod(`junk-dark-drooping-eyelid-${side}`,'dark',[side*.033,2.822,.493],[side*.218,2.856,.477],.018,.014,dark);

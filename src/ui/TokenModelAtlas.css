@@ -110,3 +110,9 @@
   .token-atlas-list { max-height: min(60dvh, 420px); }
   #token-atlas-reference-image { height: clamp(155px, 24dvh, 234px); }
 }
+.token-atlas-game-reference { margin: 12px 0; padding: 10px; border: 1px solid #536577; border-radius: 8px; }
+.token-atlas-game-reference summary { cursor: pointer; }
+.token-atlas-game-reference figure { margin: 10px 0; }
+.token-atlas-game-reference img { display: block; width: 100%; max-height: 340px; object-fit: contain; }
+.token-atlas-game-reference figcaption { margin-top: 6px; font-size: 11px; color: #bfd0db; }
+.token-atlas-game-reference a { color: #9edbff; }

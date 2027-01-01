@@ -41,7 +41,7 @@ test('the five OCG Fields use their own checked printed identity and exact sourc
     const reference=getFieldSpellReferenceArtEntry(row.cardId),environment=getFieldEnvironmentForCardId(row.cardId);
     assert.equal(reference.printedPasscode,printed.printedPasscode);
     assert.equal(environment.backdropUrl,reference.assetPath);assert.equal(environment.backdropFit,'contain');
-    assert.equal(environment.backdropFilter,'none');assert.equal(environment.geometryProfile.hasDedicatedLandmark,false);
+    assert.equal(environment.backdropFilter,'none');assert.equal(environment.geometryProfile.hasDedicatedLandmark,true);
     assert.equal(digest(read('public'+environment.backdropUrl)),row.cropped.sha256);
     const card={id:row.cardId,isFieldSpell:true,card_type:'spell',type:'Spell Card',race:'Field'};
     const selection=resolveFieldEnvironmentSelection({playerFieldSpell:{card,faceUp:true,resolved:true}});

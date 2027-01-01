@@ -1,0 +1,38 @@
+[
+  {
+    "angle": 1,
+    "label": "profile",
+    "metrics": {
+      "width": 1007,
+      "height": 595,
+      "calls": 19,
+      "triangles": 5562,
+      "reflection": null,
+      "geometries": 18,
+      "textures": 2,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "capture": "/workspace/v49-qa/ren-first/inspection-profile.jpg",
+    "sha256": "4b3ac49da8007174188b96685984071143893cd512f371e0f5f94c6b9e1dd4ad"
+  },
+  {
+    "angle": 3,
+    "label": "front-three-quarter",
+    "metrics": {
+      "width": 1007,
+      "height": 595,
+      "calls": 19,
+      "triangles": 5562,
+      "reflection": null,
+      "geometries": 18,
+      "textures": 2,
+      "mode": "eco",
+      "detail": 0,
+      "shadows": false
+    },
+    "capture": "/workspace/v49-qa/ren-first/inspection-front-three-quarter.jpg",
+    "sha256": "b4a678c629a759660baff8377968d398f7171ebc7cf2d6474c6bd89be755e3a4"
+  }
+]

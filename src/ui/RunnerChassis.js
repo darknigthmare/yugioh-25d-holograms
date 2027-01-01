@@ -1,8 +1,10 @@
 import * as T from 'three';
+import {renFirstChassis} from './RenRunnerChassis.js';
 
 // Reconstructed outlines use the documented mechanical features. Shared
 // production models retain their common geometry across official liveries.
 export function runnerChassis(h){
+  if(h.p.kind==='ren-first')return renFirstChassis(h);
   const {p,box,tube,loft,wheel,add,root,eco}=h;
   const n=eco?7:14,half=p.length/2;
   const sphere=(key,x,y,z,rx,ry,rz)=>add(new T.SphereGeometry(1,n,eco?5:9).scale(rx,ry,rz).translate(x,y,z),key);

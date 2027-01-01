@@ -22,7 +22,7 @@ export const battleInteriors=Object.freeze({
  }),
  museum:Object.freeze({id:'museum',kind:'museum',subtitle:'Exposition égyptienne · DM',entryLabel:'Visiter l’exposition',title:'Musée de Domino · La tablette',width:18,depth:19,height:7.6,entry:{x:0,z:7.8},
   source:'https://yugipedia.com/wiki/Domino_City_Museum',reference:'https://img.yugipedia.com/9/97/Yugioh_episode_52.png',
-  description:'La salle de la tablette où Ishizu rencontre Kaiba, puis le Pharaon. Le sol vert clair et le grand support de pierre reprennent les vues de la série. Les figures gravées de la stèle restent à restituer.',
+  description:'La salle de la tablette où Ishizu rencontre Kaiba, puis le Pharaon. Le sol vert clair et le grand support de pierre reprennent les vues de la série. La face de la stèle conserve son illustration originale.',
   obstacles:[{id:'tablet',left:-3.5,right:3.5,top:-8.1,bottom:-5.5},{id:'ishizu',left:-3.05,right:-2.35,top:-4.75,bottom:-4.05},
    ...[-6.4,6.4].flatMap(x=>[-5,1,6].map(z=>({id:'lamp-'+x+'-'+z,left:x-.275,right:x+.275,top:z-.275,bottom:z+.275})))],
   stations:[

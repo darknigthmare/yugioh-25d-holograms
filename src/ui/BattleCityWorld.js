@@ -4,6 +4,7 @@ import {TextGeometry} from 'three/examples/jsm/geometries/TextGeometry.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'};
 import {createHologramMonsterModel} from './HologramMonsterModels.js';
 import {createBattleCityInteriorWorld} from './BattleCityInteriorWorld.js';
+import {createBattleCitySourceArtwork} from './BattleCitySourceArtwork.js';
 import {battleInteriors} from '../content/BattleCityInteriors.js';
 import { traveller,createTravellerParts } from './BeaconTraveller.js';
 import { battleCityAltitude as altitude,battleCityPlaces as places,battleCityBuildings as buildings,
@@ -11,8 +12,8 @@ import { battleCityAltitude as altitude,battleCityPlaces as places,battleCityBui
 
 const BATTLE_CITY_FONT_LICENSE="Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying this license (\"Fonts\") and associated documentation files (the \"Font Software\"), to reproduce and distribute the Font Software, including without limitation the rights to use, copy, merge, publish, distribute, and/or sell copies of the Font Software, and to permit persons to whom the Font Software is furnished to do so, subject to the following conditions:\n\nThe above copyright and this permission notice shall be included in all copies of one or more of the Font Software typefaces.\n\nThe Font Software may be modified, altered, or added to, and in particular the designs of glyphs or characters in the Fonts may be modified and additional glyphs or characters may be added to the Fonts, only if the fonts are renamed to names not containing the word \"MgOpen\", or if the modifications are accepted for inclusion in the Font Software itself by the each appointed Administrator.\n\nThis License becomes null and void to the extent applicable to Fonts or Font Software that has been modified and is distributed under the \"MgOpen\" name.\n\nThe Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.\n\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.\n";
 
-// Geometry is authored from observed silhouettes; reference images are not
-// fetched by this module and are never bundled as textures.
+// Geometry follows observed silhouettes. The authorized Ocean World sign is
+// loaded from preserved local source bytes on a physical facade support.
 export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  const root=new T.Group();root.name='Domino · Parcours Battle City';root.userData.fontLicense=BATTLE_CITY_FONT_LICENSE;root.position.y=altitude;root.visible=false;scene.add(root);
  const resources={geometries:new Set(),materials:new Set(),textures:new Set()};
@@ -132,6 +133,11 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  box(45.5,1.38,-96,5.4,.12,4.6,0xc6ceca);
  for(let i=0;i<4;i++)box(45.5,1.4+i*.45,-102-i*.85,23,.34,.8,0x8192a3);
  sign('DOMINO AQUARIUM',42,6.35,-69.75,16,.95);
+ // The reference establishes the illustration, not a measured facade plan.
+ // This side support keeps the full original image clear of the glass entry.
+ box(51.5,3.6,-69.83,4.14,3.14,.16,0xd5e1e2);
+ const oceanSign=createBattleCitySourceArtwork('oceanWorld',4);oceanSign.position.set(51.5,3.6,-69.735);
+ keep(oceanSign.geometry,'geometries');keep(oceanSign.material,'materials');keep(oceanSign.material.map,'textures');root.add(oceanSign);
  // The DM reference shows a curved blue tower, yellow entrance frame,
  // a red KC cube and monumental Blue-Eyes statues. The unseen crown is plain.
  const towerMaterial=keep(new T.MeshStandardMaterial({color:0x507e9d,metalness:.4,roughness:.3}),'materials');

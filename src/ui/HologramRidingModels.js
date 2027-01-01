@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {sculptor,soften} from './HologramSculpt.js';
+import {RIDING_POOL_MODEL_PROFILES,buildRidingPoolAnatomy} from './HologramRidingPoolModels.js';
 
 // Original local card JPEGs, not a reconstruction from a procedural race motif.
 // shortcut: the reverse armour is inferred until usable turnarounds are supplied.
 export const RIDING_MODEL_PROFILES=Object.freeze({
+ ...RIDING_POOL_MODEL_PROFILES,
  '60800381':Object.freeze({id:'junk-warrior',family:'machine',anatomy:'purple-piston-junk-warrior',body:'#67558e',accent:'#d9c384',eye:'#e24d83',attack:'impact',referenceArt:'/cards/cropped/60800381.jpg',bodyMetalness:.5,bodyRoughness:.35,accentMetalness:.64,accentRoughness:.29,darkMetalness:.48,referenceLimit:'single-front-illustration; hidden surfaces interpreted'}),
  '70902743':Object.freeze({id:'red-dragon-archfiend',family:'dragon',anatomy:'crimson-black-ram-dragon',body:'#38303e',accent:'#a52c3b',eye:'#d5392e',attack:'dragon-flame',referenceArt:'/cards/cropped/70902743.jpg',bodyMetalness:.15,bodyRoughness:.53,accentMetalness:.24,accentRoughness:.41,darkMetalness:.08,flight:Object.freeze({root:.36,shoulder:2.41,hingeY:2.98,hingeZ:.5,stroke:.27,rise:-1}),referenceLimit:'single-front-illustration; hidden surfaces interpreted'})
 });
@@ -37,8 +39,8 @@ function junkWarrior(t){
   path('junk-warrior-shoulder-outer-shell-'+s,'body',purple,[[s*.32,2.49,.02,.22,.18],[s*.57,2.62,.02,.34,.22],[s*.82,2.47,.07,.29,.2],[s*.88,2.27,.11,.14,.12]]);
   plate('junk-warrior-tall-shoulder-fin-'+s,'body',purple,[[0,0],[s*.28,.69],[s*.4,.65],[s*.38,.1]],[s*.39,2.52,-.13],[0,0,0],.13);
   // The source's nearer gauntlet is foreshortened towards the viewer.
-  const elbow=s<0?[-.82,1.99,.53]:[.75,2.02,.08];
-  const wrist=s<0?[-.95,1.91,.96]:[1.02,1.56,.36];
+  const elbow=s<0?[-.82,2.19,.53]:[.75,2.02,.08];
+  const wrist=s<0?[-.95,2.11,.96]:[1.02,1.56,.36];
   rod('junk-warrior-exposed-upper-arm-'+s,'dark',[s*.57,2.4,.05],elbow,.11,.12,steel);
   for(const off of [-1,1]){
    const a=[s*.57+off*.08,2.35,.13],b=[elbow[0]+off*.07,elbow[1]+.05,elbow[2]];
@@ -55,7 +57,7 @@ function junkWarrior(t){
    oval('junk-warrior-finger-hinge-'+s+'-'+i,'accent','#a1a494',[x+.015,hand[1]-.1,hand[2]+.145],[.031,.035,.018]);
   }
   const knee=s<0?[-.53,.81,.24]:[.64,.98,-.02];
-  const foot=s<0?[-.6,.31,.4]:[.76,.49,.5];
+  const foot=s<0?[-.6,.51,.4]:[.76,.69,.5];
   path('junk-warrior-black-thigh-joint-'+s,'dark',dark,[[s*.29,1.39,.02,.2],[...knee,.2]]);
   path('junk-warrior-purple-thigh-armor-'+s,'body',purple,[[s*.34,1.35,.12,.25,.2],[(s*.34+knee[0])/2,1.1,.19,.28,.22],[...knee,.25,.22]]);
   for(let i=0;i<3;i++)plate('junk-warrior-gold-thigh-spur-'+s+'-'+i,'accent',gold,[[0,.12],[s*.19,.0],[s*.13,-.25]],[s*(.45+i*.08),1.25-i*.18,.28]);
@@ -76,7 +78,7 @@ function junkWarrior(t){
   const x=s*(.19+u*1.1),y=2.76+sin(u*PI)*.38+(v-.5)*(.17+.18*u),z=-.35+sin(u*PI*1.7)*.15;
   return [x,y,z,.82+.18*v];
  });
- plate('junk-warrior-long-gold-wing-blade','accent',gold,[[-1.42,.09],[-1.43,.18],[1.39,-.08],[1.45,-.18],[1.18,-.15]],[0,2.7,-.31],[0,0,-.17],.055);
+ plate('junk-warrior-long-gold-wing-blade','accent',gold,[[-1.42,.09],[-1.43,.18],[1.39,-.08],[1.45,-.18],[1.18,-.15]],[0,3.13,-.31],[0,0,-.35],.055);
 }
 
 function redDragon(t){
@@ -105,12 +107,12 @@ function redDragon(t){
   path('rda-crimson-forearm-cuff-'+s,'accent',red,[[s*.92,1.84,.3,.18],[s*1.05,1.75,.41,.19],[s*1.15,1.76,.57,.14]],14);
   oval('rda-open-clawed-palm-'+s,'body',black,[s*1.16,1.77,.64],[.18,.16,.12]);
   for(let i=0;i<4;i++)claw('rda-long-ivory-hand-talon-'+s+'-'+i,[s*1.15+(i-1.5)*.077,1.82,.7],[s*1.17+(i-1.5)*.12,1.91,.94],.056);
-  const hip=[s*.3,1.16,.0],knee=[s*.55,.84,.21],foot=[s*.59,.2,.38];
+  const lift=s===1?.5:0,hip=[s*.3,1.16,.0],knee=[s*.55,.84+lift*.65,.21],foot=[s*.59,.2+lift,.38];
   path('rda-dark-muscular-hindleg-'+s,'body',black,[[...hip,.28],[...knee,.26],[...foot,.12]],16);
-  oval('rda-red-thigh-plate-'+s,'accent',red,[s*.48,1.0,.24],[.24,.36,.15],[0,0,s*.25]);
-  for(let i=0;i<7;i++)path('rda-thigh-red-plate-seam-'+s+'-'+i,'dark','#4c1f2c',[[s*.32,.8+i*.07,.3],[s*.47,.78+i*.07,.4],[s*.64,.83+i*.07,.3]],.013);
-  for(let i=0;i<3;i++)claw('rda-ivory-foot-talon-'+s+'-'+i,[s*.6+(i-1)*.1,.22,.42],[s*.64+(i-1)*.16,.11,.73],.065);
-  for(let i=0;i<2;i++)claw('rda-shin-side-spur-'+s+'-'+i,[s*.6,.38+i*.15,.28],[s*.76,.45+i*.15,.1],.055);
+  oval('rda-red-thigh-plate-'+s,'accent',red,[s*.48,1.0+lift*.5,.24],[.24,.36,.15],[0,0,s*.25]);
+  for(let i=0;i<7;i++)path('rda-thigh-red-plate-seam-'+s+'-'+i,'dark','#4c1f2c',[[s*.32,.8+lift*.5+i*.07,.3],[s*.47,.78+lift*.5+i*.07,.4],[s*.64,.83+lift*.5+i*.07,.3]],.013);
+  for(let i=0;i<3;i++)claw('rda-ivory-foot-talon-'+s+'-'+i,[s*.6+(i-1)*.1,.22+lift,.42],[s*.64+(i-1)*.16,.11+lift,.73],.065);
+  for(let i=0;i<2;i++)claw('rda-shin-side-spur-'+s+'-'+i,[s*.6,.38+lift+i*.15,.28],[s*.76,.45+lift+i*.15,.1],.055);
   const wing='wing-'+s+'-rda';
   path(wing+'-black-armature','body',black,[[s*.35,2.43,-.21,.16],[s*.88,3.49,-.23,.13],[s*1.48,3.62,-.3,.055]],14);
   const lower=u=>2.42-1.6*u+.18*sin(u*PI*5)**2;
@@ -121,11 +123,11 @@ function redDragon(t){
   for(let vane=0;vane<4;vane++){
    const q=.28+vane*.235,tip=.35+1.19*q,y=lower(q);
    path(wing+'-rib-'+vane,'body',black,[[s*.49,2.5,-.23,.06],[s*(.72+q*.5),3.17-q*.2,-.1,.05],[s*tip,y,-.28,.012]],10);
-   path(wing+'-thin-ivory-edge-'+vane,'accent',rim,[[s*.49,2.5,-.2,.018],[s*(.72+q*.5),3.17-q*.2,-.065,.018],[s*tip,y,-.25,.009]],8);
+   path(wing+'-thin-crimson-edge-'+vane,'accent','#a3424a',[[s*.49,2.5,-.2,.018],[s*(.72+q*.5),3.17-q*.2,-.065,.018],[s*tip,y,-.25,.009]],8);
    claw(wing+'-upper-knuckle-claw-'+vane,[s*(.9+vane*.13),3.49-vane*.025,-.18],[s*(1.13+vane*.13),3.53-vane*.02,.0],.045);
   }
  }
- path('rda-tall-central-horn','accent',rim,[[.1,3.2,.01,.09],[.13,3.62,-.13,.065],[.16,3.9,-.17,.006]],12);
+ path('rda-short-crimson-central-crest','accent',red,[[.1,3.2,.01,.08],[.13,3.41,-.09,.055],[.16,3.49,-.13,.006]],12);
  path('rda-long-looped-tail','body',black,[[0,1.1,-.28,.22],[-.6,.67,-.44,.2],[-1.0,.58,-.34,.17],[-1.13,1.04,-.23,.14],[-.92,1.35,-.18,.11],[-.72,1.46,-.05,.07]],14);
  plate('rda-arrowhead-tail-tip','accent',red,[[-.16,-.1],[.09,.07],[.01,.36],[-.22,.12]],[-.73,1.47,-.05],undefined,.08);
  for(let i=0;i<5;i++)plate('rda-crimson-nape-scale-'+i,'accent',red,[[-.07,0],[0,.2],[.07,0]],[.05,2.55+i*.12,-.2-i*.025],undefined,.08);
@@ -134,5 +136,6 @@ function redDragon(t){
 export function buildRidingMonsterAnatomy(profile,build){
  if(profile.anatomy==='purple-piston-junk-warrior'){junkWarrior(kit(build));return true;}
  if(profile.anatomy==='crimson-black-ram-dragon'){redDragon(kit(build));return true;}
+ if(buildRidingPoolAnatomy(profile,kit(build)))return true;
  return false;
 }

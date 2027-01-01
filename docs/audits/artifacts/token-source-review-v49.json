@@ -1,0 +1,144 @@
+{
+  "nativeTokenIdentities": 240,
+  "ownAcceptedIllustrations": 143,
+  "missingOwnIllustrations": 97,
+  "optionalVideoGameReferenceIdentities": 74,
+  "optionalVideoGameSourceCompositions": 72,
+  "nativeRulesOrFacesChanged": false,
+  "remainingCodesWithoutVideoGameReference": [
+    {
+      "code": 3129528,
+      "name": "Scapegoat Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 4417408,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 16943771,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 18905770,
+      "name": "Wyvern Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 20368764,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 22110648,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 30811117,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 31480216,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 31533705,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 41329459,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 41458362,
+      "name": "Glimmer Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 44026394,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 44097051,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 54577950,
+      "name": "Arc Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 66200211,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 67489920,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 67922703,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 69811711,
+      "name": "World Legacy Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 70875956,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 72291079,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    },
+    {
+      "code": 94384775,
+      "name": "Shinsen Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 94384776,
+      "name": "Ebisu Token",
+      "reason": "Consulted page currently shows the generic card back, not Token artwork."
+    },
+    {
+      "code": 94973029,
+      "name": "Mecha Phantom Beast Token",
+      "reason": "Specific native composition remains unverified; matching names or a different Token print are insufficient."
+    }
+  ],
+  "providerAPI": {
+    "url": "https://db.ygoprodeck.com/api/v7/cardinfo.php?type=Token",
+    "count": 106,
+    "sha256": "7c78e1d5b580032831d936c78e292c0339789ca3ad8e0703c1b8f7ed882387c7",
+    "artifact": "token-api-current-v49.json"
+  },
+  "scope": "Game-specific images are optional references only. The 143/240 own-illustration measure remains unchanged; no creator illustration is promoted to a native Token face.",
+  "optionalVideoGameSourceFiles": 73,
+  "sameContentDifferentPaths": {
+    "nativeCodes": [
+      30327675,
+      30327676
+    ],
+    "names": [
+      "Dark Beast Token",
+      "Light Beast Token"
+    ],
+    "reason": "The two archived video-game files have identical source bytes."
+  }
+}

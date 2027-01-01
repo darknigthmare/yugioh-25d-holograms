@@ -1,0 +1,242 @@
+[
+  {
+    "name": "Centur-Ion_Token",
+    "page": "https://yugipedia.com/wiki/Centur-Ion_Token",
+    "pageSHA256": "a254fa6059f4085169bbda6d4f490fc5fb26c15af701391953f2d8b1d90cdfe3",
+    "filePage": "/wiki/File:CenturIonToken-DULI-EN-VG-CA.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/1/1b/CenturIonToken-DULI-EN-VG-CA.png/300px-CenturIonToken-DULI-EN-VG-CA.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/1/1b/CenturIonToken-DULI-EN-VG-CA.png 1.5x",
+      "data-file-width": "385",
+      "data-file-height": "385"
+    }
+  },
+  {
+    "name": "Scapegoat_Token",
+    "page": "https://yugipedia.com/wiki/Scapegoat_Token",
+    "pageSHA256": "f51a2283ac00e20de55e667b76bdd7633e1b12d3b30ed4333906657fb46bb8bd",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Wyvern_Token",
+    "page": "https://yugipedia.com/wiki/Wyvern_Token",
+    "pageSHA256": "5d14d2ca54c7f4e5a9a3f422a6f23e88f8816f190d1fab93ab44cabf995aeec9",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Homunculus_Token",
+    "page": "https://yugipedia.com/wiki/Homunculus_Token",
+    "pageSHA256": "6526d108d80bb8ded7db4911ed42de5629d76914ca76d6ab8897451bf7d44449",
+    "filePage": "/wiki/File:HomunculusToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/b/b2/HomunculusToken-MADU-EN-VG-artwork.png/300px-HomunculusToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/b/b2/HomunculusToken-MADU-EN-VG-artwork.png/450px-HomunculusToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/b/b2/HomunculusToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Mech_Beast_Token",
+    "page": "https://yugipedia.com/wiki/Mech_Beast_Token",
+    "pageSHA256": "37c17daf9c63b17473183cf92537378e2917583c6b7c7462c4578198fd9e6c4a",
+    "filePage": "/wiki/File:MechBeastToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/8/8e/MechBeastToken-MADU-EN-VG-artwork.png/300px-MechBeastToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/8/8e/MechBeastToken-MADU-EN-VG-artwork.png/450px-MechBeastToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/8/8e/MechBeastToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Glimmer_Token",
+    "page": "https://yugipedia.com/wiki/Glimmer_Token",
+    "pageSHA256": "50c463d8fbddcbf4d822353ccffd478f1a929432236ebe6629ed320f45b51b11",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Dark_Creator_Token",
+    "page": "https://yugipedia.com/wiki/Dark_Creator_Token",
+    "pageSHA256": "587efa27e618cb8e3d0941e7bef3226985d4e46071d82ef68fcafa09e3f9b1ae",
+    "filePage": "/wiki/File:LordofDarknessToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/c/c0/LordofDarknessToken-MADU-EN-VG-artwork.png/300px-LordofDarknessToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/c/c0/LordofDarknessToken-MADU-EN-VG-artwork.png/450px-LordofDarknessToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/c/c0/LordofDarknessToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Arc_Token",
+    "page": "https://yugipedia.com/wiki/Arc_Token",
+    "pageSHA256": "4943596d6821add12242fbfb47e25d0c43cd40f709d3f54b929ae3af9a419429",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Iron_Rubble_Token",
+    "page": "https://yugipedia.com/wiki/Iron_Rubble_Token",
+    "pageSHA256": "c8c8c399a8d12a5a1179c9221136c1900419602d8332277c661f0b1ba90ae15d",
+    "filePage": "/wiki/File:IronRubbleToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/3/37/IronRubbleToken-MADU-EN-VG-artwork.png/300px-IronRubbleToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/3/37/IronRubbleToken-MADU-EN-VG-artwork.png/450px-IronRubbleToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/3/37/IronRubbleToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Ice_Pillar_Token",
+    "page": "https://yugipedia.com/wiki/Ice_Pillar_Token",
+    "pageSHA256": "aeb7ac24c0245015c78aa885e1e436e44d6eb8b483c26c0f34106606b12f306b",
+    "filePage": "/wiki/File:IcePillarToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/2/22/IcePillarToken-MADU-EN-VG-artwork.png/300px-IcePillarToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/2/22/IcePillarToken-MADU-EN-VG-artwork.png/450px-IcePillarToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/2/22/IcePillarToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Noble_Knight_Token",
+    "page": "https://yugipedia.com/wiki/Noble_Knight_Token",
+    "pageSHA256": "3ff8baf94fda51b1dcc507f38a7a392eb823755604f46ed105a7d28e7305c0b4",
+    "filePage": "/wiki/File:NobleKnightToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/c/cd/NobleKnightToken-MADU-EN-VG-artwork.png/300px-NobleKnightToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/c/cd/NobleKnightToken-MADU-EN-VG-artwork.png/450px-NobleKnightToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/c/cd/NobleKnightToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Imposter_Token",
+    "page": "https://yugipedia.com/wiki/Imposter_Token",
+    "pageSHA256": "ecf14839cd3ab633b5d81c6666c9c03636709fe0d2fc9a897ad73893f12c5fcd",
+    "filePage": "/wiki/File:ImposterToken-MADU-EN-VG-artwork.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/5/51/ImposterToken-MADU-EN-VG-artwork.png/300px-ImposterToken-MADU-EN-VG-artwork.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/5/51/ImposterToken-MADU-EN-VG-artwork.png/450px-ImposterToken-MADU-EN-VG-artwork.png 1.5x, https://img.yugipedia.com/5/51/ImposterToken-MADU-EN-VG-artwork.png 2x",
+      "data-file-width": "512",
+      "data-file-height": "512"
+    }
+  },
+  {
+    "name": "Shinsen_Token",
+    "page": "https://yugipedia.com/wiki/Shinsen_Token",
+    "pageSHA256": "2194c41c38b1504ca7ae385ae5b65c999ab19d5b3ed05bcba04ce1452bcb123e",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Ebisu_Token",
+    "page": "https://yugipedia.com/wiki/Ebisu_Token",
+    "pageSHA256": "d9106ad9b39d7404afe25c956a024ff5ec53dcf61f3bc966cdeb318d511cc8ba",
+    "filePage": "/wiki/File:Back-EN.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/300px-Back-EN.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "438",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/thumb/e/e5/Back-EN.png/450px-Back-EN.png 1.5x, https://img.yugipedia.com/thumb/e/e5/Back-EN.png/600px-Back-EN.png 2x",
+      "data-file-width": "927",
+      "data-file-height": "1353"
+    }
+  },
+  {
+    "name": "Congester_Token",
+    "page": "https://yugipedia.com/wiki/Congester_Token",
+    "pageSHA256": "9fbf5666c301a0dd733e3b66809dbfcd59b0e6dbd7220e755404c09951fe28fc",
+    "filePage": "/wiki/File:CongesterToken-DULI-EN-VG-CA.png",
+    "mainImage": {
+      "src": "https://img.yugipedia.com/thumb/3/30/CongesterToken-DULI-EN-VG-CA.png/300px-CongesterToken-DULI-EN-VG-CA.png",
+      "decoding": "async",
+      "width": "300",
+      "height": "300",
+      "class": "mw-file-element",
+      "srcset": "https://img.yugipedia.com/3/30/CongesterToken-DULI-EN-VG-CA.png 1.5x",
+      "data-file-width": "383",
+      "data-file-height": "383"
+    }
+  }
+]

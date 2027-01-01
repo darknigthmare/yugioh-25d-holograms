@@ -1,0 +1,54 @@
+const sides=[-1,1];
+
+export function nitroWarrior(t){
+ const {oval,path,plate,box,spike,fingers,eye}=t,green='#43806a',dark='#34323d',horn='#b6aa89';
+ path('nitro-dark-muscular-core','dark',dark,[[0,1.08,0,.24,.25],[0,2.14,0,.4,.31],[0,2.6,0,.4,.26]],16);
+ for(const s of sides){
+  oval('nitro-green-pectoral-'+s,'body',green,[s*.22,2.39,.23],[.28,.25,.15],[0,0,s*.2]);
+  plate('nitro-long-green-abdominal-flange-'+s,'body',green,[[0,.3],[s*.2,.2],[s*.13,-.36],[0,-.55],[-s*.08,-.27]],[s*.1,1.98,.28],undefined,.065);
+  plate('nitro-huge-black-pauldron-'+s,'dark',dark,[[0,-.2],[-s*.1,.13],[s*.13,.43],[s*.6,.36],[s*.53,.04],[s*.31,-.23]],[s*.45,2.57,-.06],undefined,.3);
+  spike('nitro-shoulder-tan-horn-'+s,horn,[s*.69,2.8,.06],[s*.79,3.06,.02],.11);
+  const el=[s*.86,2.07,.06],hand=s<0?[-1.07,1.6,.32]:[1.13,1.73,.27];
+  path('nitro-dark-upper-arm-'+s,'dark',dark,[[s*.57,2.55,0,.19],[...el,.18]]);
+  path('nitro-black-piston-forearm-'+s,'dark',dark,[[...el,.25],[...hand,.2]]);
+  for(let i=0;i<4;i++)path('nitro-gauntlet-lengthwise-rib-'+s+'-'+i,'body','#494750',[[el[0]+(i-1.5)*.09,el[1]-.02,el[2]+.2,.027],[hand[0]+(i-1.5)*.07,hand[1]+.06,hand[2]+.16,.025]],8);
+  fingers('nitro-green-mechanical-hand-'+s,green,hand,.067,.25);
+  const knee=[s*.48,.86,.12],foot=[s*.55,.18,.26];
+  path('nitro-green-bent-thigh-'+s,'body',green,[[s*.25,1.38,0,.25],[...knee,.27]]);
+  plate('nitro-long-green-thigh-shields-'+s,'body','#447863',[[0,.47],[s*.25,.3],[s*.35,-.65],[s*.16,-.71],[-s*.14,-.33]],[s*.39,.95,.18],[0,0,-s*.13],.2);
+  path('nitro-black-shin-'+s,'dark',dark,[[...knee,.2],[...foot,.15]]);oval('nitro-black-foot-'+s,'dark',dark,[foot[0],.15,.42],[.25,.15,.37]);
+ }
+ oval('nitro-green-horned-helmet','body',green,[0,2.97,.07],[.28,.31,.25]);
+ plate('nitro-black-face','dark',dark,[[-.16,.13],[.16,.13],[.11,-.18],[0,-.25],[-.12,-.17]],[0,2.91,.29],undefined,.045);
+ for(const s of sides){
+  path('nitro-huge-tan-horns-'+s,'accent',horn,[[s*.16,3.1,-.01,.12],[s*.43,3.28,-.04,.11],[s*.73,3.55,-.1,.07],[s*.97,3.57,-.12,.003]],12);
+  eye('nitro-small-orange-eye-'+s,[s*.1,2.99,.32],'#d6743d',.045);
+  path('nitro-paired-exhausts-'+s,'dark','#9da39c',[[s*.12,3.1,-.17,.055],[s*.15,3.62,-.21,.055]],10);
+  spike('nitro-helmet-side-fin-'+s,green,[s*.19,2.94,.04],[s*.34,3.49,-.04],.1,'body');
+ }
+}
+
+export function turboWarrior(t){
+ const {oval,path,plate,ring,box,spike,fingers,eye}=t,red='#b3383e',silver='#c5cdc5',dark='#252a31';
+ path('turbo-narrow-black-waist','dark',dark,[[0,1.15,0,.22,.21],[0,2.12,0,.3,.25],[0,2.51,0,.41,.26]],14);
+ plate('turbo-silver-chest-v','accent',silver,[[-.39,.38],[-.13,.22],[0,.05],[.16,.23],[.39,.38],[.27,-.28],[0,-.42],[-.27,-.28]],[0,2.17,.21],undefined,.09);
+ for(const s of sides){
+  oval('turbo-red-turbine-shoulders-'+s,'body',red,[s*.55,2.55,-.06],[.35,.49,.34],[0,0,-s*.34]);
+  ring('turbo-dark-turbine-opening-'+s,'dark',dark,[s*.6,2.79,.21],.19,.065,[.25,0,-s*.24]);oval('turbo-turbine-cavity-'+s,'dark','#141d21',[s*.6,2.79,.2],[.14,.18,.06]);
+  oval('turbo-shoulder-round-light-'+s,'eye','#d1c58f',[s*.52,2.44,.27],[.085,.09,.023]);
+  const el=s<0?[-.82,1.96,.14]:[.86,2.12,.42],hand=s<0?[-.97,1.53,.39]:[1.1,1.88,.75];
+  path('turbo-dark-arm-'+s,'dark',dark,[[s*.49,2.45,.02,.17],[...el,.2],[...hand,.18]]);
+  path('turbo-red-forearm-casing-'+s,'body',red,[[...el,.29],[...hand,.25]]);
+  for(let i=0;i<3;i++)plate('turbo-huge-silver-blade-cuffs-'+s+'-'+i,'accent',silver,[[-.055,.27],[.1,.41],[.18,.06],[.03,-.52],[-.08,-.23]],[hand[0]+(i-1)*.14,hand[1]+.11,hand[2]+.17],[0,0,-s*.2],.085);
+  fingers('turbo-dark-gloved-hand-'+s,dark,[hand[0],hand[1]-.1,hand[2]+.11],.06,.2);
+  path('turbo-narrow-black-leg-'+s,'dark',dark,[[s*.23,1.23,0,.2],[s*.41,.75,.03,.19],[s*.6,.2,.26,.12]]);
+  oval('turbo-red-shin-armor-'+s,'body',red,[s*.52,.48,.16],[.24,.4,.21],[0,0,s*.22]);oval('turbo-red-pointed-foot-'+s,'body',red,[s*.62,.16,.41],[.23,.15,.36]);
+  oval('turbo-knee-silver-plate-'+s,'accent',silver,[s*.42,.77,.21],[.16,.2,.09]);
+ }
+ oval('turbo-red-long-helmet','body',red,[0,2.9,.05],[.24,.39,.2],[0,0,.08]);
+ plate('turbo-silver-faceguard','accent',silver,[[-.2,.11],[0,.25],[.2,.12],[.15,-.15],[0,-.28],[-.15,-.16]],[0,2.83,.23],undefined,.055);
+ oval('turbo-red-head-crest','body',red,[-.06,3.17,-.01],[.14,.38,.15],[0,0,.09]);
+ eye('turbo-yellow-face-sensor',[0,2.95,.3],'#e7d69e',.07);
+ box('turbo-red-belt','body',red,[0,1.37,.11],[.62,.12,.38]);for(const s of sides)box('turbo-gold-belt-buckle-'+s,'accent','#c4b26e',[s*.2,1.4,.32],[.1,.09,.035]);
+ for(const s of sides)path('turbo-small-shoulder-exhaust-'+s,'dark','#a0aaa4',[[s*.5,2.78,-.13,.07],[s*.52,3.05,-.13,.07]],10);
+}

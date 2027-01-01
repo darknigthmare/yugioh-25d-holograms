@@ -1,0 +1,108 @@
+{
+  "engine": "ocgcore-wasm",
+  "scope": "Eight controlled positions, not complete matches or exhaustive rules coverage",
+  "rows": [
+    {
+      "id": "droplet-send-to-grave-cost-paid",
+      "format": "tcg",
+      "decisions": 10,
+      "events": 30,
+      "replayed": true,
+      "activationOffered": true,
+      "costPaid": true,
+      "opposingAttack": 650,
+      "opposingEffectDisabled": true
+    },
+    {
+      "id": "droplet-send-to-grave-cost-blocked",
+      "format": "tcg",
+      "decisions": 0,
+      "events": 6,
+      "replayed": true,
+      "activationOffered": false,
+      "costPaid": false,
+      "opposingAttack": 1300
+    },
+    {
+      "id": "macro-cosmos-allows-discard-cost",
+      "format": "tcg",
+      "decisions": 8,
+      "events": 31,
+      "replayed": true,
+      "discardRedirectedToBanished": true,
+      "activationNegated": true,
+      "defendingMonsterSurvived": true
+    },
+    {
+      "id": "skill-drain-does-not-follow-tributed-exiled-force",
+      "format": "tcg",
+      "decisions": 6,
+      "events": 21,
+      "replayed": true,
+      "fieldMonsterInitiallyDisabled": true,
+      "tributeCostPaid": true,
+      "opposingMonsterDestroyed": true,
+      "fieldNegationDidNotFollowToGrave": true
+    },
+    {
+      "id": "riding-1-ordinary-spell-negated",
+      "format": 1,
+      "decisions": 15,
+      "events": 77,
+      "replayed": true,
+      "version": 1,
+      "ordinarySpellPenalty": 2000,
+      "judgmentCost": 2000,
+      "counters": [
+        2,
+        4
+      ],
+      "spellActivationNegated": true
+    },
+    {
+      "id": "riding-1-speed-spell-negated",
+      "format": 1,
+      "decisions": 15,
+      "events": 73,
+      "replayed": true,
+      "version": 1,
+      "ordinarySpellPenalty": 0,
+      "judgmentCost": 2000,
+      "counters": [
+        4,
+        4
+      ],
+      "spellActivationNegated": true
+    },
+    {
+      "id": "riding-2-ordinary-spell-negated",
+      "format": 2,
+      "decisions": 15,
+      "events": 76,
+      "replayed": true,
+      "version": 2,
+      "ordinarySpellPenalty": 2000,
+      "judgmentCost": 2000,
+      "counters": [
+        4,
+        4
+      ],
+      "spellActivationNegated": true
+    },
+    {
+      "id": "riding-2-speed-spell-negated",
+      "format": 2,
+      "decisions": 15,
+      "events": 73,
+      "replayed": true,
+      "version": 2,
+      "ordinarySpellPenalty": 0,
+      "judgmentCost": 2000,
+      "counters": [
+        4,
+        4
+      ],
+      "spellActivationNegated": true
+    }
+  ]
+}

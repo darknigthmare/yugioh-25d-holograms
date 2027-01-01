@@ -1,0 +1,17 @@
+✔ all 26 printed Riding monsters use local illustrated profiles, with 22 newly individual anatomies (356.64295ms)
+✔ the two V48 Riding stars retain their accessories while correcting visible pose contradictions (15.904242ms)
+✔ Riding monsters project individual identities backed by exact local art (0.698461ms)
+✔ Riding armour, scarf, ram horns and claws use bounded smooth geometry and finite real GPU poses (650.330502ms)
+✔ Road Warrior has broad layered shoulders, thick cuffs and a larger foreshortened segmented hand (13.351541ms)
+✔ Nitro Warrior has a carved long helmet, large horn span, thick thigh shells and an enveloping hip carapace (12.789216ms)
+✔ Turbo Warrior has a red solid cuirass and a deep ribbed gauntlet with three separately curved blades (7.196161ms)
+✔ Debris Dragon has broad opaque navy membranes, opposite shell normals and closed outer edges (40.934338ms)
+✔ the three foreground machine arms use the real weapon joint through finite attack poses (95.542197ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1543.067505

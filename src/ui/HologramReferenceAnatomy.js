@@ -520,10 +520,11 @@ export function buildReferenceMonsterAnatomy(profile, build) {
         sweep('stardust-front-long-claw-' + side + '-' + i,'body',[[side*x,1.591,.584,.053],
           [side*(x+.08),1.451,.856,.066],[side*(x-.11),1.311,1.036,.01]],pale);
       }
-      sphere(`stardust-armored-haunch-${side}`,'body',[side*.32,1.02,-.035],[.23,.35,.29],2,silver);
-      rod(`stardust-bent-shin-${side}`,'body',[side*.34,.88,.03],[side*.52,.37,.23],.13,.085,pale);
-      sphere(`stardust-pointed-foot-${side}`,'body',[side*.52,.23,.4],[.19,.13,.3],1,pale);
-      for(let claw=0;claw<3;claw++)rod(`stardust-foot-claw-${side}-${claw}`,'body',[side*.52+(claw-1)*.11,.24,.55],[side*.54+(claw-1)*.12,.13,.84],.04,.003,pale);
+      const lift=side===-1?.46:0;
+      sphere(`stardust-armored-haunch-${side}`,'body',[side*.32,1.02+lift*.45,-.035],[.23,.35,.29],2,silver);
+      rod(`stardust-bent-shin-${side}`,'body',[side*.34,.88+lift*.65,.03],[side*.52,.37+lift,.23],.13,.085,pale);
+      sphere(`stardust-pointed-foot-${side}`,'body',[side*.52,.23+lift,.4],[.19,.13,.3],1,pale);
+      for(let claw=0;claw<3;claw++)rod(`stardust-foot-claw-${side}-${claw}`,'body',[side*.52+(claw-1)*.11,.24+lift,.55],[side*.54+(claw-1)*.12,.13+lift,.84],.04,.003,pale);
       const wing = 'wing-' + side + '-stardust';
       const shoulder=[side*.31,2.264,-.163], hinge=[side*1.333,3.691,-.234];
       sweep(wing + '-long-upper-spar','body',[[...shoulder,.104],[side*.815,3.133,-.228,.086],[...hinge,.066]],pale);
@@ -573,9 +574,9 @@ export function buildReferenceMonsterAnatomy(profile, build) {
         [side*.085,3.693,.131,.049],[side*.258,4.152,-.031,.007]],pale);
       sphere('stardust-shoulder-reflection-' + side,'eye',[side*.391,2.391,.301],[.039,.028,.012],0,'#cbc5f8');
       band('stardust-shoulder-lining-' + side,'dark',[side*.425,2.339,.248],new THREE.Vector3(0,0,1),.168,.018,inner);
-      sculptedPlate(`stardust-thigh-swept-armor-fin-${side}`,'body',[[0,.2],[side*.19,.14],[side*.29,-.22],[side*.06,-.38],[side*-.06,-.04]],[side*.27,1.1,.15],.04,pale);
+      sculptedPlate(`stardust-thigh-swept-armor-fin-${side}`,'body',[[0,.2],[side*.19,.14],[side*.29,-.22],[side*.06,-.38],[side*-.06,-.04]],[side*.27,1.1+lift*.45,.15],.04,pale);
     }
-    const tail=[[0,1.06,-.22],[.18,.7,-.72],[.64,.42,-1.07],[1.12,.55,-1.31],[1.47,.72,-1.45]];
+    const tail=[[0,1.06,-.22],[.5,.9,-.55],[.95,1.25,-.6],[1.2,1.8,-.4],[1.32,2.15,-.3]];
     for(let i=1;i<tail.length;i++)rod(`stardust-tapered-tail-${i}`,'body',tail[i-1],tail[i],.14/i,.09/i,silver);
     return true;
   }

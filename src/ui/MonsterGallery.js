@@ -244,7 +244,7 @@ export class MonsterGallery {
     const $ = this.$;
     const { card, limit } = item;
     this.selection = {card, limit};
-    this.comparison.select(card);
+    this.comparison.select(card,artworkVariants[card.id]);
     $('host').dataset.monster = card.id;
     this.viewer.show(item, artworkVariants[card.id]);
     this.lastId = card.id;

@@ -1,0 +1,290 @@
+[
+  {
+    "width": 1280,
+    "cards": [
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "2322421",
+        "name": "Road Warrior",
+        "reference": {
+          "path": "/cards/cropped/2322421.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/2322421.jpg",
+          "sha256": "f8b949ddc9305d18e897b349739c39ee882f64225355aad0adedad3fbabb9493",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.3839724354387525,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.3839724354387525,
+            "pitch": -0.12217304763960307,
+            "roll": -0.13962634015954636,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 71094,
+          "triangles": 23698
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "18013090",
+        "name": "Nitro Warrior",
+        "reference": {
+          "path": "/cards/cropped/18013090.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/18013090.jpg",
+          "sha256": "2bbf958732eb95dde40ac879adf2faee03de3c594157a3548e2f45444320fb72",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.3490658503988659,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.3490658503988659,
+            "pitch": -0.13962634015954636,
+            "roll": -0.08726646259971647,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 56364,
+          "triangles": 18788
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "46195773",
+        "name": "Turbo Warrior",
+        "reference": {
+          "path": "/cards/cropped/46195773.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/46195773.jpg",
+          "sha256": "34aedee52a0a4caa2a4651b29e95ee9a2228cafe09a561a785764c116af2513b",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.4886921905584123,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.4886921905584123,
+            "pitch": -0.20943951023931953,
+            "roll": -0.22689280275926285,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 41442,
+          "triangles": 13814
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "14943837",
+        "name": "Debris Dragon",
+        "reference": {
+          "path": "/cards/cropped/14943837.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14943837.jpg",
+          "sha256": "bdbb1f8dbfac418b95dd5102d1365364c3c9142a80d6d31cf1db131e7fdd91bc",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": 0.3490658503988659,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": 0.3490658503988659,
+            "pitch": 0.15707963267948966,
+            "roll": -0.2617993877991494,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 76542,
+          "triangles": 25514
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      }
+    ],
+    "errors": [],
+    "failedRequests": [],
+    "gameplayStorageUnchanged": true
+  },
+  {
+    "width": 390,
+    "cards": [
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "2322421",
+        "name": "Road Warrior",
+        "reference": {
+          "path": "/cards/cropped/2322421.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/2322421.jpg",
+          "sha256": "f8b949ddc9305d18e897b349739c39ee882f64225355aad0adedad3fbabb9493",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.3839724354387525,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.3839724354387525,
+            "pitch": -0.12217304763960307,
+            "roll": -0.13962634015954636,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 71094,
+          "triangles": 23698
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "18013090",
+        "name": "Nitro Warrior",
+        "reference": {
+          "path": "/cards/cropped/18013090.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/18013090.jpg",
+          "sha256": "2bbf958732eb95dde40ac879adf2faee03de3c594157a3548e2f45444320fb72",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.3490658503988659,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.3490658503988659,
+            "pitch": -0.13962634015954636,
+            "roll": -0.08726646259971647,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 56364,
+          "triangles": 18788
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "46195773",
+        "name": "Turbo Warrior",
+        "reference": {
+          "path": "/cards/cropped/46195773.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/46195773.jpg",
+          "sha256": "34aedee52a0a4caa2a4651b29e95ee9a2228cafe09a561a785764c116af2513b",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": -0.4886921905584123,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": -0.4886921905584123,
+            "pitch": -0.20943951023931953,
+            "roll": -0.22689280275926285,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 41442,
+          "triangles": 13814
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      },
+      {
+        "format": "ygo-visual-comparison-v1",
+        "cardId": "14943837",
+        "name": "Debris Dragon",
+        "reference": {
+          "path": "/cards/cropped/14943837.jpg",
+          "sourceUrl": "https://images.ygoprodeck.com/images/cards_cropped/14943837.jpg",
+          "sha256": "bdbb1f8dbfac418b95dd5102d1365364c3c9142a80d6d31cf1db131e7fdd91bc",
+          "artworkId": null,
+          "repositoryPath": null,
+          "repositoryBaseline": null,
+          "sourceBytesEdited": false
+        },
+        "camera": {
+          "yaw": 0.3490658503988659,
+          "elevation": 0,
+          "referencePreset": {
+            "yaw": 0.3490658503988659,
+            "pitch": 0.15707963267948966,
+            "roll": -0.2617993877991494,
+            "magnification": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        "geometry": {
+          "meshes": 4,
+          "uniqueGeometries": 4,
+          "vertices": 76542,
+          "triangles": 25514
+        },
+        "certifiedFidelity1to1": false,
+        "review": "Comparaison visuelle \u00e0 effectuer ; les vues cach\u00e9es ne sont pas attest\u00e9es par une illustration de face."
+      }
+    ],
+    "errors": [],
+    "failedRequests": [],
+    "gameplayStorageUnchanged": true
+  }
+]

@@ -35,6 +35,21 @@ test('all 78 legacy comparison paths carry the SHA-256 of their exact repository
     assert.equal(raw.length,row.bytes);assert.equal(createHash('sha256').update(raw).digest('hex'),row.sha256);
   }
 });
+test('alternate evidence follows the displayed Vite URL and never another card or artwork',()=>{
+  const preview={model:{traverse(){}},angle:0};
+  const variant={url:'/assets/14558128-actual.jpg',reference:{cardId:'14558127',artworkId:'14558128',
+    sourceUrl:'https://images.ygoprodeck.com/images/cards_cropped/14558128.jpg',
+    sha256:'aecf25861cc60c1fd065d1977a085e87b1b22766058e689e9794bbb58bf6bd90',
+    repositoryPath:'docs/audits/artifacts/multireference-monsters-2026-10-13/references/14558128.jpg'}};
+  const ash={id:'14558127',card_type:'monster'};
+  const result=monsterComparisonEvidence(ash,preview,variant.url,variant);
+  assert.equal(result.reference.sha256,createHash('sha256').update(readFileSync(new URL('../'+variant.reference.repositoryPath,import.meta.url))).digest('hex'));
+  assert.equal(result.reference.artworkId,'14558128');
+  assert.equal(result.reference.sourceUrl,variant.reference.sourceUrl);
+  assert.equal(result.certifiedFidelity1to1,false);
+  assert.equal(monsterComparisonEvidence(blue,preview,variant.url,variant).reference.sha256,null);
+  assert.equal(monsterComparisonEvidence(ash,preview,'/assets/another.jpg',variant).reference.sha256,null);
+});
 test('late lazy loading and stale failures cannot recreate or dispose another card preview',async()=>{
   const first=deferred(),second=deferred();let loads=0,created=0,disposed=0;
   class Preview{constructor(){created++;}compare(){}dispose(){disposed++;}}

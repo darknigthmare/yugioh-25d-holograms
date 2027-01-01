@@ -8,8 +8,8 @@ import { ridingScene } from '../src/ui/StarRidingStage.js';
 import { runnerGripError } from '../src/ui/RunnerRiderFit.js';
 
 test('the bounded inventory distinguishes canonical vehicles, shared liveries and estimated dimensions',()=>{
-  assert.equal(ridingMachines.length,87);
-  assert.equal(new Set(ridingMachines.map(m=>m.id)).size,87);
+  assert.equal(ridingMachines.length,88);
+  assert.equal(new Set(ridingMachines.map(m=>m.id)).size,88);
   for(const p of ridingMachines){
     assert.ok(p.reference.startsWith('https://yugipedia.com/wiki/'));
     assert.ok(p.owner&&p.note&&p.name&&p.series&&runnerFamilies[p.family]);
@@ -49,6 +49,22 @@ test('every runner constructs valid geometry in both qualities and Yusei Go matc
     model.dispose();
   }
   assert.ok(outlines.size>=44,'distinct documented families require distinct outlines');
+});
+
+test('Ren first machine uses its own monochrome shell and keeps undocumented future geometry absent',()=>{
+  const profile=runnerProfile('ren-first');
+  assert.equal(profile.monochrome,true);
+  assert.equal(profile.visualReference.nativeColoursKnown,false);
+  assert.equal(profile.visualReference.spatialFidelity1to1Certified,false);
+  assert.match(profile.visualReference.sourceUrl,/Ren_rescues_Sora\.png$/);
+  assert.equal(ridingMachines.some(p=>p.id==='ren-future'),false);
+  const runner=duelRunner(profile.id);
+  for(const material of Object.values(runner.materials)){
+    assert.ok(Math.abs(material.color.r-material.color.g)<1e-8);
+    assert.ok(Math.abs(material.color.r-material.color.b)<1e-8);
+  }
+  assert.equal(runner.wheels.length,2);
+  runner.dispose();
 });
 
 test('all chassis keep the human hands on controls, clear eye lines and fit in the road after a live switch',()=>{

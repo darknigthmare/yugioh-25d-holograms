@@ -9,8 +9,8 @@ async def main():
   for width,height in [(390,820),(1280,720)]:
    page=await browser.new_page(viewport={'width':width,'height':height},has_touch=width<600);errors=[];page.on('pageerror',lambda e: errors.append(str(e)));page.on('console',lambda e: errors.append(e.text) if e.type=='error' else None);page.set_default_timeout(120000)
    await page.route('**/riding45-ui.html',lambda route:route.fulfill(content_type='text/html',body=HTML));await page.goto(args.url.rstrip('/')+'/riding45-ui.html');await page.wait_for_function('window.qa?.visit?.state!=null')
-   ids=await page.locator('[data-ride-machine] option').evaluate_all('xs=>xs.map(i=>i.value)');assert len(ids)==87
-   tested=ids if width==390 else ['yusei-go','wheel-of-fortune','blackbird','delta-eagle','trinidart-ouroboros','leo-wheelie','tk2000ps']
+   ids=await page.locator('[data-ride-machine] option').evaluate_all('xs=>xs.map(i=>i.value)');assert len(ids)==88
+   tested=ids if width==390 else ['yusei-go','wheel-of-fortune','blackbird','delta-eagle','trinidart-ouroboros','leo-wheelie','tk2000ps','ren-first']
    for i,id in enumerate(tested):
     await page.locator('[data-ride-machine]').select_option(id);await page.evaluate('qa.advance(0)');s=await page.evaluate('qa.state()');assert s['machine']==id and s['paused'] and s['speed']==0
     assert await page.evaluate('localStorage.getItem("ygo_riding_machine_v1")')==id

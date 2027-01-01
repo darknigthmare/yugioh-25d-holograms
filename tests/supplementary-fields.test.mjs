@@ -35,6 +35,9 @@ test('the 344 Field records cover the local catalogue exactly once with their 34
   assert.equal(search('', 'playable').length, 344);
   assert.equal(search('', 'three-plus').length, 344);
   assert.equal(search('', 'native-effect-tested').length, 344);
+  assert.equal(search('', 'modeled').length, 344);
+  assert.equal(search('', 'source-reconstructed').length, 344);
+  assert.equal(search('', 'pending-model').length, 0);
   assert.equal(search('', 'pending-rules').length, 0);
 });
 
@@ -43,6 +46,10 @@ test('each extra entry uses only the linked text, IDs, title and real edition fr
   for (const card of extra) {
     const { cardId, identity } = card;
     assert.equal(card.textOnly, false);
+    assert.equal(card.hasDedicatedGeometry,true);
+    assert.equal(card.hasInspectedGeometry,true);
+    assert.equal(card.hasSourceReconstructedGeometry,true);
+    assert.ok(card.motifs.length>=2);
     assert.equal(card.tcgLimit, null);
     assert.equal(toolkit.createNativeTcgCardTemplate(resources, cardId), null);
     assert.equal(card.effectText, resources.metadata.get(+cardId).description);

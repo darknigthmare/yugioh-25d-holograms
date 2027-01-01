@@ -12,6 +12,7 @@ import {
   FIELD_ENVIRONMENT_GEOMETRY_BUDGET
 } from './FieldEnvironmentGeometry.js';
 import { getFieldSpellReferenceArtEntry } from './FieldSpellReferenceArtManifest.js';
+import { SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES } from './FieldEnvironmentSupplementaryReferences.js';
 import {
   FIELD_SPELL_RUNTIME_MANIFEST,
   FIELD_SPELL_RUNTIME_MANIFEST_COUNT
@@ -571,18 +572,30 @@ for (const runtimeEntry of FIELD_SPELL_RUNTIME_MANIFEST) {
 export const FIELD_SPELL_DEDICATED_BACKDROP_URL_BY_CARD_ID = Object.freeze(
   dedicatedBackdropUrlByCardId
 );
+const supplementaryEnvironments=new Map(Object.values(SUPPLEMENTARY_FIELD_GEOMETRY_REFERENCES).map(profile=>{
+  const reference=getFieldSpellReferenceArtEntry(profile.cardId),palette=profile.palette;
+  return [profile.cardId,freezeEnvironment({
+    ...FIELD_ENVIRONMENT_REGISTRY[profile.family],associatedCardIds:[profile.cardId],fieldSpellCardId:profile.cardId,
+    displayName:profile.name,referenceArt:reference,backdropUrl:reference.assetPath,fallbackBackdropUrl:reference.assetPath,
+    backdropFit:'contain',backdropFilter:'none',environmentTint:palette.ground,accentColor:palette.accent,
+    lighting:{...FIELD_ENVIRONMENT_REGISTRY[profile.family].lighting,ambient:palette.ground,directional:palette.foam},
+    fog:{...FIELD_ENVIRONMENT_REGISTRY[profile.family].fog,color:palette.wood},
+    surfacePalette:{ground:palette.ground,platform:palette.stone,background:palette.wood,rail:palette.accent}
+  })];
+}));
+const geometryEnvironments=new Map([...environmentByCardId,...supplementaryEnvironments]);
 export const FIELD_SPELL_GEOMETRY_LANDMARK_COVERAGE = Object.freeze({
-  count: [...environmentByCardId.values()].filter(
+  count: [...geometryEnvironments.values()].filter(
     environment => environment.geometryProfile.hasDedicatedLandmark
   ).length,
-  cardIds: Object.freeze([...environmentByCardId.entries()]
+  cardIds: Object.freeze([...geometryEnvironments.entries()]
     .filter(([, environment]) => environment.geometryProfile.hasDedicatedLandmark)
     .map(([cardId]) => cardId)
     .sort((left, right) => Number(left) - Number(right))),
-  inspectedReferenceArtCount: [...environmentByCardId.values()].filter(
+  inspectedReferenceArtCount: [...geometryEnvironments.values()].filter(
     environment => environment.geometryProfile.inspectedArt
   ).length,
-  inspectedReferenceCardIds: Object.freeze([...environmentByCardId.entries()]
+  inspectedReferenceCardIds: Object.freeze([...geometryEnvironments.entries()]
     .filter(([, environment]) => environment.geometryProfile.inspectedArt)
     .map(([cardId]) => cardId)
     .sort((left, right) => Number(left) - Number(right))),
@@ -637,18 +650,10 @@ export function getFieldEnvironment(environmentId) {
   return FIELD_ENVIRONMENT_REGISTRY[normalizedId] || null;
 }
 
-const supplementaryEnvironments=new Map();
 export function getFieldEnvironmentForCardId(cardId) {
   const id=normalizeCardId(cardId),known=environmentByCardId.get(id);
   if(known)return known;
-  const reference=getFieldSpellReferenceArtEntry(id);
-  if(!reference)return null;
-  if(!supplementaryEnvironments.has(id))supplementaryEnvironments.set(id,freezeEnvironment({
-    ...FIELD_ENVIRONMENT_REGISTRY[FALLBACK_FIELD_ENVIRONMENT_ID],associatedCardIds:[id],fieldSpellCardId:id,
-    displayName:'Magie de Terrain · '+reference.printedPasscode,referenceArt:reference,
-    backdropUrl:reference.assetPath,fallbackBackdropUrl:reference.assetPath,backdropFit:'contain',backdropFilter:'none'
-  }));
-  return supplementaryEnvironments.get(id);
+  return supplementaryEnvironments.get(id)||null;
 }
 
 function getCardFromCandidate(candidate) {

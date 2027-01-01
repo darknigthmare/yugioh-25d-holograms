@@ -1,0 +1,88 @@
+{
+  "retrievedAt": "2027-01-01T15:11:13+00:00",
+  "officialRules": {
+    "url": "https://www.yugioh-card.com/en/play/tagduel/",
+    "pageSha256": "d8f899199d0533a575101e5b5d73535ed6926acba0579488f4ac0d95cdbd234f",
+    "pageBytes": 47788,
+    "requirements": [
+      {
+        "id": "individual-fields",
+        "excerpt": "Each Duelist will have their own unique field as of the release of"
+      },
+      {
+        "id": "first-battle-phase",
+        "excerpt": "The first Duelist who can enter the Battle Phase is the Duelist who goes fourth."
+      },
+      {
+        "id": "opposing-response-windows",
+        "excerpt": "During a Duelist’s turn, either opponent may activate Spell Speed 2 or higher effects"
+      },
+      {
+        "id": "inactive-teammate-response",
+        "excerpt": "The teammate may also activate Spell Speed 2 or higher effects"
+      },
+      {
+        "id": "independent-effect-control",
+        "excerpt": "Teammates may not activate effects"
+      },
+      {
+        "id": "trigger-order",
+        "excerpt": "If multiple trigger effects activate at the same time"
+      }
+    ]
+  },
+  "upstream": {
+    "repository": "https://github.com/edo9300/ygopro-core",
+    "revision": "e7f3e9b461c09c1aca63a291883bb33ac21d6f58",
+    "commitDate": "2026-11-21T18:18:55Z",
+    "sources": [
+      {
+        "file": "field.h",
+        "url": "https://github.com/edo9300/ygopro-core/blob/e7f3e9b461c09c1aca63a291883bb33ac21d6f58/field.h",
+        "sha256": "ad825eebc93bcadb7fefcf8d8458c09cd4953b2e75c10eabe7bd8e0822e9a3fa",
+        "bytes": 34518,
+        "evidence": [
+          {
+            "line": 400,
+            "text": "std::array<player_info,2> player;"
+          },
+          {
+            "line": 100,
+            "text": "std::vector<card_vector> extra_lists_main;"
+          }
+        ]
+      },
+      {
+        "file": "ocgapi.cpp",
+        "url": "https://github.com/edo9300/ygopro-core/blob/e7f3e9b461c09c1aca63a291883bb33ac21d6f58/ocgapi.cpp",
+        "sha256": "df86a7de6a8b18ca1746ded40f86e560a2635816c3c35f2d3c2cd614a30f9f12",
+        "bytes": 10199,
+        "evidence": [
+          {
+            "line": 85,
+            "text": "if(info.team > 1 || !(info.loc & (LOCATION_DECK | LOCATION_EXTRA)))"
+          },
+          {
+            "line": 256,
+            "text": "for(int playerid = 0; playerid < 2; ++playerid) {"
+          },
+          {
+            "line": 72,
+            "text": "pcard->owner = info.team;"
+          }
+        ]
+      }
+    ]
+  },
+  "conclusion": {
+    "officialFourFieldTagSupported": false,
+    "frontendOnlyFixSufficient": false,
+    "nativeExtensionRequired": [
+      "four individual card controllers and owners within two LP teams",
+      "simultaneous field, graveyard and banished zones for each duelist",
+      "response and trigger ordering across all four duelists",
+      "team-aware effect scope and per-duelist activation/attack rights"
+    ],
+    "upstreamWasBuiltOrExecuted": false
+  }
+}

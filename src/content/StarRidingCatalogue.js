@@ -47,7 +47,8 @@ export const runnerFamilies=Object.freeze({
   streamlined:{length:2.79,width:1.02,seat:.84,kind:'streamlined',front:.34,rear:.41},
   swept:{length:2.82,width:1.17,seat:.83,kind:'swept',front:.35,rear:.42},
   heavy:{length:3.14,width:1.5,seat:.87,kind:'heavy',front:.4,rear:.49},
-  sergey:{length:5.45,width:2.64,seat:1.12,kind:'sergey',front:.49,rear:.75}
+  sergey:{length:5.45,width:2.64,seat:1.12,kind:'sergey',front:.49,rear:.75},
+  renFirst:{length:3.7,width:1.28,seat:.9,kind:'ren-first',front:.53,rear:.43,monochrome:true}
 });
 
 const rows=[
@@ -137,20 +138,22 @@ const rows=[
   ['celina-arcv','Duel Runner de Celina','Celina','ARC-V','streamlined',0x86518e,'Duel_Runner','Modèle profilé violet.'],
   ['sylvio-arcv','Duel Runner de Sylvio','Sylvio Sawatari','ARC-V','heavy',0x385d9c,'Duel_Runner','Modèle robuste bleu.'],
   ['damon-arcv','Duel Runner de Damon','Damon Lopez','ARC-V','swept',0xd7b12c,'Duel_Runner','Seconde variante du modèle profilé, jaune.'],
-  ['sergey-arcv','Duel Runner de Sergey','Sergey Volkov','ARC-V','sergey',0x1d2330,'Duel_Runner','Char noir et or, lame dentelée et poste rouge et noir.']
+  ['sergey-arcv','Duel Runner de Sergey','Sergey Volkov','ARC-V','sergey',0x1d2330,'Duel_Runner','Char noir et or, lame dentelée et poste rouge et noir.'],
+  ['ren-first','Ren · première machine','Ren','ARC-V (manga)','renFirst',0xd1d1d1,'Ren','Vue antérieure au Duel de Scale 11 : coque enveloppante, deux roues et trois ports latéraux. Version monochrome du manga ; dimensions et faces cachées estimées.']
 ];
 
 export const ridingMachines=Object.freeze(rows.map(([id,name,owner,series,family,color,page,note])=>Object.freeze({
   id,name,owner,series,family,color,note,reference:wiki+page,inventorySource:catalogue,
   dimensionsEstimated:id!=='yusei-go',visualStatus:'reconstruction',
+  ...(id==='ren-first'?{visualReference:Object.freeze(renFirstReference)}:{}),
   ...runnerFamilies[family]
 })));
 export const runnerById=new Map(ridingMachines.map(m=>[m.id,m]));
 export const runnerProfile=id=>runnerById.get(id)||ridingMachines[0];
 export const runnerInventoryExceptions=Object.freeze([
-  {name:'Ren · première machine',source:wiki+'Ren',reason:'Identifiée dans ARC-V, Scale 11 « Turbo Duel! ». Pas de vues géométriques suffisantes pour la modéliser.'},
   {name:'Ren · machine du futur',source:wiki+'Ren',reason:'Identifiée dans ARC-V, Scale 20 « Your Opponent Is Me! ». Pas de vues géométriques suffisantes pour la modéliser.'},
   {name:'Z-one · fauteuil volant',source:catalogue,reason:'Fauteuil de Duel, distinct d’une moto.'},
   {name:'Skeleton Knight · D-Horse',source:catalogue,reason:'Monture vivante, distincte d’une moto.'},
   {name:'Duel Boards de Leo, Luna et Lester',source:catalogue,reason:'Planches de Duel, distinctes des D-Wheels.'}
 ]);
+import renFirstReference from '../../docs/audits/artifacts/ren-first-reference-v49.json' with { type: 'json' };

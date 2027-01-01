@@ -52,3 +52,6 @@
 .speed-world-lab a{color:#c6ecff}
 @media(max-width:680px){.riding-hud{padding:10px}.riding-hud header{gap:6px}.riding-hud header nav{max-width:180px}.riding-hud header button{font-size:10px;padding:6px 8px}.riding-hud footer{gap:8px}.riding-hud footer>nav{width:100%;justify-content:space-between}.riding-hud footer>nav button{flex:1;padding:7px 5px;font-size:10px}.ride-instruments{padding:7px 10px;width:calc(100% - 20px)}.ride-pedals{width:100%;justify-content:space-between}.ride-pedals button{flex:1;padding:6px;font-size:11px}.ride-rules{font-size:10px}.riding-hud h2{font-size:19px}}
 @media(max-height:500px){.riding-hud{padding:8px}.riding-hud header button{font-size:10px;min-height:38px}.riding-hud footer{align-items:end;gap:6px}.ride-instruments{width:auto;max-width:200px;padding:6px 9px}.ride-instruments strong{font-size:24px}.ride-instruments small{display:none}.ride-pedals{width:auto}.ride-pedals button{min-height:44px}.riding-hud footer>nav{width:auto}.ride-rules{font-size:9px}}
+.ride-source-reference { margin: 10px 0; }
+.ride-source-reference img { width: 100%; max-height: 340px; object-fit: contain; }
+.ride-source-reference figcaption { font-size: 11px; }
