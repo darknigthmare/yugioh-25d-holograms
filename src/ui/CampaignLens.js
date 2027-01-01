@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { depthFrame,depthControls,depthShader } from './CampaignDepth.js';
+import { frameTransport,transportShader,shutterShader } from './CampaignTransport.js';
 
 // Negative z in camera space is in front of the viewer. Include projection
 // offsets (telephoto, portrait, carriage) and reject light behind the camera.
@@ -50,6 +52,9 @@ const separate=base+`
 // occulted by the station or bridge. Check four points and its centre.
 const diffuse=base+`
   uniform sampler2D bright;
+  #ifdef PHOTO_DEPTH
+    ${transportShader}
+  #endif
   void main(){
     vec2 xy=uv0;
     vec2 dx=vec2(1./aspect,0.),dy=vec2(0.,1.);
@@ -77,12 +82,22 @@ const diffuse=base+`
         amount*=power*disk*(1.-smoothstep(.0,.69,radius))/17.;
       }
     }
+    #ifdef PHOTO_DEPTH
+      vec3 p=viewPoint(xy);
+      blur+=bounce(p);
+      amount+=litAir(p);
+    #endif
     gl_FragColor=vec4(blur,amount);
   }`;
 const grade=base+`
   uniform sampler2D lightMap;
   uniform float night;
   uniform float intensity;
+  uniform vec3 tone;
+  #ifdef PHOTO_DEPTH
+    ${depthShader}
+    ${shutterShader}
+  #endif
   void main(){
     vec4 raw=texture2D(source,uv0);
     vec4 fx=texture2D(lightMap,uv0);
@@ -95,16 +110,25 @@ const grade=base+`
     vec3 close=.25*(
       texture2D(source,uv0-vec2(step0.x,0.)).rgb+texture2D(source,uv0+vec2(step0.x,0.)).rgb+
       texture2D(source,uv0-vec2(0.,step0.y)).rgb+texture2D(source,uv0+vec2(0.,step0.y)).rgb);
-    c+=clamp((c-close)*.23,vec3(-.037),vec3(.037));
+    #ifdef PHOTO_DEPTH
+      float distanceToEye=metres(uv0);
+      vec3 graded=finishFrame(shutter(raw.rgb,distanceToEye),distanceToEye);
+      c=graded+clamp((raw.rgb-close)*.117,vec3(-.015),vec3(.015));
+    #else
+      c+=clamp((c-close)*.23,vec3(-.037),vec3(.037));
+    #endif
     float l=luma(c);
-    c=mix(vec3(l),c,1.067);
-    c+=c*(1.-c)*(c-.47)*.33;
+    c=mix(vec3(l),c,1.+tone.x);
+    c+=c*(1.-c)*(c-.47)*tone.y;
+    vec3 split=mix(vec3(-.045,.009,.071),vec3(.088,.029,-.094),smoothstep(.17,.79,l));
+    c+=c*(1.-c)*(split*min(tone.y*3.,1.)+vec3(.23,.037,-.28)*tone.z);
     c+=spill*max(1.-c,vec3(0.));
     c*=1.-edge*.126;
     gl_FragColor=vec4(mix(raw.rgb,clamp(c,0.,1.),intensity),raw.a);
   }`;
 
-export const optics={natural:'Naturel',soft:'Diffusion',cinema:'Cinéma'};
+export const optics={natural:'Naturel',soft:'Diffusion',cinema:'Cinéma',portrait:'Portrait'};
+const looks={story:[.067,.33,0],neutral:[0,0,0],warm:[.039,.26,1],cool:[.081,.392,-.81]};
 
 // No second scene traversal or depth readback. Two small intermediary
 // targets are shared by all shots of a campaign and reclaimed on loss.
@@ -115,9 +139,13 @@ export function campaignLens(renderer){
     for(const obj of pass.disposables)obj.dispose();
     pass=null;
   }
-  function allocate(width,height){
+  function allocate(width,height,depth){
+    const target=depth?depthFrame(renderer,width,height):null;
+    const transport=depth?frameTransport():null;
     const uniforms={
-      source:{value:new T.FramebufferTexture(width,height)},step0:{value:new T.Vector2(1/width,1/height)},
+      ...transport?.uniforms,tone:{value:new T.Vector3()},
+      source:{value:target?.texture||new T.FramebufferTexture(width,height)},step0:{value:new T.Vector2(1/width,1/height)},
+      zMap:{value:target?.depthTexture},frustum:{value:new T.Vector4()},focal:{value:new T.Vector4()},spot:{value:new T.Vector2()},
       sun:{value:new T.Vector2()},power:{value:0},night:{value:0},aspect:{value:width/height},intensity:{value:0},
       bright:{value:null},lightMap:{value:null}
     };
@@ -131,37 +159,55 @@ export function campaignLens(renderer){
     const triangle=new T.BufferGeometry();
     triangle.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
     const programs=[separate,diffuse,grade].map(fragmentShader=>new T.ShaderMaterial({
+      defines:depth&&fragmentShader!==separate?{PHOTO_DEPTH:1}:{},
       uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending
     }));
     const plane=new T.Mesh(triangle,programs[0]);
     plane.frustumCulled=false;
     const scene=new T.Scene(),camera=new T.Camera();
     scene.add(plane);
-    return {scene,plane,camera,programs,uniforms,width,height,targets:[a,b,null],
-      disposables:[...programs,screen,a,b,triangle]};
+    return {scene,plane,camera,programs,uniforms,width,height,target,transport,targets:[a,b,null],
+      disposables:[...programs,target||screen,a,b,triangle]};
   }
-  function paint(camera,sun,night,mode,rain=false){
-    if(mode!=='soft'&&mode!=='cinema'){
+  function paint(camera,sun,night,mode,cover=0,draw=null,depth=null,look='story'){
+    if(mode!=='soft'&&mode!=='cinema'&&mode!=='portrait'){
       if(pass)release();
-      return;
+      return draw?.();
     }
     const {width:w,height:h}=renderer.domElement;
-    if(w<4||h<4||w*h>4_100_000||renderer.getRenderTarget()||renderer.getContext().isContextLost())return;
-    if(pass&&(pass.width!==w||pass.height!==h))release();
-    pass??=allocate(w,h);
+    if(w<4||h<4||w*h>4_100_000||renderer.getRenderTarget()||renderer.getContext().isContextLost()){
+      pass?.transport?.reset();
+      return draw?.();
+    }
+    const capture=!!(draw&&depth);
+    if(pass&&(pass.width!==w||pass.height!==h||!!pass.target!==capture))release();
+    pass??=allocate(w,h,capture);
     const {uniforms,plane}=pass;
-    uniforms.power.value=!rain&&projectLight(camera,sun,uniforms.sun.value)?1-.44*night:0;
-    uniforms.night.value=night;
-    uniforms.intensity.value=mode==='soft'?.56:1;
     const auto=renderer.info.autoReset;
     try{
+      if(capture){
+        renderer.setRenderTarget(pass.target);
+        draw();
+        depthControls(camera,depth,uniforms);
+        pass.transport.update(camera,sun,night,cover,depth);
+      }else{
+        draw?.();
+        renderer.copyFramebufferToTexture(uniforms.source.value);
+      }
+      uniforms.power.value=cover<1&&projectLight(camera,sun,uniforms.sun.value)?
+        (1-cover)*(1-.44*night):0;
+      uniforms.night.value=night;
+      uniforms.tone.value.fromArray(Object.hasOwn(looks,look)?looks[look]:looks.story);
+      uniforms.intensity.value=mode==='soft'?.56:1;
       renderer.info.autoReset=false;
-      renderer.copyFramebufferToTexture(uniforms.source.value);
       for(let i=0;i<3;i++){
         plane.material=pass.programs[i];
         renderer.setRenderTarget(pass.targets[i]);
         renderer.render(pass.scene,pass.camera);
       }
+    }catch(error){
+      pass?.transport?.reset();
+      throw error;
     }finally{
       renderer.setRenderTarget(null);
       renderer.info.autoReset=auto;

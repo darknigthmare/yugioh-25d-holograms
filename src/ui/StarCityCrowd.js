@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { embroider,tailoredParts } from './TravellerTailoring.js';
+import { embroider,tailoredParts,trimCoat } from './TravellerTailoring.js';
 
 // Each pose rewrites the visible prefix. Three uploads the complete arrays
 // on creation/context restoration, then only these ranges on later frames.
@@ -9,32 +9,52 @@ function uploadPose(attribute,count){
   attribute.needsUpdate=true;
 }
 
-// Keep the articulated rigs as the source of the poses. The camera only
-// sees the shared meshes below. The close cape retains its individual
-// embroidery, while the crowd uses the same silhouette with fewer folds.
-function distantCape(source){
-  const grid=new T.PlaneGeometry(1,1,7,4);
+function distantCape(source,split=false){
+  const cols=split?13:7,rows=split?5:4;
+  const panels=Math.floor(cols/2);
+  const stripe=[.63,.43,.89,1.31,.74,1.06,.53];
+  const grid=new T.PlaneGeometry(1,1,cols,rows);
   const position=grid.attributes.position;
+  const colors=[];
   const {widthSegments,heightSegments}=source.parameters;
   for(let i=0;i<position.count;i++){
-    const u=Math.round(i%8*widthSegments/7),v=Math.round(Math.floor(i/8)*heightSegments/4);
-    const j=v*(widthSegments+1)+u, attr=source.attributes.position;
+    const x=i%(cols+1),y=Math.floor(i/(cols+1));
+    const outer=split?Math.min(x,cols-x):x;
+    const step=Math.round(outer*Math.floor(widthSegments/2)/panels);
+    const u=split?(x<=panels?step:widthSegments-step):Math.round(x*widthSegments/cols);
+    const v=Math.round(y*heightSegments/rows);
+    const j=v*(widthSegments+1)+u,attr=source.attributes.position;
     position.setXYZ(i,attr.getX(j),attr.getY(j),attr.getZ(j));
+    if(split){
+      const shade=stripe[outer];
+      const hem=y===rows?1.49:1;
+      colors.push(shade*hem,shade*hem,shade*hem);
+    }
+  }
+  if(split){
+    // Keep both tails and their side inserts in the instanced mesh.
+    // Colour comes from the same per-instance coat tint as the close view.
+    grid.setIndex(Array.from(grid.index.array).filter((_,j)=>Math.floor(j/6)%cols!==panels));
+    grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   }
   grid.computeVertexNormals();
   return grid;
 }
 
-export function crowdBatches(scene,parts,people,wearable,eco) {
-  const groups=new Map(), samples=[];
-  const lowOrb=new T.SphereGeometry(1,6,4), lowCape=distantCape(parts.cloak);
-  const lowSleeve=new T.CylinderGeometry(.76,1,1,5,1,true);
-  const lowCoat=new T.MeshStandardMaterial({roughness:.83,side:T.DoubleSide});
-  const cloth=new T.MeshStandardMaterial({roughness:.63,metalness:.1});
-  const metal=new T.MeshStandardMaterial({roughness:.24,metalness:.48});
+export function crowdBatches(scene,parts,people,wearable,eco){
+  const groups=new Map(),samples=[];
+  const lowCape=distantCape(parts.cloak);
+  const lowCoat=distantCape(parts.tailcoat,true);
+  const jacket=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+  const lining=new T.MeshLambertMaterial({side:T.DoubleSide});
   const light=new T.MeshBasicMaterial({toneMapped:false});
   const white=new T.Color(0xffffff);
   const cut=!eco&&tailoredParts();
+  // The trophies live on the rigid forearm. The insignia turns with
+  // the hand. Both use the same materials as the ceremonial close-up.
+  const gloveSeat=right=>new T.Matrix4().makeRotationFromEuler(new T.Euler(0,(right?1:-1)*Math.PI/2,Math.PI))
+    .premultiply(new T.Matrix4().makeRotationZ(right?-.132:.132))
+    .scale(new T.Vector3(.109,.109,.089)).setPosition(right?.036:-.036,-.272,0);
   function batch(g,m){
     const key=g.id+'-'+m.id;
     if(!groups.has(key))groups.set(key,{g,m,n:0});
@@ -42,43 +62,50 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
     group.n++;
     return group;
   }
-  for(const person of people){
-    const {root}=person.actor;
-    const elements=[];
+  for(const {actor} of people){
+    const {root,cloth,material}=actor,elements=[];
+    const gloveWrist=wearable?.parent===actor.starWrist?actor.starWrist:actor.leftWrist;
+    const cuff=gloveSeat(gloveWrist===actor.starWrist);
+    if(cut&&actor.flowing){
+      if(cloth.userData.ceremony)embroider(cloth);
+      else trimCoat(cloth);
+    }
     root.traverse(o=>{
-      if(!o.isMesh)return;
-      const g=o.geometry, m=o.material;
-      if(g===parts.shade){
-        const group=batch(g,parts.contact);
-        elements.push({o,near:group,far:group,portrait:group});
-        o.layers.set(1);
-        return;
-      }
-      const isCape=m.vertexColors;
-      const size=Math.max(o.scale.x,o.scale.y,o.scale.z);
-      const small=size<.084;
-      const onGlove=o.parent===wearable;
-      if(isCape){
-        if(cut&&o.userData.braid)embroider(o);
-        elements.push({o,far:batch(lowCape,lowCoat),tint:o.userData.thread||person.tint});
+      if(!o.isMesh||o.isSkinnedMesh)return;
+      if(o===cloth){
+        if(actor.flowing){
+          const far=o.userData.ceremony?batch(lowCape,lining):batch(lowCoat,jacket);
+          elements.push({o,far,tint:o.userData.thread});
+        }
         return;
       }
       o.layers.set(1);
-      if(onGlove&&small&&!m.isMeshBasicMaterial)return;
-      const material=m.isMeshBasicMaterial?light:m.metalness>.25?metal:cloth;
-      // Use the little sphere for knuckles, lenses and glove rivets even
-      // in close-up. Keep palms and visor lights visible at both distances.
-      const miniature=(onGlove&&g!==parts.block)||(g===parts.orb&&size<.1);
-      const near=batch(miniature?lowOrb:g,material);
-      const drop=onGlove||o.userData.detail||(small&&o.name!=='visor');
-      const far=drop?null:g===parts.orb&&!miniature?batch(lowOrb,material):g===parts.tube?batch(lowSleeve,material):near;
-      // The single fitted shell replaces all the primitive layers below it.
-      // Preserve the cheap originals in both the eco and distant passes.
-      const style=cut&&o.userData.cut;
-      const portrait=style==='underlay'?null:style?batch(cut[style],cut.material):near;
-      elements.push({o,near,far,onGlove,portrait});
+      const g=o.geometry,m=o.material;
+      if(g===parts.shade){
+        const group=batch(g,parts.contact);
+        elements.push({o,near:group,far:group,portrait:group});
+      }else if(o.parent===wearable){
+        if(!o.userData.inlay)return;
+        const group=batch(g,light);
+        o.updateMatrix();
+        const seat=o.userData.inlay==='cuff'?new T.Matrix4().multiplyMatrices(cuff,o.matrix):null;
+        elements.push({o,near:group,portrait:group,onGlove:true,seat});
+      }else{
+        const near=batch(g,m.isMeshBasicMaterial?light:lining);
+        const style=cut&&o.userData.cut;
+        const portrait=style?batch(cut[style],cut.material):near;
+        elements.push({o,near,portrait});
+      }
     });
-    samples.push({root,elements,position:new T.Vector3(),bound:new T.Sphere()});
+    if(wearable?.parent===gloveWrist){
+      wearable.scale.setScalar(.086);
+      wearable.position.set(-.012,-.012,0);
+      wearable.rotation.set(0,gloveWrist===actor.starWrist?Math.PI/2:-Math.PI/2,Math.PI);
+      const {leather,metal}=wearable.userData;
+      if(leather)material.userData.glove.value=leather;
+      if(metal)material.userData.seam.value=metal;
+    }
+    samples.push({actor,elements,gloveWrist,position:new T.Vector3(),bound:new T.Sphere()});
   }
   for(const group of groups.values()){
     const mesh=new T.InstancedMesh(group.g,group.m,group.n);
@@ -91,27 +118,43 @@ export function crowdBatches(scene,parts,people,wearable,eco) {
     scene.add(mesh);
     group.mesh=mesh;
   }
-  const matrix=new T.Matrix4(), frustum=new T.Frustum();
+  const matrix=new T.Matrix4(),frustum=new T.Frustum();
   return (camera,level=0)=>{
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     for(const {mesh} of groups.values())mesh.count=0;
-    for(const {root,elements,position,bound} of samples){
-      if(!root.visible)continue;
+    let closeCount=0;
+    for(const sample of samples){
+      const {position,bound,actor:{root}}=sample;
       position.copy(root.position);position.y+=1;
       const range=position.distanceTo(camera.position);
-      const close=range<(eco?7.8:10.4-level*.82);
-      const portrait=cut&&range<5.4&&level<3;
-      const visible=range<48&&frustum.intersectsSphere(bound.set(position,1.64));
-      if(visible)root.updateMatrixWorld();
-      for(const {o,near,far,onGlove,tint,portrait:tailored} of elements){
-        if(!near)o.visible=close&&visible;
-        if(!visible||near&&!o.visible)continue;
-        if(onGlove&&(!wearable.visible||range>10))continue;
-        const group=portrait?tailored:close?near:far;
+      sample.visible=root.visible&&range<48&&frustum.intersectsSphere(bound.set(position,1.64));
+      sample.close=sample.visible&&range<(eco?7.8:10.4-level*.82);
+      sample.portrait=sample.visible&&cut&&range<5.4&&level<3;
+      // The chase camera sits just outside dialogue distance. Keep
+      // the hero's hair and coat animated there while the street is clear.
+      sample.hero=sample.visible&&cut&&range<7.53&&!level&&sample.actor.player;
+      if(sample.close)closeCount++;
+    }
+    for(const {actor,elements,gloveWrist,visible,close,portrait,hero} of samples){
+      const {surfaces,surface,cloth,root,body}=actor;
+      // Close shots usually contain the speaking host or the two duelists.
+      // A dense cluster gets the same ribbing at the street resolution.
+      const individual=(portrait||hero)&&closeCount<=2;
+      const quality=individual?2:close?1:0;
+      if(visible)surface(quality);
+      for(let i=0;i<surfaces.length;i++)if(surfaces[i])surfaces[i].visible=visible&&i===quality;
+      cloth.visible=individual&&actor.flowing;
+      body.cached=!visible;
+      if(!visible)continue;
+      root.updateMatrixWorld();
+      body.cached=true;
+      for(const {o,near,far,onGlove,seat,tint,portrait:tailored} of elements){
+        if(near&&!o.visible||onGlove&&!wearable.visible)continue;
+        const group=o===cloth?individual?null:far:portrait?tailored:close?near:far;
         if(!group)continue;
         const mesh=group.mesh;
-        mesh.setMatrixAt(mesh.count,o.matrixWorld);
+        mesh.setMatrixAt(mesh.count,seat?matrix.multiplyMatrices(gloveWrist.parent.matrixWorld,seat):o.matrixWorld);
         mesh.setColorAt(mesh.count++,tint||o.material.color||white);
       }
     }

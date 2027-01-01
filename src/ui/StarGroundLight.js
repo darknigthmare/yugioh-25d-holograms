@@ -1,6 +1,8 @@
 import * as T from 'three';
-import { roofShader } from './StarRain.js';
+import { roofShader,wetSurface } from './StarRain.js';
+import { citySurface,surfaceGLSL } from './StarCrossing.js';
 import { reflectionShader,reflectionUniforms } from './BayReflection.js';
+import { rainFilm } from './CampaignRainFilm.js';
 
 // Eco has no point lights or shadow map. Its static architecture receives
 // two directional lights and a hemisphere, all constant over a flat face.
@@ -102,7 +104,7 @@ export function groundLight(eco=false){
     const strength=108*size/(.85+.52*y*y);
     paint(x,z,0,0,0,radius,strength);
   }
-  function apply(material,noiseMap=material.map,reflections=reflectionUniforms()){
+  function apply(material,noiseMap=material.map,reflections=reflectionUniforms(),spray=null){
     const map=new T.DataTexture(pixels,w,h);
     map.generateMipmaps=true;
     map.minFilter=T.LinearMipmapLinearFilter;
@@ -112,7 +114,7 @@ export function groundLight(eco=false){
     // Kept on the material for the same lifetime as the three surface maps.
     material.bayLight=map;
     const exposure={value:0},wetness={value:new T.Vector3()};
-    material.customProgramCacheKey=()=>'bay-ground-v2';
+    material.customProgramCacheKey=()=>'bay-ground-v4-'+Number(!!spray);
     material.onBeforeCompile=shader=>{
       if(eco)lightFacets(shader);
       Object.assign(shader.uniforms,{quays:{value:map},quayPower:exposure,
@@ -129,8 +131,10 @@ export function groundLight(eco=false){
         uniform sampler2D streetNoise;
         uniform float quayPower;
         uniform vec3 wetPaving;
+        ${surfaceGLSL}
         ${roofShader}
         ${reflectionShader}
+        ${rainFilm(shader,spray)}
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 district=(quayWorld.xz+vec2(160.,96.))/vec2(320.,160.);
         vec4 ground=texture2D(quays,district);
@@ -143,21 +147,8 @@ export function groundLight(eco=false){
         float contact=1.-ground.a*.57*atStreet;
         outgoingLight=(outgoingLight+bounce*(.9+.9*grazing*grazing)*atStreet)*contact;
         if(wetPaving.x>0. && atStreet>.01 && !underCanopy(quayWorld)){
-          vec4 n=texture2D(streetNoise,quayWorld.xz*.043);
-          float puddle=smoothstep(.35,.68,n.r*.57+n.g*.43);
-          float damp=(.48+.52*puddle)*wetPaving.x;
-          vec2 ripple=(n.gb-.5)*.11;
-          if(wetPaving.y>0. && eyeDist<14.){
-            // Concentric impacts on the pavement, anchored to its UVs.
-            vec2 cell=quayWorld.xz*1.25;
-            vec3 seed=texture2D(streetNoise,(floor(cell)+.5)/256.).bga;
-            vec2 local=fract(cell)-.5-(seed.xy-.5)*.49;
-            float phase=fract(seed.z+wetPaving.z*(.6+.98*seed.x));
-            float ring=abs(length(local)-phase*(.22+.076*seed.y));
-            float area=(1.-smoothstep(.0,.033,ring))*(1.-phase)*(1.-smoothstep(5.,14.,eyeDist));
-            ripple+=local*area*.74;
-            outgoingLight+=vec3(.11,.17,.22)*area;
-          }
+          float damp;
+          vec2 ripple=pavementFilm(quayWorld.xz,eyeDist,outgoingLight,damp);
           // Even without a second render, a light at the far end of a
           // wet slab casts an oblique streak towards the viewing eye.
           vec2 reach=viewRay.xz*2.35/max(.24,viewRay.y);
@@ -169,10 +160,12 @@ export function groundLight(eco=false){
           outgoingLight=mix(outgoingLight,mix(base,face,.4+.5*grazing),damp*contact);
         }
         #include <opaque_fragment>`);
+      citySurface(shader);
     };
     return (night,weather='clear',t=0,animated=true)=>{
-      exposure.value=.098+1.09*T.MathUtils.smoothstep(night,.13,.91);
-      wetness.value.set(weather==='rain'?1:weather==='after'?.86:0,animated&&weather==='rain'?1:0,t);
+      exposure.value=.098+.827*T.MathUtils.smoothstep(night,.13,.91);
+      const rain=weather?.rain??(weather==='rain'?1:0);
+      wetness.value.set(wetSurface(weather),animated?rain:0,t);
     };
   }
   return {base,bulb,apply};

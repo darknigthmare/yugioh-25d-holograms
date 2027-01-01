@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { grain } from './StarValleyMaterial.js';
 import { orchard } from './StarOrchard.js';
 import { workshop,profile,stone,metal,lamp } from './StarRelief.js';
 
@@ -7,7 +8,7 @@ import { workshop,profile,stone,metal,lamp } from './StarRelief.js';
 const sides=[-1,1],tau=Math.PI*2;
 const brass=0xd09548,gold=0xffdb88,ivory=0xffefc6,ink=0x1e3045,slate=0x475675;
 const red=0x9d3e35,brown=0x764331,moss=0x538246;
-const wind=3,turf=4,rock=6,road=7,water=8,reed=9,seal=10,bark=11,bolt=12,ice=13,lichen=14;
+const wind=3,turf=4,rock=6,road=7,water=8,reed=9,seal=10,bark=11,bolt=12,ice=13,lichen=14,snow=15;
 const sets={
   17:{soil:0x98b74f,shade:0x507941,sand:0xd9ae79,accent:0xffda73,dust:0xffe78b},
   54:{soil:0x4c8b58,shade:0x225447,sand:0xa8ae89,accent:0x96edb9,dust:0xb8ffad},
@@ -21,15 +22,16 @@ function randoms(seed){
 function surface(eco,x,palette){
   return new T.ShaderMaterial({
     side:T.DoubleSide,toneMapped:false,
-    uniforms:{time:{value:0},night:{value:0},ready:{value:0},field:{value:x},
+    uniforms:{time:{value:0},night:{value:0},ready:{value:0},field:{value:x},wet:{value:0},
       accent:{value:new T.Color(palette.accent).convertLinearToSRGB()}},
     vertexShader:`
     uniform float time,night,ready;
     uniform vec3 accent;
     attribute vec4 finish;
+    varying vec3 viewer;
     varying vec3 pigment;
     varying vec3 local;
-    varying float layer;
+    varying float layer,sky;
     void main(){
       vec3 p=position;
       vec3 n=normal;
@@ -47,17 +49,18 @@ function surface(eco,x,palette){
         p.x+=sway*wave*.24;
         p.z+=sway*wave*.09;
       }
-      local=p;
+      local=position;
       vec4 mv=modelViewMatrix*vec4(p,1.);
       gl_Position=projectionMatrix*mv;
-      vec3 eye=normalize(cameraPosition-(modelMatrix*vec4(p,1.)).xyz);
+      viewer=cameraPosition-(modelMatrix*vec4(p,1.)).xyz;
+      vec3 eye=normalize(viewer);
       vec3 N=normalize(n);
       if(dot(N,eye)<0.) N=-N;
       float sun=max(dot(N,vec3(.48,.49,-.84)),0.);
       float rim=1.-clamp(dot(N,eye),0.,1.);
+      sky=dot(reflect(-eye,N),vec3(.39,.73,.45));
       pigment=finish.rgb/255.;
       if(layer==1.||layer==2.||layer==13.){
-        float sky=dot(reflect(-eye,N),vec3(.39,.73,.45));
         float highlight=pow(max(0.,1.-abs(sky-.62)),7.);
         pigment*=.58+.29*sun+.34*abs(cos(sky*7.));
         pigment+=.28*highlight+vec3(.28,.34,.51)*rim*rim;
@@ -80,19 +83,11 @@ function surface(eco,x,palette){
     }`,
     fragmentShader:`
     uniform float time,night,field,ready;
+    uniform vec3 accent;
     varying vec3 pigment;
     varying vec3 local;
-    varying float layer;
-    float hash(vec2 p){
-      vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
-      a+=dot(a,a.yzx+33.33);
-      return fract((a.x+a.y)*a.z);
-    }
-    float grain(vec2 p){
-      vec2 i=floor(p),f=fract(p);
-      f=f*f*(3.-2.*f);
-      return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
-    }
+    varying float layer,sky;
+    ${grain}
     void main(){
       vec3 c=pigment;
       float x=local.x,y=local.y,z=local.z;
@@ -112,6 +107,10 @@ function surface(eco,x,palette){
           float warmth=smoothstep(.38,.84,soil+.073*wave);
           vec3 tips=field<30.?vec3(.308,.168,-.091):vec3(.146,.239,.038);
           c+=tips*(warmth+.13*flecks)*(1.-.59*night);
+          vec2 stems=uv*vec2(17.,8.);
+          stems.x+=.34*sin(stems.y*.57+time)+wave*.49;
+          float tipsLight=hash(floor(stems));
+          c+=.079*crease(fract(stems.x)-.5,.18)*tipsLight*(1.-.56*night);
           ${eco?'':`c+=.067*grain(uv*8.+.16*wave);`}
         }
         float edge=max(abs(x)-9.8,abs(z+61.5)-11.8);
@@ -125,13 +124,22 @@ function surface(eco,x,palette){
         vec2 a=abs(fract(q)-.5);
         float d=min(.5-a.x,.5-a.y);
         float shade=.84+.199*hash(floor(q));
-        c*=shade*(.511+.493*smoothstep(.002,.026,d));
-        c*=.896+.168*grain(vec2(x,z)*3.5);
-        c+=.075*max(0.,1.-abs(d-.037)*41.);
+        float erosion=grain(vec2(x,z)*3.5);
+        c*=shade*(.511+.493*smoothstep(.002,.026,d-.011*erosion));
+        c*=.841+.207*erosion;
+        c+=.115*crease(d-.031-.013*erosion,.024)+.049*pow(abs(sky),6.);
+        ${eco?'':`
+          vec2 stone=vec2(x,z);
+          c*=.912+.173*grain(stone*15.3);
+          c-=.052*crease(sin(x*1.14+z*2.15+grain(stone*1.93)*1.22),.05);
+        `}
       }else if(layer>7.5&&layer<8.5){
-        float foam=grain(vec2(x*12.+sin(y*2.7)*.127,y*.72+time*4.23));
-        c*=.76+.348*foam+.112*sin(3.13*y+time*13.+foam*5.);
-        c+=.32*pow(foam,3.);
+        float v=y+time*4.23;
+        float foam=grain(vec2(x*12.+sin(y*2.7)*.127,v*.72));
+        float torrent=grain(vec2(x*5.81+foam*.212,v*.264));
+        c*=.68+.333*torrent+.191*foam+.079*sin(3.13*v+foam*5.);
+        c+=vec3(.57,.633,.719)*(pow(foam,4.)+.61*(1.-smoothstep(.42,1.55,y+foam)));
+        c+=.17*pow(max(0.,sky),4.);
       }else if(layer>9.5&&layer<10.5){
         float band=sin(5.*x-4.*y+3.*z-time*2.);
         c+=.19*pow(max(0.,band),4.)*(.27+.73*ready);
@@ -149,16 +157,43 @@ function surface(eco,x,palette){
         c*=.491+.283*cracks+.259*moss+.28*rocks;
         c+=vec3(.053,.102,.008)*smoothstep(.41,.69,moss)*(.97-.66*night);
         ${eco?'':'c*=.821+.261*grain(face*14.36);'}
-      }else if(layer>5.5&&layer<6.5){
-        c*=.77+.34*grain(vec2(x+z*.78,y*1.25));
-        c*=.899+.101*smoothstep(-.32,.36,sin(y*8.+x*.42-z*.37+3.*grain(local.xy)));
+      }else if((layer>5.5&&layer<6.5)||layer>14.5){
+        // Faults split the scree. Snow gathers on the upper facets
+        // and breaks up into thinner patches at the edge of the ridge.
+        vec2 face=vec2(x+z*.78,y*1.25);
+        float dust=grain(face*vec2(1.686,.897));
+        float stratum=grain(face*vec2(.577,2.92)+dust*1.47);
+        float chasm=sin(1.73*face.x-.46*y+1.11*dust+.295*stratum);
+        float grate=sin(y*4.36+x*.96-z*.67+1.67*stratum);
+        c*=.669+.356*dust+.254*stratum;
+        c*=1.-.194*crease(chasm,.117)-.087*crease(grate,.17);
+        if(layer>14.5){
+          float frost=grain(face*vec2(.816,.45)+vec2(stratum,dust)*.792);
+          float cap=smoothstep(.33,.64,frost+.13*dust);
+          vec3 bank=mix(vec3(.82,.931,.996),vec3(.416,.485,.661),night);
+          c=mix(c,bank*(.751+.294*stratum+.128*frost),cap*.821);
+        }
+        ${eco?'':`c*=.843+.281*grain(face*vec2(9.47,5.69));`}
+      }else if(layer>12.5&&layer<13.5){
+        c+=vec3(.089,.188,.31)*crease(sky-.43,.218);
+        c+=vec3(.143,.136,.107)*crease(sin(9.2*x-5.3*y+z),.237);
       }else if(layer>2.5&&layer<3.5){
         float leaf=grain(vec2(1.81*x+z,y*2.7+z));
         c*=.72+.417*leaf;
         c.g+=.088*leaf;
         c.r+=.14*pow(leaf,3.);
       }else if(layer<.5){
-        c*=.926+.118*grain(vec2(x+z,y)*2.);
+        vec2 uv=vec2(x+z*.796,y);
+        c*=.888+.177*grain(uv*2.);
+        if(y>.16&&field<90.){
+          vec2 block=uv*vec2(1.613,2.917);
+          block.x+=.5*mod(floor(block.y),2.);
+          float seam=crease(fract(block.y),.059)+crease(fract(block.x),.053);
+          c*=.942+.093*hash(floor(block))-.117*seam;
+        }
+      }else if(layer<1.5){
+        c+=vec3(.194,.126,.094)*crease(sky-.36,.102);
+        ${eco?'':'c*=.962+.048*crease(sin(dot(local,vec3(79.,266.,48.))),.297);'}
       }
       // The dense cluster of trees, mills or buttresses casts a broken
       // shadow onto the turf at the foot of the north bank.
@@ -175,6 +210,8 @@ function surface(eco,x,palette){
           c*=1.-edge*(1.-night)*.29*smoothstep(.15,.55,dapple);
         }`}
       }
+      if(layer>6.5&&layer<7.5)c=wetStone(c,local.xz,vec2(5.906,-76.71),accent,time,night);
+      else if(layer>3.5&&layer<4.5)c*=1.-wet*.148;
       gl_FragColor=vec4(c,1.);
     }`
   });
@@ -263,12 +300,14 @@ function crown(w,x,y,z,rx,ry,rz,color,material,n=7){
 // Angular striations, capped in grass or snow. Every end point has a
 // bounded footprint, including the outline of the irregular snow line.
 function crag(w,x,z,rx,rz,h,colors,seed,cap=lichen,garden=null){
-  const n=9;
+  const alpine=cap===snow;
+  const n=alpine?(w.eco?10:14):9;
   const edge=(i,k)=>{
-    const a=tau*i/n,noise=Math.sin(i*2*tau/3+seed)*.5+.5;
-    const r=[.99,.786,.65,.38][k]*(.86+.123*noise);
-    const y=[-1.6,h*(.146+.151*noise),h*(.445+.25*noise),h*(.69+.14*noise)][k];
-    return [x+rx*(Math.sin(a)*r+.053*k),y,z+rz*Math.cos(a)*r];
+    const a=tau*i/n;
+    const noise=.5+.247*Math.sin(3*a+seed)+.172*Math.sin(a*5+seed*3)+.077*Math.sin(2*a-k*1.117);
+    const r=[.99,.831,.649,.426][k]*(.759+.233*noise);
+    const y=[-1.6,h*(.134+.221*noise),h*(.396+.259*noise),h*(.627+.197*noise)][k];
+    return [x+rx*(Math.sin(a)*r+.041*k),y,z+rz*Math.cos(a)*r];
   };
   for(let i=0;i<n;i++){
     for(let k=0;k<3;k++){
@@ -278,7 +317,7 @@ function crag(w,x,z,rx,rz,h,colors,seed,cap=lichen,garden=null){
       w.face(p,q,r,null,c,surface);
       w.face(p,r,s,null,i%3===0?colors[Math.max(0,k-1)]:c,surface);
     }
-    const left=edge(i,3),right=edge(i+1,3),top=[x+rx*.204,h,z-rz*.094];
+    const left=edge(i,3),right=edge(i+1,3),top=[x+rx*(.139+.143*Math.cos(seed)),h,z-rz*.094];
     w.face(left,right,top,null,colors[3],cap);
     // Attach grasses to the actual facets, so they cannot float in the
     // troughs on either side of an irregular crest.
@@ -490,11 +529,11 @@ function mountain(work,eco,garden){
   const w=work.plane();
   const gray=[0x2e4666,0x607590,0xa3bdd4,0xe6f4ff];
   for(const s of sides){
-    crag(w,s*10.039,-82.512,6.677,5.991,s<0?17.42:14.79,gray,s*2,stone);
-    crag(w,s*14.792,-70.337,2.138,6.327,s<0?7.761:10.128,gray,s*3,stone);
-    crag(w,s*14.774,-51.374,1.923,4.314,s<0?8.407:6.113,gray,s,stone);
-    crag(w,s*6.619,-44.602,6.401,2.123,s<0?8.09:6.887,gray,s*5,stone);
-    crag(w,s*4.662,-44.696,3.122,1.848,s<0?4.83:5.143,gray,s*2,stone);
+    crag(w,s*10.039,-82.512,6.677,5.991,s<0?17.42:14.79,gray,s*2,snow);
+    crag(w,s*14.792,-70.337,2.138,6.327,s<0?7.761:10.128,gray,s*3,snow);
+    crag(w,s*14.774,-51.374,1.923,4.314,s<0?8.407:6.113,gray,s,snow);
+    crag(w,s*6.619,-44.602,6.401,2.123,s<0?8.09:6.887,gray,s*5,snow);
+    crag(w,s*4.662,-44.696,3.122,1.848,s<0?4.83:5.143,gray,s*2,snow);
     for(const [u,z,h] of [[8.718,-78.267,3.681],[12.042,-78.63,6.58],
       [14.319,-65.333,4.64],[14.21,-74.005,5.583],[13.843,-54.649,4.176],
       [14.014,-49.241,4.811],[3.13,-44.571,3.171],[10.68,-44.849,4.571]]){
@@ -529,6 +568,22 @@ function mountain(work,eco,garden){
       branch(w,a,b,.059,.053,0xacdcff,bolt,3);
       branch(w,b,c,.057,.046,0xb1deff,bolt,3);
       branch(w,c,e,.042,.016,0xb9edff,bolt,3);
+    }
+  }
+}
+
+// Smaller outcrops and spruces split up the front edge of the snow.
+// They only enter the triangle range when the camera is inside a basin.
+function foothills(work,eco,garden){
+  const face=work.plane();
+  const gray=[0x243b53,0x405e7a,0x769dbf,0xc0d5ed];
+  for(const s of sides){
+    crag(face,s*5.879,-81.435,2.486,4.537,s<0?7.647:8.319,gray,4.91+s,snow);
+    crag(face,s*13.324,-80.157,3.163,3.27,s<0?9.419:11.916,gray,8.52-s,snow);
+    if(!eco)crag(face,s*7.408,-84.627,3.281,3.341,s<0?12.14:9.33,gray,7.044+s,snow);
+    for(const [x,z,h] of [[4.761,-77.76,3.685],[9.727,-77.668,5.41],[13.124,-77.328,4.153]]){
+      for(let j=0;j<4;j++)garden.crown(s*x,h*(.217+.168*j),z,h*(.221-.04*j),h*.166,'pine');
+      branch(face,[s*x,-.237,z],[s*x,h*.793,z],.167,.046,brown,bark,4);
     }
   }
 }
@@ -680,13 +735,14 @@ export function valleyEast({scene,add,addLabel,eco,places}){
     groundCover(work,place,eco,garden);
     shoreline(work,place,eco,garden);
     if(x===17)harvest(work,eco);
+    if(x===94)foothills(work,eco,garden);
     const land=new T.Mesh(work.geometry(),surface(eco,x,palette));
     land.name='Basin · '+place.title;
     const dust=motes(eco,place,palette);
     group.add(land,dust);
     return {place,group,land,far,dust,foliage:garden.finish(group,place.title)};
   });
-  return (t,eye,night,passed,overlook=false)=>{
+  return (t,eye,night,passed,overlook=false,wet=0)=>{
     for(const {place,group,land,far,dust,foliage} of sectors){
       const dx=eye.x-place.x,dz=eye.z+61.5,distance=dx*dx+dz*dz;
       group.visible=distance<142*142&&!(overlook&&place.x===17);
@@ -695,6 +751,7 @@ export function valleyEast({scene,add,addLabel,eco,places}){
       const u=land.material.uniforms;
       u.time.value=t;
       u.night.value=night;
+      u.wet.value=wet;
       u.ready.value=passed.has(place.id)?1:0;
       const near=distance<43*43;
       land.geometry.setDrawRange(0,near?land.geometry.index.count:far);

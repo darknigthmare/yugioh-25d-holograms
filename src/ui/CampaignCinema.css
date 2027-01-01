@@ -1,0 +1,101 @@
+.campaign-cinema {
+  padding:0 12px;
+  margin:16px 0;
+  border:1px solid #50738b;
+  background:#0b1c2bc9;
+  color:#e7f2ff;
+}
+.campaign-cinema summary {
+  cursor:pointer;
+  padding:13px 0;
+  color:#ffe0ab;
+  font-weight:650;
+  letter-spacing:.02em;
+}
+.campaign-cinema summary:focus-visible {outline:2px solid #91e8ff}
+.campaign-cinema p {font:400 14px/1.53 Inter,sans-serif}
+.campaign-cinema .cinema-switches {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));
+  gap:6px;
+  padding:5px 0;
+}
+:is(#city-modal,#story-modal) .campaign-cinema [data-cinema] {
+  margin:0;
+  text-align:left;
+  min-height:41px;
+  padding:8px;
+  border:1px solid #436075;
+  border-radius:4px;
+  background:#142739;
+  color:#ddedff;
+  font:500 14px/1.26 Inter,sans-serif;
+  text-transform:none;
+  letter-spacing:0;
+}
+:is(#city-modal,#story-modal) .campaign-cinema [data-cinema]:enabled:hover {
+  border-color:#fff;
+}
+:is(#city-modal,#story-modal) .cinema-switches [data-cinema] {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+:is(#city-modal,#story-modal) .campaign-cinema [aria-pressed=true]:enabled {
+  background:#164555;
+  border-color:#56cfd9;
+}
+:is(#city-modal,#story-modal) .campaign-cinema [aria-pressed=true]:enabled b {
+  color:#82f6e8;
+}
+.campaign-cinema button b {color:#bac1cb}
+:is(#city-modal,#story-modal) .campaign-cinema h3 {
+  color:#e5edf8;
+  font:600 14px/1.35 Inter,sans-serif;
+  margin:10px 0 7px;
+  text-transform:none;
+}
+:is(#city-modal,#story-modal) .campaign-cinema nav {display:flex;flex-wrap:wrap;gap:6px;margin:0}
+:is(#city-modal,#story-modal) .campaign-cinema nav button {flex:1;text-align:center}
+.campaign-cinema [role=status] {display:block;margin:6px 0;min-height:1em;font-size:13px;color:#aae8e8}
+.campaign-camera {
+  box-sizing:border-box;
+  min-width:0;
+  width:100%;
+}
+:is(#city-modal,#story-modal) label.campaign-camera {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));
+  align-items:center;
+  padding:0;
+  margin:16px 0;
+  gap:5px 12px;
+  color:#e4f2ff;
+  font:700 15px/1.3 Inter,system-ui,sans-serif;
+}
+:is(#city-modal,#story-modal) .campaign-camera select {
+  box-sizing:border-box;
+  padding:7px 10px;
+  font:600 15px/1.35 Inter,system-ui,sans-serif;
+  color-scheme:dark;
+  min-width:0;
+  width:100%;
+  min-height:44px;
+  border:1px solid #6f899e;
+  border-radius:7px;
+  color:#fff9e6;
+  background:#101f36;
+  cursor:pointer;
+}
+:is(#city-modal,#story-modal) .campaign-camera select:focus-visible {
+  outline:3px solid #ffd586;
+  outline-offset:2px;
+}
+:is(#city-modal,#story-modal) .campaign-camera small {
+  grid-column:1/-1;
+  font:500 13px/1.35 Inter,system-ui,sans-serif;
+  text-transform:none;
+  color:#bcd3ec;
+  letter-spacing:0;
+}

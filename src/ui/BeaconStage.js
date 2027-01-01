@@ -4,18 +4,30 @@ import { islandQualityKey,preference } from './StarCityProfile.js';
 import { awaitExhibits,photograph,islandShot } from './CampaignTable.js';
 import { buildLandscape, lightAt } from './BeaconLandscape.js';
 import { islands, bridges, stops, posts, beacon, archives, distance, pier } from '../content/BeaconStory.js';
+import { allVenues } from '../content/StarCircuit.js';
 import { harbourFleet } from './StarFleet.js';
 import { baySignal } from './BaySignal.js';
 import { bayDistant } from './BayDistant.js';
 import { campaignLens } from './CampaignLens.js';
-import { linkCamera, sailingPose } from './BayLink.js';
-import { AdaptiveQuality, adaptiveBuffer, resolutionMode } from './ArenaBenchmark.js';
-import { createTravellerParts, traveller } from './BeaconTraveller.js';
+import { linkCamera, sailingPose,finalCrossing } from './BayLink.js';
+import { adaptiveBuffer, resolutionMode } from './ArenaBenchmark.js';
+import { CampaignQuality } from './CampaignQuality.js';
+import { indirectVolume } from './CampaignIrradiance.js';
+import { createTravellerParts, traveller, coastAccents,advanceGait } from './BeaconTraveller.js';
 import { crowdBatches } from './StarCityCrowd.js';
+import { passers } from './StarPassers.js';
 import { campaignResources,sizeBuffer,renderWorld } from './CampaignResources.js';
+import { courtLens,courtPose } from './CampaignCourt.js';
+import { skyLight } from './SkyRadiance.js';
+import { cloudLayer } from './CampaignAtmosphere.js';
+import { readCinema,cinemaOptions } from './CampaignCinema.js';
+import { cycleFrame,cycleOptions,readCycle } from './CampaignCycle.js';
+import { cityRain } from './StarRain.js';
+import { wetFootsteps,wetTerrace } from './CampaignRainFilm.js';
 import { staticStreet } from './CampaignIdle.js';
 import { bayReflection } from './BayReflection.js';
 import { encounterStage,encounterLens } from './CampaignEncounter.js';
+import { campaignRing } from './CampaignRing.js';
 
 // Begin with the restored lens, then cut to the object in the dialogue.
 export function beaconShot(eye, look, focus, elapsed, portrait, reduced, ending, morning=false) {
@@ -130,9 +142,10 @@ function questStar() {
   return new T.ShapeGeometry(shape);
 }
 
-export function createBeaconStage(canvas, wins, found, reduced, mode=preference(window,islandQualityKey)||resolutionMode(window)) {
+export const islandCycleKey='ygo_isles_cycle_v1';
+export function createBeaconStage(canvas, wins, found, reduced, mode=preference(window,islandQualityKey)||resolutionMode(window),onFootfall) {
   const eco=mode==='eco',ultra=mode==='ultra';
-  const quality=mode==='adaptive'?new AdaptiveQuality():null;
+  const quality=mode==='adaptive'?new CampaignQuality():null;
   const options={antialias:!eco,powerPreference:'high-performance'};
   if(!canvas.getContext('webgl2',{...options,alpha:true}))return null;
   const renderer = new T.WebGLRenderer({canvas,...options});
@@ -142,22 +155,37 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
   renderer.shadowMap.type=T.PCFSoftShadowMap;
   const obstacles=[];
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(51,1,.12,390);
+  const radiance=skyLight(scene,{eco,ultra,coast:true});
+  let cinema=readCinema(window);
+  let cycle=readCycle(window,islandCycleKey),cycleElapsed=0,conditions;
   const strait=baySignal(scene,{island:true,eco,reduced});
   const distant=bayDistant(scene,{island:true,eco,reduced});
   const lens=ultra?campaignLens(renderer):null;
-  const time={value:0}, exhibits=[],scenery=buildLandscape(scene,time,wins,found,obstacles,eco,exhibits);
+  const paintWorld=()=>renderWorld(renderer,scene,camera,mirror);
+  const probes=indirectVolume({ultra,coast:true});
+  const spray=wetFootsteps(scene,{eco,reduced,coast:true});
+  const terraces=eco?null:wetTerrace(scene,eco,spray);
+  const time={value:0}, exhibits=[],scenery=buildLandscape(scene,time,wins,found,obstacles,eco,exhibits,ultra,probes,terraces,reduced);
   const sky=scene.getObjectByName('Le ciel du détroit');
-  const mirror=eco?null:bayReflection(scene,renderer,scene.getObjectByName('Le chenal'),[sky],ultra);
+  const solar=scene.getObjectByName('Soleil du détroit');
+  const clouds=cloudLayer(sky.material,{eco,ultra});
+  const showers=cityRain(scene,eco,true);
+  const airborne=scene.getObjectByName('Beacon · airborne leaves');
+  const mirror=eco?null:bayReflection(scene,renderer,scene.getObjectByName('Le chenal'),[sky,showers.drops,spray?.drops,airborne],ultra);
   const encounter=encounterStage(scene,true);
+  const ring=campaignRing(scene,eco,true,()=>canvas.dispatchEvent(new Event('bench-ready')));
   const launch=harbourFleet(scene,true),light=lightAt(wins);
-  const parts=createTravellerParts();
+  const parts=createTravellerParts({stars:false,reduced,eco,probes});
   const hero=traveller(true,0x293d68,parts);
   scene.add(hero.root);
   const star=questStar();
   const crystal=new T.OctahedronGeometry(.15);
   const people=posts.map((p,i)=>{
-    const tint=new T.Color([0xbb3831,0x078479,0x7d428f][p.region]);
-    const actor=traveller(false,tint,parts,i%4,i);
+    const tint=new T.Color(coastAccents[p.region]);
+    // The island route and the city tournament introduce the same hosts
+    // in a different order. A mission keeps its face across the crossing.
+    const role=allVenues.find(v=>v.id===p.id)?.index??i;
+    const actor=traveller(false,tint,parts,role%4,role);
     actor.root.position.set(p.x,.12,p.z);
     const marker=new T.Mesh(crystal,
       new T.MeshBasicMaterial({color:i<wins?0x63ffe5:i===wins?0xffdc79:0x9796ac}));
@@ -167,6 +195,10 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
     return { actor,tint,p,marker,quest };
   });
   const crowd=crowdBatches(scene,parts,[{actor:hero,tint:new T.Color(0x293d68)},...people],null,eco);
+  const walkers=passers(scene,eco,{routes:islands.flatMap(({x,z})=>[
+    [-4.16,9.81,-3.69,3.54],[5.16,9.47,6.12,3.76],[-1.79,-2.16,-5.78,-6.69],
+    [6.87,-2.84,3.81,-7.16],[-6.43,2.52,-2.6,2.32],[2.84,2.67,6.39,2.55]
+  ].map(([dx,dz,bx,bz])=>({x:x+dx,z:z+dz,endX:x+bx,endZ:z+bz,y:.012})))});
   // Keep the changing quest indicators independent from the shared rig parts.
   for(const {actor,marker,quest} of people)actor.root.add(marker,quest);
   const vectors=Array.from({length:stops.length},()=>new T.Vector3());
@@ -188,10 +220,18 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
   resize.observe(canvas);
   const disposeResources=campaignResources(renderer,scene,mirror);
   function draw({spot,yaw,focus,view,elapsed,dt,zoom,ending,questPosts=[],morning=false,passagePhase=0,deckView=null,
-    first=false,pitch=0}) {
+    first=false,pitch=0,finalId=null,finalScene=null,take=null,boardCamera=null,cycleDt=dt}) {
     const atEye=first&&view==='walk';
     if(resizePending&&view!=='table') {size(); resizePending=false;stillStreet?.invalidate();}
-    if(stillStreet?.skip(view,spot,yaw,atEye?-1:zoom,atEye?pitch:0,questPosts))return;
+    if(view==='walk'&&Number.isFinite(cycleDt)&&cycleDt>0&&(cycle.mode==='cycle'||cycle.weather==='cycle')){
+      const step=Math.floor(cycleElapsed);
+      cycleElapsed+=cycleDt;
+      if(Math.floor(cycleElapsed)!==step)stillStreet?.invalidate();
+    }
+    if(stillStreet?.skip(view,spot,yaw,atEye?-1:zoom,atEye?pitch:0,questPosts)){
+      quality?.pause();
+      return;
+    }
     const t=time.value+=reduced?0:dt, aspect=camera.aspect;
     const portrait=aspect<.82, cinematic=view==='film',versus=view==='versus';
     const stride=lastSpot?distance(spot,lastSpot):0;
@@ -205,8 +245,8 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
     player.position.set(spot.x,.016,spot.z);
     player.rotation.y+=Math.atan2(Math.sin(targetAngle-player.rotation.y),
       Math.cos(targetAngle-player.rotation.y))*(reduced||!lastSpot||jump?1:1-Math.exp(-15*dt));
-    walk.phase+=walking&&!reduced?stride*3.1:0;
-    walk.weight=T.MathUtils.damp(walk.weight,walking&&!reduced?1:0,15,dt);
+    const landed=advanceGait(walk,walking?stride:0,dt,reduced)&&view==='walk';
+    if(landed)onFootfall?.(spot);
     hero.update(t,walk,false);
     lastSpot=spot;
     for(const {actor:{root,update},p,marker,quest} of people) {
@@ -216,7 +256,7 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
       marker.position.y=2.62+.12*Math.sin(t*2+p.index);
       marker.rotation.y=t*1.8;
       quest.position.y=marker.position.y;
-      root.visible=view!=='table'&&(!versus||p===focus)&&(near<35||cinematic);
+      root.visible=view!=='table'&&(!versus&&!take||p===focus)&&(near<35||cinematic);
       if (!root.visible) continue;
       const turn=near<6?Math.atan2(spot.x-p.x,spot.z-p.z):0;
       const diff=turn-root.rotation.y;
@@ -226,17 +266,31 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
     const a=focus||spot;
     const beat = reduced ? .5 : T.MathUtils.smoothstep(elapsed,0,5);
     const key=atEye?'eyes':view+(focus?.id||'');
-    encounter.draw(versus&&focus,focus?.id,elapsed,camera.aspect,hero,versus&&people[focus.index].actor,cameraGoal,look);
+    encounter.draw(versus&&focus,finalId||focus?.id,elapsed,camera.aspect,hero,versus&&people[focus.index].actor,cameraGoal,look);
+    if(!take)ring.close();
     let passage;
-    if(crossing||berth){
+    if(take){
+      ring.draw(focus,take,elapsed,cameraGoal,look,camera,hero,people[focus.index].actor);
+    }else if(finalScene&&cinematic){
+      passage=finalCrossing(cameraGoal,look,finalScene,elapsed,reduced,aspect,true);
+    }else if(crossing||berth){
       passage=linkCamera(cameraGoal,look,aspect,true,crossing?elapsed:null,reduced,deckView);
     } else if(view==='table'){
       islandShot(islands[focus.region],focus,cameraGoal,look);
+      if(boardCamera)courtPose(focus,boardCamera,cameraGoal,look,null,true);
     }else if(cinematic) {
       beaconShot(cameraGoal,look,focus,elapsed,portrait,reduced,ending,morning);
     } else if(view==='talk' && focus?.id===beacon.id) {
       cameraGoal.set(a.x+2.7,3.8,a.z+9);
       look.set(a.x,4.1,a.z);
+    } else if(view==='talk'&&focus?.kind==='duel'){
+      const angle=Math.atan2(spot.x-a.x,spot.z-a.z)+.336+.082*beat;
+      const d=(portrait?1.86:1.55)-beat*.093;
+      const height=people[focus.index].actor.body.scale.y;
+      const y=.12+height*1.735;
+      cameraGoal.set(a.x+Math.sin(angle)*d,y+.019,a.z+Math.cos(angle)*d);
+      look.set(a.x,y-(portrait?.573:.434),a.z);
+      player.visible=false;
     } else if(view==='talk' && focus) {
       const angle=Math.atan2(spot.x-a.x,spot.z-a.z)+.68+.12*beat;
       const d=(portrait?3.7:2.86)-beat*.27;
@@ -251,31 +305,53 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
       cameraGoal.set(spot.x+dirX*range,1.53+range*.33,spot.z+dirZ*range);
       look.set(spot.x-dirX*1.86,1.36,spot.z-dirZ*1.86);
     }
-    const lerp=lastView===key&&!jump&&!reduced&&!cinematic&&!crossing&&!versus&&!atEye&&view!=='table'?1-Math.exp(-dt*12):1;
+    const lerp=lastView===key&&!jump&&!reduced&&!cinematic&&!crossing&&!versus&&!take&&!atEye&&view!=='table'?1-Math.exp(-dt*12):1;
     if(lerp===1){camera.position.copy(cameraGoal);aim.copy(look);}
     else {camera.position.lerp(cameraGoal,lerp);aim.lerp(look,lerp);}
     if(view==='walk'&&!atEye)player.visible=limitBeaconOrbit(camera.position,aim,spot,portrait,obstacles);
 
     const fov=versus?encounterLens(aspect):atEye?portrait?75:69:portrait?66:61;
-    if(view!=='table'&&camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
+    if(!take&&view!=='table'&&camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
     camera.lookAt(aim);
+    if(take)ring.detail(camera,canvas.height);
     for(const {quest} of people) if(quest.visible) quest.lookAt(camera.position);
+    if(lastView!==key)quality?.pause();
     lastView=key;
     const dawn=morning ? (reduced||!cinematic ? 1 : T.MathUtils.smoothstep(elapsed,0,5)) : 0;
     const level=quality?.level||0;
-    renderer.shadowMap.enabled=!eco&&level<3;
-    scenery(camera,t,ending,dawn,morning && cinematic,canvas.height,level);
-    launch(camera,t,light.night*(1-dawn),passage||{pose:sailingPose(true,0)});
-    strait.draw(passagePhase,t,crossing||berth||Math.hypot(camera.position.x,camera.position.z-15)<50);
+    renderer.shadowMap.enabled=!eco&&(!quality||quality.shadows);
+    // Keep authored sun positions and weather in the story films.
+    const scripted=cinematic||view==='table';
+    conditions=cycleFrame(scripted?cycleOptions():cycle,cycleElapsed,light.night*(1-dawn));
+    conditions.manual=!scripted&&cycle.mode!=='story';
+    const storm=conditions.rain>.01;
+    scenery(camera,t,ending,dawn,morning&&cinematic,canvas.height,level,renderer.shadowMap.enabled,conditions);
+    showers.draw(storm&&!reduced&&!take&&!versus,t,conditions.night,level,conditions.rain);
+    spray?.draw(t,conditions.night,conditions.wet,landed,view==='walk'?hero:null,walk,level);
+    terraces?.update(t,conditions.wet,reduced?0:conditions.rain);
+    radiance?.update(sky.material.uniforms.sun.value,conditions.night,conditions.clouds,false,sky.material.uniforms.noon.value);
+    probes?.update(conditions.night,conditions.clouds,cinema.bounce);
+    clouds?.(quality?.pressure,cinema.clouds);
+    launch(camera,t,conditions.night,passage||{pose:sailingPose(true,0)});
+    strait.draw(passagePhase,t,crossing||berth||!!finalScene||Math.hypot(camera.position.x,camera.position.z-15)<50);
+    walkers(t,camera,spot,view,reduced);
     crowd(camera,level);
     const now=performance.now();
-    distant.draw(camera,t,light.night*(1-dawn),true);
-    mirror?.paint(camera,view!=='table'&&(ultra||level===0&&(berth||crossing||cinematic)));
-    renderWorld(renderer,scene,camera,mirror);
+    distant.draw(camera,t,conditions.night,true,conditions.clouds);
+    const puddles=conditions.wet>.001&&!crossing&&!cinematic&&!berth&&!take&&!versus&&
+      camera.position.y<10&&islands.some(i=>distance(i,spot)<14.4)?terraces:null;
+    mirror?.paint(camera,view!=='table'&&(ultra||(!quality||quality.reflections)&&
+      (berth||crossing||cinematic||!!puddles)),puddles);
     if(lens&&view!=='table'){
       const {sun,night}=sky.material.uniforms;
-      lens.paint(camera,sun.value,night.value,'cinema');
-    }
+      const close=view==='talk'&&focus?.kind==='duel';
+      const group=versus||take;
+      lens.paint(camera,sun.value,night.value,'cinema',conditions.clouds,paintWorld,{
+        light:cinema.rays?solar:null,bounce:cinema.bounce,dt,
+        motion:!reduced&&!atEye&&!jump&&cinema.blur&&view==='walk'?key:null,
+        distance:camera.position.distanceTo(aim),aperture:close?.0089:group?.0062:0,tolerance:close?.29:2.188
+      },cinema.look);
+    }else paintWorld();
     if(quality&&view!=='table') {
       quality.sample(now,performance.now()-now);
       if(quality.level!==level) resizePending=true;
@@ -299,12 +375,32 @@ export function createBeaconStage(canvas, wins, found, reduced, mode=preference(
   const venuePhoto=(focus,state)=>photograph(canvas,renderer,camera,()=>draw({
     view:'table',spot:state.spot,focus,dt:0,elapsed:0,yaw:0,zoom:1,ending:state.ending,morning:state.morning
   }));
-  return {draw,pick,venuePhoto,mode,context:()=>renderer.getContext(),ready:()=>awaitExhibits(exhibits),dispose(){
+  const combat=(focus,state,take,elapsed,dt)=>draw({spot:focus,yaw:0,zoom:1,view:'combat',focus,elapsed,dt,
+    take,ending:state.ending,morning:state.morning});
+  function perspective(focus,state,source,w,h){
+    courtLens(renderer,camera,source,w,h);
+    draw({view:'table',spot:state.spot,focus,dt:0,elapsed:0,yaw:0,zoom:1,
+      ending:state.ending,morning:state.morning,boardCamera:source});
+  }
+  return {draw,pick,venuePhoto,perspective,combat,mode,
+    get cinema(){return cinema;},
+    setCinema(values){cinema=cinemaOptions(values);stillStreet?.invalidate();},
+    get cycle(){return cycle;},
+    get cycleElapsed(){return cycleElapsed;},
+    get conditions(){return conditions;},
+    setCycle(values,elapsed=0){
+      cycle=cycleOptions(values);
+      cycleElapsed=Number.isFinite(elapsed)&&elapsed>0?elapsed:0;
+      stillStreet?.invalidate();
+    },
+    context:()=>renderer.getContext(),ready:()=>awaitExhibits(exhibits),dispose(){
     stillStreet?.dispose();
+    radiance?.dispose();
     strait.dispose();
     distant.dispose();
     lens?.dispose();
     encounter.dispose();
+    ring.close();
     resize.disconnect();
     disposeResources();
   }};

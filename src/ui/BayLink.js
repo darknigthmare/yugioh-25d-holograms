@@ -3,6 +3,25 @@ import { bowStation,terminal } from '../content/StarFerries.js';
 export const westBerth=terminal('lanterns');
 export const sailingTime=reduced=>reduced?2:7.6;
 
+// The first victory sends the ferry out. The second follows it back in.
+// The travelling camera and its wake share the exact same curve. Both
+// shots can also be replayed from the city notebook without moving anyone.
+export function finalCrossing(eye,aim,heat,elapsed,reduced,aspect,island){
+  const u=reduced?.71:Math.max(0,Math.min(1,elapsed/8.4));
+  const arrival=heat.leg===2;
+  const pose=sailingPose(island,arrival?1-u:u);
+  const side=heat.signal==='lamp'?-1:1;
+  pose.speed*=reduced?0:1;
+  if(arrival)pose.yaw+=Math.PI;
+  const scale=pose.scale||1,r=scale*Math.max(12.45,7.36/aspect);
+  const a=side*(.43+.75*Math.sin(Math.PI*u));
+  const y=island?-1.35:-.37;
+  const over=heat.signal==='lamp'?1:0;
+  eye.set(pose.x+Math.sin(a)*r,y+scale*(5.32+u*3.71+over*2.85),pose.z+Math.cos(a)*r);
+  aim.set(pose.x,y-r*(aspect<.85?.19:.132),pose.z-1.11*scale);
+  return {pose,from:westBerth};
+}
+
 // A collar of open water surrounds the city terraces. The curve leaves the
 // pontoon parallel to its edge, then turns away from both the quay and taxis.
 // In the strait the launch keeps to the marked lane between the two tall ships.

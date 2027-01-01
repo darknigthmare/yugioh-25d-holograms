@@ -151,11 +151,21 @@ export async function play(inputs,core,circuit,campaign,plan,mode,saved=null,obs
     assert.deepEqual(confirmed,saved || !count?[]:[target]);
     assert.equal(cancellations,Number(mode==='cancel'));
     assert.equal(results.length,0);
+    if(mode==='combat')assert.ok(await game.changePhase('battle'),game.nativeError);
     const field=game.runtime.queryField();
     const text=encodeDuelSave({record:checkpoint,turn:game.turnCount,mode:'strict',deck:'kaiba',
       difficulty:entry.aiDifficulty,match:null,clock:null,savedAt:2,startedAt:1,campaign});
     observe?.(game,messages,'checkpoint');
-    if (mode==='suspend') return {before,field,text};
+    if(mode==='combat'){
+      const legal=game.getAvailableActions().attackCardUids;
+      const source=game.getMonsterEntries('player').find(e=>legal.includes(e.card.uid));
+      assert.ok(source);
+      const fence=messages.length;
+      assert.ok(await game.executeAttack(source,game.getMonsterEntries('opponent')[0]??null),game.nativeError);
+      const impact=messages.slice(fence).some(m=>m.type===M.BATTLE);
+      return {text,impact};
+    }
+    if(mode==='suspend')return {before,field,text};
     const concede=mode==='surrender';
     if (concede) assert.ok(game.endGame('opponent','surrender'));
     else await battle(game,mode==='loss');

@@ -18,7 +18,7 @@ export function encounterCards(id){
   if(!mission)return;
   const {player,opponent}=playableDecks(id);
   const venue=entry?.venue||allVenues.find(v=>v.id===id);
-  const featuredRival=venue?.valley?.id||posters[venue?.index]?.card.id;
+  const featuredRival=venue?.heat?null:venue?.terrain?.id||venue?.valley?.id||posters[venue?.index]?.card.id;
   function projection(list,preferred){
     const cards=[...list.extraDeck||[],...list.mainDeck];
     const find=c=>getLocalCardImagePath(c.id,'small');
@@ -52,9 +52,9 @@ export function encounterPose(site,time,aspect,island=false){
   // Keep the entire match-up in the available aisle. The museum and
   // clock gallery are entered from opposite sides, the runner always
   // faces the opponent and projects away from the back wall.
-  const a=island?0:site.index===3?Math.PI/2:site.index===4?-Math.PI/2:0;
+  const a=site.deckAngle??(island?0:site.index===3?Math.PI/2:site.index===4?-Math.PI/2:0);
   const centre={x:site.x+Math.sin(a)*1.59,z:site.z+Math.cos(a)*1.59};
-  const point=(x,y,z)=>new T.Vector3(centre.x+Math.cos(a)*x+Math.sin(a)*z,y,centre.z-Math.sin(a)*x+Math.cos(a)*z);
+  const point=(x,y,z)=>new T.Vector3(centre.x+Math.cos(a)*x+Math.sin(a)*z,y+(site.altitude||0),centre.z-Math.sin(a)*x+Math.cos(a)*z);
   const distance=4.64;
   const rotation=-1.24-.48*phase;
   const level=narrow?1.64:1.55;
@@ -147,6 +147,7 @@ export function encounterStage(scene,island=false){
       actor.root.position.copy(point(0,ground,1.56*s));
       actor.root.rotation.y=a+(i?Math.PI:0);
       actor.update(time+.38*i,{phase:0,weight:0},false,0,lift);
+      actor.duelPose?.(lift,{lp:8000,draw:Math.sin(Math.PI*smooth(time-.19*i,.34,1.51))});
       const q=1.56*s;
       const circle=rings[i];
       circle.position.set(0,.01,q);

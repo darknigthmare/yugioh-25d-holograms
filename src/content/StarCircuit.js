@@ -1,10 +1,18 @@
 import { displaysFor } from './StarClub.js';
+import { chainIds } from './StarChainLessons.js';
+import { constructionIds } from './StarConstruction.js';
 import { accessible,pedestrianRoute,streetSegment } from './StarWalkways.js';
 import { validSeals,degrees,cleared,valleys } from './StarValley.js';
 import { invitations,visitingDeck } from './StarValleyDuel.js';
 import { districts, districtOf, validDiscoveries } from './StarTransit.js';
 import { replayChecksum } from '../core/native/NativeDuelReplay.js';
 import { getMission, buildMissionDecks } from './SoloCampaign.js';
+import { finals,finalFor,seriesProgress } from './StraitFinals.js';
+import { terminal,exhibitions,flights,readyToFly } from './StarFlight.js';
+import { stages,otherStages,oceanStage,accountForDuel,eligible,locatorRecord } from './StarLocator.js';
+import { aquarium } from './StarAquarium.js';
+import { replayAscent } from './StarAscent.js';
+import { clockSquare } from './StarClockSquare.js';
 
 // Tournament entries reference unmodified, strict local Decks. The missions
 // and medal prerequisites of the original solo campaign stay independent.
@@ -73,12 +81,41 @@ export const duelSites=[...allVenues,...valleyVenues];
 export const badges=state=>valleyVenues.map(v=>!!state.history&&beaten(state,v));
 export const rounds=duelSites.map((v,i)=>v.valley?'Duel de la Vallée':v.site?'Défi de quartier':i<6?'Qualifications':i===6?'Demi-finale':'Finale');
 const entries = new Map();
-for (const v of duelSites) {
+const finalSites=finals.map(heat=>{
+  const place=heat.island?venues[0]:outposts[0];
+  return Object.freeze({...place,heat,id:heat.list,title:heat.title,after:heat.outro,brief:heat.intro,
+    opponent:{...heat.opponent,opponentName:heat.rival}});
+});
+export const airSites=exhibitions.map(flight=>Object.freeze({...venues[flight.host],
+  x:terminal.x,z:terminal.z,stand:terminal.stand,flight,title:flight.title,brief:flight.brief,after:flight.after}));
+export const ridingSite=Object.freeze({...venues[6],
+  riding:Object.freeze({key:'riding-'}),title:'Exhibition à moto · TCG',
+  brief:'Sur le circuit, les deux D-Wheels avancent côte à côte. Le Duel suit les règles TCG. Les effets de Speed World de l’anime restent à intégrer.',
+  after:'Exhibition terminée. Les étoiles et les cartes de localisation sont conservées.'});
+function locatorSite(locator){
+  const host=allVenues[locator.host];
+  const spot=locator.index===0?clockSquare:locator.index<5?host:terminal;
+  return Object.freeze({...host,x:spot.x,z:spot.z,stand:spot.stand,locator,
+    title:locator.title,brief:locator.brief,after:locator.after});
+}
+export const locatorSites=stages.map(locatorSite);
+// The same host, TCG Deck, difficulty and first turn as the Umi visitor.
+// The valley seals and locator stakes have independent ledgers.
+const marine=valleyVenues.find(v=>v.valley.id==='22702055');
+export const aquariumSite=Object.freeze({
+  ...allVenues[oceanStage.host],x:aquarium.x,z:aquarium.z,stand:aquarium.stand,
+  title:aquarium.title,district:aquarium.district,locator:oceanStage,
+  opponent:marine.opponent,terrain:marine.valley,brief:oceanStage.brief,after:oceanStage.after
+});
+export const tournamentVenues=[...locatorSites,...otherStages.map(locatorSite),aquariumSite];
+export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
+for (const v of [...duelSites,...finalSites,...airSites,ridingSite,...tournamentVenues]) {
   for (const [deck] of allLoadouts) {
-    const id = 'city-'+v.index+'-'+deck;
+    const id=encounterId(v,deck);
     const player = getMission(deck);
     entries.set(id, Object.freeze({id, venue:v, deck, title:v.title, opponentName:v.opponent.opponentName,
-      aiDifficulty:v.index>=6?'hard':v.opponent.aiDifficulty, firstPlayerId:v.index%2?'opponent':'player',
+      aiDifficulty:v.heat||v.terrain||v.index>=6?'hard':v.opponent.aiDifficulty,
+      firstPlayerId:v.heat?.firstPlayerId||(v.terrain||v.index%2?'opponent':'player'),
       playerDeck:player.playerDeck, playerExtraDeck:player.playerExtraDeck,
       opponentDeck:v.opponent.opponentDeck, opponentExtraDeck:v.opponent.opponentExtraDeck}));
   }
@@ -88,7 +125,9 @@ export function playableMission(id) { return cityEntry(id) || getMission(id); }
 export function playableDecks(id) {
   const match=cityEntry(id);
   if (!match) return buildMissionDecks(id);
-  return {player:buildMissionDecks(match.deck).player,opponent:match.venue.valley?visitingDeck(match.venue):buildMissionDecks(match.venue.id).opponent};
+  const {venue}=match;
+  return {player:buildMissionDecks(match.deck).player,
+    opponent:venue.valley||venue.terrain?visitingDeck(venue):buildMissionDecks(venue.id).opponent};
 }
 
 export const gate = v => v.stand?{...v.stand}:({x:v.x,z:v.z+2.25});
@@ -134,7 +173,7 @@ export function dawnAvailable(state){
   return state.champion && outposts.every(v=>beaten(state,v));
 }
 export function venueDecks(state,v) {
-  return beaten(state,v)?allLoadouts:loadouts;
+  return v.locator||v.flight||v.riding||v.heat||beaten(state,v)?allLoadouts:loadouts;
 }
 export function souvenirReply(state,v){
   const quest=outposts.find(q=>q.friend===v.index);
@@ -143,6 +182,13 @@ export function souvenirReply(state,v){
     ' On t’attend au prochain Duel. Rejoins '+quest.title+'.');
 }
 export function unlocked(state,v) {
+  if(v.riding)return true;
+  if(v.locator)return eligible(locatorRecord(state),v.locator);
+  if(v.flight)return readyToFly(flights(state),v.flight.round);
+  if(v.heat){
+    const series=seriesProgress(state);
+    return !!series&&series.heats.includes(v.heat)&&v.heat.leg<=series.tally+1&&beaten(state,outposts[0]);
+  }
   if(v.valley)return cleared(state,v.valley)===3;
   if(v.site)return state.discoveries.includes(v.site.id);
   return v.index<6 || (v.index===6 ? state.stars===10 && state.fragments.length===6 : state.semi);
@@ -153,12 +199,14 @@ export function nextVenue(state) {
 }
 export function validStake(entry,stake,state) {
   if (!entry || entry!==cityEntry(entry.id) || !Number.isInteger(stake)) return false;
-  if (entry.venue.index>=6 || state?.semi) return stake===0;
+  if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
   // Decoding an isolated save precedes checking the current standings.
   return stake===1 || stake===2 || (!state && stake===0);
 }
 export function circuitRevision(state) {
-  return replayChecksum(JSON.stringify(state.history));
+  // Keep old save tickets valid. Once the four-way exercise starts, a
+  // suspended Duel must still belong to the same route through the tower.
+  return replayChecksum(JSON.stringify(state.ascent?.length?[state.history,state.ascent]:state.history));
 }
 export function canPlay(state,entry,ticket){
   // The launch screen passes the entry separately. Once a ticket includes
@@ -172,8 +220,21 @@ export function canPlay(state,entry,ticket){
 }
 // Only outcomes from the native game enter the ledger. The importer replays
 // the same transitions. It never trusts a submitted total or championship flag.
-function apply(state,entry,stake,winner){
+function apply(state,entry,stake,winner,replay){
   const i=entry.venue.index;
+  if(entry.venue.riding)return (winner==='player'?'Exhibition à moto remportée. ':winner==='draw'?'Égalité. ':'Exhibition terminée. ')+
+    'Les étoiles et les cartes de localisation sont conservées.';
+  const {heat,flight}=entry.venue;
+  if(flight){
+    if(winner!=='player')return (winner==='draw'?'Égalité. ':'Défaite. ')+'Tu peux reprendre cette exhibition sans perdre d’étoile.';
+    return replay?'Revanche remportée à bord · '+flight.title+'.':flight.after;
+  }
+  if(heat){
+    if(winner!=='player')return (winner==='draw'?'Égalité. ':'Défaite. ')+'Tu peux rejouer ici sans perdre d’étoile.';
+    if(replay)return 'Revanche du détroit remportée · '+heat.title+'.';
+    return heat.leg===1?'Première rive éclairée. Retrouve ton adversaire sur l’autre rive.':
+      'Finale du détroit remportée · Souvenir au carnet · '+heat.souvenir+'.';
+  }
   if(entry.venue.valley){
     return winner==='player'?'Duel remporté · '+entry.venue.title+'. Revanche ouverte avec les six Decks du Club.':
       winner==='draw'?'Égalité. La rencontre reste disponible.':'Défi libre. Votre sceau et vos étoiles sont conservés.';
@@ -205,20 +266,28 @@ function apply(state,entry,stake,winner){
 // Build the lookup sets once when replaying a long ledger. An old row
 // without a finish keeps its original bytes (and its suspended-Duel checksum).
 function records(state){
-  const ids=new Set(),won=new Set(),finishes=new Set(['classic']);
+  const ids=new Set(),won=new Set(),finishes=new Set(['classic']),lights=new Set();
   for(const row of state.history){
     ids.add(row.resultId);
     const entry=cityEntry(row.id);
-    if(row.winner==='player')won.add(entry.venue.index);
+    if(row.winner==='player'){
+      if(entry.venue.heat)lights.add(entry.venue.heat);
+      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding)won.add(entry.venue.index);
+    }
     if(row.signature)finishes.add(entry.deck);
   }
-  return {ids,won,finishes};
+  return {ids,won,finishes,lights,sky:flights(state),city:locatorRecord(state)};
 }
 
 function append(state,row,ledger){
   const {id,stake,resultId,winner,finish}=row||{},entry=cityEntry(id);
-  if(!entry || !validStake(entry,stake,state) || stake>state.stars || !unlocked(state,entry.venue)
-    || (!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
+  const {heat,flight,locator,riding}=entry?.venue||{};
+  if(locator&&!eligible(ledger.city,locator))return null;
+  if(flight&&!readyToFly(ledger.sky,flight.round))return null;
+  if(heat&&(state.passage!==heat.signal||!ledger.won.has(outposts[0].index)||
+      heat.leg===2&&!ledger.lights.has(finalFor(heat.signal,1))))return null;
+  if(!entry || !validStake(entry,stake,state) || stake>state.stars || !heat&&!flight&&!locator&&!unlocked(state,entry.venue)
+    || (!flight&&!heat&&!locator&&!riding&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
     || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || ledger.ids.has(resultId)) return null;
   if(row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
@@ -227,14 +296,19 @@ function append(state,row,ledger){
   if(finish!==undefined&&(winner!=='player'||(award?finish!==entry.deck:!ledger.finishes.has(finish))))return null;
   ledger.ids.add(resultId);
   const item={id,stake,resultId,winner};
-  if(winner==='player')ledger.won.add(entry.venue.index);
+  const replay=flight?ledger.sky.has(flight):heat&&ledger.lights.has(heat);
+  if(winner==='player'&&!locator){
+    if(flight)ledger.sky.add(flight);
+    else if(heat)ledger.lights.add(heat);
+    else if(!riding)ledger.won.add(entry.venue.index);
+  }
   if(row.signature)item.signature=row.signature;
   if(finish!==undefined){
     item.finish=finish;
     state.finish=finish;
   }
   state.history.push(item);
-  const summary=apply(state,entry,stake,winner);
+  const summary=locator?accountForDuel(ledger.city,locator,winner):apply(state,entry,stake,winner,replay);
   state.lastGain=winner==='player' ? Math.max(0,state.stars-before) : 0;
   if(!award) return summary;
   ledger.finishes.add(entry.deck);
@@ -252,7 +326,10 @@ export function settle(state,ticket,winner,facts) {
 }
 
 export function ceremonyArchive(state) {
-  const copy=freshCircuit(), ledger=records(copy), films=[];
+  const copy=freshCircuit(),films=[];
+  copy.ascent=state.ascent;
+  const ledger=records(copy);
+  copy.passage=state.passage;
   copy.discoveries=[...state.discoveries];
   copy.seals=[...state.seals];
   for(const row of state.history){
@@ -261,6 +338,7 @@ export function ceremonyArchive(state) {
     if(row.winner!=='player')continue;
     const {venue,deck}=cityEntry(row.id);
     films.push({venue,deck,summary,round:copy.history.length,stars:copy.stars,gain:copy.lastGain,
+      ...(venue.locator?{locator:{...ledger.city,pieces:[...ledger.city.pieces]}}:{}),
       badges:valleyVenues.map(v=>ledger.won.has(v.index)),
       finish:copy.finish,legacy:row.finish===undefined,fragments:copy.fragments.length,semi:copy.semi,champion:copy.champion});
   }
@@ -294,6 +372,10 @@ export function encodeCircuit(state) {
   const data={format:'star-circuit',version:1,history,spot,deck,intro,discoveries,finish,
     practice:practice?.length?practice:undefined,trail,dawn,seals:seals?.length?seals:undefined,sluice,
     workshops:workshops?.length?workshops:undefined,passage:state.passage,
+    chains:state.chains?.length?state.chains:undefined,
+    construction:state.construction?.length?state.construction:undefined,
+    clubWins:state.clubWins?.length?state.clubWins:undefined,
+    ascent:state.ascent?.length?state.ascent:undefined,
     sparring:state.sparring?.length?state.sparring:undefined,
     sounding:state.sounding?.length?state.sounding:undefined};
   const text=JSON.stringify(data);
@@ -327,7 +409,20 @@ function parseCircuit(text,local) {
     if(!Array.isArray(practice)||practice.length>drills.length||new Set(practice).size!==practice.length
        ||practice.some(id=>!drills.includes(id)))return null;
     if(!validDiscoveries(discoveries))return null;
-    const state=freshCircuit(), ledger=records(state);
+    const state=freshCircuit();
+    if(data.ascent!==undefined){
+      if(!data.ascent?.length||!replayAscent(data.ascent))return null;
+      state.ascent=data.ascent;
+    }
+    const ledger=records(state);
+    for(const [key,allowed] of [['chains',chainIds],['construction',constructionIds],['clubWins',constructionIds]]){
+      const ids=data[key];
+      if(ids===undefined)continue;
+      if(!Array.isArray(ids)||ids.length>allowed.length||new Set(ids).size!==ids.length||
+        ids.some(id=>!allowed.includes(id)))return null;
+      if(ids.length)state[key]=ids;
+    }
+    if(state.clubWins?.some(id=>!state.construction?.includes(id)))return null;
     if(data.workshops!==undefined){
       const ids=data.workshops;
       if(!Array.isArray(ids)||ids.length>drills.length||new Set(ids).size!==ids.length||
@@ -340,12 +435,14 @@ function parseCircuit(text,local) {
     }
     state.discoveries=discoveries;
     state.seals=seals;
-    for(const row of rows) if(!append(state,packed?unpackRow(row):row,ledger)) return null;
-    if(!ledger.won.size&&rematchDecks.some(([id])=>id===data.deck))return null;
     if(data.passage!==undefined){
-      if(!passages.includes(data.passage)||!ledger.won.has(outposts[0].index))return null;
+      if(!passages.includes(data.passage))return null;
       state.passage=data.passage;
     }
+    for(const row of rows) if(!append(state,packed?unpackRow(row):row,ledger)) return null;
+    if(state.ascent&&!ledger.city.knockout)return null;
+    if(!ledger.won.size&&rematchDecks.some(([id])=>id===data.deck))return null;
+    if(data.passage!==undefined&&!ledger.won.has(outposts[0].index))return null;
     if(data.sparring!==undefined){
       const ids=data.sparring;
       if(!Array.isArray(ids)||ids.length>allVenues.length||new Set(ids).size!==ids.length||

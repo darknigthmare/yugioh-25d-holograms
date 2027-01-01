@@ -8,7 +8,7 @@ import { verifiedPlayableCard, verifiedSearchResults } from './src/core/native/V
 import { loadNativeCardResources } from './src/core/native/NativeCardData.js';
 import { createTcgFormatPolicy } from './src/core/tcg/TcgCardLegality.js';
 import { MatchController } from './src/ui/MatchController.js';
-import { resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, partialSelection, restoredSelection, replayHistory } from './src/ui/DuelResume.js';
+import { resumeMatchLabel, resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, partialSelection, restoredSelection, replayHistory } from './src/ui/DuelResume.js';
 import './src/ui/DuelResume.css';
 import { renderSideTools } from './src/ui/MatchSideDeck.js';
 import { TCGMatchClock } from './src/ui/TCGMatchClock.js';
@@ -20,22 +20,40 @@ import {
 import { PrivateCardInspection } from './src/ui/PrivateCardInspection.js';
 import './src/ui/BeaconStory.css';
 import './src/ui/StarCity.css';
+import './src/ui/CampaignCinema.css';
+import './src/ui/CampaignCycle.css';
+import './src/ui/StarStreetControls.css';
+import './src/ui/StarCityProfile.css';
+import './src/ui/StarStation.css';
+import './src/ui/StarShop.css';
+import './src/ui/StarLocator.css';
+import './src/ui/StarMuseumVisit.css';
+import './src/ui/StarOceanVisit.css';
 import './src/ui/StarWorkbench.css';
+import './src/ui/StarChainTable.css';
+import './src/ui/StarCollectionDesk.css';
 import './src/ui/BayTicket.css';
 import './src/ui/StarRivals.css';
+import './src/ui/StarStreetBattle.css';
 import './src/ui/StarHarbour.css';
 import './src/ui/StarValley.css';
-import { showVenue,clearVenue } from './src/ui/CampaignTable.js';
+import { showVenue,clearVenue,scoreStrike } from './src/ui/CampaignTable.js';
+import { enterCampaignBoard } from './src/ui/CampaignCamera.js';
+import { arenaView } from './src/ui/ArenaView.js';
+import './src/ui/ArenaView.css';
 import './src/ui/CampaignTable.css';
 import './src/ui/CampaignEncounter.css';
 import './src/ui/CampaignHub.css';
 import './src/ui/BoardOverview.css';
 import { revealOverview } from './src/ui/BoardSelectionGuide.js';
 import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
-import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, CIRCUIT_KEY,
+import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, allVenues, CIRCUIT_KEY,
   readStoredCircuit, circuitFits, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish, badges,
   changePassage,passagePhase } from './src/content/StarCircuit.js';
+import { locatorRecord } from './src/content/StarLocator.js';
+import { seriesProgress } from './src/content/StraitFinals.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
+import { markConstruction,constructionTrial } from './src/content/StarConstruction.js';
 import { chooseAIChainResponse, chooseAIResponseTarget } from './src/content/AIResponsePolicy.js';
 import { isHandPlacementDestinationLegal } from './src/ui/HandPlacement.js';
 import { isFieldSpellCard } from './src/core/FieldSpellRules.js';
@@ -112,6 +130,9 @@ import { deckArtwork, refreshArtwork } from './src/ui/ArtworkStorage.js';
 import progress from './src/ui/DuelProgressSnapshot.json';
 import { DuelHUD, connectDuelMix, renderDuelCoverage } from './src/ui/DuelHUD.js';
 import './src/ui/DuelHUD.css';
+import './src/ui/CampaignScore.css';
+import './src/ui/DuelLifeDisplay.css';
+import './src/ui/CampaignBoardReal.css';
 
 let game = null;
 let matchController = null;
@@ -136,6 +157,8 @@ const publicCardConfirmation = new PublicCardConfirmation({
   imageUrl: card => getInspectionImageUrl(card.id)
 });
 let pendingMatchLaunch = null;
+let lastMatchSave = null;
+let staleSideDeck = false;
 let duelLaunchGeneration = 0;
 let matchClock = null;
 let matchClockInterval = null;
@@ -153,6 +176,7 @@ let campaignTracker = null;
 let campaignResultId = null;
 let campaignPreviousPreferences = null;
 let cityTicket = null;
+let clubMatch = null;
 const recordedFinishedGames = new WeakSet();
 const lpAnimationFrames = new Map();
 const uiAnimationTimeouts = new Set();
@@ -289,6 +313,7 @@ function getDialogFocusableElements(dialog) {
 
 function openDialog(dialog, preferredFocus = null) {
   if (!dialog) return;
+  stadium.close();
   duelHUD.closeRecap?.();
   if (activeDialog !== dialog) {
     cancelArenaBenchmark();
@@ -450,8 +475,10 @@ function updateResponsiveBoardScale() {
   const field = document.getElementById('parallax-container');
   const boardWrapper = document.querySelector('.duel-board-shadow-box');
   if (!field || !boardWrapper) return;
-  const compactMobile=window.innerWidth<=600 && field.dataset.duelView==='compact';
-  const together=compactMobile&&!enlarged;
+  const compact=field.dataset.duelView==='compact';
+  const mobile=window.innerWidth<=600;
+  const shortTable=!mobile&&window.innerWidth<=1050&&window.innerHeight<=600&&!!field.dataset.campaignSite;
+  const together=compact&&(mobile?!enlarged:shortTable);
   const wasOverview=field.classList.contains('board-overview');
   field.classList.toggle('board-overview',together);
   const sizeLabel=enlarged?'Vue entière':'Agrandir';
@@ -475,7 +502,7 @@ function updateResponsiveBoardScale() {
     return;
   }
 
-  if (window.innerWidth <= 600) {
+  if (mobile || together) {
     field.classList.add('board-pan-mode');
     boardWrapper.style.removeProperty('--responsive-board-scale');
   } else {
@@ -518,6 +545,9 @@ if (uiMuted) {
 }
 
 const duelHUD = new DuelHUD(document);
+const stadium=arenaView(document,card=>playAttack(-.38,.38,duelViewController?.attackProfile?.(card)?.id));
+duelHUD.recap.available=stadium.available;
+duelHUD.recap.openCombat=stadium.review;
 const mix = connectDuelMix(document, {
   saved: readStoredJson(STORAGE_KEYS.audioMix, {}),
   save: value => writeStoredValue(STORAGE_KEYS.audioMix, JSON.stringify(value)),
@@ -578,7 +608,7 @@ function resumeCityVisit(dialog){
   return true;
 }
 sealedTrigger.addEventListener('click', () => showSealed());
-async function showSealed(source=startModal) {
+async function showSealed(source=startModal,product=null) {
   const revision = dialogNavigationRevision;
   sealedTrigger.disabled = true;
   try {
@@ -597,6 +627,12 @@ async function showSealed(source=startModal) {
         requestAnimationFrame(() => target.scrollIntoView({block:'center'}));
       }
     });
+    if(product){
+      const { getSealedProduct }=await import('./src/sealed/Products.js');
+      if(activeDialog!==source||revision!==dialogNavigationRevision)return;
+      sealedRoom.product=getSealedProduct(product)??sealedRoom.product;
+      sealedRoom.kind=sealedRoom.product.kind;
+    }
     sealedRoom.open();
     openDialog(sealedDialog, document.getElementById('se-open'));
   } catch {
@@ -811,38 +847,59 @@ const campaignController = new SoloCampaignController({
     closeDialog(document.getElementById('campaign-modal'), { restoreFocus: false });
     openDialog(startModal, document.getElementById('btn-open-campaign'));
   },
-  onLaunch: async (mission, ticket = null) => {
+  onLaunch: async (mission, ticket = null, construction = null) => {
     if (!allowNewDuel()) { openDialog(startModal, resumeButton); return; }
     campaignPreviousPreferences ||= { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
     selectedGameMode = 'strict';
     selectedAiDifficulty = mission.aiDifficulty;
     selectedDuelSeries = 'single';
-    activeCampaignMissionId = mission.id;
+    clubMatch = construction;
+    activeCampaignMissionId = construction ? null : mission.id;
     cityTicket = ticket;
     stopMatchClock();
     clearPersistedMatch();
     matchController = null;
     pendingMatchLaunch = null;
     startHologramHum();
-    await initGameInstance();
+    try { await initGameInstance(); }
+    finally {
+      if (construction && clubMatch===construction && !activeDuelInProgress && !lastDuelResult) {
+        leaveCampaign();
+        updateModeControls();
+      }
+    }
   }
 });
 const cityModal = document.getElementById('city-modal');
 const cityButton = document.getElementById('btn-city');
+const locatorButton = document.getElementById('btn-locators');
 const cityReturn = document.getElementById('btn-result-city');
 let cityRaw = readStoredValue(CIRCUIT_KEY);
 let circuit = readStoredCircuit(cityRaw);
 let cityWarning = '';
 function citySummary() {
+  const record=circuit&&locatorRecord(circuit);
+  const hasEntry=circuit?.history.some(row=>row.id.startsWith('locator-'));
+  const count=record?.pieces.length;
+  document.getElementById('locator-summary').textContent=!circuit?'Sauvegarde incompatible. Importez une copie valide.'
+    :!hasEntry?'Réunissez six cartes de localisation pour embarquer à bord du dirigeable.'
+    :!count?'Élimination · Réinscrivez-vous sous l’horloge pour retenter votre chance.'
+    :count<6?count+'/6 cartes de localisation · '+(count===1?'Départ sous l’horloge':'Défiez un autre duelliste en ville')
+    :record.knockout===3?'Titre remporté · Retrouvez les huit rencontres dans votre carnet.'
+    :record.knockout===1&&!record.draw?.length?'6/6 cartes · Classement à quatre sur les nacelles'
+    :'6/6 cartes · '+['Quart de finale à bord du dirigeable','Demi-finale sur la tour','Finale sur la tour'][record.knockout];
+  locatorButton.textContent=!hasEntry?'Rejoindre le tournoi':!count?'Se réinscrire':record.knockout===3?'Voir le tournoi':'Continuer le tournoi';
   document.getElementById('city-summary').textContent = !circuit ? 'Sauvegarde incompatible. Importez une copie valide.'
-    : circuit.history.length||circuit.seals.length||circuit.practice.length||circuit.workshops?.length||circuit.sounding?.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
+    : circuit.history.length||circuit.seals.length||circuit.practice.length||circuit.workshops?.length||circuit.sounding?.length||circuit.chains?.length||circuit.construction?.length ? (circuit.champion?'Champion':circuit.semi?'Finale':'Tournoi 3D')
       + ' · '+circuit.stars+'/10 étoiles · '+circuit.fragments.length+'/6 fragments'
       + (circuit.seals.length?' · Vallée '+circuit.seals.length+'/18 · '+badges(circuit).filter(Boolean).length+'/6 pierres':'')
       + (circuit.practice.length?' · Club '+circuit.practice.length+'/12':'')
       + (circuit.workshops?.length?' · Combinaisons '+circuit.workshops.length+'/12':'')
+      + (circuit.chains?.length?' · Chaînes '+circuit.chains.length+'/16':'')
+      + (circuit.construction?.length?' · Constructions '+circuit.construction.length+'/12':'')
       + (circuit.sounding?.length?' · Baie '+circuit.sounding.length+'/6':'')
       + (circuit.sparring?.length?' · Signatures '+circuit.sparring.length+'/12':'')
-      + (passagePhase(circuit)>3?' · Détroit éclairé':'')
+      + (passagePhase(circuit)>3?' · Détroit éclairé · Finales '+seriesProgress(circuit).tally+'/2':'')
     : 'Remplissez votre gant d’étoiles et gagnez votre place au Dôme des finales.';
 }
 citySummary();
@@ -859,7 +916,27 @@ function saveCircuit() {
   } else cityWarning='En mémoire uniquement. Exportez votre tournoi.';
   citySummary();
 }
+function launchCircuit(id,stake,leave,island=false){
+  const entry=cityEntry(id);
+  const ticket={stake,round:circuit.history.length,revision:circuitRevision(circuit),resultId:crypto.randomUUID()};
+  if(!!entry?.venue.heat?.island!==island||!canPlay(circuit,entry,ticket))return false;
+  leave();
+  campaignController.onLaunch(entry,ticket).catch(()=>{
+    leaveCampaign();
+    openDialog(startModal,island?storyButton:cityButton);
+    announceStatus('Impossible de lancer le tournoi. Votre mise est conservée.');
+  });
+  return true;
+}
+const clubContext={
+  read:readStoredValue,write:writeStoredValue,
+  unsavedAlbum:()=>sealedRoom?.unsaved?sealedRoom.album:null,
+  personal:()=>({mainDeck:customDeckMainIds.map(Number),extraDeck:customDeckExtraIds.map(Number),sideDeck:customDeckSideIds.map(Number)}),
+  async policy(){await ensureNativeCatalogue();return nativeBuilderOptions('strict');}
+};
 async function enterCity(result=null) {
+  delete cityModal.dataset.flat;
+  cityModal.dataset.view='loading';
   cityModal.textContent='Ouverture du tournoi…';
   openDialog(cityModal,cityModal);
   const revision=dialogNavigationRevision;
@@ -868,17 +945,36 @@ async function enterCity(result=null) {
     session?.dispose();
     closeDialog(cityModal,{restoreFocus:false});
   };
-  const back=()=>{ leave(); openDialog(startModal,cityButton); };
+  const back=()=>{ leave(); openDialog(startModal,result?.locators?locatorButton:cityButton); };
   try {
     const {startCity}=await import('./src/ui/StarCity.js');
     if(revision!==dialogNavigationRevision||activeDialog!==cityModal) return;
     session=startCity(cityModal,circuit,result,{
       back,save:saveCircuit,warning:()=>cityWarning,
+      canSeed:()=>!resumingDuel&&!activeDuelInProgress&&readStoredValue(STORAGE_KEYS.activeDuel)===null
+        &&readStoredValue(STORAGE_KEYS.activeMatch)===null&&readStoredValue(CIRCUIT_KEY)===cityRaw,
       toIslands(){leave();void enterStory({arrival:true});},
-      async visit(key,trigger){
+      club:{...clubContext,
+        async launch(id,draft,trigger){
+          const {registerConstruction}=await import('./src/content/StarCollectionDeck.js');
+          if(activeDialog!==cityModal||!cityModal.contains(trigger)||cityVisit)return 'Revenez au Club pour réessayer.';
+          if(activeDuelInProgress||resumingDuel||readStoredValue(STORAGE_KEYS.activeDuel)!==null||readStoredValue(STORAGE_KEYS.activeMatch)!==null)
+            return 'Un Duel ou un Match est en pause. Terminez-le depuis l’accueil avant de lancer cette rencontre.';
+          const match=registerConstruction(id,draft,clubContext,nativeBuilderOptions('strict'));
+          if(!match)return 'Votre collection ou la liste a changé. Vérifiez à nouveau le Deck.';
+          leave();
+          campaignController.onLaunch(match.mission,null,match).catch(()=>{
+            leaveCampaign();
+            openDialog(startModal,cityButton);
+            announceStatus('Impossible de lancer le Duel du Club. Votre collection reste intacte.');
+          });
+          return '';
+        }
+      },
+      async visit(key,trigger,product){
         if(cityVisit || activeDialog!==cityModal)return false;
         const entry={
-          packs:[sealedDialog,()=>showSealed(cityModal)],
+          packs:[sealedDialog,()=>showSealed(cityModal,product)],
           art:[artworkDialog,()=>showArtwork(artworkTrigger,cityModal)],
           monsters:[galleryDialog,()=>showMonsterGallery(cityModal)],
           sigils:[sigilDialog,()=>showSigilGallery(cityModal)],
@@ -918,17 +1014,7 @@ async function enterCity(result=null) {
         void enterCity();
         return true;
       },
-      launch(id,stake) {
-        const entry=cityEntry(id);
-        const ticket={stake,round:circuit.history.length,revision:circuitRevision(circuit),resultId:crypto.randomUUID()};
-        if(!canPlay(circuit,entry,ticket)) return;
-        leave();
-        campaignController.onLaunch(entry,ticket).catch(()=>{
-          leaveCampaign();
-          openDialog(startModal,cityButton);
-          announceStatus('Impossible de lancer le tournoi. Votre mise est conservée.');
-        });
-      }
+      launch:(id,stake)=>launchCircuit(id,stake,leave)
     });
   } catch (error) {
     console.error(error);
@@ -937,10 +1023,12 @@ async function enterCity(result=null) {
   }
 }
 cityButton.addEventListener('click',()=>enterCity());
+locatorButton.addEventListener('click',()=>enterCity({locators:true}));
 cityReturn.addEventListener('click',()=>{
-  const result={id:activeCampaignMissionId,winner:lastDuelResult?.winner,summary:cityTicket?.summary};
+  const result={id:activeCampaignMissionId,club:clubMatch?.trial.id,winner:lastDuelResult?.winner,summary:cityTicket?.summary};
   returnToConfiguration();
-  void enterCity(result);
+  if(cityEntry(result.id)?.venue.heat?.island)void enterStory(result);
+  else void enterCity(result);
 });
 const storyModal = document.getElementById('story-modal');
 const storyButton = document.getElementById('btn-story');
@@ -962,6 +1050,8 @@ async function enterStory(result = null) {
       solo: campaignController,
       cityOpen:!!circuit,
       passage:()=>passagePhase(circuit),
+      series:()=>seriesProgress(circuit),
+      finalDuel:id=>launchCircuit(id,0,leave,true),
       signal(step,proof){
         if(!changePassage(circuit,step,proof))return false;
         saveCircuit();
@@ -994,7 +1084,9 @@ document.getElementById('btn-result-campaign').addEventListener('click', () => {
 });
 function leaveCampaign() {
   clearVenue(document.getElementById('parallax-container'));
+  updateResponsiveBoardScale();
   cityTicket = null;
+  clubMatch = null;
   activeCampaignMissionId = null;
   campaignTracker = null;
   campaignResultId = null;
@@ -1907,6 +1999,21 @@ function updateCommentaryControl() {
 }
 updateCommentaryControl();
 
+// Options may open during the AI's turn. The first hand is visible well
+// before the native engine publishes the next resumable player command.
+// Keep the control in sync without starting a second checkpoint write.
+function syncSuspendButton() {
+  const backup = document.getElementById('duel-backup');
+  backup.hidden = !activeDuelInProgress || game?.engine !== 'ocgcore-wasm';
+  suspendButton.disabled = backup.hidden || !game?._record || !game?._prompt || game.isResolvingAction
+    || Boolean(pendingDecisionResolver || game.nativeError || game._duelEnded);
+  if (!backup.hidden && suspendButton.disabled) {
+    document.getElementById('duel-backup-status').textContent = game?._record
+      ? 'Terminez la décision ou attendez la fin de l’action pour quitter.'
+      : 'Sauvegarde indisponible. Gardez cette page ouverte.';
+  }
+}
+
 if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
   settingsBtn.addEventListener('click', () => {
     inputCardBack.value = safeCardBackUrl(readStoredValue('custom_card_back', ''));
@@ -1914,15 +2021,8 @@ if (settingsModal && settingsBtn && closeSettingsBtn && inputCardBack) {
     if (realEnvironmentSelect) {
       realEnvironmentSelect.value = realBaseEnvironmentId;
     }
-    const backup = document.getElementById('duel-backup');
-    backup.hidden = !activeDuelInProgress || game?.engine !== 'ocgcore-wasm';
-    suspendButton.disabled = !game?._record || game?.isResolvingAction || Boolean(pendingDecisionResolver || game?.nativeError);
-    if (!backup.hidden) {
-      if (!suspendButton.disabled) persistActiveDuel(game._record);
-      else document.getElementById('duel-backup-status').textContent = game?._record
-        ? 'Terminez la décision ou attendez la fin de l’action pour quitter.'
-        : 'Sauvegarde indisponible. Gardez cette page ouverte.';
-    }
+    syncSuspendButton();
+    if (!suspendButton.disabled) persistActiveDuel(game._record);
     openDialog(settingsModal, inputCardBack);
   });
 
@@ -2316,24 +2416,27 @@ if (
 ) {
   writeStoredValue(STORAGE_KEYS.customDeck, JSON.stringify({ ...normalizedSavedCustomDeck, side: customDeckSideIds }));
 }
-const storedStatistics = readStoredJson(STORAGE_KEYS.statistics, {});
-let duelStatistics = {
-  duels: Math.max(0, Number(storedStatistics.duels) || 0),
-  wins: Math.max(0, Number(storedStatistics.wins) || 0),
-  losses: Math.max(0, Number(storedStatistics.losses) || 0),
-  draws: Math.max(0, Number(storedStatistics.draws) || 0),
-  reasons: {
-    lp_zero: Math.max(0, Number(storedStatistics.reasons?.lp_zero) || 0),
-    deck_out: Math.max(0, Number(storedStatistics.reasons?.deck_out) || 0),
-    exodia: Math.max(0, Number(storedStatistics.reasons?.exodia) || 0),
-    surrender: Math.max(0, Number(storedStatistics.reasons?.surrender) || 0),
-    draw: Math.max(0, Number(storedStatistics.reasons?.draw) || 0),
-    other: Math.max(0, Number(storedStatistics.reasons?.other) || 0)
-  },
-  last: storedStatistics.last && typeof storedStatistics.last === 'object'
-    ? storedStatistics.last
-    : null
-};
+function readDuelStatistics() {
+  const storedStatistics = readStoredJson(STORAGE_KEYS.statistics, {});
+  return {
+    duels: Math.max(0, Number(storedStatistics.duels) || 0),
+    wins: Math.max(0, Number(storedStatistics.wins) || 0),
+    losses: Math.max(0, Number(storedStatistics.losses) || 0),
+    draws: Math.max(0, Number(storedStatistics.draws) || 0),
+    reasons: {
+      lp_zero: Math.max(0, Number(storedStatistics.reasons?.lp_zero) || 0),
+      deck_out: Math.max(0, Number(storedStatistics.reasons?.deck_out) || 0),
+      exodia: Math.max(0, Number(storedStatistics.reasons?.exodia) || 0),
+      surrender: Math.max(0, Number(storedStatistics.reasons?.surrender) || 0),
+      draw: Math.max(0, Number(storedStatistics.reasons?.draw) || 0),
+      other: Math.max(0, Number(storedStatistics.reasons?.other) || 0)
+    },
+    last: storedStatistics.last && typeof storedStatistics.last === 'object'
+      ? storedStatistics.last
+      : null
+  };
+}
+let duelStatistics = readDuelStatistics();
 
 function getDuelistAvatarContext() {
   return {
@@ -2973,6 +3076,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
   let launchMatch = matchLaunch ? matchController : null;
   const currentLaunch = () => {
     if (launchGeneration !== duelLaunchGeneration) return false;
+    if (launchMatch && !activeDuelInProgress && matchPreparationChanged()) return false;
     if (matchClock?.expired) { finishMatchAtTime(); return false; }
     return !launchMatch || (matchController === launchMatch && launchMatch.getViewModel().status === 'active');
   };
@@ -2980,10 +3084,10 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
   // when the player starts straight from a prebuilt Deck.
   if (selectedGameMode !== 'sandbox') await loadJapaneseNames();
   if (!currentLaunch()) return;
-  const campaignMission = getMission(activeCampaignMissionId);
+  const campaignMission = clubMatch?.mission || getMission(activeCampaignMissionId);
   campaignTracker = null;
-  // Every Duel starts in the unchanged compact presentation.  Switching views
-  // later never resets the game state.
+  // Reset the previous camera before attaching a new engine. A campaign
+  // may opt in to another presentation once its first public state exists.
   await duelViewController?.setMode('compact');
   if (!currentLaunch()) return;
   lpAnimationFrames.forEach(frameId => cancelAnimationFrame(frameId));
@@ -3093,7 +3197,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
 
   let singleStartingPlayer = 'player';
   if (campaignMission) {
-    const missionDecks = buildMissionDecks(campaignMission.id);
+    const missionDecks = clubMatch || buildMissionDecks(campaignMission.id);
     playerMainCards = missionDecks.player.mainDeck;
     playerExtraCards = missionDecks.player.extraDeck;
     opponentMainCards = missionDecks.opponent.mainDeck;
@@ -3102,7 +3206,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     matchController = null;
     pendingMatchLaunch = null;
     campaignResultId = resume?.campaign?.resultId ?? cityTicket?.resultId ?? crypto.randomUUID();
-    campaignTracker = createCampaignDuelTracker(campaignResultId);
+    if(!clubMatch)campaignTracker = createCampaignDuelTracker(campaignResultId);
   } else if (selectedDuelSeries === 'match') {
     if (!matchLaunch) {
       const opening = await resolveOpeningFirstPlayer('Duel 1');
@@ -3172,6 +3276,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
   if (opponentLabel) opponentLabel.textContent = `${characterNames[opponentDeckId]} (IA)`;
   if (campaignMission) {
     opponentLabel.textContent = `${campaignMission.opponentName.toUpperCase()} (IA)`;
+    document.getElementById('player-label').textContent = 'VOUS';
   }
 
   let GameClass = DuelGame;
@@ -3196,6 +3301,7 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
   }
   let history = resume ? replayHistory(campaignTracker, MAX_LOG_ENTRIES, duelHUD.replayJournal(resume.filters)) : null;
   let pendingSelection = resume?.selection;
+  let openCampaignCamera=false;
   game = new GameClass({
     onReplayBatch: (state, messages) => history?.observe(state, messages),
     onDuelStarted: () => {
@@ -3204,9 +3310,15 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
       // startDuel returns. The Duel is already running during this window.
       activeDuelInProgress = true;
       duelStartedAt = resume?.startedAt ?? Date.now();
-      if (campaignMission) void showVenue(document.getElementById('parallax-container'),campaignMission,{
-        circuit,progress:campaignController.progress,read:readStoredJson
-      });
+      if (clubMatch && markConstruction(circuit,clubMatch.trial.id))saveCircuit();
+      const location=clubMatch?{id:'club-'+clubMatch.trial.id,venue:allVenues.find(v=>v.id===clubMatch.mission.id)}:campaignMission;
+      if (location) {
+        openCampaignCamera=true;
+        void showVenue(document.getElementById('parallax-container'),location,{
+          circuit,progress:campaignController.progress,read:readStoredJson
+        });
+        updateResponsiveBoardScale();
+      }
       if (!resume) clearDuelSave();
       if (history) {
         history.publish(addLogEntry, boardEvents, game.playerController);
@@ -3216,7 +3328,14 @@ async function initGameInstance(matchLaunch = null, onDuelStarted = null, resume
     },
     onCheckpoint: selectedGameMode !== 'sandbox'
       ? record => { if (currentLaunch()) persistActiveDuel(record); } : null,
-    onStateChange: state => { if (currentLaunch()) updateUI(state); },
+    onStateChange: state => {
+      if (!currentLaunch()) return;
+      updateUI(state);
+      if (openCampaignCamera && state===game && activeDuelInProgress) {
+        openCampaignCamera=false;
+        void enterCampaignBoard(duelViewController,window);
+      }
+    },
     onLog: (msg, type) => {
       if (!currentLaunch()) return;
       const safeMessage = sanitizePublicLogMessage(msg, type);
@@ -3353,6 +3472,7 @@ function updateMatchScoreboard() {
 }
 
 function updateUI(gameState) {
+  if (activeDialog === settingsModal && gameState === game) syncSuspendButton();
   const phaseActions = gameState.getAvailableActions?.('player') || {};
   if (shuffleHandButton) {
     shuffleHandButton.hidden = !phaseActions.canShuffleHand;
@@ -3368,15 +3488,21 @@ function updateUI(gameState) {
   campaignTracker?.observeState(gameState);
   const campaignMission = getMission(activeCampaignMissionId);
   const campaignStatus = document.getElementById('campaign-duel-status');
-  campaignStatus.classList.toggle('hidden', !campaignMission);
-  if (campaignMission?.venue) {
-    campaignStatus.textContent = rounds[campaignMission.venue.index]+' · '+campaignMission.title+' · '+circuit.stars+'/10 ★'
-      +(cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
+  campaignStatus.classList.toggle('hidden', !campaignMission&&!clubMatch);
+  if(clubMatch){
+    campaignStatus.textContent='Club · '+clubMatch.trial.name+' · TCG Advanced';
+    campaignStatus.title=clubMatch.trial.goal;
+  } else if (campaignMission?.venue) {
+    const {heat,flight,locator,riding}=campaignMission.venue;
+    const stage=locator?'Tournoi de la ville · '+locator.label:riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
+    const counter=locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
+    campaignStatus.textContent = stage+' · '+campaignMission.title+' · '+counter
+      +(locator?.double?' · 2 en jeu':locator?.index<5?' · 1 en jeu':cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
     const {action,stat,finish}=techniques[campaignMission.deck];
     const done=campaignTracker?.snapshot(gameState)?.[stat]>0;
     const earned=hasFinish(circuit,campaignMission.deck);
     if(!earned)campaignStatus.textContent+=' · '+action+(done?' ✓':' 0/1');
-    campaignStatus.title = 'Tournoi · '+circuit.fragments.length+'/6 fragments · '+finish+
+    campaignStatus.title = (locator?'Localisation · '+counter:'Tournoi · '+circuit.fragments.length+'/6 fragments')+' · '+finish+
       (earned?' déjà obtenu':' · Gagnez après une Invocation '+action+'.');
   } else if (campaignMission) {
     const facts = campaignTracker?.snapshot(gameState) || {};
@@ -3991,6 +4117,7 @@ const cancelHandDrag = bindHandDrag({
 });
 
 const battleTargeting = bindBattleTargeting({
+  stadium,
   board: boardEl, currentGame: () => game,
   blocked: () => activeDialog || pendingDecisionResolver || matchClock?.expired
     || document.body.classList.contains('duel-ended'),
@@ -4630,12 +4757,14 @@ function showSavedDuel() {
   const detail = document.getElementById('duel-resume-detail');
   try {
     const state = readDuelSave(text);
+    const trial=state.mode==='strict'&&!state.match&&!state.campaign&&constructionTrial(state.club?.id);
     const mode = state.campaign ? (cityEntry(state.campaign.id)?'Tournoi · ':'Défi · ') + getMission(state.campaign.id).title
-      : state.match ? 'Match TCG' : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
+      : trial ? 'Club · '+trial.name : state.match ? resumeMatchLabel(state.match) : state.mode === 'native' ? 'Duel libre' : 'TCG Advanced';
     const checkpoint = resumeCheckpointLabel(state);
     detail.textContent = mode + ' · Tour ' + state.turn + ' · ' + new Date(state.savedAt).toLocaleString('fr-FR')
       + (checkpoint ? ' · ' + checkpoint : '')
-      + (state.clock ? ' · Le temps Swiss continue de courir.' : '');
+      + (state.clock ? ' · Le temps Swiss continue de courir.' : '')
+      + (trial ? ' · Sans les exemplaires requis dans votre collection, la reprise reste possible en Duel libre sans victoire du Club.' : '');
     document.getElementById('btn-export-duel').hidden = false;
     resumeButton.hidden = false;
   } catch {
@@ -4683,6 +4812,7 @@ function persistActiveDuel(record, selection = null) {
       const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
         difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
         ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId, ...cityTicket } } : {}),
+        ...(clubMatch ? {club:clubMatch.ticket} : {}),
         ...(selection ? { selection } : {}), filters: duelHUD.recap.currentFilters(),
         clock: matchClock?.serialize() ?? null, savedAt: now, startedAt: duelStartedAt || now });
       if (writeStoredValue(STORAGE_KEYS.activeDuel, text)) {
@@ -4696,6 +4826,7 @@ function persistActiveDuel(record, selection = null) {
   document.getElementById('duel-backup-status').textContent = saved
     ? 'Dernier choix proposé enregistré dans ce navigateur.' + (matchClock ? ' Le temps Swiss continue de courir.' : '')
     : 'Ce choix n’a pas pu être sauvegardé. Gardez cette page ouverte.';
+  if (activeDialog === settingsModal) syncSuspendButton();
   return saved;
 }
 
@@ -4784,11 +4915,6 @@ suspendButton.addEventListener('click', () => {
   if (matchClock?.expired) { finishMatchAtTime(); return; }
   if (!persistActiveDuel(game._record)) return;
   returnToConfiguration();
-  // Remove the previous hand and inspection details from the suspended
-  // interface, including behind a translucent start dialog.
-  updateInspector(null);
-  document.querySelectorAll('#player-hand, .card-zone, #log-content, #extra-deck-list, #public-zone-list, #decision-options, #side-deck-editor')
-    .forEach(element => element.replaceChildren());
   showSavedDuel();
   requestAnimationFrame(() => { if (activeDialog === startModal) resumeButton.focus(); });
 });
@@ -4812,11 +4938,15 @@ resumeButton.addEventListener('click', async () => {
       return;
     }
     const { controller, launch, decks, mission } = resolveDuelSave(saved, nativeBuilderOptions(saved.mode), campaignController.progress, circuit);
+    const construction=saved.club&&circuit?
+      (await import('./src/content/StarCollectionDeck.js')).resumeConstruction(saved,clubContext,nativeBuilderOptions('strict')):null;
+    if(readStoredValue(STORAGE_KEYS.activeDuel)!==raw||activeDialog!==startModal)return;
     leaveCampaign();
-    if (mission) {
+    if (mission||construction) {
       campaignPreviousPreferences = { mode: selectedGameMode, difficulty: selectedAiDifficulty, series: selectedDuelSeries };
-      activeCampaignMissionId = mission.id;
-      if (mission.venue) cityTicket = {stake:saved.campaign.stake, round:saved.campaign.round, revision:saved.campaign.revision};
+      clubMatch=construction;
+      activeCampaignMissionId = mission?.id??null;
+      if (mission?.venue) cityTicket = {stake:saved.campaign.stake, round:saved.campaign.round, revision:saved.campaign.revision};
     }
     selectedGameMode = saved.mode;
     selectedDuelSeries = launch ? 'match' : 'single';
@@ -4841,7 +4971,7 @@ resumeButton.addEventListener('click', async () => {
       stopMatchClock();
       game?.dispose?.();
       game = matchController = pendingMatchLaunch = null;
-      if (activeCampaignMissionId) { leaveCampaign(); updateModeControls(); }
+      if (activeCampaignMissionId||clubMatch) { leaveCampaign(); updateModeControls(); }
       activeDuelInProgress = false;
       stopHologramHum();
       resumeError.textContent = 'Impossible de reproduire le Duel. Vérifiez le chargement ou la version du jeu et réessayez. Sauvegarde conservée.';
@@ -4852,11 +4982,49 @@ resumeButton.addEventListener('click', async () => {
   }
 });
 
+// A restored tab can refresh the clock without changing any choice. Compare
+// the actual preparation, not the timestamp. A consumed save is stale too.
+function matchPreparationChanged() {
+  if (staleSideDeck) return true;
+  if (!lastMatchSave) return false;
+  let raw;
+  try { raw = localStorage.getItem(STORAGE_KEYS.activeMatch); }
+  catch { return false; } // Storage disabled. Keep the local Match playable.
+  if (!raw) return true;
+  try {
+    const saved = JSON.parse(raw);
+    return saved.controller !== lastMatchSave.controller
+      || saved.selectedDeckId !== lastMatchSave.selectedDeckId
+      || saved.aiDifficulty !== lastMatchSave.aiDifficulty;
+  } catch { return true; }
+}
+
+function showMatchConflict() {
+  if (staleSideDeck) return true;
+  if (!matchPreparationChanged()) return false;
+  staleSideDeck = true;
+  const status = document.getElementById('side-save-status');
+  status.classList.add('match-save-warning');
+  status.textContent = 'Le Match a changé dans un autre onglet. Actualisez pour reprendre sa dernière sauvegarde.';
+  const retry = document.getElementById('side-save-retry');
+  retry.textContent = 'Actualiser le Match';
+  retry.hidden = false;
+  document.getElementById('result-save-alert').textContent = status.textContent;
+  document.getElementById('result-save-alert').classList.remove('hidden');
+  sideDeckEditor.inert = firstPlayerChoice.inert = true;
+  abandonMatchBtn.disabled = clearSideSelectionBtn.disabled = true;
+  startNextDuelBtn.disabled = true;
+  startNextDuelBtn.setAttribute('aria-disabled', 'true');
+  if (activeDialog === sideDeckModal) retry.focus();
+  return true;
+}
+
 function persistMatchBetweenDuels() {
   const view = matchController?.getViewModel();
   if (selectedDuelSeries !== 'match' || view?.status !== 'between_games') {
     return false;
   }
+  if (showMatchConflict()) return false;
   const payload = {
     version: 1,
     controller: matchController.serializeCheckpoint(),
@@ -4866,6 +5034,7 @@ function persistMatchBetweenDuels() {
     savedAt: Date.now()
   };
   const saved = writeStoredValue(STORAGE_KEYS.activeMatch, JSON.stringify(payload));
+  if (saved) lastMatchSave = payload;
   // Persist the warning independently of transient card/selection feedback.
   const status = document.getElementById('side-save-status');
   status.classList.toggle('match-save-warning', !saved);
@@ -4878,13 +5047,28 @@ function persistMatchBetweenDuels() {
 }
 
 function clearPersistedMatch() {
-  removeStoredValue(STORAGE_KEYS.activeMatch);
+  if (!matchPreparationChanged()) removeStoredValue(STORAGE_KEYS.activeMatch);
+  lastMatchSave = null;
+  if (staleSideDeck) {
+    staleSideDeck = false;
+    sideDeckEditor.inert = firstPlayerChoice.inert = false;
+    abandonMatchBtn.disabled = clearSideSelectionBtn.disabled = false;
+    document.getElementById('side-save-retry').textContent = 'Réessayer la sauvegarde';
+    document.getElementById('result-save-alert').textContent = 'Match non sauvegardé. Gardez cette page ouverte et réessayez dans le Side Deck.';
+  }
   document.getElementById('result-save-alert').classList.add('hidden');
   document.getElementById('side-save-retry').hidden = true;
 }
 
 document.getElementById('side-save-retry').addEventListener('click', () => {
   if (activeDialog !== sideDeckModal) return;
+  if (staleSideDeck) {
+    returnToConfiguration();
+    duelStatistics = readDuelStatistics();
+    renderDuelStatistics();
+    if (!restorePersistedMatchBetweenDuels()) showSavedDuel();
+    return;
+  }
   if (matchClock?.expired) { finishMatchAtTime(); return; }
   if (persistMatchBetweenDuels()) document.getElementById('side-save-status').focus();
 });
@@ -4948,6 +5132,7 @@ function syncMatchClock(snapshot = null) {
 function finishMatchAtTime() {
   const view = matchController?.getViewModel();
   if (view?.tournamentPolicy !== 'TCG_EU_SWISS' || !['active', 'between_games'].includes(view.status)) return false;
+  if (showMatchConflict()) { stopMatchClock(); return false; }
   const result = matchController.endMatchAtTime();
   clearDuelSave();
   updateMatchScoreboard();
@@ -5001,6 +5186,7 @@ function restorePersistedMatchBetweenDuels() {
       if (!payload.clock) throw new Error('Le chronomètre du Match sauvegardé est absent.');
       new TCGMatchClock({ snapshot: payload.clock });
     }
+    lastMatchSave = payload;
     matchController = restored;
     pendingMatchLaunch = null;
     selectedDuelSeries = 'match';
@@ -5078,6 +5264,11 @@ function returnToConfiguration({ announce = false } = {}) {
     matchStatus.classList.add('hidden');
   }
   resetBtn.textContent = 'ABANDONNER LE DUEL';
+  // Neither suspension nor switching tabs should leave old hands and
+  // inspections visible through the translucent configuration dialog.
+  updateInspector(null);
+  document.querySelectorAll('#player-hand, .card-zone, #log-content, #extra-deck-list, #public-zone-list, #decision-options, #side-deck-editor')
+    .forEach(element => element.replaceChildren());
   updateModeControls();
   openDialog(startModal, document.querySelector('.deck-choice-card.active') || startBtn);
   if (announce) announceStatus('Retour à la configuration. Le Duel actif est fermé.');
@@ -5099,9 +5290,14 @@ function abandonCurrentDuel() {
 }
 
 window.addEventListener('beforeunload', event => {
-  if (!activeDuelInProgress && document.getElementById('side-save-retry').hidden) return;
+  if (!activeDuelInProgress && (document.getElementById('side-save-retry').hidden || staleSideDeck)) return;
   event.preventDefault();
   event.returnValue = '';
+});
+
+window.addEventListener('storage', event => {
+  if ((event.key === null || event.key === STORAGE_KEYS.activeMatch)
+    && matchController?.getViewModel().status === 'between_games') showMatchConflict();
 });
 
 window.addEventListener('pagehide', () => {
@@ -5126,7 +5322,7 @@ function renderSideDeckEditor() {
     scroll.set(list.dataset.section, list.scrollTop);
   }
   const canEdit = button => {
-    if (!sideDeckEditor.contains(button) || sideDeckDraft !== draft
+    if (staleSideDeck || !sideDeckEditor.contains(button) || sideDeckDraft !== draft
       || !matchController?.getViewModel().actions.canEditSideDeck) return false;
     if (matchClock?.expired) { finishMatchAtTime(); return false; }
     return true;
@@ -5384,6 +5580,7 @@ function updateNextDuelButtonState() {
   if (!startNextDuelBtn || !view?.nextDuel) return;
   const order = document.getElementById('side-deck-order');
   if (order) order.textContent = matchController.getScoreboard().next;
+  if (staleSideDeck) return;
   startNextDuelBtn.disabled = view.nextDuel.firstPlayerDecisionRequired;
   startNextDuelBtn.setAttribute(
     'aria-disabled',
@@ -5395,7 +5592,7 @@ function openSideDeckEditor() {
   let view = matchController?.getViewModel();
   if (!view || view.status !== 'between_games') return;
   updateMatchScoreboard();
-  if (matchClock?.expired) { finishMatchAtTime(); return; }
+  if (matchClock?.expired && finishMatchAtTime()) return;
 
   if (view.nextDuel.randomDecisionRequired) {
     view = matchController.recordRandomMethodWinner(chooseRandomParticipant());
@@ -5434,7 +5631,7 @@ function openSideDeckEditor() {
 
   renderSideDeckEditor();
   updateNextDuelButtonState();
-  const initialFocus = editorModel.draftDeck.sideDeck.length > 0
+  const initialFocus = staleSideDeck ? document.getElementById('side-save-retry') : editorModel.draftDeck.sideDeck.length > 0
     ? sideDeckEditor.querySelector('.side-deck-card')
     : (
       document.querySelector('input[name="next-first-player"]:not(:disabled)')
@@ -5445,7 +5642,7 @@ function openSideDeckEditor() {
 
 nextFirstPlayerInputs.forEach(input => {
   input.addEventListener('change', () => {
-    if (!input.checked || !matchController) return;
+    if (!input.checked || !matchController || staleSideDeck) return;
     if (matchClock?.expired) { finishMatchAtTime(); return; }
     try {
       matchController.chooseFirstPlayer('player', input.value);
@@ -5486,6 +5683,7 @@ abandonMatchBtn?.addEventListener('click', () => {
 
 async function startNextDuel() {
   if (!matchController?.getViewModel().actions.canStartNextDuel || !sideDeckDraft) return;
+  if (showMatchConflict()) return;
   if (matchClock?.expired) { finishMatchAtTime(); return; }
   const staged = matchController.stageSideDeck('player', sideDeckDraft);
   if (!staged.valid) {
@@ -5510,6 +5708,7 @@ async function startNextDuel() {
     const controller = matchController;
     const checkpoint = controller.toJSON();
     persistMatchBetweenDuels();
+    if (staleSideDeck) return;
     const prepared = controller.prepareNextDuel();
     if (!prepared.valid) {
       sideDeckFeedback.textContent = prepared.issues.map(issue => issue.message).join(' ');
@@ -5533,7 +5732,7 @@ async function startNextDuel() {
     } finally {
       if (!started && controller === matchController && pendingMatchLaunch === prepared.launch
         && duelLaunchGeneration === launchGeneration && controller.getViewModel().status === 'active') {
-        if (matchClock?.expired) { finishMatchAtTime(); return; }
+        if (matchClock?.expired && finishMatchAtTime()) return;
         duelLaunchGeneration += 1;
         game?.dispose?.();
         game = null;
@@ -5541,7 +5740,7 @@ async function startNextDuel() {
         stopHologramHum();
         controller.restore(checkpoint);
         openSideDeckEditor();
-        sideDeckFeedback.textContent = 'Le Duel n’a pas pu démarrer. Vos échanges et votre choix sont conservés. Réessayez.';
+        if (!staleSideDeck) sideDeckFeedback.textContent = 'Le Duel n’a pas pu démarrer. Vos échanges et votre choix sont conservés. Réessayez.';
       }
     }
   } catch (error) {
@@ -5747,11 +5946,16 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
     restartBtn.textContent = 'RECOMMENCER';
   }
 
-  cityReturn.classList.toggle('hidden', !cityTicket);
-  restartBtn.classList.toggle('hidden', Boolean(cityTicket));
+  cityReturn.classList.toggle('hidden', !cityTicket&&!clubMatch);
+  const place=cityEntry(activeCampaignMissionId)?.venue;
+  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
+  restartBtn.classList.toggle('hidden', Boolean(cityTicket||clubMatch));
   document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
-  if (cityTicket) {
+  if (clubMatch) {
+    if(markConstruction(circuit,clubMatch.trial.id,result.winner))saveCircuit();
+    gameoverText.textContent+=' Club · '+clubMatch.trial.name+' · '+(result.winner==='player'?'Victoire enregistrée.':'Deck validé. Revanche disponible.')+' '+cityWarning;
+  } else if (cityTicket) {
     cityTicket.summary = settle(circuit,{id:activeCampaignMissionId,resultId:campaignResultId,...cityTicket},result.winner || 'draw',campaignTracker?.snapshot(game))
       || 'Résultat déjà enregistré ou incompatible.';
     saveCircuit();
@@ -5774,7 +5978,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
   syncPendingDecisionControls();
   endTurnBtn?.classList.add('hidden');
   pendingAction = null;
-  openDialog(gameoverModal, cityTicket ? cityReturn : restartBtn);
+  openDialog(gameoverModal, cityTicket||clubMatch ? cityReturn : restartBtn);
   announceStatus(`${gameoverTitle.textContent}. ${gameoverText.textContent}`);
 }
 
@@ -5951,6 +6155,7 @@ function handleGameAnimations(event) {
   if (event.nativeAttackId && ['attack-direct', 'attack-monster'].includes(event.type)) return;
   if (event.type === 'attack-impact') {
     if (!event.nativeAttackId || event.nativeBattleConfirmed !== true || typeof event.direct !== 'boolean') return;
+    scoreStrike(event);
     event = { ...event, type: event.direct ? 'attack-direct' : 'attack-monster' };
   }
   const boardEl = document.getElementById('duel-board');

@@ -1,4 +1,6 @@
 import { valleys } from '../content/StarValley.js';
+import { applyLifeDisplay } from './DuelLifeDisplay.js';
+import { allVenues } from '../content/StarCircuit.js';
 
 // One local shot of the venue, no HTML, hand or log. It lives for the
 // current Duel only. A transferred file never supplies pixels or a URL.
@@ -110,8 +112,35 @@ function releaseStage(token){
 }
 
 function resetSite(field){
+  const app=field.closest?.('.app-container');
+  app?.classList.remove('venue-board');
+  if(app?.dataset)delete app.dataset.venueStrike;
+  if(app?.dataset)delete app.dataset.duelDisplay;
+  app?.style.removeProperty('--rival-column');
   field.style.removeProperty('--duel-venue');
   delete field.dataset.campaignSite;
+  delete field.dataset.campaignRole;
+}
+
+// Do not react to a declaration, a replayed target choice or a negated
+// attack. Damage has its own expression driven by the public LP change.
+export function scoreStrike(event){
+  const owner=active;
+  if(!owner?.app?.dataset||event.type!=='attack-impact'||!event.nativeAttackId||
+     event.nativeBattleConfirmed!==true||typeof event.direct!=='boolean'||
+     !['player','opponent'].includes(event.attackerSide))return;
+  clearTimeout(owner.strike);
+  owner.app.dataset.venueStrike=event.attackerSide;
+  owner.strike=setTimeout(()=>{delete owner.app.dataset.venueStrike;},820);
+}
+
+// Use the actors the player met at this particular table. A borrowed
+// Deck, a return trip or a different location number never changes a face.
+export function scoreRole(mission){
+  const venue=mission.venue?.heat?.island?allVenues[0]:
+    mission.venue||allVenues.find(v=>v.id===mission.id);
+  const role=venue?.host??venue?.index;
+  return Number.isInteger(role)&&role>=0&&role<allVenues.length?role:null;
 }
 
 export function clearVenue(field){
@@ -119,6 +148,8 @@ export function clearVenue(field){
   active=null;
   pending=null;
   if(old){
+    clearTimeout(old.strike);
+    old.lifetime.abort();
     releaseStage(old);
     if(old.url)URL.revokeObjectURL(old.url);
     if(old.field!==field)resetSite(old.field);
@@ -126,13 +157,80 @@ export function clearVenue(field){
   resetSite(field);
 }
 
+// A venue may own a short-lived close-up in addition to the board
+// photograph. Each has its own canvas and GPU resources. Both use the
+// same trusted local location, even for an island heat or a resumed Duel.
+async function loadStage(owner,ticket,canvas,reduced,mode){
+  const {mission,context,city,islandHeat}=owner;
+  const valid=()=>active===owner&&!ticket.disposed;
+  let point=city,state;
+  if(city){
+    const {createCityStage}=await import('./StarCityStage.js');
+    if(!valid())return;
+    ticket.scene=createCityStage(canvas,context.circuit,reduced,mode);
+  }else{
+    const [{createBeaconStage},{TRAVEL_KEY,travelState,posts,nextPost}]=await Promise.all([
+      import('./BeaconStage.js'),import('../content/BeaconStory.js')
+    ]);
+    if(!valid())return;
+    state=travelState(context.read(TRAVEL_KEY,null),context.progress);
+    point=islandHeat?posts[0]:posts.find(p=>p.id===mission.id);
+    if(!point)return;
+    ticket.scene=createBeaconStage(canvas,nextPost(context.progress).index??posts.length,state.found,reduced,mode);
+  }
+  if(!ticket.scene)return;
+  await ticket.scene.ready(point);
+  return valid()?{point,state}:null;
+}
+
+export function venuePerspective(){
+  const owner=active;
+  if(!owner?.context)return null;
+  const {signal}=owner.lifetime;
+  return {
+    label:owner.mission.venue?.title||owner.mission.title||'Duel de campagne',
+    signal,
+    async open(canvas,reduced,stop,purpose='combat'){
+      if(stop.aborted||signal.aborted)return;
+      const ticket={};
+      function dispose(){
+        ticket.disposed=true;
+        releaseStage(ticket);
+        stop.removeEventListener('abort',dispose);
+        signal.removeEventListener('abort',dispose);
+      }
+      signal.addEventListener('abort',dispose);
+      stop.addEventListener('abort',dispose);
+      try{
+        const table=purpose==='table';
+        const view=await loadStage(owner,ticket,canvas,reduced,table?'eco':undefined);
+        if(view&&ticket.scene&&table)return (camera,w,h,lp)=>ticket.scene?.perspective(view.point,view.state,camera,w,h,lp);
+        if(view&&ticket.scene)return (take,t,dt)=>ticket.scene?.combat(view.point,view.state,take,t,dt);
+      }catch{ /* Target selection also works with the printed cards. */ }
+      dispose();
+    }
+  };
+}
+
 export async function showVenue(field,mission,context) {
   const shot=pending;
   clearVenue(field);
   if(!mission)return;
-  const token=active={field};
-  const city=mission.venue;
-  field.dataset.campaignSite=!city?'coast':city.valley?'valley':city.district===1?'harbour':city.district===2?'garden':'centre';
+  const islandHeat=mission.venue?.heat?.island;
+  const city=islandHeat?null:mission.venue;
+  const token=active={field,mission,context,city,islandHeat,lifetime:new AbortController()};
+  const app=field.closest?.('.app-container');
+  const role=scoreRole(mission);
+  if(app&&role!==null){
+    token.app=app;
+    field.dataset.campaignRole=String(role);
+    app.classList.add('venue-board');
+    if(typeof applyLifeDisplay==='function')applyLifeDisplay(app);
+    app.style.setProperty('--rival-column',role*100/12+'%');
+  }
+  field.dataset.campaignSite=!city?'coast':city.flight||city.locator?.air?'airship':city.locator?.tower?'tower':
+    city.locator?.double?'aquarium':city.locator?.index===0?'clock':city.valley?'valley':
+      city.district===1?'harbour':city.district===2?'garden':'centre';
   try{
     let blob=shot?.id===mission.id?await shot.blob:null;
     // A restart from the menu, a resumed Duel and an import have no
@@ -141,24 +239,9 @@ export async function showVenue(field,mission,context) {
       const canvas=document.createElement('canvas');
       token.gl=canvas.getContext('webgl2',{antialias:false});
       if(!token.gl)return;
-      let point=city,state;
-      if(city){
-        const {createCityStage}=await import('./StarCityStage.js');
-        if(active!==token)return;
-        token.scene=createCityStage(canvas,context.circuit,true,'eco');
-      }else{
-        const [{createBeaconStage},{TRAVEL_KEY,travelState,posts,nextPost}]=await Promise.all([
-          import('./BeaconStage.js'),import('../content/BeaconStory.js')
-        ]);
-        if(active!==token)return;
-        state=travelState(context.read(TRAVEL_KEY,null),context.progress);
-        point=posts.find(p=>p.id===mission.id);
-        if(!point)return;
-        token.scene=createBeaconStage(canvas,nextPost(context.progress).index??posts.length,state.found,true,'eco');
-      }
-      await token.scene.ready();
-      if(active!==token)return;
-      const encoded=token.scene.venuePhoto(point,state);
+      const view=await loadStage(token,token,canvas,true,'eco');
+      if(!view||active!==token)return;
+      const encoded=token.scene.venuePhoto(view.point,view.state);
       // toBlob has already copied the frame. Do not retain the detached
       // stage or its GPU resources while the browser encodes that copy.
       releaseStage(token);

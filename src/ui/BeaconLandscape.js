@@ -1,10 +1,11 @@
 import * as T from 'three';
+import { campaignSurfaces } from './CampaignSurfaces.js';
 import { coastalTowns,gulls,cascade } from './BeaconIsles.js';
 import { passages } from './BeaconPassages.js';
 import { visibleBatches } from './StarArchitecture.js';
 import { horizon,headlands,saltPatina } from './BeaconWeather.js';
 import { paintCourts, rearOffset } from './BeaconCourts.js';
-import { leafSpray,canopy } from './BeaconFoliage.js';
+import { islandGarden } from './BeaconFoliage.js';
 import { wharves,balustrade,passengerLanding } from './BeaconWharves.js';
 import { ferry } from './BeaconFleet.js';
 import { citySigns } from './StarCitySigns.js';
@@ -188,7 +189,8 @@ function paving() {
   return tex;
 }
 
-export function buildLandscape(scene, time, wins, found, obstacles, eco=false, exhibits) {
+export function buildLandscape(scene, time, wins, found, obstacles, eco=false, exhibits, ultra=false, probes=null,terraces=null,reduced=false) {
+  const finishSurface=campaignSurfaces({eco,ultra});
   const phase=lightAt(wins);
   const {night,sun}=phase;
   const sky = horizon(scene,time,phase,eco);
@@ -202,11 +204,13 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
   const dark=0x202c46, light=0xc6b89e, gold=0xcf8840, lamp=0xffd285;
   const metal = new T.MeshStandardMaterial({roughness:.65,metalness:.18,flatShading:true});
   saltPatina(metal,sky.material.uniforms,eco);
+  finishSurface(metal,'enamel');
+  probes?.apply(metal);
   const lit = new T.MeshBasicMaterial({toneMapped:false});
-  const spray=leafSpray();
-  const leaves=canopy(time,sky.material.uniforms.weather,eco);
-  const twigs=canopy(time,sky.material.uniforms.weather,eco,true);
+  const garden=islandGarden(scene,sky.material.uniforms,eco,reduced,put);
+  const {spray,twigs,wood,leaves}=garden;
   function put(shape,color,x,y,z,w,h,d,az=0,tilt=0,roll=0,material=metal) {
+    if(material===lit||material===metal)probes?.add(x,y,z,w,h,d,az,color,material===lit,shape!==box);
     if(material===lit&&y>.8&&y<18&&(shape===shard||shape===pillar||shape===box&&w<.39&&h>.16))
       lights.point(x,y,z,color,Math.min(3.2,1.1+2*w));
     transform.position.set(x,y,z);
@@ -217,7 +221,7 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     const set=batches.get(shape);
     if (!set.has(material)) set.set(material,[]);
     const radius=(shape===box?.5:1)*Math.hypot(w,h,d);
-    const shade=material===metal&&shape!==stone&&h>.33&&Math.max(w,d)>.24;
+    const shade=material===wood&&w>.17||material===metal&&shape!==stone&&h>.33&&Math.max(w,d)>.24;
     // Leave the spires, skyline and suspended spans in the distant panorama.
     const skyline=Math.hypot(x,z+14)>69;
     const size=Math.max(w,h,d);
@@ -226,14 +230,15 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     if(material===lit&&shape!==box)range=Math.max(range,79);
     // Keep silhouettes and handrails together even on the portrait
     // fly-over. Fine leaves and studs are smaller than one pixel up there.
-    if(material===leaves&&size>.84)range=260;
+    if((material===wood||material===leaves)&&size>.84)range=260;
     if(material===metal&&size>2.41)range=260;
-    if(shape===spray)range=eco?20:29;
+    if(shape===spray)range=(eco?14:21)+size*(eco?5:7);
     set.get(material).push({x,y,z,shade,radius,range,matrix:transform.matrix.clone(),color:new T.Color(color)});
   }
-  const shapes={pillar,cone,shard,stone,box,spray};
+  const shapes={pillar,cone,shard,stone,box};
   function add(shape,color,x,y,z,w,h,d,az,tilt,roll,glow=false,breeze=false){
-    put(shapes[shape],color,x,y,z,w,h,d,az,tilt,roll,shape==='spray'?twigs:glow?lit:breeze?leaves:metal);
+    if(breeze||shape==='spray'||shape==='bough')return garden.plant(shape,color,x,y,z,w,h,d,az,tilt,roll);
+    put(shapes[shape],color,x,y,z,w,h,d,az,tilt,roll,glow?lit:metal);
   }
   wharves(add,eco);
   passengerLanding(add,signs.addLabel,eco,obstacles);
@@ -261,41 +266,7 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
   }
   function tree(x,z,s,palette,region) {
     obstacles.push({x,z,r:1.55*s});
-    put(pillar,0x39263a,x,s,z,.22*s,2.8*s,.26*s,0,0,-.17);
-    const bloom=[0xffbd5a,0x9acf67,0xffb0d7][region];
-    for(let i=0;i<3;i++){
-      const a=i*2.09;
-      put(box,i%2?0x9e6643:0x684139,x+.19*Math.cos(a),s*.61,z+.19*Math.sin(a),
-        .145*s,1.52*s,.135*s,-a,0,.24);
-      put(spray,bloom,x+.32*Math.cos(a),s*.62,z+.34*Math.sin(a),.64,.52,.62,a,0,.24,twigs);
-    }
-    for(let i=0;i<4;i++) {
-      const t=i*2.4, r=s*(i===0?0:1.04), y=(i===0?3.7:2.4+random()*.66)*s;
-      put(pillar,0x482337,x+Math.sin(t)*r*.58,y*.72,z+Math.cos(t)*r*.58,.1*s,1.65*s,.11*s,t,.86);
-      if(i){
-        const bx=x+Math.sin(t)*r*.86,bz=z+Math.cos(t)*r*.86;
-        put(box,0x624239,bx,y*.78,bz,.115*s,.88*s,.112*s,t+.54,.47);
-        put(spray,bloom,bx,y*.67,bz,.93,.84,.91,t,.24,.14,twigs);
-      }
-      for(let j=0;j<(eco?2:4);j++) {
-        const c=palette[j%3];
-        const px=x+Math.sin(t)*r+(random()-.5)*s*1.6;
-        const py=y+random()*s*.5,pz=z+Math.cos(t)*r+(random()-.5)*s*1.6;
-        const w=(.55+random()*.65)*s,h=s*(.42+.4*random());
-        const pine=region===1;
-        put(stone,c,px,py,pz,w,h*(pine?1.39:1),s*.86,random(),random()*.25,0,leaves);
-        if(pine)put(cone,c,px,py+.53*s,pz,w*.86,h*1.91,s*.73,t,.12,0,leaves);
-        const angle=t+j*1.51;
-        const tip=py+h*(pine?1.17:.51);
-        put(spray,j%2?c:bloom,px,tip,pz,w*1.32,s*(pine?1.15:.77),s*1.18,angle,.21,.17,twigs);
-        if(eco)continue;
-        for(let l=0;l<2;l++){
-          const a=angle+l*Math.PI;
-          put(spray,l?palette[(j+l)%3]:bloom,px+Math.sin(a)*w*.77,py-h*.24,pz+Math.cos(a)*s*.68,
-            w*.96,s*.73,s*.85,a,pine?.86:1.04,.18,twigs);
-        }
-      }
-    }
+    garden.tree(x,z,s,palette,region,random);
   }
   headlands(scene,eco);
   // Retain a deterministic ring of villages below the two ranges.
@@ -330,11 +301,16 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     bumpMap:eco?null:pavingMap,bumpScale:.036,metalnessMap:eco?null:pavingMap});
   const bright = color => new T.MeshBasicMaterial({color,toneMapped:false});
   const rings = [];
+  const flagstones=[];
   for (const [index,{x,z,color}] of islands.entries()) {
-    const terrace=new T.Mesh(deck,floor.clone());
+    const terrace=new T.Mesh(deck,finishSurface(floor.clone(),'stone'));
+    flagstones.push(terrace.material);
+    probes?.apply(terrace.material);
     terrace.material.color.setHex([0xfff3e7,0xa6ecea,0xd3c2ff][index]);
     terrace.receiveShadow=true;
-    terrace.position.set(x,0,z); scene.add(terrace);
+    terrace.position.set(x,0,z);
+    if(terraces)terraces.add(terrace,sky.material.uniforms.weather);
+    else scene.add(terrace);
     put(pillar,dark,x,-2.18,z,19.2,4.26,19.2);
     const palette = [[0xec5a2e,0xfcb23d,0xc83536],[0x21736b,0x5bb685,0x92c864],[0x874e9e,0xe68ec0,0xb85c8d]][index];
     for(let i=0;i<80;i++) {
@@ -472,17 +448,15 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     groups.push({geometry,material,list,name:'Beacon · '+geometry.type,receiveShadow:material!==lit});
   }
   const visible=visibleBatches(scene,groups);
+  probes?.build();
   batches.clear();
-  const points=new T.BufferGeometry();
-  const coords=Float32Array.from({length:2100},(_,i)=>i%3===1?random()*9:random()*96-48);
-  points.setAttribute('position',new T.BufferAttribute(coords,3));
-  const pollen = new T.Points(points,new T.PointsMaterial({color:0xffe6a3,size:.042,transparent:true,opacity:.8,depthWrite:false}));
-  scene.add(pollen);
+  const pollen=garden.finish();
   const shade=(day,blue)=>new T.Color(day).lerp(new T.Color(blue),night);
   scene.fog=new T.FogExp2(shade(0xcd8174,0x293867),.014);
   const ambient=new T.HemisphereLight(shade(0xfff0ff,0x899fdb),shade(0x9fafce,0x7d74b9),1.6-.42*night);
   scene.add(ambient);
   const key=new T.DirectionalLight(shade(0xffd6a0,0x8ac3ed),3.3-1.44*night);
+  key.name='Soleil du détroit';
   const lighting=sky.material.uniforms;
   const dusk=sun.clone(),rise=new T.Vector3(-.49,.251,-1).normalize();
   const mist=scene.fog.color.clone(),sunset=key.color.clone(),upper=ambient.color.clone();
@@ -490,7 +464,7 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
   key.position.set(sun.x*52,47-night*15,sun.z*52);
   // One moving fill instead of twelve point lights with identical falloff.
   const lantern = new T.PointLight(0xffb35a,night*26,12,2);
-  if(night) scene.add(lantern);
+  scene.add(lantern);
   key.castShadow=true;
   key.shadow.mapSize.set(1536,1536);
   Object.assign(key.shadow.camera,{left:-58,right:58,top:58,bottom:-58,far:180});
@@ -524,27 +498,61 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     buoy.updateMatrix();
     signals.setMatrixAt(i,buoy.matrix);
   }
-  return function animate(camera,t,ending,dawn=0,aerial=false,height=720,level=0) {
+  const cloudTint=new T.Color(0x8997ae),faint=new T.Color(0xc9d8e6);
+  const daylight=new T.Color(0xcce7ff),warm=new T.Color(0xffedd7),twilight=new T.Color(0x293867);
+  const midnight=new T.Color(0x899fdb),groundNight=new T.Color(0x7d74b9);
+  const rimNight=new T.Color(0xe5ccff),keyNight=new T.Color(0x8ac3ed);
+  return function animate(camera,t,ending,dawn=0,aerial=false,height=720,level=0,shadows=level<3,weather=null) {
     scene.fog.density=aerial ? (camera.aspect<.82 ? .0032 : .0065) : .014;
-    key.castShadow=!eco&&level<3;
+    key.castShadow=!eco&&shadows;
     visible(camera,key.castShadow,level);
-    glow(height,camera,night*(1-dawn));
+    const manual=weather?.manual;
+    const dark=manual?weather.night:night*(1-dawn);
+    const overcast=weather?.clouds||0;
+    glow(height,camera,dark);
     flock(t);
-    if(lighting.dawn.value!==dawn) {
+    if(manual){
+      const a=(weather.minute-360)*Math.PI/720;
+      const high=T.MathUtils.smoothstep(Math.sin(a),.04,.64);
+      const vertical=.107+Math.max(0,Math.sin(a))*.81+dark*.26;
+      sun.set(-Math.cos(a)*.94,vertical,-.812+.073*Math.cos(a)).normalize();
+      lighting.dawn.value=weather.dawn;
+      lighting.night.value=dark;
+      lighting.noon.value=high;
+      scene.fog.color.setHex(0xcd8174).lerp(haze,weather.dawn).lerp(daylight,high).lerp(twilight,dark);
+      ambient.color.setHex(0xfff0ff).lerp(haze,weather.dawn).lerp(daylight,high).lerp(faint,.18);
+      ambient.color.lerp(midnight,dark);
+      ambient.groundColor.setHex(0x9fafce).lerp(sand,weather.dawn).lerp(groundNight,dark);
+      rim.color.setHex(0xffead5).lerp(cool,high).lerp(rimNight,dark);
+      key.color.setHex(0xffb378).lerp(morning,weather.dawn).lerp(warm,high).lerp(keyNight,dark);
+    }else{
       lighting.dawn.value=dawn;
       lighting.night.value=night*(1-dawn);
+      lighting.noon.value=0;
       sun.lerpVectors(dusk,rise,dawn).normalize();
       scene.fog.color.lerpColors(mist,haze,dawn);
       ambient.color.lerpColors(upper,haze,dawn);
       ambient.groundColor.lerpColors(low,sand,dawn);
-      ambient.intensity=1.6-.42*lighting.night.value;
       rim.color.lerpColors(bounce,cool,dawn);
-      rim.intensity=1.08+lighting.night.value*.22;
       key.color.lerpColors(sunset,morning,dawn);
-      key.intensity=3.3-1.44*lighting.night.value;
-      key.position.set(sun.x*52,47-lighting.night.value*15,sun.z*52);
-      lantern.intensity=lighting.night.value*26;
     }
+    lighting.overcast.value=overcast;
+    lighting.rainfall.value=weather?.rain||0;
+    scene.fog.color.lerp(cloudTint,overcast*(.76-.53*dark));
+    scene.fog.density+=.0081*overcast;
+    ambient.intensity=1.6-.42*dark;
+    rim.intensity=1.08+dark*.22;
+    key.color.lerp(faint,overcast*.77);
+    key.intensity=(3.3-1.44*dark)*(1.-overcast*.47);
+    key.position.set(sun.x*52,manual?17+sun.y*48:47-dark*15,sun.z*52);
+    lantern.intensity=dark*26;
+    const wet=weather?.wet||0;
+    for(const stone of flagstones){
+      stone.roughness=.68-wet*.419;
+      stone.metalness=.11+.147*wet;
+    }
+    pollen(camera,level);
+    metal.roughness=.65-.182*wet;
     signals.visible=ending==='tide' && dawn<1;
     goldBeam.visible=ending==='dawn' && dawn<1;
     goldBeam.material.opacity=.72*(1-dawn);
@@ -572,7 +580,6 @@ export function buildLandscape(scene, time, wins, found, obstacles, eco=false, e
     sky.position.copy(camera.position);
     lantern.position.copy(camera.position);
     lantern.position.y+=1;
-    pollen.position.set(Math.sin(t*.13)*2,Math.cos(t*.3)*.65,-13);
     rings.forEach((g,i)=>{g.rotation.y=t*.43+i; g.rotation.z=Math.sin(t*.6)*.23;});
   };
 }

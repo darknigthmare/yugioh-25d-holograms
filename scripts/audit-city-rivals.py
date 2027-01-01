@@ -57,7 +57,9 @@ def exercise(browser, url, output, width, height, flat, fixtures):
         page.reload(wait_until='domcontentloaded')
         page.click('#btn-city')
         check('map' if flat else 'walk')
-        if not flat:cmd('account')
+        if not flat:
+            shot('ville')
+            cmd('account')
         cmd('rivals');check('rivals')
         assert panel.locator('[data-city^=meet-]').count()==12
         for slot in ['night','sunset','day']:
@@ -69,7 +71,8 @@ def exercise(browser, url, output, width, height, flat, fixtures):
         shot('agenda')
         cmd('map');check('map')
         menu=panel.locator('[name=city-destination]')
-        assert menu.locator('option').count()==61
+        assert menu.locator('optgroup[label="Combats de rue"] option').count()==12
+        assert menu.locator('option').count()==69
         menu.select_option(label='Cadet de la salle')
         assert panel.locator('.city-trip output').inner_text()=='Sur place'
         cmd('follow-route')
@@ -81,7 +84,15 @@ def exercise(browser, url, output, width, height, flat, fixtures):
             if not i:shot('ami')
             cmd('spar');check('spar-choice')
             if not i:
-                cmd('strike-'+str(1-target[i]));check('sparring')
+                if width==1280:
+                    page.keyboard.press('ArrowRight')
+                    assert page.evaluate('document.activeElement.dataset.city')=='strike-1'
+                    page.keyboard.press('ArrowLeft')
+                    assert page.evaluate('document.activeElement.dataset.city')=='strike-0'
+                    page.keyboard.press(str(2-target[i]))
+                else:
+                    cmd('strike-'+str(1-target[i]))
+                check('sparring')
                 assert 'Autre cible' in panel.inner_text()
                 assert read().get('sparring',[])==s.get('sparring',[])
                 shot('echec')
@@ -90,7 +101,12 @@ def exercise(browser, url, output, width, height, flat, fixtures):
                 assert panel.locator('.lane-card b').all_text_contents()==['Gardien Celtique']*3
                 assert panel.locator('.lane-card').evaluate_all("a=>a.map(v=>v.dataset.facing)")==['defense','attack','attack']
             if i in (0,1,7,9):shot('choix-'+str(i))
-            cmd('strike-'+str(target[i]));check('sparring')
+            if width==1280:
+                page.keyboard.press('ArrowRight' if target[i] else 'ArrowLeft')
+                page.keyboard.press('Enter')
+            else:
+                cmd('strike-'+str(target[i]))
+            check('sparring')
             assert 'Signature obtenue' in panel.inner_text()
             progress.append(i)
             current=read()
@@ -101,6 +117,13 @@ def exercise(browser, url, output, width, height, flat, fixtures):
                     cmd('street-replay');check('sparring')
                 page.wait_for_timeout(2250 if not reduced else 80)
                 shot('impact')
+                if not flat:
+                    cmd('street-angle')
+                    assert panel.locator('[data-projection=print]').is_visible()
+                    shot('cartes')
+                    cmd('street-angle')
+                    assert panel.locator('[data-projection=street]').is_visible()
+                    assert read()==current
                 cmd('spar')
                 cmd('strike-'+str(target[i]));check('sparring')
                 assert read()==current

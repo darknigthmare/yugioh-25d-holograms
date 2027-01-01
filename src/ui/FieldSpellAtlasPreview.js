@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skyLight } from './SkyRadiance.js';
 import { FIELD_GEOMETRY_THREE } from './FieldGeometryThree.js';
 import { createFieldEnvironmentGeometry, disposeFieldEnvironmentGeometry } from './FieldEnvironmentGeometry.js';
 
@@ -10,6 +11,7 @@ export class FieldSpellAtlasPreview {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.domElement.setAttribute('aria-label', 'Aperçu tridimensionnel du Terrain');
     this.renderer.domElement.setAttribute('role', 'img');
     container.append(this.renderer.domElement);
@@ -19,6 +21,8 @@ export class FieldSpellAtlasPreview {
     this.scene.add(new THREE.HemisphereLight('#f4f7ff', '#333028', 2.1));
     const sun = new THREE.DirectionalLight('#ffffff', 2.4);
     sun.position.set(-20, 40, 25);
+    this.radiance=skyLight(this.scene,{gain:.64,canvas:this.renderer.domElement});
+    this.radiance?.update(sun.position,0,false,true);
     this.scene.add(sun);
     this.geometry = createFieldEnvironmentGeometry(FIELD_GEOMETRY_THREE, environment);
     this.scene.add(this.geometry);
@@ -74,6 +78,7 @@ export class FieldSpellAtlasPreview {
   dispose() {
     if (!this.renderer) return;
     this.resize.disconnect();
+    this.radiance?.dispose();
     for (const [event, handler] of [['pointerdown', this.onDown], ['pointermove', this.onMove], ['pointerup', this.onUp], ['pointercancel', this.onUp]]) this.container.removeEventListener(event, handler);
     disposeFieldEnvironmentGeometry(this.geometry);
     this.floor.geometry.dispose();

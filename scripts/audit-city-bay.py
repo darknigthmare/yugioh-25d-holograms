@@ -41,7 +41,7 @@ def exercise(browser, url, output, width, fallback=False):
             unexpected.append(request.request.url)
             request.abort()
     page.route('**/*', route)
-    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('pageerror', lambda e: errors.append((e.stack or str(e))[:700]))
     page.on('console', lambda e: errors.append(e.text[:400]) if e.type=='error'
             and not (fallback and 'webgl' in e.text.lower()) else None)
     page.on('response', lambda r: missing.append(r.url) if r.status>=400 else None)
@@ -74,6 +74,87 @@ def exercise(browser, url, output, width, fallback=False):
         if not fallback:
             cmd('map')
             view('map')
+    def construction():
+        # A full Club Duel starts from the actual album and remains
+        # independent of the tournament save, even through suspension.
+        if fallback:
+            cmd('talk')
+        cmd('walk')
+        map_open()
+        cmd('club')
+        view('club')
+        cmd('club-trials')
+        view('construction')
+        panel.locator('[data-city=build-trial-synchro]').wait_for()
+        assert panel.locator('[data-city^=build-trial-]').count()==12
+        cmd('build-trial-synchro')
+        view('builder')
+        panel.locator('.build-editor').wait_for()
+        cmd('build-review')
+        view('build-review')
+        assert not panel.locator('[data-city=build-launch]').count()
+        cmd('build-return')
+        cmd('build-packs')
+        page.locator('#se-open').wait_for()
+        assert page.locator('#sealed-modal [data-product-id=structure]').get_attribute('aria-pressed')=='true'
+        page.click('#se-open')
+        page.wait_for_function('JSON.parse(localStorage.ygo_sealed_collection_v1||"null")?.items.length>0')
+        page.click('#se-close')
+        view('builder')
+        assert 'Toutes les cartes' in panel.locator('.build-model').inner_text()
+        cmd('build-suggest')
+        def draft():
+            return page.evaluate('JSON.parse(localStorage.ygo_club_decks_v1).synchro')
+        deck=draft()
+        assert len(deck['mainDeck'])==40 and len(deck['extraDeck'])==2
+        assert panel.locator('.build-valid[data-ok=true]').is_visible()
+        shot('builder')
+        cmd('build-goal-3')
+        assert panel.locator('[data-city=build-tab-1]').get_attribute('aria-pressed')=='true'
+        assert panel.locator('.build-card').count()==1
+        shot('extra')
+        cmd('build-tab-2')
+        assert panel.locator('[data-city=build-add-83764718]').is_disabled()
+        cmd('build-tab-0')
+        cmd('build-remove-63977008')
+        assert len(draft()['mainDeck'])==39
+        cmd('build-adjust')
+        assert len(draft()['mainDeck'])==40
+        cmd('build-undo')
+        assert len(draft()['mainDeck'])==39
+        cmd('build-undo')
+        assert draft()==deck
+        cmd('build-review')
+        view('build-review')
+        shot('review')
+        cmd('build-launch')
+        label=page.locator('#campaign-duel-status:visible')
+        label.wait_for()
+        assert 'Club' in label.inner_text()
+        page.wait_for_function("""()=>{
+          const text=localStorage.ygo_active_duel_v1;
+          return text&&JSON.parse(text.slice(text.indexOf(':')+1)).club?.id==='synchro';
+        }""")
+        progress=read()
+        assert progress['construction']==['synchro'] and not progress.get('clubWins')
+        assert progress['history']==before['history']
+        page.click('#btn-settings')
+        page.click('#btn-suspend-duel')
+        page.wait_for_selector('#btn-resume-duel')
+        assert 'Club' in page.inner_text('#duel-resume-detail')
+        page.click('#btn-resume-duel')
+        label.wait_for()
+        assert 'Club' in label.inner_text()
+        page.once('dialog',lambda d:d.accept())
+        page.click('#btn-reset')
+        page.wait_for_selector('#btn-result-city:visible')
+        assert 'CLUB' in page.inner_text('#btn-result-city')
+        page.click('#btn-result-city')
+        view('construction')
+        panel.locator('[data-city=build-trial-synchro]').first.wait_for()
+        assert read()['construction']==['synchro'] and not read().get('clubWins')
+        assert read()['history']==progress['history'] and draft()==deck
+        result['club']=dict(product='structure',trial='synchro',resume=True,undo=True)
     result={'width': width, 'fallback': fallback}
     try:
         start(False)
@@ -232,6 +313,7 @@ def exercise(browser, url, output, width, fallback=False):
             assert 'herbier' in panel.inner_text().lower()
             result['crossing']=True
             shot('contact')
+        construction()
         assert not (errors or missing or unexpected), (errors,missing,unexpected)
         return result
     except Exception:

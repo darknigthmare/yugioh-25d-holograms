@@ -7,6 +7,7 @@ import {
 import { createModelScreenLod, expandModelPart, mergeModelParts } from '../src/ui/ModelScreenLod.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { createHologramPoseAnimation } from '../src/ui/HologramPoseAnimation.js';
+import { sculptor, soften } from '../src/ui/HologramSculpt.js';
 import { disposeTokenAtlasModel } from '../src/ui/TokenModelAtlasPreview.js';
 import { createDuelistAvatarModel } from '../src/ui/DuelistAvatarModels.js';
 
@@ -18,6 +19,84 @@ function batch(parts) {
 }
 
 const front = () => new OrthographicCamera(-1, 1, 1, -1, .1, 100);
+
+test('sculpted rings keep both cap fans, authored sections and a welded seam at a distance', () => {
+  const rows = [[0, 0, 0, 1], [0, .35, 0, .86], [0, 1, 0, .78]];
+  const parts = [];
+  const { sweep } = sculptor({ part: (_, geometry) => parts.push(geometry) });
+  sweep('a', 'body', '#fafafa', soften(rows), 11);
+  sweep('b', 'body', '#fdfdfd', rows.map(([x, ...rest]) => [x + 4, ...rest]), 9, { cap: false });
+  const mesh = batch(parts);
+  const full = mesh.geometry;
+  const lod = createModelScreenLod(mesh, new Vector3(), 1);
+  lod.update(front(), 160);
+  const { index, attributes: { position, color } } = mesh.geometry;
+  assert.ok(index.count < full.attributes.position.count);
+  assert.equal(color, full.attributes.color);
+  const edges = new Map(), sections = new Set();
+  const point = i => new Vector3().fromBufferAttribute(position, index.getX(i));
+  for (let i = 0; i < index.count; i += 3) {
+    const points = [point(i), point(i + 1), point(i + 2)];
+    for (let j = 0; j < 3; j++) {
+      const a = points[j], b = points[(j + 1) % 3];
+      sections.add(Number(a.y.toFixed(2)));
+      const key = [a.toArray().join(), b.toArray().join()].sort().join('/');
+      const edge = edges.get(key) || { count: 0, openEnd: a.x > 2 && a.y === b.y && (a.y === 0 || a.y === 1) };
+      edge.count++;
+      edges.set(key, edge);
+    }
+    const [a, b, c] = points;
+    // Measure against the interior, since the rim normals interpolate
+    // between the side wall and its cap on a welded mesh.
+    const inside = new Vector3(a.x > 2 ? 4 : 0, .5, 0);
+    assert.ok(b.sub(a).cross(c.sub(a)).dot(a.sub(inside)) > 0);
+  }
+  assert.deepEqual([...sections].sort(), [0, .35, 1]);
+  assert.ok([...edges.values()].some(e => e.openEnd));
+  for (const edge of edges.values()) assert.equal(edge.count, edge.openEnd ? 1 : 2);
+  lod.dispose();
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+});
+
+test('distant street actors reduce submitted triangles without breaking pose or shadow batches', () => {
+  for (const id of [91152256, 44287299, 14898066, 48305365, 15025844, 97590747, 70781052, 5053103,
+    13039848, 32452818, 46986414, 66602787, 64428736, 41392891, 88819587, 89631139, 74677422, 23995346]) {
+    const model = createHologramMonsterModel({ id }, { projection: false });
+    const lod = createModelScreenLod(model, new Vector3(), 1);
+    const saved = model.children.map(mesh => [mesh.geometry, mesh.customDepthMaterial, mesh.customDistanceMaterial]);
+    try {
+      const full = model.userData.triangleCount;
+      let low = 0;
+      const a = new Vector3(), b = new Vector3(), c = new Vector3();
+      lod.update(front(), 160);
+      for (const [k, mesh] of model.children.entries()) {
+        const [original, shadow, distance] = saved[k];
+        const { index, attributes: { position, hologramJoint, hologramSoft } } = mesh.geometry;
+        assert.equal(position, original.attributes.position);
+        assert.equal(mesh.customDepthMaterial, shadow);
+        assert.equal(mesh.customDistanceMaterial, distance);
+        low += (index ?? position).count / 3;
+        if (!index) continue;
+        for (let i = 0; i < index.count; i += 3) {
+          for (let j = 0; j < 3; j++) {
+            const corner = index.getX(i + j);
+            assert.ok(corner < position.count, id);
+            assert.equal(hologramJoint.getX(corner), hologramJoint.getX(index.getX(i)), id);
+            if (hologramSoft) assert.equal(hologramSoft.getX(corner), hologramSoft.getX(index.getX(i)), id);
+          }
+          a.fromBufferAttribute(position, index.getX(i));
+          b.fromBufferAttribute(position, index.getX(i + 1));
+          c.fromBufferAttribute(position, index.getX(i + 2));
+          assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() > 1e-18, id);
+        }
+      }
+      assert.ok(low > 0 && low < full, id);
+      lod.update(front(), 500);
+      assert.ok(model.children.every((mesh, i) => mesh.geometry === saved[i][0]));
+    } finally { lod.dispose(); disposeTokenAtlasModel(model); }
+  }
+});
 
 test('the reduced grid keeps outward winding, both poles and untouched neighbouring triangles', () => {
   const curve = new CatmullRomCurve3([new Vector3(), new Vector3(1, 1, 0), new Vector3(2, 1, .25)]);

@@ -219,7 +219,7 @@ export function coastalTowns({add,label,eco,obstacles,buildings=[]}){
       add('stone',i%2?stone:rock,px,1.28,bank+dz,3.89,h,2.19,i*.07);
       add('stone',moss,px,h+.31,bank+dz,3.49,1.48,2.24,i*.07);
       for(let j=0;j<3;j++){
-        add('cone',j%2?moss:green,px-.39,h+1.67+j*1.22,bank+dz,1.52-.31*j,3,1.44-.31*j);
+        add('cone',j%2?moss:green,px-.39,h+1.67+j*1.22,bank+dz,1.52-.31*j,3,1.44-.31*j,0,0,0,false,true);
       }
     }
     for(const [x0,y0,r] of [[spring-2.85,7.53,4.18],[spring+.08,3.78,3.04],[spring+1.48,.63,2.22]]){
@@ -241,10 +241,16 @@ export function coastalTowns({add,label,eco,obstacles,buildings=[]}){
     span([spring-.88,9.71,bank-3.6],[spring-.88,9.71,bank+3.6],9,1.41,mint,green);
     post(x,-.97,centre,6.2,5.2,rock);
     post(x,1.64,centre,6.32,.56,moss);
-    post(x,7.93,centre,1.81,13.68,oak);
+    add('bough',oak,x,7.93,centre,1.91,13.68,1.96);
     for(let j=0;j<11;j++){
       const a=j*2.4,dx=5.64*Math.sin(a),dz=4.47*Math.cos(a),h=10.72+.65*j;
-      beam([x,6+.5*j,centre],[x+dx,h,centre+dz],1.28-j*.04,oak);
+      const base=6+.5*j,r=.976-j*.034;
+      add('bough',oak,x+dx*.5,(base+h)*.5,centre+dz*.5,r,Math.hypot(dx,h-base,dz)+.5,r,
+        Math.atan2(dx,dz),Math.atan2(Math.hypot(dx,dz),h-base));
+      if(!eco){
+        add('bough',oak,x+dx*.241,3.54,centre+dz*.241,.739,4.77,.758,Math.atan2(dx,dz),-.563);
+        add('bough',oak,x+dx*.68,h-1.42,centre+dz*.68,.428,3.55,.411,a+.685,.836);
+      }
       add('stone',[jade,moss,green][j%3],x+dx,h,centre+dz,5.7,2.46,4.94,a,0,0,false,true);
       add('stone',leaf,x+dx,h+1.45,centre+dz,4.28,1.74,4.15,a,0,0,false,true);
       block(green,x+dx,h-2.67,centre+dz+2,.093,5,.095);

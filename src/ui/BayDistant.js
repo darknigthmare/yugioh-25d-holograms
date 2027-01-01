@@ -668,7 +668,7 @@ export function bayDistant(scene,{island,eco,reduced}){
     uniforms.night.value=night;
     const fade=T.MathUtils.smoothstep(distance,island?35:115,island?122:217);
     const haze=island?.145:.043+.102*T.MathUtils.smoothstep(distance,33,123);
-    uniforms.mist.value=haze+.415*fade+(rain?.25:0);
+    uniforms.mist.value=haze+.415*fade+.25*rain;
   }
   function dispose(){
     quays?.dispose();

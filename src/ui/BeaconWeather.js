@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { atmosphericLight } from './CampaignAtmosphere.js';
 import { reflectionShader,reflectionUniforms } from './BayReflection.js';
 import { islands,bridges } from '../content/BeaconStory.js';
 
@@ -39,7 +40,7 @@ export function weatherField(eco){
 
 const common=/* glsl */`
   uniform sampler2D weather;
-  uniform float time,night,dawn;
+  uniform float time,night,dawn,overcast,rainfall,noon;
   uniform vec3 sun;
   varying vec3 world;
   vec3 air(float h){
@@ -47,10 +48,14 @@ const common=/* glsl */`
     vec3 haze=mix(mix(vec3(.94,.294,.133),vec3(.86,.43,.251),dawn),vec3(.083,.092,.23),night);
     vec3 mid=mix(mix(vec3(.216,.165,.373),vec3(.137,.377,.65),dawn),vec3(.013,.031,.123),night);
     vec3 top=mix(mix(vec3(.026,.054,.191),vec3(.027,.134,.38),dawn),vec3(.003,.007,.036),night);
+    haze=mix(haze,vec3(.73,.866,.961),noon);
+    mid=mix(mid,vec3(.065,.31,.71),noon);
+    top=mix(top,vec3(.026,.132,.401),noon);
     return mix(mix(haze,mid,smoothstep(.0,.35,t)),top,smoothstep(.22,.91,t));
   }
   vec3 sunlight(){
-    return mix(mix(vec3(1.,.51,.19),vec3(1.,.753,.434),dawn),vec3(.283,.576,1.),night);
+    vec3 beam=mix(mix(vec3(1.,.51,.19),vec3(1.,.753,.434),dawn),vec3(.283,.576,1.),night);
+    return mix(beam,vec3(1.,.94,.76),noon)*(1.-.73*overcast);
   }
 `;
 const tone=/* glsl */`
@@ -60,6 +65,7 @@ const tone=/* glsl */`
 
 const firmament=/* glsl */`
   ${common}
+  ${atmosphericLight}
   float hash(vec2 p){
     vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);
     return fract((p3.x+p3.y)*p3.z);
@@ -83,10 +89,16 @@ const firmament=/* glsl */`
     sky+=mix(vec3(.243,.147,.122),vec3(.036,.054,.093),night)*high*smoothstep(.015,.42,h);
     vec3 rim=mix(mix(vec3(1.11,.444,.187),vec3(1.,.771,.603),dawn),vec3(.104,.128,.269),night);
     vec3 core=mix(mix(vec3(.22,.113,.291),vec3(.397,.493,.65),dawn),vec3(.018,.021,.063),night);
+    rim=mix(rim,vec3(1.09,1.095,1.16),noon);
+    core=mix(core,vec3(.325,.464,.68),noon);
     vec3 cloud=mix(rim,core,smoothstep(.506,.68,mass+.08*layer.g));
     float edge=4.*cover*(1.-cover);
     float haze=exp(-r*3.81);
     cloud+=sunlight()*haze*(.63*edge+.08*curls.b);
+    #ifdef CLOUD_VOLUME
+      sky=mix(sky,airColumn(d,sun,night,overcast),.13);
+      if(cloudSteps>0)cover*=.48;
+    #endif
     sky=mix(sky,cloud,cover*.88);
 
     // Radial shafts are anchored to the disk, never the camera.
@@ -103,6 +115,12 @@ const firmament=/* glsl */`
     vec3 sunDisk=mix(vec3(4.,2.,.57),vec3(7.,4.47,1.6),dawn);
     sky=mix(sky,mix(sunDisk,moon,night),body*(1.-.49*cover));
     sky+=sunlight()*.18*exp(-abs(r-radius)*42.);
+    #ifdef CLOUD_VOLUME
+      vec4 bank=cloudBank(d,sun,time,night,overcast,rim*1.35,core*.86);
+      sky=sky*(1.-bank.a)+bank.rgb;
+    #endif
+    vec3 grey=mix(vec3(.269,.337,.44),vec3(.023,.037,.081),night);
+    sky=mix(sky,grey*(1.71-1.42*mass)+.16*haze*sunlight(),overcast*.86);
 
     // Fixed distant ranges close gaps in the 3D terrain even from the
     // high dawn camera. Only the clouds move across these ridges.
@@ -152,6 +170,7 @@ const sea=/* glsl */`
     vec4 chop=texture2D(weather,p*vec2(.11,.21)+vec2(.012,-.015)*time+.08*ripple.rr);
     float crossWave=cos(p.y*.91+p.x*.4+time*1.6);
     vec2 drift=(swell.gb-.5)*.136+(ripple.gb-.5)*.152+(chop.gb-.5)*.073;
+    drift+=rainfall*.176*(chop.gb-.5);
     vec2 slope=vec2(-.0871*cos(p.x*.67+time*.9)-.0332*crossWave,-.07553*crossWave);
     // Average sub-pixel waves in the far field to avoid stripes in a pan.
     float distant=smoothstep(51.,119.,length(world-cameraPosition));
@@ -192,6 +211,8 @@ const sea=/* glsl */`
     water+=vec3(.028,.071,.089)*surface*(1.-night*.71);
     float caustic=1.-smoothstep(.0,.058,abs(swell.g-.5+.5*(chop.r-.5)));
     water+=vec3(.005,.042,.049)*caustic*shallow*(1.-night*.72);
+    water*=1.-overcast*vec3(.23,.18,.09);
+    water+=vec3(.058,.113,.173)*rainfall*smoothstep(.72,.92,chop.g+.19*chop.r)*(1.-distant);
     // Keep the water below the high portrait fly-over blue. Only the
     // horizon needs aerial perspective, not the ocean underneath the eye.
     float fog=smoothstep(54.,171.,length(world.xz-vec2(0.,-14.)));
@@ -203,6 +224,7 @@ const sea=/* glsl */`
 export function horizon(scene,time,{sun,night},eco){
   const noise=weatherField(eco);
   const uniforms={time,weather:{value:noise},sun:{value:sun},night:{value:night},dawn:{value:0},...reflectionUniforms(),
+    overcast:{value:0},rainfall:{value:0},noon:{value:0},
     vessels:{value:[new T.Vector2(),new T.Vector2()]},
     plazas:{value:islands.map(({x,z})=>new T.Vector2(x,z))},
     spans:{value:bridges.map(({x,z,angle,length})=>new T.Vector4(x,z,

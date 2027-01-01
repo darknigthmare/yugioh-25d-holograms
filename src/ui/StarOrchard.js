@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { blossoms,localBreeze } from './StarBreeze.js';
 
 const tau=Math.PI*2;
 const atlases=new WeakMap();
@@ -6,7 +7,7 @@ const atlases=new WeakMap();
 // All four gardens use the same eight home-grown botanical motifs.
 // The red channel is the value of the underlying pigment. The two
 // remaining channels carry light caught by a leaf or a coloured petal.
-function botanicalAtlas(scene,eco){
+export function botanicalAtlas(scene,eco){
   if(atlases.has(scene))return atlases.get(scene);
   if(!globalThis.document)return null;
   const n=eco?96:192,canvas=document.createElement('canvas');
@@ -132,14 +133,17 @@ function botanicalAtlas(scene,eco){
   return texture;
 }
 
-function leaves(map){
+function leaves(map,wind){
   const material=new T.ShaderMaterial({
-    uniforms:{time:{value:0},night:{value:0},garden:{value:map}},
+    uniforms:{time:{value:0},night:{value:0},garden:{value:map},
+      gust:wind?.gust||{value:new T.Vector4(1,0,0,1)},gardenSun:wind?.gardenSun||{value:new T.Vector3(.84,.34,.48)}},
     toneMapped:false,side:T.DoubleSide,
     vertexShader:`
       attribute vec4 anchor,span;
       attribute vec4 tone;
       uniform float time,night;
+      uniform vec4 gust;
+      uniform vec3 gardenSun;
       varying vec2 coord;
       varying vec3 dye,accent,ambient;
       varying float mist;
@@ -163,11 +167,16 @@ function leaves(map){
         p.y+=t*span.y*cos(tilt);
         float wind=sin(1.71*time+p.x*.87+p.z*.48)+.45*sin(time*2.52+p.z*2.08);
         float reach=min(span.y,1.72)*t;
-        p.xz+=vec2(.034,.012)*reach*wind;
+        p.xz+=vec2(.034,-.012)*reach*wind*gust.x;
         vec4 mv=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*mv;
-        float sun=.51+.49*dot(axis,vec2(.84,.48));
+        float sun=.51+.49*dot(axis,gardenSun.xz);
         vec3 light=mix(vec3(1.),vec3(.499,.577,.782),night);
+        // Leaves are thin. Backlit tips catch sunlight passing through
+        // their blades. Thicker stems stay dark. Clouds soften the effect.
+        float back=max(0.,-dot(normalMatrix*direction,mat3(viewMatrix)*gardenSun));
+        float transmission=back*back*(.27+.73*t)*(1.-gust.y)*(1.-night);
+        light*=1.+transmission*vec3(.331,.248,.082)-.081*gust.y;
         dye=tone.rgb*light*(.75+.328*t+.169*sun);
         accent=tile==6.?vec3(1.,.817,.362):tile==3.?vec3(.909,.972,1.)
           :tile==2.?vec3(1.,.764,.817):tone.w<.5?vec3(1.,.464,.417):vec3(1.,.933,.634);
@@ -199,6 +208,7 @@ function leaves(map){
 // camera-facing sprites. Only the free end of each sprig bends in the wind.
 export function orchard(scene,eco,field=0){
   const lots=[[],[],[]];
+  const bloom=[];
   let seed=77265;
   const rand=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
   function stem(lod,x,y,z,tile,w,h,a,tilt,c,origin=z){
@@ -224,6 +234,7 @@ export function orchard(scene,eco,field=0){
   }
   function crown(x,y,z,r,h,style){
     const pink=style==='rose',pine=style==='pine',oak=style==='oak';
+    if(pink&&y>1.634&&r>.38)bloom.push([x,y,z,r]);
     const palette=pink?[0x972d53,0xe44c7e,0xff8bab]:pine?[0x143948,0x23505b,0x397976]
       :oak?[0x145742,0x2b874a,0x75b848]:style==='lime'?[0x467226,0x7da727,0xadd444]
       :[0x105341,0x228260,0x3daa71];
@@ -287,7 +298,9 @@ export function orchard(scene,eco,field=0){
     g.setAttribute('span',new T.InstancedBufferAttribute(span,4));
     g.setAttribute('tone',new T.InstancedBufferAttribute(tone,4,true));
     g.instanceCount=count;
-    const mesh=new T.Mesh(g,leaves(botanicalAtlas(scene,eco)));
+    const wind=localBreeze(root)||localBreeze(scene);
+    const drift=blossoms(root,name,bloom,eco,wind);
+    const mesh=new T.Mesh(g,leaves(botanicalAtlas(scene,eco),wind));
     mesh.renderOrder=1;
     mesh.name='Branches · '+name;
     root.add(mesh);
@@ -296,6 +309,7 @@ export function orchard(scene,eco,field=0){
     // retain a solid conical core beneath their sprays of needles.
     const cutoff=(field===94?39:field?142:57)**2;
     return (t,night,range)=>{
+      drift?.(t,range);
       mesh.visible=range<cutoff;
       if(!mesh.visible)return;
       g.instanceCount=range>32*32&&far?far:range>23*23?mid:count;

@@ -4,7 +4,11 @@ Simulateur de duel solo dans le navigateur, inspiré des arènes holographiques 
 
 **Deux campagnes dans la baie** — Choisir **Entrer en ville** à l’accueil. Les victoires du tournoi allument les étoiles du gant et débloquent les revanches. Le Club propose douze combinaisons à jouer sur le plateau. Pour rejoindre les trois îles des **Feux du Détroit**, prendre le bac au Ponton du couchant. Les deux aventures gardent chacune leur sauvegarde. La quête **Le billet sans nom** relie les quais.
 
-**M** ouvre le plan de la Cité, **C** les parcours du Carnet et **G** le gant. Sur l’eau comme à pied, **V** change de point de vue. Les commandes tactiles sont disponibles à l’écran. [Itinéraires, réglages graphiques et contrôles de la V42](docs/audits/campagne-duel-v42-2026-12-27.md).
+**M** ouvre le plan de la Cité, **C** les parcours du Carnet et **G** le gant. Sur l’eau comme à pied, **V** change de point de vue. Les commandes tactiles sont disponibles à l’écran. Le Plan donne aussi accès aux **Équipements de Duel**, à l’**Arène et ses cockpits** et au **Circuit de Duel à moto**. Le Duel à moto utilise actuellement les règles TCG, les effets de Speed World restent à intégrer. [Lieux, équipements et contrôles de la livraison actuelle](docs/audits/campagne-duel-v43-2026-12-28.md).
+
+Les [techniques graphiques partagées](docs/audits/techniques-v43-2026-12-28.md) couvrent les matériaux PBR, le ciel HDR, les nuages en volume, le cycle jour et nuit, la météo, les reflets et l’éclairage indirect. Les options de la ville et de l’aide des îles adaptent les effets au profil de l’appareil.
+
+[Bilan V44, pourcentages et limites](docs/audits/ville-v44-2027-01-01.md). Les douze équipements sont sélectionnables. Les deux D-Wheels et les trois postes de l’arène sont accessibles depuis le Plan. La fidélité visuelle 1:1 et la couverture de toutes les variantes de la série restent à valider.
 
 ### Personnages et Jetons
 

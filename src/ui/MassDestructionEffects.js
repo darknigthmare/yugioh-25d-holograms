@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { addElementalParticles } from './ElementalParticles.js';
+import { bindSwarm } from './HologramSwarms.js';
 import { addWaterSpray } from './WaterSpray.js';
 
 const TAU = Math.PI * 2;
@@ -39,13 +40,15 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
     const start = shape === 'final-destiny' ? .54 : shape === 'forked-bolts' || shape === 'storm-bolts' ? .32 : .28;
     addElementalParticles({ group, animated, material: brightMaterial, origins: slots, delays, start, element });
   }
-  function layer(name, geometry, palette, count, animate) {
+  function layer(name, geometry, palette, count, animate, flight) {
     const batch = new THREE.InstancedMesh(geometry, palette, slots.length * count);
     batch.name = name;
     batch.frustumCulled = false;
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     group.add(batch);
+    const simulate = flight && bindSwarm(batch, slots, delays, ...flight);
     animated.push(progress => {
+      if (simulate?.(progress)) return;
       for (let i = 0; i < slots.length; i++) {
         const t = clamp((progress - delays[i]) / (1 - delays[i]));
         for (let k = 0; k < count; k++) {
@@ -84,7 +87,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += .14 + arc * (second ? 3.6 : 2.4);
       pose.rotation.set(turn,a,t*5);
       pose.scale.setScalar(arc * (1.4 - .05 * k));
-    });
+    }, ['revival', 1, graveyardCount, banishedOffset]);
     layer('return-halos',new THREE.TorusGeometry(.78,.045,5,32,TAU*.67),brightMaterial,2,(t,a,k,i) => {
       const land = clamp((t - .41) / .59);
       pose.position.y += .11 + k * .1 + pulse(land) * .52;
@@ -114,7 +117,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.z += .38 * arc * Math.cos(turn);
       pose.rotation.set(turn, a, t * 5);
       pose.scale.setScalar(arc * (1.36 - .05 * k));
-    });
+    }, ['revival']);
     layer('revival-seals', new THREE.TorusGeometry(.8,.046,5,32,TAU*.43), brightMaterial, 2, (t,a,k) => {
       const land = clamp((t - .39) / .61);
       pose.position.y += .13 + .15 * pulse(land);
@@ -128,7 +131,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.z += .57 * Math.sin(a);
       pose.position.y += .12 + height / 2 + rise * rise;
       pose.scale.set(1,height,1);
-    });
+    }, ['rise']);
     return;
   }
 
@@ -144,7 +147,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.x += .13 * Math.sin(a + p * TAU) * Math.sin(Math.PI * p);
       pose.rotation.set(a,p * TAU,a + t * 5);
       pose.scale.setScalar(Math.sin(Math.PI * p) * (1.45 - k * .055));
-    });
+    }, ['arrival', reentry ? .8 : wave ? 3.2 : 2.4]);
     layer('return-portals',new THREE.TorusGeometry(.78,.042,5,32,TAU*.68),brightMaterial,2,(t,a,k) => {
       const land = clamp((t - .41) / .59);
       pose.position.y += .11 + k * .09 + pulse(land) * (reentry ? .15 : .52);
@@ -179,7 +182,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.z += Math.sin(spin)*r;
       pose.rotation.y = spin;
       pose.scale.set(1,2.7,1).multiplyScalar(pulse(u));
-    });
+    }, ['release', grave ? 2 : hand ? 1 : extra ? -1 : 0]);
     if (!grave) {
       const rim = new THREE.RingGeometry(.89,1,4,1,Math.PI/4).scale(.64,.93,1);
       layer('release-fan',rim,material,3,(t,a,k) => {
@@ -229,7 +232,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += .15+u*u*2.39;
       pose.rotation.y = angle;
       pose.scale.set(1,gear?2.16:3.54,1).multiplyScalar(pulse(u));
-    });
+    }, ['recover', gear]);
   } else if (shape === 'return-deck' || shape === 'return-whirlpool') {
     // Abstract stack, independent of the order or number of cards in the Deck.
     const water = shape === 'return-whirlpool';
@@ -265,7 +268,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += .15+(burst ? (1.45+.32*(k%4))*pulse(u) : 3.04*u);
       pose.rotation.set(.38,theta,burst ? 1.24*u : .23);
       pose.scale.set(.73,burst ? 2.15 : 2.98,.73).multiplyScalar(pulse(u));
-    });
+    }, ['soul', burst]);
   } else if (shape === 'return-wind' || shape === 'return-mirror') {
     // Lift a blank outline from each vacated slot. The arc fades before
     // reaching either hand, so it cannot single out a card in a private fan.
@@ -299,7 +302,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += .14+1.97*(1-u);
       pose.rotation.set(.63,theta,.39);
       pose.scale.set(.8*pulse(u),2.34*pulse(u),.8*pulse(u));
-    });
+    }, ['banish', grid]);
   } else if (shape === 'burst-stream' || shape === 'dark-magic') {
     const arcane = shape === 'dark-magic';
     const paths = slots.map(slot => slot.clone().setY(.28));
@@ -328,7 +331,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += h+.42;
       pose.rotation.z = Math.PI-(fire ? .43 : 0);
       pose.scale.setScalar(1-clamp((t-.63)/.32));
-    });
+    }, ['falling', fire]);
     layer('shard-ripples',new THREE.TorusGeometry(1,.06,6,24),material,2,(t,a,k) => {
       const u = clamp((t-.45-k*.09)/.46);
       pose.position.y += .08+u*.44;
@@ -350,7 +353,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += pulse(t)*(1+k*.22);
       pose.rotation.set(a,t*TAU,.36);
       pose.scale.set(.85,storm ? 2.45 : .88,.79).multiplyScalar(pulse(t));
-    });
+    }, ['sweep', storm]);
   } else if (shape === 'burning-attack' || shape === 'burning-magic') {
     const twin = shape === 'burning-magic';
     layer('flame-helix',new THREE.OctahedronGeometry(.21),brightMaterial,10,(t,a,k) => {
@@ -361,7 +364,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += 2.6*u;
       pose.rotation.set(.36,angle,.17);
       pose.scale.set(.6,2.4,.7).multiplyScalar(pulse(u));
-    });
+    }, ['fire', twin]);
     layer('flame-seal',new THREE.TorusGeometry(.87,.076,5,5),material,twin ? 2 : 1,(t,a,k) => {
       pose.rotation.set(Math.PI/2,0,(k ? -1 : 1)*TAU*t);
       pose.position.y += .24 + (twin ? 1.5*k : .4)*t;
@@ -434,7 +437,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.position.y += (1.7 + k * .15) * t;
       pose.rotation.set(angle, a, t * 4);
       pose.scale.setScalar(pulse(t));
-    });
+    }, ['debris']);
   } else if (shape === 'mirror-rays') {
     const mirror = new THREE.Mesh(new THREE.CircleGeometry(.94, 8), dimMaterial);
     mirror.name = 'mirror-facet';
@@ -457,7 +460,7 @@ export function populateMassDestruction(shape, slots, { group, material, brightM
       pose.rotation.set(burst * TAU, a, .55);
       pose.scale.setScalar(pulse(burst));
       pose.scale.y *= 2.4;
-    });
+    }, ['mirror']);
   } else if (shape === 'surges') {
     layer('water-spouts', new THREE.CylinderGeometry(.87, .33, 1, 12, 1, true), dimMaterial, 1, t => {
       pose.scale.y = 2.4 * pulse(t);

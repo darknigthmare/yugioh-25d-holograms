@@ -1,0 +1,66 @@
+{
+  "formats": [
+    {
+      "width": 1280,
+      "height": 720,
+      "mode": "",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 54,
+      "triangles": 40753
+    },
+    {
+      "width": 390,
+      "height": 820,
+      "mode": "",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 54,
+      "triangles": 40753
+    },
+    {
+      "width": 568,
+      "height": 320,
+      "mode": "",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 54,
+      "triangles": 40753
+    },
+    {
+      "width": 320,
+      "height": 820,
+      "mode": "?eco&reduced",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 49,
+      "triangles": 15579
+    }
+  ],
+  "afterVehicleContacts": [
+    {
+      "width": 390,
+      "height": 820,
+      "mode": "",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 55,
+      "triangles": 40757
+    },
+    {
+      "width": 320,
+      "height": 820,
+      "mode": "?eco&reduced",
+      "ok": true,
+      "exited": 0,
+      "challenge": 1,
+      "calls": 49,
+      "triangles": 15579
+    }
+  ]
+}

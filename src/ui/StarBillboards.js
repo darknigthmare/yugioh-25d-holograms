@@ -66,19 +66,19 @@ export function billboards({add,addLabel,scene,eco,exhibits}){
     // A fan of banners beside the city scoreboard. Their lower edge is
     // above the crowd, clear of the main walking lanes.
     const d=s<0?5:6;
-    board(d,s*18.13,5.44,-8.3,3.18,-sign,hue,false);
+    board(d,s*18.13,5.32,-8.13,2.77,-sign,hue,false);
     board(s<0?1:2,s*15.32,6.54,20.05,3.44,Math.PI,hue,false);
     board(s<0?0:7,s*4.29,4.01,22.43,3.86,0,hue,true);
-    // Opponents from the two optional pairs have a waterside banner
-    // beside their own tribune. Both supports stand beyond the quay.
+    // Hang the portraits from the outside shoulder of each grandstand.
+    // This leaves its centre aisle and rows of seated spectators visible.
     for(const j of [0,1]){
-      const x=s*138.53,z=j?11:-7;
+      const x=s*138.53,z=j?15.49:-11.49;
       for(const a of sides){
-        add('box',x,3.12,z+a*2.18,.27,7.95,.28,dark);
-        add('box',x-s*.16,3.18,z+a*2.18,.07,6.92,.109,hue,0,true);
-        add('cone',x,7.42,z+a*2.18,.398,.76,.398,bronze);
+        add('box',x,5.67,z+a*1.904,.24,4.93,.18,dark);
+        add('box',x-s*.135,5.67,z+a*1.904,.062,4.91,.09,hue,0,true);
+        add('box',x+2.06*s,8.07,z+a*1.904,4.42,.19,.15,0x82919b);
       }
-      board((s<0?8:10)+j,x-s*.28,4.74,z,4.03,-sign,hue,true);
+      board((s<0?8:10)+j,x-s*.28,6.11,z,3.61,-sign,hue,true);
     }
   }
   const canvas=globalThis.document?.createElement('canvas'),ctx=canvas?.getContext('2d');

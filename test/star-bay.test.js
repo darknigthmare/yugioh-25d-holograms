@@ -221,13 +221,13 @@ test('twelve venues and two piers are visible on the atlas, the walking goal fol
 
 test('the destination list separates unlocked valley Duels, course menus and the champion tower',()=>{
   const state=freshCircuit(),base=previewStops(state,stores);
-  assert.equal(base.length,48);
+  assert.equal(base.length,56);
   assert.equal(planJourney(state,summit,'train'),null);
   assert.equal(previewGoal(base,null,valleyVenues[1]),valleys[1]);
   state.seals=degrees;
   state.champion=true;
   const stops=previewStops(state,stores);
-  assert.equal(stops.length,55);
+  assert.equal(stops.length,63);
   assert.equal(new Set(stops.map(v=>v.title)).size,stops.length);
   assert.ok(stops.includes(summit));
   for(const arena of valleyVenues){
@@ -275,7 +275,7 @@ test('each preview draws only walkable legs and reaches the selected interaction
     }
     assert.equal(encodeCircuit(state),before);
   }
-  assert.equal(routes,825);
+  assert.equal(routes,945);
 });
 
 test('both valley approaches use the appropriate pier and avoid a second connection through the gates',()=>{

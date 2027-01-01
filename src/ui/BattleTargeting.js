@@ -1,4 +1,5 @@
 import { attackReadout, monsterSlot } from './BoardAttackDrag.js';
+import { liveCombat } from './CampaignCombat.js';
 
 // A preview, not a claim that a defender can be attacked. The core can
 // narrow or change the target list after declaration costs or on a replay.
@@ -26,7 +27,7 @@ export function battleAimLabel(game, source, target) {
 
 // All declarations use the very same zone/button listeners as a tap on the
 // field. No attack, hidden identity lookup or payment is performed here.
-export function bindBattleTargeting({ board, currentGame, blocked, cancel }) {
+export function bindBattleTargeting({ board, currentGame, blocked, cancel, stadium }) {
   const doc = board.ownerDocument;
   const field = doc.getElementById('parallax-container');
   const direct = doc.getElementById('btn-attack-direct');
@@ -64,9 +65,14 @@ export function bindBattleTargeting({ board, currentGame, blocked, cancel }) {
   const next = button('next', '›', 'Cible suivante', () => step(1));
   const attack = button('attack', 'ATTAQUER', 'Déclarer l’attaque', submit);
   button('cancel', '×', 'Annuler le choix de l’attaquant', reset);
+  const street = stadium && button('street','ARÈNE','Viser dans le lieu du Duel',openStreet);
+  if(street)street.hidden=true;
+  let aiming;
 
   function clear() {
     if (!aim) return;
+    aiming?.abort();
+    aiming=null;
     aim.target?.classList.remove('battle-aimed');
     aim = null;
     bar.hidden = true;
@@ -124,6 +130,7 @@ export function bindBattleTargeting({ board, currentGame, blocked, cancel }) {
     stats.textContent = label.readout;
     attack.setAttribute('aria-label', 'Attaquer · ' + label.name + ' · ' + label.readout);
     prev.hidden = next.hidden = n < 2;
+    if(street)street.hidden=!(aim.game.engine==='ocgcore-wasm'&&stadium.available());
     bar.hidden = false;
     if (move) reveal(target);
   }
@@ -134,15 +141,56 @@ export function bindBattleTargeting({ board, currentGame, blocked, cancel }) {
     select(targets[(targets.indexOf(target) + direction + targets.length) % targets.length], true);
   }
 
-  function submit() {
-    if (!current()) return;
+  function validDefender() {
+    if (!current()) return false;
     const { game, target, defender, uid } = aim;
     // Never turn a vanished defender into a direct attack or submit against
     // a replacement in the same slot. Compare references, never private UIDs.
     if (!battleTargets(board, direct).includes(target)
       || (target === direct ? direct.dataset.attacker !== String(uid)
-        : game.getMonsterEntry('opponent', monsterSlot(target))?.card !== defender)) return reset();
-    target.click();
+        || game.engine==='ocgcore-wasm'&&!game.getAvailableActions('player').directAttackCardUids.includes(uid)
+        : game.getMonsterEntry('opponent', monsterSlot(target))?.card !== defender)){
+      reset();
+      return false;
+    }
+    return true;
+  }
+
+  function submit() {
+    if(validDefender())aim.target.click();
+  }
+
+  function openStreet(){
+    if(street.hidden||!validDefender())return;
+    const now=aim;
+    const {game,targets,source,uid}=now;
+    const choices=targets.map(hit=>{
+      const ref=hit===direct?null:monsterSlot(hit);
+      return {hit,ref,original:ref&&game.getMonsterEntry('opponent',ref)?.card};
+    });
+    aiming?.abort();
+    const cancellation=new AbortController();
+    aiming=cancellation;
+    function lens(index){
+      if(now!==aim||cancellation.signal.aborted||!validDefender()||!choices[index])return;
+      const {hit,ref,original}=choices[index];
+      if(!game.getAvailableActions('player').attackCardUids.includes(uid)
+        ||!battleTargets(board,direct).includes(hit)
+        || (ref?game.getMonsterEntry('opponent',ref)?.card!==original:
+          direct.dataset.attacker!==String(uid)||!game.getAvailableActions('player').directAttackCardUids.includes(uid))){
+        reset();
+        return;
+      }
+      select(hit);
+      if(now!==aim||aim.target!==hit)return;
+      return liveCombat(game,monsterSlot(source),ref,stats.textContent);
+    }
+    stadium.choose({index:targets.indexOf(aim.target),count:targets.length,lens,signal:cancellation.signal,
+      declare:index=>{
+        if(!lens(index))return;
+        cancellation.abort();
+        submit();
+      }});
   }
 
   function refresh() {
@@ -159,7 +207,7 @@ export function bindBattleTargeting({ board, currentGame, blocked, cancel }) {
   }
 
   function follow(event) {
-    if (!aim || blocked()) return;
+    if (!aim || blocked() || aiming&&!aiming.signal.aborted&&stadium?.active()) return;
     const target = event.target.closest('.can-target, #btn-attack-direct');
     if (target && target !== aim.target && aim.targets.includes(target)) select(target);
   }

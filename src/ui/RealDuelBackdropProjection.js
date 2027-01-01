@@ -10,15 +10,17 @@ let lastCover;
 // Fit a single stationary landscape to the union of the five camera frusta.
 // A fixed zoom leaves uncovered corners in diagonals and cuts off the ground
 // in overview. Re-fitting each frame would move the scenery with the camera.
-function coverFraming(width, height, referenceCamera, distance, halfHeight) {
-  if (lastCover?.width === width && lastCover.height === height) return lastCover.framing;
+function coverFraming(width, height, referenceCamera, distance, halfHeight, campaign) {
+  if (lastCover?.width === width && lastCover.height === height && lastCover.campaign === campaign) {
+    return lastCover.framing;
+  }
   const aspect = width / height;
   const origin = new Vector3();
   const ray = new Vector3();
   const camera = new PerspectiveCamera();
   let framing = 1;
   for (const preset of REAL_DUEL_CAMERA_PRESET_IDS) {
-    const pose = resolveRealDuelCameraPose(preset, width);
+    const pose = resolveRealDuelCameraPose(preset, width, campaign ? height : undefined);
     camera.position.set(...pose.position);
     camera.lookAt(...pose.target);
     origin.copy(camera.position).applyMatrix4(referenceCamera.matrixWorldInverse);
@@ -38,7 +40,7 @@ function coverFraming(width, height, referenceCamera, distance, halfHeight) {
   }
   // Pad for raster rounding. Keep GPU surfaces bounded on extreme aspect
   // ratios where rays can approach parallelism with the painted plane.
-  lastCover = { width, height, framing: Math.min(3, framing * 1.01) };
+  lastCover = { width, height, campaign, framing: Math.min(3, framing * 1.01) };
   return lastCover.framing;
 }
 
@@ -49,11 +51,11 @@ function coverFraming(width, height, referenceCamera, distance, halfHeight) {
  * flattened onto a playmat. Its plane stays in the reference player view's
  * world orientation while the live duel camera moves around the arena.
  */
-export function resolveRealDuelBackdropPlane(width, height, fit = 'cover') {
+export function resolveRealDuelBackdropPlane(width, height, fit = 'cover', campaign = false) {
   if (![width, height].every(value => Number.isFinite(value) && value > 0)) {
     throw new RangeError('Backdrop viewport dimensions must be positive.');
   }
-  const pose = resolveRealDuelCameraPose('player', width);
+  const pose = resolveRealDuelCameraPose('player', width, campaign ? height : undefined);
   const referenceCamera = new PerspectiveCamera(pose.fov, width / height, 0.1, 120);
   referenceCamera.position.set(...pose.position);
   const target = new Vector3(...pose.target);
@@ -66,7 +68,7 @@ export function resolveRealDuelBackdropPlane(width, height, fit = 'cover') {
   // composition. Scenic wide backdrops overscan to fill diagonal views too.
   const halfHeight = distance * Math.tan(pose.fov * Math.PI / 360);
   const framing = fit === 'contain'
-    ? 0.94 : coverFraming(width, height, referenceCamera, distance, halfHeight);
+    ? 0.94 : coverFraming(width, height, referenceCamera, distance, halfHeight, campaign);
   const worldHeight = 2 * halfHeight * framing;
   const scale = worldHeight / height;
   const worldMatrix = referenceCamera.matrixWorld.clone()
@@ -78,10 +80,10 @@ export function resolveRealDuelBackdropPlane(width, height, fit = 'cover') {
 }
 
 /** Exact WebGL clip-to-screen projection expressed as a CSS projective matrix. */
-export function createRealDuelBackdropProjection(camera, width, height, fit = 'cover') {
+export function createRealDuelBackdropProjection(camera, width, height, fit = 'cover', campaign = false) {
   if (!camera?.isPerspectiveCamera || !camera.projectionMatrix?.isMatrix4
     || !camera.matrixWorldInverse?.isMatrix4) return null;
-  const plane = resolveRealDuelBackdropPlane(width, height, fit);
+  const plane = resolveRealDuelBackdropPlane(width, height, fit, campaign);
   camera.updateMatrixWorld?.();
   const viewport = new Matrix4().set(
     width / 2, 0, 0, width / 2,

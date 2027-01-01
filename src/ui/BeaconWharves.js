@@ -93,7 +93,7 @@ export function wharves(add,eco){
       box(0x5a8171,px,.086,v-1.43,1.08,1.18,2.47);
       for(let i=0;i<3;i++){
         const py=1.38+.66*i;
-        add('cone',i%2?0x80b557:0x28875d,px,py,v-1.42,1.24-.18*i,1.59,1.14-.18*i);
+        add('cone',i%2?0x80b557:0x28875d,px,py,v-1.42,1.24-.18*i,1.59,1.14-.18*i,0,0,0,false,true);
       }
     }
     box(wood,u,4.71,v,5.67,.19,.33);

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { getEventListeners } from 'node:events';
 import { resolveObjectURL } from 'node:buffer';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { allVenues, cityEntry } from '../src/content/StarCircuit.js';
+import { allVenues, cityEntry,duelSites,tournamentVenues,airSites } from '../src/content/StarCircuit.js';
 import { valleys } from '../src/content/StarValley.js';
 import { islands, posts } from '../src/content/BeaconStory.js';
 import {
   venueShot, islandShot, photograph, rememberVenue, showVenue, clearVenue,
-  trackExhibit, awaitExhibits
+  trackExhibit, awaitExhibits,scoreRole,scoreStrike
 } from '../src/ui/CampaignTable.js';
 
 function board(t){
@@ -232,4 +232,37 @@ test('leaving either campaign releases a detached WebGL context before its lazy 
     assert.equal(field.url,undefined);
     assert.deepEqual(field.dataset,{});
   }
+});
+test('campaign portraits follow the 12 hosts across decks, airship, tournament and both shores',async t=>{
+  assert.equal(scoreRole({}),null);
+  for(const venue of [...duelSites,...tournamentVenues,...airSites]){
+    const role=scoreRole({venue});
+    assert.equal(role,venue.host??venue.index);
+    assert.ok(role>=0&&role<12);
+    if(venue.locator)assert.equal(role,venue.locator.host);
+  }
+  for(const post of posts)assert.equal(scoreRole(post),allVenues.find(v=>v.id===post.id).index);
+  assert.equal(scoreRole({venue:{index:7,heat:{island:true}}}),0);
+  const el=board(t),classes=new Set(),styles=new Map(),dataset={};
+  el.closest=()=>({dataset,classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)},
+    style:{setProperty:(name,value)=>styles.set(name,value),removeProperty:name=>styles.delete(name)}});
+  await showVenue(el,city(0));
+  assert.ok(classes.has('venue-board'));
+  assert.equal(styles.get('--rival-column'),'0%');
+  const impact={type:'attack-impact',nativeAttackId:'strike',nativeBattleConfirmed:true,attackerSide:'opponent',direct:true};
+  for(const delta of [{type:'attack-direct'},{nativeBattleConfirmed:false},{nativeAttackId:null},{attackerSide:'x'},{direct:null}]){
+    scoreStrike({...impact,...delta});
+    assert.deepEqual(dataset,{duelDisplay:'dm'});
+  }
+  scoreStrike(impact);
+  assert.equal(dataset.venueStrike,'opponent');
+  scoreStrike({...impact,attackerSide:'player'});
+  assert.equal(dataset.venueStrike,'player');
+  await showVenue(el,city(6));
+  assert.equal(styles.get('--rival-column'),'50%');
+  assert.deepEqual(dataset,{duelDisplay:'dm'});
+  clearVenue(el);
+  scoreStrike(impact);
+  assert.deepEqual(dataset,{});
+  assert.equal(styles.size+classes.size,0);
 });

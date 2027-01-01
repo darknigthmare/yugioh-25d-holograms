@@ -8,7 +8,7 @@ import { NativeDuelGame } from '../src/core/native/NativeDuelGame.js';
 import { loadNativeCardResources } from '../src/core/native/NativeCardData.js';
 import { createNativeTcgCardTemplate } from '../src/core/native/NativeCardCatalogue.js';
 import { decodeReplay, encodeReplay } from '../src/core/native/NativeDuelReplay.js';
-import { resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, replayHistory, restoredSelection, partialSelection } from '../src/ui/DuelResume.js';
+import { resumeMatchLabel, resumeCheckpointLabel, encodeDuelSave, readDuelSave, resolveDuelSave, replayHistory, restoredSelection, partialSelection } from '../src/ui/DuelResume.js';
 import { duelThreeSave } from '../scripts/match-duel3-fixture.mjs';
 import { MatchController } from '../src/ui/MatchController.js';
 import { TCGMatchClock } from '../src/ui/TCGMatchClock.js';
@@ -80,6 +80,47 @@ for (const mode of ['native', 'strict']) for (const startingPlayer of ['player',
     t.diagnostic(`${record.steps.length} responses, turn ${save.turn}, ${Buffer.byteLength(text)} UTF-8 bytes`);
   });
 }
+
+test('the suspended Match menu uses only public score numbers, including after a drawn Duel', () => {
+  const match = MatchController.deserialize(duelThreeSave().controller, { engineOptions: options });
+  assert.equal(resumeMatchLabel(match.serializeCheckpoint()), 'Match TCG');
+  match.prepareNextDuel();
+  assert.equal(resumeMatchLabel(match.serializeCheckpoint()), 'Match TCG · Duel 3 · Vous 1-1 IA');
+  match.recordDuelResult('draw');
+  match.recordRandomMethodWinner('opponent');
+  match.chooseFirstPlayer('opponent', 'opponent');
+  match.prepareNextDuel();
+  const payload = JSON.parse(match.serialize());
+  payload.controller.playerLabels.opponent = 'NE PAS MONTRER';
+  payload.engine.state.activeDecks.opponent.mainDeck[0].name = 'NE PAS MONTRER';
+  assert.equal(resumeMatchLabel(JSON.stringify(payload)), 'Match TCG · Duel 4 · Vous 1-1 IA');
+  for (const patch of [{ gameNumber: 'NE PAS MONTRER' }, { scores: { player: 1, opponent: 'NE PAS MONTRER' } },
+    { scores: { player: 1, opponent: 999 } }, { games: [] }]) {
+    const raw = structuredClone(payload);
+    Object.assign(raw.engine.state, patch);
+    assert.equal(resumeMatchLabel(JSON.stringify(raw)), 'Match TCG');
+  }
+});
+
+test('a suspended native Match requires both sided lists in the replay before touching the board', async t => {
+  const source = scenario('strict', 'opponent');
+  t.after(() => source.game.dispose());
+  assert.ok(await source.game.startDuel(...source.args, { startingPlayer: 'opponent' }));
+  const saved = readDuelSave(source.save());
+  const { launch } = resolveDuelSave(saved, options);
+  for (const [i, seat] of ['player', 'opponent'].entries()) {
+    for (const [zone, sideIndex] of [['main', 0], ['extra', 1], ['shuffled', 0]]) {
+      const { record } = structuredClone(saved);
+      const substitute = Number(launch.decks[seat].sideDeck[sideIndex].id);
+      const index = record[zone][i].findIndex(code => code !== substitute);
+      assert.ok(index >= 0);
+      record[zone][i][index] = substitute;
+      const altered = readDuelSave(encodeDuelSave({ ...saved, record }));
+      assert.throws(() => resolveDuelSave(altered, options), /Sauvegarde/, seat + ' ' + zone);
+    }
+  }
+  assert.equal(resolveDuelSave(saved, options).controller.getScoreboard().label, 'MATCH · DUEL 3\nVous 1-1 IA');
+});
 
 test('bad checksum, version, card, action, step, prompt and shuffle never authorize an altered Duel', async t => {
   const source = scenario();

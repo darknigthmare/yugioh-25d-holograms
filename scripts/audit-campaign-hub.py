@@ -1,4 +1,4 @@
-"""Check the launcher's shortcuts and two campaign cards in a fresh browser profile."""
+"""Check all three entry points, offline covers and focus in a fresh profile."""
 import argparse
 import json
 from pathlib import Path
@@ -12,16 +12,16 @@ def exercise(page, url, output):
     page.on('response', lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
     page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function("document.querySelector('#city-summary')?.textContent.includes('Dôme')")
+    page.wait_for_function("document.querySelector('#city-summary')?.textContent.includes('Dôme') && document.readyState==='complete'")
     page.evaluate("document.fonts.ready")
     hub = page.locator('#start-modal')
-    assert hub.locator('.campaign-hub button').count() == 2
-    for target in ['#btn-city', '#btn-story']:
+    assert hub.locator('.campaign-hub button').count() == 3
+    for target in ['#btn-locators','#btn-city','#btn-story']:
         assert hub.locator(target).is_enabled()
     cards = hub.locator('.campaign-hub .campaign-entry')
     assert cards.evaluate_all("""async nodes=>{
        const list=nodes.map(n=>getComputedStyle(n,'::before').backgroundImage.match(/url\\("([^"]+)"\\)/)[1]);
-       if(new Set(list).size!==2)return false;
+       if(new Set(list).size!==3)return false;
        for(const url of list){
           if(!url.startsWith(location.origin+'/'))return false;
           const image=new Image();
@@ -32,7 +32,7 @@ def exercise(page, url, output):
        return true;
     }""")
     results = []
-    for width, height in [(320,568),(390,844),(590,730),(760,720),(1080,795),(1280,720),(1400,850)]:
+    for width, height in [(320,568),(390,844),(590,730),(620,320),(742,390),(760,720),(761,695),(880,640),(1080,795),(1280,720),(1400,850)]:
         page.set_viewport_size(dict(width=width,height=height))
         page.evaluate("document.querySelector('#start-modal .modal-content').scrollTop=0")
         assert page.evaluate("""()=>{
@@ -60,6 +60,14 @@ def exercise(page, url, output):
                         h.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
                 }""",arg=target,timeout=5000)
                 count+=1
+        if width in (320,742,1280):
+            entry=hub.locator('#btn-locators')
+            entry.tap() if width<600 else entry.press('Enter')
+            page.locator('#city-modal[data-view=locators]:visible').wait_for()
+            assert page.locator('.locator-shard').count()==1
+            page.locator('[data-city=exit]:visible').click()
+            entry.wait_for()
+            page.wait_for_function("document.activeElement?.id==='btn-locators'",timeout=3500)
         assert not errors,errors
         results.append(dict(width=width,height=height,shortcuts=count,keyboard=width>=600))
         print(width,count,flush=True)

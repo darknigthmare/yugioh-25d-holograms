@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bindParticleFlight, waterFlight } from './HologramParticles.js';
 
 /** One translucent draw for all public emitters. Time is sampled from the
  * combat effect so that skipped frames, pauses and replays follow the same arcs. */
@@ -33,17 +34,22 @@ export function addWaterSpray({ group, animated, material, origins, delays, trav
     const vx = Math.cos(angle) * speed + heading.x * .96;
     const vz = Math.sin(angle) * speed + heading.z * .96;
     const delay = delays?.[slot] ?? 0;
-    const launch = delay + (1 - delay) * (i % 4) * .075;
+    // Reset each emitter on its own first contact, including 11-drop bursts.
+    const launch = delay + (1 - delay) * (i % count % 4) * .075;
     return { origin: origins[slot], vx, vz, launch, horizontal: Math.hypot(vx, vz),
       yaw: Math.atan2(vx, vz), life: Math.min(1 - launch, .54 + .09 * (i % 6)),
       radius: .42 + .08 * (i % 5) };
   });
+  const simulate = bindParticleFlight(spray, drops, (buffer, i, drop) => {
+    buffer.setXYZW(i, drop.vx, drop.vz, 4 * height, drop.life);
+  }, waterFlight);
   const pose = new THREE.Object3D();
   animated.push(progress => {
     const clock = (progress - start) / (1 - start);
     spray.visible = clock > 0 && clock < 1;
     if (!spray.visible) return;
     tint.opacity = material.opacity;
+    if (simulate(clock)) return;
     for (let i = 0; i < drops.length; i++) {
       const { origin, vx, vz, launch, life, horizontal, yaw, radius } = drops[i];
       const t = THREE.MathUtils.clamp(clock - launch, 0, life);

@@ -141,3 +141,42 @@ test('the arena clips its shadow receiver only during its own full viewport pass
   }
   view.dispose();
 });
+test('all public Field palettes illuminate the same HDR target without replacing or tinting the backdrop',async()=>{
+  const {FIELD_SPELL_DEDICATED_BACKDROP_URL_BY_CARD_ID:urls,getFieldEnvironmentForCardId:get}=
+    await import('../src/ui/FieldEnvironmentRegistry.js');
+  const view=setup();
+  const map=view.scene.environment;
+  const samples=new Set();
+  const ids=Object.keys(urls);
+  assert.equal(ids.length,339);
+  const marker=()=>[176,6412,20082,67180,73489,78069].map(i=>map.image.data.slice(i,i+4).join(',')).join('/');
+  let first,before;
+  for(const id of ids){
+    const env=get(id),snapshot=JSON.stringify(env);
+    view.updateEnvironment(env);
+    assert.equal(view.scene.environment,map);
+    assert.equal(view.scene.background,null);
+    assert.equal(env.backdropFilter,'none');
+    assert.equal(env.backdropUrl,urls[id]);
+    assert.equal(JSON.stringify(env),snapshot);
+    if(before!==undefined)assert.ok(map.version>before);
+    before=map.version;
+    view.updateEnvironment({environment:env});
+    assert.equal(map.version,before);
+    const mark=marker();
+    first??=mark;
+    samples.add(mark);
+  }
+  assert.ok(samples.size>325);
+  view.updateEnvironment(get(ids[0]));
+  assert.equal(marker(),first);
+  view.dispose();
+  for(const options of [{eco:true},{surface:false}]){
+    const low=new RealDuelScene3D(options);
+    low.renderer={shadowMap:{},setSize(){},render(){}};
+    low._createScene();
+    low.updateEnvironment(get(ids[0]));
+    assert.equal(low.scene.environment,null);
+    low.dispose();
+  }
+});

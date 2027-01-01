@@ -1,7 +1,7 @@
 import { docks, nearestDock } from '../content/StarWalkways.js';
 import { crossingTime, terminal } from '../content/StarFerries.js';
 import { gate,distance,changePassage,passagePhase } from '../content/StarCircuit.js';
-import { portLines,stub,finalLine,title as quest } from './BayTicket.js';
+import { portLines,stub,finalLine,straitAction,title as quest } from './BayTicket.js';
 import { playHarbourSound } from '../audio.js';
 import { westBerth,sailingTime } from './BayLink.js';
 
@@ -22,7 +22,7 @@ export function waterways({state,show,travel,walk,save,button,layer,reduced,has3
     show('dock',`<section class="city-caption bay-scene"><small>${quest} · Épilogue</small>
       <h2>${n===4?'Les deux fanaux':'Le chenal secret'}</h2>
       <p>${finalLine(n)}</p>${stub(n)}
-      <nav>${button('back-pier','Revenir au ponton','primary')}${button('walk','Repartir')}</nav>
+      <nav>${straitAction(state,button)}${button('back-pier','Revenir au ponton','primary')}${button('walk','Repartir')}</nav>
     </section>`,{...westBerth,lastLight:n});
     playHarbourSound('bloom');
   }
@@ -70,6 +70,7 @@ export function waterways({state,show,travel,walk,save,button,layer,reduced,has3
           ${line&&!phase?button('ticket-take','Prendre le billet','primary'):''}
           ${phase===2||phase===3?button('ticket-return','Allumer les deux quais','primary'):''}
           ${phase>3?button('ticket-replay','Revoir l’arrivée'):''}
+          ${straitAction(state,button)}
           ${button('islands','Campagne I · Les feux du détroit',!line||phase===1?'primary':'')}</nav>`:''}
       </section>`,point);
     }else return false;
@@ -87,6 +88,7 @@ export function waterways({state,show,travel,walk,save,button,layer,reduced,has3
         <h2>La cité des dix étoiles</h2>
         <p>${n?portLines(state):state.champion?'Les dix étoiles de votre gant brillent dans les reflets de la baie.':'Collectez les fragments en Duel pour atteindre le Dôme.'}</p>
         <nav>${n===2||n===3?button('ticket-land','Débarquer à la borne','primary'):''}
+          ${n>=4?button('ticket-land','Débarquer pour les finales','primary'):''}
           ${button('ashore','Débarquer au couchant','primary')}${button('resume-city',state.intro?'Reprendre à ma position':'Voir le prologue')}</nav>
       </section>`,westBerth);
       playHarbourSound('bell');
@@ -109,7 +111,7 @@ export function waterways({state,show,travel,walk,save,button,layer,reduced,has3
     },
     command(id,view,focus){
       if(id==='land')arrive();
-      else if(id==='ticket-land'&&view==='landing'&&[2,3].includes(passagePhase(state))){
+      else if(id==='ticket-land'&&view==='landing'&&passagePhase(state)>=2){
         state.spot=gate(westBerth);
         state.intro=true;
         save();

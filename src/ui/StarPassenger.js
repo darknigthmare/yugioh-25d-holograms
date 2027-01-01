@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { railLine } from './StarRailService.js';
+import { seatPassenger } from './TravellerSeats.js';
 
 // Coordinates inside a middle car. The bay, window seals and upholstered
 // bench are on the -Z wall. Turning to the other bank mirrors the seat.
@@ -10,19 +11,20 @@ const glassY=.052,span=.571,height=.267;
 
 // One mesh for the entire bay. The finish attribute selects the reflection
 // of the strip lights on chrome, woven moquette or a self-lit diffuser.
-function fitOut(eco,night){
+export function fitOut(eco,night,occupied=false){
   const vertices=[],normals=[],colors=[],faces=[];
   const point=new T.Vector3(),color=new T.Color();
   function piece(g,x,y,z,tint,finish=0){
     const base=vertices.length/3;
-    const {position,normal}=g.attributes;
+    const {position,normal,finish:paint}=g.attributes;
     color.setHex(tint);
     for(let i=0;i<position.count;i++){
       point.fromBufferAttribute(position,i);
       vertices.push(x+point.x,y+point.y,z+point.z);
       point.fromBufferAttribute(normal,i);
       normals.push(point.x,point.y,point.z);
-      colors.push(color.r,color.g,color.b,finish);
+      if(paint)colors.push(paint.getX(i),paint.getY(i),paint.getZ(i),paint.getW(i));
+      else colors.push(color.r,color.g,color.b,finish);
     }
     const indices=g.index?.array;
     for(let i=0;i<(indices?.length||position.count);i++)faces.push(base+(indices?indices[i]:i));
@@ -111,22 +113,41 @@ function fitOut(eco,night){
     if(!eco)for(let k=0;k<15;k++)
       box(s*(.339+.023*k),.393,-.582,.014,.025,.007,ink);
   }
+  if(occupied)piece(seatPassenger(eco),-.394,-.224,-.327,0xffffff);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
   geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   geo.setAttribute('finish',new T.Float32BufferAttribute(colors,4));
   geo.setIndex(faces);
   const material=new T.ShaderMaterial({
-    uniforms:{night},
+    side:occupied?T.DoubleSide:T.FrontSide,
+    uniforms:{night,gaze:{value:0}},
     vertexShader:`
       attribute vec4 finish;
+      uniform float gaze;
       varying vec4 swatch;
       varying vec3 p,n,ray;
       void main(){
         swatch=finish;
         p=position;
-        n=normalMatrix*normal;
-        vec4 v=modelViewMatrix*vec4(position,1.);
+        vec3 dir=normal;
+        if(finish.w<0.){
+          float t=finish.w< -1.5?gaze:0.;
+          vec2 offset=vec2(-.394,-.327);
+          mat2 turn=mat2(cos(t),sin(t),-sin(t),cos(t));
+          p.xz=turn*(p.xz-offset)+offset;
+          dir.xz=turn*dir.xz;
+          p.y+=.004*sin(8.*gaze)*max(0.,p.y+.181);
+        }
+        #ifdef USE_INSTANCING
+          mat3 basis=mat3(instanceMatrix);
+          vec3 size2=vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+          n=normalMatrix*basis*(normal/size2);
+          vec4 v=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        #else
+          n=normalMatrix*dir;
+          vec4 v=modelViewMatrix*vec4(p,1.);
+        #endif
         ray=-v.xyz;
         gl_Position=projectionMatrix*v;
       }`,
@@ -142,7 +163,8 @@ function fitOut(eco,night){
         vec3 col=swatch.rgb*(mix(vec3(.37,.45,.57),vec3(.045,.07,.17),night)+
           sky*vec3(.52,.61,.8)*(1.-.77*night)+lamp*vec3(1.,.72,.4)*(.64-.09*night));
         col+=vec3(.46,.29,.12)*spill*(.33+.86*night);
-        if(swatch.w>2.5)col=swatch.rgb;
+        if(swatch.w<0.)col=col*.65+swatch.rgb*.43;
+        else if(swatch.w>2.5)col=swatch.rgb;
         else if(swatch.w>1.5){
           vec2 uv=p.xy*2350.;
           float threads=sin(uv.x)*cos(uv.y);
@@ -319,12 +341,14 @@ export function cabin(train,carX,eco,signs){
   room.position.x=carX;
   const panel=routeSign(signs);
   let wall;
-  room.add(fitOut(eco,night),glass(night),panel.sign);
+  const bench=fitOut(eco,night,true);
+  room.add(bench,glass(night),panel.sign);
   for(const item of train.children)item.visible=false;
   train.add(room);
   return {
     aim(pose,eye,{aim,aspect,light,north,to}){
       night.value=light;
+      bench.material.uniforms.gaze.value=.261*Math.sin(.063*pose.x);
       room.rotation.y=north?0:Math.PI;
       // Sit a little further along the bench in portrait. Keep a handrail
       // and the line map in shot without squeezing the world to fit.

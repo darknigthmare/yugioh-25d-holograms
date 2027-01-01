@@ -1,6 +1,7 @@
 // Exécuter avec Node depuis la racine du dépôt. Les bornes de fin sont exclues.
 // node scripts/audit-star-distribution.mjs 0 1 pilote.jsonl pilote
-// Pour limiter l'essai au Deck Fusion, ajouter 0 18 fusion (défense) ou 0 18 équilibre.
+// Pour limiter l'essai au Deck Fusion, ajouter 0 18 puis habituel, fusion
+// (défense), équilibre ou tempo. Même racine, mêmes mélanges de départ.
 import { appendFileSync,writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -15,12 +16,16 @@ const {resources,coreModule,initializer}=await loadNativeAuditInputs();
 const M=coreModule.OcgMessageType;
 const core=await coreModule.default({...initializer,sync:true});
 const [,,start='0',end='1',out='echantillon.jsonl',nonce=randomBytes(16).toString('hex'),minSite='0',maxSite='18',option='']=process.argv;
-assert.ok(['','fusion','équilibre','equilibre'].includes(option));
+const policy=option==='équilibre'?'equilibre':option;
+assert.ok(['','habituel','fusion','equilibre','tempo'].includes(policy));
 assert.ok([start,end,minSite,maxSite].every(n=>/^\d+$/.test(n)&&Number.isSafeInteger(+n)));
 assert.ok(+start<+end && +minSite<+maxSite && +maxSite<=venues.length);
-const fusion=option?(await load('scripts/star-distribution-fusion.mjs'))[option==='fusion'?'fusionPilot':'balancedPilot']:null;
-if(option)assert.equal(typeof fusion,'function');
-if(fusion)assert.ok(decks.some(([key])=>key==='three-dragons'));
+const {fusionPilot,balancedPilot}=await load('scripts/star-distribution-fusion.mjs');
+const {fusionView}=await load('scripts/star-fusion-view.mjs');
+const {tempoPilot}=await load('scripts/star-fusion-tempo.mjs');
+const fusion={fusion:fusionPilot,equilibre:balancedPilot,tempo:tempoPilot}[policy];
+if(policy&&policy!=='habituel')assert.equal(typeof fusion,'function');
+if(policy)assert.ok(decks.some(([key])=>key==='three-dragons'));
 const t0=Date.now();
 let errorCount=0,count=0,wins=0;
 writeFileSync(out,'',{flag:'wx'});
@@ -129,15 +134,17 @@ async function run(v,index,i){
  const {player,opponent}=playableDecks(id);
  const token=nonce+'/'+id+'/'+i;
  const base={seed:token,site:v.index,lieu:v.title,adversaire:entry.opponentName,deck,nom:name,niveau:entry.aiDifficulty,debut:entry.firstPlayerId};
+ if(policy)base.pilote=policy;
  const tracker=createCampaignDuelTracker('mesure-'+i);
  const pilot=fusion?fusion(command,decide,M):{command,decide};
  const used=new Set();
  let moves=0,decisions=0,step='création',turn=-1;
  const g=new NativeDuelGame({
   onAnimation:tracker.recordAnimation,onStateChange:tracker.observeState,
-  onDecision:r=>{if(++decisions>700)throw Error('boucle de réponse');return pilot.decide(g,r);}
+  onDecision:r=>{if(++decisions>700)throw Error('boucle de réponse');return pilot.decide(view,r);}
  },{rulesMode:'strict',nativeResources:resources,aiDifficulty:entry.aiDifficulty,aiDelay:0,
   ...randomFor(token),runtimeOptions:{coreModule,createCore:()=>core}});
+ const view=policy?fusionView(g):g;
  try{
   assert.ok(await g.startDuel(player.mainDeck,opponent.mainDeck,player.extraDeck,opponent.extraDeck,{startingPlayer:entry.firstPlayerId}),g.nativeError);
   assert.equal(g.runtime.options.flags,NATIVE_TCG_DUEL_FLAGS);
@@ -146,8 +153,8 @@ async function run(v,index,i){
    if(g.turnCount!==turn){used.clear();turn=g.turnCount;}
    if(++moves>900)throw Error('boucle de commandes');
    const a=g.getAvailableActions();
-   const action=pilot.command(g,a,used);
-   const atk=attack(g,a);
+   const action=pilot.command(view,a,used);
+   const atk=(pilot.attack??attack)(view,a);
    if(action){
     used.add(action.kind+'/'+action.cardUid);
     step=action.kind+' '+action.card.name;
@@ -172,7 +179,7 @@ async function run(v,index,i){
 }
 for(let i=Number(start);i<Number(end);i++){
  for(const v of venues.slice(+minSite,+maxSite))for(const j of decks.keys()){
-  if(fusion&&decks[j][0]!=='three-dragons')continue;
+  if(policy&&decks[j][0]!=='three-dragons')continue;
   const rec=await run(v,j,i);
   appendFileSync(out,JSON.stringify(rec)+'\n');
   count++;

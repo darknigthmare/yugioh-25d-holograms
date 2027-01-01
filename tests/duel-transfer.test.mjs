@@ -7,6 +7,8 @@ import {createNativeTcgCardTemplate,isSupportedNativeCatalogueCard} from '../src
 import {createTcgFormatPolicy} from '../src/core/tcg/TcgCardLegality.js';
 import {createCampaignProgress} from '../src/content/SoloCampaign.js';
 import {TRAVEL_KEY} from '../src/content/BeaconStory.js';
+import {chainIds} from '../src/content/StarChainLessons.js';
+import {constructionIds} from '../src/content/StarConstruction.js';
 import {CIRCUIT_KEY, freshCircuit, circuitRevision, playableMission, playableDecks, circuitFits,
   encodeCircuit, readCircuit, readStoredCircuit, settle} from '../src/content/StarCircuit.js';
 import {encodeTransfer, readTransfer, transferSnapshot, importTransfer} from '../src/ui/DuelTransfer.js';
@@ -60,6 +62,17 @@ for(const kind of ['city','islands','strict','native','match'])test('portable ch
   assert.equal(dest.map.get(CIRCUIT_KEY)==='local city',kind!=='city');
   assert.equal(dest.map.get(SOLO_SAVE_KEY)==='local solo',kind!=='islands');
   if(kind==='islands')assert.ok(JSON.parse(dest.map.get(TRAVEL_KEY)).intro);
+});
+test('a suspended tournament keeps optional Club and Chain progress through native verification',async()=>{
+  const trained={...freshCircuit(),chains:chainIds,construction:constructionIds,clubWins:constructionIds.slice(1)};
+  const raw=await savedGame('city'),dest=destination();
+  const text=encodeTransfer(raw,{circuit:trained});
+  const result=await importTransfer(text,dest);
+  assert.deepEqual(result.circuit,trained);
+  assert.deepEqual(readStoredCircuit(dest.map.get(CIRCUIT_KEY)),trained);
+  assert.equal(dest.map.get('collection'),'keep');
+  assert.equal(dest.map.get('duel'),raw);
+  assert.equal(circuitRevision(result.circuit),circuitRevision(circuit));
 });
 test('incompatible scripts, divergent checkpoint and damaged files never reach confirmation',async()=>{
   const raw=await savedGame('city'),save=readDuelSave(raw);

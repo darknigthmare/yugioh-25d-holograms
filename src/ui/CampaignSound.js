@@ -4,6 +4,9 @@ import { inClub } from '../content/StarClub.js';
 import { landAt, islands } from '../content/BeaconStory.js';
 import { sheltered } from './StarRain.js';
 import { transitDuration } from '../content/StarTransit.js';
+import { clockBasin,clockScreen,inClockCafe,inClockSquare } from '../content/StarClockSquare.js';
+import { inAquarium,lagoon,tank } from '../content/StarAquarium.js';
+import { escalatorX,platformEdge,stationTrain,topZ } from '../content/StarStation.js';
 
 const key='ygo_bay_sound_v1';
 const clamp=value=>Math.max(0,Math.min(value,1));
@@ -19,11 +22,46 @@ function source(p,yaw,x,z,kind,reach=18,power=1){
   return {kind,pan,level:power*(1-d/reach)**1.25};
 }
 
+// Sheltered sources use the same short noise buffer as the street. The
+// counter, glass entrance and fountain have distinct centres in the scene.
+function squareSound(p,yaw,weather){
+  if(inClockCafe(p)){
+    const {x,z}=clockScreen;
+    const steam=source(p,yaw,x-.2,z-3.032,'steam',4.26,.62);
+    const tv=source(p,yaw,x,z,'fan',8,.28);
+    return steam?.level>(tv?.level||0)?steam:tv;
+  }
+  const {x,z}=clockBasin;
+  const spray=source(p,yaw,x,z,'fountain',20,weather==='rain'?.83:1);
+  if(sheltered(p))return null;
+  if(weather==='rain'||spray?.level>.56)return spray;
+  const surf=source(p,yaw,p.x,52.8,'water',7,.56);
+  if(surf?.level>(spray?.level||0))return surf;
+  const tree=source(p,yaw,74.329,limit(p.z,26.432,36.421),'leaves',7,.49);
+  return tree?.level>(spray?.level||0)?tree:spray;
+}
+
+// A pump hums under the sheltered nursery. Follow the rim of the
+// larger tank so its water is audible along both side galleries.
+function tankSound(p,yaw,weather){
+  const wet=weather==='rain'&&!sheltered(p);
+  const reef=source(p,yaw,lagoon.x,lagoon.z,'bubbles',9.72,wet?.66:.9);
+  const {x,z,rx,rz}=tank;
+  const a=Math.atan2((p.x-x)/rx,(p.z-z)/rz);
+  const pool=source(p,yaw,x+.878*rx*Math.sin(a),z+.864*rz*Math.cos(a),
+    'aquarium',11.4,wet?.63:.971);
+  const bay=wet?null:source(p,yaw,p.x,52.8,'water',7,.64);
+  if(reef?.level>Math.max(pool?.level||0,bay?.level||0))return reef;
+  return bay?.level>(pool?.level||0)?bay:pool;
+}
+
 // Return one nearby source at a time. Travelling twice as fast raises the
 // pitch of the motor and changes the spray.
 export function cityAcoustics(p,yaw,weather,sluice){
   const {x,z}=p;
   if(inClub(p))return null;
+  if(inClockSquare(p))return squareSound(p,yaw,weather);
+  if(inAquarium(p))return tankSound(p,yaw,weather);
   if(sluice){
     const falls=source(p,yaw,limit(x,-22,22),-94,'falls',14);
     if(falls)return falls;
@@ -54,7 +92,25 @@ export function islandAcoustics(p,yaw){
   return source(p,yaw,centre.x,centre.z,land===1?'leaves':'ridge',25);
 }
 
+// Follow the train in station coordinates. The arrival clock starts on
+// the stairs and is already past the door animation in reduced motion.
+function stationSound(p){
+  const yaw=p.yaw||0;
+  if(p.passage>0&&p.passage<3.9){
+    const train=stationTrain(p),x=limit(p.x,train.x-28.5,train.x+28.5);
+    const speed=clamp(1-p.passage/2.95);
+    const sound=source(p,yaw,x,platformEdge,train.open?'door':'rail',29,train.open?.6:.26+.75*speed);
+    if(sound)return {...sound,speed};
+  }
+  if(p.z<=topZ)return source(p,yaw,p.x,platformEdge,'fan',14,.39);
+  const side=limit(p.x/2.5,-1,1)*escalatorX;
+  return source(p,yaw,side,limit(p.z,topZ,0),'fan',19,.42);
+}
+
 export function transportAcoustics(view,focus,elapsed){
+  if(view==='concourse'&&focus)return stationSound(focus);
+  // The shop's ceiling projector runs above the display counter.
+  if(view==='shop'&&focus)return source(focus,focus.yaw||0,0,-4.962,'fan',17,.31);
   if(view==='rail'){
     const since=elapsed-.86,remaining=transitDuration-.86-elapsed;
     const speed=clamp(Math.min(since,remaining)/.98);
@@ -77,8 +133,12 @@ export function transportAcoustics(view,focus,elapsed){
 // Every layer stops on the audio clock, independent of the animation loop.
 const textures={
   water:[[446,1940,.077,.71],[2810,1203,.039,1.3]],
+  aquarium:[[176,373,.107,.82],[970,1730,.044,1.12]],
+  bubbles:[[135,191,.077,1.11],[1254,2920,.057,3.68],[741,1382,.042,2.1]],
   falls:[[1090,1840,.093,.71],[224,283,.14,.8]],
   fountain:[[2560,3200,.058,1.1],[846,718,.12,2.1]],
+  steam:[[3780,5550,.058,.88],[2230,3280,.051,1.64]],
+  fan:[[162,169,.128,3.8],[623,571,.059,.97]],
   leaves:[[3010,1570,.051,.77],[4300,4950,.022,2.2]],
   ridge:[[422,279,.093,1.62],[820,1440,.043,3.8]],
   cavern:[[137,104,.14,4.1],[620,799,.021,7.3]],

@@ -63,6 +63,15 @@ const CARD_PROFILES = Object.freeze({
 export const SUPPORTED_HOLOGRAM_MODEL_IDS = Object.freeze([
   ...Object.keys(CARD_PROFILES), ...Object.keys(TOKEN_MONSTER_MODEL_PROFILES)
 ]);
+
+// Some catalogue entries are generic silhouettes. Only project a card
+// whose individual profile points to a reference already in this game.
+export function illustratedModel(code){
+  if(!(typeof code==='number'||typeof code==='string')||!/^\d{1,10}$/.test(code))return false;
+  const id=String(Number(code));
+  if(!Object.hasOwn(CARD_PROFILES,id)&&!Object.hasOwn(TOKEN_MONSTER_MODEL_PROFILES,id))return false;
+  return /^\/(?:cards|tokens)\//.test(resolveHologramMonsterProfile({id}).referenceArt);
+}
 export const SUPPORTED_PROCEDURAL_MODEL_FAMILIES = Object.freeze([
   'dragon', 'magician', 'faith', 'warrior', 'machine', 'rock', 'kuriboh',
   'sangan', 'fiend', 'clock', 'insect', 'aquatic', 'avian', 'beast', 'token', 'spirit', 'orb'

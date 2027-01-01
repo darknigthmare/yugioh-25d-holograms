@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { orchard } from './StarOrchard.js';
 import { gallery } from './StarGalleries.js';
+import { arenaCanopy,boulevard,monument } from './StarBoulevard.js';
 import { workshop,lamp,metal,crystal } from './StarRelief.js';
 import { venues } from '../content/StarCircuit.js';
 import { valleys,cleared } from '../content/StarValley.js';
@@ -9,8 +10,8 @@ import { districts } from '../content/StarTransit.js';
 
 const tau=Math.PI*2;
 const sides=[-1,1];
-const obsidian=0x172339, lapis=0x243b53, ivory=0xc6be9d, bronze=0x9f653a, brass=0xf1ad52;
-const glass=0x116c89, gold=0xffd489, cyan=0x60edfa, red=0x972b43;
+const obsidian=0x22334d, lapis=0x889da9, ivory=0xe6e6db, bronze=0x566579, brass=0xa7baca;
+const glass=0x21507a, gold=0xffd489, cyan=0x88eaf9, red=0xbe1a33;
 const venueColors=[gold,0xff858b,cyan,0xffc674,0xc0adff,0x6efab7,0x9ddaff,gold];
 const bridgeHue=side=>side>0?0x69fcf2:0xffbf66;
 
@@ -35,35 +36,21 @@ function facade(add,addLabel,x,z,angle=0){
 
 function paving(add,state,eco) {
   add('box',0,-1.035,0,38,1.93,38,obsidian);
-  for(let x=-18;x<=18;x+=2)for(let z=-18;z<=18;z+=2) {
-    const road=Math.abs(x)<=2||Math.abs(z)<=2;
-    const edge=Math.abs(x)===4||Math.abs(z)===4;
-    add('tile',x,-.054,z,1.975,.1,1.975,road?0x59798b:edge?0x294058:(x+z)%4===0?0x345268:0x416578);
-  }
-  for(const s of sides){
-    for(const w of [3.19,3.54]){
-      const color=w===3.19?0xd4a365:0x75889a;
-      add('box',s*w,.004,0,.069,.014,36,color);
-      add('box',0,.007,s*w,36,.014,.069,color);
-    }
-    for(let i=-16;i<=16;i+=2){
-      if(Math.abs(i)>3) {
-        add('box',i,.015,s*3.35,.17,.022,.17,gold,.785,true);
-        add('box',s*3.35,.015,i,.17,.022,.17,gold,.785,true);
-      }
-    }
-    // Guide lights surround the entrances to the two bridges.
-    for(const d of sides)add('box',s*16.88,.006,quayZ+d*bridgeHalfWidth,3.26,.012,.097,bridgeHue(s),0,true);
-  }
+  // One continuous surface. A flush joint avoids the black gutters
+  // between the old two-metre panels at the two zebra crossings.
+  for(let x=-16;x<=16;x+=8)for(let z=-16;z<=16;z+=8)
+    add('tile',x*.95,-.054,z*.95,7.6,.1,7.6,0xaab3bd);
+  for(const s of sides)for(const d of sides)
+    add('box',s*16.88,.006,quayZ+d*bridgeHalfWidth,3.26,.012,.097,bridgeHue(s),0,true);
   for(const v of venues) {
     if(v.index>=8)continue;
     const {x,z,index}=v;
     const color=venueColors[index];
     const winner=index===7?state.champion:index===6?state.semi:state.fragments.includes(index);
     const rim=winner?0x92ffe9:color;
-    const base=index===0?0x214258:0x223550;
-    add('tube',x,.006,z,3.3,.03,3.3,bronze);
-    add('tube',x,.023,z,3.23,.019,3.23,obsidian);
+    const base=index===0?0x485a70:0x384d62;
+    add('tube',x,.006,z,3.3,.03,3.3,0x354858);
+    add('tube',x,.023,z,3.23,.019,3.23,0x263346);
     add('tube',x,.034,z,2.99,.012,2.99,rim,0,true);
     add('tube',x,.044,z,2.95,.016,2.95,base);
     for(let j=0;j<20;j++){
@@ -74,14 +61,18 @@ function paving(add,state,eco) {
         at(2.69,.176,.176,rim,a+.785,true);
         at(2.33,.047,.35,brass);
       }
-      if(!eco&&j%2===0) {
-        // Draw an unbroken five-point inlay, alternating inner and outer radii.
-        const b=a+tau/10;
-        const r=j%4?.87:1.88,next=j%4?1.88:.87;
-        const x1=r*Math.sin(a),z1=r*Math.cos(a),x2=next*Math.sin(b),z2=next*Math.cos(b);
-        add('box',x+(x1+x2)/2,.054,z+(z1+z2)/2,.049,.012,Math.hypot(x2-x1,z2-z1)+.031,
-          winner?0x66ccbf:0x9ca5c3,Math.atan2(x2-x1,z2-z1));
+    }
+    // Five card zones and a clear centre line facing each duellist.
+    for(const dir of sides){
+      for(let j=-2;j<=2;j++){
+        const u=x+j*.746,v=z+1.24*dir;
+        const tint=winner?0x68edd9:dir<0?0xff7373:0x6ad8ff;
+        for(const s of sides){
+          add('box',u+s*.29,.055,v,.021,.006,.83,0x9faebd,0,false,0,index);
+          add('box',u,.055,v+s*.416,.6,.006,.021,tint,0,true,0,index);
+        }
       }
+      add('box',x,.055,z+dir*.52,3.91,.006,.018,0xa7bbc5,0,false,0,index);
     }
   }
 }
@@ -143,38 +134,41 @@ function dial(f,x,y,z,r,color,eco) {
 }
 
 function hall(f,i){
-  const {box,light,put,bar,sign}=f;
+  const {box,light,put,sign}=f;
   const champion=i===7, accent=venueColors[i];
   const roof=champion?7.34:6.8;
   box(0,-1.035,-6.18,14.4,1.93,12.58,obsidian);
+  const paving=i===3?[0x65594f,0x968675]:[0x414b65,0x25394b];
   for(let x=-6;x<=6;x+=2)for(let z=-1;z>=-11;z-=2)
-    put('tile',x,-.066,z,1.975,.1,1.975,Math.abs(x)<4?0x414b65:0x25394b);
+    put('tile',x,-.066,z,1.975,.1,1.975,paving[+(Math.abs(x)>=4)]);
   box(0,roof/2,-11.21,14.2,roof,.6,lapis);
   box(0,roof,-5.71,14.26,.42,11.43,obsidian);
   for(const s of sides){
     box(s*6.92,roof/2,-5.5,.51,roof,11.6,obsidian);
     box(s*5.45,roof/2,-.48,3.37,roof,.85,lapis);
-    box(s*5.45,.54,-.48,3.55,1.08,1.01,ivory);
+    box(s*5.45,.54,-.48,3.55,1.08,1.01,i===3?0xb89c78:ivory);
     light(s*3.754,3.29,-.04,.086,6.52,.184,accent);
     for(const y of [1.32,5.64,6.31])box(s*5.5,y,-.04,3.54,.145,.27,brass);
-    // Recessed red standards with luminous diamond medallions.
-    box(s*5.44,3.52,-.003,2.06,3.89,.16,champion?red:0x204664);
+    // Narrow portrait screens and glazed transoms flank each doorway.
+    box(s*5.44,3.48,.016,2.9,4.14,.18,obsidian);
     for(const dir of sides){
-      bar(5.44*s,2.48,5.44*s+dir*.82,3.54,.116,.07,.07,brass);
-      bar(5.44*s,4.6,5.44*s+dir*.82,3.54,.116,.07,.07,brass);
-      light(5.44*s+dir*.93,3.52,.089,.03,3.7,.03,accent);
+      box(5.44*s+dir*1.52,3.35,.112,.129,5.06,.22,champion?red:ivory);
+      light(5.44*s+dir*1.39,3.48,.114,.035,4.01,.047,accent);
     }
-    put('star',s*5.44,3.54,.165,.49,.49,.65,accent,0,true);
+    if(champion){
+      for(const dir of sides)box(s*5.44,.52+dir*.153,.07,2.27,.086,.093,bronze);
+      light(s*5.44,1.05,.112,2.52,.065,.115,cyan);
+    }
     light(s*2.33,roof-.23,-5.65,.16,.11,10.36,accent);
     box(s*3.35,.005,-5.54,.17,.02,11.12,brass);
     box(s*3.57,.006,-5.54,.063,.02,11.12,ivory);
   }
-  box(0,6.67,-.44,14.4,1.51,1.1,obsidian);
-  box(0,7.36,-.45,14.68,.22,1.29,brass);
+  box(0,6.67,-.44,14.4,1.51,1.1,champion?0x182940:i===3?0xbcb19c:0x295a7d);
+  box(0,7.36,-.45,14.68,.22,1.29,ivory);
   light(0,5.91,-.44,14.16,.087,1.06,accent);
   if(champion){
     box(0,5.55,-.33,7.53,1.05,.74,obsidian);
-    sign(0,5.59,.18,5.95,.93,'ARÈNE DU DUEL',accent);
+    sign(0,5.59,.18,5.95,.93,'ARÈNE DU DUEL',0xfff6d4);
     for(let i=-5;i<=5;i++)light(i*.58,6.88,.124,.31,.053,.089,gold);
   }else{
     sign(0,6.63,.205,6.23,.97,i===3?'MUSÉE':'HORLOGES',accent);
@@ -182,21 +176,19 @@ function hall(f,i){
   if(i===4)put('orb',0,3.64,-10.08,.22,.22,.12,gold,0,true);
 }
 
-// Long wings of sandstone and lapis frame the arena and its mechanical crown.
+// The train runs in front of the dome, below the ten qualifying lights.
 function arena(f,state,eco) {
   const {box,light,bar,put,sign}=f;
   box(0,7.92,-5.7,14.18,1.05,10.94,lapis);
 
   for(const s of sides) {
-    // Radial crown motif with ten light cells reflecting the player's stars.
+    // A row of ten sockets carried by two tapered outriggers.
     for(let i=0;i<5;i++){
-      const x=s*(2.93+i*.818);
-      const h=11.11-i*.385;
-      box(x,(h+7.61)/2,-1.15,.789,h-7.57,.96,obsidian);
-      box(x,h+.04,-1.15,.865,.21,.97,brass);
-      bar(x-.43,h-.01,x+.43,h-.01,-.62,.085,.12,ivory);
+      const x=s*(.55+i*1.093);
+      const h=11.67;
+      box(x,h-.63,-.69,1.041,.95,.46,obsidian);
       const lit=(s<0?4-i:i+5)<state.stars;
-      put('star',x,h-.52,-.601,.288,.288,.38,lit?gold:0x5c6e86,0,lit);
+      put('star',x,h-.62,-.43,.288,.288,.38,lit?gold:0x5c6e86,0,lit);
     }
     // Side towers, stepped parapets and an elevated gallery.
     const x=s*11.4;
@@ -208,8 +200,11 @@ function arena(f,state,eco) {
     }
     for(let i=-3;i<=3;i++) {
       const px=x+i*1.12;
-      box(px,2.77,-.102,.96,2.74,.12,glass);
-      if(!eco)for(let k=0;k<3;k++)light(px,1.99+k*.74,.003,.48,.17,.041,(i+k)%3?0x5ba3bf:gold);
+      box(px,2.81,-.082,1.073,3.35,.15,i%3?glass:0x467c9e);
+      if(!eco){
+        box(px,3.68,.004,1.076,.038,.053,ivory);
+        light(px,4.28,.001,.92,.035,.065,0xcde6ef);
+      }
     }
     // Both live scoreboards use the same progress as the glove and journal.
     const color=s<0?gold:cyan;
@@ -226,15 +221,15 @@ function arena(f,state,eco) {
     for(const d of sides){
       const tx=x+3.26*d;
       box(tx,5.22,-.58,1.21,10.45,1.63,ivory);
-      box(tx,5.22,.222,.82,10.48,.19,bronze);
-      light(tx,5.18,.335,.16,9.44,.095,gold);
-      put('cone',tx,11.11,-.58,.95,1.5,.95,brass);
-      box(tx,10.42,-.57,1.51,.21,1.83,obsidian);
+      box(tx,5.22,.222,.38,10.48,.19,d*s>0?bronze:red);
+      light(tx,5.18,.335,.056,9.44,.095,0xcdfaff);
+      box(tx,10.42,-.57,1.44,.21,1.83,ivory);
+      bar(tx,9.04,tx+s*1.8,11.72,-2.81,.72,.26,ivory);
     }
     for(let row=0;row<3;row++){
       const height=8.67+row*.86;
-      box(x,height,-5.55,7.56-row*.95,.83,9-row,0x38596b);
-      light(x,height+.25,-1.02-row*.5,7.63-row*.95,.11,.08,gold);
+      box(x,height,-5.55,7.56-row*.53,.83,9-row,0x2d5878);
+      box(x,height+.32,-1.02-row*.5,7.63-row*.53,.125,.11,row===1?red:ivory);
     }
     for(const j of [0,1,2]) {
       const px=s*(15.9+1.79*j);
@@ -246,11 +241,18 @@ function arena(f,state,eco) {
     tree(f,s*13.47,-.5,.95,eco);
     lantern(f,s*15.94,.04,3.73,gold);
   }
-  dial(f,0,10.34,-1.58,2.92,gold,eco);
-  put('star',0,10.34,-1.21,1.46,1.46,.82,gold,0,true);
+  box(0,13.7,-.94,15.92,4.21,.89,obsidian);
+  for(const s of sides)box(0,13.7+2.17*s,-.93,16.33,.16,1.42,ivory);
+  light(0,15.7,-.44,15.92,.057,.086,cyan);
   for(const s of sides) {
-    box(s*2.83,9.42,-1.95,.49,4.72,1.29,bronze);
-    put('cone',s*2.83,12.41,-1.95,.495,1.45,.495,brass);
+    bar(s*5.28,7.71,s*8.15,15.64,-1.23,1.62,.53,ivory);
+    bar(s*5.43,7.71,s*8.23,15.64,-.39,.19,.185,red);
+    box(s*3.23,9.5,-1.86,.51,4.32,.92,bronze);
+    for(let i=0;i<5;i++){
+      const x=s*(8.18+i*1.35);
+      bar(x,9.84+i*.29,x+1.79*s,12.3+i*.37,-3.22,.72,.24,ivory);
+      bar(x,9.81+i*.29,x+1.79*s,12.27+i*.37,-2.82,.19,.073,cyan,true);
+    }
   }
 }
 
@@ -350,27 +352,14 @@ function shops(f,eco){
   }
   box(0,3.06,-2.08,6.13,.14,1.86,lapis);
   light(0,3.07,-1.11,6.15,.063,.071,cyan);
-  sign(-10.49,6.65,-2.01,6.82,1.02,'GALERIE DES CARTES');
+  sign(-11.15,6.63,-1.89,5.37,.775,'GALERIE DES CARTES');
   for(const u of [-6.19,-10.49,-14.79]){
-    box(u,1.74,-2.56,4.2,3.46,.72,lapis);
-    box(u,1.83,-2.13,3.65,2.68,.125,glass);
-    box(u,3.44,-2.61,4.25,.25,2.04,red);
-    light(u,3.29,-1.675,4.1,.092,.18,gold);
-    for(const s of sides){
-      box(u+s*1.98,1.64,-2.12,.136,3.28,.45,ivory);
-      box(u+s*1.65,1.82,-2.04,.034,2.56,.04,brass);
-    }
-    // The display cases present unopened chests, never fabricated cards.
-    for(let i=0;i<3;i++){
-      const y=.63+.86*i;
-      box(u,y,-1.97,3.42,.07,.45,brass);
-      if(!eco||i===1)for(let j=0;j<4;j++){
-        const d=u+(j-1.5)*.732;
-        box(d,y+.27,-2.01,.57,.45,.33,[red,obsidian,0x4c3a7f][i]);
-        box(d,y+.4,-1.829,.58,.055,.051,brass);
-        light(d,y+.31,-1.821,.098,.128,.075,gold);
-      }
-    }
+    box(u,3.44,-1.49,4.295,.29,2.91,0x0c5d62);
+    light(u,3.28,-1.174,4.18,.076,.14,0xffedcd);
+    if(u===-6.19)continue; // the staircase passes behind this opening
+    box(u,1.74,-2.56,4.21,3.46,.72,lapis);
+    box(u,1.83,-2.13,3.94,2.68,.125,glass);
+    for(const s of sides)box(u+s*2.03,1.64,-2.12,.132,3.28,.45,ivory);
   }
   for(const u of [-9.18,-12.24,-15.31]){
     put('coin',u,.37,-1.09,1.3,.74,1.14,bronze);
@@ -396,8 +385,8 @@ function promenade(f,eco,east){
   box(-dir*13.5,5.08,-5.95,12.73,.19,8.64,ivory);
   // The ticket windows overlook the semi-finalist.
   if(east) {
-    sign(-11.82,4.67,-1.3,5.88,.8,'GARE AÉRIENNE',cyan);
-    for(const x of [-9.4,-12.11,-14.85]){
+    sign(-12.72,4.67,-1.3,5.88,.8,'GARE AÉRIENNE',cyan);
+    for(const x of [-10.2,-12.11,-14.02]){
       box(x,1.19,-1.1,1.96,2.38,.75,obsidian);
       box(x,1.61,-.71,1.51,1.05,.15,0x176194);
       for(const i of [0,1,2])light(x-.15,1.43+.2*i,-.609,.89,.059,.042,i===1?gold:cyan);
@@ -753,7 +742,7 @@ function mechanisms(scene,eco,state) {
   const group=new T.Group();
   scene.add(group);
   const display=state.semi||state.champion?fireworks(group,state.champion,eco):null;
-  const goldMetal=new T.MeshStandardMaterial({color:0xfabe60,metalness:.6,roughness:.28});
+  const goldMetal=new T.MeshStandardMaterial({color:0xf0cd88,metalness:.48,roughness:.28});
   // Only the top half is glazed. A full sphere cuts through the final hall.
   const domeShape=new T.SphereGeometry(1,48,12,0,tau,0,Math.PI/2);
   const pigment=[], ribs=new T.Color(brass), glazing=new T.Color(glass);
@@ -768,10 +757,13 @@ function mechanisms(scene,eco,state) {
   dome.castShadow=true;
   scene.add(dome);
   const outer=new T.Mesh(new T.TorusGeometry(2.94,.142,8,56),goldMetal);
-  outer.position.set(0,10.34,-19.52);
+  outer.rotation.x=Math.PI/2;
+  outer.scale.set(2.42,1.97,1.43);
+  outer.position.set(0,10.19,-24.03);
   outer.name='Astrolabe';
   const inner=new T.Mesh(new T.TorusGeometry(2.47,.077,8,48),goldMetal);
   inner.position.copy(outer.position);
+  inner.scale.set(2.71,2.23,1.14);
   group.add(outer,inner);
   const hand=new T.BoxGeometry(1,1,1).translate(0,.5,0);
   const hands=new T.InstancedMesh(hand,goldMetal,4);
@@ -788,20 +780,22 @@ function mechanisms(scene,eco,state) {
   drops.boundingSphere=new T.Sphere(new T.Vector3(12.24,2,19.09),5.2);
   drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
   group.add(drops);
-  return (t,p,view)=>{
+  return (t,p,view,minuteOfDay)=>{
     group.visible=Math.abs(p.x)<52||view==='rail';
     // Keep the skyline over the mosaic without updating distant clocks,
     // fireworks or spray while the player is in the valley.
     dome.visible=group.visible||Math.abs(p.x)<115&&(p.z< -16||p.y>8);
     if(!group.visible)return;
     display?.(t);
-    outer.rotation.y=Math.sin(.64*t)*.54;
-    inner.rotation.x=Math.sin(.47*t+.9)*.79;
+    outer.rotation.y=Math.sin(.64*t)*.16;
+    inner.rotation.x=Math.PI/2+Math.sin(.47*t+.9)*.16;
     for(let i=0;i<4;i++){
       const minute=i%2, tower=i>1, scale=tower?.64:1;
       clock.position.set((tower?19.06:28.32)-minute*.16,tower?9.31:3.64,0);
       clock.scale.set(.128*scale,(minute?2.06:1.54)*scale,.12*scale);
-      clock.rotation.set(0,-Math.PI/2,minute?-3.19-t*Math.PI/30:-.49-t*Math.PI/360,'YXZ');
+      const turn=minuteOfDay==null?(minute?-3.19-t*Math.PI/30:-.49-t*Math.PI/360):
+        -tau*minuteOfDay/(minute?60:720);
+      clock.rotation.set(0,-Math.PI/2,turn,'YXZ');
       clock.updateMatrix();
       hands.setMatrixAt(i,clock.matrix);
     }
@@ -874,6 +868,7 @@ export function buildMetropolis({add,addLabel,scene,state,eco}) {
   hall(front,7);
   const galleries=[gallery(scene,front,7,eco,state)];
   arena(front,state,eco);
+  arenaCanopy(scene,add,eco);
   for(const s of sides){
     const side=wall(s*18,0,-s*Math.PI/2);
     const index=s<0?3:4;
@@ -881,16 +876,18 @@ export function buildMetropolis({add,addLabel,scene,state,eco}) {
     galleries.push(gallery(scene,side,index,eco,state));
     roofline(side,s>0,eco);
     promenade(side,eco,s>0);
+    boulevard(side,s>0,eco);
+    monument(side,s>0);
     waterside(wall,side,s,eco);
   }
   shops(wall(0,18,Math.PI),eco);
   const banks=cityBanks(scene,eco,state);
   const animate=mechanisms(scene,eco,state);
   const foliage=garden.finish(scene,'Jardin suspendu');
-  function update(t,p,view,dt,night=0,eye=p){
+  function update(t,p,view,dt,night=0,eye=p,minuteOfDay){
     foliage(t,night,eye.x*eye.x+eye.z*eye.z);
     banks(p,view);
-    animate(t,p,view);
+    animate(t,p,view,minuteOfDay);
     for(const draw of galleries)draw(t,p,view);
   }
   return {update,limitCamera:portalCamera()};

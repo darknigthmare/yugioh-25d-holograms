@@ -3,13 +3,19 @@ import { club } from '../content/StarClub.js';
 import { districts, railStops, summit } from '../content/StarTransit.js';
 import { docks, schools, terraces } from '../content/StarWalkways.js';
 import { valleyStops } from '../content/StarValley.js';
+import { terminal } from '../content/StarFlight.js';
+import { aquarium,aquariumWindow,aquariumLagoon } from '../content/StarAquarium.js';
+import { clockSquare,clockScreen } from '../content/StarClockSquare.js';
+import { museumStone } from '../content/StarMuseum.js';
+import { shopPortal } from './StarStores.js';
 
 export function previewStops(state,stores,visits=[]){
   return [
     ...allVenues, ...valleyStops, ...districts.flatMap(d=>d.sites),
     ...(state.champion?[summit]:[]), club, ...schools, ...displays,
     ...terraces, ...docks, ...railStops.map(d=>d.station), ...stores,
-    ...valleyVenues.filter(v=>unlocked(state,v)),...visits
+    ...valleyVenues.filter(v=>unlocked(state,v)),...visits,terminal,
+    museumStone,shopPortal,clockSquare,clockScreen,aquarium,aquariumWindow,aquariumLagoon
   ];
 }
 
@@ -20,6 +26,8 @@ export function previewGoal(stops,destination,objective){
   if(goal?.kind==='boarding')goal=railStops[goal.to]?.station;
   if(goal?.kind==='embark')goal=goal.to;
   if(!goal?.title)goal=objective;
+  if(goal?.locator?.double)goal=aquarium;
+  if(goal?.locator?.index===0)goal=clockSquare;
   if(goal?.combos&&goal.kind==='school')return goal;
   return stops.includes(goal)?goal:goal?.valley||stops[0];
 }
@@ -46,6 +54,9 @@ export function directions(route,walking=true){
 }
 
 const labels={
+  airship:'Gare aérienne',
+  'museum-stone':'Galerie égyptienne','clock-square':'Place de l’Horloge','clock-screen':'Place de l’Horloge',
+  aquarium:'Aquarium','aquarium-window':'Aquarium','aquarium-lagoon':'Aquarium',
   valley:'Terrains et aqueduc',site:'Sites du Port et des Jardins',club:'Club de Duel',
   school:'Cours d’entraînement',display:'Decks du Club',vista:'Promenades',
   dock:'Pontons',station:'Monorail',store:'Boutiques du Centre',meeting:'Combats de rue'

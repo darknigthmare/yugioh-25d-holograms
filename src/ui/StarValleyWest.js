@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { grain } from './StarValleyMaterial.js';
 import { workshop,profile,stone,metal,crystal,lamp } from './StarRelief.js';
 import { valleys } from '../content/StarValley.js';
 
@@ -140,7 +141,7 @@ function lintel({w,work,add,place,addLabel,palette:p,near}){
       }
     });
     for(const y of [1.01,4.22])w.star(x,y,-78.337,.241,.124,gold);
-    add('rock',x,5.94,-78.296,.44,.74,.38,p.light,0,true);
+    w.plaque(x,6.042,-78.442,1.007,1.564,.14,brass,metal,.132);
   }
   add('box',0,6.042,-79.668,11.917,1.615,2.45,p.base);
   for(const s of sides){
@@ -561,50 +562,117 @@ function relief(uniforms,eco){
     Object.assign(shader.uniforms,uniforms);
     const varyings=`
       uniform float hour, phase, complete;
-      varying vec3 local, tint;
+      varying vec3 local, tint, polish;
       varying float surface;
     `;
-    shader.vertexShader=varyings+'attribute vec4 finish; uniform vec3 axis;\n'+shader.vertexShader
+    shader.vertexShader=varyings+'attribute vec4 finish; uniform vec3 axis; varying vec3 viewer;\n'+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        mat2 spin=mat2(1.);
+        if(finish.w==7.){
+          // The two locks counter-rotate. A wheel centred on the
+          // causeway, however, has a single axis across both halves.
+          float angle=axis.z*hour*(axis.x>0.&&position.x<0.?-1.:1.);
+          float s=sin(angle),c=cos(angle);
+          spin=mat2(c,s,-s,c);
+          objectNormal.xy=spin*objectNormal.xy;
+        }
+      `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         tint=finish.rgb/255.;
         surface=finish.w;
         if(surface==7.){
           vec2 hub=vec2(sign(position.x)*axis.x,axis.y);
-          float angle=axis.z*hour*(hub.x<0.?-1.:1.);
-          float s=sin(angle),c=cos(angle);
-          transformed.xy=hub+mat2(c,s,-s,c)*(position.xy-hub);
+          transformed.xy=hub+spin*(position.xy-hub);
         }
-        local=transformed;
+        local=position;
+        viewer=cameraPosition-(modelMatrix*vec4(transformed,1.)).xyz;
+        vec3 viewDir=normalize(viewer);
+        vec3 face=normalize(mat3(modelMatrix)*objectNormal);
+        float edge=1.-abs(dot(viewDir,face));
+        vec3 sky=reflect(-viewDir,face);
+        polish=vec3(dot(sky,vec3(.571,.733,.371)),edge*edge,sky.y);
       `);
-    shader.fragmentShader=varyings+shader.fragmentShader
+    shader.fragmentShader=varyings+grain+'uniform vec3 accent;\n'+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         // Avoid per-pixel class changes on perspective-interpolated faces.
         float layer=floor(surface+.5);
         vec3 pigment=tint;
-        if(layer==3.||layer==10.){
-          float a=local.x+local.z*.754+local.y*.91;
-          float b=local.z-local.x*.683+local.y*1.643;
-          float seam=sin(a*5.87+cos(b*3.1))*.027;
-          pigment*=.948+seam+.04*cos(1.71*a-3.1*b);
-          ${eco?'':'pigment*=.97+.026*sin(a*22.-b*31.+4.*cos(b*9.));'}
-          if(layer==10.){
-            vec2 tile=vec2(1.937,1.945);
-            vec2 border=tile*(.5-abs(fract((local.xz+vec2(0.,61.5))/tile+.5)-.5));
-            pigment*=.69+.31*smoothstep(0.,.049,min(border.x,border.y));
-          }
+        vec2 faceUV=vec2(local.x+local.z*.677,local.y);
+        float depth=1.-smoothstep(17.,48.,length(vViewPosition));
+        if(layer==0.&&local.y>.12){
+          // Courses of dressed stone. Alternating half-block offsets
+          // keep joints continuous around the spires.
+          vec2 p=faceUV*vec2(.842,1.773);
+          p.x+=.5*mod(floor(p.y),2.);
+          vec2 block=fract(p);
+          float seam=crease(block.y,.036)+.7*crease(block.x,.042);
+          float stone=grain(faceUV*vec2(2.84,5.63));
+          pigment*=.927+stone*.149+depth*(.127*hash(floor(p))-.07-.214*seam);
+          pigment+=vec3(.014,.019,.036)*polish.y;
+        }else if(layer==3.){
+          vec2 p=vec2(faceUV.x,local.y*1.397+.148*faceUV.x);
+          float erosion=grain(p*vec2(.743,.367));
+          float banks=grain(p*vec2(.417,3.669)+erosion*1.643);
+          float fault=sin(p.x*1.52+2.68*erosion+.474*banks);
+          float seam=sin(p.y*8.46+erosion*8.17+banks*.433);
+          pigment*=.752+.279*erosion+.221*banks;
+          pigment*=1.-.193*crease(fault,.092)*smoothstep(.24,.62,erosion)-.137*crease(seam,.21);
+          pigment+=vec3(.104,.074,.038)*smoothstep(.478,.842,banks);
+          ${eco?'':'pigment*=.871+.256*grain(p*vec2(5.2,17.92));'}
+        }else if(layer==10.){
+          vec2 tile=vec2(1.937,1.945);
+          vec2 q=(local.xz+vec2(0.,61.5))/tile+.5;
+          vec2 border=tile*(.5-abs(fract(q)-.5));
+          float d=min(border.x,border.y);
+          float stain=grain(local.xz*1.78);
+          float chip=grain(local.xz*6.92);
+          float rim=.025*chip+.01;
+          pigment*=.821+.241*stain+.097*chip;
+          pigment*=.547+.453*smoothstep(.0,.049,d-rim*.75);
+          pigment+=vec3(.071,.064,.053)*crease(d-rim-.031,.021)*depth;
+          ${eco?'':'pigment*=.91+.165*grain(local.xz*18.15);'}
+          pigment=wetStone(pigment,local.xz,vec2(4.64,-78.3),accent,hour,phase);
         }
-        diffuseColor.rgb*=pow(pigment,vec3(2.1));
-        if(layer==1.||layer==7.)totalEmissiveRadiance+=.096*diffuseColor.rgb;
-        if(layer==2.)totalEmissiveRadiance+=.166*diffuseColor.rgb;
+        diffuseColor.rgb*=pow(max(vec3(.001),pigment),vec3(2.1));
+        if(layer==1.||layer==7.){
+          float broad=pow(abs(polish.x),6.)+.41*polish.y;
+          float line=crease(polish.z-.467,.091)+.74*crease(polish.z+.183,.128);
+          diffuseColor.rgb*=.79+.31*polish.z+.29*line;
+          totalEmissiveRadiance+=(.117+.28*line+.41*broad)*diffuseColor.rgb+vec3(.159,.216,.249)*broad;
+          ${eco?'':`
+            float grainLine=dot(local,vec3(61.,233.,29.));
+            diffuseColor.rgb*=.967+.058*sin(grainLine)*(1.-smoothstep(.64,3.4,fwidth(grainLine)));
+          `}
+        }
+        if(layer==2.){
+          // Air-glass rim, coloured refraction and etched panes.
+          vec2 p=faceUV*vec2(2.19,1.21);
+          float lead=min(abs(sin(p.x+p.y)),abs(sin(p.x-p.y)));
+          float glare=pow(1.-abs(polish.z-.617)*.58,7.);
+          float shimmer=sin(5.16*p.x-2.11*p.y+9.*polish.x);
+          float pane=.97-.412*crease(lead,.091)*(1.-smoothstep(28.,53.,length(vViewPosition)));
+          diffuseColor.rgb*=.615+.28*shimmer;
+          totalEmissiveRadiance+=pane*(.119+.232*glare+.26*polish.y)*pigment+
+            vec3(.173,.238,.248)*glare+vec3(.103,.091,.156)*polish.y;
+        }
         if(layer==4.){
           vec2 xz=local.xz;
-          float ridge=abs(sin(xz.y*2.7+hour*1.3+sin(xz.x*3.41+hour*.4))+
-                          .91*cos(xz.x*3.2-hour*.783+.94*cos(xz.y*2.03+hour*.61)));
-          float glint=1.-smoothstep(.0,.146,ridge);
-          diffuseColor.rgb=mix(vec3(.012,.13,.166),vec3(.039,.349,.432),ridge*.53);
-          totalEmissiveRadiance+=vec3(.085,.324,.337)*glint;
+          vec2 drift=vec2(.113,-.293)*hour;
+          float swell=grain(xz*.713+drift);
+          vec2 uv=xz*vec2(1.636,2.373)+vec2(.73,.15)*hour+swell*3.06;
+          float ridge=sin(uv.y+sin(uv.x*1.43-hour*.4))+
+                          .91*cos(uv.x+1.31*cos(uv.y*1.22+hour*.61));
+          float veins=crease(ridge,.081);
+          float ripple=grain(uv*vec2(1.31,4.173));
+          float current=crease(ripple-.66,.04)*depth;
+          float foam=1.-smoothstep(0.,.39,min(abs(xz.x)-2.87,abs(xz.y+60.)-2.74)+swell*.26);
+          float sky=polish.y*.38+.29*swell+.09*ripple;
+          diffuseColor.rgb=mix(vec3(.004,.045,.086),vec3(.047,.354,.446),sky);
+          totalEmissiveRadiance+=vec3(.096,.387,.463)*(.44*veins+.091*current+foam*.61+sky*.239);
+          totalEmissiveRadiance+=vec3(.45,.622,.71)*smoothstep(.65,.94,ripple)*(.14+.69*polish.y);
         }
         if(layer==5.||layer==6.){
           float live=layer==5.?1.:.265+.735*complete;
@@ -615,10 +683,12 @@ function relief(uniforms,eco){
         }
         if(layer==8.){
           float v=hour*4.05+local.y-local.x*.178;
-          float spray=.5+.5*sin(6.7*v+sin(local.x*14.1)*12.);
-          float rim=1.-smoothstep(.15,1.81,local.y+.3*spray);
-          float streak=smoothstep(.57,1.22,spray+.3*sin(47.*local.x+sin(2.*v)));
-          totalEmissiveRadiance+=vec3(.362,.662,.721)*(.56*streak+rim*.88);
+          float spray=grain(vec2(local.x*13.4,sin(local.x*7.28)+v*1.27));
+          float rim=1.-smoothstep(.15,2.13,local.y+.68*spray);
+          float streak=grain(vec2(7.7*local.x+.18*spray,v*.243));
+          diffuseColor.rgb=mix(vec3(.006,.096,.114),vec3(.078,.376,.481),streak);
+          totalEmissiveRadiance+=vec3(.346,.619,.874)*(.21*spray+.19*streak+rim*.58)+
+            vec3(.83,.91,.94)*smoothstep(.48,.91,spray+.137*streak)*(.47+rim*.62);
         }
         if(layer==9.){
           vec2 uv=local.xy-vec2(0.,8.561);
@@ -741,7 +811,8 @@ export function valleyWest({scene,add,addLabel,eco,places}){
     shores(ctx);
     terrain(ctx);
     const axis=palette===yami?eclipse:palette===umi?tideWheel:pulley;
-    const uniforms={hour:{value:0},phase:{value:0},complete:{value:0},axis:{value:new T.Vector3(...axis)}};
+    const uniforms={hour:{value:0},phase:{value:0},complete:{value:0},axis:{value:new T.Vector3(...axis)},
+      wet:{value:0},accent:{value:new T.Color(place.hue).convertLinearToSRGB()}};
     const geometry=work.geometry();
     // The relief workshop stores normals opposite to the triangle winding.
     // Lambert lighting expects the cross product on its front faces.
@@ -755,7 +826,7 @@ export function valleyWest({scene,add,addLabel,eco,places}){
     scene.add(walls,dust);
     return {place,walls,dust,distant,uniforms};
   });
-  return (t,eye,night,passed,overlook=false)=>{
+  return (t,eye,night,passed,overlook=false,wet=0)=>{
     for(const {walls,place,dust,distant,uniforms} of sections){
       const d=(eye.x-place.x)**2+(eye.z+65)**2;
       // The overlook camera travels through the high east rim of the
@@ -765,6 +836,7 @@ export function valleyWest({scene,add,addLabel,eco,places}){
       if(!walls.visible)continue;
       uniforms.hour.value=t;
       uniforms.phase.value=night;
+      uniforms.wet.value=wet;
       uniforms.complete.value=passed.has(place.id)?1:0;
       walls.geometry.setDrawRange(0,d>54**2?distant:walls.geometry.index.count);
     }

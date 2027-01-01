@@ -1,4 +1,6 @@
 import { clipFloor,covered } from './WalkSegments.js';
+import { clockFloors,clockGate,inClockSquare } from './StarClockSquare.js';
+import { aquariumFloors,aquariumGate,inAquarium } from './StarAquarium.js';
 
 // Floor rectangles are shared by free movement, tap-to-walk, camera limits
 // and guided routes. Their intersections are doors, never open water.
@@ -54,7 +56,7 @@ for(const x of basinCentres){
   valley.push(rectangle(x-12.5,x+12.5,-76,-47),rectangle(x-2.3,x+2.3,-89,-76));
   if(Math.abs(x)===54)valley.push(rectangle(x-3,x+3,-47,3.4));
 }
-const floors=[...boulevards,...spans,...arcades,...seafront,...valley];
+const floors=[...boulevards,...spans,...arcades,...seafront,...valley,...clockFloors,...aquariumFloors];
 const finalFloors=[...floors,rectangle(-102.4,-91,-3.2,3.2),rectangle(-101,-91,-6.4,6.4)];
 export const inClub=p=>p.z>17.6&&(inside(gallery,p)||inside(foyer,p));
 export const onArcade=p=>arcades.some(r=>inside(r,p))&&Math.abs(p.x)<50.7&&!inClub(p);
@@ -66,6 +68,35 @@ export const inValley=p=>p.z<3.4&&valley.some(r=>inside(r,p));
 
 export function accessible(p,champion=false) {
   return Number.isFinite(p.x)&&Number.isFinite(p.z)&&(champion?finalFloors:floors).some(r=>inside(r,p));
+}
+
+// Place a temporary street performance on one uninterrupted slab. The
+// caller supplies the furthest points reached by the actors and lens.
+// Prefer the existing bearing and keep the encounter in the same aisle.
+// The original post, walkable area and interaction coordinates never move.
+export function streetFrame(p,left,right,back,front){
+  const facing=p.angle||0;
+  let best,cost=Infinity;
+  for(let turn=0;turn<4;turn++){
+    const angle=Math.PI/2*turn;
+    const c=Math.round(Math.cos(angle)),s=Math.round(Math.sin(angle));
+    const x0=Math.min(-c*left,c*right)+Math.min(-s*back,s*front);
+    const x1=Math.max(-c*left,c*right)+Math.max(-s*back,s*front);
+    const z0=Math.min(s*left,-s*right)+Math.min(-c*back,c*front);
+    const z1=Math.max(s*left,-s*right)+Math.max(-c*back,c*front);
+    const change=1-Math.cos(facing-angle);
+    for(const r of floors){
+      if(r.right-r.left<x1-x0||r.bottom-r.top<z1-z0)continue;
+      const x=Math.max(r.left-x0,Math.min(p.x,r.right-x1));
+      const z=Math.max(r.top-z0,Math.min(p.z,r.bottom-z1));
+      const score=(x-p.x)**2+(z-p.z)**2+change*(p.goal?1:9);
+      if(score>=cost||!streetSegment(p,{x,z}))continue;
+      best={x,z,angle};
+      cost=score;
+      if(!score)return best;
+    }
+  }
+  return best||{x:p.x,z:p.z,angle:facing};
 }
 // A diagonal stride can end on a pier yet pass through a corner of the
 // club wall. Test the entire segment, including where two rooms meet.
@@ -83,7 +114,7 @@ export function streetSegment(p,q,champion=false){
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-function corridors(rooms){
+export function corridors(rooms){
   const stops=[];
   for(const [i,r] of rooms.entries())for(let j=0;j<i;j++){
     const a=rooms[j], l=Math.max(a.left,r.left),u=Math.max(a.top,r.top);
@@ -92,22 +123,35 @@ function corridors(rooms){
   }
   // Nodes sharing a rectangle are connected by a safe straight segment.
   // Cache all routes between fixed doorways for the lifetime of the map.
-  const share=(a,b)=>rooms.some(r=>inside(r,a)&&inside(r,b));
-  const links=stops.map(a=>stops.map(b=>share(a,b)?distance(a,b):Infinity));
+  // A stop can belong to three rooms on a shared edge. Resolve those
+  // memberships once, even on the many short steps around the reservoirs.
+  const doors=stops.map(a=>rooms.filter(r=>inside(r,a)));
+  const links=stops.map((a,i)=>stops.map(b=>doors[i].some(r=>inside(r,b))?distance(a,b):Infinity));
   const via=links.map(row=>row.map((_,j)=>j));
-  for(let k=0;k<stops.length;k++)for(let i=0;i<stops.length;i++)for(let j=0;j<stops.length;j++){
-    const cost=links[i][k]+links[k][j];
-    if(cost<links[i][j]){
-      links[i][j]=cost;
-      via[i][j]=via[i][k];
+  for(let k=0;k<stops.length;k++)for(let i=0;i<stops.length;i++){
+    const row=links[i],first=row[k],next=links[k];
+    if(first===Infinity)continue;
+    for(let j=0;j<stops.length;j++){
+      const cost=first+next[j];
+      if(cost<row[j]){
+        row[j]=cost;
+        via[i][j]=via[i][k];
+      }
     }
   }
+  function nearby(p){
+    const indices=[];
+    for(let i=0;i<doors.length;i++)if(doors[i].some(r=>inside(r,p)))indices.push(i);
+    return indices;
+  }
   return (p,q)=>{
-    if(share(p,q))return [q];
+    if(rooms.some(r=>inside(r,p)&&inside(r,q)))return [q];
     let best=Infinity,from,to;
-    for(const [i,a] of stops.entries())if(share(p,a)){
-      for(const [j,b] of stops.entries())if(share(q,b)){
-        const cost=distance(p,a)+links[i][j]+distance(b,q);
+    const exits=nearby(q);
+    for(const i of nearby(p)){
+      const entry=distance(p,stops[i]);
+      for(const j of exits){
+        const cost=entry+links[i][j]+distance(stops[j],q);
         if(cost<best){best=cost;from=i;to=j;}
       }
     }
@@ -125,7 +169,35 @@ function corridors(rooms){
   };
 }
 const route=corridors(floors), championRoute=corridors(finalFloors);
+const plaza=p=>inClockSquare(p)||inAquarium(p);
+// The curved basin has many short tangent strips. Collapse the strip
+// crossings to visible waypoints so the camera stays steady around it.
+function acrossSquare(p,path,champion){
+  const steps=[];
+  for(let i=0;i<path.length;i++){
+    let target=path[i];
+    const gate=target.x<0?aquariumGate:clockGate;
+    if(target.x===gate.x&&target.z===gate.z&&i+1<path.length){
+      // Approach the turn from the middle of the bridge instead of
+      // gradually pushing the player's shoulder against the railing.
+      const before=!plaza(p)&&Math.abs(p.x-gate.x)>4;
+      const after=plaza(p)&&Math.abs(path[i+1].x-gate.x)>4;
+      if(before||after)target={x:gate.x,z:quayZ};
+    }else if(plaza(p)){
+      for(let j=path.length-1;j>i;j--){
+        const q=path[j];
+        if(plaza(q)&&streetSegment(p,q,champion)){target=q;i=j;break;}
+      }
+    }
+    steps.push(target);
+    p=target;
+  }
+  return steps;
+}
 export function pedestrianRoute(p,q,champion=false){
   if(!accessible(p,champion)||!accessible(q,champion))return [];
-  return (champion?championRoute:route)(p,q);
+  const path=(champion?championRoute:route)(p,q);
+  if(!plaza(p)&&!plaza(q))return path;
+  if(streetSegment(p,q,champion))return [q];
+  return acrossSquare(p,path,champion);
 }

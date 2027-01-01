@@ -415,9 +415,15 @@ function gloveModel(g,stars,eco){
   const wearable=group.clone();
   const wornStones=stones.map(gem=>wearable.children[group.children.indexOf(gem)]);
   const copies=wearable.children.filter(m=>m.name);
-  // The travelling wrist keeps its low-cost, instance-compatible shapes.
-  // Its indices remain identical to the interactive pieces on the close-up.
+  // The fitted hand carries the original moving gems, emblems and stars.
+  // Its fingers bend independently, so leave the rigid hand in the atelier.
   const movable=new Set([...emblems,...stones,...slots.map(item=>item.slot)]);
+  for(const part of movable){
+    const copy=wearable.children[group.children.indexOf(part)];
+    copy.userData.inlay=part.name?'hand':'cuff';
+  }
+  wearable.userData.leather=base.color;
+  wearable.userData.metal=brass.color;
   const jewel=brilliant(false),star=brilliant(true);
   for(const part of group.children){
     if(!movable.has(part))part.visible=false;

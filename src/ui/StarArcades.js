@@ -168,7 +168,7 @@ function seaWall({add,label,school,eco,trim,roof,accent,colors,rear}){
   }
 }
 
-export function trainingCourt({scene,add,label,school,eco}){
+export function trainingCourt({scene,add,label,school,eco,stream}){
   const {x,z}=school,s=Math.sign(x),west=x<0;
   const colors=west?classic:extra;
   const trim=west?0x783c39:0x17515c,roof=west?0xb24b3b:0x168484;
@@ -401,5 +401,7 @@ export function trainingCourt({scene,add,label,school,eco}){
     add('coin',u,.074,z,.32,.034,.32,colors[i+1],0,true);
     add('coin',u,.091,z,.26,.025,.26,night);
   }
+  if(stream)return stream.area(scene,'ecole-'+school.id,root=>projections(root,school,colors),
+    {center:[x,1.44,z],radius:3.27,range:eco?53:83});
   projections(scene,school,colors);
 }

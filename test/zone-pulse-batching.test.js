@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene, PerspectiveCamera, Color, Matrix4, ShaderLib } from 'three';
 import { RealDuelScene3D } from '../src/ui/RealDuelScene3D.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
+import { HOLOGRAM_JOINTS } from '../src/ui/HologramPoseAnimation.js';
 
 function setup() {
   const view = new RealDuelScene3D();
@@ -94,6 +95,7 @@ test('removing concealed cards updates slots, reuses the batch and returns to a 
 });
 
 test('untextured hologram buffers retain one non-normalized byte per joint and no unused UVs', () => {
+  const known=new Set(Object.values(HOLOGRAM_JOINTS));
   for (const card of [{ id: '89631139' }, { id: '176393', isToken: true, type: 'Token Monster' }]) {
     const model = createHologramMonsterModel(card);
     for (const mesh of model.children) {
@@ -103,7 +105,7 @@ test('untextured hologram buffers retain one non-normalized byte per joint and n
       assert.ok(hologramJoint.array instanceof Uint8Array);
       assert.equal(hologramJoint.normalized, false);
       assert.equal(hologramJoint.array.byteLength, position.count);
-      assert.ok(hologramJoint.array.every(x => x <= 10));
+      assert.ok(hologramJoint.array.every(x => known.has(x)));
       mesh.geometry.dispose();
       mesh.material.dispose();
     }

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 const JOINT_NAMES = Object.freeze({
   BODY: 0, LEFT_WING: 1, RIGHT_WING: 2, STAFF: 3, JAW: 4, WEAPON: 5, BASE: 6,
-  LEFT_PINCER: 7, RIGHT_PINCER: 8, LEFT_FORELEG: 9, RIGHT_FORELEG: 10
+  LEFT_PINCER: 7, RIGHT_PINCER: 8, LEFT_FORELEG: 9, RIGHT_FORELEG: 10,
+  NEAR_CLAW:11,FAR_CLAW:12,TAIL:13
 });
 export const HOLOGRAM_JOINTS = JOINT_NAMES;
 
@@ -10,8 +11,12 @@ export const HOLOGRAM_JOINTS = JOINT_NAMES;
 // the jaw hinge in YZ, the last two the mirrored shoulders in XY. The angles
 // are signed so an already open jaw can close on contact.
 const articulated = new Map([
+  ['blue-eyes',          { pivots:[2.911,.486,1.932,.152], arm:.38, jaw:.18 }],
+  ['red-eyes',           { pivots:[2.911,.486,1.932,.152], arm:.51, jaw:.13 }],
+  ['blue-eyes-ultimate', { pivots:[2.914,.56,1.971,.086], arm:.418, jaw:.24 }],
   ['nature-gator',        { pivots: [3.10, .49, .40, 2.23], arm: .31, jaw: .18 }],
   ['nature-tide-jaws',    { pivots: [2.69, .55, .41, 1.96], arm: 0, jaw: -.52 }],
+  ['slime-toad',          { pivots: [1.18, .569, .41, 1.96], arm: 0, jaw: .31 }],
   ['nature-plated-gecko', { pivots: [2.68, .46, .41, 2.25], arm: .33, jaw: .24 }],
   ['nature-obsidian',     { pivots: [2.68, .46, .41, 2.25], arm: .46, jaw: .19 }],
   ['nature-armored-tiger', { pivots: [2.68, .46, .41, 2.25], arm: -.48, jaw: .23 }],
@@ -29,6 +34,9 @@ export function resolveHologramPartJoint(name) {
   if (/^jaw-/.test(name)) return JOINT_NAMES.JAW;
   if (name.startsWith('predator-paw--1')) return JOINT_NAMES.LEFT_FORELEG;
   if (name.startsWith('predator-paw-1')) return JOINT_NAMES.RIGHT_FORELEG;
+  if(name.startsWith('dragon-tail-band-'))return JOINT_NAMES.TAIL;
+  const claw=/^(?:ultimate-(?:forearm|knuckle-shield|armored-palm|front-claw|thumb)|dragon-(?:arm|wrist-cuff|wrist|elbow-spur|forearm-ridge|rounded-claw-knuckle|hinged-knuckle)|foreclaw(?:-opposable)?)-(-?1)(?:-|$)/.exec(name);
+  if(claw)return claw[1]==='1'?JOINT_NAMES.NEAR_CLAW:JOINT_NAMES.FAR_CLAW;
   if (/^sword|^gauntlet-1|^hand-1|^upper-arm-1/.test(name)) return JOINT_NAMES.WEAPON;
   return JOINT_NAMES.BODY;
 }
@@ -100,6 +108,13 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
     // The lead paw rises further than the trailing paw during a lunge.
     pivot = vec3(0.0, uHologramAnchors.zw);
     jointRotation = hologramRotateX(hologramJoint > 9.5 ? uHologramPose.y : uHologramPose.x);
+  } else if(hologramJoint > 10.5 && hologramJoint < 12.5) {
+    pivot=vec3(0., uHologramAnchors.zw);
+    jointRotation=hologramRotateX(uHologramPose.y*(hologramJoint < 11.5 ? -1. : -.58));
+  } else if(hologramJoint > 12.5) {
+    pivot=vec3(0.,.977,-.383);
+    float wind=.266*uHologramPose.x+.511*uHologramPose.z;
+    jointRotation=hologramRotateZ(wind);
   }
   mat3 bodyRotation = hologramRotateX(uHologramPose.z);
   if (normalOnly) return bodyRotation * jointRotation * value;
@@ -135,7 +150,7 @@ export function installHologramPoseRig(model, profile = {}) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = hologramMove(transformed, false);')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = hologramMove(objectNormal, true);');
     };
-    material.customProgramCacheKey = () => 'hologram-pose-v4';
+    material.customProgramCacheKey = () => 'hologram-pose-v5';
     return material;
   }
   const depth = bind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -232,6 +247,18 @@ export function createHologramPoseAnimation(model, options = {}) {
       pose.y = -(.19 + stance.stride) * lunge;
       pose.w = stance.gape * lunge;
       life.x += lunge * .085;
+    }
+    if(model.userData.emitters&&kind==='attack'){
+      // Draw the forefeet towards the chest as the membranes fold,
+      // then push forward as the blast leaves the open jaws.
+      const recoil=Math.sin(Math.PI*Math.min(1,p/.53));
+      const push=Math.sin(Math.PI*Math.max(0,Math.min(1,(p-.248)/.752)));
+      pose.x=.224*recoil-.183*push;
+      pose.y=movement.arm*(.811*recoil-.32*push);
+      pose.z=-.076*recoil+.114*push;
+      pose.w=movement.jaw*(.814*recoil+.32*push);
+      life.z=-.106*recoil+.417*push;
+      life.x=.107*recoil+.126*push;
     }
     if (flight && kind === 'attack') {
       // Spread folded wings. Extended wings crest ahead of the downstroke.

@@ -54,6 +54,16 @@ export function readDuelSave(text) {
   return state;
 }
 
+// The menu can open before the catalogue has loaded. Only use validated
+// public numbers here and never the saved labels, drafts or card lists.
+export function resumeMatchLabel(match) {
+  const { status, games, gameNumber, scores } = JSON.parse(match)?.engine?.state ?? {};
+  if (status !== 'active' || !Array.isArray(games) || gameNumber !== games.length + 1
+    || ![0, 1].includes(scores?.player) || ![0, 1].includes(scores?.opponent)
+    || scores.player + scores.opponent > games.length) return 'Match TCG';
+  return `Match TCG · Duel ${gameNumber} · Vous ${scores.player}-${scores.opponent} IA`;
+}
+
 const decisionLabels = {
   banish:'bannissement', show:'carte à montrer', discard:'défausse', tribute:'Sacrifice', detach:'détachement', target:'cible',
   SELECT_EFFECTYN:'activation de l’effet', SELECT_YESNO:'réponse', SELECT_OPTION:'option',
@@ -112,6 +122,8 @@ export function resolveDuelSave(state, engineOptions, progress, circuit) {
     const timed = controller.getViewModel().tournamentPolicy === 'TCG_EU_SWISS';
     if (!launch || launch.formatId !== 'TCG_ADVANCED' || launch.firstPlayerId !== record.startingPlayer
       || !launch.decks.player || !launch.decks.opponent || timed !== Boolean(state.clock)) invalid();
+    const seats = [launch.decks.player, launch.decks.opponent];
+    if (!replayMatchesLists(record, seats.map(deck => deck.mainDeck), seats.map(deck => deck.extraDeck))) invalid();
     if (timed && new TCGMatchClock({ snapshot: state.clock }).sideLabel() !== null) invalid();
     return { controller, launch };
   }

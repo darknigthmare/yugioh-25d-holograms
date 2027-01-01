@@ -1,4 +1,4 @@
-"""Play the Club's guided combinations using real card presses in the browser."""
+"""Play the Club's combinations and response windows using real card presses."""
 import argparse
 import json
 from pathlib import Path
@@ -6,13 +6,31 @@ import subprocess
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
+# Board coordinates are controller-location-sequence. They never inject a
+# native reply, modify a position, or mark a lesson as complete.
+links = [
+    'arrival 0-8-0', 'declaration 0-8-0', 'damage pass 0-2-0', 'continuous 0-8-0 1-8-0',
+    'negate 0-4-0 pass', 'priority 0-2-0 pass 0-2-0 0-4-0', 'reverse 0-8-1 0-8-0 1-4-1',
+    'next-chain 0-2-0 0-2-0', 'destruction 0-8-5', 'banish 0-4-0',
+    'roses 0-2-0 0-4-0 0-16-1', 'cover 0-2-0 0-8-5 0-1-0', 'my-turn 0-2-0 0-2-0 0-1-1',
+    'their-turn pass 0-1-0', 'priority-groups 0-4-0 pass',
+    'five-links 0-2-0 0-8-5 0-2-0 0-1-1 0-1-1'
+]
+
 
 def exercise(browser, url, output, width, height, flat, rows):
     key = ('flat-' if flat else '') + str(width)
     mobile = width < 800
-    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=mobile,
+    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=mobile, is_mobile=mobile,
                             reduced_motion='reduce' if mobile else 'no-preference')
-    page.set_default_timeout(50_000)
+    if flat and browser.browser_type.name=='webkit':
+        page.add_init_script("""{
+            const get=HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext=function(type,...args) {
+                return type.includes('webgl') ? null : get.call(this,type,...args);
+            };
+        }""")
+    page.set_default_timeout(120_000)
     issues = []
     def route(request):
         if request.request.url.startswith(url):
@@ -63,6 +81,8 @@ def exercise(browser, url, output, width, height, flat, rows):
         }""")
     def shot(name):
         page.wait_for_function('()=>[...document.querySelectorAll(".bench-play img")].every(i=>i.naturalWidth)')
+        if mobile and not flat:
+            page.evaluate("()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(done))))")
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
         page.screenshot(path=output/f'{key}-{name}.jpg',quality=92)
         print(key, name, flush=True)
@@ -70,6 +90,79 @@ def exercise(browser, url, output, width, height, flat, rows):
         assert table.locator('[data-city="pick-'+k+'"]').is_enabled(), (k,table.inner_text())
         hit('pick-'+k)
         phase()
+    def chains():
+        hit('chain-court-classic')
+        view('chains')
+        assert panel.locator('[data-city^=chain-play-]').count()==8
+        hit('chain-play-arrival')
+        phase('response')
+        if mobile and not flat:
+            # A static WebKit compositor can display the penultimate frame.
+            # The loaded print gets two draws, then the street goes idle again.
+            summary['printFrames']=panel.locator('canvas').evaluate("""async canvas=>{
+                const next=()=>new Promise(done=>requestAnimationFrame(done));
+                const gl=canvas.getContext('webgl2'),clear=gl.clear;
+                let drew=false;
+                const draws=[];
+                gl.clear=function(...args){drew=true;return clear.apply(this,args);};
+                try {
+                    for(let i=0;i<60;i++){
+                        drew=false;await next();
+                        if(!drew)break;
+                    }
+                    canvas.dispatchEvent(new Event('bench-ready'));
+                    for(let i=0;i<4;i++){drew=false;await next();draws.push(drew);}
+                    return draws;
+                } finally {delete gl.clear;}
+            }""")
+            assert summary['printFrames']==[True,True,False,False],summary
+        hit('link-pick-pass')
+        phase('blocked')
+        assert not read().get('chains')
+        hit('link-undo')
+        phase('response')
+        hit('link-tip')
+        assert 'ATK' in table.locator('.chain-note').inner_text()
+        hit('link-reset')
+        phase('response')
+        page.keyboard.press('Escape')
+        view('chains')
+        won=[]
+        for i in (range(len(links)) if flat or width==390 else [0,2,8,10,15]):
+            if i==8:
+                hit('chain-court-extra')
+                panel.locator('[data-city=chain-play-destruction]').wait_for()
+                assert panel.locator('[data-city^=chain-play-]').count()==8
+            name,*presses=links[i].split()
+            hit('chain-play-'+name)
+            phase()
+            if i in (0,8):
+                shot(name)
+            for step,k in enumerate(presses):
+                hit('link-pick-'+k)
+                phase()
+                if i==15 and step==1:
+                    shot('links-order')
+            phase('won')
+            if i==10:
+                table.locator('.drill-info summary').first.click()
+                hit('link-zoom-71645243')
+                assert 'Plante' in table.locator('.chain-note').inner_text()
+                shot('tokens')
+            if i==15:
+                assert table.locator('.chain-track button').count()==5
+                hit('link-read-4')
+                assert 'Effet annulé' in table.locator('.chain-note').inner_text()
+                shot('five-links')
+            won.append(name)
+            state=read()
+            assert state['chains']==won and state['workshops']==summary['lessons']
+            assert not state['history'] and not state.get('practice')
+            hit('link-list')
+            view('chains')
+        summary['chains']=won
+        enter()
+        assert read()['chains']==won
     try:
         page.goto(url,wait_until='domcontentloaded')
         page.evaluate("""d=>{
@@ -160,6 +253,7 @@ def exercise(browser, url, output, width, height, flat, rows):
         assert read()['workshops']==before['workshops']
         assert ('6/6' if len(summary['lessons'])==12 else '3/6') in panel.inner_text()
         summary['resume']=True
+        chains()
         assert not issues, issues
         return summary
     except Exception:
@@ -175,6 +269,8 @@ if __name__=='__main__':
     args.add_argument('--url',default='http://127.0.0.1:5187/')
     args.add_argument('--output',type=Path,required=True)
     args.add_argument('--width',type=int,action='append')
+    args.add_argument('--engine',choices=['chromium','webkit'],default='chromium')
+    args.add_argument('--executable')
     options=args.parse_args()
     url=options.url.rstrip('/')+'/'
     assert urlsplit(url).hostname in ['localhost','127.0.0.1']
@@ -189,9 +285,12 @@ if __name__=='__main__':
         for width,height,flat in [(320,640,True),(390,844,False),(740,380,False),(1280,800,False)]:
             if options.width and width not in options.width:
                 continue
-            browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,
-                args=['--no-sandbox']+(['--disable-webgl'] if flat else
-                      ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']))
+            if options.engine=='webkit':
+                browser=pw.webkit.launch(executable_path=options.executable,headless=True)
+            else:
+                browser=pw.chromium.launch(executable_path=options.executable or '/usr/bin/chromium',headless=True,
+                    args=['--no-sandbox']+(['--disable-webgl'] if flat else
+                          ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']))
             result.append(exercise(browser,url,options.output,width,height,flat,rows))
             (options.output/'report.json').write_text(json.dumps(result,indent=2))
             browser.close()

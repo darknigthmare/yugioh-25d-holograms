@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { resolveHologramMonsterProfile } from './CombatVisualProfiles.js';
+import { sparkDirection, sparkFragment } from './HologramParticles.js';
 
 const launch=.48,impact=1.08,pitch=.225,distance=3.35;
 const palettes={
@@ -175,51 +177,337 @@ function arc(u,eco){
   return new T.Mesh(new T.CylinderGeometry(1,1,1,eco?8:12,eco?16:28,true),material);
 }
 
+// The same finite spray follows projected cards and live battle figures.
+// All mouths contribute to one draw. Keep the seed buffer immutable so
+// a paused/replayed impact follows the same ballistic paths.
 function fragments(u,eco){
-  const count=eco?54:132,seed=[];
-  for(let i=0;i<count;i++)seed.push(i/count,i%2,0);
+  const count=eco?54:132;
+  const seed=new T.BufferAttribute(new Float32Array(count*3),3);
+  for(let i=0;i<count;i++){
+    const a=2.399963*i;
+    seed.setXYZ(i,Math.sin(a),Math.cos(a),(.5+i*61%count)/count);
+  }
   const geometry=new T.BufferGeometry();
-  geometry.setAttribute('position',new T.Float32BufferAttribute(seed,3));
+  geometry.setAttribute('position',seed);
   const material=new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,
-    vertexShader:`
-      uniform vec3 hot,tint;
-      uniform float t,charge,phase,hit,returning,px;
-      varying vec3 hue;
-      varying float alpha;
+    vertexShader:/* glsl */`
+      ${sparkDirection}
+      uniform vec3 hot,tint,outlets[3],hitPoint;
+      uniform float t,technique,charge,phase,hit,returning,px,travel,scale,heads,cardArc;
       void main(){
-        float id=position.x,rnd=fract(sin(id*217.6)*183.743);
-        float spin=6.283185*fract(id*29.12);
-        float height=sin(spin),depth=cos(spin*4.);
-        float back=position.y*returning;
-        float angle=spin+2.4*t;
-        vec3 p=vec3(-.82+.64*cos(angle),.19+.57*sin(angle),.09+.2*depth);
-        float pulse=sin(t*4.4+spin)*.26+.54;
-        alpha=charge*pulse;
-        if(t>=${impact}){
-          float s=clamp(phase-.092*back,0.,1.);
-          float radius=(.39+rnd*.94)*sqrt(s);
-          p=vec3(mix(.71,-.79,back)+radius*cos(spin),.142+height*radius-.22*s*s,.17+.39*depth*s);
-          alpha=hit*(1.-s*.4)*smoothstep(.0,.035,s);
+        float rnd=position.z, side=position.x, up=position.y;
+        float z=fract(rnd*31.41)*2.-1.;
+        bool water=technique==8.;
+        bool flame=technique==5.;
+        bool slash=technique==1.||technique==7.;
+        bool bolt=technique==2.||technique==9.;
+        bool orbit=technique==4.||technique==11.||technique==12.;
+        vec3 a=outlets[heads>1.?gl_VertexID%3:0];
+        vec3 b=hitPoint;
+        bool rebound=t>${impact}&&returning>.5&&gl_VertexID%2==1;
+        if(rebound){vec3 old=a;a=b;b=old;}
+        float q=clamp(travel,0.,1.);
+        float trail=.31;
+        vec3 dir=b-a;
+        vec3 v=vec3(side,up,z*.61);
+        float radius=.037+.08*rnd;
+        float opacity;
+        vec3 point;
+        if(t<${launch}){
+          float angle=4.8*t+z;
+          vec3 swirl=vec3(side*cos(angle)-up*sin(angle),side*sin(angle)+up*cos(angle),z*.7);
+          point=a+swirl*(.16+.38*(1.-charge)+.18*rnd)*scale;
+          v=vec3(-swirl.y,swirl.x,.0)-swirl*.58;
+          opacity=charge*(.33+.36*rnd);
+        }else if(t<${impact}||(rebound&&travel<1.)){
+          // Short-lived sparks peel away from the head as the bolt travels.
+          float age=fract(rnd*7.31+travel*1.58);
+          float fraction=travel-age*(slash?.19:.45);
+          float f=clamp(fraction,.0,1.);
+          float spin=f*11.-t*8.+z;
+          float roll=orbit?.86:flame?.58:water?.27:.45;
+          vec2 crossSection=vec2(side*cos(spin)-up*sin(spin),side*sin(spin)+up*cos(spin));
+          vec3 axis=length(dir)>.001?normalize(dir):vec3(1.,0.,0.);
+          vec3 normal=normalize(cross(axis,abs(axis.y)<.91?vec3(0.,1.,0.):vec3(0.,0.,1.)));
+          vec3 upright=cross(normal,axis);
+          float spread=.044+.121*age+.074*rnd;
+          if(orbit)spread=.13+.154*rnd;
+          if(bolt)spread=.09+.094*abs(sin(19.*f));
+          vec2 offset=crossSection*spread;
+          if(water)offset.y+=.05*sin(f*16.-t*13.)+.23*age-.38*age*age;
+          if(flame)offset.y+=.32*age*age;
+          if(slash)offset=vec2(z*.071,side*.37);
+          offset.y+=.168*cardArc*sin(f*3.141593);
+          point=a+f*dir+scale*(normal*offset.x+upright*offset.y);
+          v=axis+roll*(upright*crossSection.x-normal*crossSection.y);
+          if(flame)v.y+=.5*age;
+          if(water)v.y-=.91*age;
+          trail=orbit?.24:slash||bolt?.95:.64;
+          opacity=smoothstep(-.1,.044,fraction)*(.16+.48*rnd)*(1.-age*.79);
+          opacity+=charge*(1.-smoothstep(.0,.24,q))*.33;
+        }else{
+          float s=rebound?clamp((t-${impact}-.292)/.44,0.,1.):phase;
+          float age=s*(1.+.54*(1.-s));
+          float speed=.28+.64*rnd;
+          float gravity=water?.78:flame?-.34:.36;
+          vec3 impulse=vec3(side,water?abs(up)+.19:up,z*.73)*speed;
+          point=b+scale*(impulse*age-vec3(.0,gravity*age*age,.0));
+          v=impulse-vec3(.0,2.*gravity*age,.0);
+          opacity=hit*smoothstep(.0,.04,s)*(.59+.34*rnd);
+          trail=water?.58:flame?.42:orbit?.19:.9;
+          radius*=1.24;
         }
-        hue=mix(tint,hot,rnd);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        gl_PointSize=clamp(px*(.025+rnd*.103),2.,45.);
+        vec3 col=mix(tint,hot,rnd*.87);
+        if(flame)col.g*=1.-.67*phase;
+        // The beam uses display-space tints. Convert the particle colour
+        // to linear RGB for the shared fragment shader and HDR targets.
+        col=col*(col*(.305306*col+.682171)+.012523);
+        pointSpark(point,v,col,opacity*${eco?'1.':'.72'},trail);
+        gl_PointSize=clamp(px*radius*${eco?'.76':'.66'},2.,34.);
       }`,
-    fragmentShader:`
-      varying vec3 hue;
-      varying float alpha;
-      void main(){
-        vec2 p=gl_PointCoord*2.-1.;
-        float d=dot(p,p);
-        float core=exp(-22.*d);
-        float ray=1./(1.+196.*p.x*p.x)+1./(1.+196.*p.y*p.y);
-        gl_FragColor=vec4(hue+core,alpha*(.42*ray+core+.19)*(1.-smoothstep(.15,1.,d)));
-      }`
+    fragmentShader:sparkFragment
   });
   const points=new T.Points(geometry,material);
+  points.name='Attaque · particules';
   points.frustumCulled=false;
   return points;
+}
+
+function jets(attack,projected=false){
+  return {
+    technique:{value:Math.max(0,techniques.indexOf(attack))},
+    outlets:{value:[new T.Vector3(-.73,.091,.143),new T.Vector3(),new T.Vector3()]},
+    hitPoint:{value:new T.Vector3(.73,.091,.143)},
+    heads:{value:1},scale:{value:1},cardArc:{value:+projected}
+  };
+}
+
+// In the street, the moving emitter belongs to the figure, not to the
+// card on the ground. Keep the impact circle round on a long shot too.
+export const techniques=['impact','blade','lightning','dragon-burst','dark-magic','dragon-flame',
+  'cyber-beam','pincer','water','spark-bolt','stardust','time-magic','faith-light'];
+const spectrum={
+  'dragon-burst':[0x1dbaff,0xe2fcff],lightning:[0x8161ff,0xd3faff],
+  'dragon-flame':[0xff351f,0xffd697],'cyber-beam':[0xff4c79,0xffd8de],
+  pincer:[0x7aff90,0xe8ffb2],water:[0x3889ff,0x97ffed],
+  'spark-bolt':[0xffa43d,0xffffa7],stardust:[0x7feeff,0xecfff8],
+  'time-magic':[0xff9633,0xfff5bc],'faith-light':[0xffc159,0xfff9ea]
+};
+function strikeSheet(u){
+  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    toneMapped:false,side:T.DoubleSide,forceSinglePass:true,
+    vertexShader:`
+      varying vec2 uv0;
+      void main(){
+        uv0=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      uniform vec3 hot,tint;
+      uniform float t,hit,charge,phase,travel,returning,width,technique,reverse,energy;
+      varying vec2 uv0;
+      float glow(float d,float w){return w*w/(w*w+d*d);}
+      float line(float d,float w){
+        float aa=fwidth(d)*.48+.002;
+        return 1.-smoothstep(w-aa,w+aa,abs(d));
+      }
+      float arc(vec2 v,float spin,float r){
+        float a=atan(v.y,v.x)+spin;
+        return line(length(v)-r,.009)*smoothstep(-.86,-.56,sin(a*3.));
+      }
+      void main(){
+        vec2 p=(uv0-.5)*vec2(width+1.52,1.52);
+        float x=p.x+width*.5,q=x/width;
+        float v=clamp(travel,0.,1.);
+        vec2 a=vec2(x,p.y),b=vec2(x-width,p.y);
+        vec2 front=vec2(x-v*width,p.y);
+        float flight=smoothstep(-.05,.08,travel)*(1.-smoothstep(1.,1.32,travel));
+        float tail=smoothstep(-.03,.04,v-q)*smoothstep(-.026,.018,q)*flight;
+        float luminance=.0;
+        float local=length(a);
+        luminance+=charge*(1.16*glow(local,.092)+.56*arc(a,t*6.,.086+.12*charge));
+        if(technique==1.){
+          // A cutting edge with a bright tip and a trailing crescent.
+          float k=front.y*front.y*1.17+.28*front.y;
+          float slash=front.x+k-.043;
+          float ends=1.-smoothstep(.19,.42,abs(front.y));
+          luminance+=flight*ends*(1.42*glow(slash,.017)+.34*glow(slash+.065,.044));
+          luminance+=.28*tail*glow(p.y+.32*(q-v),.019);
+        }else if(technique==2.){
+          float along=(1.-abs(2.*clamp(q,0.,1.)-1.));
+          float a0=q*39.+floor(t*19.)*.7;
+          float bolt=p.y-along*(.106*sin(a0)+.07*sin(2.07*a0+3.)+.026*sin(4.81*a0));
+          luminance+=tail*(1.71*glow(bolt,.014)+.55*glow(bolt+.083*along*sin(a0*.54),.008)
+            +.32*glow(bolt,.111));
+        }else if(technique==3.){
+          float aperture=.052+.046*sin(q*3.14159);
+          float helix=aperture*cos(32.*q-t*17.);
+          luminance+=tail*(.64*glow(p.y,aperture*.32)+.33*glow(abs(p.y)-abs(helix),.009)
+            +.113*glow(p.y,aperture*1.32));
+          luminance+=flight*glow(length(front),.061)*.63;
+        }else if(technique==4.){
+          float radius=length(front);
+          luminance+=flight*(glow(radius,.13)+.82*arc(front,t*11.,.19)+.62*arc(front,-t*8.,.245));
+          luminance+=.64*tail*glow(p.y-.07*sin(27.*q-18.*t),.03);
+          luminance+=charge*line(local-.318,.011);
+        }else if(technique==5.){
+          float y=p.y+.021*sin(x*18.-t*13.)+.02*sin(x*27.-t*19.);
+          float plume=abs(y)-(.041+.081*q)*(1.+.21*sin(33.*x+41.*y-t*15.));
+          luminance+=tail*(.4*glow(plume,.026)+.53*glow(p.y,.083+.042*q));
+          luminance+=flight*.65*glow(length(front),.125);
+        }else if(technique==6.){
+          float wave=sin(x*15.-t*19.);
+          float edge=abs(p.y)-.099-.029*wave;
+          luminance+=tail*(.88*glow(p.y,.023)+.49*glow(edge,.012));
+          luminance+=flight*glow(max(abs(front.y),abs(front.x))-.102,.015);
+        }else if(technique==7.){
+          float pulse=.062+.21*(1.-v);
+          float pincer=front.x+1.67*pow(abs(abs(front.y)-pulse),2.);
+          luminance+=flight*glow(pincer,.016)*smoothstep(.082,.18,abs(front.y)+v*.096)
+            *(1.-smoothstep(.21,.39,abs(front.y)));
+          luminance+=.34*tail*glow(abs(p.y)-.066-.15*(1.-q),.041);
+        }else if(technique==8.){
+          float wave=sin(14.*x-t*17.)+.33*sin(39.*x-t*36.);
+          float crest=p.y-wave*(.03+.09*q);
+          luminance+=tail*(.42*glow(crest,.073)+.56*glow(crest-.052,.014));
+          luminance+=flight*(.73*arc(front,t*11.,.156)+.52*glow(length(front),.11));
+        }else if(technique==9.){
+          float d=abs(p.y)-.062*abs(cos(21.*x-t*18.));
+          luminance+=tail*(.84*glow(d,.013)+.41*glow(p.y,.048));
+          luminance+=flight*glow(min(abs(front.x),abs(front.y)),.015)
+            *(1.-smoothstep(.017,.218,length(front)));
+        }else if(technique==10.){
+          float r=length(front);
+          float a=atan(front.y,front.x)+t*5.;
+          float spike=pow(abs(cos(a*3.)),14.);
+          luminance+=flight*(.95*glow(r,.068+.164*spike)+.47*arc(front,t,.141));
+          luminance+=tail*(.55*glow(p.y,.041)+.42*glow(abs(p.y)-.164*abs(sin(x*9.-t*11.)),.009));
+        }else if(technique==11.){
+          float r=length(front);
+          float angle=atan(front.y,front.x);
+          float ticks=step(.49,cos(12.*angle));
+          float hand=glow(sin(angle+t*6.)*r,.013);
+          luminance+=flight*(.78*glow(r-.204,.012)+.89*glow(r-.167,.013)*ticks
+              +.77*hand*(1.-smoothstep(.065,.19,r)));
+          luminance+=.38*tail*glow(p.y,.033);
+        }else if(technique==12.){
+          float r=length(front);
+          float a=atan(front.y,front.x);
+          luminance+=flight*(.8*glow(r-.24,.012)+.79*glow(r,.05+.25*pow(abs(cos(2.*a)),19.)));
+          luminance+=.42*tail*glow(p.y,.083);
+        }else{
+          float angle=atan(front.y,front.x);
+          float d=length(front);
+          luminance+=flight*(.96*glow(d,.108)+line(d-.148-.028*sin(angle*7.+t*9.),.019));
+          luminance+=tail*.32*glow(p.y,.083);
+        }
+        vec2 centre=mix(b,a,reverse);
+        float r=length(centre),angle=atan(centre.y,centre.x);
+        float spike=pow(abs(cos(7.*angle-.35)),13.);
+        float shock=r-.085-.54*sqrt(phase);
+        float burst=glow(r,.11+.115*spike)+.79*glow(shock,.016)+.36*glow(shock-.044,.009);
+        burst+=spike*smoothstep(-.63,-.06,-r)*.52;
+        luminance+=burst*hit*.56;
+        float crop=1.-smoothstep(.61,.76,max(abs(p.y),abs(p.x)-.5*width));
+        vec3 hue=mix(tint,hot,smoothstep(.34,1.31,luminance));
+        gl_FragColor=vec4(hue*min(1.12,luminance)*crop,.95*energy);
+      }`
+  }));
+  mesh.name='Attaque · projection';
+  mesh.frustumCulled=false;
+  mesh.renderOrder=3;
+  return mesh;
+}
+
+export function battlePulse(attacker,eco,reduced){
+  const root=new T.Group();
+  const {attack,heads}=resolveHologramMonsterProfile(attacker);
+  const contact=attack==='blade'||attack==='pincer'||attack==='impact';
+  if(reduced)return {root,contact,update(){}};
+  const [base,bright]=spectrum[attack]||palettes[attacker.attribute]||palettes.LIGHT;
+  const breath=attack==='dragon-burst'||attack==='dragon-flame';
+  const reach=breath?.233:attack==='dark-magic'?.216:contact?.18:.1;
+  const altitude=breath?.684:attack==='dark-magic'?.664:attack==='lightning'?.815:.563;
+  const u={tint:{value:new T.Color(base).convertLinearToSRGB()},energy:{value:1},
+    hot:{value:new T.Color(bright).convertLinearToSRGB()},
+    ...jets(attack),width:{value:1},reverse:{value:0},
+    t:{value:0},hit:{value:0},charge:{value:0},phase:{value:0},travel:{value:0},px:{value:1},returning:{value:0}};
+  const beam=strikeSheet(u),sparks=fragments(u,eco);
+  sparks.renderOrder=4;
+  root.add(beam,sparks);
+  const sheets=[beam];
+  if(heads===3){
+    for(let i=0;i<2;i++){
+      const side=strikeSheet({...u,width:{value:1},tint:{value:new T.Color(i?0x81d0ff:0x586fff).convertLinearToSRGB()}});
+      sheets.push(side);
+      root.add(side);
+    }
+  }
+  const source=new T.Vector3(),target=u.hitPoint.value;
+  const x=source.clone(),y=source.clone(),z=source.clone(),basis=new T.Matrix4();
+  // Only the visible combatants receive this light. Reuse one moving
+  // source for the three converging jets, without relighting the city.
+  const illumination=eco?null:{
+    point:{value:new T.Vector3()},
+    inverseRadius:{value:1},
+    tint:{value:new T.Color(base).lerp(new T.Color(bright),.16)},
+    energy:0,
+    get value(){return root.visible?this.energy:0;}
+  };
+  return {root,contact,illumination,update(t,start,end,size,px,result,outlets,direct=false){
+    const counter=!!result.attackerDestroyed||result.attackerDamage>0;
+    const rebound=counter&&t>impact;
+    target.set(end-(direct?.04:.11)*size,direct?1.06:.054+size*.565,direct?.14:.314*size);
+    u.energy.value=outlets?.length===3?.406:1;
+    u.heads.value=outlets?.length===3?3:1;
+    u.scale.value=size;
+    u.reverse.value=+rebound;
+    u.t.value=t;
+    u.returning.value=+counter;
+    u.px.value=px;
+    u.charge.value=smoothstep(t,0,launch)*(1-smoothstep(t,launch,.92));
+    u.hit.value=smoothstep(t,impact-.045,impact)*(1-smoothstep(t,impact+.079,impact+.73));
+    u.phase.value=smoothstep(t,impact,impact+.79);
+    // Fit the jet in 3D, starting at each animated mouth, converging at
+    // the same point. Keep height perpendicular to its actual direction.
+    for(const [i,sheet] of sheets.entries()){
+      const outlet=outlets?.[i];
+      sheet.visible=t>.01&&t<impact+.74&&(!i||!!outlet);
+      if(i&&!outlet)continue;
+      if(outlet)source.copy(outlet);
+      else source.set(start+reach*size,.054+altitude*size,.324*size);
+      x.subVectors(target,source);
+      const length=Math.max(.15,x.length()/size);
+      x.normalize();
+      z.set(-x.z,0,x.x).normalize();
+      y.crossVectors(z,x);
+      basis.makeBasis(x,y,z);
+      sheet.position.lerpVectors(source,target,.5);
+      sheet.quaternion.setFromRotationMatrix(basis);
+      sheet.scale.set((rebound?-1:1)*(length+1.52)*size,1.52*size,1);
+      sheet.material.uniforms.width.value=length;
+      u.outlets.value[i].copy(source);
+    }
+    u.travel.value=rebound?(t-impact)/.292:(t-launch)/(impact-launch);
+    if(illumination){
+      const {point}=illumination;
+      const head=T.MathUtils.clamp(u.travel.value,0,1);
+      point.value.lerpVectors(u.outlets.value[0],target,rebound?1-head:head);
+      if(u.heads.value===3){
+        const [main,left,right]=u.outlets.value;
+        x.addVectors(left,right).addScaledVector(main,-2);
+        point.value.addScaledVector(x,(rebound?head:1-head)/3);
+      }
+      point.value.z+=.091*size;
+      root.localToWorld(point.value);
+      illumination.inverseRadius.value=1/Math.max(.01,.7*size);
+      const flight=smoothstep(t,launch-.11,launch+.18)*(1-smoothstep(t,impact-.14,impact));
+      illumination.energy=2.28*u.charge.value+1.84*flight+3.03*u.hit.value;
+    }
+    sparks.visible=t>.01&&t<impact+.73;
+  }};
 }
 
 // A two-row atlas before and after the impact. Values come directly from
@@ -272,10 +560,12 @@ function projection(scene,duel,eco,reduced,notify){
   lens.rotation.x=-pitch;
   root.add(lens);
   const {attacker,defender,field,result}=duel;
-  const [base,bright]=palettes[attacker.attribute]||palettes.LIGHT;
+  const {attack}=resolveHologramMonsterProfile(attacker);
+  const [base,bright]=spectrum[attack]||palettes[attacker.attribute]||palettes.LIGHT;
   const guard=defender.position==='defense';
   const counter=result.attackerDestroyed||result.attackerDamage>0;
   const u={
+    ...jets(attack,true),
     tint:{value:new T.Color(base).convertLinearToSRGB()},
     hot:{value:new T.Color(bright).convertLinearToSRGB()},
     t:{value:0},hit:{value:0},charge:{value:0},phase:{value:0},travel:{value:0},
@@ -356,7 +646,7 @@ function projection(scene,duel,eco,reduced,notify){
         strike.visible=t>=launch&&t<impact+(counter?.49:.27);
         strike.scale.x=rebound?-1:1;
         u.travel.value=rebound?(t-impact)/.292:(t-launch)/(impact-launch);
-        sparks.visible=load>.005||hit>.005;
+        sparks.visible=t>.01&&t<impact+.73;
       }
       for(let i=0;i<2;i++){
         const card=cards[i];

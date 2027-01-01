@@ -96,7 +96,7 @@ def exercise(browser, url, output, case):
         # A completed tournament adds all twelve opponents to the map.
         fixed = menu.locator('optgroup:not([label="Combats de rue"]) option')
         guests = menu.locator('optgroup[label="Combats de rue"] option').all_text_contents()
-        assert fixed.count() == 50 and count == 62, count
+        assert fixed.count() == 58 and count == 70, count
         assert len(set(guests)) == len(guests) == 12 and 'Cadet de la salle' in guests, guests
         assert menu.locator('option:checked').inner_text() == 'Tour du dernier train'
         menu.focus()

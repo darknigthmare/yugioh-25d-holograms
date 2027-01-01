@@ -1,0 +1,328 @@
+#city-modal .locator-link {
+  color:#bcfffc;
+  background:linear-gradient(130deg,#084153,#103253);
+  border-color:#64dfefb0;
+}
+#city-modal:is([data-view=locators],[data-view=loc-result]) .city-layer {
+  background:linear-gradient(170deg,#02122330,#081428bb);
+  backdrop-filter:blur(5px);
+}
+#city-modal .locator-panel {
+  background:linear-gradient(121deg,#06162bed,#072038f7 50%,#0b1729f7);
+  border:1px solid #8ad9f478;
+  border-radius:9px;
+  padding:0;
+  display:grid;
+  grid-template-columns: minmax(0,1.08fr) minmax(274px,1fr);
+  width:min(955px,100%);
+  box-shadow:0 12px 64px #01061388,inset 0 2px #c5f8ff70;
+}
+#city-modal .locator-panel section {padding:clamp(21px,3.8vw,48px) clamp(17px,2.7vw,34px);align-self:center}
+#city-modal .locator-panel small {color:#81fbff;letter-spacing:1.55px;font-size:10px}
+#city-modal .locator-panel h2 {font-size:clamp(23px,3vw,34px);max-width:16ch}
+#city-modal .locator-panel p {color:#c4d7e6;line-height:1.55;font-size:15px;margin-block:12px 17px}
+.locator-screen {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:15px;
+  padding:5%;
+  background:linear-gradient(90deg,transparent 95%,#67daf40c 95%) 0 0/19px 19px,
+    linear-gradient(0deg,transparent 95%,#67daf40c 95%) 0 0/19px 19px,
+    radial-gradient(ellipse,#15618b6e,transparent 81%);
+  border-right:1px solid #7ad4ff33;
+  overflow:hidden;
+}
+.locator-map {width:100%;height:auto;overflow:visible;filter:drop-shadow(0 10px 24px #049dfb51)}
+.locator-map text {text-shadow:none}
+.locator-readout {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  font-size:11px;
+  color:#82ccfa;
+  text-transform:uppercase;
+  font-weight:700;
+  letter-spacing:2px;
+}
+.locator-readout b {font-weight:770;font-size:25px;color:#edffff;letter-spacing:1px}
+.locator-links {display:grid;gap:6px}
+#city-modal .locator-links button {
+  text-align:left;
+  display:grid;
+  grid-template-columns:1fr 24px;
+  align-items:center;
+  background:#09334c;
+  border:1px solid #4abcda93;
+  box-shadow:inset 3px 0 #4acbd7;
+  padding:9px 14px;
+}
+#city-modal .locator-links button:is(:hover,:focus-visible) {background:#164f6e;border-color:#76edff}
+.locator-links span {font-size:10px;color:#8ef4fe;text-transform:uppercase;letter-spacing:1.6px}
+.locator-links b {color:white;font-size:15px;font-weight:650}
+.locator-links i {grid-row:1/3;grid-column:2;font-size:21px;color:#ffe8b6;font-style:normal}
+@media (max-width:680px) and (min-height:431px), (max-width:529px) {
+  #city-modal .locator-panel {display:block;width:min(470px,100%)}
+  .locator-screen {padding:12px 9px 2px;gap:1px}
+  .locator-map {max-width:36svh}
+  .locator-readout b {font-size:20px}
+  #city-modal .locator-panel section {padding:13px 20px 19px}
+  #city-modal .locator-panel p {font-size:14px;margin:6px 0 12px}
+  #city-modal .locator-panel h2 {max-width:none;font-size:23px}
+  #city-modal .locator-panel nav {margin-top:11px}
+  #city-modal .locator-links button {padding:6px 11px}
+}
+@media (max-height:430px) and (min-width:530px) {
+  #city-modal .locator-panel section {padding:14px}
+  #city-modal .locator-panel p {font-size:13px;line-height:1.4;margin:5px 0 9px}
+  #city-modal .locator-panel small {font-size:10px;letter-spacing:.8px}
+  .locator-screen {position:sticky;top:0;align-self:start;min-height:calc(100svh - 70px)}
+  .locator-map {max-width:90svh}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .locator-fresh {transform-box:fill-box;transform-origin:center;animation:locatorPlace 1.07s cubic-bezier(.15,.83,.3,1)}
+  .locator-beacon {animation:locatorSignal 2s infinite ease-out}
+}
+@keyframes locatorPlace {
+  0% {transform:translate(24px,-70px) rotate(23deg) scale(1.33);opacity:0}
+  48% {opacity:1;filter:brightness(1.8)}
+  100% {transform:none;filter:none}
+}
+@keyframes locatorSignal {
+  0% {transform:scale(.38);opacity:0}
+  33% {opacity:1}
+  100% {transform:scale(1.34);opacity:0}
+}
+/* Four public LP totals and the available targets surround the current
+   elevator. At short heights keep targets on the right of the rider. */
+#city-modal:is([data-view=lifts],[data-view=lift-hit],[data-view=lift-pass]) .city-layer {
+  display:block;
+  padding:0;
+  background:linear-gradient(180deg,#071525ba,transparent 28% 58%,#040c1fd7);
+}
+.lift-board {
+  display:flex;
+  flex-direction:column;
+  min-height:100%;
+  gap:14px;
+  padding:clamp(12px,2.4vw,36px);
+  box-sizing:border-box;
+}
+.lift-board header,.lift-intro,.lift-line {display:flex;justify-content:space-between;align-items:center;gap:12px}
+#city-modal .lift-board h2 {margin-bottom:0;font-size:clamp(22px,2.5vw,36px)}
+.lift-player,.lift-entry,.lift-ranking,.lift-intro,.lift-foot {
+  border-radius:7px;
+  border:1px solid #639ebe8c;
+  box-shadow:0 6px 26px #050f287a;
+  background:linear-gradient(122deg,#132844f7,#081831ef);
+}
+.lift-player {width:clamp(226px,23vw,300px);margin-left:auto}
+.lift-section {
+  position:absolute;
+  left:clamp(14px,2.4vw,36px);
+  top:clamp(102px,19%,196px);
+  width:96px;
+  height:clamp(85px,21%,234px);
+  padding:35px 9px;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  justify-items:center;
+  border:1px solid #85bddd75;
+  border-radius:7px;
+  color:#e4ffff;
+  background:linear-gradient(180deg,#0f344edb,#09182dd6);
+  box-shadow:0 6px 26px #050f2829;
+  font:700 11px/1.2 Inter,sans-serif;
+}
+.lift-section span {position:absolute;inset:auto auto 6px}
+.lift-section span:first-child {inset:6px auto auto}
+.lift-section i {height:100%;width:2px;background:#aeeaff78;position:relative}
+.lift-section b {
+  position:absolute;
+  bottom:calc(var(--lift) * 100% - 9px);
+  display:grid;
+  place-items:center;
+  width:18px;height:18px;
+  left:-8px;
+  border-radius:3px;
+  color:#102533;
+  background:#91e9ff;
+  font-style:normal;
+}
+.lift-section i[data-selected=true] b {background:#ffe5a0;box-shadow:0 0 9px #ffcd64ad}
+#city-modal[data-flat=true] .lift-section {
+  position:relative;
+  inset:auto;
+  width:min(415px,88%);
+  flex:1 0 115px;
+  margin:auto;
+  background:
+    repeating-linear-gradient(0deg,#32546f36 0 1px,transparent 1px 23px),
+    radial-gradient(ellipse at 50% 140%,#247088,transparent 90%),#0a1e36;
+}
+#city-modal[data-flat=true] .lift-section b {transform:scale(1.34)}
+#city-modal[data-flat=true] .lift-player {align-self:center;margin:0}
+#city-modal .lift-player small {
+  display:block;
+  color:#bcd8e4;
+  font-size:12px;
+  margin:2px 12px 12px;
+  text-transform:none;
+  letter-spacing:0;
+}
+.lift-controls {margin-top:auto;align-self:center;width:min(995px,100%)}
+.lift-line {align-items:stretch}
+.lift-entry {flex:1;min-width:0;display:flex;flex-direction:column}
+.lift-entry>span {font-size:13px;font-weight:600;align-self:center;padding:11px 5px}
+.lift-entry[data-out=true] {opacity:.85}
+#city-modal :is(.lift-player,.lift-entry) button:first-child {
+  text-align:left;
+  width:100%;
+  flex:auto;
+  padding:9px 13px;
+  color:#fafcff;
+  background:none;
+  border-color:transparent;
+}
+#city-modal :is(.lift-player,.lift-entry) button:first-child:is(:hover,[aria-pressed=true]){
+  background:linear-gradient(110deg,#0d457ccc,#093759c7);
+  border-color:#69dcee;
+}
+#city-modal .lift-entry button.primary {padding:9px 4px;margin:6px;min-height:42px}
+.lift-life {display:block;height:4px;background:#1a3b54;margin:7px 0 3px}
+.lift-life i {display:block;height:100%;background:linear-gradient(90deg,#17d8eb,#7effcb)}
+.lift-total {font-size:12px;color:#99eddc;font-weight:750}
+.lift-card {display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.28;margin:6px 0 0}
+.lift-card img {width:39px;height:55px;object-fit:contain}
+.lift-card b {display:block;color:#ffdd93}
+.lift-intro {padding:11px 16px;margin-bottom:9px;position:relative}
+.lift-intro span {font-size:13px;color:#c1def2}
+.lift-intro summary {color:#ffd590;cursor:pointer;font-size:14px}
+.lift-intro details[open] {
+  position:absolute;bottom:0;right:0;
+  width:min(440px,100%);box-sizing:border-box;
+  background:#061a30;border:1px solid #80d5e0;
+  padding:15px;max-height:47svh;overflow:auto;border-radius:4px;z-index:2;
+}
+#city-modal .lift-intro p {line-height:1.42;font-size:14px}
+.lift-ranking {box-sizing:border-box;width:min(480px,100%);margin-left:auto;padding:21px}
+#city-modal .lift-ranking p {margin:9px 0 14px;font-size:14px;line-height:1.41}
+.lift-foot {padding:15px;margin:0 auto;width:min(552px,94%);box-sizing:border-box;text-align:center}
+#city-modal:is([data-view=lift-hit],[data-view=lift-pass]) .city-layer {
+  display:flex;
+  flex-direction:column;
+  justify-content:safe flex-end;
+  padding-bottom:max(12px,env(safe-area-inset-bottom));
+}
+#city-modal[data-view=lift-pass] .city-layer,#city-modal[data-flat=true][data-view=lift-hit] .city-layer {justify-content:safe center}
+#city-modal .lift-foot p {margin-block:6px 12px;color:white}
+#city-modal .lift-foot nav {justify-content:center}
+.lift-foot progress {width:100%;height:4px;accent-color:#7febff}
+.lift-flat {display:flex;justify-content:space-around;align-items:center}
+.lift-flat>* {flex:1}
+@media (max-width:680px) and (min-height:501px), (max-width:529px) {
+  .lift-board {gap:10px}
+  .lift-line {gap:5px}
+  #city-modal .lift-player {width:164px;align-self:end}
+  #city-modal .lift-player small {margin-inline:8px;font-size:10px}
+  #city-modal .lift-board header small {letter-spacing:.7px;font-size:10px}
+  #city-modal .lift-board .lift-player button,#city-modal .lift-board .lift-entry button:first-child {padding:6px;font-size:12px}
+  #city-modal .lift-entry button.primary {font-size:12px;margin:2px;min-height:48px}
+  .lift-entry strong {min-height:48px;display:block}
+  .lift-total {font-size:11px}
+  .lift-entry .lift-total {display:block;max-width:62px;white-space:normal}
+  .lift-entry .lift-card {flex-direction:column;align-items:start;gap:6px;font-size:11px;overflow-wrap:anywhere}
+  .lift-entry .lift-card img {width:30px;height:44px}
+  .lift-player .lift-card {font-size:11px;gap:6px}
+  .lift-player .lift-card img {width:28px;height:38px}
+  .lift-intro {padding:9px 11px;font-size:13px}
+  .lift-intro span {display:none}
+  .lift-intro summary {font-size:12px}
+  .lift-section {width:88px;height:95px;top:88px;left:14px;padding:31px 4px;box-sizing:content-box}
+  .lift-foot {padding:10px}
+  #city-modal .lift-foot small {font-size:10px;letter-spacing:1px}
+  #city-modal .lift-foot p {font-size:13px;margin:5px 0}
+  #city-modal .lift-foot button {padding:8px;font-size:12px}
+  #city-modal .lift-foot nav {margin-top:5px;gap:4px}
+  .lift-ranking {padding:15px}
+  .lift-flat {flex-direction:column}
+}
+@media (min-width:530px) and (max-height:500px){
+  .lift-board {display:grid;grid-template-columns:42% 1fr;grid-template-rows:auto 1fr;gap:7px;padding:8px}
+  .lift-board header {flex-direction:column;align-items:start;gap:7px}
+  #city-modal .lift-board header small {font-size:9px;letter-spacing:1px}
+  #city-modal .lift-board h2 {font-size:19px}
+  #city-modal .lift-board header button {font-size:12px;min-height:33px;padding:7px 10px}
+  .lift-controls {grid-area:1/2/3/3;align-self:start;margin:0}
+  .lift-line {display:grid;grid-template-columns:1fr;gap:4px}
+  .lift-player {margin-left:0;width:min(205px,94%);align-self:end}
+  .lift-entry {display:grid;align-items:center;grid-template-columns:1fr minmax(74px,29%);gap:0}
+  #city-modal .lift-entry button.primary {font-size:12px;line-height:1.2;margin:4px;padding:8px 4px}
+  #city-modal :is(.lift-entry,.lift-player) button:first-child {font-size:11px;padding:6px 8px}
+  .lift-card {font-size:10px;display:flex;gap:6px;margin-top:3px}
+  .lift-card img {height:29px;width:20px}
+  .lift-card b {display:inline;margin-left:4px}
+  .lift-life {margin-block:3px;height:2px}
+  .lift-total {font-size:10px}
+  .lift-intro {padding:5px 10px;margin-bottom:4px}
+  .lift-intro b,.lift-intro summary {font-size:12px}
+  .lift-intro span {display:none}
+  .lift-intro details[open] {bottom:auto;top:0;max-height:80svh}
+  .lift-section {display:none}
+  #city-modal[data-flat=true] .lift-player {align-self:end}
+  .lift-foot {padding:7px}
+  #city-modal .lift-foot p {margin:3px;font-size:13px}
+  #city-modal .lift-foot nav {margin-top:3px}
+  #city-modal .lift-foot button {font-size:12px;min-height:36px;padding:7px 12px}
+}
+@media (max-height:620px) and (max-width:529px) {
+  .lift-section {display:none}
+}
+#city-modal[data-view=loc-title] .city-layer {
+  padding:0;
+  background:linear-gradient(#050c1bba,transparent 16%,transparent 62%,#09122bf0);
+}
+.locator-cup {
+  width:100%;
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  align-items:stretch;
+  color:#fff;
+  text-shadow:0 2px 6px #000;
+}
+.locator-cup header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:max(16px,env(safe-area-inset-top)) 4vw 0;
+  font:700 clamp(11px,1vw,15px)/1.3 Inter,sans-serif;
+  text-transform:uppercase;
+  letter-spacing:2px;
+}
+.locator-cup aside {
+  padding:0 4vw max(3.2vh,env(safe-area-inset-bottom)) 4vw;
+  display:grid;
+  column-gap:15px;
+  grid-template-columns:1fr auto;
+  align-items:end;
+}
+#city-modal .locator-cup h2 {margin:6px 0 0;font:750 clamp(22px,2.4vw,36px)/1.1 Inter,sans-serif}
+#city-modal .locator-cup small {color:#ffe8a6;font-size:12px;letter-spacing:1.55px}
+#city-modal .locator-cup nav {grid-row:1/3;grid-column:2;display:flex;gap:6px}
+.locator-cup progress {position:absolute;bottom:0;left:0;width:100%;height:4px;accent-color:#ffe8a6}
+@media (max-width:825px) and (min-height:450px){
+  .locator-cup aside {display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+  #city-modal .locator-cup nav {margin-top:4px;flex-wrap:wrap}
+  #city-modal .locator-cup button {padding:10px;font-size:13px}
+}
+@media (max-height:449px) {
+  #city-modal .locator-cup small {font-size:10px;letter-spacing:1px}
+  #city-modal .locator-cup h2 {font-size:17px}
+  #city-modal .locator-cup button {padding:8px;font-size:12px;min-height:34px}
+  .locator-cup header {padding-top:6px;font-size:10px}
+  .locator-cup aside {padding-bottom:10px;column-gap:5px}
+}

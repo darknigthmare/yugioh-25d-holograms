@@ -60,6 +60,11 @@ test('the camera uses two small targets and releases the three passes on resize,
   assert.equal(watched.size,7);
   assert.equal(released.size,0);
   assert.deepEqual(calls.at(-1),[undefined,undefined,0,.56]);
+  for(const cloud of [.25,.52,.6,.75]){
+    paint('cinema',cloud);
+    assert.deepEqual(calls.at(-1),[undefined,undefined,1-cloud,1]);
+  }
+  assert.equal(watched.size,7);
   canvas.width=392;paint();
   assert.equal(released.size,7);
   assert.equal(renderer.info.autoReset,true);
@@ -197,6 +202,46 @@ test('the four ridges clear the cloud cutoff and match on both detail levels',as
   const full=skyline(false),small=skyline(true);
   assert.equal(full.length,small.length*2);
   assert.ok(small.every((y,i)=>Math.abs(y-full[2*i])<.008));
+});
+
+test('northern cliffs leave the shipping channel clear and stream reusable batches only for an open view',async()=>{
+  const {headlands}=await import('../src/ui/StarHeadlands.js');
+  for(const eco of [true,false]){
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,16/9,.08,355);
+    const draw=headlands(scene,{},eco,'');
+    camera.position.set(0,2,7);
+    camera.lookAt(51,43,-258);
+    draw(camera,false);
+    assert.equal(scene.children.length,0);
+    camera.position.set(42,51,-146);
+    camera.lookAt(51,43,-258);
+    draw(camera,true);
+    assert.equal(scene.children.length,0);
+    draw(camera,false);
+    const meshes=[...scene.children];
+    assert.equal(meshes.length,3);
+    assert.equal(new Set(meshes.map(m=>m.material)).size,1);
+    assert.ok(meshes.reduce((sum,m)=>sum+m.geometry.index.count/3,0)<=(eco?7300:16100));
+    const face=new T.Triangle();
+    for(const mesh of meshes){
+      const {attributes:{position},index}=mesh.geometry;
+      for(let i=0;i<index.count;i+=3){
+        [face.a,face.b,face.c].forEach((v,j)=>v.fromBufferAttribute(position,index.getX(i+j)));
+        assert.ok(face.getArea()>1e-5);
+        for(const v of [face.a,face.b,face.c]){
+          assert.ok(v.z< -224&&(v.z< -370||Math.abs(v.x-51)>51));
+        }
+      }
+    }
+    camera.lookAt(42,5,0);
+    draw(camera,false);
+    assert.ok(meshes.every(m=>!m.visible));
+    camera.lookAt(51,43,-258);
+    draw(camera,false);
+    assert.ok(meshes.every((m,i)=>m.visible&&m===scene.children[i]));
+    for(const mesh of meshes)mesh.geometry.dispose();
+    meshes[0].material.dispose();
+  }
 });
 
 test('distant shores allocate only in sight, stay out of the sailing lane and release both meshes',async()=>{

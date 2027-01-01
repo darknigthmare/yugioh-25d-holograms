@@ -54,22 +54,30 @@ def exercise(browser, url, output, width, tall, mode, shots):
         cmd('photo-freeze')
         root.locator('[name=city-avatar]').uncheck()
         assert 'Animer' in root.inner_text()
-        assert root.locator('[name=city-shot] option').count()==18
+        assert root.locator('[name=city-shot] option').count()==25
         assert root.locator('[name=city-time] option').count()==4
         weather=root.locator('[name=city-weather]')
         assert weather.input_value()=='after' and weather.locator('option').count()==4
         lens=root.locator('[name=city-optic]')
         assert lens.input_value()==('cinema' if mode=='ultra' else 'natural')
-        assert lens.locator('option').count()==3
+        assert lens.locator('option').count()==4
         results=[]
         for i,(shot,light) in enumerate(shots):
-            optic=['natural','soft','cinema'][i%3]
+            optic=['natural','soft','cinema','portrait'][i%4]
             lens.select_option(optic)
             sky='rain' if shot in ('here','square','harbour','gallery') else 'after' if shot=='field-aqueduct' else 'clear'
             weather.select_option(sky)
             root.locator('[name=city-shot]').select_option(shot)
             root.locator('[name=city-time]').select_option(light)
             assert root.locator('[name=city-avatar]').is_disabled()==(shot!='here')
+            assert root.locator('.city-focus').is_visible()==(optic=='portrait')
+            if optic=='portrait':
+                page.mouse.click(width*.351,tall*.386)
+                point=root.locator('.city-focus i')
+                left=point.bounding_box()['x']
+                assert abs(left+14.5-width*.351)<4
+                page.keyboard.press('ArrowRight')
+                assert abs(point.bounding_box()['x']-left-width*.05)<2
             if shot=='here':
                 page.mouse.move(width*.38,tall*.34)
                 page.mouse.down()
@@ -129,9 +137,11 @@ if __name__=='__main__':
             args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         result=[]
         for w,h,mode in [(390,844,'eco'),(1280,800,'standard')]:
-            shots=[('here','story'),('eyes','sunset'),('bay','night'),('field-aqueduct','sunset')]
+            shots=[('here','story'),('eyes','sunset'),('bay','night'),('field-aqueduct','sunset'),('flight','sunset'),
+                   ('clock','day'),('tower','sunset'),('aquarium','day'),('lagoon','sunset')]
             if options.full and w==1280:
-                shots.extend([('square','day'),('harbour','night'),('garden','sunset'),('west','day'),
+                shots.append(('office','day'))
+                shots.extend([('overpass','night'),('square','day'),('harbour','night'),('garden','sunset'),('west','day'),
                               ('east','night'),('gallery','day'),('walkway','sunset'),('train','story'),
                               ('field-59197169','night'),('field-22702055','day'),('field-23424603','sunset'),
                               ('field-86318356','sunset'),('field-87430998','night'),('field-50913601','day')])

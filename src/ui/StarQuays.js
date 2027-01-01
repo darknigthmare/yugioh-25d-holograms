@@ -1,7 +1,7 @@
 import { beam } from './StarCityPromenades.js';
 
-const sides=[-1,1],ink=0x172b43,steel=0x364c65,brass=0xb57b46,sand=0xdfbd8b;
-const wood=0x71393c,red=0xa8343b,peach=0xf09f64,ivory=0xffe6bc;
+const sides=[-1,1],ink=0x172b43,steel=0x364c65,brass=0x8c999e,sand=0xc4c6be;
+const wood=0x693936,red=0xac2633,peach=0xf09f64,ivory=0xffe6bc;
 const slate=0x204255,jade=0x24a49b,mint=0x8fffea,teal=0x175c65;
 const gold=0xffc767,glass=0x254967;
 
@@ -59,18 +59,23 @@ export function stationQuays({add,label,x,d,eco,champion}){
   }
   function storefront(px,z,side,outer){
     const frame=garden?slate:wood;
-    const wall=garden?(outer?0x447f86:0x9ebfb3):outer?0xbd6c4d:0xdfa877;
+    const wall=garden?(outer?0x73999c:0xb6b9b1):outer?0xe1b393:0xb25747;
     const hue=garden?(outer?0x307e74:jade):outer?0x326b88:red;
     const floors=outer&&side===out?3:outer||side<0?2:1;
     const width=outer?7.1:6.62,h=4.76+floors*2.35;
     box(px,h*.5,z-2.86,width,h,5.72,wall);
+    box(px,h-.241,z+.031,width+.22,.41,.327,sand);
+    box(px,h-.469,z+.15,width+.17,.061,.17,ink);
     for(const s of sides){
       const dx=px+s*(width*.5-.17);
       box(dx,h*.5,z+.05,.31,h,.29,frame);
       box(dx,2.04,z+1.23,.19,4.14,.18,trim);
       box(dx,.36,z+1.23,.34,.7,.33,brass);
       beam(add,[dx,3.21,z+1.23],[dx,4.17,z],.17,frame);
-      box(dx,2.74,z+1.42,.156,.54,.156,accent,0,true);
+      box(dx,2.74,z+1.42,.122,.39,.122,ivory,0,true);
+      if(!eco)for(let k=0;k<6;k++){
+        box(dx-s*.1,.442+k*.289,z+.234,.44,.038,.13,garden?slate:wood);
+      }
       // Side elevations stay visible from the bridge and rail approaches.
       for(let j=0;j<(eco?1:3);j++){
         const bx=px+s*(width*.5+.047),zz=z-1.11-j*1.78;
@@ -83,6 +88,7 @@ export function stationQuays({add,label,x,d,eco,champion}){
       }
       box(px+s*(width*.5+.069),2.82,z-2.85,.18,.16,5.51,trim);
     }
+    if(outer)for(const y of [4.23,7.36])box(px+side*3.188,y,z+.806,.086,.102,1.427,ink);
     for(let j=0;j<floors;j++){
       const y=5.56+j*2.35;
       box(px,y-1.07,z+.13,width+.16,.17,.42,frame);
@@ -92,7 +98,10 @@ export function stationQuays({add,label,x,d,eco,champion}){
         box(xx,y,z+.08,1.49,1.86,.24,frame);
         box(xx,y,z+.219,1.23,1.61,.098,lit?(garden?0xbdedda:0xffc97d):glass,0,lit);
         box(xx,y,z+.277,.072,1.66,.08,frame);
-        if(!eco)box(xx,y+.37,z+.29,1.26,.084,.085,frame);
+        if(!eco){
+          box(xx,y+.37,z+.29,1.26,.066,.085,frame);
+          box(xx,y-.818,z+.28,1.64,.089,.42,sand);
+        }
       }
       if(garden)planter(px,y-.83,z+.52,5.74,eco?4:8);
       else{
@@ -140,10 +149,12 @@ export function stationQuays({add,label,x,d,eco,champion}){
       box(xx,1.22,z+.82,.34,.084,.044,ivory);
     }
     for(let j=-4;j<=4;j++){
-      const awning=j%2?hue:garden?0xd4e5cf:ivory;
-      box(px+.724*j,3.31,z+.66,.737,.164,1.92,awning,0,false,.31);
-      box(px+.724*j,2.89,z+1.53,.734,.31,.116,awning);
+      const awning=outer||j%2?hue:garden?0xd4e5cf:ivory;
+      box(px+.724*j,3.31,z+.66,.726,.098,1.92,awning,0,false,.31);
+      box(px+.724*j,2.89,z+1.53,.717,.31,.052,awning);
     }
+    box(px,2.826,z+1.557,6.51,.037,.023,ivory);
+    box(px,2.973,z+.99,5.38,.038,.101,0xffdb96,0,true);
     const names=garden?['HERBORISTERIE','ROTONDE','FLEURISTE','SALON DE THÉ']:
       ['CAPITAINERIE','GUICHET','CAFÉ DES QUAIS','MARCHÉ'];
     board(px,4.12,z+.34,5.05,names[(side>0?2:0)+(outer?0:1)]);
@@ -209,20 +220,23 @@ export function stationQuays({add,label,x,d,eco,champion}){
     if(garden){
       for(const side of sides){
         const z=side<0?-5.91:19.61;
-        const u=x-23.35;
+        // A narrower planting strip continues along the new promenade
+        // towards the clock. The trees stay on the east side of its rail.
+        const u=x-(side<0?23.35:21.52),half=side<0?3.18:1.35;
         const length=side<0?22.31:9.66;
-        box(u,-.127,z,6.36,.315,length,teal);
-        box(u-3.18,-.21,z,.21,.56,length,brass);
+        box(u,-.127,z,2*half,.315,length,teal);
+        box(u-half,-.21,z,.21,.56,length,brass);
         for(let j=0;j<7;j++){
           const zz=z+length*(j-3)/7;
-          const xx=u-1.63+.59*Math.sin(j*1.312);
-          add('rock',xx,.19,zz,1.34,.73,1.04,j%2?0x356f56:0x358169,j);
+          const xx=u-half+1.55+.59*Math.sin(j*1.312);
+          const radius=side<0?1.34:1.073;
+          add('rock',xx,.19,zz,radius,.73,side<0?1.04:.866,j%2?0x356f56:0x358169,j);
           if(j%2===0){
             box(xx,.92,zz,.143,1.82,.14,steel);
             add('rock',xx,1.89,zz,.29,.45,.29,accent,0,true);
             box(xx,2.29,zz,.46,.115,.43,brass);
           }
-          box(u-3.21,-.74,zz,.37,1.59,.37,teal);
+          box(u-half-.03,-.74,zz,.37,1.59,.37,teal);
         }
       }
     }else{
@@ -261,7 +275,11 @@ export function stationQuays({add,label,x,d,eco,champion}){
     quay(row,-25.94,17.22,7.19);
     storefront(x+s*7.37,-22.94,s,false);
     storefront(x+s*16.91,-23.48,s,true);
-    planter(x+s*12.06,.53,-22.78,1.81,3);
+    const locker=x+s*12.01;
+    box(locker,1.04,-22.334,1.257,2.104,.901,s===out?0x126baa:0xb01e2d);
+    box(locker,2.131,-22.347,1.34,.073,1.084,ivory);
+    for(const dir of sides)box(locker+dir*.507,.086,-22.417,.157,.171,.77,steel);
+    for(const y of [.72,3.54])box(x+s*2.83,y,-18.265,1.089,.094,.171,steel);
     if(!garden)planter(x+s*6.82,.33,-18.67,6.83,6);
     for(let i=0;i<5;i++){
       const px=x+s*(4.08+i*3.42);

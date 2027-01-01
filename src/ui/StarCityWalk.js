@@ -1,5 +1,6 @@
 import { MathUtils } from 'three';
 import { distance } from '../content/StarCircuit.js';
+import { streetSegment } from '../content/StarWalkways.js';
 
 // One six-stop circuit around each dais, with separate pauses, stride
 // lengths and orientation. The player can always meet them at the pin.
@@ -20,7 +21,8 @@ export function patrol(v,t,proximity) {
 export function approach(npc,p,t,dt,selected,talking,reduced,v=npc.v) {
   const {actor,walk,marker}=npc, root=actor.root;
   const gap=distance(v,p);
-  let next=selected||reduced?v:patrol(v,t,gap);
+  const destination=v.path?.[0];
+  let next=selected||reduced||v.kind==='meeting'?v:patrol(v,t,gap);
   // Keep the two wrist consoles clear when the player walks straight
   // through a pin. Use the previous side to avoid flipping at its centre.
   if(!selected&&gap<3.15){
@@ -39,13 +41,20 @@ export function approach(npc,p,t,dt,selected,talking,reduced,v=npc.v) {
       next.x=p.x+radius*(x*c-z*s);
       next.z=p.z+radius*(z*c+x*s);
     }
+    // At a bridge parapet only the inner side has room to give way.
+    // Never draw the character across a wall from their actual route.
+    if(destination&&!streetSegment(v,next)){
+      const reflected={x:2*v.x-next.x,z:2*v.z-next.z};
+      next=streetSegment(v,reflected)?reflected:v;
+    }
   }else npc.side=null;
   const {x,z}=root.position, stride=distance(root.position,next);
   const speed=npc.ready&&dt>0&&!selected&&!reduced?Math.min(1,stride/dt):0;
   let bearing=root.rotation.y;
-  if(gap<4.2||selected||(reduced&&gap<7))bearing=Math.atan2(p.x-next.x,p.z-next.z);
+  if(destination&&!selected)bearing=Math.atan2(destination.x-v.x,destination.z-v.z);
+  else if(gap<4.2||selected||(reduced&&gap<7))bearing=Math.atan2(p.x-next.x,p.z-next.z);
   else if(speed>.04)bearing=Math.atan2(next.x-x,next.z-z);
-  else if(!npc.ready||reduced)bearing=Math.atan2(-v.x,-v.z);
+  else if(!npc.ready||reduced)bearing=v.angle??Math.atan2(-v.x,-v.z);
   const turn=bearing-root.rotation.y;
   root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*
     (reduced||!npc.ready||selected?1:1-Math.exp(-dt*9));
@@ -57,7 +66,7 @@ export function approach(npc,p,t,dt,selected,talking,reduced,v=npc.v) {
   if(gap<3.7&&!npc.close)npc.welcome=t;
   npc.close=gap<4.1&&(npc.close||gap<3.7);
   const elapsed=t-npc.welcome;
-  const greeting=npc.close&&!reduced&&!selected?
+  const greeting=npc.close&&!reduced&&!selected&&!destination?
     MathUtils.smoothstep(elapsed,.08,.52)*(1-MathUtils.smoothstep(elapsed,1.3,1.91)):0;
   actor.update(t+v.index,walk,talking&&!reduced,greeting);
   npc.ready=true;

@@ -1,4 +1,5 @@
 import { beaten, outposts, passagePhase } from '../content/StarCircuit.js';
+import { seriesProgress } from '../content/StraitFinals.js';
 
 export const title='Le billet sans nom';
 const pattern=['','','ambre','marée','ambre','marée'];
@@ -8,6 +9,11 @@ const ending=[
   'Les deux moitiés de l’étoile s’emboîtent. Une ligne turquoise s’allume sous les pontons. Le bac quitte le port dans le noir. À travers le plancher, on distingue chaque balise du chenal.'
 ];
 export const finalLine=phase=>ending[phase-4];
+export function straitAction(state,button){
+  const series=seriesProgress(state);
+  if(!series)return '';
+  return button('strait-series',series.tally===2?'Finales du détroit · ✓':'Finales du détroit · '+series.tally+'/2','primary');
+}
 export function stub(phase){
   if(!phase)return '';
   const label=phase===1?'Première empreinte':phase<4?'Retour à valider':'Passage rétabli';
@@ -27,7 +33,7 @@ export function notice(state,button){
        ready?'Le poinçon de votre billet dessine une demi-étoile. Au ponton du couchant, le pilote attend le second morceau.':
        found?'Battez le duelliste du Quai des départs pour découvrir à qui appartient le billet de nuit.':
        'Trouvez le billet de nuit à la Jetée des lanternes. Un Duel au Port vous ouvrira une piste jusqu’aux îles.'}</p>
-    <nav>${ready?button('to-strait','Ponton du couchant','primary'):found?
+    <nav>${straitAction(state,button)}${ready?button('to-strait','Ponton du couchant','primary'):found?
       button('challenge-8','Quai des départs'):button('find-harbour','Jetée des lanternes')}</nav>
     <small>Quête facultative · Sauvegardée dans le carnet du tournoi</small>
     </fieldset>`;

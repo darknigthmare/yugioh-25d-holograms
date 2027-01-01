@@ -180,7 +180,7 @@ export class DuelViewController {
     }
   }
 
-  async setMode(requestedMode) {
+  async setMode(requestedMode, { cameraPreset } = {}) {
     if (this._disposed) return false;
     const nextMode = normalizeMode(requestedMode);
     if (!nextMode) {
@@ -197,6 +197,7 @@ export class DuelViewController {
           return false;
         }
         this.realView = realView;
+        if (cameraPreset) realView.setCameraPreset?.(cameraPreset, { immediate: true });
         realView.setDuelistAvatars?.(this.duelistAvatars);
         this.mode = 'real';
         this._applyModePresentation();

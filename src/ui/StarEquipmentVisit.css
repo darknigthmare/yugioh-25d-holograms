@@ -1,0 +1,23 @@
+#city-modal[data-view=equipment] .city-layer {background:none;pointer-events:none;align-items:center;justify-content:flex-start;padding:18px}
+#city-modal .equipment-sheet {pointer-events:auto;width:min(410px,44vw);max-height:calc(100% - 16px);margin:0;background:#0b1c2bef;border-color:#7594a6}
+#city-modal .equipment-sheet h2 {font:800 clamp(18px,2.4vw,27px)/1.16 Inter,sans-serif;margin:5px 0}
+#city-modal .equipment-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#city-modal .equipment-options button {min-width:0;min-height:44px;font-size:12px;padding:8px;white-space:normal}
+#city-modal .equipment-options button small {display:block;font-size:10px;font-weight:450;margin-top:3px;color:#c5d5e0}
+#city-modal .equipment-options [aria-pressed=true] {border-color:#a9f3ff;background:#194856;color:white;box-shadow:inset 3px 0 #9cecff}
+#city-modal .equipment-sheet nav {display:flex;gap:6px;flex-wrap:wrap}
+#city-modal .equipment-sheet nav button {flex:1;min-height:44px;font-size:12px}
+#city-modal .equipment-sheet p {font-size:12px;line-height:1.5}
+#city-modal .equipment-sheet details {font-size:12px;margin-top:12px}
+#city-modal .equipment-sheet a {color:#b4edff;overflow-wrap:anywhere}
+@media(max-width:640px){
+ #city-modal[data-view=equipment] .city-layer {justify-content:center;align-items:flex-end;padding:7px}
+ #city-modal .equipment-sheet {width:100%;max-height:51%;padding:12px}
+ #city-modal .equipment-options {grid-template-columns:repeat(3,minmax(0,1fr))}
+ #city-modal .equipment-options button {font:700 10px/1.2 Inter,sans-serif;letter-spacing:normal;padding:5px}
+ #city-modal .equipment-options button small {display:none}
+}
+@media(max-height:460px) and (min-width:641px){
+ #city-modal .equipment-sheet {width:44vw;padding:10px;max-height:100%}
+ #city-modal .equipment-description {display:none}
+}

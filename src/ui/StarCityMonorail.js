@@ -1,15 +1,19 @@
 import * as T from 'three';
 import { railLine } from './StarRailService.js';
-import { cabin } from './StarPassenger.js';
+import { cabin,fitOut } from './StarPassenger.js';
+import { grandstand } from './TravellerSeats.js';
 
 const ink=0x14283d, navy=0x214062, steel=0x7087a1, cyan=0x81f1fc, enamel=0xe6e9d8;
 const amber=0xffbd5e, brass=0xb57a42, lacquer=0xbc3c45;
 const sides=[-1,1], pitch=5.13, doorX=1.69, halfGap=.33;
 export const trainCenter=pitch*1.5;
+export const fullScale=2.84;
+export const doorPositions=Array.from({length:8},(_,i)=>
+  ((Math.floor(i/2)-1.5)*pitch+doorX*(i%2?1:-1))*fullScale);
 
 // Cross sections of a carriage, clockwise from the left sill. The two
 // driving cabs taper along the track rather than scaling a box.
-function body(){
+function body(atPlatform){
   const profile=[[-.62,-.51],[-.76,-.38],[-.76,-.16],[-.70,.30],[-.59,.48],
     [-.37,.56],[.37,.56],[.59,.48],[.70,.30],[.76,-.16],[.76,-.38],[.62,-.51]];
   const tint=[steel,enamel,ink,navy,enamel,enamel,enamel,navy,ink,enamel,steel,ink];
@@ -35,6 +39,7 @@ function body(){
         }
         if(x===rings.at(-1)[0])triangle([x+pitch*j,dy,0],next[i],next[k],ink);
         if((x===-doorX+halfGap||x===doorX+halfGap)&&i>=7&&i<=9)continue;
+        if(atPlatform&&i===8&&x===doorX-halfGap)continue;
         const windshield=(x<=-2.47||x>2.47)&&i>=3&&i<=7&&Math.abs(x)<3.6;
         const paint=windshield?0x1c4868:tint[i];
         triangle(prev[i],next[k],next[i],paint);
@@ -54,7 +59,7 @@ function body(){
 
 // The sliding leaves, door glazing and running lights stay in the same
 // two instance buffers as the fixtures. Only the moving entries change.
-function carriageDetails(train,eco){
+function carriageDetails(train,eco,atPlatform){
   const batches=[[],[]],dummy=new T.Object3D();
   function part(x,y,z,w,h,d,color,lit=false,tilt=0,roll=0,slide=0,lamp=0){
     dummy.position.set(x,y,z);
@@ -75,16 +80,20 @@ function carriageDetails(train,eco){
     // A continuous warm saloon behind the openings, with floor, seats,
     // a grab rail on each side and a line of ceiling lights.
     part(x,-.402,.18,4.89,.046,1.18,0x57738b);
-    if(!eco){
+    if(!eco||atPlatform){
       part(x,-.373,.492,4.83,.012,.29,0x263e53);
       part(x,-.373,.72,4.83,.013,.047,ink);
+    }
+    if(!atPlatform){
+      part(x,.024,-.44,4.86,.94,.06,0xffd393,true);
+      part(x,.122,-.385,4.74,.34,.04,0x354c66,true);
+      part(x,-.21,-.25,4.88,.18,.43,lacquer);
+    }
+    if(!eco&&!atPlatform){
       part(x,-.065,-.345,4.78,.137,.101,0x8f2d3f);
       part(x,-.127,-.099,4.73,.019,.106,0xc45c52);
       for(let k=-4;k<=4;k++)part(x+k*.508,-.107,-.209,.017,.19,.246,0x842e36);
     }
-    part(x,.024,-.44,4.86,.94,.06,0xffd393,true);
-    part(x,.122,-.385,4.74,.34,.04,0x354c66,true);
-    part(x,-.21,-.25,4.88,.18,.43,lacquer);
     part(x,.396,.452,4.83,.042,.31,0xfff9c4,true);
     for(const s of sides){
       part(x,.36,.698*s,4.92,.025,.02,cyan,true);
@@ -102,15 +111,26 @@ function carriageDetails(train,eco){
           const slide=s>0?leaf:0,dx=door+.172*leaf;
           part(dx,.024,.749*s,.336,.884,.041,enamel,false,-s*.124,0,slide);
           part(dx,.132,.761*s,.213,.346,.019,0x233d59,false,-s*.124,0,slide);
-          if(!eco){
+          if(!eco||atPlatform){
             part(dx,.14,.775*s,.174,.26,.013,0x468caf,true,-s*.124,0,slide);
             part(dx,-.23,.803*s,.334,.084,.013,lacquer,false,-s*.124,0,slide);
           }
+          if(atPlatform&&s>0){
+            for(const b of sides){
+              part(dx+.116*b,.132,.779,.008,.376,.01,steel,false,-.124,0,slide);
+              part(dx,.132+.183*b,.779-.023*b,.234,.008,.008,steel,false,-.124,0,slide);
+            }
+            part(dx,.24,.769,.172,.028,.004,0x8cc7d7,true,-.124,0,slide);
+            part(dx,-.129,.804,.25,.005,.006,navy,false,-.124,0,slide);
+            part(dx,-.316,.806,.334,.019,.011,navy,false,-.124,0,slide);
+            part(dx,-.357,.814,.32,.014,.012,steel,false,-.124,0,slide);
+          }
           if(s>0){
-            part(door+.245*leaf,.012,.34,.025,.79,.025,amber,true);
-            if(!eco){
+            const rail=atPlatform?.015:.025;
+            part(door+.245*leaf,.012,.34,rail,.79,rail,atPlatform?0xcc924d:amber,!atPlatform);
+            if(!eco||atPlatform){
               for(const y of [-.365,.355])part(door+.245*leaf,y,.34,.055,.034,.055,ink);
-              part(door+.18*leaf,.017,-.332,.042,.171,.048,navy);
+              if(!atPlatform)part(door+.18*leaf,.017,-.332,.042,.171,.048,navy);
               part(dx-.132*leaf,.007,.793*s,.019,.793,.02,ink,false,-s*.124,0,slide);
               part(dx-.069*leaf,-.119,.802*s,.043,.063,.023,amber,true,-s*.124,0,slide);
             }
@@ -118,12 +138,27 @@ function carriageDetails(train,eco){
         }
         part(door,.445,.636*s,.468,.052,.04,amber,true,-s*.59,0,0,s>0?2:0);
         part(x+2.256*q,-.23,.765*s,.416,.083,.01,lacquer);
-        if(!eco)for(const slope of sides)
+        if(!eco&&(!atPlatform||s>0))for(const slope of sides)
           part(x+2.246*q,.045,.745*s,.23,.033,.02,amber,true,-s*.125,.85*slope);
+      }
+      if(atPlatform&&s>0){
+        part(x,.257,.711,2.724,.094,.035,ink,false,-.125);
+        part(x,-.136,.756,2.724,.071,.036,ink,false,-.125);
+        for(let k=0;k<=5;k++){
+          const dx=x+(k-2.5)*.535;
+          part(dx,.065,.734,.038,.395,.034,navy,false,-.125);
+        }
+        for(const y of [-.108,.228]){
+          part(x,y,.76-y*.125,2.73,.011,.008,steel,false,-.125);
+          part(x,y-.01,.76-y*.125,2.73,.009,.009,ink,false,-.125);
+        }
+        part(x,.294,.724,2.63,.011,.008,cyan,true);
+        part(x,-.318,.766,2.71,.012,.008,navy);
+        continue;
       }
       for(let k=-2;k<=2;k++){
         const dx=x+k*.532;
-        part(dx,.074,.738*s,.453,.322,.03,(k+j)%4?0x5086aa:0xe9a767,true,-s*.125);
+        part(dx,.074,.738*s,.453,.322,.03,(atPlatform||(k+j)%4)?0x5086aa:0xe9a767,true,-s*.125);
         part(dx,.182,.742*s,.448,.04,.018,cyan,true,-s*.125);
         if(!eco){
           part(dx,-.052,.77*s,.446,.077,.016,0x2d5272,true,-s*.125);
@@ -210,15 +245,61 @@ function railway(add,eco){
   }
 }
 
-function entrance(add,label,{station:{x,z},title,index},color){
+function centreAccess(add,label,x,z){
+  const white=0xe6e9e3,blue=0x1677a5,face=z+.376;
+  const layer=(u,y,v,w,h,d,c,lit=false)=>add('box',x+u,y,z+v,w,h,d,c,0,lit);
+  // The pylons and ticket scanners are behind the edge of the walkable
+  // square. All other furniture hangs from the deck or lies in the paving.
   for(const s of sides){
-    const p=z-(index?3.46:3.26);
-    const leg=index>2?3.6:index?2.35:1.88;
+    const u=s*2.087;
+    layer(u,3.015,-3.15,.42,6.03,.54,white);
+    layer(u,.36,-3.064,.49,.72,.554,steel);
+    layer(u,3.21,-2.865,.24,4.21,.041,blue);
+    layer(u,3.178,-2.833,.047,4.064,.02,cyan,true);
+    layer(u,5.975,-1.839,.144,.127,2.788,steel);
+    layer(u,5.871,-1.815,.076,.035,2.584,0xdafaff,true);
+    layer(u,1.311,-2.882,.61,1.143,.439,navy);
+    layer(u,1.485,-2.647,.501,.516,.024,ink);
+    layer(u,1.54,-2.627,.423,.221,.011,blue,true);
+    layer(u,1.187,-2.613,.281,.042,.022,0x68ffcf,true);
+    layer(u-.84*s,6.46,-.19,.105,.694,.112,steel);
+    layer(u+.708*s,6.44,-.19,.105,.694,.112,steel);
+    layer(s*3.23,5.46,.008,.077,1.396,.683,steel);
+    layer(s*3.128,5.45,.351,.062,1.12,.054,cyan,true);
+    for(let i=0;i<5;i++){
+      const v=-1.349+.304*i;
+      layer(s*.895,.038,v,.355,.051,.281,i%2?0xd89a2f:0xc88120);
+      for(const d of sides)layer(s*.895+d*.084,.073,v,.052,.025,.225,amber);
+    }
+    layer(s*1.257,.02,-.427,.057,.032,2.146,white);
+    add('box',x+.179*s,.067,z-.318,.47,.02,.113,white,-s*.574,true);
+  }
+  for(const y of [4.76,6.16]){
+    layer(0,y,-.021,6.52,.109,.86,white);
+    layer(0,y,.425,6.34,.04,.018,0xe6faff,true);
+  }
+  layer(0,5.46,0,6.45,1.31,.68,ink);
+  layer(-.405,5.46,.371,.038,.989,.06,steel);
+  label(x+1.328,5.457,face,3.203,.932,'M03   CENTRE',white);
+  layer(0,4.238,0,5.36,.063,.76,steel);
+  layer(0,4.194,.036,4.76,.03,.118,0xf1fcff,true);
+  layer(0,.019,-.017,2.378,.043,2.157,ink);
+  layer(0,.042,.996,2.398,.028,.075,0x87f6f7,true);
+  layer(0,.047,-1.052,2.398,.024,.091,blue,true);
+  for(let i=-1;i<=1;i++)layer(i*.299,.056,.57,.181,.019,.04,cyan,true);
+}
+
+function entrance(add,label,{station:{x,z},title,index},color){
+  if(!index)return centreAccess(add,label,x,z);
+  for(const s of sides){
+    const p=z-3.46;
+    const leg=index>2?3.6:2.35;
+    for(const dir of sides)add('box',x+7.299*s+dir*1.63,6.518,-13.741,.092,.382,.103,steel);
     add('box',x+s*leg,5.67,z-1.6,.33,4.27,.31,navy,0,false,-.964);
     for(const dy of [0,.62,5.9])add('coin',x+s*leg,dy+.21,p,.39,.39,.39,brass);
     add('column',x+s*leg,3.46,p,.27,6.9,.27,navy);
     add('box',x+s*leg,3.42,p+.27,.083,5,.04,color,0,true);
-    add('box',x+s*(index?3.83:1.75),5.89,z-.37,.47,index?3.39:2.22,.25,steel,Math.PI/2,false,s*(index?1.06:-.49));
+    add('box',x+s*3.83,5.89,z-.37,.47,3.39,.25,steel,Math.PI/2,false,s*1.06);
     add('box',x+s*(leg+.13),1.03,p+.28,.5,1.46,.36,ink);
     add('box',x+s*(leg+.13),1.44,p+.47,.34,.45,.061,color,0,true);
     add('box',x+s*(leg+.13),.97,p+.47,.19,.05,.058,amber,0,true);
@@ -276,8 +357,19 @@ function platform(add,label,{station:{x},title,index},signs,eco){
     box(s*10.26,8.66,-14.19,.078,.073,1.63,color,true);
     if(!index&&s<0)continue;
     box(s*3.76,9.42,-16.71,3.36,.573,.16,ink);
-    label(x+s*3.76,9.42,-16.621,3.23,.529,title.toUpperCase(),color);
-    box(s*3.76,9.16,-16.62,3.65,.042,.053,brass);
+    label(x+s*3.76,9.42,-16.621,3.23,.529,index?title.toUpperCase():'M03   CENTRE',index?color:enamel);
+    box(s*3.76,9.16,-16.62,3.65,.042,.053,index?brass:color);
+    if(!index){
+      for(let j=0;j<7;j++){
+        box(j*1.658,9.12,-17.832,.039,1.976,.037,steel);
+        box(j*1.658+.83,9.804,-17.81,1.63,.023,.056,0xe6faff,true);
+      }
+      for(const y of [8.14,9.197,9.704])box(4.79,y,-17.851,11.67,.036,.048,steel);
+      for(const k of [-1,1]){
+        box(3.76+k*1.34,9.827,-16.73,.024,.334,.023,steel);
+        box(3.76+k*1.616,9.398,-16.614,.025,.48,.024,0xf9fcff,true);
+      }
+    }
   }
   for(let i=0;i<4;i++){
     const dx=(i-1.5)*pitch;
@@ -353,9 +445,77 @@ export function limitMonorailCamera(p,eye){
   eye.y=Math.min(eye.y,ceiling+gap*1.72);
 }
 
+// The open doors use the very same upholstery, loop handles and curved
+// frames as the first-person carriage. Scale the bays to the row pitch.
+function saloon(train,eco,night){
+  const {geometry,material}=fitOut(eco,night);
+  const bays=new T.InstancedMesh(geometry,material,12);
+  const seats=[],occupied=[-1,1,0,1,0,-1,1,-1,0,0,-1,1];
+  const shirts=[0x3e5582,0x53756b,0x964f42,0x9a6f42,0x37457c];
+  const matrix=new T.Matrix4().makeScale(.47,1,1);
+  for(let i=0;i<12;i++){
+    const x=Math.floor(i/3)*pitch+(i%3-1)*doorX;
+    bays.setMatrixAt(i,matrix.setPosition(x,0,0));
+    const side=occupied[i];
+    if(side)seats.push({x:x+side*.222,y:-.227,z:-.314,angle:-side*.22,
+      size:.338-.015*(i%3),style:i%2,shirt:shirts[i%shirts.length]});
+  }
+  bays.name='Gare · aménagement des voitures';
+  train.add(bays);
+
+  // Reflect the glazed parapet and bands of platform lighting as the
+  // camera moves past the windows. The real seats remain visible behind.
+  const glass=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{night},
+    vertexShader:`
+      varying vec3 eye;
+      varying vec2 uv0;
+      void main(){
+        vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+        eye=cameraPosition-world.xyz;
+        uv0=uv;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader:`
+      varying vec3 eye;
+      varying vec2 uv0;
+      uniform float night;
+      void main(){
+        vec3 ref=reflect(-normalize(eye),vec3(0.,.124,.992));
+        float grazing=pow(1.-abs(ref.z),2.);
+        float y=ref.y-.107*uv0.y;
+        float xx=ref.x-.14*uv0.x;
+        float line=1.-smoothstep(.007,.03,abs(y-.21));
+        float bar=1.-smoothstep(.003,.018,abs(fract(xx*3.2)-.5));
+        float gloss=1.-smoothstep(.04,.44,abs(xx+y*.5));
+        float seal=1.-smoothstep(.464,.497,max(abs(uv0.x-.5),abs(uv0.y-.5)));
+        float sky=.26+.3*smoothstep(-.4,.51,y);
+        vec3 tint=mix(vec3(.21,.56,.76),vec3(.11,.33,.51),night);
+        vec3 color=mix(tint,vec3(.83,.94,1.),.156*bar+.27*gloss+.68*line);
+        float opacity=sky+.43*grazing+.32*line+.13*bar;
+        gl_FragColor=vec4(color*mix(.56,1.,seal),min(.96,opacity));
+      }`
+  });
+  const windows=new T.InstancedMesh(new T.PlaneGeometry(.532,.333),glass,20);
+  windows.name='Gare · reflets des baies';
+  matrix.makeRotationX(-.125);
+  for(let i=0;i<20;i++){
+    const x=Math.floor(i/5)*pitch+(i%5-2)*.535;
+    windows.setMatrixAt(i,matrix.setPosition(x,.064,.735));
+  }
+  train.add(windows);
+  return grandstand(train,seats,eco);
+}
+
+export function rollingStock(train,eco,night){
+  train.add(body(!!night));
+  const passengers=night&&saloon(train,eco,night);
+  const animate=carriageDetails(train,eco,!!night);
+  return (pose,t)=>{animate(pose);passengers?.(t);};
+}
+
 export function buildMonorail(add,train,districts,signs,label,scene,eco=false){
-  train.add(body());
-  const animate=carriageDetails(train,eco);
+  const animate=rollingStock(train,eco);
   railway(add,eco);
   for(const stop of districts){
     entrance(add,label,stop,signs[stop.index]);

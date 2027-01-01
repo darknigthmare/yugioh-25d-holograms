@@ -1,5 +1,6 @@
 import { createModelScreenLod } from './ModelScreenLod.js';
 import * as THREE from 'three';
+import { skyLight } from './SkyRadiance.js';
 import { createHologramPoseAnimation } from './HologramPoseAnimation.js';
 import { createCombatVisualEffect } from './CombatVisualEffects.js';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
@@ -81,6 +82,8 @@ export class TokenModelAtlasPreview {
       this.scene.add(new THREE.HemisphereLight('#eef2ff', '#262c38', 1.45));
       const key = new THREE.DirectionalLight('#ffffff', 2.9);
       key.position.set(-5, 7, 8);
+      this.radiance=skyLight(this.scene,{gain:.76,canvas:this.renderer.domElement});
+      this.radiance?.update(key.position,0,false,true);
       const rim = new THREE.DirectionalLight('#b9d2ed', 1.2);
       rim.position.set(5, 4, -5);
       this.scene.add(key, rim);
@@ -441,6 +444,7 @@ export class TokenModelAtlasPreview {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.radiance?.dispose();
     this.resizeObserver?.disconnect();
     this.intersectionObserver?.disconnect();
     this.listeners.forEach(([target, event, handler]) => target.removeEventListener(event, handler));

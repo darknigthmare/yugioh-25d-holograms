@@ -8,9 +8,12 @@ test('both promenades and terraces can be saved, water and rails stay off limits
   const state=freshCircuit();
   for(const s of [-1,1]){
     for(const z of [8.2,11,13.8])for(let x=17.7;x<=102.3;x+=.4)assert.ok(accessible({x:s*x,z}));
-    for(const z of [2.4,8,14,18,41,-16])for(const x of [36,49,71,81]){
-      assert.equal(accessible({x:x*s,z},true),false);
+    for(const z of [2.4,8,14,18,41,-16])for(const x of [36,49,70,71,73,81]){
+      // The aquarium and Clock Square face each other across the bay.
+      // Only the eastern café extends past the promenade to x=73.
+      assert.equal(accessible({x:x*s,z},true),(x===81||s===1&&x===73)&&z===41);
     }
+    assert.equal(accessible({x:73*s,z:40},true),false);
     for(const [x,z] of [[36,37],[24.3,21.5],[41.7,39.6],[19,28],[48,31]]){
       state.spot={x:s*x,z};
       assert.ok(onArcade(state.spot));

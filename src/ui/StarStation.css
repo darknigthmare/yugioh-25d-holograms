@@ -1,0 +1,112 @@
+#city-modal[data-view=await-rival] .city-layer {
+  align-items:end;
+  justify-content:start;
+  padding:0;
+  background:linear-gradient(transparent 35%,#080f21bd 76%,#040c1df7);
+}
+#city-modal:is([data-view=concourse],[data-view=skydeck],[data-view=shop]) .city-layer {
+  display:block;
+  padding:0;
+  overflow:hidden;
+  pointer-events:none;
+  background:linear-gradient(180deg,#041323b5,transparent 23% 72%,#041323bb);
+}
+.station-hud {position:absolute;inset:0;pointer-events:none}
+.station-hud header,.station-hud footer {
+  position:absolute;
+  inset-inline:3.4%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.station-hud header {top:max(14px,3.8%)}
+.station-hud footer {bottom:max(15px,4%)}
+.station-hud button {pointer-events:auto}
+#city-modal .station-hud button {
+  border-radius:4px;
+  color:#f8fdff;
+  background:#0b1b31e6;
+  border-color:#cce6ff7d;
+}
+#city-modal .station-hud button.primary {color:#121e2c;background:#ffd276;border-color:#fff0c3}
+#city-modal .station-hud button:not(:disabled):hover {color:#141c2b;background:#ffedc5}
+#city-modal .station-hud button:disabled {opacity:.72;cursor:default}
+#city-modal .station-hud small {
+  display:block;
+  color:#ffdc89;
+  font:700 12px/1.3 Inter,system-ui,sans-serif;
+  letter-spacing:1.55px;
+  text-shadow:0 1px 5px #071828,0 1px 12px #071828;
+}
+#city-modal .station-hud h2 {margin:5px 0 0;color:#fff;text-shadow:0 2px 6px #000a}
+#city-modal .station-hud nav {justify-content:end}
+.station-keys {font-weight:550;font-size:13px;text-shadow:0 1px 4px #000}
+.station-hud .sea-stick {display:none}
+.station-guide {margin-left:auto;text-align:right}
+.station-guide nav {margin-top:7px}
+.pier-bulletin {width:min(360px,92%);pointer-events:auto}
+#city-modal .pier-bulletin p {color:#ebf3ff;font-size:15px;line-height:1.5;margin:6px 0}
+.pier-hud aside[hidden] {display:none}
+@media(max-height:360px) {
+  #city-modal .pier-bulletin p {font-size:13px;margin:2px 0;line-height:1.32}
+  .pier-bulletin {width:62%}
+}
+@media(max-width:410px) {
+  .pier-hud .station-guide nav button.primary {flex-basis:100%}
+  .pier-hud .station-guide {max-width:175px}
+}
+.station-line,.station-poster {
+  position:absolute;
+  right:3.4%;
+  bottom:max(111px,calc(4% + 90px));
+  border-left:3px solid #6fe7ff;
+  padding:15px;
+  background:#081a30f2;
+  max-width:93%;
+  border-radius:3px;
+  box-shadow:0 8px 26px #0005;
+  box-sizing:border-box;
+}
+.station-poster {
+  display:flex;
+  align-items:center;
+  gap:15px;
+  font-size:14px;
+  max-width:min(93%,446px);
+}
+.station-poster img {width:min(27vw,24vh,119px);display:block}
+#city-modal .station-poster h2 {font:700 clamp(15px,2.4vw,20px)/1.22 Inter,sans-serif;margin:7px 0}
+#city-modal .station-poster p {margin:3px 0 0;color:#a8c3d9}
+#city-modal .station-line nav {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin-top:10px;
+}
+#city-modal .station-line button {padding-inline:11px}
+@media (pointer:coarse),(max-width:820px) {
+  .station-hud .sea-stick {display:block}
+  .station-keys {display:none}
+  #city-modal .station-hud small {font-size:10px;letter-spacing:1px}
+  #city-modal .station-hud h2 {font-size:21px}
+  #city-modal .station-hud nav {gap:5px}
+  #city-modal .station-hud button {font-size:13px;padding:8px 10px}
+  .station-hud header {align-items:start}
+}
+@media (max-width:455px),(max-height:430px) {
+  #city-modal .station-hud h2 {font-size:19px}
+  #city-modal .station-hud button {padding:6px 8px;font-size:12px}
+  .station-hud header,.station-hud footer {gap:6px}
+  .station-hud header {top:max(10px,2.2%)}
+  .station-hud footer {bottom:max(10px,2.2%)}
+  .station-line,.station-poster {padding:10px;bottom:max(91px,calc(2.2% + 76px))}
+  .station-poster {font-size:12px;gap:10px}
+}
+@media (max-width:409px) {
+  .station-line,.station-poster {bottom:146px}
+  .station-hud header nav {max-width:50%}
+}
+@media (max-height:339px) {
+  .station-line,.station-poster {bottom:78px}
+  .station-hud:has(aside:not([hidden])) header {display:none}
+}

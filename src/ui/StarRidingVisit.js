@@ -1,0 +1,109 @@
+import { boardRiding,ridingStep,ridingTelemetry,ridingMachines } from '../content/StarRiding.js';
+
+const title='Circuit de Riding Duel';
+const recognized=new Set(['v','p',' ','enter','escape','arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','z','q']);
+// City saves never own this state. The callback launches the existing
+// native Duel and retains its own validation, Deck and resumption logic.
+export function ridingVisit({show,walk,button,layer,reduced=false,has3D=()=>true,challenge=()=>{},window:win=globalThis.window}){
+  let state,controls={gas:false,brake:false,steer:0},readouts,pressed=new Map(),lifetime,reported=-1;
+  const reset=()=>{controls={gas:false,brake:false,steer:0};pressed.clear();};
+  function refresh(){
+    if(!readouts)return;
+    const data=ridingTelemetry(state);
+    const value=data.speed+' km/h';if(readouts.speed.textContent!==value)readouts.speed.textContent=value;
+    const progress='Tour '+data.lap+' · '+data.progress+' %';if(readouts.lap.textContent!==progress)readouts.lap.textContent=progress;
+    readouts.pause?.setAttribute('aria-pressed',String(state.paused));
+    if(readouts.pause)readouts.pause.textContent=state.paused?'Reprendre':'Pause';
+    if(readouts.cruise){readouts.cruise.setAttribute('aria-pressed',String(state.cruise));readouts.cruise.textContent=state.cruise?'Couper le régulateur':'Régulateur';}
+  }
+  function dispose(){reset();lifetime?.abort();lifetime=null;readouts=null;}
+  function enter(){
+    dispose();
+    let machine;
+    try{machine=win?.localStorage?.getItem('ygo_riding_machine_v1');}catch{}
+    state=boardRiding(machine);state.paused=Boolean(reduced);reported=-1;
+    return open();
+  }
+  function open(){
+    dispose();
+    const current=ridingMachines.find(m=>m.id===state.machine);
+    if(!has3D()){
+      show('riding',`<section class="city-sheet"><small>Yu-Gi-Oh! 5D’s · D-Wheels</small><h2>${title}</h2>
+        <p>La conduite nécessite le rendu 3D. Le Duel d’exhibition reste disponible avec les règles TCG et les Decks du Club.</p>
+        <p>Les Magies de Vitesse et les effets de Speed World de l’anime ne sont pas encore pris en charge dans ce Duel.</p>
+        <nav>${button('ride-duel','Duel d’exhibition','primary')}${button('ride-exit','Revenir dans la ville')}</nav></section>`,state);
+      return;
+    }
+    show('riding',`<section class="riding-hud" aria-label="Conduite sur le circuit">
+      <header><div><small>5D’s · Circuit d’entraînement</small><h2>${current.name}</h2></div>
+        <nav>${button('ride-bike','Changer de D-Wheel')}${button('ride-view',state.first?'Vue extérieure':'Vue pilote')}${button('ride-exit','Ville')}</nav></header>
+      <footer>
+        <div class="ride-instruments"><strong data-ride-speed aria-live="off">0 km/h</strong><span data-ride-lap>Tour 1 · 0 %</span>
+          <small>${reduced?'Mouvements réduits · Démarrage en pause':'ZQSD / WASD ou flèches · Espace pour freiner · V pour la vue'}</small></div>
+        <div class="ride-pedals" aria-label="Commandes de conduite">
+          <button type="button" data-ride-hold="left" aria-label="Braquer à gauche">◀</button>
+          <button type="button" data-ride-hold="right" aria-label="Braquer à droite">▶</button>
+          <button type="button" data-ride-hold="brake">Freiner</button>
+          <button type="button" data-ride-hold="gas">Accélérer</button>
+        </div>
+        <nav>${button('ride-pause',state.paused?'Reprendre':'Pause')}${button('ride-cruise','Régulateur')}${button('ride-duel','Duel TCG d’exhibition','primary')}</nav>
+        <details class="ride-rules"><summary>Règles du Duel</summary>
+          <p>Les machines reprennent les silhouettes de Yusei Go et de Wheel of Fortune. La conduite est un entraînement libre. Elle ne modifie ni les étoiles ni les cartes de localisation.</p>
+          <p>Le Duel d’exhibition emploie les règles TCG du moteur. Les Magies de Vitesse et les effets de Speed World de l’anime restent à intégrer.</p>
+        </details>
+      </footer></section>`,state);
+    readouts={speed:layer.querySelector('[data-ride-speed]'),lap:layer.querySelector('[data-ride-lap]'),pause:layer.querySelector('[data-city=ride-pause]'),cruise:layer.querySelector('[data-city=ride-cruise]')};
+    refresh();
+    const Abort=win?.AbortController||globalThis.AbortController;lifetime=new Abort();
+    const listen=(target,type,handler,options={})=>target?.addEventListener(type,handler,{...options,signal:lifetime.signal});
+    const updateControls=()=>{
+      const active=new Set(pressed.values());controls.gas=active.has('gas');controls.brake=active.has('brake');controls.steer=Number(active.has('right'))-Number(active.has('left'));
+      for(const b of layer.querySelectorAll('[data-ride-hold]'))b.setAttribute('aria-pressed',String(active.has(b.dataset.rideHold)));
+    };
+    listen(layer,'pointerdown',event=>{
+      const target=event.target.closest?.('[data-ride-hold]');if(!target)return;
+      event.preventDefault();target.setPointerCapture?.(event.pointerId);pressed.set(event.pointerId,target.dataset.rideHold);updateControls();
+    });
+    const release=event=>{if(pressed.delete(event.pointerId))updateControls();};
+    listen(layer,'pointerup',release);listen(layer,'pointercancel',release);listen(layer,'lostpointercapture',release);
+    listen(layer,'keydown',event=>{
+      const target=event.target.closest?.('[data-ride-hold]');if(!target||![' ','Enter'].includes(event.key))return;
+      event.preventDefault();event.stopPropagation();pressed.set('keyboard',target.dataset.rideHold);updateControls();
+    });
+    listen(layer,'keyup',event=>{if([' ','Enter'].includes(event.key)&&pressed.delete('keyboard')){event.preventDefault();event.stopPropagation();updateControls();}});
+    listen(win,'blur',()=>{reset();state.paused=true;refresh();});
+    listen(win?.document,'visibilitychange',()=>{if(win.document.hidden){reset();state.paused=true;refresh();}});
+  }
+  function command(id,view){
+    if(id==='ride-enter'){enter();return true;}
+    if(!id?.startsWith('ride-')||view!=='riding')return false;
+    if(id==='ride-exit'){dispose();walk();}
+    else if(id==='ride-duel'){dispose();state.paused=true;challenge(state);}
+    else if(id==='ride-pause'){state.paused=!state.paused;reset();refresh();}
+    else if(id==='ride-cruise'){state.cruise=!state.cruise;state.paused=false;refresh();}
+    else if(id==='ride-view'){state.first=!state.first;open();}
+    else if(id==='ride-bike'){
+      state.machine=ridingMachines.find(m=>m.id!==state.machine).id;
+      try{win?.localStorage?.setItem('ygo_riding_machine_v1',state.machine);}catch{}
+      open();
+    }
+    return true;
+  }
+  function tick(focus,dt,keys=new Set()){
+    if(focus!==state)return false;
+    const moved=ridingStep(state,dt,keys,controls);
+    const now=Math.floor(state.elapsed*8);
+    if(now!==reported){reported=now;refresh();}
+    return moved;
+  }
+  function keypress(key,view){
+    if(view!=='riding'||!state||!recognized.has(key))return false;
+    if(key==='escape')command('ride-exit',view);
+    else if(key==='v')command('ride-view',view);
+    else if(key==='p')command('ride-pause',view);
+    else if(key==='enter')command('ride-duel',view);
+    return true;
+  }
+  function back(view){if(view!=='riding')return false;dispose();walk();return true;}
+  return {enter,command,tick,keypress,back,dispose,get state(){return state;}};
+}

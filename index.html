@@ -40,11 +40,19 @@
       </section>
 
       <section class="campaign-hub" aria-label="Campagnes solo en 3D">
+        <div class="campaign-entry locator-entry">
+          <span class="campaign-rank">Tournoi · 8 Duels</span>
+          <div>
+            <strong>Le tournoi de la ville</strong>
+            <p id="locator-summary">Réunissez six cartes de localisation pour embarquer à bord du dirigeable.</p>
+          </div>
+          <button type="button" class="btn" id="btn-locators">Rejoindre le tournoi</button>
+        </div>
         <div class="campaign-entry city-entry">
-          <span class="campaign-rank">Tournoi · 18 rencontres</span>
+          <span class="campaign-rank">Exploration · 18 rencontres</span>
           <div>
             <strong>La Cité des dix étoiles</strong>
-            <p id="city-summary">Remplissez votre gant d’étoiles et rassemblez les six fragments du plan.</p>
+            <p id="city-summary">Remplissez votre gant d’étoiles et gagnez votre place au Dôme des finales.</p>
           </div>
           <button type="button" class="btn" id="btn-city">Entrer en ville</button>
         </div>
@@ -437,7 +445,7 @@
       <div class="scoreboard">
         <!-- Opponent Score -->
         <div class="player-score opponent">
-          <button type="button" id="btn-attack-direct" hidden>ATTAQUE DIRECTE</button>
+          <button type="button" id="btn-attack-direct" aria-label="Attaque directe" hidden>ATTAQUE DIRECTE</button>
           <div class="duelist-identity">
             <span id="opponent-label" class="player-label">ADVERSAIRE (IA)</span>
             <span class="duel-hand-total" id="opponent-hand-total"></span>
@@ -711,7 +719,7 @@
           <button type="button" class="phase-step" id="phase-end" title="Terminer le tour en passant en End Phase" aria-label="EP · Terminer le tour en passant en End Phase" data-phase-label="End Phase" disabled>EP</button>
         </div>
         <div class="command-actions">
-          <button type="button" id="btn-native-actions" class="btn hidden">ACTIONS DES CARTES</button>
+          <button type="button" id="btn-native-actions" class="btn hidden" aria-label="Actions des cartes"><span>ACTIONS<span> DES CARTES</span></span></button>
           <button type="button" id="btn-pendulum-summon" class="btn btn-magenta hidden" aria-describedby="pendulum-status">INVOCATION PENDULE</button>
           <button type="button" id="btn-next-phase" class="btn">PHASE SUIVANTE</button>
           <button type="button" id="btn-end-turn" class="btn btn-cancel">FIN DU TOUR</button>

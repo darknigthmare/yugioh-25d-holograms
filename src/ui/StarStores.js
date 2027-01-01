@@ -2,6 +2,7 @@ import * as T from 'three';
 import { onExhibitClose } from './CampaignResources.js';
 import { beaten,venues } from '../content/StarCircuit.js';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { hobbyShop } from './StarHobbyShop.js';
 
 export const stores=[
   ['packs',-10.5,'Comptoir des boosters','Booster, Deck ou coffret, les ouvertures sont gratuites. Retrouve toutes tes cartes dans ta collection.'],
@@ -11,6 +12,9 @@ export const stores=[
   ['fields',-15,'Atlas des Terrains','Consulte les Terrains et leurs textes, cherche un nom ou un effet et vérifie leur statut en TCG.'],
   ['tokens',-6,'Galerie des Jetons','Observe les Jetons et les cartes qui peuvent les faire apparaître sur le Terrain.']
 ].map(([id,x,title,text])=>({id,x,title,text,kind:'store',z:17.98,stand:{x,z:15.72}}));
+// A separate stop lets the door open upstairs without stealing the six window actions.
+export const shopPortal={...stores[2],title:'Boutique de cartes · 1ᵉʳ étage',upstairs:true,
+  x:7.16,z:17.948,stand:{x:7.16,z:15.72}};
 
 export function visitStore(place,state,button){
   const west=place.x<0;
@@ -19,6 +23,7 @@ export function visitStore(place,state,button){
     <h2>${place.title}</h2><p>${place.text}</p>
     <p>Les Decks du tournoi restent inchangés.</p>
     <nav>${button('browse',place.id==='packs'?'Ouvrir les packs':'Entrer','primary')}
+      ${button('shop-enter','Visiter la boutique · 1ᵉʳ étage')}
       ${button('challenge-'+merchant.index,beaten(state,merchant)?'Revanche':'Défier le duelliste')}${button('walk','Repartir')}</nav></section>`;
 }
 // Miniature foil packs use the same local cover, count and name as
@@ -110,19 +115,24 @@ export function storefronts(scene,add,addLabel,eco,exhibits){
   const samples=counter(scene,add,eco);
   if(samples)exhibits?.push(samples);
   const bounds=new T.Box3();
+  const door=new T.Box3(new T.Vector3(shopPortal.x-.736,.018,17.92),new T.Vector3(shopPortal.x+.736,3.185,18.42));
   for(const {x,id} of stores){
     const c=x<0?0xffce80:0x96edff;
     const title={packs:'BOOSTERS',art:'ÉDITIONS',monsters:'MONSTRES',sigils:'MAGIES  ·  PIÈGES',fields:'TERRAINS',tokens:'JETONS'}[id];
-    addLabel(x,x<0?.69:3.58,x<0?18.063:17.97,3.54,.693,title,c,Math.PI);
+    addLabel(id==='monsters'?5.36:x,x<0?.69:3.533,x<0?18.063:17.97,
+      id==='monsters'?2.17:3.54,x<0?.693:.543,title,c,Math.PI);
     add('box',x,.029,16.91,2.1,.021,.067,c,0,true);
     for(const s of [-1,1])add('box',x+s*1.14,.033,16.909,.162,.024,.162,c,Math.PI/4,true);
   }
-  return (ray,p)=>{
+  const hit= (ray,p)=>{
     if(Math.abs(p.x)>19||p.z< -3||p.z>19)return;
+    if(ray.intersectsBox(door))return shopPortal;
     for(const v of stores){
       bounds.min.set(v.x-2,0,17.92);
       bounds.max.set(v.x+2,3.91,18.54);
       if(ray.intersectsBox(bounds))return v;
     }
   };
+  hit.update=hobbyShop(scene,add,eco,exhibits,shopPortal);
+  return hit;
 }

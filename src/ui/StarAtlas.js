@@ -3,6 +3,8 @@ import { displays,allVenues, beaten, nextVenue, unlocked, outposts } from '../co
 import { localStops, districtOf, summit } from '../content/StarTransit.js';
 import { onBridge, onArcade, terraceAt, terraces, schools,docks,onPier,nearestDock,inValley } from '../content/StarWalkways.js';
 import { valleys,aqueduct,valleyStops,nextLand,cleared,litSeals } from '../content/StarValley.js';
+import { cafeTitle,clockBasin,clockCourt,clockGate,clockScreen,clockSquare,inClockCafe,inClockSquare } from '../content/StarClockSquare.js';
+import { aquarium,aquariumGate,aquariumCourt,tank,lagoon,inAquarium } from '../content/StarAquarium.js';
 
 const gold='#ffcb73',teal='#73fce6',dim='#73839e';
 export function venueTitle(state,v){
@@ -13,6 +15,9 @@ export function venueTitle(state,v){
 }
 
 export function localGoal(state) {
+  if(inAquarium(state.spot))return aquarium;
+  if(inClockCafe(state.spot))return clockScreen;
+  if(inClockSquare(state.spot))return clockSquare;
   if(inValley(state.spot))return nextLand(state);
   if(onPier(state.spot))return nearestDock(state.spot);
   const d=districtOf(state.spot);
@@ -25,6 +30,9 @@ export function localGoal(state) {
 }
 
 export function areaAt(p,near) {
+  if(inAquarium(p))return near?.title||aquarium.title;
+  if(inClockCafe(p))return cafeTitle;
+  if(inClockSquare(p))return clockSquare.title;
   if(inValley(p)){
     if(near)return near.title;
     if(p.z<=-88.9)return aqueduct.title;
@@ -44,12 +52,30 @@ export function areaAt(p,near) {
 }
 
 export function radarZone(p) {
+  if(inAquarium(p))return aquarium.x;
+  if(inClockSquare(p))return clockSquare.x;
   if(inValley(p))return p.z> -47?54*Math.sign(p.x):Math.round(p.x/33)*33;
   if(onPier(p))return nearestDock(p).x;
   return onArcade(p)?33*Math.sign(p.x):inClub(p)?0:onBridge(p)?60*Math.sign(p.x):districtOf(p).x;
 }
 const glyph=(v,state,x)=>`<circle cx="${v.x-x}" cy="${v.z}" r="2" fill="${unlocked(state,v)?beaten(state,v)?teal:gold:dim}"/>`;
 const ore=v=>'#'+v.hue.toString(16).padStart(6,'0');
+const marine=`<g data-pin="aquarium" stroke-width=".58" stroke="#88cde4">
+  <path d="M${aquariumGate.x-aquariumGate.halfWidth} ${aquariumGate.z}V19.24H${aquariumCourt.left}V${aquariumCourt.bottom}H${aquariumCourt.right}V${aquariumCourt.top}H-81.37V19.24H${aquariumGate.x+aquariumGate.halfWidth}V${aquariumGate.z}" fill="#244558"/>
+  ${[tank,lagoon].map(({x,z,rx,rz})=>`<ellipse cx="${x}" cy="${z}" rx="${rx}" ry="${rz}" stroke="#aaddff" fill="#087797"/>`).join('')}
+  <path d="M-91 35Q-89 31-86 33L-83 32L-84 34L-83 36L-86 35Q-89 37-91 35" fill="#b9fffa"/>
+  <path d="M0 -2.2L2.2 0L0 2.2L-2.2 0Z" fill="${gold}" stroke="#201e36" transform="translate(${aquarium.x} ${aquarium.z})"/>
+</g>`;
+const dial=`<g data-pin="clock-square" stroke-width=".58" stroke="#90d5db">
+  <path d="M${clockGate.x-clockGate.halfWidth} ${clockGate.z}V${clockCourt.top}H${clockCourt.left}V${clockCourt.bottom}H${clockCourt.right}V${clockCourt.top}H${clockGate.x+clockGate.halfWidth}V${clockGate.z}" fill="#244558"/>
+  <path d="M75.5 42.6V39.5H69V48.3H75.5V45" fill="#624342"/>
+  <path d="M70.4 42.6h2.49v2.21h-2.49Z M72.89 42.8h1v1.61h-1Z M70.1 45.63h3.8" stroke="#ffe0a2" stroke-width=".52" fill="none"/>
+  <g transform="translate(${clockBasin.x} ${clockBasin.z})">
+    <circle r="${clockBasin.r}" fill="#194358" stroke="#ffe0a2" stroke-width=".85"/>
+    <path d="M0 -2.72V0L2.4 1.35" fill="none" stroke="#ffe0a2" stroke-linecap="round" stroke-width=".93"/>
+  </g>
+  <path d="M0 -2.2L2.2 0L0 2.2L-2.2 0Z" fill="${gold}" stroke="#201e36" transform="translate(${clockSquare.x} ${clockSquare.z})"/>
+</g>`;
 // All three maps use the same world coordinates. Place the runner after the
 // scenery so the changing target route never hides the player's position.
 function valleyFloor(state){
@@ -69,11 +95,17 @@ function valleyFloor(state){
 const runner=`<path class="radar-line" stroke="#ffe9ae" stroke-width=".84" stroke-dasharray="1 1.2" fill="none"/>
   <g class="runner"><path d="M0 -6L-2.6 -.8L2.6 -.8Z" fill="#ffffff"/><circle r="2" fill="#fff" stroke="#227592" stroke-width=".72"/></g>`;
 function stopsInStreet(visits,x,z,size){
-  return visits.map(v=>`<path d="M0 -1L1 0L0 1L-1 0Z" fill="#ff96cc" stroke="#35192f" stroke-width=".28"
+  return visits.map(v=>`<path data-rival="${v.index}" d="M0 -1L1 0L0 1L-1 0Z" fill="#ff96cc" stroke="#35192f" stroke-width=".28"
      transform="translate(${x(v)},${z(v)}) scale(${size})"/>`).join('');
 }
 export function radar(state,visits=[]){
   const origin=radarZone(state.spot), d=districtOf(state.spot);
+  if(inClockSquare(state.spot)||inAquarium(state.spot))return `<svg viewBox="-30 1 60 60" aria-hidden="true">
+    <g transform="translate(${-origin})" stroke="#75afb8" stroke-width=".58" fill="#204554">
+      <path transform="scale(${Math.sign(origin)} 1)" d="M50 8H70V8.15H102.4V-17.6H137.6V17.6H102.4V13.85H69.3V36.6H50Z"/>
+      ${origin>0?dial:marine}
+    </g>${stopsInStreet(visits,v=>v.x-origin,v=>v.z,2.25)}${runner}
+  </svg>`;
   if(inValley(state.spot)){
     const bottom=state.spot.z> -47;
     return `<svg viewBox="-48 ${bottom?-70:-115} 96 96" aria-hidden="true">
@@ -109,6 +141,7 @@ export function radar(state,visits=[]){
     ${allVenues.filter(v=>Math.abs(v.x-origin)<30).map(v=>glyph(v,state,origin)).join('')}
     ${stops.map(s=>`<rect x="${s.x-origin-2}" y="${s.z-2}" width="4" height="4" rx=".7" fill="${s.kind==='station'?'#ff8b76':state.discoveries.includes(s.id)?teal:gold}"/>`).join('')}
     ${span?`<path d="M${54*Math.sign(origin)-origin} -29V3" stroke="#7abcbf" stroke-width="4"/>`:''}
+    ${origin?`<g transform="translate(${-origin})">${origin>0?dial:marine}</g>`:''}
     ${stopsInStreet(visits,v=>v.x-origin,v=>v.z,2.25)}
     ${runner}
   </svg>`;
@@ -168,6 +201,7 @@ export function atlas(state,route=null,visits=[]){
       ${terraces.map(v=>`<g transform="translate(${x(v)},142)"><path d="M-23 -20H23V58H-23Z" fill="#2a4e5e" stroke="#649fa8"/>
         <circle cy="41" r="13" fill="none" stroke="#ffdb91"/><path d="M0 30L7 41L0 52L-7 41Z" fill="#ffdb91"/></g>`).join('')}
       ${state.champion?'<path d="M118 109H123V101H146V129H123V121H118" fill="#2a4e5e" stroke="#649fa8"/><circle cx="136.75" cy="115" r="6" fill="#f3bf80"/>':''}
+      <g transform="translate(360 115) scale(2.35)">${dial}${marine}</g>
       <g class="city-journey-trace">${traceRoute(route,x,z)}</g>
       ${allVenues.map(v=>`<circle cx="${x(v)}" cy="${z(v)}" r="10" stroke="#183444" stroke-width="1.6" fill="${!unlocked(state,v)?dim:beaten(state,v)?teal:gold}"/>
         <text class="city-pin-number" x="${x(v)}" y="${z(v)+5.3}" fill="#101e31" text-anchor="middle" font-weight="800" font-size="14">${v.index+1}</text>`).join('')}
@@ -181,13 +215,17 @@ export function atlas(state,route=null,visits=[]){
         ${valleys.map(v=>`<text x="${x(v)}" y="-21" font-size="${v.title.length>10?13:17}" fill="${ore(v)}">${v.title}</text>`).join('')}
       </g>
       <g fill="#c1dfef" font-size="16" font-weight="600" text-anchor="middle">
-        <text x="360" y="221">Club</text><text x="211" y="226">Cadran</text><text x="520" y="226">Observatoire</text>
+        <text x="360" y="221">Club</text><text x="211" y="226">Cadran</text><text x="497" y="221" font-size="13">Observatoire</text>
+        <text x="${x(clockSquare)}" y="253" fill="#ffe2a8">Horloge</text>
+        <text x="${x(aquarium)-5}" y="253" fill="#b9fffa">Aquarium</text>
       </g>
     </svg>
     ${districts.map(([x,title,id])=>`<button data-city="district-${id}" aria-label="Voir les rencontres · ${title}" style="left:${50+x*2.35/7.2}%"></button>`).join('')}
     ${valleyStops.map(v=>`<button data-city="pin-${v.id}" aria-label="Rejoindre · ${v.title}"
       style="left:${x(v)/7.2}%;top:${v===aqueduct?8:27}%;height:${v===aqueduct?16:22}%;width:${v===aqueduct?30:11}%"></button>`).join('')}
     <button data-city="club" aria-label="Rejoindre le Club de Duel" style="left:50%;top:87%;height:19%;width:10%"></button>
+    <button data-city="clock-square" aria-label="Rejoindre · ${clockSquare.title}" style="left:${x(clockSquare)/7.2}%;top:85%;height:23%;width:9%"></button>
+    <button data-city="aquarium" aria-label="Rejoindre · ${aquarium.title}" style="left:${x(aquarium)/7.2}%;top:85%;height:23%;width:9%"></button>
     ${schools.map(v=>`<button data-city="school-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2}%;top:82%;height:20%;width:9%"></button>`).join('')}
     ${terraces.map(v=>`<button data-city="vista-${v.id}" aria-label="Rejoindre · ${v.title}" style="left:${x(v)/7.2+Math.sign(v.x)*.24}%;top:78%"></button>`).join('')}
   </div>`;

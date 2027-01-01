@@ -1,5 +1,6 @@
 import { exercises,solves } from '../content/StarPractice.js';
 import { workshops,workshopDone } from '../content/StarWorkshops.js';
+import { chainLessons,chainGroups } from '../content/StarChainLessons.js';
 import { schools } from '../content/StarWalkways.js';
 import { allLoadouts,displays } from '../content/StarCircuit.js';
 import { playClick,playSummon } from '../audio.js';
@@ -20,6 +21,12 @@ export function schoolStops(state){
   return `<div class="city-stops">${schools.map(v=>`<button data-city="school-${v.id}">
     <small>Entraînement · ${completed(state,v)}/6</small><strong>${v.title}</strong><span>${v.skills}</span></button>`).join('')}</div>`;
 }
+export function chainStop(state,v,button){
+  const group=+(v.x>0);
+  const items=chainLessons.filter(x=>x.group===group);
+  const total=items.filter(x=>state.chains?.includes(x.id)).length;
+  return button('chain-court-'+v.id,chainGroups[group]+' · '+total+'/'+items.length);
+}
 
 export function createSchool({state,show,travel,button,layer,save}){
   let current,active,won;
@@ -30,7 +37,7 @@ export function createSchool({state,show,travel,button,layer,save}){
     const items=lessons(v);
     show('school',`<section class="city-sheet"><small>Entraînement libre · ${completed(state,v)}/6</small>
       <h2>${v.title}</h2><p>Choisissez les cartes sur le Terrain ou dans votre main. Chaque exercice se joue sans mise. Vous pouvez essayer plusieurs solutions.</p>
-      <nav>${button('combos','Combinaisons guidées · '+workshops.filter(w=>(w.deck<3)===(v.x<0)&&workshopDone(state,w)).length+'/6','primary')}</nav>
+      <nav>${button('combos','Combinaisons guidées · '+workshops.filter(w=>(w.deck<3)===(v.x<0)&&workshopDone(state,w)).length+'/6','primary')}${chainStop(state,v,button)}</nav>
       <div class="city-stops">${items.map(e=>`<button class="school-lesson" data-city="lesson-${e.id}">
         <img src="${e.target.src}" alt=""><span><small>${allLoadouts[typeOf(e)][1]} · ${e.id.at(-1)}</small>
         <strong>${e.target.name}</strong>${state.practice.includes(e.id)?'✓ Réussi':'À jouer'}</span></button>`).join('')}</div>

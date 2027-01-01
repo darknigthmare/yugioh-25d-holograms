@@ -5,6 +5,7 @@
 .field-container[data-campaign-site=garden]{ --venue-gold:#8effd3; --venue-blue:#6debf1 }
 .field-container[data-campaign-site=valley]{ --venue-gold:#ffd98e; --venue-blue:#bdeff7 }
 .field-container[data-campaign-site=coast]{ --venue-gold:#ffd68b; --venue-blue:#60e5da }
+.field-container[data-campaign-site=airship]{ --venue-gold:#faf3bd; --venue-blue:#6edfff }
 .field-container[data-campaign-site] .real-duel-view-layer[data-base-scene=true]
     .real-duel-environment-backdrop[data-active=true]::before{
   content:"";
@@ -24,6 +25,18 @@
   background-size:cover;
 }
 .field-container[data-campaign-site] .real-duel-view-layer[data-base-scene=true]::after{opacity:.08}
+.campaign-viewfinder{
+  pointer-events:none;
+  position:absolute;
+  inset:0;
+  z-index:2;
+  width:100%;
+  height:100%;
+  filter:brightness(.85);
+  visibility:hidden;
+}
+.field-container[data-campaign-site] .real-duel-view-layer[data-base-scene=true]
+  .campaign-viewfinder[data-ready=true]{visibility:visible}
 .field-container[data-campaign-site]:not(.real-duel-view-active) .duel-board{
   background:linear-gradient(180deg,#0b182ae8,#0b0a1eef);
   border:3px solid color-mix(in srgb,var(--venue-gold) 73%,#2c3750);
@@ -49,7 +62,7 @@
     var(--corner) top right/13px 3px,var(--corner) top right/3px 14px,
     var(--corner) bottom left/13px 3px,var(--corner) bottom left/3px 14px,
     var(--corner) bottom right/13px 3px,var(--corner) bottom right/3px 14px,
-    linear-gradient(124deg,#132838b3,#061529cc);
+    var(--socket-fill,linear-gradient(124deg,#132838b3,#061529cc));
   background-repeat:no-repeat;
   box-shadow:inset 0 0 12px #02071988,0 1px 5px #05132960;
 }
@@ -58,6 +71,17 @@
   [data-chain-target],[data-chain-source],[data-zone-locked],[data-position-preview],:focus-visible
 )) {
   border-width:2px;
+}
+.duel-board.real-mode:has(.has-real-hologram-model)
+  :is(.zones-row,.extra-monster-zones) .card-zone:empty:not(:is(
+    .active-zone,.board-decision-target,.can-target,.board-decision-selected,
+    [data-chain-target],[data-chain-source],[data-zone-locked],[data-position-preview],:focus-visible
+  )){
+  --socket-fill:linear-gradient(124deg,#1328380d,#06152914);
+  box-shadow:none;
+  border-width:1px;
+  border-color:color-mix(in srgb,var(--socket-edge) 36%,transparent);
+  background-color:transparent;
 }
 .duel-board .zones-row .card-zone:empty:is(.active-zone,.board-decision-target):not(
   :is(.board-decision-unavailable,.board-decision-selected,[data-zone-locked],[data-position-preview],.drag-over,:hover,:focus-visible)

@@ -1,7 +1,7 @@
 import { sluice } from './StarSluice.js';
 import { valleys } from '../content/StarValley.js';
 
-const sides=[-1,1], brass=0xb88a59, ink=0x20354a, mint=0x99ffed, granite=0x66687c;
+const sides=[-1,1], brass=0xa7784a, ink=0x20354a, mint=0x99ffed, granite=0x687685, inox=0x92a4ae;
 const north=-91;
 export function aqueductWalks({scene,add,addLabel,eco}){
   const box=(...args)=>add('box',...args);
@@ -10,32 +10,32 @@ export function aqueductWalks({scene,add,addLabel,eco}){
   function span(x1,z1,x2,z2,width,tint){
     const l=Math.hypot(x2-x1,z2-z1),cx=(x1+x2)/2,cz=(z1+z2)/2;
     const angle=Math.atan2(x2-x1,z2-z1),sin=Math.sin(angle),cos=Math.cos(angle);
-    const at=(u,v)=>[cx+u*cos+v*sin,cz-u*sin+v*cos];
-    const n=Math.ceil(l/3.3),w=width+.45;
+    const n=Math.ceil(l/24),w=width+.45;
     box(cx,-.68,cz,w+.48,1.08,l,granite,angle);
-    const count=Math.ceil(w/2.5);
-    for(let i=0;i<n;i++)for(let j=0;j<count;j++){
-      const [x,z]=at((j+.5-count/2)*(w/count),(i+.5-n/2)*(l/n));
-      add('tile',x,-.085,z,w/count-.012,.166,l/n-.013,(i+j)%2?0x627889:0x708593,angle);
+    // Same tile surface as the quays, with a second layout for the
+    // canals. Subdivide only the long spans, for frustum culling.
+    for(let i=0;i<n;i++){
+      const shift=((i+.5)/n-.5)*l;
+      add('tile',cx+sin*shift,-.086,cz+cos*shift,w,.152,l,0xa9bbc3,angle);
     }
     for(const s of sides){
-      const [x,z]=at(s*(width*.5-.342),0);
-      box(x,.004,z,.064,.012,l,tint,angle,true);
-      const [u,v]=at(s*(width*.5+.32),0);
-      box(u,-.19,v,.33,.31,l,brass,angle);
+      const u=s*(width*.5+.32),x=cx+u*cos,z=cz-u*sin;
+      box(x,-.192,z,.33,.329,l,ink,angle);
+      box(x,-.282,z,.354,.047,l,tint,angle,true);
     }
   }
   function fence(x1,z1,x2,z2,tint){
     const l=Math.hypot(x2-x1,z2-z1),cx=(x1+x2)/2,cz=(z1+z2)/2;
-    const a=Math.atan2(x2-x1,z2-z1),n=Math.ceil(l/4.55);
-    for(const [w,y,h,c] of [[.33,.16,.3,ink],[.16,.896,.19,brass],[.18,.99,.047,tint]]){
+    const a=Math.atan2(x2-x1,z2-z1),n=Math.ceil(l/3.347);
+    for(const [w,y,h,c] of [[.334,.041,.134,ink],[.041,.403,.052,inox],[.041,.643,.052,inox],
+      [.113,.939,.111,ink],[.129,.959,.029,tint],[.129,1.019,.051,inox]]){
       box(cx,y,cz,w,h,l,c,a,c===tint);
     }
     for(let i=0;i<=n;i++){
       const x=x1+i/n*(x2-x1),z=z1+i/n*(z2-z1);
-      box(x,.43,z,.357,1.26,.357,ink);
-      box(x,1.06,z,.396,.175,.397,brass);
-      if(!eco&&i%2===0)add('rock',x,1.31,z,.17,.262,.17,tint,0,true);
+      box(x,.472,z,.157,1.216,.143,ink,a);
+      box(x,1.076,z,.191,.076,.188,i%3===0?tint:inox,a,i%3===0);
+      if(!eco)box(x,.161,z,.229,.168,.218,inox,a);
     }
   }
   for(const s of sides){
@@ -76,22 +76,9 @@ export function aqueductWalks({scene,add,addLabel,eco}){
   for(const s of sides)fence(s*106.8,-93.36,s*106.8,-88.74,brass);
   span(-107.1,north,107.1,north,4,mint);
   fence(-106.83,-93.28,106.83,-93.28,mint);
-  for(let i=-12;i<=12;i++){
-    const x=i*8.64;
-    box(x,2.99,-95.48,2.27,9.43,2.17,granite);
-    box(x,6.47,-95.48,2.61,.48,2.48,brass);
-    box(x,4.27,-94.33,.39,3.79,.16,ink);
-    box(x,4.32,-94.21,.11,3.37,.11,mint,0,true);
-    if(i<12){
-      const cx=x+4.32;
-      for(const s of sides)for(let k=0;k<4;k++){
-        const a=(k+.5)*Math.PI/8;
-        box(cx+s*3.47*Math.cos(a),4.21+3.46*Math.sin(a),-95.51,
-          2.47,1.07,1.66,k%2?granite:0x777e8d,Math.PI*.5,false,s*(Math.PI/2-a));
-      }
-    }
-  }
-  for(const [y,h,d,c] of [[7.99,.76,2.56,granite],[8.45,.16,2.88,brass],[8.74,.44,2.51,ink],[8.92,.1,2.68,mint]]){
+  for(const s of sides)box(s*104.248,2.984,-95.48,1.136,9.536,2.17,granite);
+  for(const [y,h,d,c] of [[7.911,.391,2.56,granite],[8.213,.221,2.72,ink],[8.328,.066,2.74,inox],
+    [8.589,.462,2.57,granite],[8.863,.099,2.729,mint],[8.962,.107,2.91,ink]]){
     box(0,y,-95.5,215.28,h,d,c,0,c===mint);
   }
   addLabel(0,8.61,-93.89,12.74,1.82,'AQUEDUC DES SIX SCEAUX',0xffe6a3);
@@ -102,6 +89,17 @@ export function aqueductWalks({scene,add,addLabel,eco}){
     box(x,6.35,-95.17,4.36,.44,.92,ink);
     box(x,6.16,-94.79,4.62,.149,.38,brass);
     box(x,6.34,-94.68,3.98,.084,.162,valleys[i].hue,0,true);
+    for(const s of sides){
+      box(x+1.348*s,6.875,-95.28,.197,1.076,.248,ink);
+      box(x+1.348*s,6.802,-95.134,.129,.614,.083,inox);
+      box(x+2.031*s,6.191,-94.688,.206,.382,.364,inox);
+    }
+  }
+  // Axle cradle for the valve, its journals crossing the two spillways.
+  box(0,4.285,-94.169,9.362,.247,.283,ink);
+  for(const s of sides){
+    box(4.543*s,4.281,-94.352,.391,.538,.792,brass);
+    box(4.543*s,5.291,-94.591,.168,1.872,.216,ink);
   }
   for(const s of sides){
     for(const k of [1,3,6,9,12]){

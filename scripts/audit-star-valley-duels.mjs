@@ -11,7 +11,7 @@ import { degrees } from '../src/content/StarValley.js';
 const first=[0,2,2,1,0,1];
 const rematches=[3,0,1,5,4,2];
 // Rows follow the Valley route, columns follow the six club Decks.
-const seeds=[
+export const seeds=[
   [131096,131096,131096,131096,131096,131101],
   [131437,131096,131096,131101,131101,131101],
   [131096,131131,131096,131096,131096,131096],

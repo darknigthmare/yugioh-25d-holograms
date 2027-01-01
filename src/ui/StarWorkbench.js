@@ -2,6 +2,8 @@ import { workshops,markWorkshop,workshopDone } from '../content/StarWorkshops.js
 import { allLoadouts } from '../content/StarCircuit.js';
 import { schools } from '../content/StarWalkways.js';
 import { playClick,playSummon,playActivation } from '../audio.js';
+import { createChainTable } from './StarChainTable.js';
+import { chainStop } from './StarSchool.js';
 
 const procedures=['tribute','ritual','fusion','synchro','xyz','link'];
 const type=w=>allLoadouts[w.deck][1];
@@ -65,7 +67,9 @@ function guide(w,frame,k){
 
 export function createWorkbench({state,show,travel,button,layer,save,has3D,celebrate}){
   let attempt=null,serial=0,w=null,current=null,scene=null;
+  const chains=createChainTable({state,show,travel,button,layer,save,has3D,celebrate});
   function dispose(){
+    chains.dispose();
     serial++;
     attempt?.close();
     attempt=null;
@@ -77,7 +81,7 @@ export function createWorkbench({state,show,travel,button,layer,save,has3D,celeb
     const items=workshops.filter(x=>(x.deck<3)===west);
     show('combos',`<section class="city-sheet"><small>${current.title} · ${items.filter(x=>workshopDone(state,x)).length}/6</small>
       <h2>Combinaisons guidées</h2><p>Jouez chaque étape sur le plateau. Le moteur du Duel vérifie les choix. Ces positions préparées ne coûtent aucune étoile.</p>
-      <nav>${button('lessons','Exercices courts')}${button('walk','Repartir')}</nav>
+      <nav>${button('lessons','Exercices courts')}${chainStop(state,current,button)}${button('walk','Repartir')}</nav>
       <div class="city-stops bench-menu">${items.map(x=>`<button class="school-lesson" data-city="combo-${x.id}">
         <img src="${x.target.src}" alt=""><span><small>${type(x)} · ${x.number}</small>
         <strong>${x.name}</strong>${workshopDone(state,x)?'✓ Réussi':'Jouer'}</span></button>`).join('')}</div>
@@ -150,6 +154,7 @@ export function createWorkbench({state,show,travel,button,layer,save,has3D,celeb
     }
   }
   function command(id,view){
+    if(chains.command(id,view))return true;
     if(view==='combos'||view==='workbench'){
       if(id==='other-combos'){travel({...schools[+(current.x<0)],combos:true});return true;}
       if(id?.startsWith('combo-')){start(workshops.find(x=>'combo-'+x.id===id));return true;}
@@ -185,5 +190,5 @@ export function createWorkbench({state,show,travel,button,layer,save,has3D,celeb
     }catch{failed();}
     return true;
   }
-  return {command,catalogue,dispose,court:()=>current};
+  return {command,catalogue,dispose,court:()=>current,chains};
 }

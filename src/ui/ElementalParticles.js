@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bindParticleFlight, elementalFlight } from './HologramParticles.js';
 import { getTokenMonsterModelProfile } from './TokenMonsterModelProfiles.js';
 
 // Canonical IDs from the native monster catalogue. The public renderer does
@@ -121,12 +122,16 @@ export function addElementalParticles({ group, animated, material, origins, dela
     return { origin: origins[slot], launch, life: (1 - launch) * (.77 + i % 4 * .076),
       yaw: angle + i * 2.399963, speed: .82 + i % 5 * .21, size: .68 + i % 7 * .09 };
   });
+  const simulate = bindParticleFlight(batch, particles, (buffer, i, p) => {
+    buffer.setXYZW(i, p.yaw, p.speed, p.size, p.life);
+  }, elementalFlight[element]);
   const pose = new THREE.Object3D();
   const color = new THREE.Color();
   animated.push(progress => {
     batch.visible = progress > start && progress < 1;
     if (!batch.visible) return;
     tint.opacity = material.opacity;
+    if (simulate(progress)) return;
     for (let i = 0; i < batch.count; i++) {
       const { origin, launch, life, yaw, speed, size } = particles[i];
       const t = THREE.MathUtils.clamp((progress - launch) / life, 0, 1);

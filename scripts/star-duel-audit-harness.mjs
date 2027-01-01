@@ -8,7 +8,7 @@ import { isSupportedNativeCatalogueCard } from '../src/core/native/NativeCardCat
 import { getContinuousFieldSpellStatModifier } from '../src/core/ClassicFieldSpellEffects.js';
 import { validateCustomDeck } from '../src/ui/DeckBuilderRules.js';
 import { allLoadouts, allVenues, beaten, canPlay, ceremonyArchive, circuitRevision, cityEntry,
-  encodeCircuit, gate, hasFinish, playableDecks, readCircuit, techniques,
+  encodeCircuit, encounterId, gate, hasFinish, playableDecks, readCircuit, techniques,
   unlocked, valleyVenues, venueDecks } from '../src/content/StarCircuit.js';
 import { resolveDuelSave } from '../src/ui/DuelResume.js';
 import { encodeTransfer, readTransfer, verifyTransfer } from '../src/ui/DuelTransfer.js';
@@ -23,13 +23,13 @@ export async function duelHarness(venues){
   for(const v of venues){
     const checked=[];
     for(const [deck] of allLoadouts){
-      const id='city-'+v.index+'-'+deck;
+      const id=encounterId(v,deck);
       const entry=cityEntry(id);
       const {player,opponent}=playableDecks(id);
       assert.equal(entry.venue,v);
-      if(v.valley){
+      if(v.valley||v.terrain){
         assert.equal(entry.aiDifficulty,'hard');
-        assert.equal(opponent.mainDeck.filter(c=>c.id===v.valley.id).length,3);
+        assert.equal(opponent.mainDeck.filter(c=>c.id===(v.terrain||v.valley).id).length,3);
         assert.equal(opponent.extraDeck.length,0);
       }
       for(const [side,list] of Object.entries({player,opponent})){
@@ -41,7 +41,7 @@ export async function duelHarness(venues){
       }
       checked.push(deck);
     }
-    decks.push({field:v.valley?.id,opponent:v.opponent.opponentName,cards:v.opponent.opponentDeck,checked});
+    decks.push({field:(v.terrain||v.valley)?.id,opponent:v.opponent.opponentName,cards:v.opponent.opponentDeck,checked});
   }
   return {decks,playRound:(state,venue,plan)=>playRound(inputs,core,options,state,venue,plan)};
 }
@@ -58,7 +58,7 @@ function observeDuel(entry,coreModule,log){
   const {OcgMessageType:M,OcgLocation:L}=coreModule;
   const decks=playableDecks(entry.id);
   const known=new Set(Object.values(decks).flatMap(d=>[...d.mainDeck,...d.extraDeck].map(c=>Number(c.id))));
-  const fieldId=Number(entry.venue.valley?.id);
+  const fieldId=Number((entry.venue.terrain||entry.venue.valley)?.id);
   return (game,messages,stage)=>{
     const ai=game.controllerForSide('opponent');
     if(fieldId){
@@ -102,16 +102,18 @@ function observeDuel(entry,coreModule,log){
 
 async function playRound(inputs,core,options,state,venue,plan){
   const [deck,type,target,,seed]=plan;
-  const id='city-'+venue.index+'-'+deck;
+  const id=encounterId(venue,deck);
   const entry=cityEntry(id);
   const rematch=beaten(state,venue);
   const round=state.history.length;
   const ticket={id,stake:0,round,resultId:(venue.valley?'valley-':'rematch-')+round,revision:circuitRevision(state)};
-  assert.equal(venueDecks(state,venue).length,rematch?6:3);
+  assert.equal(venueDecks(state,venue).length,rematch||venue.heat||venue.flight||venue.locator||venue.riding?6:3);
   assert.ok(canPlay(state,entry,ticket));
   assert.ok(!canPlay(state,entry,{...ticket,stake:1}));
-  state.spot=gate(venue);
-  state.deck=deck;
+  if(!venue.heat?.island){
+    state.spot=gate(venue);
+  if(!venue.flight&&!venue.locator&&!venue.riding)state.deck=deck;
+  }
   const prior=encodeCircuit(state);
   const original={},replayed={};
   const suspend=await play(inputs,core,state,ticket,plan,'suspend',null,observeDuel(entry,inputs.coreModule,original));
@@ -131,7 +133,9 @@ async function playRound(inputs,core,options,state,venue,plan){
   assert.throws(()=>resolveDuelSave(bundle.saved,null,null,restored));
   const next=readCircuit(encodeCircuit(restored));
   assert.deepEqual(next,restored);
-  assert.deepEqual(standings(next),standings(state));
+  const expected=standings(state);
+  if(venue.site&&!venue.heat&&!venue.locator)expected.main[venue.index]=[true,true];
+  assert.deepEqual(standings(next),expected);
   assert.deepEqual(next.history.slice(0,-1),state.history);
   assert.equal(next.history.at(-1).signature,1);
   assert.equal(next.lastGain,0);
@@ -143,7 +147,7 @@ async function playRound(inputs,core,options,state,venue,plan){
   assert.equal(recent.gain,0);
   assert.equal(recent.summary,result.summary);
   const {plays,activations}=replayed.result;
-  return {next,row:{id,field:venue.valley?.id,rematch,seed,type,target,first:entry.firstPlayerId,
+  return {next,row:{id,field:(venue.terrain||venue.valley)?.id,rematch,seed,type,target,first:entry.firstPlayerId,
     steps:result.steps.length,replayed:bundle.saved.record.steps.length,winner:result.winner,reason:result.reason,
     playerLP:result.facts.playerLP,opponentLP:replayed.result.opponentLP,turns:result.facts.turnCount,stars:next.stars,activations:activations.length,
     cards:[...new Set(plays.map(p=>p[2]))],stats:[...original.checkpoint.stats,...replayed.result.stats]}};

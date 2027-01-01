@@ -218,6 +218,11 @@ export function playActivation(kind, pan = 0) {
 const harbourNoise = {
   // Low and high cutoffs, duration, attack, level, stereo spread.
   surf: [570, 2900, 1.24, .32, .114, -.52],
+  spout: [1140, 5300, .72, .071, .125, -.41],
+  wake: [145, 1300, .94, .16, .19, -.57],
+  spray: [4730, 1750, .38, .016, .068, .18],
+  tail: [1460, 212, .37, .007, .129, .53],
+  plunge: [128, 3230, 1.52, .064, .213, .5],
   wind: [230, 890, 1.4, .45, .087, .4],
   rain: [3600, 4780, 1.48, .41, .061, .12],
   bloom: [1320, 103, 1.19, .035, .24, -.25]

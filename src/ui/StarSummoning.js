@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { getLocalCardImagePath } from '../LocalCardImagePaths.js';
+import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt.js';
+import { chainProjection } from './StarChainProjection.js';
 import { socketSpacing,signSpacing,courtFront,courtPanel } from './StarArcades.js';
 
 const height=2.08,width=height*268/391;
@@ -294,17 +296,21 @@ function projector(scene,eco,ready){
   map.anisotropy=eco?1:4;
   const card=printedCard(map,u);
   lens.add(card);
-  let current,picture;
-  function change(id){
+  let current,picture,links;
+  function change(id,chain){
     if(picture)picture.onload=picture.onerror=null;
     picture=null;
     current=id;
     card.visible=false;
-    const src=getLocalCardImagePath(id,'small');
+    const art=chain&&getNativeCardReferenceArt(id);
+    const src=art?.full?.assetPath||getLocalCardImagePath(id,'small')||art?.small?.assetPath;
     if(!src||!globalThis.Image)return;
     const image=picture=new Image();
     image.onload=()=>{
       if(image!==picture)return;
+      // An existing WebGL2 texture has immutable storage dimensions.
+      // Club cards can switch between a small print and a full scan.
+      if(map.image&&(map.image.width!==image.width||map.image.height!==image.height))map.dispose();
       map.image=image;
       map.needsUpdate=true;
       card.visible=true;
@@ -315,7 +321,7 @@ function projector(scene,eco,ready){
   return {
     show(focus,elapsed,reduced,px){
       const {bench:{deck,card:id,won},x,z}=focus;
-      if(current!==id)change(id);
+      if(current!==id)change(id,focus.chain);
       if(u.mode.value!==deck){
         u.mode.value=deck;
         u.hue.value.setHex(colors[deck]).convertLinearToSRGB();
@@ -324,6 +330,8 @@ function projector(scene,eco,ready){
         root.rotation.y=swivel(focus);
       }
       const t=reduced?0:elapsed;
+      if(focus.chain)links??=chainProjection(lens,eco);
+      links?.(focus.bench.links,focus.bench.active,t);
       const burst=won&&!reduced?T.MathUtils.smoothstep(elapsed,0,1.6):1;
       const rise=burst===1?0:Math.sin(burst*Math.PI);
       const pulse=rise*rise;
@@ -343,7 +351,7 @@ function projector(scene,eco,ready){
     close(){
       change(null);
       root.removeFromParent();
-      root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
+      root.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose();});
       map.dispose();
     }
   };

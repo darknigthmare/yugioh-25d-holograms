@@ -1,5 +1,6 @@
 import { PublicChain } from './BoardDuelEvents.js';
 import { tokenDisplayName } from './TokenNames.js';
+import { recordCombat,replayCombat } from './CampaignCombat.js';
 
 const sides = ['player','opponent'];
 const actor = side => side === 'player' ? 'Vous' : 'Adversaire';
@@ -431,7 +432,10 @@ export class DuelRecap {
     this.requestRender();
   }
   handle(event) {
-    if (this.timeline.receive(event)) this.requestRender();
+    const row=this.timeline.receive(event);
+    if (!row) return;
+    recordCombat(row,event);
+    this.requestRender();
   }
   requestRender() {
     // A native batch may add several receipts and update the same Chain.
@@ -524,6 +528,15 @@ export class DuelRecap {
         if (row.step.finished && !row.step.changes.length) group.append(this.make('p',null,'Aucune variation de LP.'));
         for (const location of row.step.destroyed) group.append(this.make('p','duel-recap-destroyed','Détruit au combat · '+location));
         item.append(group);
+      }
+      if(this.openCombat&&this.available?.()&&replayCombat(row)){
+        const play=this.make('button','duel-recap-play','Revoir l’impact');
+        play.type='button';
+        play.addEventListener('click',()=>{
+          if(!this.dialog.open||!this.timeline.rows.includes(row))return;
+          this.openCombat(replayCombat(row));
+        });
+        item.append(play);
       }
       items.push(item);
     }

@@ -38,6 +38,31 @@ const attack = {
   targetRef: { owner: 'opponent', zoneType: 'extra', zoneIndex: 1 }
 };
 
+test('all eight signature attacks and generic projectiles recoil at their own first impact', () => {
+  for (const [id, fraction] of Object.entries({
+    89631139:.55, 74677422:.65, 91152256:.62, 70781052:.35, 46986414:.64,
+    38033121:.66, 32452818:.61, 97590747:.63, 23995346:.48, 15025844:.68,
+    23771716:.56, 15808381:.56, 52265835:.56, 1295442:.48, 41392891:.56, 13039848:.56,
+    5053103:.56, 71625222:.56, 31560081:.56, 67922702:.48
+  })) {
+    const { scene, tick } = fixture();
+    const target = scene._fieldHolograms.get('opponent:extra:1').object;
+    scene.playCombatEffect({ ...attack, card: { id } });
+    const effect = scene._combatEffects[0];
+    assert.equal(effect.impactTime, fraction);
+    const contact = effect.startedAt + effect.duration * fraction;
+    tick(contact - 1);
+    assert.equal(effect.group.getObjectByName('impact-wave').visible, false, id);
+    assert.equal(Math.abs(target.userData.poseRig.life.value.z), 0, id);
+    tick(contact + 24);
+    assert.equal(effect.group.getObjectByName('impact-wave').visible, true, id);
+    assert.notEqual(target.userData.poseRig.life.value.z, 0, id);
+    tick(2200);
+    assert.equal(scene._monsterPoses.size, 0);
+    scene.updateFieldHolograms([]);
+  }
+});
+
 test('absolute combat endpoints animate the correct source and defer target recoil until impact', () => {
   const { scene, tick, pending } = fixture();
   const source = scene._fieldHolograms.get('player:main:0').object;

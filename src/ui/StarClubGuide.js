@@ -1,12 +1,26 @@
 import { duelSites, displays, beaten, techniques, unlocked, hasFinish } from '../content/StarCircuit.js';
 import { schools } from '../content/StarWalkways.js';
-import { clubDeck } from '../content/StarClub.js';
+import { clubDeck,club } from '../content/StarClub.js';
+import { chainStop } from './StarSchool.js';
 
-export function clubGuide({state,show,travel,button,layer,save}){
-  let active;
+export function clubGuide({state,show,travel,button,layer,save,actions}){
+  let active,desk;
+  async function trials(result){
+    if(desk){desk.trials(result);return;}
+    show('construction',`<section class="city-sheet"><h2>Épreuves de construction</h2>
+      <p role="status">Ouverture de la collection…</p><nav>${button('club-list','Club de Duel')}</nav></section>`);
+    const status=layer.querySelector('[role=status]');
+    try{
+      const {collectionGuide}=await import('./StarCollectionDesk.js');
+      if(!status.isConnected)return;
+      desk=collectionGuide({state,show,button,layer,context:actions.club,visit:actions.visit});
+      desk.trials(result);
+    }catch{if(status.isConnected)status.textContent='Impossible de charger la collection. Réessayez depuis le Club.';}
+  }
   function catalogue(){
     show('club',`<section class="city-sheet"><small>Club de Duel · Centre</small>
       <h2>Les six techniques</h2>
+      <nav>${button('club-trials','Épreuves de construction · '+(state.construction?.length||0)+'/12','primary')}</nav>
       <p>Consultez les Decks exposés. Après une première victoire, l’adversaire accepte aussi les trois Decks de revanche.</p>
       <div class="city-collection">${displays.map(({deck,name,number})=>{
         const list=clubDeck(deck),cover=list.extra[0]||list.main[0];
@@ -14,6 +28,7 @@ export function clubGuide({state,show,travel,button,layer,save}){
           <strong>${name}</strong><span>${hasFinish(state,deck)?'Finition gagnée':number<3?'Tournoi':'Revanche'}</span></button>`;
       }).join('')}</div>
       <nav>${schools.map(v=>button('school-'+v.id,v.title)).join('')}${button('dock-club','Ponton du Club')}</nav>
+      <nav>${schools.map(v=>chainStop(state,v,button)).join('')}</nav>
       <nav>${button('walk','Explorer','primary')}${button('map','Plan')}${button('workshop','Atelier du gant')}</nav></section>`);
   }
 
@@ -58,8 +73,11 @@ export function clubGuide({state,show,travel,button,layer,save}){
       <nav>${button('map','Plan')}${button('walk','Repartir')}</nav></section>`,display);
     showCard(list.extraCount?list.main.length:0);
   }
-  function command(id){
-    if(id==='club-list')catalogue();
+  function command(id,view){
+    if(id==='club-trials'&&view==='account')travel({...club,trials:true});
+    else if(id==='club-trials')trials();
+    else if(desk?.command(id,view))return true;
+    else if(id==='club-list')catalogue();
     else if(id==='club-choose'){
       const section=layer.querySelector('#club-challenges');
       section.scrollIntoView({block:'start'});
@@ -77,5 +95,9 @@ export function clubGuide({state,show,travel,button,layer,save}){
     }else return false;
     return true;
   }
-  return {catalogue,inspect,command};
+  function back(view){
+    if(view==='construction'){catalogue();return true;}
+    return desk?.back(view);
+  }
+  return {catalogue,inspect,command,back,trials,resume:view=>desk?.resume(view)};
 }

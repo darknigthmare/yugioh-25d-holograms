@@ -7,14 +7,15 @@ const pearl=0xfff0cc, jade=0x5cedb6, garnet=0xd4304c, lapis=0x357ac8;
 // The same materials are used throughout, but each hall has a different
 // stone, silk, stained glass and light palette.
 const palettes={
-  3:[0x224557,0x781d39,0x258797,0xffdb8a],
+  3:[0x6d5544,0x704236,0x295469,0xffdb8a],
   4:[0x29315b,0x463377,0x3e68bd,0xb5cfff],
   7:[0x2a3656,0xa2223c,0x244a8a,0xffdc7b]
 };
 
-function material(eco){
+function material(eco,index){
   return new T.ShaderMaterial({
     uniforms:{time:{value:0},brightness:{value:1}},side:T.DoubleSide,toneMapped:false,
+    defines:{MUSEUM:index===3},
     vertexShader:`
     uniform float time;
     attribute vec4 finish;
@@ -79,6 +80,27 @@ function material(eco){
         c*=.69+.38*glow;
         c+=vec3(.19,.25,.26)*pow(glow,3.);
       }
+      #ifdef MUSEUM
+        // Alternating warm pools from the five lamps above the display
+        // cases. Keep their edges soft on the curved gallery profiles.
+        float sideWall=step(6.34,abs(x));
+        float aisle=abs(z+5.75);
+        float rearDist=min(abs(x),abs(abs(x)-4.71));
+        float sideDist=min(aisle,abs(aisle-3.76));
+        float spread=mix(rearDist,sideDist,sideWall);
+        float drop=max(0.,5.73-y);
+        float beam=1.-smoothstep(.0,.78+drop*.451,spread);
+        float slope=1.-smoothstep(3.,6.38,drop);
+        float flood=.716+slope*.064+.339*beam*slope;
+        if(surface<4.5){
+          float shine=pow(max(0.,.5+.5*cos(.94*spread)),4.);
+          c=c*min(1.121,flood)+vec3(.052,.031,.011)*shine*slope;
+          c+=vec3(.079,.036,.012)*exp(-17.*abs(z+.94));
+          // Recesses between the uprights remain cool, even at noon.
+          float seam=smoothstep(.03,.81,spread);
+          c+=vec3(.012,.017,.024)*seam;
+        }
+      #endif
       gl_FragColor=vec4(c*brightness,1.);
     }`
   });
@@ -140,12 +162,94 @@ function colonnade(w,i){
   }
 }
 
+function museumAisle(work,side,floor,ceiling){
+  const {panel,frame,plaque,cut,eco}=work.plane((z,y,d)=>[side*(6.61-d),y,z]);
+  const sand=0xb69b77,basalt=0x343135,limestone=0xe3c8a4,bronze=0xad7649;
+  panel(-5.84,3.271,0,9.79,6.52,sand);
+  panel(-5.75,2.911,.004,5.975,5.808,basalt);
+  panel(-5.84,.388,.008,9.79,.776,0x564738);
+  panel(-5.84,6.173,.01,9.79,.825,0x484040);
+  for(const y of [.161,.698,5.588,5.83,6.369])
+    panel(-5.84,y,.013,9.79,.043,bronze,metal);
+  // Lotus capitals, limestone shafts and painted bases. Leave a shallow
+  // recess between the shafts for the stela and the opposite display.
+  for(const z of [-1.203,-2.767,-8.733,-10.318]){
+    plaque(z,3.125,.023,.383,5.21,.098,limestone,stone,.058);
+    panel(z,3.193,.124,.091,4.43,sand);
+    plaque(z,.526,.026,.495,.984,.15,basalt,stone,.041);
+    panel(z,.895,.179,.438,.073,bronze,metal);
+    panel(z,.169,.179,.466,.044,bronze,metal);
+    plaque(z,5.446,.035,.514,.407,.124,sand,stone,.038);
+    for(const s of sides){
+      panel(z+.094*s,3.138,.127,.013,4.18,bronze);
+      cut(z+.112*s,5.465,.162,.178,.288,.023,0x2c5e65,stone);
+      if(!eco)panel(z,5.444+s*.197,.164,.458,.028,bronze,metal);
+    }
+    cut(z,5.411,.168,.192,.301,.022,0xd4a265,stone);
+  }
+  for(const z of [-1.991,-9.538]){
+    frame(z,3.127,.016,1.083,4.218,.037,bronze);
+    panel(z,3.127,.019,.941,4.083,0x594034);
+    panel(z,3.127,.023,.869,4.011,0x775541);
+    for(const y of [1.328,4.928])panel(z,y,.026,.706,.031,0xe3bf89);
+  }
+  for(const z of [-2.114,-5.75,-9.386]){
+    const u=side*4.931,span=z===-5.75?4.076:2.748;
+    floor.frame(u,z,.004,2.413,span,.037,bronze);
+    floor.frame(u,z,.006,2.249,span-.161,.018,limestone,stone);
+    floor.cut(u,z,.007,.326,.633,.004,0x91653e,metal);
+    if(!eco)for(const d of sides){
+      floor.cut(u,z+d*.461,.008,.114,.217,.002,bronze,metal);
+      floor.panel(u+d*.806,z,.009,.041,span-.395,sand,stone);
+    }
+    // Warm downlights offset from the upper rail, clear of the aisles.
+    ceiling.panel(side*5.91,z,.046,.592,span*.827,basalt);
+    ceiling.panel(side*5.91,z,.049,.176,span*.732,0xffe6bc,lamp);
+    panel(z,6.126,.04,span*.84,.516,0x332c2c);
+    panel(z,5.967,.046,span*.773,.045,0xffe1ae,lamp);
+    if(!eco)for(let k=-3;k<=3;k++){
+      const axis=z+k*span*.105;
+      panel(axis,6.245,.047,span*.041,.158,0x856445);
+    }
+  }
+  for(const z of [-1.39,-2.768,-5.75,-8.732,-10.318]){
+    ceiling.panel(side*3.797,z,.03,2.372,.046,bronze);
+    ceiling.panel(side*1.093,z,.033,2.172,.028,bronze);
+  }
+  for(const u of [2.043,2.58,4.994])ceiling.panel(side*u,-5.751,.052,.045,9.888,bronze);
+}
+
 function arcade(work,i){
   const [stoneHue,,glass,hue]=palettes[i], floor=work.plane((x,z,y)=>[x,y,z]);
   const ceiling=work.plane((x,z,y)=>[x,(i===7?7.13:6.59)-y,z]);
   for(const side of sides){
     // The backs of the doorway piers are visible on the return walk.
-    const pier=work.plane((u,y,d)=>[side*(5.2+u),y,-.926-d*.282]);
+    const pier=work.plane((u,y,d)=>[side*(5.2+u),y,-.926-d*(i===3?.23:.282)]);
+    if(i===3){
+      // Interior of the doorway, echoing the painted dado in the aisles.
+      pier.panel(0,3.111,.221,2.81,6.03,0xbda280);
+      pier.panel(0,.583,.222,2.805,1.13,0x554331);
+      pier.panel(0,.212,.225,2.805,.092,0xb67845,metal);
+      pier.frame(0,3.438,.232,2.46,4.389,.061,0x6a4839);
+      pier.panel(0,3.438,.233,2.264,4.19,0x493436);
+      pier.frame(0,3.438,.236,2.131,4.013,.071,0x306277);
+      pier.panel(0,3.438,.237,1.988,3.875,0x20344a);
+      for(const d of sides){
+        pier.strip(d*.767,4.431,d*.583,3.929,.239,.038,0xba8145);
+        pier.strip(d*.583,3.929,0,3.662,.24,.062,0xba8145);
+        pier.strip(d*.767,4.431,0,4.214,.239,.06,0xd19c63);
+        if(!pier.eco)for(let k=1;k<=5;k++){
+          const x=k*.098+.044;
+          pier.strip(d*x,4.189+x*.3,d*x,3.696+x*.473,.242,.031,k%2?0x4c8f89:0x257682,stone);
+        }
+      }
+      pier.ring(0,3.932,.249,.36,.36,0xd15d2c,stone,.012,12);
+      pier.ring(0,3.932,.263,.393,.061,0xe2a752,metal,.018,12);
+      pier.strip(0,3.493,0,2.35,.245,.023,0xd9ae76);
+      pier.cut(0,2.104,.254,.379,.542,.012,0xc58a44,metal);
+      museumAisle(work,side,floor,ceiling);
+      continue;
+    }
     pier.panel(0,3.456,0,2.689,4.744,stoneHue);
     pier.frame(0,3.456,.01,2.622,4.692,.051,brass);
     pier.frame(0,3.456,.021,2.287,4.346,.038,copper);
@@ -460,7 +564,7 @@ export function gallery(scene,f,index,eco,state){
   colonnade(wall,index);
   const relief=work.length();
   arcade(work,index);
-  const mesh=new T.Mesh(work.geometry(),material(eco));
+  const mesh=new T.Mesh(work.geometry(),material(eco,index));
   const sin=Math.sin(f.angle),cos=Math.cos(f.angle);
   mesh.name=index===3?'Museum gallery':index===4?'Horological gallery':'Finals gallery';
   mesh.rotation.y=f.angle;

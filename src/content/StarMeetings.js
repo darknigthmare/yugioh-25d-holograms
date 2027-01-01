@@ -26,7 +26,7 @@ const schedule=[
   [market(-6,2),school(-28,33),club(-5,25),club(-5,25)],
   [school(-37,33),market(-6,11),westPier(-65,16),club(-6,34)],
   [market(6,11),eastPier(65,17),school(37,33),club(6,34)],
-  [museum(-23,-4),westPier(-55,18),club(-6,42),museum(-23,-4)],
+  [museum(-27,-3.18),westPier(-55,18),club(-6,42),museum(-27,-3.18)],
   [hall(23,4),club(5,25),eastPier(55,20),hall(23,4)],
   [boulevard(-6,-11),westPier(-64,23),quays(-124,1),museum(-23,4)],
   [eastPier(55,15),boulevard(6,-6),gardens(124,0),hall(23,-4)],
@@ -55,7 +55,9 @@ export function meetings(state,period){
   const mask=new Set();
   for(const row of state.history){
     if(row.winner!=='player')continue;
-    const index=cityEntry(row.id)?.venue.index;
+    const venue=cityEntry(row.id)?.venue;
+    if(venue?.heat||venue?.flight||venue?.locator)continue;
+    const index=venue?.index;
     if(index<places.length)mask.add(index);
     if(mask.size===places.length)break;
   }

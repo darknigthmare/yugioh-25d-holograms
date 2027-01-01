@@ -193,7 +193,9 @@ test('a moving Terrain frame is culled from behind and only refreshes its lights
 });
 
 test('cinematic, walking and photo lenses frame the six districts independently of orientation',()=>{
-  assert.equal(viewpoints.length,18);
+  assert.equal(viewpoints.length,25);
+  assert.ok(['clock','tower','office','aquarium','lagoon'].every(name=>viewpoints.some(([id])=>id===name)));
+  assert.ok(viewpoints.some(([id])=>id==='flight'));
   assert.ok(viewpoints.some(([id])=>id==='eyes'));
   for(const portrait of [true,false]){
     const eye=new T.Vector3(),aim=eye.clone(),camera=new T.PerspectiveCamera();

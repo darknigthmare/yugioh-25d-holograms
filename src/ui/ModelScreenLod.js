@@ -6,7 +6,43 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const patches = new WeakMap();
 const patterns = new Map();
 
+// A sweep has a welded seam and optional fan caps. Unlike a Three tube
+// there is no duplicate last vertex. Both caps must use the same reduced
+// contour as the wall or the silhouette opens up under oblique lighting.
+function reducedSweep({ index }, { radial, rows, cap, interpolated }) {
+  if (index.count !== 6 * radial * (rows - 1 + Number(cap))) return;
+  // Keep the four silhouette extrema whenever possible. On an octagon
+  // omit only the two rear diagonals, retaining the front contour.
+  const kept = radial < 8 ? radial : radial === 8 ? 6 : Math.max(8, Math.round(radial * .16) * 4);
+  const step = interpolated && rows % 2 ? 2 : 1;
+  if (kept === radial && step === 1) return;
+  const key = `sweep/${radial}/${rows}/${cap}/${step}`;
+  if (patterns.has(key)) return patterns.get(key);
+  const corner = new Uint32Array(radial * rows + (cap ? 2 : 0));
+  for (let i = 0; i < index.count; i++) corner[index.getX(i)] = i;
+  const ids = [];
+  const columns = radial === 8 ? [0, 1, 2, 4, 6, 7] :
+    Array.from({ length: kept }, (_, x) => Math.round(x * radial / kept));
+  for (let x = 0; x < kept; x++) {
+    const column = columns[x], next = columns[(x + 1) % kept];
+    for (let row = 0; row < rows - 1; row += step) {
+      const top = row * radial, bottom = (row + step) * radial;
+      const a = corner[top + column], b = corner[top + next], c = corner[bottom + column], d = corner[bottom + next];
+      ids.push(a, b, c, b, d, c);
+    }
+    if (cap) {
+      const end = (rows - 1) * radial;
+      ids.push(corner[end + radial], corner[next], corner[column],
+        corner[end + radial + 1], corner[end + column], corner[end + next]);
+    }
+  }
+  const pattern = Uint32Array.from(ids);
+  patterns.set(key, pattern);
+  return pattern;
+}
+
 function reducedGrid(part) {
+  if (part.userData.lodSweep) return reducedSweep(part, part.userData.lodSweep);
   const { type, parameters: p, index } = part;
   const sphere = type === 'SphereGeometry', tube = type === 'TubeGeometry';
   if (!sphere && !tube && type !== 'TorusGeometry') return;
@@ -84,9 +120,10 @@ function indexedView(full, spans) {
   return view;
 }
 
-/** Use the original world-space framing sphere, invariant under rotation and
- * gestures. Projection already includes zoom. Height is in drawing-buffer pixels. */
-export function createModelScreenLod(root, center, radius) {
+/** A gallery has a fixed world-space framing sphere. A moving combatant
+ * supplies one in its local frame. Both stay invariant under gestures.
+ * Projection already includes zoom. Height is in drawing-buffer pixels. */
+export function createModelScreenLod(root, center, radius, { local = false } = {}) {
   const batches = [];
   root.traverse(mesh => {
     const full = mesh.geometry;
@@ -100,9 +137,12 @@ export function createModelScreenLod(root, center, radius) {
       if (!batches.length || !(height > 0)) return;
       // A portrait crop can shift the camera sideways without changing scale.
       // Measure depth along its optical axis, including any parent transforms.
+      viewPoint.copy(center);
+      if (local) root.localToWorld(viewPoint);
       const depth = camera.isPerspectiveCamera
-        ? Math.max(camera.near, -camera.worldToLocal(viewPoint.copy(center)).z) : 1;
-      const diameter = radius * camera.projectionMatrix.elements[5] * height / depth;
+        ? Math.max(camera.near, -camera.worldToLocal(viewPoint).z) : 1;
+      const scale = local ? root.matrixWorld.getMaxScaleOnAxis() : 1;
+      const diameter = radius * scale * camera.projectionMatrix.elements[5] * height / depth;
       const next = diameter < (reduced ? 320 : 272);
       if (next === reduced) return;
       reduced = next;

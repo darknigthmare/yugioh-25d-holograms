@@ -1,133 +1,123 @@
 import * as T from 'three';
+import { fresnel,relief,fibre } from './StarSurfaceResponse.js';
 
-// Rings follow the height, width and depth of each garment. A fourth-
-// power profile rounds the corners of panels without losing their flat
-// fronts. All actors share the same patterns and dye them per instance.
-function pattern(sections,segments,square){
-  const vertices=[],faces=[],uv=[],finish=[];
-  const round=x=>square?Math.sign(x)*Math.sqrt(Math.abs(x)):x;
-  for(const [j,[y,w,front,back,dye,metal,visor=0]] of sections.entries()){
-    for(let i=0;i<segments;i++){
-      const a=i/segments*Math.PI*2;
-      const x=round(Math.sin(a)),z=round(Math.cos(a));
-      const mask=visor*Math.max(0,Math.min(1,z*4));
-      vertices.push(w*x,y,(front+back)*.5+(front-back)*.5*z);
-      finish.push(dye,metal,mask);
-      uv.push(x,y);
-      if(!j)continue;
-      const b=j*segments+i,c=j*segments+(i+1)%segments;
-      faces.push(b-segments,c-segments,b,b,c-segments,c);
-    }
-  }
-  const geo=new T.BufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-  geo.setAttribute('finish',new T.Float32BufferAttribute(finish,3));
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  geo.setIndex(faces);
-  geo.computeVertexNormals();
-  return geo;
+// Standard campaign hems retain the physical Three.js light path. Feed
+// the woven pattern to direct and environment light before the final
+// thread glint. Compact and distant hems keep the plain Lambert path.
+function movingFabric(shader){
+  if(!shader.fragmentShader.includes('#include <roughnessmap_fragment>'))return;
+  shader.fragmentShader=fresnel+relief+fibre+shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      vec2 phase=vec2(garment.x+.19*garment.y,garment.y-.07*garment.x)*vec2(627.,861.);
+      vec3 fabric=surfaceWeave(phase,surfaceFilter(fwidth(phase)));
+      float cord=1.-smoothstep(.004,.016,abs(garment.y-.046));
+      roughnessFactor=clamp(roughnessFactor-.131+fabric.z-.271*cord,.213,1.);
+    `)
+    .replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 warp=surfaceAxis(normal,dFdx(-vViewPosition),dFdy(-vViewPosition),
+        vec2(dFdx(garment.x),dFdy(garment.x)));
+      normal=surfaceNormal(normal,warp,fabric.xy);
+    `)
+    .replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      float glint=surfaceFresnel(dot(eye,normal),.036);
+      outgoingLight+=glint*vec3(.039,.071,.113);
+      #if NUM_DIR_LIGHTS > 0
+        vec3 lamp=directionalLights[0].direction;
+        vec3 halfVector=normalize(eye+lamp+vec3(.00001));
+        float pick=surfaceSheen(normal,warp,halfVector,roughnessFactor);
+        float reflection=pick*max(0.,dot(normal,lamp))*(1.-roughnessFactor);
+        outgoingLight+=reflection*directionalLights[0].color*(.173*diffuseColor.rgb+.024);
+      #endif
+      #include <opaque_fragment>
+    `);
 }
 
-// Sculpt in head coordinates to keep the independently animated eyes,
-// speech light, earrings, crests and chin straps in front of the glass.
-function helmet(){
-  const divisions=16;
-  const shell=pattern([
-    [-.084,.001,.04,.038,.06,0],
-    [-.056,.111,.135,-.096,.09,.2],
-    [-.018,.134,.18,-.171,.56,.8],
-    [-.008,.141,.184,-.181,.27,.25],
-    [.031,.163,.189,-.221,.043,.1],
-    [.064,.182,.194,-.239,.04,.3],
-    [.084,.194,.207,-.25,.84,.83],
-    [.089,.196,.214,-.253,.51,.28,1],
-    [.143,.209,.231,-.259,.69,.15,1],
-    [.209,.205,.211,-.246,.91,.26,1],
-    [.218,.207,.214,-.244,.2,.9],
-    [.23,.213,.208,-.24,.97,.78],
-    [.243,.216,.182,-.235,.41,.29],
-    [.276,.212,.149,-.221,.84,.31],
-    [.335,.179,.104,-.185,.74,.3],
-    [.391,.089,.034,-.122,.85,.39],
-    [.406,.001,-.034,-.036,.72,.3]
-  ],divisions,false);
-  // Drop the visor over the cheekbones. The two low ridges run from
-  // the brow to the nape, so the hero also has relief from behind.
-  const pos=shell.attributes.position;
-  for(let i=0;i<pos.count;i++){
-    const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
-    if(y>.06&&y<.245&&z>0)pos.setY(i,y-.019*(x/.21)**2);
-    if(y>.268&&x>.031&&Math.abs(z)>.078&&Math.min(i%divisions,divisions-i%divisions)%3===1)
-      pos.setY(i,y+.011);
-  }
-  shell.computeVertexNormals();
-  // Normalise the pattern to the existing crown pivot and extents.
-  return shell.translate(0,-.169,.045).scale(1/.217,1/.254,1/.215);
-}
-
+// Stamped settings with a dark bevel, central enamel and a specular lip.
+// All three patterns share the same close-up material and instance tint.
 export function tailoredParts(){
-  const helmetShell=helmet();
-  const panel=pattern([
-    [-.501,.001,.04,.03,.18,0],
-    [-.481,.519,.502,-.452,.71,.55],
-    [-.361,.469,.487,-.486,.47,.12],
-    [.268,.537,.559,-.497,.79,.09],
-    [.463,.512,.513,-.482,.48,.27],
-    [.501,.001,.035,.01,.54,.04]
-  ],8,true);
-  // Rounded greaves and shoulder pads use the same reinforced leather
-  // pattern. The lower lip forms a welt at the sole or rolled sleeve.
-  const leather=pattern([
-    [-.964,.001,.042,.04,.09,.05],
-    [-.961,.829,.833,-.792,.13,.12],
-    [-.766,.938,.923,-.868,.62,.47],
-    [-.68,.948,.934,-.893,.24,.31],
-    [-.488,.993,.975,-.954,.76,.19],
-    [.074,.954,.921,-.969,.87,.23],
-    [.64,.816,.636,-.832,.68,.34],
-    [.898,.591,.399,-.598,.93,.33],
-    [.98,.001,-.08,-.09,.84,.55]
-  ],10,true);
-  const material=new T.MeshStandardMaterial({roughness:.55,metalness:.18});
+  function setting(radius,sides){
+    const position=[],color=[],index=[];
+    for(const [j,[r,z,dye]] of [[.85,-.7,.32],[1,0,.81],[radius,.48,1],[radius*.74,.51,.36],[.01,.71,.64]].entries()){
+      for(let i=0;i<sides;i++){
+        const angle=i*Math.PI*2/sides;
+        position.push(r*Math.sin(angle),r*Math.cos(angle),z);
+        color.push(dye,dye,dye);
+        if(!j)continue;
+        const a=j*sides+i,b=j*sides+(i+1)%sides;
+        index.push(a-sides,a,b,a-sides,b,b-sides);
+      }
+    }
+    const mesh=new T.BufferGeometry();
+    mesh.setAttribute('position',new T.Float32BufferAttribute(position,3));
+    mesh.setAttribute('finish',new T.Float32BufferAttribute(color,3));
+    mesh.setIndex(index);
+    mesh.computeVertexNormals();
+    return mesh;
+  }
+  const material=new T.MeshStandardMaterial({roughness:.27,metalness:.31,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
-    const vary='varying vec3 tailoring; varying vec2 stitch;\n';
-    shader.vertexShader=vary+'attribute vec3 finish;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n tailoring=finish; stitch=uv;');
-    shader.fragmentShader=vary+shader.fragmentShader
+    shader.vertexShader='attribute vec3 finish;\n'+shader.vertexShader.replace(
+      '#include <color_vertex>','#include <color_vertex>\n vColor*=finish;');
+  };
+  return {material,setting:setting(.75,8),clasp:setting(.82,6),stud:setting(.76,4)};
+}
+
+// Sewn side inserts, vent and double hem of the long jackets. The outer
+// surface faces -Z in the rest pose. The underside reveals a dark lining.
+export function trimCoat(cloth){
+  cloth.material.onBeforeCompile=shader=>{
+    shader.uniforms.border={value:cloth.userData.braid};
+    shader.uniforms.coat={value:cloth.userData.thread};
+    const uv='varying vec2 garment;\n';
+    shader.vertexShader=uv+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n garment=uv;');
+    shader.fragmentShader=uv+`
+      uniform vec3 border,coat;
+      float stitch(float distance,float width,float aa){
+        return 1.-smoothstep(width-aa,width+aa,abs(distance));
+      }
+    `+shader.fragmentShader
       .replace('#include <color_fragment>',`
         #include <color_fragment>
-        float glass=tailoring.z;
-        float alloy=tailoring.y;
-        vec3 pigment=diffuseColor.rgb;
-        float u=abs(stitch.x);
-        float edge=1.-smoothstep(.012,.065,abs(u-.718));
-        float seam=edge*step(.29,fract(stitch.y*11.));
-        diffuseColor.rgb=mix(vec3(.009,.015,.039),pigment,tailoring.x);
-        diffuseColor.rgb*=1.-edge*.61;
-        diffuseColor.rgb+=seam*vec3(.56,.38,.18);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.003,.006,.02),glass);
-      `)
-      .replace('#include <roughnessmap_fragment>',`
-        #include <roughnessmap_fragment>
-        roughnessFactor=mix(.66,.21,max(alloy,glass));
-      `)
-      .replace('#include <metalnessmap_fragment>',`
-        #include <metalnessmap_fragment>
-        metalnessFactor=mix(.06,.68,alloy);
+        float u=abs(2.*garment.x-1.);
+        float y=garment.y;
+        float aa=clamp(.65*(fwidth(u)+fwidth(y)),.001,.041);
+        float cut=.531-.126*y+.023*cos(y*3.);
+        float seam=u-cut;
+        float gloss=stitch(seam+.023,.006,aa);
+        float side=smoothstep(-aa,aa,seam);
+        float center=stitch(u,.006,aa);
+        float inset=1.-smoothstep(.012,.068,abs(seam));
+        float piped=stitch(u-.023,.004,aa)*(1.-smoothstep(.46,.51,y));
+        float pleat=u+.07*y;
+        float shadow=stitch(pleat-.192,.046,aa);
+        vec3 base=diffuseColor.rgb*(1.17-.26*shadow+.18*cos(22.*pleat));
+        base*=1.-.52*side-.31*inset-.59*center;
+        base+=coat*(1.36*gloss+.96*piped);
+        float hem=stitch(y-.046,.007,aa);
+        float edging=stitch(u-.943,.015,aa);
+        float vent=stitch(seam-.052,.012,aa);
+        base=mix(base,border,.48*hem+.19*vent+.26*edging);
+        float pocket=y-.43*u;
+        float welt=1.-smoothstep(-aa,aa,max(max(.54-u,u-.90),abs(pocket-.333)-.032));
+        float zip=1.-smoothstep(-aa,aa,max(max(.565-u,u-.90),abs(pocket-.342)-.008));
+        base*=1.-.69*welt;
+        base+=border*.45*zip;
+        diffuseColor.rgb=gl_FrontFacing?base*.39:base;
       `)
       .replace('#include <opaque_fragment>',`
-        vec3 V=normalize(vViewPosition);
-        vec3 R=reflect(-V,normal);
-        float rim=1.-max(0.,dot(normal,V));
-        float soft=pow(max(0.,R.y),3.);
-        float gleam=1.-smoothstep(.015,.059,abs(R.y-.56+.18*R.x));
-        outgoingLight+=glass*(vec3(.02,.043,.09)*soft+vec3(.021,.071,.105)*gleam
-          +vec3(.02,.13,.19)*rim*rim);
-        outgoingLight+=alloy*(pigment+.2)*(.09+gleam*.35+soft*.17)*(1.-glass);
+        float facing=clamp(dot(normalize(vViewPosition),normal),0.,1.);
+        float rim=pow(1.-facing,2.);
+        float light=smoothstep(-.4,.51,dot(normal,vec3(-.408,.612,.677)));
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb,.21);
+        outgoingLight+=rim*(vec3(.039,.071,.122)+border*.093*light);
         #include <opaque_fragment>
       `);
+    movingFabric(shader);
   };
-  return {helmet:helmetShell,panel,leather,material};
 }
 
 // Hand-sewn piping and an eight-point compass fixed to the woven UVs, so
@@ -157,5 +147,6 @@ export function embroider(cloth){
         diffuseColor.rgb=mix(diffuseColor.rgb,braid,max(crest,edge*fleck));
         diffuseColor.rgb=mix(diffuseColor.rgb,enamel,max(heart,.78*frame));
       `);
+    movingFabric(shader);
   };
 }

@@ -1,5 +1,6 @@
 import { createModelScreenLod } from './ModelScreenLod.js';
 import * as THREE from 'three';
+import { skyLight } from './SkyRadiance.js';
 import { createDuelistAvatarModel } from './DuelistAvatarModels.js';
 import { getDuelistAvatar, DEFAULT_DUELIST_AVATAR_ID } from '../content/DuelistAvatarCatalog.js';
 import { normalizeAvatarPreviewAngle, getAvatarPreviewDragRotation, getAvatarPreviewKeyAction } from './DuelistAvatarPreviewLifecycle.js';
@@ -46,6 +47,8 @@ export class DuelistAvatarPreview3D {
       this.scene.add(new THREE.HemisphereLight('#eef2ff', '#262c38', 1.45));
       const key = new THREE.DirectionalLight('#ffffff', 2.9);
       key.position.set(-4, 8, 8);
+      this.radiance=skyLight(this.scene,{gain:.76,canvas:this.renderer.domElement});
+      this.radiance?.update(key.position,0,false,true);
       key.castShadow = true;
       key.shadow.mapSize.set(512, 512);
       key.shadow.camera.left = -6;
@@ -250,6 +253,7 @@ export class DuelistAvatarPreview3D {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.radiance?.dispose();
     this._stopFrames();
     this.resizeObserver?.disconnect();
     this.intersectionObserver?.disconnect();

@@ -15,7 +15,7 @@ import { allLoadouts, allVenues, beaten, canPlay, circuitRevision, cityEntry, da
 // and 226 interrupted openings. Two Link runs needed extra candidate seeds
 // after 26 failed openings or losses. Those seeds were chosen for weak
 // opposing starts. The audit never retries a failed Duel.
-const seeds=[
+export const seeds=[
   [131071,131071,131071,131071,131071,131071],
   [141083,131071,131096,131107,141083,141085],
   [131071,131071,131071,131071,131071,131071],

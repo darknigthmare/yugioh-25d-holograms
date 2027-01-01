@@ -40,10 +40,16 @@ export function adaptiveBuffer(width, height, dpr, count, wasBusy, pressure = 0)
 // RAF spacing includes scheduling and GPU back-pressure. Synchronous render
 // time catches stalls on the calling thread. Neither is a GPU timer query.
 export class AdaptiveQuality {
-  constructor() { this.reset(); }
+  constructor(target = 30) { this.target = target === 60 ? 60 : 30; this.reset(); }
 
   reset() {
     this.level = 0;
+    this.pause();
+  }
+
+  // An intentional gap (a static menu, a paused animation, an idle
+  // street) is not a slow render. Keep the active buffer size.
+  pause() {
     this.previous = null;
     this.slow = 0;
     this.fast = 0;
@@ -71,8 +77,9 @@ export class AdaptiveQuality {
     const valid = timed && (elapsed < 1000 || this.longFrames >= 2);
     this.previous = now;
     // Ignore isolated stalls and skip one sample after each resize.
-    this.slow = valid && (elapsed > 36 || renderMs > 24) ? this.slow + 1 : 0;
-    this.fast = valid && elapsed < 23 && renderMs < 15 ? this.fast + elapsed : 0;
+    const high = this.target === 60;
+    this.slow = valid && (elapsed > (high ? 19 : 36) || renderMs > (high ? 14 : 24)) ? this.slow + 1 : 0;
+    this.fast = valid && elapsed < (high ? 17.8 : 23) && renderMs < (high ? 10 : 15) ? this.fast + elapsed : 0;
     if ((this.slow >= 3 && this.level < 3) || (this.fast >= 450 && this.level > 0)) {
       this.level += this.slow >= 3 ? 1 : -1;
       this.slow = this.fast = 0;
@@ -82,14 +89,14 @@ export class AdaptiveQuality {
 }
 
 const round = value => Math.round(value * 10) / 10;
-export function frameSummary(intervals) {
+export function frameSummary(intervals, limitMs = 1000 / 30) {
   if (!intervals.length || !intervals.every(ms => Number.isFinite(ms) && ms > 0)) return null;
   const sorted = [...intervals].sort((a,b) => a-b);
   const duration = intervals.reduce((total, ms) => total + ms, 0);
   return {
     frames: intervals.length, elapsedMs:round(duration), fps:round(1000 * intervals.length / duration),
     p95Ms:round(sorted[Math.ceil(.95 * intervals.length)-1]),
-    slowPercent:round(100 * intervals.filter(ms => ms > 1000/30).length / intervals.length)
+    slowPercent:round(100 * intervals.filter(ms => ms > limitMs).length / intervals.length)
   };
 }
 

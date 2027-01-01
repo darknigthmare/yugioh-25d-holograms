@@ -1,4 +1,4 @@
-"""Measure the same four views without changing the saved tournament or talking to a server."""
+"""Exercise automatic browser timing. A mobile viewport never certifies phone performance."""
 import argparse
 import json
 from pathlib import Path
@@ -10,11 +10,13 @@ def exercise(browser, url, output, width, reference):
     key = str(width)
     mobile = width < 600
     size = {'width': width, 'height': 820}
-    page = browser.new_page(viewport=size, has_touch=mobile,
+    page = browser.new_page(viewport=size, has_touch=mobile, is_mobile=mobile,
                             reduced_motion='reduce' if mobile else 'no-preference')
-    page.set_default_timeout(120_000)
+    # Compiling the first mirrored frame and its shadow pass can be slow
+    # on shared software rasterizers. Keep the four measured windows fixed.
+    page.set_default_timeout(240_000)
     errors, missing = [], []
-    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('pageerror', lambda e: errors.append((e.stack or str(e))[:700]))
     page.on('console', lambda e: errors.append(e.text[:400]) if e.type == 'error' else None)
     page.route('**/*', lambda r: r.continue_() if r.request.url.startswith(url) else r.abort())
     page.on('response', lambda r: missing.append(r.url) if r.status >= 400 else None)
@@ -35,9 +37,11 @@ def exercise(browser, url, output, width, reference):
     def option(mode):
         assert panel.locator('[data-city=quality-'+mode+']').get_attribute('aria-pressed')=='true'
         assert panel.locator('canvas').count()==1
+    def pressed(control):
+        assert panel.locator('[data-city=tune-'+control+']').get_attribute('aria-pressed')=='true'
     try:
         page.goto(url, wait_until='domcontentloaded')
-        page.evaluate("localStorage.setItem('ygo_real_resolution','eco')")
+        page.evaluate("localStorage.ygo_real_resolution='eco';localStorage.ygo_isles_quality='standard'")
         page.locator('#btn-city').click()
         cmd('walk')
         view('walk')
@@ -63,11 +67,56 @@ def exercise(browser, url, output, width, reference):
         final='standard' if mobile else 'adaptive'
         cmd('quality-'+final)
         option(final)
+        if mobile:
+            previous=panel.locator('canvas').element_handle()
+            cmd('quality-adaptive')
+            option('adaptive')
+            cmd('quality-standard')
+            option('standard')
+            assert panel.locator('canvas').evaluate('(now,last)=>now===last',previous)
+            previous.dispose()
+        pressed('target-30')
+        target=30 if mobile else 60
+        if not mobile:
+            cmd('tune-target-60')
+            cmd('tune-reflections-off')
+            cmd('tune-shadows-on')
+            pressed('shadows-on')
+            shot('manual')
+            cmd('tune-restore')
+            pressed('shadows-auto')
+            pressed('reflections-off')
+        pressed('target-'+str(target))
         cmd('survey')
         view('survey')
-        page.keyboard.press('Escape')
+        if mobile:
+            cmd('profile')
+        else:
+            page.keyboard.press('Escape')
         view('profile')
         assert not panel.locator('table.city-measures').count()
+        if mobile:
+            cmd('measure')
+            view('walk')
+            assert not panel.locator('[data-city=action]:visible').count()
+            cmd('cancel-measure')
+            view('profile')
+            assert not panel.locator('[data-city=report]').count()
+            assert read()==before
+            cmd('measure')
+            view('walk')
+            view('profile')
+            shot('walk')
+            with page.expect_download() as downloaded:
+                cmd('report')
+            file=downloaded.value
+            free=output/(key+'-'+file.suggested_filename)
+            file.save_as(free)
+            single=json.loads(free.read_bytes())
+            assert single['frame']['frames']>=3 and single['frame']['elapsedMs']>=5999.9
+            assert single['backend'] in ['unknown','software'] and single['target']==target
+            if single['gpu'] is None:
+                assert 'sans chronométrage GPU' in panel.inner_text()
         cmd('survey')
         view('survey')
         page.set_viewport_size({'width':width+10,'height':820})
@@ -81,6 +130,10 @@ def exercise(browser, url, output, width, reference):
         shot('sweep')
         view('profile')
         assert panel.locator('table.city-measures tbody tr').count()==4
+        assert panel.locator('.city-measures [data-pass]').count()==4
+        assert panel.locator('.city-advice').is_visible()
+        option(final)
+        shot('advice')
         with page.expect_download() as downloaded:
             cmd('save-survey')
         file=downloaded.value
@@ -88,6 +141,16 @@ def exercise(browser, url, output, width, reference):
         file.save_as(path)
         data=json.loads(path.read_bytes())
         assert data['format']=='star-city-tour' and data['mode']==final
+        assert data['backend'] in ['unknown','software']
+        assert data['target']==target and data['advice']['target']==target
+        assert data['advice']['frames']==sum(r['frame']['frames'] for r in data['runs'])
+        assert data['advice']['passed']==panel.locator('.city-measures [data-pass=true]').count()
+        assert not any(word in path.read_text().lower() for word in
+                       ['swiftshader','vendor','device','useragent','unmasked','angle '])
+        if not mobile:
+            assert data['controls']==dict(target=target,reflections='off',shadows='auto')
+            assert all(r['controls']==data['controls'] and not any(s.get('reflection') for s in r['settings'])
+                       for r in data['runs'])
         assert data['viewport']==dict(**size,dpr=1)
         assert [r['shot'] for r in data['runs']]==['square','bay','garden','harbour']
         for r in data['runs']:
@@ -107,8 +170,17 @@ def exercise(browser, url, output, width, reference):
         picker.value.set_files(reference or path)
         page.wait_for_function("document.querySelectorAll('.city-measures tbody td').length===8")
         shot('comparison')
+        panel.locator('.city-profile-detail summary').click()
+        assert panel.locator('.city-profile-detail p').count()==4
+        if panel.locator('[data-city=apply-advice]').count():
+            cmd('apply-advice')
+            option(data['advice']['mode'])
+            cmd('tune-restore')
+            option(final)
+            pressed('target-'+str(target))
         cmd('walk')
         view('walk')
+        assert panel.locator('[data-city=action]').is_visible()
         assert read()==before
         page.reload(wait_until='domcontentloaded')
         page.locator('#btn-city').click()
@@ -117,7 +189,12 @@ def exercise(browser, url, output, width, reference):
         cmd('profile')
         view('profile')
         option(final)
+        pressed('target-'+str(target))
+        if not mobile:
+            pressed('reflections-off')
+            pressed('shadows-auto')
         assert page.evaluate("localStorage.getItem('ygo_real_resolution')")=='eco'
+        assert page.evaluate("localStorage.getItem('ygo_isles_quality')")=='standard'
         assert read()==before
         assert not errors,errors
         assert not missing,missing
@@ -135,13 +212,18 @@ if __name__=='__main__':
     args.add_argument('--url',default='http://127.0.0.1:5187/')
     args.add_argument('--output',type=Path,required=True)
     args.add_argument('--width',type=int,action='append')
+    args.add_argument('--engine',choices=['chromium','webkit'],default='chromium')
+    args.add_argument('--executable')
     options=args.parse_args()
     url=options.url.rstrip('/')+'/'
     assert urlsplit(url).hostname in ['localhost','127.0.0.1']
     options.output.mkdir(exist_ok=True,parents=True)
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,
-          args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        if options.engine=='webkit':
+            browser=pw.webkit.launch(executable_path=options.executable,headless=True)
+        else:
+            browser=pw.chromium.launch(executable_path=options.executable or '/usr/bin/chromium',headless=True,
+              args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         reference=None
         for width in options.width or [390,1280]:
             reference=exercise(browser,url,options.output,width,reference)

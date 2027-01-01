@@ -232,7 +232,7 @@ const handler = sourceText.match(/function handleGameAnimations\(event\) \{[^]*?
 const projectileType = vm.runInNewContext('(' + sourceText.match(/function getAttackProjType\([^]*?\n\}/)[0] + ')');
 function router({ rendered3D = false, native = true, querySelector = () => null, attackProfile,
   duelHUD = { handle() {} }, playDuelCue = () => {} } = {}) {
-  const trace = [];
+  const trace = [], strikes = [];
   const zone = name => ({ name, querySelector });
   const board = { querySelector: selector => zone(selector), appendChild() {}, clientHeight: 900 };
   const route = vm.runInNewContext('(' + handler + ')', {
@@ -247,10 +247,10 @@ function router({ rendered3D = false, native = true, querySelector = () => null,
     playAttack: (_, __, id) => trace.push(id ?? 'sound'), playClick() {}, playSummon() {}, playExplosion() {},
     animateAttack: async (_, src, dst, color, type) => trace.push(attackProfile ? [color, type] : [src.name, dst.name]),
     createExplosion: (_, x) => trace.push(x), getAttackProjType: projectileType, getAttributeColor: () => '',
-    duelHUD, playDuelCue,
+    duelHUD, playDuelCue, scoreStrike: event => strikes.push(event.nativeAttackId),
     playLpLoss: () => trace.push('damage'), triggerLPLossAnimation() {}
   });
-  return { trace, route };
+  return { trace, route, strikes };
 }
 
 test('actual hand adjustment, a Shiranui send cost and a Sandbox discard use the correct public pile signals', async () => {
@@ -403,17 +403,20 @@ test('confirmed attacks use the same public profile for the sound, projectile sh
     ['23771716', 'water', 'wave'], ['15808381', 'dragon-flame', 'flame'],
     ['71625222', 'time-magic', 'rune'], ['52265835', 'spark-bolt', 'bolt']
   ]) {
-    const { trace, route } = router({ attackProfile });
+    const { trace, route, strikes } = router({ attackProfile });
     const hit = { type: 'attack-impact', nativeAttackId: 7, direct: false, card: { id },
       attackerSide: 'player', atkZoneIndex: 2, defZoneIndex: 1 };
     route(hit);
     route({ ...hit, private: true, nativeBattleConfirmed: true });
     assert.deepEqual(trace, []);
+    assert.deepEqual(strikes, []);
     route({ ...hit, nativeBattleConfirmed: true });
+    assert.deepEqual(strikes, [7]);
     assert.deepEqual(trace, [sound, [attackProfile(hit.card).color, shape]]);
     const real = router({ attackProfile, rendered3D: true });
     real.route({ ...hit, nativeBattleConfirmed: true, direct: true, target: 'opponent' });
     assert.deepEqual(real.trace, [sound]);
+    assert.deepEqual(real.strikes, [7]);
   }
   for (const flag of ['private', 'isFaceDown', 'faceDown']) {
     assert.equal(attackProfile({ [flag]: true, get id() { assert.fail('hidden card read'); } }), null);

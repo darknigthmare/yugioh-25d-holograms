@@ -13,13 +13,15 @@ export function riverFrame(time,reduced,step=0){
 }
 export function riverCamera({scene,u},portrait,eye,aim){
   if(scene===0){
-    const a=-.21+.34*u,r=portrait?23.6:10.45+3.09*u;
+    const a=portrait?-.106+.212*u:-.21+.34*u,r=portrait?23.2:10.45+3.09*u;
     eye.set(Math.sin(a)*r,5.86-2*u,-94+Math.cos(a)*r);
-    aim.set(0,portrait?1.18:3.74,-94.5);
+    aim.set(0,portrait?3.58:3.74,-94.5);
   }else if(scene===1){
-    const z=-36+23*u;
-    eye.set(54.65+(portrait?6.6:10)+3.16*u,9.45+5.88*u,z-7.15);
-    aim.set(54,portrait?-1.38:.32,z+5.4);
+    // Follow the leading arc at water level. This narrow flight path
+    // passes between the card cases and the pier, below the viaduct.
+    const z=-41.+14.29*u;
+    eye.set(61.29+.17*u,4.84-1.42*u,z);
+    aim.set(portrait?60.18:59.78,.98+.413*u,z+4.59);
   }else{
     const x=8.32+6.11*u;
     eye.set(x,3.8-1.6*u,portrait?5.4:10.5+1.66*u);
@@ -38,7 +40,7 @@ const vertex=`
   attribute float delay;
   varying vec2 uv0;
   varying vec3 hue;
-  varying float amount;
+  varying float amount,seed;
   void main(){
     float u=uv.y;
     #ifdef SPRAY
@@ -50,15 +52,32 @@ const vertex=`
     p.y+=height*u*(1.-u)*(1.+.035*wave);
     p+=side*spread*(1.+.162*wave+.39*u*u);
     float open=smoothstep(.03,1.,phase-delay);
-    p.y-=(1.-open)*(p.y-position.y)*.45;
+    p.y-=(1.-open)*height*u*(1.-u)*.45;
     p.xz+=(1.-open)*(position.xz-p.xz)*.48;
     uv0=vec2(uv.x,u);
     amount=open;
     hue=color;
+    seed=position.x*.763+position.z*1.164+delay*9.382;
     #ifdef SPRAY
       p+=vec3(cos(delay*21.2+uv.y*55.),wave,sin(delay*17.+uv.x*13.))*u*(.13+.2*u);
-      amount*=.48+.52*wave;
+      amount*=.45+.45*wave;
     #endif
+    // The impact quads share the jet buffers and the tap's opening
+    // time. Their horizontal centre follows the tip of the water sheet.
+    if(uv.x>1.5){
+      p=position+rise;
+      p.xz-=(1.-open)*rise.xz*.48;
+      p.y+=.059;
+      vec2 d=uv-vec2(3.,0.);
+      #ifdef SPRAY
+        float life=fract(seconds*1.73+delay+d.x*.251+d.y*.362);
+        p.y+=1.36*life*(1.-life);
+        p.xz+=d*(.105+.25*life);
+        amount=open*(1.-life);
+      #else
+        p.xz+=d*.741;
+      #endif
+    }
     vec4 mv=modelViewMatrix*vec4(p,1.);
     gl_Position=projectionMatrix*mv;
     gl_PointSize=clamp(54./max(1.,-mv.z),1.,7.);
@@ -69,7 +88,7 @@ const fragment=`
   uniform float night;
   varying vec2 uv0;
   varying vec3 hue;
-  varying float amount;
+  varying float amount,seed;
   void main(){
     float u=uv0.y,t=seconds*3.1;
     float a=amount;
@@ -79,36 +98,61 @@ const fragment=`
       a*=1.-smoothstep(.17,1.,dot(p,p));
       c=mix(c,vec3(1.),.86);
     #else
-      float x=uv0.x+.022*sin(13.*u-t);
-      float streak=.5+.5*cos(57.*x+1.33*sin(t-17.*u+4.4*x));
-      float ripple=.5+.5*sin(u*67.-t*7.+2.*streak);
-      float tip=abs(2.*uv0.x-1.);
-      c=mix(c,vec3(.85,.98,1.),.12+.32*streak+.12*ripple+.32*smoothstep(.77,1.,u));
-      a*=(.24+streak*.32+ripple*.16+tip*.11)*(1.-smoothstep(.86,1.,tip));
+      if(uv0.x>1.5){
+        vec2 v=uv0-vec2(3.,0.);
+        float r=length(v);
+        float eddy=sin(17.*v.x+2.3*t)*cos(14.*v.y-1.6*t);
+        float ring=cos(32.*r-5.8*t+eddy*1.28);
+        a*=.73*(1.-smoothstep(.07,.41,r+.09*eddy))+
+           (.055+.48*smoothstep(.5,.99,ring))*(1.-smoothstep(.37,1.,r));
+        c=mix(c,vec3(.88,1.,1.),.74-.42*r);
+      }else{
+        // The flow accelerates down each sheet. Blur fine strands
+        // as a group when the stream is seen from a distant gallery.
+        float travel=1.38*u-.38*u*u;
+        float x=uv0.x+.014*sin(13.*travel-t+seed);
+        float fade=1.-smoothstep(.016,.047,fwidth(uv0.x));
+        float veil=2.49*travel-.47*t+.18*seed;
+        float phase=2.71*sin(5.71*x+seed)+1.11*cos(43.*x+veil);
+        float streak=.5+.5*fade*cos(97.*x+phase+1.23*sin(27.*travel-2.67*t+5.*x));
+        float ripple=.5+.5*fade*sin(travel*41.-t*4.+phase+2.*streak);
+        float tip=abs(2.*uv0.x-1.);
+        c=mix(c,vec3(.85,.98,1.),.16+.31*streak+.12*ripple+.38*smoothstep(.71,1.,u));
+        float shade=.061*sin(31.*x+3.1*veil+1.18*phase);
+        a*=(.224+streak*.41+ripple*.18+tip*.145+shade)*(1.-smoothstep(.863,1.,tip));
+      }
     #endif
     gl_FragColor=vec4(c*(1.+night*.17),a);
     #include <colorspace_fragment>
   }
 `;
 
-function streams(scene,name,rise,eco,create){
+export function streams(scene,name,rise,eco,create){
   const root=new T.Group();
   scene.add(root);
   root.name=name;
   const n=eco?12:22;
   const p=[],v=[],s=[],rgb=[],delays=[],uv=[],faces=[],color=new T.Color();
-  function jet(x,y,z,dx,dy,dz,w,theta,tint,delay){
+  function jet(x,y,z,dx,dy,dz,w,theta,tint,delay,foam=false){
     const base=p.length/3;
     color.setHex(tint).lerp(pale,.083);
-    for(let i=0;i<=n;i++)for(const d of [0,1]){
+    function point(u,t){
       p.push(x,y,z);
       v.push(dx,dy,dz);
       s.push(w*Math.cos(theta),0,w*Math.sin(theta));
       rgb.push(color.r,color.g,color.b);
       delays.push(delay);
-      uv.push(d,i/n);
+      uv.push(u,t);
+    }
+    for(let i=0;i<=n;i++)for(const d of [0,1]){
+      point(d,i/n);
       const k=base+i*2;
       if(d&&i<n)faces.push(k,k+1,k+2,k+1,k+3,k+2);
+    }
+    if(foam){
+      const k=p.length/3;
+      point(2,-1);point(4,-1);point(2,1);point(4,1);
+      faces.push(k,k+1,k+2,k+1,k+3,k+2);
     }
   }
   create(jet);
@@ -136,19 +180,23 @@ function streams(scene,name,rise,eco,create){
   };
 }
 
+export function canalJets(visit){
+  for(const x of [-54,54])for(let i=0;i<10;i++)for(const s of [-1,1]){
+    visit(x+3.481*s,-40.2+i*4.43,s,i*.296);
+  }
+}
+
 export function runningWater(scene,eco){
   const fall=streams(scene,'Cascades des sceaux',2.45,eco,jet=>{
     for(let i=0;i<6;i++){
       const s=i<3?-1:1;
       const x=(i-2.5)*8.64;
-      jet(x,6.11,-94.84,s*.06,-7.42,.97,1.53,0,valleys[i].hue,Math.abs(i-2.5)*.49);
-      for(const q of [-1,1])jet(x+q*1.67,6.06,-94.81,q*.25,-7.41,.844,.129,0,0x86fff9,.28*Math.abs(i-2.5));
+      jet(x,6.11,-94.84,s*.06,-7.42,.97,1.53,0,valleys[i].hue,Math.abs(i-2.5)*.49,true);
+      for(const q of [-1,1])jet(x+q*1.67,6.06,-94.81,q*.25,-7.41,.844,.129,0,0x86fff9,.28*Math.abs(i-2.5),true);
     }
   });
   const canal=streams(scene,'Arcades des écluses',10.7,eco,jet=>{
-    for(const x of [-54,54])for(let i=0;i<10;i++)for(const s of [-1,1]){
-      jet(x+3.32*s,.37,-40.2+i*4.43,3.8*s,-1.64,.09,.15,Math.PI/2,0x2eccea,i*.296);
-    }
+    canalJets((x,z,s,delay)=>jet(x,.431,z,3.56*s,-1.701,.09,.119,Math.PI/2,0x2eccea,delay,true));
   });
   const square=streams(scene,'Fontaines du marché',13.5,eco,jet=>{
     for(let i=0;i<3;i++)for(let m=0;m<8;m++){
