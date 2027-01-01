@@ -4,6 +4,8 @@ import { POPULAR_GOD_MODEL_PROFILES } from './HologramPopularGodModels.js';
 import { SOLAR_MOTIFS } from './HologramSolarMotifs.js';
 import { WILDLIFE_PROFILES } from './HologramWildlifeProfiles.js';
 import { POPULAR_STAPLE_PROFILES } from './HologramPopularStapleModels.js';
+import { PEGASUS_MODEL_PROFILES } from './HologramPegasusModels.js';
+import { RIDING_MODEL_PROFILES } from './HologramRidingModels.js';
 import { getTokenMonsterModelProfile, TOKEN_MONSTER_MODEL_PROFILES } from './TokenMonsterModelProfiles.js';
 import { applyReviewedTokenVisualReference } from './ReviewedTokenVisualReferences.js';
 
@@ -57,7 +59,9 @@ const CARD_PROFILES = Object.freeze({
   ...WILDLIFE_PROFILES,
   ...SOLAR_MOTIFS,
   ...POPULAR_GOD_MODEL_PROFILES,
-  ...POPULAR_STAPLE_PROFILES
+  ...POPULAR_STAPLE_PROFILES,
+  ...PEGASUS_MODEL_PROFILES,
+  ...RIDING_MODEL_PROFILES
 });
 
 export const SUPPORTED_HOLOGRAM_MODEL_IDS = Object.freeze([

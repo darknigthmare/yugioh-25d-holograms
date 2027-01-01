@@ -60,3 +60,24 @@ test('a Gazer equipped before city batching preserves its transparent lens and c
   assert.equal(lens.material,material);assert.equal(lens.material.transparent,true);
   assert.equal(frame.material.vertexColors,true);
 });
+
+test('live Gazer reads only the visible position stat and drops stale values immediately',async()=>{
+  const {publicGazerReadout}=await import('../src/ui/PublicDuelVisuals.js');
+  const {gazerSummary}=await import('../src/ui/DuelGazer.js');
+  const blocked=()=>{throw new Error('Private state read');};
+  const trap={get currentAtk(){return blocked();},get name(){return blocked();},get id(){return blocked();}};
+  const attacker=Object.assign(Object.create({get name(){return blocked();},get currentDef(){return blocked();}}),
+    {isSetFaceDown:false,position:'attack',nativePosition:1,currentAtk:1900});
+  const defender={isSetFaceDown:false,position:'defense',nativePosition:4,currentDef:2100,get currentAtk(){return blocked();}};
+  const game={get opponentHand(){return blocked();},playerMonsters:[attacker,null,Object.create(trap)],
+    opponentMonsters:[Object.assign(Object.create(trap),{isSetFaceDown:true}),Object.assign(Object.create(trap),{isSetFaceDown:false,nativePosition:8})],
+    extraMonsterZones:[null,{controllerId:'opponent',card:defender}]};
+  const snapshot=publicGazerReadout(game);
+  assert.deepEqual(snapshot,[{owner:'player',zoneIndex:0,zoneType:'main',stat:'ATK',value:1900},
+    {owner:'opponent',zoneIndex:1,zoneType:'extra',stat:'DEF',value:2100}]);
+  assert.equal(gazerSummary(snapshot),'Vous · M1 ATK 1900  /  Adv. · E2 DEF 2100');
+  attacker.currentAtk=3400;defender.isSetFaceDown=true;
+  assert.equal(gazerSummary(publicGazerReadout(game)),'Vous · M1 ATK 3400');
+  attacker.isSetFaceDown=true;
+  assert.deepEqual(publicGazerReadout(game),[]);
+});

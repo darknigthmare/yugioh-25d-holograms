@@ -1,0 +1,416 @@
+{
+  "version": 48,
+  "date": "2027-01-01",
+  "baselineCommit": "bf000516d670293ff0163559e96237f1a558e0f5",
+  "deliveryCommit": "Exact head of draft PR #15; see checks for that commit",
+  "topicsAddressed": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "certifiedOverallFidelity1to1": false,
+  "originalFictionalCardsAdded": 0,
+  "generatedIllustrationsAdded": 0,
+  "catalogue": {
+    "native": 14356,
+    "tcg": 13849,
+    "tcgDeckEligible": 13693
+  },
+  "metrics": {
+    "sealed": {
+      "done": 50,
+      "total": 50,
+      "percent": 100.0
+    },
+    "finishes": {
+      "done": 20,
+      "total": 20,
+      "percent": 100.0
+    },
+    "prints": {
+      "done": 394,
+      "total": 394,
+      "percent": 100.0
+    },
+    "verified": {
+      "done": 394,
+      "total": 394,
+      "percent": 100.0
+    },
+    "associations": {
+      "done": 1057,
+      "total": 1057,
+      "percent": 100.0
+    },
+    "documented": {
+      "done": 50,
+      "total": 50,
+      "percent": 100.0
+    },
+    "samples": {
+      "done": 20,
+      "total": 20,
+      "percent": 100.0
+    },
+    "productGuide": {
+      "done": 1349,
+      "total": 1349,
+      "percent": 100.0
+    },
+    "sealedMonsters": {
+      "done": 51,
+      "total": 51,
+      "percent": 100.0
+    },
+    "banlist": {
+      "done": 256,
+      "total": 256,
+      "percent": 100.0
+    },
+    "fieldCatalogue": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldEffects": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldImages": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fields": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "rules": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "scenarios": {
+      "done": 406,
+      "total": 406,
+      "percent": 100.0
+    },
+    "fieldBranches": {
+      "done": 622,
+      "total": 622,
+      "percent": 100.0
+    },
+    "fieldMultiple": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldTriple": {
+      "done": 339,
+      "total": 339,
+      "percent": 100.0
+    },
+    "fieldCoexistence": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "fieldSet": {
+      "done": 344,
+      "total": 344,
+      "percent": 100.0
+    },
+    "summonSounds": {
+      "done": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "monsterArt": {
+      "done": 160,
+      "total": 9375,
+      "percent": 1.7067
+    },
+    "tcgMonsterArt": {
+      "done": 155,
+      "total": 8869,
+      "percent": 1.7477
+    },
+    "attackSounds": {
+      "done": 31,
+      "total": 31,
+      "percent": 100.0
+    },
+    "tokenCreatorsSearch": {
+      "done": 429,
+      "total": 429,
+      "percent": 100.0
+    },
+    "tokenFrench": {
+      "done": 239,
+      "total": 240,
+      "percent": 99.5833
+    },
+    "tokenFrenchTcg": {
+      "done": 235,
+      "total": 235,
+      "percent": 100.0
+    },
+    "tokenCreators": {
+      "done": 240,
+      "total": 240,
+      "percent": 100.0
+    },
+    "tokenArt": {
+      "done": 143,
+      "total": 240,
+      "percent": 59.5833
+    },
+    "avatars": {
+      "done": 192,
+      "total": 192,
+      "percent": 100.0
+    },
+    "officialLinks": {
+      "done": 14350,
+      "total": 14356,
+      "percent": 99.9582
+    },
+    "tcgLinks": {
+      "done": 13848,
+      "total": 13849,
+      "percent": 99.9928
+    },
+    "frNames": {
+      "done": 14016,
+      "total": 14356,
+      "percent": 97.6317
+    },
+    "frSearch": {
+      "done": 14215,
+      "total": 14356,
+      "percent": 99.0178
+    },
+    "frEditionNames": {
+      "done": 13949,
+      "total": 13949,
+      "percent": 100.0
+    },
+    "frAnnouncedSearch": {
+      "done": 14234,
+      "total": 14356,
+      "percent": 99.1502
+    },
+    "jpEditionNames": {
+      "done": 290,
+      "total": 290,
+      "percent": 100.0
+    },
+    "jaSearch": {
+      "done": 14326,
+      "total": 14356,
+      "percent": 99.791
+    },
+    "printSearch": {
+      "done": 73585,
+      "total": 73585,
+      "percent": 100.0
+    },
+    "historicalSearch": {
+      "done": 116,
+      "total": 116,
+      "percent": 100.0
+    },
+    "printCoverage": {
+      "done": 14356,
+      "total": 14356,
+      "percent": 100.0
+    },
+    "printNumbers": {
+      "done": 14350,
+      "total": 14356,
+      "percent": 99.9582
+    },
+    "editionCodes": {
+      "done": 14240,
+      "total": 14356,
+      "percent": 99.192
+    },
+    "tcgCodes": {
+      "done": 13849,
+      "total": 13849,
+      "percent": 100.0
+    },
+    "art": {
+      "done": 578,
+      "total": 14356,
+      "percent": 4.0262
+    },
+    "scans": {
+      "done": 486,
+      "total": 14356,
+      "percent": 3.3853
+    },
+    "tcgArt": {
+      "done": 558,
+      "total": 13849,
+      "percent": 4.0292
+    },
+    "spellArt": {
+      "done": 388,
+      "total": 2894,
+      "percent": 13.407
+    },
+    "trapArt": {
+      "done": 30,
+      "total": 2087,
+      "percent": 1.4375
+    },
+    "activations": {
+      "done": 9,
+      "total": 9,
+      "percent": 100.0
+    },
+    "vfx": {
+      "done": 30,
+      "total": 30,
+      "percent": 100.0
+    }
+  },
+  "newCardFaces": 59,
+  "archivedCardIdentities": 62,
+  "archivedSourceJPEGs": 186,
+  "newJPEGFilesIncludingFiveProjectionCopies": 185,
+  "individualMonsterModelsAvailableForComparison": {
+    "done": 69,
+    "total": 9375,
+    "percent": 0.736
+  },
+  "pegasusAnatomies": {
+    "done": 16,
+    "total": 16
+  },
+  "ridingIllustratedIndividualModels": {
+    "done": 4,
+    "total": 26
+  },
+  "newDetailedModels": 18,
+  "adjustedToonPosesAndCameras": 4,
+  "adjustedCommemorativeActors": 4,
+  "unmodifiedOtherAvatarsVerified": 188,
+  "interiors": {
+    "done": 3,
+    "total": 4,
+    "percent": 75,
+    "completed": [
+      "kame",
+      "museum",
+      "kaibacorp"
+    ],
+    "missing": "Aquarium interior",
+    "extraExterior": "Ocean World pool"
+  },
+  "fieldDedicatedGeometry": {
+    "done": 339,
+    "total": 344,
+    "percent": 98.5465
+  },
+  "ridingNativeVersions": 2,
+  "ridingLoansPerVersion": 4,
+  "accessibleSpeedSpells": 21,
+  "modernOfficialTagImplemented": false,
+  "nativeTagControllers": 2,
+  "nativeTagLocalHumanSeats": 4,
+  "validation": {
+    "buildPassed": true,
+    "buildSeconds": 5.78,
+    "indexSha256": "2f9c4aa20aeb8bf944855e2c6b4e6e52e1a1a39e7d1cc41052fb830ebb88e371",
+    "compiledResourcesWithMatchingBytes": 270,
+    "rootReleaseTargetedTests": 45,
+    "rootReleaseTargetedFailures": 0,
+    "fieldUIRegressions": 61,
+    "fieldUIFailures": 0,
+    "fieldGeometryRegressions": 21,
+    "fieldGeometryFailures": 0,
+    "localVisualReferenceLegacyFilesVerified": 78,
+    "overlappingTargetedSuitesMustNotBeSummed": true,
+    "fullGitHubCI": "Reported on exact PR delivery commit",
+    "browser": "Chromium with SwiftShader on Linux",
+    "physicalGPUAndSafariMeasured": false,
+    "audioListeningAvailable": false,
+    "compiledTagStyles": 6,
+    "compiledTagWidths": [
+      390,
+      1280
+    ],
+    "ridingOptionsAndVoluntarySuspensionIdentityFixed": true,
+    "olderIncompleteRidingRecordsAutomaticallyMigrated": false,
+    "finalCompiledGameplayAndPersonalImportsPassed": true
+  },
+  "blockedExternalImageCopy": {
+    "action": "Persist two external scene image files",
+    "reason": "Automatic approval review: active consultation-only restriction against copying external assets",
+    "filesAdded": 0,
+    "retried": false,
+    "urls": [
+      "https://img.yugipedia.com/0/09/Tablet-of-Lost-Memories.jpg",
+      "https://img.yugipedia.com/6/61/Oceanworldsign.png"
+    ]
+  },
+  "remaining": [
+    "Modern official Tag core with four individual fields and response windows",
+    "Aquarium interior with reliable reference",
+    "Two refused external scene image surfaces",
+    "Dedicated geometry for five newly illustrated OCG Fields",
+    "22 Riding monster models",
+    "97 Token illustrations",
+    "Two Ren Runner variants",
+    "Anime Riding card illustrations",
+    "Further TCG interactions",
+    "Additional views before spatial 1:1 certification"
+  ],
+  "artifacts": {
+    "compiled-resources": "compiled-resources-v48-2027-01-01.json",
+    "comparison-compiled": "comparison-compiled-v48-2027-01-01.json",
+    "tag-presentation-source": "tag-presentation-source-v48-2027-01-01.json",
+    "integration-review": "integration-review-v48-2027-01-01.json",
+    "gameplay": "gameplay-v48.json",
+    "gameplay-release": "gameplay-release-v48.json",
+    "models": "model-wave-v48/measurements.json",
+    "model-lod": "model-wave-v48/lod.json",
+    "model-toon-ui": "model-wave-v48/toon-ui.json",
+    "actors": "model-wave-v48/actors.json",
+    "avatar-preservation": "model-wave-v48/avatar-preservation.json",
+    "token-compositions": "model-wave-v48/token-compositions.json",
+    "domino": "domino-interieurs-v48-2027-01-01.json",
+    "domino-compiled": "domino-compiled-v48-2027-01-01.json",
+    "domino-compiled-final": "domino-compiled-final-v48-2027-01-01.json",
+    "runner": "runner-prises-v48-2027-01-01.json",
+    "riding-art": "riding-card-art-v48.json",
+    "kingdom-art": "kingdom-card-art-v48.json",
+    "ocg-field-art": "supplementary-field-card-art-v48.json",
+    "ocg-field-identities": "supplementary-field-image-identities-v48.json",
+    "ocg-field-official": "supplementary-field-konami-v48.json",
+    "sound": "absorption-sfx-v48.json",
+    "tag-compiled-390": "tag-presentation-compiled-390-v48-2027-01-01.json",
+    "tag-compiled-1280": "tag-presentation-compiled-1280-v48-2027-01-01.json"
+  }
+}

@@ -185,6 +185,23 @@ export function createPublicFieldHolograms(game, positionResolver = () => undefi
   })));
 }
 
+// A public readout for the optional Duel Gazer. Never pass card or instance
+// identities to the HUD. Require explicit public position and current stats.
+export function publicGazerReadout(game) {
+  return Object.freeze(SIDES.flatMap(owner => monsterEntries(game, owner).flatMap(({card,zoneIndex,zoneType}) => {
+    if (concealed(card) || card.isSetFaceDown !== false) return [];
+    if (card.nativePosition != null && ![1, 4].includes(card.nativePosition)) return [];
+    if (!['main','extra'].includes(zoneType) || !Number.isInteger(zoneIndex)
+        || zoneIndex < 0 || zoneIndex >= (zoneType === 'main' ? 5 : 2)) return [];
+    const defense = card.position === 'defense';
+    if (!defense && card.position !== 'attack') return [];
+    if (defense && (card.isLinkMonster || card.extra_type === 'link')) return [];
+    const value = defense ? card.currentDef : card.currentAtk;
+    if (!Number.isSafeInteger(value) || value < 0) return [];
+    return [Object.freeze({owner,zoneIndex,zoneType,stat:defense?'DEF':'ATK',value})];
+  })));
+}
+
 /** Animation payloads are reconstructed, never forwarded with live card state. */
 export function createPublicCombatVisual(event, game, positionResolver = () => undefined) {
   if (!event || event.faceDown === true || event.hidden === true || event.private === true) return null;

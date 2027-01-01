@@ -1,0 +1,14 @@
+{
+  "seconds": 3.2,
+  "sampleRate": 48000,
+  "channels": 2,
+  "peak": 0.3763427734375,
+  "rms": 0.0308178522820897,
+  "assetPath": "/audio/sfx/banish-absorption.wav",
+  "sha256": "b752c6414ec601f6e64eb784b6d43cf7ac47dfadca806292bf29131ae6a5a7ec",
+  "bytes": 614444,
+  "provenance": "Original non-musical Sound generation, no anime recording or music requested",
+  "continuationSavedOutsideRepository": true,
+  "audioListeningAvailable": false,
+  "decodeAndLevelChecksPassed": true
+}

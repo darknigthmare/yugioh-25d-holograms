@@ -1,0 +1,290 @@
+{
+  "version": "V48",
+  "engine": "ocgcore-wasm",
+  "scope": "Deterministic tests on local data, not official ruleset certification. Cases and counts only. No private hands, save files or full replay data.",
+  "tcg": {
+    "script": "test/native-tcg-interactions.test.js",
+    "newControlledReplays": [
+      "Magic Jammer pays its discard and negates Raigeki without destroying the defending monster",
+      "D.D. Crow removes the selected Monster Reborn target without negating the activation",
+      "Evacuation returns the target to hand while Raigeki Break still loses its discard",
+      "Kuriboh prevents damage but not battle destruction",
+      "Honest changes damage before calculation",
+      "Solemn Judgment pays half LP and prevents the Normal Summon",
+      "Solemn Judgment pays half LP and prevents the Synchro Summon"
+    ]
+  },
+  "riding": {
+    "duelScript": "scripts/audit-native-riding.mjs",
+    "controlledScript": "scripts/audit-native-riding-loans.mjs",
+    "v47DuelPairsRetained": 2,
+    "v48DuelPairsAdded": 6,
+    "transfersVerified": 8,
+    "replayedCheckpointSteps": 392,
+    "duels": [
+      {
+        "version": 1,
+        "loan": "synchron",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 1,
+        "loan": "overdrive",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 1,
+        "loan": "recovery",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 1,
+        "loan": "impact",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 2,
+        "loan": "synchron",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 2,
+        "loan": "overdrive",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 2,
+        "loan": "recovery",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      },
+      {
+        "version": 2,
+        "loan": "impact",
+        "steps": 49,
+        "winner": "opponent",
+        "reason": "lp_zero",
+        "playerLP": 0,
+        "opponentLP": 4000,
+        "turns": 4
+      }
+    ],
+    "v47LegacySpellTestsRetained": 21,
+    "v48ControlledPositions": 42,
+    "controlledReplayDecisions": 928,
+    "controlledColumns": [
+      "speedWorld",
+      "loan",
+      "card",
+      "turn",
+      "decisions"
+    ],
+    "controlledCases": [
+      [1, "synchron", 513000145, 3, 11],
+      [1, "synchron", 513000158, 4, 17],
+      [1, "synchron", 513000154, 4, 13],
+      [1, "synchron", 513000152, 7, 23],
+      [1, "overdrive", 513000146, 3, 18],
+      [1, "overdrive", 511000093, 3, 11],
+      [1, "overdrive", 513000148, 10, 30],
+      [1, "overdrive", 513000150, 5, 15],
+      [1, "overdrive", 513000153, 5, 15],
+      [1, "overdrive", 511000977, 5, 18],
+      [1, "recovery", 511000780, 9, 32],
+      [1, "recovery", 511600294, 5, 18],
+      [1, "recovery", 513000149, 8, 33],
+      [1, "recovery", 100100525, 10, 52],
+      [1, "impact", 511000972, 3, 11],
+      [1, "impact", 513000159, 5, 23],
+      [1, "impact", 513000155, 5, 35],
+      [1, "impact", 513000156, 5, 15],
+      [1, "impact", 511000978, 5, 15],
+      [1, "impact", 513000147, 11, 26],
+      [1, "impact", 513000157, 11, 33],
+      [2, "synchron", 513000145, 3, 11],
+      [2, "synchron", 513000158, 4, 17],
+      [2, "synchron", 513000154, 4, 13],
+      [2, "synchron", 513000152, 7, 23],
+      [2, "overdrive", 513000146, 3, 18],
+      [2, "overdrive", 511000093, 3, 11],
+      [2, "overdrive", 513000148, 10, 30],
+      [2, "overdrive", 513000150, 5, 15],
+      [2, "overdrive", 513000153, 5, 15],
+      [2, "overdrive", 511000977, 5, 18],
+      [2, "recovery", 511000780, 9, 32],
+      [2, "recovery", 511600294, 5, 18],
+      [2, "recovery", 513000149, 8, 33],
+      [2, "recovery", 100100525, 10, 52],
+      [2, "impact", 511000972, 3, 11],
+      [2, "impact", 513000159, 5, 23],
+      [2, "impact", 513000155, 5, 35],
+      [2, "impact", 513000156, 5, 15],
+      [2, "impact", 511000978, 5, 15],
+      [2, "impact", 513000147, 11, 26],
+      [2, "impact", 513000157, 11, 33]
+    ]
+  },
+  "tag": {
+    "script": "scripts/audit-tag-client.mjs",
+    "publicHistoryTest": "Tag public history excludes selections and keeps effect negation separate from activation negation",
+    "format": "EDOPro shared-field Tag, not current official four-field Tag",
+    "fieldControllers": 2,
+    "promptPlayers": [
+      0,
+      1
+    ],
+    "rejectedControllers": [
+      2,
+      3
+    ],
+    "officialFourFieldTag": false,
+    "turns": 142,
+    "humanResponses": 336,
+    "automaticPasses": 617,
+    "fourParticipants": 4,
+    "privateHandsMasked": true,
+    "staleRejected": true,
+    "restored": true,
+    "invalidPromptHashesRejected": 6
+  },
+  "kingdom": {
+    "script": "scripts/audit-kingdom-duels.mjs",
+    "checkedDeckPairs": 36,
+    "transfersVerified": 6,
+    "turns": 51,
+    "replayedCheckpointSteps": 399,
+    "duels": [
+      {
+        "id": "kingdom-v1-weevil-three-dragons",
+        "seed": 131071,
+        "stake": 2,
+        "stars": 4,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 12,
+        "replayed": 74,
+        "rescued": []
+      },
+      {
+        "id": "kingdom-v1-mako-three-dragons",
+        "seed": 131071,
+        "stake": 2,
+        "stars": 6,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 10,
+        "replayed": 74,
+        "rescued": []
+      },
+      {
+        "id": "kingdom-v1-rex-three-dragons",
+        "seed": 131071,
+        "stake": 4,
+        "stars": 10,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 10,
+        "replayed": 75,
+        "rescued": []
+      },
+      {
+        "id": "kingdom-v1-mai-three-dragons",
+        "seed": 131071,
+        "stake": 0,
+        "stars": 10,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 8,
+        "replayed": 82,
+        "rescued": []
+      },
+      {
+        "id": "kingdom-v1-joey-three-dragons",
+        "seed": 131071,
+        "stake": 0,
+        "stars": 10,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 5,
+        "replayed": 40,
+        "rescued": []
+      },
+      {
+        "id": "kingdom-v1-pegasus-three-dragons",
+        "seed": 141085,
+        "stake": 0,
+        "stars": 10,
+        "winner": "player",
+        "reason": "lp_zero",
+        "turns": 6,
+        "replayed": 54,
+        "rescued": [
+          "solomon",
+          "mokuba",
+          "kaiba"
+        ]
+      }
+    ]
+  },
+  "cityUI": {
+    "script": "scripts/audit-kingdom-ui.py",
+    "browser": "Chromium",
+    "localSource": true,
+    "webgl": false,
+    "height": 820,
+    "samples": [
+      {
+        "width": 390,
+        "resumed": true,
+        "lostStake": 4,
+        "awarded": 3,
+        "historicalCaptures": 3,
+        "locators": 1,
+        "gazerComparison": true
+      },
+      {
+        "width": 1280,
+        "resumed": true,
+        "lostStake": 4,
+        "awarded": 3,
+        "historicalCaptures": 3,
+        "locators": 1,
+        "gazerComparison": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,146 @@
+[
+  {
+    "cardId": "2964201",
+    "profile": "ryu-ran",
+    "triangles": 6856,
+    "lowTriangles": 2372,
+    "vertexBytes": 761016,
+    "batches": 4
+  },
+  {
+    "cardId": "27125110",
+    "profile": "thousand-eyes-idol",
+    "triangles": 43652,
+    "lowTriangles": 10072,
+    "vertexBytes": 4845372,
+    "batches": 4
+  },
+  {
+    "cardId": "28546905",
+    "profile": "illusionist-faceless-mage",
+    "triangles": 14706,
+    "lowTriangles": 4322,
+    "vertexBytes": 1632366,
+    "batches": 4
+  },
+  {
+    "cardId": "38247752",
+    "profile": "dark-eyes-illusionist",
+    "triangles": 15172,
+    "lowTriangles": 4132,
+    "vertexBytes": 1684092,
+    "batches": 4
+  },
+  {
+    "cardId": "38369349",
+    "profile": "manga-ryu-ran",
+    "triangles": 14888,
+    "lowTriangles": 4488,
+    "vertexBytes": 1652568,
+    "batches": 4
+  },
+  {
+    "cardId": "53183600",
+    "profile": "blue-eyes-toon-dragon",
+    "triangles": 17188,
+    "lowTriangles": 5184,
+    "vertexBytes": 1907868,
+    "batches": 4
+  },
+  {
+    "cardId": "55763552",
+    "profile": "dragon-piper",
+    "triangles": 12596,
+    "lowTriangles": 3328,
+    "vertexBytes": 1398156,
+    "batches": 4
+  },
+  {
+    "cardId": "59383041",
+    "profile": "toon-alligator",
+    "triangles": 12316,
+    "lowTriangles": 3588,
+    "vertexBytes": 1367076,
+    "batches": 4
+  },
+  {
+    "cardId": "60800381",
+    "profile": "junk-warrior",
+    "triangles": 14264,
+    "lowTriangles": 4480,
+    "vertexBytes": 1583304,
+    "batches": 4
+  },
+  {
+    "cardId": "62762898",
+    "profile": "parrot-dragon",
+    "triangles": 9152,
+    "lowTriangles": 2832,
+    "vertexBytes": 1015872,
+    "batches": 4
+  },
+  {
+    "cardId": "63519819",
+    "profile": "thousand-eyes-restrict",
+    "triangles": 73180,
+    "lowTriangles": 17696,
+    "vertexBytes": 8122980,
+    "batches": 4
+  },
+  {
+    "cardId": "64631466",
+    "profile": "relinquished",
+    "triangles": 15340,
+    "lowTriangles": 4500,
+    "vertexBytes": 1702740,
+    "batches": 4
+  },
+  {
+    "cardId": "65458948",
+    "profile": "toon-mermaid",
+    "triangles": 46528,
+    "lowTriangles": 17052,
+    "vertexBytes": 5164608,
+    "batches": 4
+  },
+  {
+    "cardId": "65570596",
+    "profile": "red-archery-girl",
+    "triangles": 41248,
+    "lowTriangles": 15852,
+    "vertexBytes": 4578528,
+    "batches": 4
+  },
+  {
+    "cardId": "70902743",
+    "profile": "red-dragon-archfiend",
+    "triangles": 23816,
+    "lowTriangles": 10776,
+    "vertexBytes": 2643576,
+    "batches": 4
+  },
+  {
+    "cardId": "88979991",
+    "profile": "killer-needle",
+    "triangles": 15304,
+    "lowTriangles": 4480,
+    "vertexBytes": 1698744,
+    "batches": 3
+  },
+  {
+    "cardId": "91842653",
+    "profile": "toon-summoned-skull",
+    "triangles": 12048,
+    "lowTriangles": 4072,
+    "vertexBytes": 1337328,
+    "batches": 4
+  },
+  {
+    "cardId": "99261403",
+    "profile": "dark-rabbit",
+    "triangles": 11876,
+    "lowTriangles": 3432,
+    "vertexBytes": 1318236,
+    "batches": 4
+  }
+]

@@ -20,9 +20,10 @@ def check(page, url, width, output):
     click('#btn-open-field-atlas')
     scope = '#field-atlas-scope'
     search = '#field-atlas-search'
-    page.select_option(scope,'text')
+    page.select_option(scope,'complete')
     page.fill(search,'24056179')
     page.wait_for_selector('#field-atlas-import')
+    assert page.get_attribute('#field-atlas-scan','src') == '/cards/reference/24056179.jpg'
     files = []
     for i, (code, edition, cid) in enumerate(fields.FIELDS.values()):
         data = page.evaluate("""i => {
@@ -52,6 +53,7 @@ def check(page, url, width, output):
     page.once('dialog', lambda dialog: dialog.accept())
     click('#field-atlas-remove')
     page.wait_for_selector('#field-atlas-import')
+    assert page.get_attribute('#field-atlas-scan','src') == '/cards/reference/24056179.jpg'
     page.set_input_files(picker,files[0])
     page.wait_for_selector('#field-atlas-remove')
     # Reload must also find files persisted by the Atlas.
@@ -68,6 +70,7 @@ def check(page, url, width, output):
         page.wait_for_selector(f'[data-field-id="{game_id}"] .atlas-import img')
         click('[data-atlas-mode="study"]')
         page.wait_for_selector(source)
+        assert not page.locator('#field-atlas-scan[src],#field-atlas-source[src]').count()
         assert page.eval_on_selector(source,'e=>e.naturalWidth') == 250+i
         assert page.is_visible('#field-atlas-print') == bool(i%2)
         assert code in page.inner_text('#field-atlas-passcode')
@@ -95,16 +98,22 @@ def check(page, url, width, output):
     click('#btn-close-field-atlas')
     click('#btn-open-artwork')
     page.fill('#al-search',code)
+    page.wait_for_selector('#al-preview .local-artwork img')
+    assert 'Import personnel' in page.inner_text('#al-origin')
     page.once('dialog', lambda dialog: dialog.accept())
     click('#al-remove')
     page.wait_for_selector('#al-remove',state='hidden')
     click('#al-close')
     click('#btn-open-field-atlas')
+    page.fill(search,code)
+    page.select_option(scope,'complete')
+    page.wait_for_selector('#field-atlas-scan[src="/cards/reference/101403071.jpg"]',state='attached')
+    assert not page.locator('#field-atlas-detail .local-artwork').count()
     page.fill(search,'')
     page.select_option(scope,'text')
-    page.wait_for_selector('#field-atlas-reference')
-    assert page.inner_text('#field-atlas-results').startswith('1 ')
-    assert not page.locator('#field-atlas-detail img[src],#field-atlas-detail canvas').count()
+    assert page.inner_text('#field-atlas-results').startswith('0 ')
+    assert not page.is_visible('#field-atlas-detail')
+    assert not page.locator('#field-atlas-detail .local-artwork,#field-atlas-detail canvas').count()
     assert not errors and not page.evaluate('csp'), [errors,page.evaluate('csp')]
     return dict(width=width, files=5, projections=len(cameras)*5, deleted=2, rejected=3, duplicates=1, errors=errors)
 

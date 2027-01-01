@@ -8,6 +8,8 @@ import { buildSmallCreature } from './HologramSmallCreatures.js';
 import { buildSolarMotif } from './HologramSolarMotifs.js';
 import { buildPopularGodMonsterAnatomy } from './HologramPopularGodModels.js';
 import { buildPopularStapleAnatomy } from './HologramPopularStapleModels.js';
+import { buildPegasusMonsterAnatomy } from './HologramPegasusModels.js';
+import { buildRidingMonsterAnatomy } from './HologramRidingModels.js';
 import { buildTokenMonsterAnatomy } from './HologramTokenModels.js';
 
 // Body is a merged batch. Only opt in where it represents soft tissue or
@@ -457,6 +459,8 @@ export function createHologramMonsterModel(card = {}, { defense = false, project
     || buildTokenMonsterAnatomy(profile, helpers)
     || buildPopularGodMonsterAnatomy(profile, helpers)
     || buildPopularStapleAnatomy(profile, helpers)
+    || buildPegasusMonsterAnatomy(profile, helpers)
+    || buildRidingMonsterAnatomy(profile, helpers)
     || buildReferenceMonsterAnatomy(profile, helpers);
   if (refined) {
     root.userData.visualBasis = profile.referenceArt ? 'card-reference' : 'card-motif';

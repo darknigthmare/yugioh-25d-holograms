@@ -13,6 +13,9 @@ import { stages,otherStages,oceanStage,accountForDuel,eligible,locatorRecord } f
 import { aquarium } from './StarAquarium.js';
 import { replayAscent } from './StarAscent.js';
 import { clockSquare } from './StarClockSquare.js';
+import {kingdomStages,kingdomRecord,kingdomEligible,kingdomStakes,accountKingdomDuel} from './DuelistKingdom.js';
+import {kingdomProfiles} from './KingdomProfiles.js';
+import {buildKingdomDeck} from './KingdomDecks.js';
 import {soulEncounters} from './SoulCards.js';
 import {battleCityPlaces} from './BattleCityPlaces.js';
 import {getPegasusToonProfile,buildPegasusToonDeck} from './PegasusToonDecks.js';
@@ -95,7 +98,7 @@ export const airSites=exhibitions.map(flight=>Object.freeze({...venues[flight.ho
   x:terminal.x,z:terminal.z,stand:terminal.stand,flight,title:flight.title,brief:flight.brief,after:flight.after}));
 export const ridingSite=Object.freeze({...venues[6],
   riding:Object.freeze({key:'riding-'}),title:'Exhibition à moto · TCG',
-  brief:'Sur le circuit, les deux D-Wheels avancent côte à côte. Le Duel suit les règles TCG. Les effets de Speed World de l’anime restent à intégrer.',
+  brief:'Sur le circuit, les deux D-Wheels avancent côte à côte. Le Duel suit les règles TCG. Pour jouer avec les compteurs, choisis Speed World ou Speed World 2 sur le circuit.',
   after:'Exhibition terminée. Les étoiles et les cartes de localisation sont conservées.'});
 export const nativeRidingSites=ridingAnimeProfiles.map(profile=>Object.freeze({...ridingSite,id:'synchronization',
   riding:Object.freeze({key:profile.key+'-',version:profile.version}),title:profile.title,
@@ -116,6 +119,14 @@ export const soulSites=legacySoulSites.map(v=>Object.freeze({...v,pegasusToon:tr
   soul:Object.freeze({...v.soul,key:v.soul.key+'toon-v47-'}),
   opponent:Object.freeze({...v.opponent,...getPegasusToonProfile(v.soul.id)}),
   brief:v.soul.canon+' Pegasus emploie une adaptation TCG de ses cartes Toon attestées. Sa liste complète de l’anime reste inconnue.'}));
+export const kingdomSites=kingdomStages.map((kingdom,i)=>{
+  const guest=valleyVenues[kingdom.terrain],pegasus=kingdom.id==='pegasus';
+  const profile=guest?.opponent??(pegasus?getPegasusToonProfile('kaiba'):kingdomProfiles[kingdom.id]);
+  const opponent=Object.freeze({...profile,opponentName:kingdom.name,characterId:kingdom.id,
+    opponentPlan:profile.opponentPlan+' Liste adaptée au TCG du jeu.'});
+  return Object.freeze({...venues[i],kingdom,opponent,terrain:guest?.valley,
+    title:kingdom.title+' · '+kingdom.name,brief:opponent.opponentPlan});
+});
 export const battleCitySites=battleCityPlaces.filter(p=>p.duel).map((p,i)=>Object.freeze({...venues[[0,2,6][i]],
   x:p.x,z:p.z,battleCity:Object.freeze({place:p.id,key:'domino-'+p.id+'-'}),
   title:p.title+' · Exhibition TCG',brief:p.text+' Cette exhibition emploie les Decks TCG du jeu.',
@@ -136,16 +147,23 @@ export const aquariumSite=Object.freeze({
   opponent:marine.opponent,terrain:marine.valley,brief:oceanStage.brief,after:oceanStage.after
 });
 export const tournamentVenues=[...locatorSites,...otherStages.map(locatorSite),aquariumSite];
-export const encounterId=(venue,deck)=>(venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.soul?.key||venue.battleCity?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
-for (const v of [...duelSites,...finalSites,...airSites,ridingSite,...nativeRidingSites,shadowSite,...legacySoulSites,...soulSites,...battleCitySites,...tournamentVenues]) {
-  for (const [deck] of v.riding?.version?[rematchDecks[0]]:allLoadouts) {
-    const id=encounterId(v,deck);
+export const encounterId=(venue,deck)=>(venue.kingdom?.key||venue.locator?.key||venue.flight?.key||venue.riding?.key||venue.shadow?.key||venue.soul?.key||venue.battleCity?.key||venue.heat?.key||'city-'+venue.index+'-')+deck;
+// Separate choices share the Synchron technique for glove rewards.
+const ridingLoans=[
+  ['synchronization','synchron','Angel Baton pour la pioche, Vision Wind pour le Cimetière.'],
+  ['riding-overdrive','overdrive','Double les points d’ATK avec Final Attack ou garde tes monstres pour Silent Burn en Main Phase 2.'],
+  ['riding-recovery','recovery','Après une Invocation Synchro, De-Synchro renvoie le monstre dans l’Extra Deck pour Synchro Panic. De-Synchro t’inflige 2 000 dommages sur les deux Terrains.'],
+  ['riding-impact','impact','Détruis un de tes monstres avec Lightning Rod puis rappelle-le avec Zero Reverse.']
+].map(([key,id,tip])=>[key,ridingAnimeDecks[id].name,'Liste adaptée. '+tip,id]);
+for (const v of [...duelSites,...finalSites,...airSites,ridingSite,...nativeRidingSites,shadowSite,...legacySoulSites,...soulSites,...kingdomSites,...battleCitySites,...tournamentVenues]) {
+  for (const [choice,,,ridingLoan] of v.riding?.version?ridingLoans:allLoadouts) {
+    const id=encounterId(v,choice),deck=ridingLoan?'synchronization':choice;
     const player = getMission(deck);
-    entries.set(id, Object.freeze({id, venue:v, deck, title:v.title, opponentName:v.opponent.opponentName,
-      aiDifficulty:v.heat||v.terrain||v.index>=6?'hard':v.opponent.aiDifficulty,
+    entries.set(id, Object.freeze({id, venue:v, deck, ...(ridingLoan?{choice,ridingLoan}:{}), title:v.title, opponentName:v.opponent.opponentName,
+      aiDifficulty:v.kingdom||v.heat||v.terrain||v.index>=6?'hard':v.opponent.aiDifficulty,
       firstPlayerId:v.heat?.firstPlayerId||(v.terrain||v.index%2?'opponent':'player'),
-      playerDeck:v.riding?.version?ridingAnimeDecks.synchron.main:player.playerDeck,
-      playerExtraDeck:v.riding?.version?ridingAnimeDecks.synchron.extra:player.playerExtraDeck,
+      playerDeck:ridingLoan?ridingAnimeDecks[ridingLoan].main:player.playerDeck,
+      playerExtraDeck:ridingLoan?ridingAnimeDecks[ridingLoan].extra:player.playerExtraDeck,
       opponentDeck:v.opponent.opponentDeck, opponentExtraDeck:v.opponent.opponentExtraDeck}));
   }
 }
@@ -156,8 +174,13 @@ export function playableDecks(id) {
   if (!match) return buildMissionDecks(id);
   const {venue}=match;
   if(venue.riding?.version){
-    const player=buildNativeRidingDeck('synchron'),opponent=buildNativeRidingDeck('resonator');
+    const player=buildNativeRidingDeck(match.ridingLoan),opponent=buildNativeRidingDeck('resonator');
     return {player:{mainDeck:player.main,extraDeck:player.extra},opponent:{mainDeck:opponent.main,extraDeck:opponent.extra}};
+  }
+  if(venue.kingdom){
+    const opponent=venue.terrain?visitingDeck(venue):venue.kingdom.id==='pegasus'?
+      buildPegasusToonDeck('kaiba'):buildKingdomDeck(venue.kingdom.id);
+    return {player:buildMissionDecks(match.deck).player,opponent};
   }
   return {player:buildMissionDecks(match.deck).player,
     opponent:venue.pegasusToon?buildPegasusToonDeck(venue.soul.id):venue.valley||venue.terrain?visitingDeck(venue):buildMissionDecks(venue.id).opponent};
@@ -206,8 +229,8 @@ export function dawnAvailable(state){
   return state.champion && outposts.every(v=>beaten(state,v));
 }
 export function venueDecks(state,v) {
-  if(v.riding?.version)return [['synchronization','Prêt Synchro · Synchron','Cartes existantes, Speed Spells anime vérifiées et Extra Deck Synchro. Liste adaptée.']];
-  return v.locator||v.flight||v.riding||v.shadow||v.soul||v.battleCity||v.heat||beaten(state,v)?allLoadouts:loadouts;
+  if(v.riding?.version)return ridingLoans;
+  return v.kingdom||v.locator||v.flight||v.riding||v.shadow||v.soul||v.battleCity||v.heat||beaten(state,v)?allLoadouts:loadouts;
 }
 export function souvenirReply(state,v){
   const quest=outposts.find(q=>q.friend===v.index);
@@ -216,6 +239,7 @@ export function souvenirReply(state,v){
     ' On t’attend au prochain Duel. Rejoins '+quest.title+'.');
 }
 export function unlocked(state,v) {
+  if(v.kingdom)return kingdomEligible(kingdomRecord(state),v.kingdom);
   if(v.riding||v.shadow||v.soul||v.battleCity)return true;
   if(v.locator)return eligible(locatorRecord(state),v.locator);
   if(v.flight)return readyToFly(flights(state),v.flight.round);
@@ -231,8 +255,13 @@ export function nextVenue(state) {
   return venues.find(v=>!state.fragments.includes(v.index)&&v.index<6)
     || (state.stars<10?venues[0]:state.semi?venues[7]:venues[6]);
 }
-export function validStake(entry,stake,state) {
+export function validStake(entry,stake,state,kingdom) {
   if (!entry || entry!==cityEntry(entry.id) || !Number.isInteger(stake)) return false;
+  if(entry.venue.kingdom){
+    const stage=entry.venue.kingdom;
+    if(!state)return stage.playoff===null?stake>=1&&stake<=5:stake===0;
+    return kingdomStakes(kingdom??kingdomRecord(state),stage).includes(stake);
+  }
   if (entry.venue.locator || entry.venue.flight || entry.venue.riding || entry.venue.shadow || entry.venue.soul || entry.venue.battleCity || entry.venue.heat || entry.venue.index>=6 || state?.semi) return stake===0;
   // Decoding an isolated save precedes checking the current standings.
   return stake===1 || stake===2 || (!state && stake===0);
@@ -247,8 +276,8 @@ export function canPlay(state,entry,ticket){
   // its id it cannot be presented against another site or another Deck.
   const {id,stake,round,resultId,revision}=ticket??{};
   return Boolean(state && validStake(entry,stake,state) && (id===undefined||id===entry.id)
-    && unlocked(state,entry.venue) && stake<=state.stars &&
-    venueDecks(state,entry.venue).some(([id])=>id===entry.deck) &&
+    && (entry.venue.kingdom||unlocked(state,entry.venue)&&stake<=state.stars) &&
+    venueDecks(state,entry.venue).some(([id])=>id===(entry.choice??entry.deck)) &&
     round===state.history.length && revision===circuitRevision(state) && typeof resultId==='string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(resultId)
     && !state.history.some(row=>row.resultId===resultId));
 }
@@ -310,22 +339,22 @@ function records(state){
     const entry=cityEntry(row.id);
     if(row.winner==='player'){
       if(entry.venue.heat)lights.add(entry.venue.heat);
-      else if(!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding&&!entry.venue.shadow&&!entry.venue.soul&&!entry.venue.battleCity)won.add(entry.venue.index);
+      else if(!entry.venue.kingdom&&!entry.venue.flight&&!entry.venue.locator&&!entry.venue.riding&&!entry.venue.shadow&&!entry.venue.soul&&!entry.venue.battleCity)won.add(entry.venue.index);
     }
     if(row.signature)finishes.add(entry.deck);
   }
-  return {ids,won,finishes,lights,sky:flights(state),city:locatorRecord(state)};
+  return {ids,won,finishes,lights,sky:flights(state),city:locatorRecord(state),kingdom:kingdomRecord(state)};
 }
 
 function append(state,row,ledger){
   const {id,stake,resultId,winner,finish}=row||{},entry=cityEntry(id);
-  const {heat,flight,locator,riding,shadow,soul,battleCity}=entry?.venue||{};
+  const {heat,flight,locator,riding,shadow,soul,battleCity,kingdom}=entry?.venue||{};
   if(locator&&!eligible(ledger.city,locator))return null;
   if(flight&&!readyToFly(ledger.sky,flight.round))return null;
   if(heat&&(state.passage!==heat.signal||!ledger.won.has(outposts[0].index)||
       heat.leg===2&&!ledger.lights.has(finalFor(heat.signal,1))))return null;
-  if(!entry || !validStake(entry,stake,state) || stake>state.stars || !heat&&!flight&&!locator&&!unlocked(state,entry.venue)
-    || (!flight&&!heat&&!locator&&!riding&&!shadow&&!soul&&!battleCity&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
+  if(!entry || !validStake(entry,stake,state,ledger.kingdom) || !kingdom&&stake>state.stars || !kingdom&&!heat&&!flight&&!locator&&!unlocked(state,entry.venue)
+    || (!kingdom&&!flight&&!heat&&!locator&&!riding&&!shadow&&!soul&&!battleCity&&!loadouts.some(([deck])=>deck===entry.deck)&&!ledger.won.has(entry.venue.index))
     || !['opponent','player','draw'].includes(winner) || typeof resultId!=='string'
     || !/^[a-zA-Z0-9._:-]{1,128}$/.test(resultId) || ledger.ids.has(resultId)) return null;
   if(row.signature!==undefined && (winner!=='player' || !Number.isSafeInteger(row.signature) || row.signature<1)) return null;
@@ -335,7 +364,7 @@ function append(state,row,ledger){
   ledger.ids.add(resultId);
   const item={id,stake,resultId,winner};
   const replay=flight?ledger.sky.has(flight):heat&&ledger.lights.has(heat);
-  if(winner==='player'&&!locator){
+  if(winner==='player'&&!locator&&!kingdom){
     if(flight)ledger.sky.add(flight);
     else if(heat)ledger.lights.add(heat);
     else if(!riding&&!shadow&&!soul&&!battleCity)ledger.won.add(entry.venue.index);
@@ -346,7 +375,7 @@ function append(state,row,ledger){
     state.finish=finish;
   }
   state.history.push(item);
-  const summary=locator?accountForDuel(ledger.city,locator,winner):apply(state,entry,stake,winner,replay);
+  const summary=kingdom?accountKingdomDuel(ledger.kingdom,kingdom,item):locator?accountForDuel(ledger.city,locator,winner):apply(state,entry,stake,winner,replay);
   state.lastGain=winner==='player' ? Math.max(0,state.stars-before) : 0;
   if(!award) return summary;
   ledger.finishes.add(entry.deck);
@@ -376,6 +405,7 @@ export function ceremonyArchive(state) {
     if(row.winner!=='player')continue;
     const {venue,deck}=cityEntry(row.id);
     films.push({venue,deck,summary,round:copy.history.length,stars:copy.stars,gain:copy.lastGain,
+      ...(venue.kingdom?{kingdom:{...ledger.kingdom}}:{}),
       ...(venue.locator?{locator:{...ledger.city,pieces:[...ledger.city.pieces]}}:{}),
       badges:valleyVenues.map(v=>ledger.won.has(v.index)),
       finish:copy.finish,legacy:row.finish===undefined,fragments:copy.fragments.length,semi:copy.semi,champion:copy.champion});

@@ -83,7 +83,7 @@
     [
       "fieldImages",
       "Terrains du catalogue avec image incluse",
-      339,
+      344,
       344
     ],
     [
@@ -143,13 +143,13 @@
     [
       "monsterArt",
       "Monstres avec image incluse",
-      121,
+      160,
       9375
     ],
     [
       "tcgMonsterArt",
       "Monstres autorisés en Deck TCG avec image incluse",
-      116,
+      155,
       8869
     ],
     [
@@ -281,31 +281,31 @@
     [
       "art",
       "Cartes avec illustration ou face complète incluse",
-      519,
+      578,
       14356
     ],
     [
       "scans",
       "Cartes avec face complète incluse",
-      427,
+      486,
       14356
     ],
     [
       "tcgArt",
       "Cartes du catalogue TCG avec illustration incluse",
-      504,
+      558,
       13849
     ],
     [
       "spellArt",
       "Magies avec image incluse",
-      377,
+      388,
       2894
     ],
     [
       "trapArt",
       "Pièges avec image incluse",
-      21,
+      30,
       2087
     ],
     [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare the five text-only Fields with the illustrated set and exercise Deck limits."""
+"""Verify the five supplied Field fronts, projections and Deck limits."""
 import importlib.util
 from pathlib import Path
 
@@ -57,16 +57,22 @@ def check(page, url, width, output):
         page.select_option('#field-atlas-filter', status)
         wait_total(n)
     page.select_option(scope, 'text')
-    wait_total(5)
+    wait_total(0)
     assert not page.locator('#field-atlas-list img').count()
-    assert set(page.locator('[data-field-id]').evaluate_all('rows=>rows.map(r=>r.dataset.fieldId)')) == set(FIELDS)
-    page.locator('#field-atlas-list').scroll_into_view_if_needed()
-    capture('fiches')
+    page.select_option(scope, 'complete')
+    wait_total(344)
+    assert '344 illustrés' in page.inner_text('#field-atlas-summary')
     for card, (code, edition, cid) in FIELDS.items():
+        page.fill(search,code)
+        wait_total(1)
         click(f'[data-field-id="{card}"]')
         assert page.is_disabled(add)
-        assert not detail.locator('img[src],canvas').count()
-        assert not page.is_visible('.field-atlas-mode')
+        assert page.is_visible('.field-atlas-mode')
+        for node, folder in [('source','environments/field-art'),('scan','cards/reference')]:
+            image = page.locator('#field-atlas-'+node)
+            assert image.get_attribute('src') == f'/{folder}/{card}.jpg'
+            assert image.evaluate('async img=>{await img.decode();return img.naturalWidth>0}')
+        assert not detail.locator('canvas').count()
         assert not page.is_visible('.field-atlas-cameras')
         assert not page.is_visible('.field-atlas-fx')
         assert 'Passcode ' + code in page.inner_text('#field-atlas-passcode')
@@ -89,7 +95,7 @@ def check(page, url, width, output):
     click('#btn-close-field-atlas')
     page.locator('input[name="game-mode"][value="native"]').check()
     click('#btn-open-field-atlas')
-    page.wait_for_selector('#field-atlas-reference')
+    page.wait_for_selector('#field-atlas-source')
     page.wait_for_selector('#field-atlas-add:enabled')
     assert 'libre' in page.inner_text(add)
     for index in range(1, 4):
@@ -112,18 +118,20 @@ def check(page, url, width, output):
     page.wait_for_selector('#field-atlas-canvas canvas')
     page.fill(search, 'IMPH-JP062')
     wait_total(1)
-    assert not detail.locator('canvas,img[src]').count()
-    assert not page.is_visible('[data-atlas-mode="duel"]')
+    assert detail.locator('canvas').count() == 1
+    layer = page.locator('#field-atlas-canvas [data-projected]')
+    assert '/environments/field-art/101403062.jpg' in layer.evaluate('e=>e.style.backgroundImage')
+    assert page.is_visible('[data-atlas-mode="duel"]')
     assert not feedback.inner_text()
     click('#btn-close-field-atlas')
     page.locator('input[name="game-mode"][value="strict"]').check()
     click('#btn-open-field-atlas')
-    page.wait_for_selector('#field-atlas-reference')
+    page.wait_for_selector('#field-atlas-source[src="/environments/field-art/101403062.jpg"]',state='attached')
     page.wait_for_selector('#field-atlas-add:disabled')
     assert copies() == 3
     click('#btn-close-field-atlas')
     assert not errors and not page.evaluate('csp'), [errors, page.evaluate('csp')]
-    return dict(width=width, illustrated=339, complete=344, textOnly=5, freeCopies=3,
+    return dict(width=width, dedicatedModels=339, illustrated=344, complete=344, textOnly=0, freeCopies=3,
                 sharedAliasBlocked=True, strictBlocked=True, checkedCases=15, errors=errors)
 
 

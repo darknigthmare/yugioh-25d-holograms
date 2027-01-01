@@ -1,6 +1,8 @@
 import {escapeHtml as esc} from '../security.js';
 import {renderDuelistAvatarPortrait} from './DuelistAvatarPortrait.js';
 import {playClick,playHarbourSound,playSummon} from '../audio.js';
+import {kingdomRecord,kingdomStages,kingdomEligible} from '../content/DuelistKingdom.js';
+import {loadShadow} from '../content/MillenniumTrials.js';
 import {soulEncounters,soulEncounter,loadSoulCards,saveSoulCards,hearSoulCard,recordHeartProof,recordHeartAttempt,reconcileSoulCards} from '../content/SoulCards.js';
 
 const stat=c=>c.linkRating?'Lien '+c.linkRating:c.rank?'Rang '+c.rank:c.level?'Niveau '+c.level:'Magie';
@@ -16,7 +18,7 @@ function heartBoard(frame){
  return `<div class="soul-heart-board" aria-label="Position publique d’entraînement">${extra?`<div class="soul-extra-field" aria-label="Zones Monstre Extra">${[5,6].map(slot).join('')}</div>`:''}<div class="soul-field">${[0,1,2,3,4].map(slot).join('')}</div>${groups.map(zone=>{const cards=frame.cards.filter(c=>c.zone===zone);return cards.length?`<section class="soul-pile"><h3>${zoneName({zone})}</h3><div>${cards.map(card).join('')}</div></section>`:'';}).join('')}</div>`;
 }
 
-export function soulCardVisit({show,walk,back=walk,button,layer,has3D=()=>false,challenge,readCircuit=()=>({history:[]}),window:win=globalThis.window,soundOn=()=>true}){
+export function soulCardVisit({show,walk,back=walk,button,layer,has3D=()=>false,challenge,enterKingdom,readCircuit=()=>({history:[]}),window:win=globalThis.window,soundOn=()=>true}){
  let saved=loadSoulCards(win),focus=null,attempt=null,lesson=null,serial=0,stored=true,restoring=false;
  const verified=new Set();
  const ledger=()=>{const value=readCircuit();return Array.isArray(value)?value:value?.history||[];};
@@ -35,9 +37,54 @@ export function soulCardVisit({show,walk,back=walk,button,layer,has3D=()=>false,
     <nav>${button('soul-study',ready?'Rejouer la combinaison':saved.attempts?.[entry.id]?.length?'Reprendre la combinaison':'Jouer la combinaison')}${ready||free?button('soul-duel',free?'Rejouer ce souvenir':result?'Prendre la revanche':'Lancer le Duel de sauvetage','primary'):''}</nav>
     ${!ready&&!free?'<small>Le moteur doit confirmer l’Invocation avant le premier départ.</small>':''}</div>
    <nav class="soul-friends" aria-label="Les trois amis">${soulEncounters.map(s=>`<button data-city="soul-open-${s.id}" aria-pressed="${s.id===entry.id}">${s.friendName}${focus.progress.rescued.includes(s.id)?' · Libre':''}</button>`).join('')}</nav>
+   <nav>${button('soul-eye','Œil Millénium · Revoir les captures')}${button('soul-kingdom','Royaume des Duellistes')}</nav>
    <details><summary>Repères de l’histoire</summary><p>${entry.canon}</p><p>Cette aventure facultative évoque le Royaume des Duellistes depuis la ville. Les positions d’entraînement et les Duels TCG sont adaptés pour ce jeu.</p><a href="${entry.source}" target="_blank" rel="noopener noreferrer">Source du personnage et de son histoire</a></details>
    ${!stored?'<p role="alert">Sauvegarde locale indisponible. Le carnet des Duels reste la source des sauvetages.</p>':''}
    <nav>${button('soul-close','Retour à la ville')}</nav></section>`,focus);
+ }
+ function kingdom(summary='',memory=null){
+  closeAttempt();restoring=false;saved=loadSoulCards(win);
+  const glove=memory?.kingdom??kingdomRecord({history:ledger()});
+  const eligible=kingdomStages.filter(stage=>kingdomEligible(glove,stage));
+  const lead=glove.victory?'Roi des Jeux':glove.stars===10?eligible[0].title:'Les étoiles du gant';
+  focus={phase:memory?'kingdom-memory':'kingdom',progress:progress(),id:'solomon'};
+  show('soul',`<section class="soul-panel" data-flat="${!has3D()}">
+   <small>Royaume des Duellistes · ${memory?'Carnet · Duel '+memory.round:'Campagne solo TCG'}</small><h2>${lead}</h2>
+   <div class="kingdom-glove"><b>${glove.stars}/10 ★</b>
+    <div aria-hidden="true">${Array.from({length:10},(_,i)=>`<span class="${i<glove.stars?'filled':''}">★</span>`).join('')}</div>
+    <small>Éliminations · ${glove.eliminations}</small></div>
+   ${summary?`<p role="status">${esc(summary)}</p>`:''}
+   ${memory?`<nav>${button('archive','Retour aux cérémonies')}</nav>`:`
+    ${glove.victory?'<p>Pegasus vaincu. Solomon, Mokuba et Seto ont retrouvé leur liberté.</p>':
+     glove.stars===10?`<p>${glove.round===2?'Ton invitation comprend « Glory of the King’s Opposite Hand ». Tu peux défier Pegasus pour libérer les trois âmes.':'Au château, la demi-finale puis la finale se jouent à élimination directe.'}</p>`:
+     `<p>${glove.stars?'Mise tes étoiles contre celles d’un adversaire.':'Tu es éliminé. Commence une nouvelle édition avec deux étoiles.'} À dix étoiles, le château s’ouvre. À zéro, tu es éliminé.</p>`}
+    <nav class="kingdom-rivals">${eligible.map(stage=>button('soul-rival-'+stage.id,stage.name+' · '+stage.title,'primary')).join('')}</nav>
+    <p>Les Duels utilisent les règles TCG du jeu et des Decks adaptés. Tes étoiles de la Cité, tes cartes de localisation et ta collection sont préservées.</p>
+    <details><summary>Du récit au jeu</summary>
+      <p>Ce parcours reprend le tableau de Yugi. Le chronomètre de 48 heures et les autres qualifiés ne sont pas simulés. Tu peux reprendre le défi contre Pegasus après une défaite.</p>
+      <p>Les qualifications réutilisent les Decks de Terrain du jeu. Les listes de Mai et Joey complètent leurs cartes du Royaume avec des cartes jouées à Battle City.</p>
+      <a href="https://yugipedia.com/wiki/Duelist_Kingdom" target="_blank" rel="noopener noreferrer">Tournoi et tableau des finales</a>
+    </details>
+    <nav>${button('soul-eye','Œil Millénium · Captures')}${button('souls','Sauvetages individuels')}${button('loc-map','Battle City · Localisation')}${button('map','Plan')}</nav>`}
+   </section>`,focus);
+ }
+ function eye(index=0){
+  closeAttempt();restoring=false;
+  const entry=soulEncounters[index],rescues=progress();
+  const free=rescues.rescued.includes(entry.id);
+  const trained=loadShadow(win).progress.solved.includes('eye');
+  focus={phase:'eye',id:entry.id,index,progress:rescues};
+  show('soul',`<section class="soul-panel" data-flat="${!has3D()}">
+    <small>Œil Millénium · Souvenir ${index+1}/3</small><h2>La capture des âmes</h2>
+    <div class="soul-narrative-seal ${free?'rescued':''}">${renderDuelistAvatarPortrait(entry.friendId,{label:entry.friendName})}
+     <div><strong>${entry.friendName}</strong><span>${free?'Sceau brisé':'Âme scellée'}</span><small>Récit · Hors Deck</small></div></div>
+    <p role="status">${entry.canon}</p>
+    <nav>${index>0?button('soul-eye-prev','Précédent'):''}${index<2?button('soul-eye-next','Capture suivante','primary'):button('soul-kingdom','Défier Pegasus au Royaume','primary')}</nav>
+    <p>Dans la série, l’Œil permet aussi à Pegasus de lire les pensées. Aucun pouvoir ne révèle de carte cachée dans un Duel TCG.</p>
+    <p>${trained?'Épreuve de l’Œil réussie dans le labyrinthe.':'Explore le labyrinthe pour essayer l’épreuve de mémoire de l’Œil.'}</p>
+    <nav>${button('shadow','Jeux des Ombres')}${button('soul-open-'+entry.id,'Souvenir de '+entry.friendName)}${button('soul-kingdom','Royaume')}</nav>
+    <a href="https://yugipedia.com/wiki/Millennium_Eye" target="_blank" rel="noopener noreferrer">Pouvoirs et chronologie de l’Œil</a>
+   </section>`,focus);
  }
  async function verify(id,proof){
   if(!proof?.length)return false;
@@ -98,9 +145,20 @@ export function soulCardVisit({show,walk,back=walk,button,layer,has3D=()=>false,
  }
  function command(id,view){
   if(typeof id!=='string')return false;
+  if(id==='soul-kingdom'){kingdom();return true;}
   if(id==='souls'||id==='soul'){enter();return true;}
   if(id.startsWith('soul-open-')){const entry=soulEncounter(id.slice(10));if(entry)enter(entry.id);return true;}
   if(view!=='soul'||!focus||!id.startsWith('soul-'))return false;
+  if(id==='soul-eye'){eye();return true;}
+  if(focus.phase==='eye'){
+   if(id==='soul-eye-next'&&focus.index<2)eye(focus.index+1);
+   if(id==='soul-eye-prev'&&focus.index>0)eye(focus.index-1);
+   return true;
+  }
+  if(focus.phase.startsWith('kingdom')){
+   if(focus.phase==='kingdom'&&id.startsWith('soul-rival-'))enterKingdom?.(id.slice(11));
+   return true;
+  }
   if(id==='soul-close'){closeAttempt();persist();back?.();}
   else if(id==='soul-listen'){saved=hearSoulCard(saved,focus.id);persist();if(soundOn())playHarbourSound('bell');seal();}
   else if(id==='soul-study')void study();
@@ -112,5 +170,5 @@ export function soulCardVisit({show,walk,back=walk,button,layer,has3D=()=>false,
   else if(id.startsWith('soul-pick-'))play(id.slice(10));
   return true;
  }
- return {enter,command,tick(){if(focus)focus.progress=progress();},keypress(key){if(key.toLowerCase()!=='escape'||!focus)return false;if(focus.phase==='study'||focus.phase==='loading'){closeAttempt();restoring=false;seal();}else{closeAttempt();persist();back?.();}return true;},dispose:closeAttempt,get focus(){return focus;}};
+ return {enter,kingdom,command,tick(){if(focus)focus.progress=progress();},keypress(key){if(key.toLowerCase()!=='escape'||!focus)return false;if(focus.phase.startsWith('kingdom')){closeAttempt();walk();}else if(focus.phase==='eye'){enter(focus.id);}else if(focus.phase==='study'||focus.phase==='loading'){closeAttempt();restoring=false;seal();}else{closeAttempt();persist();back?.();}return true;},dispose:closeAttempt,get focus(){return focus;}};
 }

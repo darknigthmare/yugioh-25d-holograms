@@ -18,7 +18,7 @@ const extra = supplementaryFields(resources, toolkit);
 const all = [...FIELD_SPELL_COVERAGE, ...extra];
 const search = (query, status = 'all') => filterFieldSpellCoverage({ query, status, engine:'native' }, all);
 
-test('the 344 Field records cover the local catalogue exactly once while retaining 339 illustrations', () => {
+test('the 344 Field records cover the local catalogue exactly once with their 344 illustrations', () => {
   const expected = new Set();
   for (const id of resources.cards.keys()) {
     const card = toolkit.createNativeCardTemplate(resources, id);
@@ -27,7 +27,7 @@ test('the 344 Field records cover the local catalogue exactly once while retaini
   assert.equal(expected.size, 344);
   assert.equal(all.length, expected.size);
   assert.deepEqual(new Set(all.map(card => card.cardId)), expected);
-  assert.equal(all.filter(card => card.sourceArtUrl).length, 339);
+  assert.equal(all.filter(card => card.sourceArtUrl).length, 344);
   assert.equal(search('', 'outside').length, 15);
   assert.equal(search('', 'forbidden').length, 2);
   assert.equal(search('', 'eligible').length, 327);
@@ -42,14 +42,14 @@ test('each extra entry uses only the linked text, IDs, title and real edition fr
   assert.equal(extra.length, 5);
   for (const card of extra) {
     const { cardId, identity } = card;
-    assert.equal(card.textOnly, true);
+    assert.equal(card.textOnly, false);
     assert.equal(card.tcgLimit, null);
     assert.equal(toolkit.createNativeTcgCardTemplate(resources, cardId), null);
     assert.equal(card.effectText, resources.metadata.get(+cardId).description);
     assert.equal(card.reference.official, true);
     assert.equal(new URL(card.reference.url).searchParams.get('cid'), String(identity.cid));
-    assert.equal(card.sourceArtUrl, null);
-    assert.equal(getNativeCardReferenceArt(cardId), null);
+    assert.equal(card.sourceArtUrl, `/environments/field-art/${cardId}.jpg`);
+    assert.equal(getNativeCardReferenceArt(cardId).cardId,cardId);
     assert.equal(getLocalCardImagePath(cardId, 'small'), null);
     assert.equal(hasArtwork(cardId), false);
     assert.match(identity.passcode, /^\d{8}$/);

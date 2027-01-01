@@ -4,6 +4,12 @@ import { deckStep,boardFlight } from './StarFlight.js';
 // A connected adaptation of seven documented locations, not a surveyed
 // map of Domino: the anime supplies no distances between these façades.
 export const battleCityAltitude=256;
+export const battleCityDoorways=Object.freeze([
+ {id:'kame',x:-42,z:-2.99,width:1.66,low:.05,high:3.05},
+ {id:'museum',x:-42,z:-94.89,width:5,low:1,high:4.8},
+ {id:'aquarium',x:42,z:-69.85,width:4.4,low:.1,high:5.8},
+ {id:'kaibacorp',x:42.5,z:-122.79,width:8.35,low:.1,high:6.1}
+].map(Object.freeze));
 export const battleCityBounds=Object.freeze({left:-69,right:69,top:-142,bottom:18});
 export const battleCityPlaces=Object.freeze([
  {id:'kame',title:'Kame Game Store',x:-42,z:0,kind:'shop',source:'Kame_Game',
@@ -17,13 +23,13 @@ export const battleCityPlaces=Object.freeze([
   detail:'L’horloge sur son mât se trouve au milieu de la fontaine, entre les façades vitrées.'},
  {id:'museum',title:'Musée de Domino',x:-42,z:-82,kind:'museum',source:'Domino_Museum',
   text:'Ishizu Ishtar y présente les trésors égyptiens et la tablette du pharaon. Kaiba puis Yugi et Téa visitent cette exposition.',
-  detail:'Façade néoclassique, fronton triangulaire, colonnade et escalier central. L’intérieur n’est pas reproduit ici.'},
+  detail:'Façade néoclassique, fronton triangulaire, colonnade et escalier central. La visite donne accès à la salle de la tablette ; les autres collections restent fermées.'},
  {id:'aquarium',title:'Aquarium de Domino',x:42,z:-60,kind:'aquarium',source:'Domino_Aquarium',duel:'mako',
   text:'Joey et Mako disputent ici deux cartes de localisation chacun. Leur Duel se déroule sur une île de béton du bassin Ocean World.',
-  detail:'L’entrée vitrée et le bassin extérieur sont visibles. L’exhibition TCG se joue sur le parvis ; le Duel de l’épisode sur l’île du bassin reste à adapter.'},
+  detail:'L’entrée vitrée et le bassin extérieur sont visibles. Ocean World permet de visiter l’îlot de béton et de regarder les gradins. L’exhibition TCG reste sur le parvis ; les règles particulières de l’épisode ne sont pas simulées.'},
  {id:'kaibacorp',title:'Siège de KaibaCorp',x:42,z:-117,kind:'office',source:'KaibaCorp_head_office',
   text:'Le siège de la société de Seto Kaiba se trouve à Domino. Le bâtiment abrite ses bureaux et une arène de Duel.',
-  detail:'La tour vitrée courbe, le cube KC rouge et le portail jaune reprennent une vue de l’anime. Trois statues du Dragon Blanc entourent le siège ; leurs poses et la position de la troisième restent interprétées. L’arène intérieure reste à réaliser.'},
+  detail:'La tour vitrée courbe, le cube KC rouge et le portail jaune reprennent une vue de l’anime. Trois statues du Dragon Blanc entourent le siège ; leurs poses et la position de la troisième restent interprétées. La première arène holographique est visitable ; les bureaux et les versions américaines restent fermés.'},
  {id:'pier',title:'Jetée de Domino',x:0,z:-151,kind:'pier',source:'Domino_Pier',duel:'joey',
   text:'Point de départ vers le Royaume des Duellistes. Pendant Battle City, Marik y force Yugi et Joey à s’affronter.',
   detail:'Le quai, son eau et la charpente à chaînes reprennent la mise en scène visible. L’exhibition reste un Duel TCG ; le piège de Marik et les chaînes attachées aux duellistes ne sont pas simulés.'}

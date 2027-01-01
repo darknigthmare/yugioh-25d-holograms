@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
+import {encodeDuelSave,readDuelSave} from '../src/ui/DuelResume.js';
 import {loadNativeAuditInputs} from '../scripts/native-field-audit-inputs.mjs';
+import {auditRidingLoans} from '../scripts/audit-native-riding-loans.mjs';
+import {ridingAnimeDecks} from '../src/content/RidingFormat.js';
 import {nativeRidingAudit} from '../scripts/audit-native-riding.mjs';
 import {nativeRidingSpellsAudit} from '../scripts/audit-native-riding-spells.mjs';
 import {nativeRidingPanicAudit} from '../scripts/audit-native-riding-panic.mjs';
@@ -33,16 +37,16 @@ test('pinned real anime cards remain separate from the TCG pool and retain their
   assert.equal(NATIVE_TCG_DUEL_FLAGS,inputs.coreModule.OcgDuelMode.MODE_MR5|inputs.coreModule.OcgDuelMode.TCG_SEGOC_NONPUBLIC|inputs.coreModule.OcgDuelMode.TCG_SEGOC_FIRSTTRIGGER);
 });
 
-test('both genuine loan Decks validate while game-only, fake, over-copy and later procedures are rejected',()=>{
-  for(const name of ['synchron','resonator']){
+test('all genuine loan Decks validate while game-only, fake, over-copy and later procedures are rejected',()=>{
+  for(const name of Object.keys(ridingAnimeDecks)){
     const deck=buildNativeRidingDeck(name),check=d=>validateNativeRidingDeck(resources,{mainDeck:d.main,extraDeck:d.extra});
     assert.equal(deck.main.length,40);assert.equal(check(deck).valid,true);
     assert.ok(deck.main.some(c=>resources.ridingSpeedSpells.has(Number(c.id))));
     for(const id of [100100102,511600374,999999999,98978921,84013237,16178681]){
       assert.equal(check({...deck,main:[{id:String(id)},...deck.main.slice(1)]}).valid,false,String(id));
     }
-    const baton=deck.main.find(c=>Number(c.id)===513000145);
-    assert.equal(check({...deck,main:[...deck.main,baton]}).valid,false);
+    const fourth=deck.main[0];
+    assert.equal(check({...deck,main:[...deck.main,fourth]}).valid,false);
   }
 });
 
@@ -71,9 +75,36 @@ test('disposal or a superseded session during asynchronous asset loading cannot 
 });
 
 test('the real WASM resolves counters, anime Spell recognition, all three costs and independent versioned replays',async()=>{
-  const report=await nativeRidingAudit();
-  assert.equal(report.rules.length,7);assert.equal(report.replays.length,2);
-  assert.ok(report.replays.every(r=>r.restored&&r.crossVersionRejected&&r.steps>0));
+  // Exercise the real options and suspension handlers. Both previously
+  // replaced a valid Riding checkpoint with a record missing its format.
+  const main=await readFile(new URL('../main.js',import.meta.url),'utf8');
+  const handler=name=>main.match(new RegExp(name+"\\.addEventListener\\('click', \\(\\) => \\{[^]*?\\n *\\}\\);"))[0];
+  const declaration=name=>main.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0];
+  const script=[declaration('syncSuspendButton'),declaration('persistActiveDuel'),
+    handler('settingsBtn'),handler('suspendButton')].join('\n');
+  const report=await nativeRidingAudit({checkManualSave(game,state){
+    const buttons={},writes=[],settingsModal={};
+    const button=name=>({addEventListener(_,fn){buttons[name]=fn;}});
+    const context={game,document:{getElementById:()=>({classList:{toggle(){}}})},settingsModal,activeDialog:null,
+      settingsBtn:button('options'),suspendButton:button('save'),duelPresentationSettings:null,inputCardBack:{removeAttribute(){}},
+      safeCardBackUrl:()=>'',readStoredValue:()=>'',realEnvironmentSelect:null,openDialog(dialog){context.activeDialog=dialog;},
+      activeDuelInProgress:true,pendingDecisionResolver:null,matchClock:null,matchController:null,clubMatch:null,
+      selectedGameMode:state.mode,currentSelectedDeckId:state.deck,selectedAiDifficulty:state.difficulty,
+      activeCampaignMissionId:state.campaign.id,campaignResultId:state.campaign.resultId,cityTicket:state.campaign,
+      duelHUD:{recap:{currentFilters:()=>null}},duelStartedAt:state.startedAt,STORAGE_KEYS:{activeDuel:'save'},
+      encodeDuelSave,writeStoredValue(_,text){writes.push(text);return true;},lastDuelSave:null,
+      returnToConfiguration(){},showSavedDuel(){},requestAnimationFrame(){}};
+    runInNewContext(script,context);
+    const raw=game._record, prior=raw.riding;
+    buttons.options();assert.equal(writes.length,1);
+    buttons.save();assert.equal(writes.length,2);
+    assert.equal(game._record,raw);assert.equal(raw.riding,prior);
+    for(const text of writes)assert.deepEqual(readDuelSave(text).record,state.record);
+    return writes[1];
+  }});
+  assert.equal(report.rules.length,7);assert.equal(report.replays.length,8);
+  for(const version of [1,2])assert.deepEqual(report.replays.filter(r=>r.version===version).map(r=>r.loan),['synchron','overdrive','recovery','impact']);
+  assert.ok(report.replays.every(r=>r.restored&&r.crossVersionRejected&&r.transferVerified&&r.otherLoanRejected&&r.steps>0));
 });
 
 test('every delivered Speed Spell has a native resolution with actual prerequisites and end-phase effects',async()=>{
@@ -86,4 +117,10 @@ test('Synchro Panic rejects six, accepts seven without spending counters and rep
   const report=await nativeRidingPanicAudit();
   assert.equal(report.refusedAt,6);assert.equal(report.acceptedAt,7);assert.equal(report.counterCost,0);
   assert.ok(report.replayed&&report.properSynchroHistory&&report.endPhaseBanished&&report.responses>0);
+});
+
+test('each Speed Spell resolves with an actual city loan and replays identically on both Speed Worlds',async()=>{
+  const rows=await auditRidingLoans();
+  assert.equal(rows.length,42);
+  assert.ok(rows.every(row=>row.replayed&&row.decisions>0));
 });

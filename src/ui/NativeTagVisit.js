@@ -2,6 +2,7 @@ import {escapeHtml} from '../security.js';
 import {openNativeTagSession,readTagSave,TAG_STORAGE_KEY,tagDecks,tagSeatName} from '../core/native/NativeTagSession.js';
 import {nativeBoardReference} from './NativeDuelBoardInteractionModel.js';
 import {getCardCroppedImageUrl,getCardImageUrl} from '../cards.js';
+import {readLifeDisplay,lifeDisplayFit} from './DuelLifeDisplay.js';
 
 const esc=escapeHtml;
 export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=globalThis.window}){
@@ -26,7 +27,7 @@ export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=gl
         card:card?['team','location','sequence'].map(key=>card.dataset['native'+key[0].toUpperCase()+key.slice(1)]):null};
     }
     const data=session?' data-tag-turn="'+session.turn+'" data-tag-seat="'+session.seat+'" data-tag-serial="'+session.serial+'" data-tag-generation="'+token+'"'+(privateSeat!==null?' data-tag-private-seat="'+privateSeat+'"':'')+' data-tag-kind="'+(session.runtime.constants.OcgMessageType[session.prompt?.type]??'END')+'"':'';
-    show('tag','<section class="tag-panel"'+data+'>'+html+(note?'<p role="status">'+esc(note)+'</p>':'')+navigation()+'</section>',focus);
+    show('tag','<section class="tag-panel" data-duel-display="'+readLifeDisplay(host)+'"'+data+'>'+html+(note?'<p role="status">'+esc(note)+'</p>':'')+navigation()+'</section>',focus);
     if(continuity){
       const details=[...layer.querySelectorAll('details')];
       details.forEach((d,i)=>{d.open=continuity.open[i]||!!d.querySelector('[data-city^="tag-choice-"],[data-city^="tag-select-"]');});
@@ -90,7 +91,8 @@ export function nativeTagVisit({show,walk,button:makeButton,layer,window:host=gl
     const row=location=>'<div class="tag-zones" data-tag-location="'+location+'" data-tag-team="'+team+'">'+indices.map(i=>card(cards.find(c=>c.location===location&&c.sequence===i),team,location,i)).join('')+'</div>';
     const monsters=row(4),spells=row(8)+'<details class="tag-field-spell" open><summary>Magie de Terrain</summary>'+card(cards.find(c=>c.location===8&&c.sequence===5),team,8,5)+'</details>';
     const t=frame.teams[team];
-    return '<section class="tag-field"><h3>Équipe '+(team+1)+' · LP '+t.lp+' <small>Deck '+t.deck+' · Main '+t.hand+'</small></h3>'+(own?monsters+spells:spells+monsters)+
+    const lp='<span class="lp-display-wrapper" aria-label="'+esc(t.lp)+' points de vie"><strong class="lp-value" style="--lp-fit:'+lifeDisplayFit(t.lp)+'">'+esc(t.lp)+'</strong></span>';
+    return '<section class="tag-field"><h3><span>Équipe '+(team+1)+' <small>Deck '+t.deck+' · Main '+t.hand+'</small></span>'+lp+'</h3>'+(own?monsters+spells:spells+monsters)+
       (own?'<h4>Votre main</h4><div class="tag-hand">'+cards.filter(c=>c.location===2).map(c=>card(c,team)).join('')+'</div>':'')+
       '<details><summary>'+(own?'Votre Extra Deck et piles publiques':'Piles publiques adverses')+'</summary><div class="tag-hand">'+cards.filter(c=>[16,32,64].includes(c.location)).map(c=>card(c,team)).join('')+'</div></details></section>';
   }

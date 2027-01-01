@@ -42,14 +42,32 @@ export function setGazerVisibility(scene,enabled){
   });
 }
 
-export function syncGazerHUD(layer,enabled){
+export function gazerSummary(readout){
+  if(!readout?.length)return 'Vision AR · Cartes publiques';
+  const lines=[];
+  for(const owner of ['player','opponent']){
+    const cards=readout.filter(c=>c.owner===owner);
+    if(!cards.length)continue;
+    const best=cards.reduce((a,b)=>a.value>=b.value?a:b);
+    const zone=(best.zoneType==='main'?'M':'E')+(best.zoneIndex+1);
+    lines.push((owner==='player'?'Vous':'Adv.')+' · '+zone+' '+best.stat+' '+best.value);
+  }
+  return lines.join('  /  ');
+}
+
+export function syncGazerHUD(layer,enabled,readout){
   if(!enabled){layer?.querySelector?.('.duel-gazer-hud')?.remove();if(layer?.dataset)delete layer.dataset.duelGazer;return;}
   if(!layer?.ownerDocument||!layer.dataset||!layer.querySelector)return;
   layer.dataset.duelGazer='true';
   let hud=layer.querySelector('.duel-gazer-hud');
-  if(hud)return;
+  const summary=gazerSummary(readout);
+  if(hud){
+    const value=hud.querySelector?.('small');
+    if(value&&value.textContent!==summary)value.textContent=summary;
+    return;
+  }
   hud=layer.ownerDocument.createElement('div');hud.className='duel-gazer-hud';hud.setAttribute('aria-hidden','true');
   const title=layer.ownerDocument.createElement('span');title.textContent='DUEL GAZER · AR';
-  const help=layer.ownerDocument.createElement('small');help.textContent='Vision AR · Cartes publiques';
+  const help=layer.ownerDocument.createElement('small');help.textContent=summary;
   hud.append(title,help);layer.appendChild(hud);
 }

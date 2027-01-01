@@ -11,6 +11,10 @@ const ATTACKS = Object.freeze({
   '74677422': ['red-eyes-plume', .65, '/cards/cropped/74677422.jpg'],
   '91152256': ['celtic-sword', .62, '/cards/cropped/91152256.jpg'],
   '70781052': ['skull-forks', .35, '/cards/cropped/70781052.jpg'],
+  '53183600': ['blue-eyes-stream', .55, '/cards/cropped/53183600.jpg'],
+  '91842653': ['skull-forks', .35, '/cards/cropped/91842653.jpg'],
+  '65458948': ['archery-arrow', .52, '/cards/cropped/65458948.jpg', '#ef92b2', '#fff1cb'],
+  '65570596': ['archery-arrow', .52, '/cards/cropped/65570596.jpg', '#9d4c95', '#f4d0aa'],
   '46986414': ['magician-ring-cannon', .64, '/cards/cropped/46986414.jpg', '#9852e8', '#b2f9d8'],
   '38033121': ['magician-girl-star-spiral', .66, '/cards/cropped/38033121.jpg', '#ed79c7', '#ffe69a'],
   '32452818': ['beaver-sword-charge', .61, '/cards/cropped/32452818.jpg', '#77b6e8', '#e6f2ed'],
@@ -235,6 +239,23 @@ export function populateCardSpecificVisualEffect({ options, profile, group, trav
     light(crown, 'coil', '#5d25d6', '#d2faff', 1.18);
     crown.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), direction);
     animated.push(progress => { crown.visible = progress > impactTime; crown.scale.setScalar(.3 + progress * 1.6); });
+  } else if (profile.shape === 'archery-arrow') {
+    const shaft=mesh('archery-arrow-shaft',new THREE.CylinderGeometry(.018,.018,.65,6),material);
+    const tip=mesh('archery-arrow-head',new THREE.ConeGeometry(.065,.17,4),brightMaterial);
+    const feather=mesh('archery-arrow-fletching',new THREE.BoxGeometry(.11,.14,.012),material);
+    const ring=circle('archery-arrow-impact',.24,travel,false,brightMaterial);
+    shaft.quaternion.copy(aim);tip.quaternion.copy(aim);feather.quaternion.copy(aim);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),direction);
+    light(shaft,'alloy',profile.color,profile.secondary,1.05);
+    animated.push(progress=>{
+      const reach=THREE.MathUtils.smoothstep(progress,.06,impactTime);
+      shaft.position.copy(travel).multiplyScalar(reach).addScaledVector(direction,-.495);
+      tip.position.copy(travel).multiplyScalar(reach).addScaledVector(direction,-.085);
+      feather.position.copy(shaft.position).addScaledVector(direction,-.23);
+      shaft.visible=tip.visible=feather.visible=progress<impactTime;
+      ring.visible=progress>=impactTime&&progress<.85;
+      ring.scale.setScalar(.3+Math.max(0,progress-impactTime)*4);
+    });
   } else if (profile.shape === 'magician-ring-cannon') {
     // The public illustration supplies the staff's green tip and circular
     // spell motif. The rings travel toward the actual public attack target.

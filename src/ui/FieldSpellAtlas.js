@@ -5,6 +5,8 @@ import { importArtwork, refreshArtwork, removeArtwork } from './ArtworkStorage.j
 import { mountArtwork } from './LocalArtwork.js';
 import { getFieldEnvironment, FALLBACK_FIELD_ENVIRONMENT_ID, getFieldEnvironmentForCardId } from './FieldEnvironmentRegistry.js';
 import { cardIdentity, cardReference } from './CardIdentity.js';
+import {getNativeCardReferenceArt} from '../core/native/NativeCardReferenceArt.js';
+import {getFieldSpellReferenceArtEntry} from './FieldSpellReferenceArtManifest.js';
 
 const PAGE_SIZE = 12;
 const limits = ['Interdit en TCG', 'TCG · 1 exemplaire', 'TCG · 2 exemplaires', 'TCG · 3 exemplaires'];
@@ -47,10 +49,11 @@ export function supplementaryFields(resources, toolkit) {
   return cards.map(card => {
     const identity = cardIdentity(card.id);
     const checks = Object.values(supplementaryChecks[card.id] ?? {});
+    const art=getNativeCardReferenceArt(card.id),referenceArt=getFieldSpellReferenceArtEntry(card.id);
     return {
       cardId: card.id, identity, reference: cardReference(card),
       name: identity?.fr || identity?.en || card.name, localizedName: card.name,
-      effectText: card.desc, textOnly: true, sourceArtUrl: null, hasSourceArt: false,
+      effectText: card.desc, textOnly: !referenceArt, sourceArtUrl: referenceArt?.assetPath??null, scan:art?.full.assetPath??null,hasSourceArt: !!referenceArt,
       checks, scenarioCount: checks.length, nativeEffectTested: checks.length > 0,
       nativeGameplayAvailable: toolkit.isSupportedNativeCatalogueCard(resources, card, 'main'),
       tcgLimit: toolkit.createNativeTcgCardTemplate(resources, card.id)?.tcgCopyLimit ?? null
@@ -306,14 +309,18 @@ export class FieldSpellAtlas {
     const byName = (a,b) => a.name.localeCompare(b.name, 'fr');
     const illustratedEntries = imported.length ? [...FIELD_SPELL_COVERAGE, ...imported].sort(byName) : FIELD_SPELL_COVERAGE;
     if (this.supplement) {
-      this.scope.querySelector('[value="illustrated"]').textContent = 'Atlas illustré · ' + illustratedEntries.length;
+      this.scope.querySelector('[value="illustrated"]').textContent = imported.length
+        ? 'Atlas 3D et imports · ' + illustratedEntries.length
+        : 'Atlas 3D illustré · ' + illustratedEntries.length;
       this.scope.querySelector('[value="text"]').textContent = 'Fiches sans image · ' + missing.length;
     }
-    const entries = scope === 'illustrated' ? illustratedEntries : scope === 'text' ? missing : [...illustratedEntries, ...missing].sort(byName);
+    // Include each additional Field exactly once, whether it has a supplied
+    // illustration, a personal scan, or only a catalogue record.
+    const entries = scope === 'illustrated' ? illustratedEntries : scope === 'text' ? missing : [...FIELD_SPELL_COVERAGE, ...extras].sort(byName);
     const personalCount = imported.length ? ' · ' + imported.length + (imported.length === 1 ? ' import personnel' : ' imports personnels') : '';
     summary.textContent = scope === 'illustrated' ? this.illustratedSummary + personalCount : scope === 'text'
       ? `${entries.length} ${entries.length === 1 ? 'fiche' : 'fiches'} sans image · Éditions, effets et scénarios en Duel libre`
-      : `${entries.length} Terrains · ${illustrated.size} illustrés${personalCount} · ${missing.length} ${missing.length === 1 ? 'fiche' : 'fiches'} sans image`;
+      : `${entries.length} Terrains · ${entries.filter(card=>card.hasSourceArt&&!card.personal).length} illustrés${personalCount} · ${missing.length} ${missing.length === 1 ? 'fiche' : 'fiches'} sans image`;
     const cards = filterFieldSpellCoverage({ query: this.query.value, status: this.filter.value, engine: this.engine }, entries);
     const pages = Math.max(1, Math.ceil(cards.length / PAGE_SIZE));
     this.page = Math.max(0, Math.min(pages - 1, this.page));
@@ -455,10 +462,8 @@ export class FieldSpellAtlas {
         this.status.textContent = '';
         this.dialog.querySelector('#field-atlas-canvas').replaceChildren();
       }
-      for (const node of [image, scan]) {
-        node.removeAttribute('src');
-        node.alt = '';
-      }
+      if(textOnly || card.personal){for (const node of [image, scan]) {node.removeAttribute('src');node.alt='';}}
+      else {image.src=card.sourceArtUrl;image.alt='Illustration originale de '+card.name;scan.src=card.scan;scan.alt='Carte complète de '+card.name;}
       const edition = card.identity?.editions.join(' · ');
       const announced = card.identity?.announced && 'Nom français annoncé par KONAMI · ' + card.identity.announced;
       const sourceName = card.name !== card.localizedName ? 'Nom utilisé par le moteur · ' + card.localizedName : '';

@@ -7,10 +7,12 @@ import {nativeRidingProfile,createNativeRidingRuntime,nativeRidingCounters,valid
 import {NativeRidingGame} from '../src/core/native/NativeRidingGame.js';
 import {chooseNativeAIResponse,nativeSelectablePlaces} from '../src/core/native/NativeDuelDecisions.js';
 import {encodeReplay,decodeReplay} from '../src/core/native/NativeDuelReplay.js';
-import {buildNativeRidingDeck} from '../src/content/NativeRidingDecks.js';
+import {nativeRidingSites,freshCircuit,cityEntry,playableDecks,encounterId,venueDecks,circuitRevision} from '../src/content/StarCircuit.js';
+import {encodeTransfer,readTransfer,verifyTransfer} from '../src/ui/DuelTransfer.js';
+import {encodeDuelSave,readDuelSave} from '../src/ui/DuelResume.js';
 
 const localFetch=async url=>new Response(await readFile(new URL('../public'+url,import.meta.url),'utf8'));
-export async function nativeRidingAudit(){
+export async function nativeRidingAudit({checkManualSave}={}){
   const inputs=await loadNativeAuditInputs(),resources=await loadNativeRidingResources({nativeResources:inputs.resources,fetch:localFetch});
   const core=await inputs.coreModule.default({...inputs.initializer,sync:true});
   const {OcgLocation:L,OcgPosition:P,OcgQueryFlags:Q,OcgMessageType:M,OcgResponseType:R,SelectIdleCMDAction:I}=inputs.coreModule;
@@ -96,8 +98,7 @@ export async function nativeRidingAudit(){
       assert.deepEqual(s.runtime.errors,[]);report.rules.push({version:2,cost,remaining:12-cost,resolved:true});
     }finally{s.runtime.close();}
   }
-  const decks=[buildNativeRidingDeck('synchron'),buildNativeRidingDeck('resonator')];
-  for(const deck of decks)assert.equal(validateNativeRidingDeck(resources,{mainDeck:deck.main,extraDeck:deck.extra}).valid,true);
+  const circuit=freshCircuit();
   const games=[];
   function game(version,replayed=[]){
     let g;
@@ -114,10 +115,13 @@ export async function nativeRidingAudit(){
       runtimeOptions:{coreModule:inputs.coreModule,initializer:inputs.initializer,createCore:()=>core,onMessages:b=>replayed.push(...b)}});
     games.push(g);return g;
   }
-  for(const version of [1,2]){
-    const g=game(version),[a,b]=decks;
+  for(const site of nativeRidingSites)for(const [choice] of venueDecks(circuit,site)){
+    const id=encounterId(site,choice),entry=cityEntry(id),loan=entry.ridingLoan;
+    const version=site.riding.version,{player:a,opponent:b}=playableDecks(id);
+    for(const deck of [a,b])assert.equal(validateNativeRidingDeck(resources,deck).valid,true);
+    const g=game(version);
     try{
-      assert.equal(await g.initDecks(a.main,b.main,a.extra,b.extra),true);assert.equal(await g.start(),true);
+      assert.equal(await g.initDecks(a.mainDeck,b.mainDeck,a.extraDeck,b.extraDeck),true);assert.equal(await g.start(),true);
       assert.equal(g.playerFieldSpell.active,true);assert.equal(g.playerFieldSpell.fieldActivationState,'preinstalled');
       const first=g.pendingSelectionRecord??g.latestRidingCheckpoint;assert.ok(first?.riding);assert.equal(g.playerLP,4000);assert.equal(g.playerHand.length,6);
       const {OcgResponseType:R,SelectIdleCMDAction:I}=g.runtime.constants;
@@ -125,11 +129,21 @@ export async function nativeRidingAudit(){
       const checkpoint=decodeReplay(encodeReplay(g.pendingSelectionRecord??g.latestRidingCheckpoint));
       const before={playerLP:g.playerLP,opponentLP:g.opponentLP,counters:g.ridingState,hand:g.playerHand.map(c=>c.id),field:g.getControlledFieldCards('player').map(c=>[c.id,c.nativeRef])};
       assert.ok(checkpoint.riding);assert.ok(checkpoint.steps.length);
+      const campaign={id,stake:0,round:0,revision:circuitRevision(circuit),resultId:'verify-'+id};
+      const state={record:checkpoint,turn:g.turnCount,mode:'strict',deck:'kaiba',difficulty:entry.aiDifficulty,
+        match:null,clock:null,savedAt:2,startedAt:1,campaign};
+      const saved=checkManualSave ? checkManualSave(g,state) : encodeDuelSave(state);
+      const bundle=readTransfer(encodeTransfer(saved,{circuit}));
+      assert.deepEqual(bundle.saved.campaign,campaign);
+      await verifyTransfer(bundle,inputs.resources,{ridingFetch:localFetch,
+        runtimeOptions:{coreModule:inputs.coreModule,initializer:inputs.initializer,createCore:()=>core}});
+      const different=venueDecks(circuit,site).find(([key])=>key!==choice)[0];
+      assert.throws(()=>readDuelSave(encodeDuelSave({...state,campaign:{...campaign,id:encounterId(site,different)}})));
       const replayed=[],restored=game(version,replayed);
-      assert.equal(await restored.initDecks(a.main,b.main,a.extra,b.extra,{replay:checkpoint}),true);assert.equal(await restored.start(),true);
+      assert.equal(await restored.initDecks(a.mainDeck,b.mainDeck,a.extraDeck,b.extraDeck,{replay:checkpoint}),true);assert.equal(await restored.start(),true);
       assert.deepEqual({playerLP:restored.playerLP,opponentLP:restored.opponentLP,counters:restored.ridingState,hand:restored.playerHand.map(c=>c.id),field:restored.getControlledFieldCards('player').map(c=>[c.id,c.nativeRef])},before);
       assert.deepEqual(restored.runtime.errors,[]);
-      const wrong=game(version===1?2:1);assert.equal(await wrong.initDecks(a.main,b.main,a.extra,b.extra,{replay:checkpoint}),false);
+      const wrong=game(version===1?2:1);assert.equal(await wrong.initDecks(a.mainDeck,b.mainDeck,a.extraDeck,b.extraDeck,{replay:checkpoint}),false);
       const savedState={playerLP:g.playerLP,opponentLP:g.opponentLP,counters:g.ridingState};
       async function finish(duel){
         for(let n=0;n<30&&!duel._duelEnded;n++){
@@ -139,7 +153,7 @@ export async function nativeRidingAudit(){
         return {winner:duel.winner,reason:duel.endReason,playerLP:duel.playerLP,opponentLP:duel.opponentLP,turns:duel.turnCount};
       }
       const result=await finish(g);assert.deepEqual(await finish(restored),result);
-      report.replays.push({version,steps:checkpoint.steps.length,...savedState,restored:true,crossVersionRejected:true,finished:true,result});
+      report.replays.push({version,loan,steps:checkpoint.steps.length,...savedState,restored:true,transferVerified:true,otherLoanRejected:true,crossVersionRejected:true,finished:true,result});
     }finally{for(const g of games.splice(0))g.dispose();}
   }
   return report;

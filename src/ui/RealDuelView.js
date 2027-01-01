@@ -19,6 +19,7 @@ import { getDuelistAvatar } from '../content/DuelistAvatarCatalog.js';
 import {
   createPublicCombatVisual,
   createPublicFieldHolograms,
+  publicGazerReadout,
   publicMonsterVisualKey
 } from './PublicDuelVisuals.js';
 import {
@@ -1071,7 +1072,7 @@ export class RealDuelView {
 
   _syncGazer(){
     const enabled=this._gazerEnabled??readDuelGazer(this.windowRef);
-    syncGazerHUD(this.layerElement,this.active&&enabled);
+    syncGazerHUD(this.layerElement,this.active&&enabled,this.active&&enabled?publicGazerReadout(this.gameState):null);
     if(this.scene3D?.scene)setGazerVisibility(this.scene3D.scene,enabled);
     return enabled;
   }
@@ -1329,12 +1330,12 @@ export class RealDuelView {
     // Paint only a file explicitly indexed for this Field Spell. The two
     // basic environments and pending/failed loads retain their colour tint.
     const reference = getFieldSpellReferenceArtEntry(environment.fieldSpellCardId);
-    const showReference = reference?.assetPath === url;
+    const personalId = personalField(selection.sourceCardId)
+      ? selection.sourceCardId : null;
+    const showReference = !personalId&&reference?.assetPath === url;
     const backdropCss = showReference ? `url("${url}")` : 'none';
     const fallbackBackdropCss = 'none';
     const backdropFilter = 'none';
-    const personalId = selection.isFallback && personalField(selection.sourceCardId)
-      ? selection.sourceCardId : null;
     const backdropFit = showReference || personalId ? 'contain' : 'cover';
     const backdropVisualKey = [
       personalId,

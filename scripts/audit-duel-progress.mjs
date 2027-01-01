@@ -147,7 +147,7 @@ const data = {
     ['banlist', 'Limites de copies vérifiées dans la liste embarquée', banlist.length, format.officialTableRows],
     ['fieldCatalogue', 'Fiches consultables dans l’Atlas des Terrains', fields.total + extra.filter(c => c.effectText && c.reference).length, allFields.length],
     ['fieldEffects', 'Terrains avec trois scénarios distincts vérifiés', evidence.triple + Object.values(more.catalogue).filter(n => n >= 3).length, allFields.length],
-    ['fieldImages', 'Terrains du catalogue avec image incluse', fields.sourceArt, allFields.length],
+    ['fieldImages', 'Terrains du catalogue avec image incluse', fields.sourceArt+extra.filter(c=>c.hasSourceArt).length, allFields.length],
     ['fields', 'Cartes et illustrations dans l’Atlas illustré', fields.sourceArt, fields.total],
     ['rules', 'Effet vérifié dans l’Atlas illustré', fields.nativeEffectTested, fields.total],
     ['scenarios', 'Scénarios de Terrain réussis dans le relevé natif', snapshot.summary.passedScenarios, snapshot.summary.scenarios],

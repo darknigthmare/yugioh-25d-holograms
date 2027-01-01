@@ -17,3 +17,9 @@
 
 #city-modal .tag-shared{text-align:center;padding:8px 0}#city-modal .tag-shared h3{margin:0 0 8px;font-size:14px}#city-modal .tag-shared-zones{display:grid;grid-template-columns:repeat(2,minmax(0,150px));justify-content:center;gap:clamp(16px,5vw,70px)}#city-modal .tag-shared-zones .tag-card{min-height:85px}#city-modal .tag-field-spell>.tag-card{max-width:145px}#city-modal .tag-field-spell:has(button)>summary{color:#e5cd85}
 #city-modal .tag-card img{aspect-ratio:1}
+#city-modal .tag-field h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#city-modal .tag-field h3 small{display:block}
+.tag-panel .lp-display-wrapper{display:grid;place-items:center;min-width:76px;padding:5px 8px;box-sizing:border-box;font-variant-numeric:tabular-nums;background:#092235;border:1px solid #82adbf}
+.tag-panel .lp-value{font-size:clamp(20px,3vw,30px);white-space:nowrap;line-height:1.15}
+.tag-panel[data-duel-display=dm-tv] .lp-display-wrapper{--tv-width:100px;min-width:0;padding:0;background:#233d7f;border:2px solid #9fa4aa}
+.tag-panel[data-duel-display=dm-tv] .lp-value{font-size:clamp(10px,calc(38cqw * var(--lp-fit,1)),95px);line-height:1}

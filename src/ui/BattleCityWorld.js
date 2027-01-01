@@ -4,9 +4,10 @@ import {TextGeometry} from 'three/examples/jsm/geometries/TextGeometry.js';
 import fontData from 'three/examples/fonts/helvetiker_bold.typeface.json' with {type:'json'};
 import {createHologramMonsterModel} from './HologramMonsterModels.js';
 import {createBattleCityInteriorWorld} from './BattleCityInteriorWorld.js';
+import {battleInteriors} from '../content/BattleCityInteriors.js';
 import { traveller,createTravellerParts } from './BeaconTraveller.js';
 import { battleCityAltitude as altitude,battleCityPlaces as places,battleCityBuildings as buildings,
- battleCityWalkable,battleCityNearest,battleCityBounds as bounds,battleCityTrees,battleCityKCStatues } from '../content/BattleCityPlaces.js';
+ battleCityWalkable,battleCityNearest,battleCityBounds as bounds,battleCityTrees,battleCityKCStatues,battleCityDoorways } from '../content/BattleCityPlaces.js';
 
 const BATTLE_CITY_FONT_LICENSE="Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying this license (\"Fonts\") and associated documentation files (the \"Font Software\"), to reproduce and distribute the Font Software, including without limitation the rights to use, copy, merge, publish, distribute, and/or sell copies of the Font Software, and to permit persons to whom the Font Software is furnished to do so, subject to the following conditions:\n\nThe above copyright and this permission notice shall be included in all copies of one or more of the Font Software typefaces.\n\nThe Font Software may be modified, altered, or added to, and in particular the designs of glyphs or characters in the Fonts may be modified and additional glyphs or characters may be added to the Fonts, only if the fonts are renamed to names not containing the word \"MgOpen\", or if the modifications are accepted for inclusion in the Font Software itself by the each appointed Administrator.\n\nThis License becomes null and void to the extent applicable to Fonts or Font Software that has been modified and is distributed under the \"MgOpen\" name.\n\nThe Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.\n\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL MAGENTA OR PERSONS OR BODIES IN CHARGE OF ADMINISTRATION AND MAINTENANCE OF THE FONT SOFTWARE BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.\n";
 
@@ -75,9 +76,9 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  }
  box(-42,1.55,-2.99,1.65,3,.12,0x653842);
  for(const s of [-1,1])for(let j=0;j<4;j++)box(-42+s*.38,.48+j*.68,-2.916,.59,.51,.025,0xd0e0df,0,.1,.25);
- for(const x of [-44.3,-39.7]){
-  box(x,4.8,-3.18,.5,.5,.08,0x293d35);
-  ball(x,4.85,-3.1,.13,.14,.08,0xe7d999);
+ for(const a of [-.74,-.25,.25,.74]){
+  const x=-42+Math.sin(a)*2.21,z=-5.22+Math.cos(a)*2.21;
+  ball(x,4.8,z,.18,.2,.13,0x293d35,a);ball(x,4.77,z+.1,.105,.12,.08,0xe7d999,a);
  }
  for(const [i,a] of [-.58,-.2,.2,.58].entries())raisedText('GAME'[i],-42+Math.sin(a)*2.42,6.0,-5.22+Math.cos(a)*2.42,.66,.55,0xaa8262,a);
  for(const s of [-1,1]){
@@ -101,6 +102,11 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  clock(-42,11.2,-44.75,.6);
  // Museum: central pediment and six columns, long flanking galleries.
  box(-42,5.2,-105,36,10.4,20,stone);
+ // The observed museum approach has warm paving and planted margins.
+ box(-42,.068,-83.9,17,.018,8.1,0xb7a078);
+ for(let x=-49.6;x<=-34.4;x+=1.25)box(x,.081,-83.9,.027,.009,8.1,0x817359);
+ for(let z=-87.8;z<=-80;z+=1.25)box(-42,.081,z,17,.009,.027,0x817359);
+ box(-42,2.6,-94.89,5,4.4,.08,0x354c4e);
  for(let i=0;i<5;i++)box(-42,.12+i*.1,-88.5-i*.92,16,.24+i*.2,1.2,trim);
  box(-42,7.9,-94,18,1,3.2,stone);
  for(const x of [-49.4,-46.4,-43.5,-40.5,-37.6,-34.6]){
@@ -224,7 +230,7 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  function draw(focus,t,dt=0){
   if(disposed||!focus?.p){root.visible=false;return;}
   root.visible=true;
-  if(focus.interior==='kame'&&focus.roomP&&!focus.table){
+  if(battleInteriors[focus.interior]&&focus.roomP&&!focus.table){
    interiorWorld??=createBattleCityInteriorWorld(root,{eco,reduced,baseAltitude:altitude});
    if(!activeInterior){for(const node of owned){exteriorVisibility.set(node,node.visible);node.visible=false;}}
    activeInterior=focus.interior;interiorWorld.draw(focus,t,hero);return;
@@ -278,11 +284,15 @@ export function createBattleCityWorld(scene,{eco=false,reduced=false}={}){
  const plane=new T.Plane(new T.Vector3(0,1,0),-(altitude+.05)),hit=new T.Vector3();
  function pick(ray){
   if(activeInterior)return interiorWorld.pick(ray);
-  const door=-2.99;
-  if(root.visible&&ray.origin.z>door&&ray.direction.z<0){
-   const face=new T.Plane(new T.Vector3(0,0,1),-door);
-   if(ray.intersectPlane(face,hit)&&Math.abs(hit.x+42)<.83&&hit.y>altitude+.05&&hit.y<altitude+3.05)return {battleCity:true,enter:'kame'};
+  let doorway=null,nearest=Infinity;
+  if(root.visible&&ray.direction.z<0)for(const door of battleCityDoorways){
+   if(ray.origin.z<=door.z)continue;
+   const face=new T.Plane(new T.Vector3(0,0,1),-door.z);
+   if(ray.intersectPlane(face,hit)&&Math.abs(hit.x-door.x)<door.width/2&&hit.y>altitude+door.low&&hit.y<altitude+door.high){
+    const gap=hit.distanceTo(ray.origin);if(gap<nearest&&!obstructed(door,ray.origin,hit)){doorway=door;nearest=gap;}
+   }
   }
+  if(doorway)return {battleCity:true,enter:doorway.id};
   if(!root.visible||!ray.intersectPlane(plane,hit)||!battleCityWalkable(hit,0))return null;
   const place=battleCityNearest(hit,3.2);
   return place?{battleCity:true,place:place.id,point:{x:place.x,z:place.z}}:{battleCity:true,point:{x:hit.x,z:hit.z}};

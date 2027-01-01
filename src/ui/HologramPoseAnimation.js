@@ -78,10 +78,19 @@ uniform vec4 uHologramPose;
 uniform vec4 uHologramLife;
 uniform vec4 uHologramAnchors;
 uniform vec2 uHologramShoulder;
+uniform vec3 uHologramJawPivot;
+uniform vec3 uHologramJawAxis;
 ${BODY_SHADER}
 mat3 hologramRotateZ(float angle) {
   float c = cos(angle), s = sin(angle);
   return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0);
+}
+mat3 hologramAxisAngle(vec3 axis, float angle) {
+  float c = cos(angle), s = sin(angle), t = 1.0-c;
+  float x = axis.x, y = axis.y, z = axis.z;
+  return mat3(t*x*x+c,t*x*y+s*z,t*x*z-s*y,
+    t*x*y-s*z,t*y*y+c,t*y*z+s*x,
+    t*x*z+s*y,t*y*z-s*x,t*z*z+c);
 }
 vec3 hologramMove(vec3 value, bool normalOnly) {
   if (hologramJoint > 5.5 && hologramJoint < 6.5) return value;
@@ -95,8 +104,8 @@ vec3 hologramMove(vec3 value, bool normalOnly) {
     pivot = vec3(0.43, 2.41, 0.0);
     jointRotation = hologramRotateX(uHologramPose.y);
   } else if (hologramJoint > 3.5 && hologramJoint < 4.5) {
-    pivot = vec3(0.0, uHologramAnchors.xy);
-    jointRotation = hologramRotateX(uHologramPose.w);
+    pivot = uHologramJawPivot;
+    jointRotation = hologramAxisAngle(uHologramJawAxis, uHologramPose.w);
   } else if (hologramJoint > 4.5 && hologramJoint < 5.5) {
     pivot = vec3(0.67, 2.37, 0.0);
     jointRotation = hologramRotateX(uHologramPose.y);
@@ -138,6 +147,8 @@ export function installHologramPoseRig(model, profile = {}) {
     : stance ? [stance.hingeY, stance.hingeZ, stance.shoulder, .42]
     : articulated.get(profile.id)?.pivots ?? [2.91, .56, .41, 1.96];
   const anchors = { value: new THREE.Vector4(...pivots) };
+  const jawPivot = { value: new THREE.Vector3(...(profile.jawFrame?.pivot ?? [0,pivots[0],pivots[1]])) };
+  const jawAxis = { value: new THREE.Vector3(...(profile.jawFrame?.axis ?? [1,0,0])).normalize() };
   let disposed = false;
   let generation = 0;
   function bind(material) {
@@ -146,11 +157,13 @@ export function installHologramPoseRig(model, profile = {}) {
       shader.uniforms.uHologramLife = life;
       shader.uniforms.uHologramAnchors = anchors;
       shader.uniforms.uHologramShoulder = shoulder;
+      shader.uniforms.uHologramJawPivot = jawPivot;
+      shader.uniforms.uHologramJawAxis = jawAxis;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${RIG_SHADER}`)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = hologramMove(transformed, false);')
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = hologramMove(objectNormal, true);');
     };
-    material.customProgramCacheKey = () => 'hologram-pose-v5';
+    material.customProgramCacheKey = () => 'hologram-pose-v6';
     return material;
   }
   const depth = bind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
@@ -185,7 +198,7 @@ export function installHologramPoseRig(model, profile = {}) {
     return true;
   }
   const rig = {
-    pose, life, profile, reset, dispose,
+    pose, life, profile, jawPivot, jawAxis, reset, dispose,
     begin() { if (disposed) return null; generation += 1; reset(); return generation; },
     isCurrent(token) { return !disposed && token === generation; },
     get disposed() { return disposed; }

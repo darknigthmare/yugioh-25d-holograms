@@ -50,6 +50,7 @@ import { SoloCampaignController } from './src/ui/SoloCampaignController.js';
 import { playableMission as getMission, playableDecks as buildMissionDecks, cityEntry, allVenues, CIRCUIT_KEY,
   readStoredCircuit, circuitFits, encodeCircuit, circuitRevision, canPlay, settle, rounds, techniques, hasFinish, badges,
   changePassage,passagePhase } from './src/content/StarCircuit.js';
+import { kingdomRecord } from './src/content/DuelistKingdom.js';
 import { locatorRecord } from './src/content/StarLocator.js';
 import { seriesProgress } from './src/content/StraitFinals.js';
 import { createCampaignDuelTracker } from './src/content/CampaignDuelTracker.js';
@@ -3512,9 +3513,9 @@ function updateUI(gameState) {
     campaignStatus.textContent='Club · '+clubMatch.trial.name+' · TCG Advanced';
     campaignStatus.title=clubMatch.trial.goal;
   } else if (campaignMission?.venue) {
-    const {heat,flight,locator,riding,shadow,soul,battleCity}=campaignMission.venue;
-    const stage=locator?'Tournoi de la ville · '+locator.label:soul?'Âme des cartes · Sauvetage':battleCity?'Domino · Exhibition TCG':shadow?'Jeux des Ombres · TCG':riding?.version?'Riding anime · Speed World'+(riding.version===2?' 2':''):riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
-    const counter=soul?soul.friendName:shadow?'Sept reliques':riding||battleCity?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
+    const {heat,flight,locator,riding,shadow,soul,battleCity,kingdom}=campaignMission.venue;
+    const stage=kingdom?'Royaume · TCG':locator?'Tournoi de la ville · '+locator.label:soul?'Âme des cartes · Sauvetage':battleCity?'Domino · Exhibition TCG':shadow?'Jeux des Ombres · TCG':riding?.version?'Riding anime · Speed World'+(riding.version===2?' 2':''):riding?'Exhibition à moto · TCG':flight?'Exhibition '+flight.round+'/3':heat?'Détroit '+heat.leg+'/2':rounds[campaignMission.venue.index];
+    const counter=kingdom?(kingdomRecord(circuit).stars||2)+'/10 ★':soul?soul.friendName:shadow?'Sept reliques':riding||battleCity?'Sans mise':locator?Math.max(1,locatorRecord(circuit).pieces.length)+'/6 cartes':circuit.stars+'/10 ★';
     campaignStatus.textContent = stage+' · '+campaignMission.title+' · '+counter
       +(locator?.double?' · 2 en jeu':locator?.index<5?' · 1 en jeu':cityTicket.stake?' · Mise '+cityTicket.stake+' ★':'');
     if(gameState.ridingState){const speed=gameState.ridingState;campaignStatus.textContent+=' · Compteurs : vous '+speed.player.count+' / adversaire '+speed.opponent.count;}
@@ -3522,7 +3523,7 @@ function updateUI(gameState) {
     const done=campaignTracker?.snapshot(gameState)?.[stat]>0;
     const earned=hasFinish(circuit,campaignMission.deck);
     if(!earned)campaignStatus.textContent+=' · '+action+(done?' ✓':' 0/1');
-    campaignStatus.title = (soul?'Libérer '+soul.friendName:battleCity||riding?'Exhibition sans mise':shadow?'Sept reliques':locator?'Localisation · '+counter:'Tournoi · '+circuit.fragments.length+'/6 fragments')+' · '+finish+
+    campaignStatus.title = (kingdom?'Royaume des Duellistes · '+counter:soul?'Libérer '+soul.friendName:battleCity||riding?'Exhibition sans mise':shadow?'Sept reliques':locator?'Localisation · '+counter:'Tournoi · '+circuit.fragments.length+'/6 fragments')+' · '+finish+
       (earned?' déjà obtenu':' · Gagnez après une Invocation '+action+'.');
   } else if (campaignMission) {
     const facts = campaignTracker?.snapshot(gameState) || {};
@@ -4830,6 +4831,9 @@ function persistActiveDuel(record, selection = null) {
   try {
     if (record) {
       const now = Date.now();
+      // Options and manual suspension pass the engine's live record directly.
+      // Keep the same format, scripts and team settings as Riding autosaves.
+      if (record === game._record && game.ridingIdentity) record = { ...record, riding: game.ridingIdentity };
       const text = encodeDuelSave({ record, turn: game.turnCount, mode: selectedGameMode, deck: currentSelectedDeckId,
         difficulty: selectedAiDifficulty, match: matchController?.serializeCheckpoint() ?? null,
         ...(activeCampaignMissionId ? { campaign: { id: activeCampaignMissionId, resultId: campaignResultId, ...cityTicket } } : {}),
@@ -5969,7 +5973,7 @@ function handleGameOver(resultOrWinner, legacyDetails = null) {
 
   cityReturn.classList.toggle('hidden', !cityTicket&&!clubMatch);
   const place=cityEntry(activeCampaignMissionId)?.venue;
-  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.soul?'RETOUR AU SOUVENIR':place?.battleCity?'RETOUR À DOMINO':place?.shadow?'RETOUR AUX OMBRES':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
+  cityReturn.textContent=clubMatch?'RETOUR AU CLUB':place?.kingdom?'RETOUR AU ROYAUME':place?.soul?'RETOUR AU SOUVENIR':place?.battleCity?'RETOUR À DOMINO':place?.shadow?'RETOUR AUX OMBRES':place?.locator?'RETOUR AU TOURNOI':place?.flight?'RETOUR À BORD':place?.heat?.island?'RETOUR AUX ÎLES':'RETOUR EN VILLE';
   restartBtn.classList.toggle('hidden', Boolean(cityTicket||clubMatch));
   document.getElementById('btn-result-story').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));
   document.getElementById('btn-result-campaign').classList.toggle('hidden', !activeCampaignMissionId || Boolean(cityTicket));

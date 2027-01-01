@@ -13,7 +13,8 @@ import './StarDuelArenaVisit.css';
 import { ridingVisit } from './StarRidingVisit.js';
 import { nativeTagVisit } from './NativeTagVisit.js';
 import './StarRiding.css';
-import { ridingSite,nativeRidingSites,shadowSite,soulSites,battleCitySites } from '../content/StarCircuit.js';
+import {kingdomRecord,kingdomStakes} from '../content/DuelistKingdom.js';
+import { ridingSite,nativeRidingSites,shadowSite,soulSites,battleCitySites,kingdomSites } from '../content/StarCircuit.js';
 import { cyclePanel,cycleTime,cycleChange,saveCycle } from './CampaignCycle.js';
 import { cityCycleKey } from './StarClimate.js';
 import { cinemaPanel,applyCinema } from './CampaignCinema.js';
@@ -162,6 +163,7 @@ export function startCity(root,state,result,actions){
     challenge:id=>{const site=battleCitySites.find(s=>s.battleCity.place===id);if(site)prepare(site);},onSoul:id=>souls.enter(id)});
   const resumeBattle=place=>{if(battleCity.state)battleCity.command('bc-resume',view);else battleCity.enter(place);};
   const souls=soulCardVisit({show,walk,back:()=>resumeBattle(),button,layer,has3D:()=>!!stage,readCircuit:()=>state,soundOn:()=>scenery.enabled,
+    enterKingdom:id=>{const site=kingdomSites.find(v=>v.kingdom.id===id);if(site&&unlocked(state,site))prepare(site);},
     challenge:({captiveId})=>{const site=soulSites.find(s=>s.soul.id===captiveId);if(site)prepare(site);}});
   const indoor=()=>view==='concourse'||view==='skydeck'||view==='shop'||view==='arena'||view==='shadow'||view==='battle-city';
   const driving=()=>view==='sea'||indoor();
@@ -264,6 +266,7 @@ export function startCity(root,state,result,actions){
     if(completed&&!alert.textContent)alert.textContent='Parcours terminé · '+completed.title;
   }
   function film(v=null,memory=null){
+    if(v?.kingdom){souls.kingdom(memory?.summary,memory);return;}
     if(v?.locator){locator.receipt(v,result?.summary,memory);return;}
     if(v?.flight){flight.salute(v,memory);return;}
     if(v?.heat){lightShow(v.heat,memory);return;}
@@ -320,7 +323,7 @@ export function startCity(root,state,result,actions){
       ${destinationMenu(stopsForPlan,route,!!stage)}
       </div></div>
       <nav>${button('trails','Parcours','primary')}${button('valley-map','Vallée des Terrains')}${button('club','Club de Duel')}${button('stations','Gare · '+railZone(state.spot).title)}${button('workshop','Atelier du gant')}${stage?button('walk','Retour'):button('exit','Quitter')}</nav>
-      <nav>${button('bc-enter','Battle City · Domino','primary')}${button('souls','Âme des cartes · Sauvetages')}${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${button('tag','Tag · Quatre participants')}${button('gazer','Duel Gazer · AR')}${button('shadow','Jeux des Ombres · Reliques')}${streets.link()}</nav>
+      <nav>${button('bc-enter','Battle City · Domino','primary')}${button('soul-kingdom','Royaume des Duellistes')}${button('souls','Âme des cartes · Sauvetages')}${locator.link()}${button('air-port','Dirigeable du tournoi')}${button('museum-stone','Musée · La stèle')}${button('aquarium','Aquarium')}${button('equipment','Équipements de Duel')}${button('arena-enter','Arène et cockpits')}${button('ride-enter','Circuit de Duel à moto')}${button('tag','Tag · Quatre participants')}${button('gazer','Duel Gazer · AR')}${button('shadow','Jeux des Ombres · Reliques')}${streets.link()}</nav>
       ${schoolStops(state)}
       <section id="city-area-0"><h3>Centre · Tournoi des dix étoiles</h3>
         <div class="city-stops">${stops(venues)}</div>
@@ -358,7 +361,7 @@ export function startCity(root,state,result,actions){
       <h2>Cérémonies</h2>
       <p>${films.length?'Les projections conservent les gains du Duel. Votre tournoi actuel reste inchangé.':'Gagnez un Duel pour revoir sa cérémonie ici.'}</p>
       <div class="city-stops">${films.slice(first,first+size).map((m,i)=>`<button data-city="replay-${first+i}">
-        <small>Duel ${m.round} · ${m.locator?m.locator.pieces.length+'/6 cartes':'+'+m.gain+' ★ · '+m.stars+'/10'}</small><strong>${m.venue.title}</strong>
+        <small>Duel ${m.round} · ${m.kingdom?'Royaume · '+m.kingdom.stars+'/10 ★':m.locator?m.locator.pieces.length+'/6 cartes':'+'+m.gain+' ★ · '+m.stars+'/10'}</small><strong>${m.venue.title}</strong>
         <span>${techniques[m.finish]?.finish||'Cuir d’origine'}${m.legacy?' · estimé':''}</span></button>`).join('')}</div>
       ${films.some(m=>m.legacy)?'<p>Pour les anciennes parties, la finition est estimée à partir des déblocages.</p>':''}
       <nav>${first?button('recent','Plus récentes'):''}${first+size<films.length?button('older','Plus anciennes'):''}
@@ -493,38 +496,45 @@ export function startCity(root,state,result,actions){
   // The airship lends six Decks from round one. A borrowed Deck must not
   // become a locked rematch Deck in the ground tournament notebook.
   let airDeck;
-  const loan=v=>v?.flight||v?.locator||v?.riding||v?.shadow||v?.soul||v?.battleCity;
+  const loan=v=>v?.kingdom||v?.flight||v?.locator||v?.riding||v?.shadow||v?.soul||v?.battleCity;
   const selectedDeck=v=>loan(v)?airDeck:state.deck;
   function prepare(v){
-    const free=loan(v)||v.heat||state.semi||v.index>=6;
+    const glove=v.kingdom?kingdomRecord(state):null;
+    const free=glove?v.kingdom.playoff!==null:loan(v)||v.heat||state.semi||v.index>=6;
+    const wagers=glove?kingdomStakes(glove,v.kingdom):[1,2],balance=glove?(glove.stars||2):state.stars;
     const available=venueDecks(state,v);
-    if(loan(v)){airDeck??=state.deck;if(!available.some(([id])=>id===airDeck))airDeck=available[0][0];stake=0;}
+    if(loan(v)){airDeck??=state.deck;if(!available.some(([id])=>id===airDeck))airDeck=available[0][0];stake=free?0:wagers.includes(stake)?stake:1;}
     else if(!available.some(([id])=>id===state.deck))state.deck=available[0][0];
     const selected=selectedDeck(v);
     const terrain=v.terrain||v.valley;
-    show('prepare',`<section class="city-sheet"><small>${v.title} / ${v.locator?locator.count()+'/6 cartes':loan(v)?'Sans mise':state.stars+' ★ en poche'}</small>
+    show('prepare',`<section class="city-sheet"><small>${v.title} / ${glove?'Royaume · '+balance+'/10 ★':v.locator?locator.count()+'/6 cartes':loan(v)?'Sans mise':state.stars+' ★ en poche'}</small>
       <h2>${v.opponent.opponentName}</h2><p>${v.opponent.opponentPlan}</p>
       ${terrain?`<div class="valley-sign"><img src="${terrain.src}" alt=""><div><h3>${terrain.title}</h3>
       <p>Trois exemplaires dans le Deck adverse. L’effet s’applique uniquement si la Magie de Terrain est activée et résolue.</p></div></div>`:''}
       <fieldset><legend>Votre Deck · ${v.riding?.version?'Riding anime · MR1':'TCG strict'}</legend>${available.map(([deck,name,info])=>`<label><input type="radio" name="city-deck" value="${deck}" ${selected===deck?'checked':''}><span><b>${name}</b> · ${info}</span></label>`).join('')}</fieldset>
       <p data-prize aria-live="polite"></p>
-      ${v.locator?.index<5?`<p>${locator.wager(v)}</p>`:free?'<p>Sans mise. Votre qualification est conservée.</p>':`<fieldset><legend>Étoiles en jeu</legend><div class="city-bets">
-        ${[1,2].map(n=>`<label><input name="stake" type="radio" value="${n}" ${n===stake?'checked':''} ${state.stars<n?'disabled':''}> ${n} ★</label>`).join('')}</div>
+      ${v.locator?.index<5?`<p>${locator.wager(v)}</p>`:glove&&free?'<p>Sans mise. '+(v.kingdom.id==='pegasus'?'Le défi reste ouvert en cas de défaite.':'Une défaite au château entraîne l’élimination.')+'</p>':free?'<p>Sans mise. Votre qualification est conservée.</p>':`<fieldset><legend>Étoiles en jeu</legend><div class="city-bets">
+        ${wagers.map(n=>`<label><input name="stake" type="radio" value="${n}" ${n===stake?'checked':''}  ${balance<n?'disabled':''}> ${n} ★</label>`).join('')}</div>
         <p data-risk></p></fieldset>`}
-      <p>${cityEntry(encounterId(v,selected)).firstPlayerId==='opponent'?'L’adversaire commence.':'Vous commencez.'} ${v.locator?.label||(v.flight?'Exhibition '+v.flight.round+'/3':v.heat?v.heat.series:legend(state,v))}.</p>
+      <p>${cityEntry(encounterId(v,selected)).firstPlayerId==='opponent'?'L’adversaire commence.':'Vous commencez.'} ${glove?'Règles TCG du jeu · Rencontre adaptée':v.locator?.label||(v.flight?'Exhibition '+v.flight.round+'/3':v.heat?v.heat.series:legend(state,v))}.</p>
       ${stage?cameraPanel(window):''}
       <nav>${button('duel','Lancer le Duel','primary')}${button('talk','Retour')}</nav></section>`,v);
     describeRisk();
     describePrize();
   }
   function describePrize(){
-    const deck=selectedDeck(focus);
+    const deck=cityEntry(encounterId(focus,selectedDeck(focus))).deck;
     const {action,finish}=techniques[deck];
     $('[data-prize]').textContent=hasFinish(state,deck)?'Finition acquise · '+finish:
       'Bonus facultatif · Gagnez après une Invocation '+action+' pour obtenir la finition « '+finish+' ».';
   }
   function describeRisk(){
     const el=$('[data-risk]');
+    if(el&&focus?.kingdom){
+      const stars=kingdomRecord(state).stars||2;
+      el.textContent='Victoire → '+(stars+stake)+' ★ au Royaume. Défaite → '+(stars===stake?'élimination.':(stars-stake)+' ★.');
+      return;
+    }
     if(el)el.textContent='Victoire → '+Math.min(10,state.stars+stake)+' ★. Défaite → '+
       (stake===state.stars?'gant vide, retour à 2 ★ et perte des fragments.':(state.stars-stake)+' ★.');
   }
@@ -607,7 +617,7 @@ export function startCity(root,state,result,actions){
     if(view==='chains'){school.menu(focus);return;}
     if(view==='combos'){school.menu(bench.court());return;}
     if(!state||view==='walk'||(!stage&&view==='map')) actions.back();
-    else if(view==='prepare'){if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);}
+    else if(view==='prepare'){if(focus?.kingdom)souls.kingdom();else if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);}
     else walk();
   }
   function restore(next){
@@ -861,7 +871,7 @@ export function startCity(root,state,result,actions){
       case 'map':plan();break;
       case 'account':account();break;
       case 'prepare':prepare(focus);break;
-      case 'talk':if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);break;
+      case 'talk':if(focus?.kingdom)souls.kingdom();else if(focus?.soul)souls.enter(focus.soul.id);else if(focus?.battleCity)resumeBattle(focus.battleCity.place);else if(focus?.shadow)shadow.enter();else if(focus?.riding)riding.enter();else talk(focus);break;
       case 'action':interact();break;
       case 'invite':invite();break;
       case 'target':if(destination)interact();else travel(objective());break;
@@ -1078,11 +1088,11 @@ export function startCity(root,state,result,actions){
   };
   if(!state){account();return session;}
   const v=cityEntry(result?.id)?.venue;
-  if(loan(v))airDeck=cityEntry(result.id).deck;
+  if(loan(v))airDeck=cityEntry(result.id).choice??cityEntry(result.id).deck;
   // The player can explore elsewhere while a Duel is suspended. Stage
   // its result at the actual venue, without moving nearby duelists or
   // overwriting the saved position for an archive replay.
-  if(v&&!v.riding&&!v.shadow&&!v.battleCity&&!v.soul&&distance(state.spot,v)>3.15){
+  if(v&&!v.kingdom&&!v.riding&&!v.shadow&&!v.battleCity&&!v.soul&&distance(state.spot,v)>3.15){
     state.spot=gate(v);
     save();
   }
@@ -1090,7 +1100,8 @@ export function startCity(root,state,result,actions){
     stage=createCityStage(canvas,state,reduced,undefined,undefined,footfall);
   }catch(error){console.warn('Cité 3D indisponible, passage au plan interactif.',error);}
   if(!stage){
-    if(v?.soul)souls.enter(v.soul.id);
+    if(v?.kingdom)souls.kingdom(result.summary);
+    else if(v?.soul)souls.enter(v.soul.id);
     else if(v?.battleCity)battleCity.enter(v.battleCity.place);
     else if(v?.shadow)shadow.enter();
     else if(v?.riding)riding.enter();
@@ -1418,7 +1429,8 @@ export function startCity(root,state,result,actions){
     }
     frame=requestAnimationFrame(animate);
   }
-  if(v?.soul)souls.enter(v.soul.id);
+  if(v?.kingdom)souls.kingdom(result.summary);
+  else if(v?.soul)souls.enter(v.soul.id);
   else if(v?.battleCity)battleCity.enter(v.battleCity.place);
   else if(v?.shadow)shadow.enter();
   else if(v?.riding)riding.enter();

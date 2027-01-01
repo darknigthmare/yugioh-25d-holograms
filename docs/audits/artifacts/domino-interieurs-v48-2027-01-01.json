@@ -1,0 +1,139 @@
+{
+  "scope": {
+    "priorityInteriors": {
+      "accessible": 3,
+      "requested": 4,
+      "percent": 75,
+      "completed": [
+        "kame",
+        "museum",
+        "kaibacorp"
+      ],
+      "remaining": "Aquarium interior not documented"
+    },
+    "publicSpaces": {
+      "accessible": 4,
+      "includesOutdoor": "Ocean World island"
+    },
+    "visualFidelityPercentage": null
+  },
+  "unit": {
+    "passed": 12,
+    "orderedRoomPairs": 111,
+    "guidedSteps": 21,
+    "exteriorPairs": 49,
+    "finalLog": "/workspace/v48-qa/domino/ishizu-height-unit.log"
+  },
+  "realSourceUI": [
+    {
+      "width": 390,
+      "height": 820,
+      "rooms": [
+        {
+          "id": "museum",
+          "stations": 5,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "kaibacorp",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "aquarium",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        }
+      ],
+      "preserved": true,
+      "passed": true,
+      "errors": []
+    },
+    {
+      "width": 742,
+      "height": 390,
+      "rooms": [
+        {
+          "id": "museum",
+          "stations": 5,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "kaibacorp",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        },
+        {
+          "id": "aquarium",
+          "stations": 4,
+          "firstPerson": true,
+          "drag": true,
+          "doorReturn": true,
+          "reentryEscape": true
+        }
+      ],
+      "preserved": true,
+      "passed": true,
+      "errors": []
+    }
+  ],
+  "blockedSurfaceAcquisition": {
+    "images": [
+      "https://img.yugipedia.com/0/09/Tablet-of-Lost-Memories.jpg",
+      "https://img.yugipedia.com/6/61/Oceanworldsign.png"
+    ],
+    "filesWritten": 0,
+    "retried": false,
+    "reason": "Persistent copies rejected by automatic approval review due to consultation-only restriction"
+  },
+  "limits": [
+    "Museum relief and original Ocean World poster absent",
+    "Room dimensions and unseen surfaces estimated",
+    "Chromium SwiftShader, no physical phone performance claim"
+  ],
+  "compiledProof": "domino-compiled-v48-2027-01-01.json",
+  "ishizuMuseumHeight": {
+    "publishedMetres": 1.67,
+    "observedProfile": {
+      "url": "https://yugipedia.com/wiki/Ishizu_Ishtar",
+      "permanentUrl": "https://yugipedia.com/index.php?title=Ishizu_Ishtar&oldid=6007679",
+      "revision": 6007679,
+      "revisionTimestamp": "2026-10-05T17:30:15Z",
+      "consultedUtc": "2027-01-01T12:29:39.133045+00:00",
+      "profileLines": [
+        "| height                 = 167 cm"
+      ],
+      "numberOccurrences": [
+        "| height                 = 167 cm"
+      ],
+      "valueMetres": 1.67,
+      "primarySourceCitedBesideHeight": false,
+      "otherWiki": "https://yugioh.fandom.com/wiki/Ishizu_Ishtar returned HTTP 402",
+      "method": "Text only; no image requests or captures"
+    },
+    "scope": "Museum instance only; shared model unchanged",
+    "primaryOfficialHeightVerified": false,
+    "unit": {
+      "passed": 12,
+      "heightToleranceMetres": 0.001,
+      "feetWorldY": 768.05,
+      "log": "/workspace/v48-qa/domino/ishizu-height-unit.log"
+    }
+  },
+  "finalCompiledProof": "domino-compiled-final-v48-2027-01-01.json"
+}

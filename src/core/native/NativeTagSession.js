@@ -78,6 +78,33 @@ export function readTagSave(text){
   return saved;
 }
 
+// Public protocol events only. Never copy a selection prompt, card identity,
+// hand contents, hidden zone sequence or the unconfirmed summon attempt.
+export function tagPublicEvent(m,M){
+  switch(m.type){
+    case M.SUMMONED:return 'Invocation Normale confirmée';
+    case M.SPSUMMONED:return 'Invocation Spéciale confirmée';
+    case M.FLIPSUMMONED:return 'Invocation Flip confirmée';
+    case M.ATTACK:return 'Attaque déclarée';
+    case M.ATTACK_DISABLED:return 'Attaque annulée';
+    case M.DAMAGE_STEP_START:return 'Début de la Damage Step';
+    case M.DAMAGE_STEP_END:return 'Fin de la Damage Step';
+    case M.BECOME_TARGET:return 'Ciblage déclaré';
+    case M.CHAINING:return 'Maillon '+m.chain_size+' · Activation';
+    case M.CHAIN_NEGATED:return 'Maillon '+m.chain_size+' · Activation annulée';
+    case M.CHAIN_DISABLED:return 'Maillon '+m.chain_size+' · Effet annulé';
+    case M.CHAIN_SOLVED:return 'Maillon '+m.chain_size+' · Traitement terminé';
+    case M.DAMAGE:
+    case M.PAY_LPCOST:
+    case M.RECOVER:{
+      if(![0,1].includes(m.player)||!Number.isInteger(m.amount)||m.amount<0)return null;
+      const label=m.type===M.PAY_LPCOST?'Coût payé':m.type===M.RECOVER?'Gain':'Dommages';
+      return 'Équipe '+(m.player+1)+' · '+label+' · '+m.amount+' LP';
+    }
+    default:return null;
+  }
+}
+
 class NativeTagSession{
   constructor(runtime,resources,record){
     this.runtime=runtime;this.resources=resources;this.record=record;
@@ -98,7 +125,9 @@ class NativeTagSession{
         if(m.type===M.NEW_TURN){this.turn++;this.turnTeam=m.player;this.publicEvents.push('Tour '+this.turn+' · '+tagSeatName(m.player*2+this.active[m.player]));}
         if(m.type===M.NEW_PHASE)this.phase=m.phase;
         if(m.type===M.WIN){this.winner=m.player===0||m.player===1?m.player:'draw';this.reason=m.reason;}
-        if([M.SUMMONED,M.SPSUMMONED,M.CHAIN_SOLVED,M.DAMAGE,M.RECOVER].includes(m.type))this.publicEvents.push(M[m.type]??String(m.type));
+        const line=tagPublicEvent(m,M);
+        if(line)this.publicEvents.push(line);
+        if(this.publicEvents.length>12)this.publicEvents.shift();
       }
       if(d.errors.length)throw new Error('Erreur Lua du format Tag.');
       if(batch.status===S.END)return;

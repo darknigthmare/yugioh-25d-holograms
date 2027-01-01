@@ -1,0 +1,122 @@
+{
+  "width": 1280,
+  "presentationOnly": true,
+  "lifeStyles": [
+    {
+      "id": "tcg",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 134.390625,
+          "height": 46.5,
+          "fit": "0.8"
+        },
+        {
+          "width": 134.390625,
+          "height": 46.5,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "dm",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 113.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        },
+        {
+          "width": 113.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "gx",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 109.1875,
+          "height": 44.5,
+          "fit": "0.8"
+        },
+        {
+          "width": 109.1875,
+          "height": 44.5,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "5ds",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 108.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        },
+        {
+          "width": 108.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "zexal",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 107.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        },
+        {
+          "width": 107.6875,
+          "height": 44.5,
+          "fit": "0.8"
+        }
+      ]
+    },
+    {
+      "id": "dm-tv",
+      "nativeLP": [
+        "16000",
+        "16000"
+      ],
+      "frames": [
+        {
+          "width": 100,
+          "height": 77.59375,
+          "fit": "0.8"
+        },
+        {
+          "width": 100,
+          "height": 77.59375,
+          "fit": "0.8"
+        }
+      ]
+    }
+  ],
+  "nativeLPUnchanged": true,
+  "errors": []
+}

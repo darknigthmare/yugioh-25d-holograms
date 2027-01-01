@@ -149,7 +149,7 @@ const layout = `
 
 function preview(node, row, full = false, key) {
   node.replaceChildren();
-  if (row.front) {
+  if (sourceOf(row) === 'front') {
     const img = document.createElement('img');
     img.src = full ? row.front : row.thumb;
     img.alt = '';
@@ -196,7 +196,6 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
   $('coverage').textContent = fmt(cards.filter(row => row.identity?.cid).length) + ' entrées reliées à Konami · '
     + fmt(cards.filter(row => row.identity?.fr).length) + ' noms en français · '
     + fmt(cards.filter(row => row.identity?.announced).length) + ' titres annoncés';
-  const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
   let page = 0, selected, matches, controller, busy = false, closed = false;
   let findings = null;
   let currentPrint;
@@ -269,6 +268,7 @@ export function openLibrary(root, resources, toolkit, { close, addCard, deck, up
     $('delta').textContent = lines?.join('\n') || '';
   }
   function counts() {
+    const included = cards.filter(item => ['front','bundled'].includes(sourceOf(item))).length;
     const personal = cards.filter(row => sourceOf(row) === 'personal').length;
     const total = included + personal;
     $('check').hidden = !personal || !storageReady;

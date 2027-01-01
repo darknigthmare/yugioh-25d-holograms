@@ -138,8 +138,12 @@ export function locatorVisit({state,show,travel,walk,button,has3D,flight,archive
     show('locators',`<section class="city-sheet locator-panel">
       <div class="locator-screen">${projection(record)}
         <div class="locator-readout"><b>${n} / 6</b>Localisation</div></div>
-      <section><small>Tournoi de la ville　 /　 Édition ${record.eliminations+1}</small>
+      <section><small>Battle City · Tournoi de la ville　 /　 Édition ${record.eliminations+1}</small>
         <h2>${complete?'Titre remporté':n<6?'Cartes de localisation':paused?'Les quatre nacelles':available[0].locator.label}</h2><p>${guide}</p>
+        <details><summary>Règles adaptées de Battle City</summary>
+          <p>Une carte de localisation au départ. Six cartes ouvrent les quarts de finale. La carte rare du perdant reste dans sa collection. Une égalité conserve la mise.</p>
+          <p>Au Royaume des Duellistes, tu mises des étoiles sur un gant séparé.</p>
+          <nav>${button('soul-kingdom','Royaume des Duellistes')}</nav></details>
         <div class="locator-links">
           ${seeding&&!draw?.length?`<button data-city="lift-open"><span>Classement · 4 duellistes</span>
             <b>${paused?'Reprendre les nacelles':'Jouer sur les nacelles'}</b><i aria-hidden="true">→</i></button>`:''}

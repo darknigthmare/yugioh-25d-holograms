@@ -4,6 +4,8 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { WILDLIFE_PROFILES } from '../src/ui/HologramWildlifeProfiles.js';
+import { PEGASUS_MODEL_PROFILES } from '../src/ui/HologramPegasusModels.js';
+import { RIDING_MODEL_PROFILES } from '../src/ui/HologramRidingModels.js';
 import { createHologramMonsterModel } from '../src/ui/HologramMonsterModels.js';
 import { createHologramPoseAnimation, HOLOGRAM_JOINTS as J, resolveHologramPartJoint } from '../src/ui/HologramPoseAnimation.js';
 import {
@@ -14,6 +16,7 @@ import { createNativeCardTemplate, createNativeTcgCardTemplate } from '../src/co
 import { loadNativeAuditInputs } from '../scripts/native-field-audit-inputs.mjs';
 
 const entries = Object.entries(WILDLIFE_PROFILES);
+const reviewedReplacements = { ...PEGASUS_MODEL_PROFILES, ...RIDING_MODEL_PROFILES };
 function dispose(model) {
   for (const mesh of model.children) { mesh.geometry.dispose(); mesh.material.dispose(); }
   assert.equal(model.userData.poseRig.disposed, true);
@@ -206,29 +209,32 @@ test('each new sculpture has its own canonical key, vertex layout and public com
   const seen = new Map();
   let references = 0;
   for (const [id, profile] of entries) {
+    const current = reviewedReplacements[id] || profile;
     assert.ok(SUPPORTED_HOLOGRAM_MODEL_IDS.includes(id), id);
-    assert.ok(Object.isFrozen(profile));
-    assert.deepEqual(resolveHologramMonsterProfile({ id: id.padStart(8, '0') }), profile);
-    assert.equal(resolveCombatVisualProfile({ kind: 'attack', card: { id } }).id, profile.attack);
+    assert.ok(Object.isFrozen(profile) && Object.isFrozen(current));
+    assert.deepEqual(resolveHologramMonsterProfile({ id: id.padStart(8, '0') }), current);
+    assert.equal(resolveCombatVisualProfile({ kind: 'attack', card: { id } }).id, current.attack);
     const model = createHologramMonsterModel({
       id: Number(id),
       get name() { throw Error('Names are not geometry inputs'); },
       get imageUrl() { throw Error('No remote images'); }
     });
     try {
-      assert.equal(model.userData.profile.id, profile.id);
-      assert.equal(model.userData.visualBasis, profile.referenceArt ? 'card-reference' : 'card-motif');
-      if (profile.referenceArt) {
+      assert.equal(model.userData.profile.id, current.id);
+      assert.equal(model.userData.visualBasis, current.referenceArt ? 'card-reference' : 'card-motif');
+      if (current.referenceArt) {
         references++;
-        assert.equal(model.userData.referenceArt, profile.referenceArt);
-        assert.ok(existsSync(new URL('../public' + profile.referenceArt, import.meta.url)));
+        assert.equal(model.userData.referenceArt, current.referenceArt);
+        assert.ok(existsSync(new URL('../public' + current.referenceArt, import.meta.url)));
       }
       const key = fingerprint(model);
       assert.ok(!seen.has(key), id + ' duplicates ' + seen.get(key));
       seen.set(key, id);
     } finally { dispose(model); }
   }
-  assert.equal(references, 17);
+  assert.equal(Object.keys(reviewedReplacements).length, 18);
+  assert.ok(Object.keys(reviewedReplacements).every(id => Object.hasOwn(WILDLIFE_PROFILES, id)));
+  assert.equal(references, 35);
 });
 
 test('every monster in sealed products renders with individual geometry', () => {
@@ -255,7 +261,7 @@ for (const group of new Set(entries.map(([, p]) => p.wildlifeGroup))) {
           const { partNames, triangleCount, poseRig } = model.userData;
           assert.equal(partNames.includes('defense-barrier'), defense);
           assert.equal(partNames.includes('projection-link-arrow-1'), Boolean(profile.digital));
-          assert.ok(model.children.length <= 5 && triangleCount > 0 && triangleCount <= 10000, id);
+          assert.ok(model.children.length <= 5 && triangleCount > 0 && triangleCount <= (reviewedReplacements[id] ? 80000 : 10000), id);
           const bounds = new Box3().setFromObject(model);
           assert.ok(bounds.min.x >= -1.125 && bounds.max.x <= 1.125, id);
           assert.ok(bounds.min.z >= -1.125 && bounds.max.z <= 1.125, id);
@@ -280,7 +286,7 @@ for (const group of new Set(entries.map(([, p]) => p.wildlifeGroup))) {
               }
             }
           }
-          assert.ok(bytes < 1.5e6);
+          assert.ok(bytes < (reviewedReplacements[id] ? 10e6 : 1.5e6));
           const before = fingerprint(model);
           const pose = createHologramPoseAnimation(model, { kind: 'attack' });
           assert.ok(pose.update(.32));

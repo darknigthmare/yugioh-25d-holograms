@@ -2,6 +2,7 @@ import { resolveDuelSoundCue, synthesizeDuelSound } from './ui/DuelSoundCues.js'
 import { activationKinds, playActivationNotes } from './ui/SpellTrapEffects.js';
 import { synthesizeAttack } from './ui/AttackSounds.js';
 import { synthesizeSummon } from './ui/SummonSounds.js';
+import {prepareRecordedDuelSfx,playRecordedDuelSfx} from './ui/RecordedDuelSfx.js';
 
 let audioCtx = null;
 let humNode = null;
@@ -193,7 +194,9 @@ export function playDuelCue(event) {
     if (!ctx) return null;
     // Separate short motifs emitted in the same synchronous native batch.
     const delay = Math.min(recentCues.size - 1, 5) * .027;
-    synthesizeDuelSound(ctx, pannedOutput(ctx, cue.pan), cue, ctx.currentTime + delay);
+    void prepareRecordedDuelSfx(ctx);
+    const output=pannedOutput(ctx,cue.pan);
+    if(!playRecordedDuelSfx(ctx,output,cue))synthesizeDuelSound(ctx,output,cue,ctx.currentTime+delay);
     return cue.id;
   } catch { return null; }
 }

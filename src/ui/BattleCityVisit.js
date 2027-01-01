@@ -4,7 +4,7 @@ import {battleCityPlaces as places,battleCityEntrance,battleCityTarget,battleCit
 export function battleCityVisit({show,walk,button,layer,has3D,challenge,onPlace=()=>{},onSoul=()=>{},reduced=false}){
  let state=null,lastNearby='';
  const actions=place=>`<h3>${place.title}</h3><details class="bc-history"><summary>Repères dans la série</summary><p>${place.text}</p><p class="bc-detail">${place.detail}</p></details>
-  <nav>${button('bc-look','Observer le lieu')}${battleInteriors[place.id]?button('bc-enter-room','Entrer dans la boutique','primary'):''}${place.duel?button('bc-duel','Exhibition TCG sur ce lieu','primary'):''}
+  <nav>${button('bc-look','Observer le lieu')}${battleInteriors[place.id]?button('bc-enter-room',battleInteriors[place.id].entryLabel,'primary'):''}${place.duel?button('bc-duel','Exhibition TCG sur ce lieu','primary'):''}
   ${place.id==='kame'?button('bc-soul-solomon','Souvenir de Solomon'):place.id==='kaibacorp'?button('bc-soul-kaiba','Souvenir de Seto')+button('bc-soul-mokuba','Souvenir de Mokuba'):''}</nav>`;
  function render(){
   if(state.interior){renderRoom();return;}
@@ -22,9 +22,9 @@ export function battleCityVisit({show,walk,button,layer,has3D,challenge,onPlace=
  function renderRoom(){
   const room=battleInteriors[state.interior],selected=room.stations.find(s=>s.id===state.roomSelection);
   show('battle-city',`<section class="bc-visit" data-interior="${room.id}" aria-label="${room.title}">
-   <header><div><small>Domino · Boutique de Solomon</small><h2>${room.title}</h2></div>${button('bc-room-leave','Rue de Domino')}</header>
-   <details class="bc-guide"><summary>Explorer la boutique</summary><nav aria-label="Repères de la boutique">${room.stations.map(s=>button('bc-room-go-'+s.id,s.title)).join('')}</nav></details>
-   <footer><p data-bc-room-status role="status">${selected?.title||'Entrée de la boutique'}</p><div data-bc-room-info>${!has3D()?'<p>Plan de visite · rendu 3D indisponible.</p>':''}${selected?'<h3>'+selected.title+'</h3><p>'+selected.text+'</p>':'<p>'+room.description+'</p>'}</div>
+   <header><div><small>Domino · ${room.subtitle}</small><h2>${room.title}</h2></div>${button('bc-room-leave','Rue de Domino')}</header>
+   <details class="bc-guide"><summary>Explorer le lieu</summary><nav aria-label="Repères du lieu">${room.stations.map(s=>button('bc-room-go-'+s.id,s.title)).join('')}</nav></details>
+   <footer><p data-bc-room-status role="status">${selected?.title||(room.id==='kame'?'Entrée de la boutique':'Arrivée dans le lieu')}</p><div data-bc-room-info>${!has3D()?'<p>Plan de visite · rendu 3D indisponible.</p>':''}${selected?'<h3>'+selected.title+'</h3><p>'+selected.text+'</p>':'<p>'+room.description+'</p>'}</div>
    <nav>${button('bc-action','Examiner · E')}<button data-city="bc-view" aria-pressed="${state.roomP.first}">${state.roomP.first?'Vue extérieure':'Vue subjective · V'}</button>${button('bc-walk','Marcher')}${button('bc-room-look','Observer de près')}</nav>
    <small>ZQSD / WASD / flèches · V changer de vue · toucher un meuble pour le rejoindre</small></footer>
    </section><div class="sea-stick bc-stick" aria-hidden="true"><i></i></div>`,state);

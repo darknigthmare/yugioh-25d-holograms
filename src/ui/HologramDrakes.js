@@ -6,6 +6,13 @@ const {sin,cos,abs,PI}=Math;
 const {lerp}=MathUtils;
 const mirrored=[-1,1];
 
+/** Shared authored skull frame: illustration compositions follow real eyes. */
+export function getArmoredDrakeHeadFrame(profile){
+  if(!['armored-blue-dragon','spiked-black-dragon'].includes(profile?.anatomy))return null;
+  const black=profile.anatomy==='spiked-black-dragon';
+  return {origin:[.007,2.911,.486],yaw:black?-.48:-.405,pitch:black?.081:.22,scale:black?1.26:1.22,eyes:[0,3.193,.622]};
+}
+
 // The two single-necked models and their larger relative share a rib
 // structure. Author the breast and overlapping belly scales as fitted
 // cross sections, with dark recesses below raised shell edges.
@@ -347,8 +354,8 @@ export function drakeTools(build){
     }
     const end = black ? 1.39 : 1.267;
     const fall = black ? .72 : .41;
-    const { point: snout, shell } = cranialFrame(.007,2.911,.486,
-      black ? -.48 : -.405, black ? .081 : .22, black ? 1.26 : 1.22);
+    const skullFrame=getArmoredDrakeHeadFrame(profile);
+    const { point: snout, shell } = cranialFrame(...skullFrame.origin,skullFrame.yaw,skullFrame.pitch,skullFrame.scale);
     build.emitter?.(snout(0,2.968-.46*fall,end-.094));
     const head = (name, material, sections, color) => shell(name,material,sections,color,16);
     head('dragon-head-0','body',[[.039,3.13,.201,.191],[.326,3.177,.288,.231],

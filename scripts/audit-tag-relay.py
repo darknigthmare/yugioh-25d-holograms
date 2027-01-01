@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 
-def run(browser, url, output):
-    page = browser.new_page(viewport=dict(width=1280, height=790), reduced_motion='reduce')
+def run(browser, url, output, width=1280, presentation_only=False):
+    page = browser.new_page(viewport=dict(width=width, height=844 if width<800 else 790), reduced_motion='reduce')
     page.set_default_timeout(60_000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -42,6 +42,24 @@ def run(browser, url, output):
     hit('tag-start')
     page.wait_for_selector('[data-city=tag-claim]')
     hit('tag-claim')
+    styles=[]
+    for style in ['tcg','dm','gx','5ds','zexal','dm-tv']:
+        page.evaluate("style=>localStorage.setItem('ygo_duel_life_display_v1',style)",style)
+        hit('tag-hide');hit('tag-claim')
+        assert root.locator('.tag-panel').get_attribute('data-duel-display')==style
+        values=root.locator('.tag-field .lp-value').all_inner_texts()
+        assert values==['16000','16000'],values
+        assert root.locator('.tag-panel').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        frames=root.locator('.tag-field .lp-display-wrapper').evaluate_all('nodes=>nodes.map(e=>{const r=e.getBoundingClientRect();return {width:r.width,height:r.height,fit:e.querySelector(".lp-value").style.getPropertyValue("--lp-fit")}})')
+        assert all(f['fit']=='0.8' for f in frames)
+        if style=='dm-tv':
+            assert all(abs(f['width']/f['height']-250/194)<.02 for f in frames),frames
+            page.screenshot(path=str(output/'dm-tv-tag.jpg'))
+        styles.append(dict(id=style,nativeLP=values,frames=frames))
+    if presentation_only:
+        assert not errors,errors
+        page.close()
+        return dict(width=width,presentationOnly=True,lifeStyles=styles,nativeLPUnchanged=True,errors=errors)
     end = root.get_by_role('button', name='Fin du tour', exact=True).last
     end.focus()
     page.keyboard.down('Enter')
@@ -96,7 +114,7 @@ def run(browser, url, output):
     resume.append(dict(case='storage-read-denied', visibleError=True, originalPreserved=True))
     page.screenshot(path=str(output / 'invalid-resume.jpg'))
     assert not errors, errors
-    result = dict(width=1280, heldEnterRepeats=3, relayStayedPrivate=True, repeatedSpacePrevented=True,
+    result = dict(width=width, lifeStyles=styles, heldEnterRepeats=3, relayStayedPrivate=True, repeatedSpacePrevented=True,
         deliberateClaimWorks=True, heldSpaceEndsOnce=True, invalidResume=resume, errors=errors)
     page.close()
     return result
@@ -106,6 +124,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--url', default='http://127.0.0.1:5317')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--width',type=int,default=1280)
+    parser.add_argument('--presentation-only',action='store_true')
     args = parser.parse_args()
     args.url = args.url.rstrip('/') + '/'
     assert urlsplit(args.url).hostname in ['localhost', '127.0.0.1']
@@ -113,7 +133,7 @@ if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True,
             args=['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-        result = run(browser, args.url, args.output)
+        result = run(browser, args.url, args.output,args.width,args.presentation_only)
         (args.output / 'report.json').write_text(json.dumps(result, indent=2))
         print(json.dumps(result, indent=2))
         browser.close()

@@ -4,12 +4,18 @@ import { POPULAR_STAPLE_REFERENCE_ART } from '../../ui/PopularStapleReferenceArt
 import { TOKEN_CARD_REFERENCE_ART } from './TokenCardReferenceArt.js';
 import { TOKEN_DUEL_CARD_REFERENCE_ART } from './TokenDuelCardReferenceArt.js';
 import { PEGASUS_CARD_REFERENCE_ART } from './PegasusCardReferenceArt.js';
+import { RIDING_CARD_REFERENCE_ART } from './RidingCardReferenceArt.js';
+import { KINGDOM_CARD_REFERENCE_ART } from './KingdomCardReferenceArt.js';
+import { SUPPLEMENTARY_FIELD_REFERENCE_ART } from './SupplementaryFieldReferenceArt.js';
 const references = {
   ...POPULAR_GOD_REFERENCE_ART,
   ...Object.fromEntries(POPULAR_STAPLE_REFERENCE_ART.map(entry => [entry.cardId, entry])),
   ...TOKEN_CARD_REFERENCE_ART,
   ...TOKEN_DUEL_CARD_REFERENCE_ART,
   ...PEGASUS_CARD_REFERENCE_ART,
+  ...RIDING_CARD_REFERENCE_ART,
+  ...KINGDOM_CARD_REFERENCE_ART,
+  ...SUPPLEMENTARY_FIELD_REFERENCE_ART,
   "26905245": {
     "cardId": "26905245",
     "full": {

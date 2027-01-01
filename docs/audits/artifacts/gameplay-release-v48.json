@@ -1,0 +1,88 @@
+{
+  "version": "V48",
+  "environment": "Chromium, local Vite production build",
+  "files": {
+    "index.html": "2f9c4aa20aeb8bf944855e2c6b4e6e52e1a1a39e7d1cc41052fb830ebb88e371",
+    "assets/index-D2k7H0Pd.js": "21b431454c4acb41be5804ca5c8fa8654ca69319b0bb9bc2ea9c16e28b3385f5",
+    "assets/StarCity-BuxgDE9n.js": "580ecf99e0e1c4474ae12cb86c5b59198a34a0e7f71b1bae338f2b7d0ba0c7c3",
+    "assets/NativeRidingGame-DkhRHLsf.js": "5ccc79ab2acd5190c6f9efe7115938ed94ab9caecad052307d9b6206f03b1fab",
+    "assets/DuelTransfer-BpCfZQ8J.js": "a3872c930840e95c9c2f63eba9056beeb443285ed8c6df3710f0a3714c3be693",
+    "assets/FieldSpellAtlas-BUynoJ4u.js": "a197c52d0445de19f6861b6a6d294af751a9606a4327ec7dc6b38a9ce5245506",
+    "assets/ArtworkLibrary-D6-loGQC.js": "9cb4a2b8f57075bddf080319361e7b589fbf5e8870cdf2efeffc75f74dbb40b6"
+  },
+  "privacy": "No save file, deck list, private hand or scan data retained in this report.",
+  "kingdom": {
+    "script": "scripts/audit-kingdom-ui.py",
+    "webgl": false,
+    "height": 820,
+    "samples": [
+      {
+        "width": 390,
+        "resumed": true,
+        "lostStake": 4,
+        "awarded": 3,
+        "historicalCaptures": 3,
+        "locators": 1,
+        "gazerComparison": true
+      },
+      {
+        "width": 1280,
+        "resumed": true,
+        "lostStake": 4,
+        "awarded": 3,
+        "historicalCaptures": 3,
+        "locators": 1,
+        "gazerComparison": true
+      }
+    ]
+  },
+  "riding": {
+    "script": "scripts/audit-riding-native-ui.py",
+    "webgl": false,
+    "samples": [
+      {
+        "width": 1280,
+        "version": 2,
+        "loan": "riding-recovery",
+        "flat": true,
+        "launched": true,
+        "resumed": true,
+        "nativeSurrender": true,
+        "worldData": {
+          "checkpoint": true,
+          "transferWidth": 390,
+          "isolatedProfiles": 2,
+          "optionsAndSuspendPreserved": true,
+          "corruptRejected": true,
+          "cancelPreserved": true,
+          "transferred": true,
+          "replayedSteps": 2,
+          "sameHand": true,
+          "sameCounters": true,
+          "sameCampaign": true
+        },
+        "correctionRevision": "native-riding-panic7-v1",
+        "circuitPreserved": true,
+        "errors": []
+      }
+    ]
+  },
+  "atlas": {
+    "personal": {
+      "script": "scripts/audit-personal-fields.py",
+      "webgl": "SwiftShader",
+      "width": 390,
+      "files": 5,
+      "projections": 25,
+      "deleted": 2,
+      "rejected": 3,
+      "duplicates": 1,
+      "errors": [],
+      "reloaded": true,
+      "camerasPerField": 5,
+      "restoredSuppliedFrontAfterAtlasRemoval": true,
+      "restoredSuppliedFrontAfterLibraryRemoval": true,
+      "testData": "Temporary blank images in an isolated profile."
+    }
+  }
+}

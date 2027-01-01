@@ -10,6 +10,8 @@ Les [techniques graphiques partagées](docs/audits/techniques-v43-2026-12-28.md)
 
 La [V47](docs/audits/ville-v47-2027-01-01.md) ajoute les Decks Toon de Pegasus, deux formats Riding natifs, un Tag local à quatre et l’intérieur de Kame. Les taux bornés, preuves et limites de fidélité sont détaillés dans le rapport.
 
+La [V48 et ses vingt chantiers](docs/audits/ville-v48-2027-01-01.md) complète les images des 344 Terrains, ajoute 18 modèles individuels, le parcours Royaume, des espaces publics de Domino, les prises des pilotes et la comparaison visuelle. Les limites de fidélité et du Tag officiel restent explicites.
+
 ### Personnages et Jetons
 
 **Mon personnage** réunit 192 profils des huit séries. Recherchez un nom ou filtrez par série et par disponibilité. Chaque fiche indique sa condition de déblocage et votre progression. Le nom choisi s’affiche en Duel. Dans **Collection et sauvegarde**, les boutons **Exporter ma collection** et **Importer ma collection** transfèrent les déblocages entre navigateurs en conservant les personnages déjà obtenus.

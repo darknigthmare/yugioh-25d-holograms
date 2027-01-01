@@ -17,6 +17,9 @@ export function saveLifeDisplay(win,id){
   try{win.localStorage.setItem(lifeDisplayKey,id);return true;}catch{return false;}
 }
 export function fitLifeDisplayNumber(element,value){
+  element?.style?.setProperty?.('--lp-fit',String(lifeDisplayFit(value)));
+}
+export function lifeDisplayFit(value){
   const count=String(value).replace(/\D/g,'').length;
-  element?.style?.setProperty?.('--lp-fit',String(Math.min(1,4/Math.max(1,count))));
+  return Math.min(1,4/Math.max(1,count));
 }

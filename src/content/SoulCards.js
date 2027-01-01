@@ -1,3 +1,4 @@
+import {kingdomRecord,kingdomStages} from './DuelistKingdom.js';
 // Narrative soul seals are not Duel Monsters cards and never enter a Deck.
 // This optional recollection connects events of Duelist Kingdom to the city.
 export const soulEncounters=Object.freeze([
@@ -60,13 +61,27 @@ export function recordHeartAttempt(progress,id,commands){
 export function reconcileSoulCards(progress,history=[]){
  // The caller supplies the campaign's already validated native ledger.
  // No local flag, rehearsal or button can create a rescue result here.
- const rescued=new Set(),results={},seen=new Set();
+ const rescued=new Set(),results={},seen=new Set(),kingdomRows=[];
  for(const row of Array.isArray(history)?history:[]){
-  if(!row||row.stake!==0||typeof row.resultId!=='string'||!/^[a-zA-Z0-9._:-]{1,128}$/.test(row.resultId)||seen.has(row.resultId))continue;
-  const encounter=soulEncounters.find(s=>typeof row.id==='string'&&[s.key,s.key+'toon-v47-'].some(key=>row.id.startsWith(key)&&decks.includes(row.id.slice(key.length))));
-  if(!encounter||!['player','opponent','draw'].includes(row.winner))continue;
+  if(!row||typeof row.id!=='string'||typeof row.resultId!=='string'||!/^[a-zA-Z0-9._:-]{1,128}$/.test(row.resultId)||seen.has(row.resultId))continue;
+  if(!['player','opponent','draw'].includes(row.winner))continue;
+  if(row.id.startsWith('kingdom-v1-')){
+   if(kingdomStages.some(stage=>row.id.startsWith(stage.key)&&decks.includes(row.id.slice(stage.key.length)))){
+    kingdomRows.push(row);seen.add(row.resultId);
+   }
+   continue;
+  }
+  if(row.stake!==0)continue;
+  const encounter=soulEncounters.find(s=>[s.key,s.key+'toon-v47-'].some(key=>row.id.startsWith(key)&&decks.includes(row.id.slice(key.length))));
+  if(!encounter)continue;
   seen.add(row.resultId);results[encounter.id]={winner:row.winner,resultId:row.resultId};
   if(row.winner==='player')rescued.add(encounter.id);
+ }
+ // The tournament follows the ending of the anime. Defeating Pegasus
+ // after both playoffs frees all three captives in a single Duel.
+ if(kingdomRows.length){
+  const {victory}=kingdomRecord({history:kingdomRows});
+  if(victory)for(const id of ids){rescued.add(id);results[id]={winner:'player',resultId:victory};}
  }
  return {...progress,heard:[...(progress?.heard||[])],proofs:{...(progress?.proofs||{})},rescued:[...rescued],results,complete:rescued.size===3};
 }

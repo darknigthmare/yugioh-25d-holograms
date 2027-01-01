@@ -1,8 +1,9 @@
 import { galleryIdentity, galleryMatcher, galleryText, prioritizeExact } from './GalleryIdentity.js';
 import { matchesSource } from './GalleryArtwork.js';
 import { spellTrapSubtype } from './CardPrint.js';
+import {cardIdentity} from './CardIdentity.js';
 
-export const printedId = card => card.id.padStart(8, '0');
+export const printedId = card => cardIdentity(card.id)?.passcode||'';
 export const familyName = card => card.card_type === 'spell' ? 'Magie' : 'Piège';
 export const statusLabel = n => n === null ? 'Hors TCG' : ['Interdite', 'Limitée', 'Semi-limitée', '3 exemplaires'][n];
 

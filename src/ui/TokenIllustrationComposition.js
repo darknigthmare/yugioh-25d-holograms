@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createHologramMonsterModel } from './HologramMonsterModels.js';
 import { HOLOGRAM_JOINTS } from './HologramPoseAnimation.js';
 import { createTokenIllustrationEffects } from './TokenIllustrationEffects.js';
+import { drakeTools, getArmoredDrakeHeadFrame } from './HologramDrakes.js';
 
 // These are layouts of four inspected printed illustrations, not native cards.
 // x points right, y points up and z points towards the illustration camera.
@@ -50,7 +51,7 @@ function poseIllustratedMonster(model, magician) {
   const staffColors = ['#178866', '#7ddf9b', '#b1e7b6', '#c5e767'].map(color => new THREE.Color(color));
   const point = new THREE.Vector3();
   const neckPivot = new THREE.Vector3(0, 2.55, .02);
-  const headRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(model.userData.profile.id === 'red-eyes' ? .23 : 1.226, -.10, 0));
+  const headRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(model.userData.profile.id === 'red-eyes' ? .23 : .44, -.10, 0));
   const neckRotation = new THREE.Quaternion();
   function bendDragonHead(value, normalOnly = false, blend = 1) {
     neckRotation.identity().slerp(headRotation, blend);
@@ -89,8 +90,10 @@ function poseIllustratedMonster(model, magician) {
     geometry.computeBoundingBox(); geometry.computeBoundingSphere();
   });
   model.userData.illustrationPose = magician ? 'diagonal-staff-behind-duelist' : 'three-quarter-descending-dragon';
-  const head = magician ? new THREE.Vector3(0, 2.91, .07) : bendDragonHead(new THREE.Vector3(0, 3.16, .38));
-  const mouth = magician ? null : bendDragonHead(new THREE.Vector3(0, 2.975, model.userData.profile.id === 'blue-eyes' ? 1.05 : 1.16));
+  const skullFrame = !magician && getArmoredDrakeHeadFrame(model.userData.profile);
+  const actualEyes = skullFrame && drakeTools({}).cranialFrame(...skullFrame.origin,skullFrame.yaw,skullFrame.pitch,skullFrame.scale).point(...skullFrame.eyes);
+  const head = magician ? new THREE.Vector3(0, 2.91, .07) : bendDragonHead(new THREE.Vector3(...actualEyes));
+  const mouth = magician ? null : bendDragonHead(model.userData.emitters[0].clone());
   const staffCrown = magician ? new THREE.Vector3(.91, 3.35, .595).sub(staffGrip).applyMatrix4(staffTurn).add(posedGrip) : null;
   model.userData.illustrationLandmarks = freeze({ head: head.toArray(), mouth: mouth?.toArray() || null,
     staffGrip: magician ? posedGrip.toArray() : null, staffCrown: staffCrown?.toArray() || null });
@@ -136,6 +139,15 @@ export function createTokenIllustrationComposition(profile, { createDuelistIllus
       monster = createHologramMonsterModel({ id: layout.code, name: layout.name }, { projection: false });
       poseIllustratedMonster(monster, layout.code === '46986414');
       locate(monster, monster.userData.illustrationLandmarks.head, layout.head, layout.scale, layout.rotation);
+      if (layout.code !== '46986414') {
+        // The printed dragon is behind the duelist. Keep its long foreclaws
+        // behind the foreground shirt/cards without changing the source XY.
+        const bounds = new THREE.Box3().setFromObject(monster, true);
+        const rearPlane = definition.actorHead[2] - .5;
+        monster.position.z -= Math.max(0, bounds.max.z - rearPlane);
+        monster.userData.illustrationRearPlane = rearPlane;
+        monster.updateMatrixWorld(true);
+      }
       monster.userData.illustrationSubject = layout.name;
       group.add(monster);
       subjects.push(Object.freeze({ name: layout.name, role: 'monster', code: layout.code, group: monster }));

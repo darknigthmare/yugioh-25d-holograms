@@ -637,8 +637,18 @@ export function getFieldEnvironment(environmentId) {
   return FIELD_ENVIRONMENT_REGISTRY[normalizedId] || null;
 }
 
+const supplementaryEnvironments=new Map();
 export function getFieldEnvironmentForCardId(cardId) {
-  return environmentByCardId.get(normalizeCardId(cardId)) || null;
+  const id=normalizeCardId(cardId),known=environmentByCardId.get(id);
+  if(known)return known;
+  const reference=getFieldSpellReferenceArtEntry(id);
+  if(!reference)return null;
+  if(!supplementaryEnvironments.has(id))supplementaryEnvironments.set(id,freezeEnvironment({
+    ...FIELD_ENVIRONMENT_REGISTRY[FALLBACK_FIELD_ENVIRONMENT_ID],associatedCardIds:[id],fieldSpellCardId:id,
+    displayName:'Magie de Terrain · '+reference.printedPasscode,referenceArt:reference,
+    backdropUrl:reference.assetPath,fallbackBackdropUrl:reference.assetPath,backdropFit:'contain',backdropFilter:'none'
+  }));
+  return supplementaryEnvironments.get(id);
 }
 
 function getCardFromCandidate(candidate) {

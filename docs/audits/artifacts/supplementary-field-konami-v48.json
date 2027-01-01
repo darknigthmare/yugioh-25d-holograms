@@ -1,0 +1,58 @@
+{
+  "retrievedOn": "2027-01-01",
+  "source": "KONAMI Japanese OCG card database",
+  "scope": "Printed OCG card types and editions. Printed passcodes are joined from CardIdentity, not inferred from simulator IDs or permanent aliases. No claim of TCG eligibility.",
+  "rows": [
+    {
+      "simulatorId": 24056179,
+      "cid": 23409,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23409&request_locale=ja",
+      "sourceSha256": "501b848f4a23632bafe1af2c286c7c6cab1f2e987b69f351542a02c54aafd781",
+      "printedName": "カプセル・モンスター・チェス",
+      "cardType": "フィールド魔法",
+      "edition": "VJMP-JP291",
+      "ocgRelease": "2026-06-19",
+      "levelClause": "そのモンスターより元々のレベルが１～３つ高く"
+    },
+    {
+      "simulatorId": 101403056,
+      "cid": 23867,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23867&request_locale=ja",
+      "sourceSha256": "7dc0c88f3293ea1f5bd53d5372dba13a6e7f3f7466e0723ae95cf80f5bc24102",
+      "printedName": "無死なる竜の鼓動",
+      "cardType": "フィールド魔法",
+      "edition": "IMPH-JP056",
+      "ocgRelease": "2026-10-31"
+    },
+    {
+      "simulatorId": 101403059,
+      "cid": 23870,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23870&request_locale=ja",
+      "sourceSha256": "8bdbeaffefc49602dccf320dd65b360821a2d9e45925d8d7f537d7a819381494",
+      "printedName": "白鴉の深き森",
+      "cardType": "フィールド魔法",
+      "edition": "IMPH-JP059",
+      "ocgRelease": "2026-10-31"
+    },
+    {
+      "simulatorId": 101403062,
+      "cid": 23873,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23873&request_locale=ja",
+      "sourceSha256": "876c51c0f1f18849ed413a19872757619ab1508949088a985262a39662d3cf5f",
+      "printedName": "転生炎獣の神域",
+      "cardType": "フィールド魔法",
+      "edition": "IMPH-JP062",
+      "ocgRelease": "2026-10-31"
+    },
+    {
+      "simulatorId": 101403071,
+      "cid": 23882,
+      "source": "https://www.db.yugioh-card.com/yugiohdb/card_search.action?ope=2&cid=23882&request_locale=ja",
+      "sourceSha256": "0be7b088915919b69eccc0c284db85c7309af4d72ea0b7060f4e5c33b9f8c5dd",
+      "printedName": "秋",
+      "cardType": "フィールド魔法",
+      "edition": "IMPH-JP071",
+      "ocgRelease": "2026-10-31"
+    }
+  ]
+}

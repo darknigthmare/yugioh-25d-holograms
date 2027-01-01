@@ -3,6 +3,7 @@ import { getNativeCardReferenceArt } from '../core/native/NativeCardReferenceArt
 import { cardIdentity, cardReference, exactPrintIds, nativeArtworkId, normalizeCardSearch, officialSearch } from './CardIdentity.js';
 export { officialSearch };
 import { artworkInfo, artworkOrigin, personalArtworks, registerArtwork } from './LocalArtwork.js';
+import { personalFieldIds } from './PersonalField.js';
 
 const DB = 'duel-local-artwork';
 const MAX_BYTES = 12 * 1024 * 1024;
@@ -11,6 +12,12 @@ const maxEdge = 6000;
 const validSize = (w,h) => Number.isInteger(w) && Number.isInteger(h)
   && Math.min(w,h) >= 128 && Math.max(w,h) <= maxEdge && w*h <= MAX_PIXELS;
 
+// These five Atlas entries accepted scans before their supplied fronts arrived.
+// Only their exact game IDs may still override an included image.
+const acceptsFieldScan = id => personalFieldIds.includes(String(id));
+const hasFixedFront = id => !acceptsFieldScan(id)
+  && (getLocalCardImagePath(id,'small') || getNativeCardReferenceArt(id));
+
 // Keep the game ID for prints which share a name or CID. Resolve only
 // published aliases of a printed passcode, never a partial name.
 export function deckArtwork(ids) {
@@ -18,8 +25,8 @@ export function deckArtwork(ids) {
   const result = { total: unique.size, front:0, bundled:0, personal:0, missing:0, unknown:0 };
   for (const id of unique) {
     if (!cardIdentity(id)) { result.unknown++; continue; }
-    if (getNativeCardReferenceArt(id)?.full.assetPath || getLocalCardImagePath(id,'small')) result.front++;
-    else result[artworkOrigin(id) || 'missing']++;
+    const front = getNativeCardReferenceArt(id)?.full.assetPath || getLocalCardImagePath(id,'small');
+    result[sourceOf({id,front})]++;
   }
   return result;
 }
@@ -41,7 +48,8 @@ export function artworkCatalogue(resources, toolkit) {
 }
 
 export const normalizeSearch = normalizeCardSearch;
-export const sourceOf = item => item.front ? 'front' : artworkOrigin(item.id) || 'missing';
+export const sourceOf = item => item.front && !(acceptsFieldScan(item.id) && artworkInfo(item.id))
+  ? 'front' : artworkOrigin(item.id) || 'missing';
 export function artworkFileId(name) {
   return Number(/^(\d{1,9})\.(?:jpe?g|png|webp)$/i.exec(name)?.[1]) || null;
 }
@@ -132,7 +140,7 @@ const preferences = new Map();
 function validPreference(id,edition) {
   if (!Number.isSafeInteger(id) || id < 1 || id > 999999999 || id !== nativeArtworkId(id)
       || !cardIdentity(id) || artworkOrigin(id) === 'bundled'
-      || getLocalCardImagePath(id,'small') || getNativeCardReferenceArt(id)) return false;
+      || hasFixedFront(id)) return false;
   if (edition === null) return true;
   if (typeof edition !== 'string' || edition.length > 25) return false;
   const ref = artworkFileReference(edition+'.png');
@@ -210,7 +218,7 @@ export async function refreshArtwork() {
     return Number.isSafeInteger(id) && id > 0 && id <= 999999999
       && (r.id === id || (typeof r.edition === 'string' && r.id === printKey(id,r.edition)))
       && validSize(r.width,r.height) && ['scan','art'].includes(r.kind)
-      && !getLocalCardImagePath(id,'small') && !getNativeCardReferenceArt(id)
+      && !hasFixedFront(id)
       && artworkOrigin(id) !== 'bundled';
   });
   preferences.clear();
@@ -345,7 +353,7 @@ export async function importArtwork(files, catalogue, {kind='auto', signal, prog
     const id = ref?.id;
     const row = catalogue.get(id);
     if (!row) report.unknown++;
-    else if (row.front || artworkOrigin(id) === 'bundled' || personalArtworks(id).some(
+    else if ((row.front && !acceptsFieldScan(id)) || artworkOrigin(id) === 'bundled' || personalArtworks(id).some(
       item=>!ref.edition || item.edition === ref.edition)) report.existing++;
     else {
       const entry = await inspectArtwork(file,kind).catch(() => null);

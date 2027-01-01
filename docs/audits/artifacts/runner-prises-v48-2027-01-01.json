@@ -1,0 +1,127 @@
+{
+  "scope": "Runner control grasp, existing procedural pilots; not a global visual fidelity percentage",
+  "unit": {
+    "passed": 23,
+    "failed": 0,
+    "log": "/workspace/v48-qa/domino/props-unit-final.log"
+  },
+  "realUI": [
+    {
+      "width": 390,
+      "height": 820,
+      "views": [
+        {
+          "machine": "yusei-go",
+          "angle": 0,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 1,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 2,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "yusei-go",
+          "angle": 3,
+          "dimensions": "L 2,70 m · l 0,90 m · h 1,95 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 0,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 1,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 2,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        },
+        {
+          "machine": "blackbird",
+          "angle": 3,
+          "dimensions": "L 2,70 m · l 0,91 m · h 1,87 m"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "isolatedStandardCloseups": {
+    "views": [
+      {
+        "actor": 0,
+        "side": 0,
+        "grip": [
+          -59.7021,
+          129.101,
+          26.779
+        ],
+        "eye": [
+          -60.042100000000005,
+          129.361,
+          26.449
+        ]
+      },
+      {
+        "actor": 0,
+        "side": 1,
+        "grip": [
+          -59.7021,
+          129.101,
+          26.121
+        ],
+        "eye": [
+          -59.3621,
+          129.361,
+          25.791
+        ]
+      },
+      {
+        "actor": 1,
+        "side": 0,
+        "grip": [
+          -42.199,
+          129.081,
+          30.579
+        ],
+        "eye": [
+          -42.539,
+          129.34099999999998,
+          30.249000000000002
+        ]
+      },
+      {
+        "actor": 1,
+        "side": 1,
+        "grip": [
+          -42.199,
+          129.081,
+          29.921
+        ],
+        "eye": [
+          -41.858999999999995,
+          129.34099999999998,
+          29.591
+        ]
+      }
+    ],
+    "errors": []
+  },
+  "sources": [
+    "src/ui/RunnerRiderFit.js",
+    "test/runner-rider-fit.test.js"
+  ],
+  "limits": [
+    "Existing generic pilots, not character appearance replacements",
+    "No new motorcycle reference acquisition",
+    "No claim of all 87 vehicles compared visually in V48"
+  ]
+}

@@ -2,10 +2,11 @@ import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {battleInteriors,battleInteriorAltitude as altitude,battleInteriorWalkable} from '../content/BattleCityInteriors.js';
 import {createDuelistAvatarModel} from './DuelistAvatarModels.js';
+import {createBattleCityDocumentedRoom} from './BattleCityDocumentedRoom.js';
 
 // Kame's public room follows the observed DM interior. Hidden bedrooms,
 // box-cover illustrations and the inaccessible rear rooms are not fabricated.
-export function createBattleCityInteriorWorld(parent,{eco=false,reduced=false,baseAltitude=256}={}){
+function createKameInteriorWorld(parent,{eco=false,reduced=false,baseAltitude=256}={}){
  const root=new T.Group();root.name='Kame · Salle publique';root.position.y=altitude-baseAltitude;root.visible=false;parent.add(root);
  const resources={geometry:new Set(),materials:new Set()},batches=new Map(),dummy=new T.Object3D();
  const keep=(v,key)=>{resources[key].add(v);return v;};
@@ -126,4 +127,18 @@ export function createBattleCityInteriorWorld(parent,{eco=false,reduced=false,ba
   key.shadow.map?.dispose();root.removeFromParent();root.clear();
  }
  return {root,draw,camera,pick,dispose,products:products.length};
+}
+
+export function createBattleCityInteriorWorld(parent,options={}){
+ const rooms=new Map();let active=null,closed=false;
+ return {
+  draw(focus,t,hero){
+   if(closed||!battleInteriors[focus.interior])return;
+   if(!rooms.has(focus.interior))rooms.set(focus.interior,focus.interior==='kame'?createKameInteriorWorld(parent,options):createBattleCityDocumentedRoom(parent,focus.interior,options));
+   const next=rooms.get(focus.interior);if(active&&active!==next)active.root.visible=false;active=next;active.draw(focus,t,hero);
+  },
+  camera(...args){active?.camera(...args);},pick(ray){return active?.pick(ray)||null;},
+  get root(){return active?.root;},get products(){return active?.products||0;},
+  dispose(){if(closed)return;closed=true;for(const room of rooms.values())room.dispose();rooms.clear();active=null;}
+ };
 }

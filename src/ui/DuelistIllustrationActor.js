@@ -200,6 +200,12 @@ export function createDuelistIllustrationActor(avatarId, { presentationId, editi
     box('modern-collar-silver-buckle', metal, [0, 4.21, .314], [.2, .125, .035], undefined, 'metal');
     box('modern-collar-buckle-hole', dark, [0, 4.21, .337], [.12, .066, .018]);
   }
+  if (kaiba) {
+    for (const side of [-1, 1]) stroke(`kaiba-card-locket-chain-${side}`, '#715c36',
+      [[side * .19, 4.12, .22], [side * .2, 3.78, .35], [0, 3.47, .39]], .013);
+    box('kaiba-card-locket', '#a58a4c', [0, 3.43, .41], [.19, .27, .045], [0, 0, -.12], 'metal');
+    box('kaiba-card-locket-inset', '#49372c', [0, 3.43, .437], [.12, .19, .018], [0, 0, -.12]);
+  }
   for (const side of [-1, 1]) {
     const z = shoulderJacket ? -.26 : .24;
     if (shoulderJacket) {
@@ -243,17 +249,32 @@ export function createDuelistIllustrationActor(avatarId, { presentationId, editi
     const direction = new THREE.Vector3(...fingers);
     const lateral = new THREE.Vector3(-direction.y, direction.x, 0).normalize();
     const palmEnd = new THREE.Vector3(...wrist).addScaledVector(direction, .38);
-    rod(`${side}-hand-palm`, skin, wrist, palmEnd.toArray(), .13, .12);
+    const along = direction.clone().normalize();
+    const palmCenter = new THREE.Vector3(...wrist).lerp(palmEnd, .58);
+    const palmRotation = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, along));
+    add(`${side}-hand-palm`, new THREE.SphereGeometry(1, 20, 12), skin, palmCenter.toArray(),
+      [.135, Math.max(.12, palmEnd.distanceTo(new THREE.Vector3(...wrist)) * .7), .075], palmRotation.toArray().slice(0, 3));
+    const raisedTwo = requested.endsWith('ENT01') && side === 'left';
     for (let finger = 0; finger < 4; finger += 1) {
       const start = palmEnd.clone().addScaledVector(lateral, (finger - 1.5) * .065);
-      const raisedTwo = requested.endsWith('ENT01');
-      const length = raisedTwo && finger > 1 ? .28 : finger === 0 || finger === 3 ? .78 : 1;
-      const end = start.clone().addScaledVector(direction, length);
-      if (raisedTwo && finger > 1) { end.x += .09; end.y -= .12; end.z += .055; }
-      rod(`${side}-finger-${finger}`, skin, start.toArray(), end.toArray(), .033, .026);
-      const tip = end.clone().addScaledVector(direction, .16);
-      tip.z -= .015;
-      rod(`${side}-finger-tip-${finger}`, skin, end.toArray(), tip.toArray(), .026, .018);
+      const extended = raisedTwo && finger < 2;
+      const length = (finger === 0 || finger === 3 ? .24 : .29) / (extended ? bodyCompression : 1);
+      const middle = start.clone().addScaledVector(along, length * .47);
+      const end = middle.clone().addScaledVector(along, length * .33);
+      const tip = end.clone().addScaledVector(along, length * .2);
+      const curl = extended ? .009 : raisedTwo ? .15 : .07;
+      middle.z += curl * .45; end.z += curl;
+      tip.z += curl * .8;
+      if (raisedTwo && !extended) { end.y -= .14 / bodyCompression; tip.y -= .24 / bodyCompression; }
+      rod(`${side}-finger-${finger}`, skin, start.toArray(), middle.toArray(), .034, .031);
+      rod(`${side}-finger-middle-${finger}`, skin, middle.toArray(), end.toArray(), .031, .025);
+      rod(`${side}-finger-tip-${finger}`, skin, end.toArray(), tip.toArray(), .025, .017);
+      for (const [joint, at, radius] of [['base', start, .036], ['middle', middle, .032], ['end', end, .026]]) {
+        add(`${side}-finger-${finger}-${joint}-knuckle`, new THREE.SphereGeometry(1, 12, 8), skin,
+          at.toArray(), [radius, radius, radius * .85]);
+      }
+      const nail = tip.clone().lerp(end, .42); nail.z += .017;
+      add(`${side}-finger-${finger}-nail`, new THREE.SphereGeometry(1, 8, 6), '#e8b99e', nail.toArray(), [.014, .023, .004], palmRotation.toArray().slice(0, 3));
     }
     const thumbStart = new THREE.Vector3(...wrist).addScaledVector(lateral, -.12);
     const thumbEnd = thumbStart.clone().addScaledVector(direction, .5).addScaledVector(lateral, -.08);
@@ -264,8 +285,18 @@ export function createDuelistIllustrationActor(avatarId, { presentationId, editi
     marker(`${side}-elbow`, data.elbow);
     sphere(`${side}-shoulder-volume`, shoulderJacket ? skin : blue, data.shoulder, [.25, .24, .24]);
     rod(`${side}-upper-arm`, shoulderJacket ? skin : blue, data.shoulder, data.elbow, .2, .19);
-    sphere(`${side}-elbow-volume`, shoulderJacket ? skin : blue, data.elbow, [.19, .19, .19]);
-    rod(`${side}-forearm`, shoulderJacket ? skin : blue, data.elbow, data.wrist, .17, .135);
+    sphere(`${side}-elbow-volume`, shoulderJacket ? skin : kaiba ? dark : blue, data.elbow, [.19, .19, .19]);
+    rod(`${side}-forearm`, shoulderJacket ? skin : kaiba ? dark : blue, data.elbow, data.wrist, .17, .135);
+    if (kaiba) {
+      const elbow = new THREE.Vector3(...data.elbow), wrist = new THREE.Vector3(...data.wrist);
+      const axis = wrist.clone().sub(elbow).normalize();
+      const turn = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, axis));
+      for (let strap = 0; strap < 3; strap += 1) {
+        const at = elbow.clone().lerp(wrist, .2 + strap * .27);
+        box(`${side}-kaiba-sleeve-strap-${strap}`, '#30323c', at.toArray(), [.39, .075, .32], turn.toArray().slice(0, 3));
+        box(`${side}-kaiba-sleeve-buckle-${strap}`, metal, [at.x + (side === 'left' ? -.18 : .18), at.y, at.z + .13], [.08, .08, .035], undefined, 'metal');
+      }
+    }
     if (shoulderJacket) {
       const cuffPosition = new THREE.Vector3(...data.elbow).lerp(new THREE.Vector3(...data.wrist), .78);
       sphere(`${side}-black-studded-wristband`, dark, cuffPosition.toArray(), [.2, .16, .16]);

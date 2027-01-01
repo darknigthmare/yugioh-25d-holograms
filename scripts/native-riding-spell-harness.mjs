@@ -4,6 +4,7 @@ import {loadNativeAuditInputs} from './native-field-audit-inputs.mjs';
 import {loadNativeRidingResources} from '../src/core/native/NativeRidingAssets.js';
 import {createNativeRidingRuntime,nativeRidingProfile,nativeRidingCounters} from '../src/core/native/NativeRidingFormat.js';
 import {chooseNativeAIResponse,validateNativeDuelResponse} from '../src/core/native/NativeDuelDecisions.js';
+import {createNativeDuelRuntime} from '../src/core/native/NativeDuelRuntime.js';
 import {encodeReplay} from '../src/core/native/NativeDuelReplay.js';
 
 export async function nativeRidingSpellHarness(){
@@ -12,17 +13,34 @@ export async function nativeRidingSpellHarness(){
   const core=await inputs.coreModule.default({...inputs.initializer,sync:true}),C=inputs.coreModule;
   const {OcgLocation:L,OcgPosition:P,OcgQueryFlags:Q,OcgMessageType:M,OcgResponseType:R,SelectIdleCMDAction:I,SelectBattleCMDAction:B}=C;
   const flags=Object.values(Q).reduce((a,b)=>a|b,0);
-  async function create({hand=[],opponentHand=[],own=[],enemy=[],grave=[],opponentGrave=[],extra=[],opponentExtra=[],traps=[],opponentTraps=[],lp=[20000,20000]}={}){
-    const r=await createNativeRidingRuntime({coreModule:C,initializer:inputs.initializer,createCore:()=>core,
-      cards:resources.cards,scripts:resources.scripts,seed:[1n,2n,3n,4n],
-      team1:{startingLP:lp[0],startingDrawCount:0,drawCountPerTurn:0},team2:{startingLP:lp[1],startingDrawCount:0,drawCountPerTurn:0}},nativeRidingProfile(2));
+  async function create({format=2,playerDeck,enemyDeck,hand=[],opponentHand=[],own=[],enemy=[],grave=[],opponentGrave=[],extra=[],opponentExtra=[],traps=[],opponentTraps=[],lp=[20000,20000]}={}){
+    const pool=format==='tcg'?inputs.resources:resources;
+    const runtimeOptions={coreModule:C,initializer:inputs.initializer,createCore:()=>core,
+      cards:pool.cards,scripts:pool.scripts,seed:[1n,2n,3n,4n],
+      team1:{startingLP:lp[0],startingDrawCount:0,drawCountPerTurn:0},team2:{startingLP:lp[1],startingDrawCount:0,drawCountPerTurn:0}};
+    // Initial positions consume real copies from each loan. No duplicate is
+    // inserted to manufacture a target or an extra Synchro material.
+    const remaining=(deck,prepared)=>{
+      if(!deck)return Array(40).fill(89631139);
+      const rest=[...deck.main];
+      for(const row of prepared){
+        const code=row.code??row,i=rest.indexOf(code);
+        assert.ok(i>=0,'Missing card '+code+' in '+deck.name);
+        rest.splice(i,1);
+      }
+      return rest;
+    };
+    const decks=[remaining(playerDeck,[...hand,...own,...grave,...traps]),
+      remaining(enemyDeck,[...opponentHand,...enemy,...opponentGrave,...opponentTraps])];
+    const r=format==='tcg'?await createNativeDuelRuntime(runtimeOptions):
+      await createNativeRidingRuntime(runtimeOptions,nativeRidingProfile(format));
     const events=[],prompts=[],responses=[],decisions=[];let prompt,turn=0,phase;
     const respond=response=>{responses.push(structuredClone(response));decisions.push({prompt:structuredClone(prompt),response:structuredClone(response)});r.respond(response);};
     const put=(list,controller,location,position)=>list.forEach((v,sequence)=>r.addCard({controller,code:typeof v==='number'?v:v.code,location,sequence,position,...(typeof v==='object'?v:{})}));
-    for(const controller of [0,1])put(Array(40).fill(89631139),controller,L.DECK,P.FACEDOWN_DEFENSE);
+    for(const controller of [0,1])put(decks[controller],controller,L.DECK,P.FACEDOWN_DEFENSE);
     for(const [list,controller,location,position] of [[hand,0,L.HAND,P.FACEDOWN_DEFENSE],[opponentHand,1,L.HAND,P.FACEDOWN_DEFENSE],
       [own,0,L.MZONE,P.FACEUP_ATTACK],[enemy,1,L.MZONE,P.FACEUP_ATTACK],[grave,0,L.GRAVE,P.FACEUP_ATTACK],
-      [opponentGrave,1,L.GRAVE,P.FACEUP_ATTACK],[extra,0,L.EXTRA,P.FACEDOWN_DEFENSE],[opponentExtra,1,L.EXTRA,P.FACEDOWN_DEFENSE],
+      [opponentGrave,1,L.GRAVE,P.FACEUP_ATTACK],[playerDeck?.extra??extra,0,L.EXTRA,P.FACEDOWN_DEFENSE],[enemyDeck?.extra??opponentExtra,1,L.EXTRA,P.FACEDOWN_DEFENSE],
       [traps,0,L.SZONE,P.FACEDOWN_DEFENSE],[opponentTraps,1,L.SZONE,P.FACEDOWN_DEFENSE]])put(list,controller,location,position);
     r.start();
     function advance(select){
@@ -34,13 +52,13 @@ export async function nativeRidingSpellHarness(){
         assert.ok(prompt,'Scenario ended before a command');prompts.push(structuredClone(prompt));
         const response=select?.(prompt)??(prompt.type===M.SELECT_CHAIN&&!prompt.forced?{type:R.SELECT_CHAIN,index:null}:
           prompt.type===M.SELECT_EFFECTYN?{type:R.SELECT_EFFECTYN,yes:false}:
-          chooseNativeAIResponse(prompt,{constants:C,metadata:resources.metadata,cardReader:r.options.cardReader}));
+          chooseNativeAIResponse(prompt,{constants:C,metadata:pool.metadata,cardReader:r.options.cardReader}));
         assert.ok(response,'A native legal response is required');respond(response);
       }
       assert.fail('Native decision budget');
     }
     function command(action,index=null,select){respond({type:prompt.type===M.SELECT_IDLECMD?R.SELECT_IDLECMD:R.SELECT_BATTLECMD,action,index});return advance(select);}
-    const counts=()=>nativeRidingCounters(r).map(c=>c.count);
+    const counts=()=>nativeRidingCounters(r)?.map(c=>c.count);
     const pass=()=>command(prompt.type===M.SELECT_IDLECMD?I.TO_EP:B.TO_EP);
     function until(count,controller=0){for(let n=0;n<40;n++){if(prompt.type===M.SELECT_IDLECMD&&prompt.player===controller&&counts()[controller]>=count)return;pass();}assert.fail('Counter budget');}
     function cast(code,{controller=prompt.player,select,description}={}){
@@ -61,10 +79,13 @@ export async function nativeRidingSpellHarness(){
     const attack=(index=0,select)=>command(B.SELECT_BATTLE,index,select);
     const synchro=code=>{const i=prompt.special_summons.findIndex(c=>c.code===code);assert.ok(i>=0,'Synchro absent '+code);return command(I.SELECT_SPECIAL_SUMMON,i);};
     function replay(record){
-      for(const decision of record){
+      // create() advances to the first selectable command. A loaded Trap
+      // or hand effect can already have opened optional chains before then.
+      assert.deepEqual(record.slice(0,decisions.length),decisions);
+      for(const decision of record.slice(decisions.length)){
         const response=decision.response??decision;
         if(decision.prompt)assert.equal(encodeReplay(prompt),encodeReplay(decision.prompt),'Native replay prompt diverged');
-        if(![M.SELECT_IDLECMD,M.SELECT_BATTLECMD].includes(prompt.type))assert.ok(validateNativeDuelResponse(prompt,response,{constants:C,metadata:resources.metadata,cardReader:r.options.cardReader}));
+        if(![M.SELECT_IDLECMD,M.SELECT_BATTLECMD].includes(prompt.type))assert.ok(validateNativeDuelResponse(prompt,response,{constants:C,metadata:pool.metadata,cardReader:r.options.cardReader}));
         respond(response);let batch;
         do{
           batch=r.advance();events.push(...batch.messages);

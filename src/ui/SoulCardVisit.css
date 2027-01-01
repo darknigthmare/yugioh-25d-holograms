@@ -6,3 +6,9 @@
 .soul-panel[data-flat=true]{left:50%;right:auto;top:14px;bottom:14px;transform:translateX(-50%);max-height:none}
 @media(max-width:600px){.soul-panel[data-flat=true]{left:8px;right:8px;width:auto;transform:none}}
 #city-modal .soul-playing-card small{font-size:9px;letter-spacing:0;text-transform:none;font-weight:500;line-height:1.35}
+.kingdom-glove{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:12px 15px;border:1px solid #977b56;border-radius:12px;background:linear-gradient(145deg,#553a2c,#241f29);color:#fdde90}
+.kingdom-glove>small{grid-area:1/2}
+.kingdom-glove>div{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,1fr);justify-items:center;gap:2px;color:#0f1123;text-shadow:0 0 2px #f4d296;font-size:clamp(15px,4vw,25px)}
+.kingdom-glove .filled{color:#ffd360;text-shadow:0 0 8px #fb9706}
+.soul-panel .kingdom-rivals{display:grid;gap:8px;grid-template-columns:1fr}
+.soul-panel .kingdom-rivals button{white-space:normal;text-align:left;min-height:44px}
